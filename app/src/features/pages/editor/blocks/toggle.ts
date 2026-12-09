@@ -80,15 +80,18 @@ export interface ToggleAttrs {
  * is, so a line break, or a tag that would end the toggle or run a script,
  * can't come with it. */
 export function pastedToggle(data: DOMStringMap): ToggleAttrs {
-  let summary = (data.summary ?? "").replace(/[\r\n]+/g, " ");
-  if (/<\/?(summary|details|script|style|iframe|object|embed)\b/i.test(summary)) {
-    summary = summary.replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-  return { open: data.open === "true", summary };
+  return { open: data.open === "true", summary: safeSummary(data.summary ?? "") };
+}
+
+/** A title as it may go into the page's HTML: on one line, and with no tag that would end the title or the
+ * toggle (`</summary>`, `</details>`) or run a script, which are written as text. Anything else stays as it is. */
+function safeSummary(text: string): string {
+  const summary = text.replace(/[\r\n]+/g, " ");
+  return /<\/?(summary|details|script|style|iframe|object|embed)\b/i.test(summary) ? summary.replace(/</g, "&lt;").replace(/>/g, "&gt;") : summary;
 }
 
 export function toggleOpener({ open, summary }: ToggleAttrs): string {
-  return `<details${open ? " open" : ""}>\n<summary>${summary}</summary>`;
+  return `<details${open ? " open" : ""}>\n<summary>${safeSummary(summary)}</summary>`;
 }
 
 // unified plugins receive an untyped `this` processor.

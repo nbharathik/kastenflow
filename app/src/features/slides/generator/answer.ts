@@ -16,7 +16,7 @@ export interface RunJob {
   deck: string | null;
   /** The agent's client when an agent asked; null when the person's own code is run. */
   agent: string | null;
-  output: "svg" | "png";
+  output: "svg" | "png" | "steps";
   timeoutMs: number;
   code: string;
   inputs: { name: string; text: string }[];
@@ -54,12 +54,18 @@ export function errorWords(error: CodeError): string {
 export async function answerRunJob(job: RunJob, deps: AnswerDeps = realDeps): Promise<void> {
   try {
     const inputs = Object.fromEntries(job.inputs.map((input) => [input.name, input.text]));
-    const outcome = await runCode({ code: job.code, inputs, theme: job.theme, timeoutMs: job.timeoutMs }, deps.host);
+    const steps = job.output === "steps";
+    const outcome = await runCode({ code: job.code, inputs, theme: job.theme, timeoutMs: job.timeoutMs, ...(steps ? { mode: "steps" as const } : {}) }, deps.host);
     if (!outcome.ok) {
       await deps.answer(job.id, { error: errorWords(outcome.error) });
       return;
     }
     const told = { warnings: outcome.warnings, logs: outcome.logs };
+    if (steps) {
+      // A deck's saved script: the slides it made, as JSON text. The app reads them again before anything is used.
+      await deps.answer(job.id, { text: JSON.stringify({ output: "steps", steps: outcome.steps ?? "", ...told }) });
+      return;
+    }
     const drawJob = (scale: number, maxSide: number, maxBytes: number) => ({ id: job.id, svg: outcome.svg, background: "transparent", scale, maxSide, maxBytes });
     if (job.output === "png") {
       const png = await drawWithin(drawJob(2, job.maxSide, job.maxPng), deps.draw);

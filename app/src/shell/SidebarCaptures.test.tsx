@@ -1,11 +1,12 @@
-// The sidebar's Captures entry: under the Inbox once there are captures or a way
-// to make them is on, open on the capture tag's database, and no place in the
-// person's pinned order.
+// The sidebar has no Captures entry of its own: the capture tag's database is
+// reached from the Inbox's triage and the command palette, and while it is open
+// the Tag Database's row is the one that shows it.
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { resetBrowserPrefs, useBrowserPrefs } from "../features/browser/prefs";
+import { capturesPlace } from "../features/extension/captures";
 import { resetExtension, useExtension } from "../features/extension/store";
 import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
@@ -39,7 +40,6 @@ const names = () => [...sidebar().querySelectorAll("button[data-nav-main]")].map
 
 beforeEach(() => {
   localStorage.clear();
-  // Both switches are known (off), so the views do not ask the app and then overwrite what a test sets.
   resetBrowserPrefs();
   useBrowserPrefs.setState({ enabled: false, known: true });
   resetExtension();
@@ -50,43 +50,30 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("the Captures entry in the sidebar", () => {
-  it("is not there while nothing is captured and the browser and its extension are off", () => {
+describe("no Captures entry in the sidebar", () => {
+  it("is not listed with captures in the vault", () => {
+    useWorkspace.setState({ notes: [note("library/plain.md"), note("inbox/clip.md", ["capture"])] });
     render(<Sidebar />);
     expect(names()).toEqual(["Inbox", "Journal", "Tasks", "Calendar"]);
   });
 
-  it("is listed right after the Inbox once something carries the capture tag, and opens its database", () => {
-    useWorkspace.setState({ notes: [note("library/plain.md"), note("inbox/clip.md", ["capture"])] });
-    render(<Sidebar />);
-    expect(names()).toEqual(["Inbox", "Captures", "Journal", "Tasks", "Calendar"]);
-    expect(usePrefs.getState().navPinned).toBeNull();
-    fireEvent.click(within(sidebar()).getByRole("button", { name: "Captures" }));
-    expect(useWorkspace.getState().place).toEqual({ view: "tags", path: "#capture" });
-    expect(within(sidebar()).getByRole("button", { name: "Captures" }).getAttribute("aria-current")).toBe("page");
-    expect(within(sidebar()).getByRole("button", { name: /^Inbox/ }).getAttribute("aria-current")).toBeNull();
-  });
-
-  it("is listed while the extension is on, and while the browser is, and is gone when they are off again", () => {
+  it("is not listed while the extension or the browser is on", () => {
     render(<Sidebar />);
     act(() => useExtension.setState({ status: { enabled: true, port: 7434, running: true, problem: null, paired: [], pairing: null } }));
-    expect(names()).toContain("Captures");
-    act(() => useExtension.setState({ status: { enabled: false, port: 7434, running: false, problem: null, paired: [], pairing: null } }));
-    expect(names()).not.toContain("Captures");
     act(() => useBrowserPrefs.setState({ enabled: true, known: true }));
-    expect(names()).toEqual(["Inbox", "Captures", "Journal", "Tasks", "Calendar"]);
-    act(() => useBrowserPrefs.setState({ enabled: false }));
     expect(names()).not.toContain("Captures");
   });
 
-  it("can be pinned, and then sits where it was pinned", () => {
+  it("is not in More views either, so there is nothing to pin", () => {
     useWorkspace.setState({ notes: [note("inbox/clip.md", ["capture"])] });
     usePrefs.setState({ moreViews: true });
     render(<Sidebar />);
-    fireEvent.click(screen.getByRole("button", { name: "Pin Captures to the sidebar" }));
-    expect(usePrefs.getState().navPinned).toEqual(["inbox", "journal", "tasks", "calendar", "captures"]);
-    expect(names().filter((n) => n === "Captures")).toHaveLength(2);
-    // Once, in the sidebar's own list, at the end.
-    expect(names().slice(0, 5)).toEqual(["Inbox", "Journal", "Tasks", "Calendar", "Captures"]);
+    expect(screen.queryByRole("button", { name: "Pin Captures to the sidebar" })).toBeNull();
+  });
+
+  it("keeps the Tag Database in sight while the Captures database is open, so it has a place to land", () => {
+    render(<Sidebar />);
+    act(() => useWorkspace.getState().go(capturesPlace));
+    expect(names()).toContain("Tag Database");
   });
 });

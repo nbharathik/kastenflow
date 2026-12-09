@@ -101,6 +101,16 @@ const RULES: &[Rule] = &[
                 "the benchmark's own generated vault under the system temp folder",
             ),
             (
+                "crates/kasten-core/benches/core/saves.rs",
+                1,
+                "the benchmark's own history-enabled copy of its generated vault under the system temp folder",
+            ),
+            (
+                "app/src-tauri/src/studio/tests_serving.rs",
+                1,
+                "a test's own data folder under the system temp folder (the file is a test module, declared under #[cfg(test)])",
+            ),
+            (
                 "app/src-tauri/src/drops.rs",
                 1,
                 "copies of files an earlier drop staged in the app's own cache for Import, never the files they came from",
@@ -160,6 +170,11 @@ const RULES: &[Rule] = &[
                 "crates/kasten-core/src/engine/undo.rs",
                 1,
                 "a file the undone commit made and nothing changed since; its text stays in that commit",
+            ),
+            (
+                "crates/kasten-core/src/hard_links.rs",
+                2,
+                "the two empty files the hard-link probe itself just made in .kasten/ (create_new, so never a file that was there), removed at once",
             ),
             (
                 "crates/kasten-core/src/history/locks.rs",

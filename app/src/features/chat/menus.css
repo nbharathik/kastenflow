@@ -7,7 +7,7 @@
   position: absolute;
   bottom: calc(100% + 8px);
   left: 0;
-  z-index: 40;
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   width: 18rem;
@@ -105,8 +105,7 @@
   font-weight: 500;
 
   &:hover:not(:disabled) {
-    background: var(--notion-accent);
-    filter: brightness(1.08);
+    background: var(--color-accent-hover);
   }
 }
 

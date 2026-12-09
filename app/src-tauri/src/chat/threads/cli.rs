@@ -7,24 +7,21 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use kasten_core::{Instant, Kasten};
-use serde_json::Value;
 
+use super::cli_run::{Job, failed, run_blocking};
 use super::launch::queued_event;
 use super::send::{Work, compose};
-use super::{Chats, Settled, day, repair};
+use super::{AdoptReason, Chats, Settled, day, repair};
 use crate::chat::attach::Resolved;
-use crate::chat::cli::drive::{Drive, Limits, Outcome, drive};
-use crate::chat::cli::process::{Process, Spec};
+use crate::chat::cli::drive::Limits;
 use crate::chat::cli::resolve::Found;
-use crate::chat::cli::{Agent, Hub, args, claude, env, mcp};
+use crate::chat::cli::{Agent, Hub, prefs};
 use crate::chat::context::TextAttachment;
 use crate::chat::event::{ChatEvent, EventKind, Events};
 use crate::chat::model::{Message, Reply, Stop};
 use crate::chat::prompt;
-use crate::chat::summary;
 use crate::chat::turn::Ending;
 use crate::chat::{ChatRequest, ChatTurn};
 
@@ -33,6 +30,8 @@ use crate::chat::{ChatRequest, ChatTurn};
 pub struct Setup {
     pub agent: Agent,
     pub program: Found,
+    /// The person's model and extra arguments for it.
+    pub prefs: prefs::AgentPrefs,
     /// This program, which the CLI starts as KastenFlow's MCP server.
     pub exe: PathBuf,
     /// The app's cache folder for the agents' settings (never the vault).
@@ -61,97 +60,22 @@ impl Drop for Guard {
     }
 }
 
-struct Job {
-    setup: Setup,
-    kasten: Arc<Kasten>,
-    events: Arc<dyn Events>,
-    chat: String,
-    turn: String,
-    cancel: Arc<AtomicBool>,
-    text: String,
-}
-
-fn failed(message: String) -> Outcome {
-    Outcome {
-        text: String::new(),
-        session: None,
-        ending: Ending::Error {
-            message,
-            kind: crate::chat::errors::FailKind::Other,
-        },
-    }
-}
-
-/// Starts the CLI for one message and drives it to its end. Blocks.
-fn run_blocking(job: Job) -> Outcome {
-    let Job {
-        setup,
-        kasten,
-        events,
-        chat,
-        turn,
-        cancel,
-        text,
-    } = job;
-    let agent = setup.agent;
-    let root = kasten.root().to_path_buf();
-    let server = mcp::server_for(&setup.exe, &root);
-    let session = setup.hub.sessions.get(&chat, agent);
-    let (args, start, extra) = match agent {
-        Agent::ClaudeCode => {
-            let config = match mcp::write_claude_config(&setup.cache, &root, &chat, &server) {
-                Ok(path) => path,
-                Err(err) => return failed(err),
-            };
-            (
-                args::claude_args(&mcp::plain(&config), session.as_deref()),
-                vec![claude::initialize_line(), claude::user_line(&text)],
-                Vec::new(),
-            )
-        }
-        Agent::OpenCode => (
-            args::opencode_args(session.as_deref()),
-            vec![text.replace("\r\n", "\n")],
-            args::opencode_env(&server),
-        ),
-    };
-    let spec = Spec {
-        program: setup.program.path.clone(),
-        args,
-        cwd: root,
-        env: env::scrubbed(std::env::vars_os(), &extra),
-    };
-    let mut process = match Process::start(&spec) {
-        Ok(process) => process,
-        Err(err) => return failed(format!("{} could not be started: {err}", agent.label())),
-    };
-    let describe = |name: &str, input: &Value, result: &Result<Value, String>| {
-        Some(summary::describe(&kasten, name, input, result))
-    };
-    let outcome = drive(
-        &mut process,
-        &start,
-        &Drive {
-            agent,
-            events: events.as_ref(),
-            chat: &chat,
-            turn: &turn,
-            cancel: &cancel,
-            approvals: &setup.hub.approvals,
-            limits: setup.limits,
-            describe: &describe,
-        },
-    );
-    if let Some(id) = &outcome.session {
-        setup.hub.sessions.set(&chat, agent, id);
-    }
-    outcome
-}
-
 /// The words the CLI is sent for a message: the person's, with the context
 /// they attached before them.
 fn words(message: &Message) -> String {
     message.user_text().unwrap_or_default().to_owned()
+}
+
+/// A coding agent reads text only: the pictures are left out of what it is sent, and each is named in the message as one that was
+/// not sent, so the agent does not answer as if it had seen it.
+fn text_only(mut resolved: Resolved) -> Resolved {
+    for image in std::mem::take(&mut resolved.images) {
+        resolved.texts.push(TextAttachment {
+            name: image.name,
+            text: "(This picture was not sent: a coding agent reads text only.)".to_owned(),
+        });
+    }
+    resolved
 }
 
 /// Starts a turn of `request` answered by the CLI `setup` names; its ids at
@@ -183,13 +107,9 @@ pub fn send_cli(
     if !kasten.has_history() {
         return Err("This vault keeps no history, so the chat's changes could not be undone. Turn on history in Settings first.".to_owned());
     }
-    // Text the person attached goes with the message; pictures are not sent to the CLI.
+    // Text the person attached goes with the message; pictures are not sent to the CLI, and the message says so.
     let attached = match chats.files() {
-        Some(files) => {
-            let mut resolved = files.resolve(&request.attachments);
-            resolved.images.clear();
-            resolved
-        }
+        Some(files) => text_only(files.resolve(&request.attachments)),
         None => Resolved {
             texts: request
                 .attachments
@@ -203,7 +123,12 @@ pub fn send_cli(
             images: Vec::new(),
         },
     };
-    chats.ensure_loaded(&chat, &kasten);
+    // A chat that cannot be brought back is never replaced by an empty one: only a chat with no file is new.
+    if let Err(why) = chats.adopt(&chat, &kasten)
+        && why.reason != AdoptReason::Missing
+    {
+        return Err(why.to_string());
+    }
     let events = chats.feed(&chat, events);
     let today = day(request.date.as_deref());
     let mut ready = None;
@@ -338,4 +263,33 @@ pub fn send_cli(
         chats.persist(&chat);
     };
     Ok((answer, Box::pin(work)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::chat::model::Image;
+
+    #[test]
+    fn a_picture_is_not_sent_to_a_coding_agent_and_the_message_says_which() {
+        let picture = Image {
+            id: "a".repeat(64),
+            name: "sketch.png".to_owned(),
+            mime: "image/png".to_owned(),
+            data: "AAAA".to_owned(),
+        };
+        let note = TextAttachment {
+            name: "notes.txt".to_owned(),
+            text: "words".to_owned(),
+        };
+        let told = text_only(Resolved {
+            texts: vec![note],
+            images: vec![picture],
+        });
+        assert!(told.images.is_empty());
+        assert_eq!(told.texts.len(), 2);
+        assert_eq!(told.texts[0].text, "words");
+        assert_eq!(told.texts[1].name, "sketch.png");
+        assert!(told.texts[1].text.contains("not sent"));
+    }
 }

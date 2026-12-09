@@ -65,6 +65,8 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
     },
     [session, body],
   );
+  // A page the editor cannot turn into Markdown is not saved, and says so.
+  const onSaveFailed = useCallback((words: string, message: string) => session.failEdit(words, message), [session]);
   const [editorReady, setEditorReady] = useState(0);
   usePageJumps(session.path, editor, editorReady);
   const onReady = useCallback(
@@ -78,8 +80,15 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
       const { keep } = loaded;
       if (keep) {
         const root = scroller();
-        if (root) root.scrollTop = keep.scroll;
+        // The caret first (putting it back can scroll to it), then the place the reader was at, and once more
+        // after the next frame, when the editor's own layout (images, folds) has settled.
         if (keep.caret !== null) handle.placeCaret(keep.caret);
+        if (root) {
+          root.scrollTop = keep.scroll;
+          requestAnimationFrame(() => {
+            if (editor.current === handle) root.scrollTop = keep.scroll;
+          });
+        }
       } else if (journal && !compact && !headless && !loaded.body.trim()) {
         // An empty journal day is there to be written in.
         handle.focusStart();
@@ -87,5 +96,5 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
     },
     [loaded, session, journal, compact, headless],
   );
-  return { body, onBody, editorReady, onReady };
+  return { body, onBody, onSaveFailed, editorReady, onReady };
 }

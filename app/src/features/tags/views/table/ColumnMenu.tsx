@@ -10,6 +10,9 @@ import { own } from "./format";
 import { calcOf, defaultCalc, kindOf, withCalc } from "./calc";
 import { groupChoices, withGroup } from "./group";
 import { Glyph, TitleMark } from "./icons";
+import { NewProperty } from "./NewProperty";
+import { hasOptions } from "./option-edit";
+import { OptionsEditor } from "./OptionsEditor";
 
 const TYPE_NAMES: Record<string, string> = {
   title: "Title",
@@ -84,6 +87,8 @@ export function ColumnMenu({ anchor, column, index, count, view, schema, change,
   const dir = sortOf(view, column.key);
   const groupable = view.type === "table" && groupChoices(view, schema).some((c) => c.key === column.key);
   const grouped = view.group_by === column.key;
+  const [editingOptions, setEditingOptions] = useState(false);
+  if (editingOptions && schema) return <OptionsEditor anchor={anchor} column={column} schema={schema} onClose={onClose} />;
   return (
     <Floating anchor={anchor} role="menu" label={`${column.label} column`} onClose={() => onClose(false)} minWidth={210}>
       <div ref={menu} className="kasten-table-menu" onKeyDown={onKeyDown}>
@@ -96,6 +101,7 @@ export function ColumnMenu({ anchor, column, index, count, view, schema, change,
         <Item icon="down" label={dir === "desc" ? "Sorted descending" : "Sort descending"} disabled={dir === "desc" && view.sort?.length === 1} onSelect={() => act(sortColumn(view, column.key, "desc"))} />
         {!calcOf(view, column) && <Item icon="number" label="Calculate" onSelect={() => act(withCalc(view, column.key, defaultCalc(kindOf(column))))} />}
         {groupable && <Item icon="select" label={grouped ? "Remove grouping" : "Group by this column"} onSelect={() => act(withGroup(view, grouped ? null : column.key))} />}
+        {schema && column.kind === "prop" && hasOptions(column.type) && <Item icon="select" label="Options" onSelect={() => setEditingOptions(true)} />}
         {column.kind !== "title" && (
           <>
             <hr className="kasten-table-menu-line" />
@@ -147,14 +153,22 @@ function AddColumnMenu({ anchor, view, schema, change, onClose }: AddColumnProps
   const hidden = hiddenColumns(view, schema);
   const props = hidden.filter((c) => c.kind === "prop");
   const fields = hidden.filter((c) => c.kind === "builtin");
+  const [making, setMaking] = useState(false);
   const show = (column: Column) => {
     onClose(true);
     change(showColumn(view, schema, column.key));
   };
+  if (making && schema) return <NewProperty anchor={anchor} view={view} schema={schema} change={change} onClose={onClose} />;
   return (
     <Floating anchor={anchor} role="menu" label="Show a property" onClose={() => onClose(false)} minWidth={230}>
       <div ref={menu} className="kasten-table-menu" onKeyDown={onKeyDown}>
-        <div className="kasten-table-menu-label">{props.length > 0 ? "Hidden properties" : schema?.properties.length ? "Every property is shown" : "No properties yet: add them with Properties"}</div>
+        {schema && (
+          <>
+            <Item icon="plus" label="New property…" onSelect={() => setMaking(true)} />
+            <hr className="kasten-table-menu-line" />
+          </>
+        )}
+        <div className="kasten-table-menu-label">{props.length > 0 ? "Hidden properties" : schema?.properties.length ? "Every property is shown" : "No hidden properties"}</div>
         {props.map((column) => (
           <Item key={column.key} icon={column.type} label={column.label} onSelect={() => show(column)} />
         ))}

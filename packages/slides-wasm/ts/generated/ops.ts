@@ -58,12 +58,14 @@ import type { ImportLayouts } from "./ImportLayouts";
 import type { ImportedLayouts } from "./ImportedLayouts";
 import type { InsertColumns } from "./InsertColumns";
 import type { InsertRows } from "./InsertRows";
+import type { MarkScript } from "./MarkScript";
 import type { MergeCells } from "./MergeCells";
 import type { MoveLayout } from "./MoveLayout";
 import type { MoveSlides } from "./MoveSlides";
 import type { PageSize } from "./PageSize";
 import type { PasteElements } from "./PasteElements";
 import type { PatchElements } from "./PatchElements";
+import type { PutSlide } from "./PutSlide";
 import type { RemoveSection } from "./RemoveSection";
 import type { RenameSection } from "./RenameSection";
 import type { ReorderElements } from "./ReorderElements";
@@ -123,6 +125,7 @@ export interface OpMap {
   add_slide: { input: AddSlide; output: AddedSlide };
   add_slides: { input: AddSlides; output: AddedSlides };
   replace_deck: { input: ReplaceDeck; output: null };
+  put_slide: { input: PutSlide; output: null };
   duplicate_slides: { input: DuplicateSlides; output: DuplicatedSlides };
   delete_slides: { input: DeleteSlides; output: null };
   move_slides: { input: MoveSlides; output: null };
@@ -192,6 +195,7 @@ export interface OpMap {
   replace_picture: { input: ReplacePicture; output: null };
   replace_all: { input: ReplaceAll; output: Replaced };
   accept_marks: { input: AcceptMarks; output: Accepted };
+  mark_script: { input: MarkScript; output: null };
   add_deck_comment: { input: AddDeckComment; output: AddedComment };
   reply_deck_comment: { input: ReplyDeckComment; output: AddedReply };
   resolve_deck_comment: { input: ResolveDeckComment; output: null };
@@ -210,6 +214,7 @@ export const OP_NAMES = [
   "add_slide",
   "add_slides",
   "replace_deck",
+  "put_slide",
   "duplicate_slides",
   "delete_slides",
   "move_slides",
@@ -279,6 +284,7 @@ export const OP_NAMES = [
   "replace_picture",
   "replace_all",
   "accept_marks",
+  "mark_script",
   "add_deck_comment",
   "reply_deck_comment",
   "resolve_deck_comment",

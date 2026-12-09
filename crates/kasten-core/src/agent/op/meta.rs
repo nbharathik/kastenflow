@@ -42,6 +42,9 @@ impl AgentOp {
             AgentOp::SmartCreate { .. } => "smart_create",
             AgentOp::SmartWrite { .. } => "smart_write",
             AgentOp::SmartDelete { .. } => "smart_delete",
+            AgentOp::DeckScript { .. } => "deck_script",
+            AgentOp::StudioWrite { .. } => "studio_write",
+            AgentOp::StudioCreate { .. } => "studio_create",
             AgentOp::RequestSmartPages { .. } => "request_smart_pages",
             AgentOp::EditPage { .. } => "edit_page",
             AgentOp::Batch { .. } => "batch",
@@ -97,8 +100,12 @@ impl AgentOp {
             | AgentOp::MoveDiagram { path, .. }
             | AgentOp::DuplicateDiagram { path }
             | AgentOp::EditDeck { path, .. } => Some(path),
+            // The deck the saved file belongs to.
+            AgentOp::DeckScript { deck, .. } => Some(deck),
             // The smart page whose folder changes; the file is inside it.
             AgentOp::SmartWrite { page, .. } | AgentOp::SmartDelete { page, .. } => Some(page),
+            // The Studio's project page, whose folder changes; the file is inside it.
+            AgentOp::StudioWrite { page, .. } => Some(page),
             // A new file has no file yet.
             AgentOp::SaveSource { path, base, .. } if !base.is_empty() => Some(path),
             AgentOp::AppendLatexFile { path, .. } | AgentOp::TrashLatexFile { path, .. } => {
@@ -188,6 +195,11 @@ impl AgentOp {
             }
             AgentOp::SmartWrite { content, .. } => content.len(),
             AgentOp::SmartDelete { .. } => 0,
+            AgentOp::DeckScript { file, content, .. } => file.len() + content.len(),
+            AgentOp::StudioWrite { path, content, .. } => path.len() + content.len(),
+            AgentOp::StudioCreate { title, starter, .. } => {
+                title.len() + starter.as_ref().map_or(0, String::len)
+            }
             AgentOp::RequestSmartPages { reason, project } => {
                 reason.len() + project.as_ref().map_or(0, String::len)
             }

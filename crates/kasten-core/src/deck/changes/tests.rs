@@ -56,6 +56,36 @@ fn slides_added_removed_changed_and_reordered_are_told_apart() {
     assert!(!slide_changes(&before, &last_gone).reordered);
 }
 
+fn deck_with_archive(slides: &[Value], archived: &[Value]) -> String {
+    let aside: Vec<Value> = archived.iter().map(|s| json!({ "slide": s })).collect();
+    json!({ "format": "kasten-deck", "formatVersion": 1, "title": "Talk", "slides": slides, "archive": aside })
+        .to_string()
+}
+
+#[test]
+fn a_slide_put_aside_is_archived_not_taken_out_and_one_brought_back_is_not_added() {
+    let (a, b, c) = (slide("s-a", "A"), slide("s-b", "B"), slide("s-c", "C"));
+    let before = deck_with_archive(&[a.clone(), b.clone(), c.clone()], &[]);
+    let aside = deck_with_archive(&[a.clone(), c.clone()], std::slice::from_ref(&b));
+    let diff = slide_changes(&before, &aside);
+    let ids = |list: &[SlideRef]| list.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ids(&diff.archived), ["s-b"]);
+    assert!(diff.removed.is_empty(), "nothing was removed: {diff:?}");
+    assert!(!diff.settings, "the archive is not a setting");
+    assert_eq!(diff.taken_out(), 0, "so it does not count against a limit");
+    assert!(!diff.is_empty());
+    assert_eq!(diff.words(), "Archives 1 slide (“B”)");
+
+    let back = slide_changes(&aside, &before);
+    assert_eq!(ids(&back.restored), ["s-b"]);
+    assert!(back.added.is_empty(), "{back:?}");
+    assert_eq!(back.words(), "Brings back 1 slide (“B”)");
+
+    // A slide that left the flow and is not in the archive is still removed.
+    let gone = deck_with_archive(&[a, c], &[]);
+    assert_eq!(ids(&slide_changes(&before, &gone).removed), ["s-b"]);
+}
+
 #[test]
 fn what_is_outside_the_slides_is_the_decks_settings() {
     let one = [slide("s-a", "A")];

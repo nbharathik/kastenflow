@@ -82,8 +82,6 @@
   padding: 8px 8px 3px;
   color: var(--ks-faint);
   font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .ks-pl-row {
   display: flex;

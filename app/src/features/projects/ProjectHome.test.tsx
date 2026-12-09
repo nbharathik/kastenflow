@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../lib/store";
 import { useBoards } from "../boards/store";
@@ -7,6 +7,7 @@ import { useTaskRows } from "../dashboard/task-rows";
 import { NotePage } from "../workspace/page/NotePage";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
+import { HomeSkeleton } from "./HomeSkeleton";
 
 const PROJECT = "projects/trip/_project.md";
 const SEED = {
@@ -126,6 +127,23 @@ describe("a project's home", () => {
     expect(expand.textContent).toBe("");
     expect(expand.title).toBe("Open the project overview full size");
     expect(within(home).queryByText("Expand")).toBeNull();
+  });
+
+  it("holds the home's place with six placeholder cards while its code arrives", () => {
+    // NotePage shows this while the lazy home loads (the chunk is already there in this file).
+    const { container } = render(<HomeSkeleton />);
+    expect(screen.getByTestId("project-home-skeleton").children[1]!.children).toHaveLength(6);
+    expect(container.querySelector("[aria-hidden='true']")).toBeTruthy();
+  });
+
+  it("opens a project once however often it is clicked", async () => {
+    await useWorkspace.getState().connect({ client: vault });
+    const read = vi.spyOn(vault, "read");
+    for (let click = 0; click < 10; click++) useWorkspace.getState().openPath(PROJECT);
+    render(<NotePage client={vault} path={PROJECT} />);
+    await screen.findByRole("region", { name: "Summary" }, { timeout: 20_000 });
+    expect(read.mock.calls.filter(([path]) => path === PROJECT)).toHaveLength(1);
+    expect(useWorkspace.getState().layout.panes[0]!.tabs.flatMap((t) => t.back)).toHaveLength(1);
   });
 
   it("folds away and stays folded", async () => {

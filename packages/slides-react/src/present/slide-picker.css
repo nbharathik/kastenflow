@@ -1,0 +1,120 @@
+/* The presenter's gallery, overview and zoomed picture. Colours are the presenter's own (--ks-pv-*, in presenter.css). */
+
+.ks-pv-gallery {
+  display: flex;
+  width: 148px;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 4px 2px 2px;
+  scrollbar-width: thin;
+}
+
+.ks-pv-pick {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--ks-pv-line);
+  border-radius: 4px;
+  background: var(--ks-pv-panel);
+  cursor: pointer;
+}
+
+.ks-pv-pick:hover {
+  border-color: var(--ks-pv-dim);
+}
+
+.ks-pv-pick[aria-current="true"] {
+  border-color: var(--ks-pv-accent);
+  box-shadow: 0 0 0 1px var(--ks-pv-accent);
+}
+
+.ks-pv-pick:focus-visible {
+  outline: 2px solid var(--ks-pv-accent);
+  outline-offset: 2px;
+}
+
+.ks-pv-thumb {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #fff;
+  pointer-events: none;
+}
+
+.ks-pv-thumb .ks-slide {
+  width: 100%;
+  height: 100%;
+}
+
+.ks-pv-pick-number {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 0.7);
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.ks-pv-overview {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  background: rgb(14 15 17 / 0.97);
+}
+
+.ks-pv-overview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ks-pv-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-content: start;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.ks-pv-overview-grid .ks-pv-pick-number {
+  font-size: 12px;
+}
+
+.ks-pv-now {
+  position: relative;
+}
+
+.ks-pv-zoomed {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.9);
+  cursor: default;
+}
+
+.ks-pv-zoomed img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}

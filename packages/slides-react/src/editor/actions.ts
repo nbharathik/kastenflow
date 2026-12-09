@@ -45,12 +45,16 @@ export function defaultActions(session: EditorSession, host: SlidesHost, ui?: Ed
     print(options) {
       void session.exports.print(options).catch((error: unknown) => tell(`Printing failed: ${error instanceof Error ? error.message : String(error)}`));
     },
+    pdf(options) {
+      // The dialog that asks for it has already looked the deck over.
+      void hand(() => session.exports.pdf(options));
+    },
     png(options) {
       checked("png", "Export", () => void hand(() => session.exports.png(options)));
     },
-    exportAs(format) {
+    exportAs(format, options) {
       if (format === "pptx" || format === "markdown" || format === "html") {
-        const make = () => (format === "pptx" ? session.exports.pptx() : format === "markdown" ? session.exports.markdown() : session.exports.html());
+        const make = () => (format === "pptx" ? session.exports.pptx() : format === "markdown" ? session.exports.markdown() : session.exports.html(options));
         checked(format, "Export", () => void hand(make));
       } else tell(`Export as ${format} is not available here yet.`);
     },

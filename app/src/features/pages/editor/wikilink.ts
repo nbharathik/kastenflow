@@ -101,8 +101,19 @@ const fromMarkdown = {
   },
 };
 
+/** A link's target made fit to be written between `[[` and `]]`: the syntax allows no bracket and no line break in it, so brackets go and
+ * line breaks become spaces. */
+const fitWikiValue = (raw: string): string => raw.replace(/[[\]]/g, "").replace(/[\r\n]+/g, " ");
+
+/** The same for a pasted link, which is left to paste as the text it held (null) when nothing is left of its target. */
+export function cleanWikiValue(raw: string): string | null {
+  const value = fitWikiValue(raw);
+  return value.trim() ? value : null;
+}
+
 function wikiLinkHandler(node: WikiLinkNode): string {
-  return `${node.embed ? "!" : ""}[[${node.value}]]`;
+  // Whatever is in the node, it cannot end the link early or break the line. (A target of spaces, as a template leaves, stays as it is.)
+  return `${node.embed ? "!" : ""}[[${fitWikiValue(node.value)}]]`;
 }
 wikiLinkHandler.peek = (node: WikiLinkNode) => (node.embed ? "!" : "[");
 
@@ -125,10 +136,12 @@ export const wikiLinkSchema = $nodeSchema("wiki_link", () => ({
   parseDOM: [
     {
       tag: "span[data-wiki-link]",
-      getAttrs: (dom) => ({
-        value: (dom as HTMLElement).dataset.wikiLink ?? "",
-        embed: (dom as HTMLElement).dataset.embed === "true",
-      }),
+      getAttrs: (dom) => {
+        const span = dom as HTMLElement;
+        // Pasted HTML can hold anything here; a target that cannot be written is left to paste as text.
+        const value = cleanWikiValue(span.dataset.wikiLink ?? "");
+        return value === null ? false : { value, embed: span.dataset.embed === "true" };
+      },
     },
   ],
   toDOM: (node) => [

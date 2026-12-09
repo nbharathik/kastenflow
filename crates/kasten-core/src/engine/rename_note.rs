@@ -15,7 +15,22 @@ use crate::vault::Vault;
 
 impl Kasten {
     pub fn rename(&self, actor: &Actor, path: &str, title: &str, now: Instant) -> Result<Renamed> {
+        self.rename_checked(actor, path, title, None, now)
+    }
+
+    /// `rename` against the hash of the page as the person last read it: if
+    /// the file changed on disk since, nothing is renamed. `None` skips the
+    /// check, as `rename` does.
+    pub fn rename_checked(
+        &self,
+        actor: &Actor,
+        path: &str,
+        title: &str,
+        base_hash: Option<&str>,
+        now: Instant,
+    ) -> Result<Renamed> {
         let renamed = self.apply(actor, "rename_note", false, now.millis, |vault| {
+            super::base_hash::require(vault, path, base_hash)?;
             let old = title_of(vault, path);
             let before = self.index().notes()?;
             let candidates = match before.iter().find(|n| n.path == path) {

@@ -229,7 +229,8 @@ describe("the presenter's window keeps the two in step", () => {
     }
     await flush();
     expect(fact("slide")).toBe(`Slide ${show.at() + 1} / 40`);
-  });
+    // 200 drawn presses: more than the usual five seconds on a busy machine.
+  }, 20_000);
 
   it("ends on the show's slide after 200 presses of the key", async () => {
     const bus = echoBus();
@@ -240,7 +241,7 @@ describe("the presenter's window keeps the two in step", () => {
     await flush();
     expect(show.at()).toBe(100);
     expect(fact("slide")).toBe("Slide 101 / 120");
-  });
+  }, 20_000);
 });
 
 describe("the keys of the presenter's window drive the show", () => {

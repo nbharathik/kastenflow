@@ -10,11 +10,15 @@ import { isFlagMap, isNumber, readStored, writeStored } from "./storage.ts";
 export type Density = "comfortable" | "compact";
 
 /** The side panel's width: what it is at first, and the least and most it may be. */
-export const PANEL_WIDTH = { start: 320, min: 264, max: 560 } as const;
+export const PANEL_WIDTH = { start: 320, min: 264, max: 640 } as const;
+
+/** The column at the right (the assistant, the deck notes): wider, since it is read and written in. */
+export const DOCK_WIDTH = { start: 400, min: 300, max: 960 } as const;
 
 export interface ChromeState {
   readonly density: Density;
   readonly panelWidth: number;
+  readonly dockWidth: number;
   /** Sections the person folded (true) or opened (false) against their default; a section not named is as it starts. */
   readonly folds: Readonly<Record<string, boolean>>;
 }
@@ -24,12 +28,15 @@ export type PaletteMode = "all" | "commands" | "insert" | "slides";
 
 export const clampPanelWidth = (width: number): number => Math.round(Math.min(Math.max(width, PANEL_WIDTH.min), PANEL_WIDTH.max));
 
-const isDensity = (value: unknown): value is Density => value === "comfortable" || value === "compact";
+export const clampDockWidth = (width: number): number => Math.round(Math.min(Math.max(width, DOCK_WIDTH.min), DOCK_WIDTH.max));
+
+const isDensity =(value: unknown): value is Density => value === "comfortable" || value === "compact";
 
 export class Chrome {
   private current: ChromeState = {
     density: readStored<Density>("density", "comfortable", isDensity),
     panelWidth: clampPanelWidth(readStored("panel-width", PANEL_WIDTH.start, isNumber)),
+    dockWidth: clampDockWidth(readStored("dock-width", DOCK_WIDTH.start, isNumber)),
     folds: readStored<Record<string, boolean>>("folds", {}, isFlagMap),
   };
   private readonly listeners = new Set<() => void>();
@@ -67,6 +74,13 @@ export class Chrome {
     const next = clampPanelWidth(width);
     if (keep) writeStored("panel-width", next);
     if (next !== this.current.panelWidth) this.patch({ panelWidth: next });
+  }
+
+  /** Sets the width of the column at the right, the same way. */
+  setDockWidth(width: number, keep = true): void {
+    const next = clampDockWidth(width);
+    if (keep) writeStored("dock-width", next);
+    if (next !== this.current.dockWidth) this.patch({ dockWidth: next });
   }
 
   /** Whether a section is folded away: what the person chose, else how it starts. */

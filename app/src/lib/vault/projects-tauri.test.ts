@@ -38,6 +38,11 @@ describe("the project calls", () => {
     expect(invoke).toHaveBeenLastCalledWith("apply_setup", { id: "writing", target: { kind: "existing", folder: "essay" } });
   });
 
+  it("set up Skills with the one command that takes nothing", async () => {
+    await tauriProjects.setupSkills();
+    expect(invoke).toHaveBeenLastCalledWith("setup_skills");
+  });
+
   it("save a project as a setup, and rename and delete one, with the arguments the core reads", async () => {
     await tauriProjects.previewProjectSetup("essay");
     expect(invoke).toHaveBeenLastCalledWith("preview_project_setup", { project: "essay" });
@@ -56,5 +61,12 @@ describe("the revision and health calls", () => {
     expect(invoke).toHaveBeenLastCalledWith("vault_revision");
     await tauriHealth.vaultHealth();
     expect(invoke).toHaveBeenLastCalledWith("vault_health");
+  });
+
+  it("read the light look for the status bar, and ask the core to read the vault again", async () => {
+    await tauriHealth.vaultActivity();
+    expect(invoke).toHaveBeenLastCalledWith("vault_activity");
+    await tauriHealth.rescanVault();
+    expect(invoke).toHaveBeenLastCalledWith("vault_rescan");
   });
 });

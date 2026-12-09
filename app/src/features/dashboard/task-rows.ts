@@ -37,17 +37,40 @@ export const useTaskRows = create<TaskRowsState>()((set) => ({
   },
 }));
 
+// Another vault never shows the first one's to-dos (and a read of the first still on its way is dropped).
+useWorkspace.subscribe((state, before) => {
+  if (!before.client || state.client === before.client) return;
+  latest++;
+  useTaskRows.setState({ rows: null });
+});
+
 let askedFor: readonly NoteMeta[] | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
+/** How many windows' lists read this one now: the read waits for them, and stops when the last has gone. */
+let readers = 0;
 
-/** The vault's to-dos, read again a moment after the notes change. */
+/** The vault's to-dos, read again a moment after the notes change. Any number of
+ * dashboards share one read; the wait ends with the last of them, and another
+ * vault never shows the first one's to-dos. */
 export function useTaskList(): TaskRow[] | null {
   const notes = useWorkspace((s) => s.notes);
   useEffect(() => {
-    if (notes === askedFor) return;
-    askedFor = notes;
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void useTaskRows.getState().load(), 120);
+    readers++;
+    if (notes !== askedFor) {
+      askedFor = notes;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        void useTaskRows.getState().load();
+      }, 120);
+    }
+    return () => {
+      if (--readers > 0) return;
+      // The last one left before the read: no read for nobody, and the next window to open asks again.
+      if (timer) clearTimeout(timer);
+      timer = null;
+      askedFor = null;
+    };
   }, [notes]);
   return useTaskRows((s) => s.rows);
 }

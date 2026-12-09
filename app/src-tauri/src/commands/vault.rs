@@ -13,7 +13,11 @@ use crate::app_settings::AppSettings;
 
 /// Confirms the vault's backup remote on this computer, or forgets it:
 /// kept in the app's settings, outside the vault, and given to the core,
-/// which pushes nowhere else.
+/// which pushes nowhere else. A GitHub address that nobody said may be public
+/// is confirmed for the core only once its repository has been looked at (the
+/// backup thread does that at once, as the address is a new one): until then
+/// nothing is pushed to it, so a public repository never gets a push in the
+/// meantime.
 pub(crate) fn confirm(
     app: &AppHandle,
     kasten: &Kasten,
@@ -23,7 +27,8 @@ pub(crate) fn confirm(
     let folder = kasten.root().display().to_string();
     AppSettings::update(&dir, |settings| settings.confirm_remote(&folder, remote))
         .map_err(|e| format!("Could not save the backup remote: {e}"))?;
-    kasten.confirm_remote(remote);
+    let held = crate::git_host::visibility::hold_at_open(&AppSettings::load(&dir), remote);
+    kasten.confirm_remote(if held { None } else { remote });
     Ok(())
 }
 
@@ -99,7 +104,13 @@ pub fn start_history(state: State<'_, OpenVault>) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn push_now(app: AppHandle, state: State<'_, OpenVault>) -> Result<BackupStatus, String> {
     let kasten = state.require()?;
-    confirm(&app, &kasten, kasten.config().git.remote.as_deref())?;
+    let remote = kasten.config().git.remote;
+    confirm(&app, &kasten, remote.as_deref())?;
+    // A public GitHub repository nobody wanted public is never pushed to: the
+    // look at who can see it is made now, not left to the daily one.
+    if let Some(remote) = remote.as_deref() {
+        crate::git_host::visibility::require_cleared(&app, &kasten, remote)?;
+    }
     state.run(|k| {
         let now = Instant::now().millis;
         k.commit_edits()?;
@@ -136,6 +147,17 @@ pub fn restore_version(
         k.commit_edits()?;
         k.restore_version(&Actor::Human, &path, &rev, Instant::now())
     })
+}
+
+/// Names a file as it stands ("Before the committee"): a new history entry that
+/// changes nothing in it. Returns the entry's id.
+#[tauri::command(async)]
+pub fn name_version(
+    state: State<'_, OpenVault>,
+    path: String,
+    label: String,
+) -> Result<String, String> {
+    state.run(|k| k.name_version(&Actor::Human, &path, &label, Instant::now()))
 }
 
 /// Puts the whole vault back as it was at `rev`, as one commit that undo

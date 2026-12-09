@@ -11,7 +11,7 @@ import { matchChoices, slashChoices, SLASH_CHOICES } from "../features/pages/edi
 import { MemoryVault } from "../features/workspace/preview/memory-vault";
 import { allCommands, COMMANDS } from "../features/workspace/overlays/commands";
 import { openKind } from "../features/workspace/open-kind";
-import { runFor } from "../features/workspace/shortcuts";
+import { loadCommands, runFor } from "../features/workspace/shortcuts";
 import { useWorkspace } from "../features/workspace/store";
 import { availableNav, findNav } from "../shell/nav";
 import { newTabItems } from "../shell/NewTab";
@@ -99,7 +99,8 @@ describe("a plugin turned on", () => {
     expect(pageMenuItems().map((m) => ("label" in m ? m.label : ""))).toEqual(["Dummy action"]);
     expect(settingsSections().map((s) => s.plugin)).toEqual(["dummy"]);
 
-    // Its key runs its command.
+    // Its key runs its command (once the palette's commands are loaded).
+    await loadCommands();
     runFor("dummy-hello")?.();
     expect(ran).toHaveBeenCalledTimes(1);
 

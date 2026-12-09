@@ -3,14 +3,16 @@
 //! program changed meanwhile is left as it is and named in the error, and a file
 //! with changes History does not hold is never touched by a batch at all.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::path::PathBuf;
 
 use super::{Kasten, Revision};
 use crate::agent::{AgentOp, Tally};
 use crate::atomic::write_atomic;
 use crate::error::{Error, Result};
 use crate::history::{Actor, History};
+use crate::preimage::Image;
 use crate::rollback::Rollback;
 
 /// What the batch has to put back if it fails.
@@ -19,6 +21,9 @@ pub(super) struct Before {
     pub dirty: BTreeSet<String>,
     /// The session's soft-limit tally.
     pub tally: Option<Tally>,
+    /// What each file the batch wrote held before its first write: a file is
+    /// only removed when it says the file was not there.
+    pub images: BTreeMap<PathBuf, Image>,
 }
 
 /// What a failed batch did not put back.
@@ -74,13 +79,29 @@ impl Kasten {
     }
 
     /// A note on disk that no commit holds (one the vault's own ignore list
-    /// keeps out of History, say) would be taken for a file the batch made,
-    /// and removed if the batch failed: a batch does not touch it.
+    /// keeps out of History, say) cannot come back from History if the batch
+    /// failed: a batch does not touch it. That covers the notes an op only
+    /// rewrites (the ones a rename relinks, the sub-pages a move carries along)
+    /// as well as the ones it names.
     fn refuse_unheld(&self, ops: &[AgentOp]) -> Result<()> {
         let Some(history) = self.history.get() else {
             return Ok(());
         };
-        for path in ops.iter().flat_map(super::batch_person::named) {
+        for op in ops {
+            let touched = self.touches(op).map(|(paths, _)| paths).unwrap_or_default();
+            let named = super::batch_person::named(op);
+            let all = named.into_iter().chain(touched.iter().map(String::as_str));
+            self.refuse_unheld_among(history, all)?;
+        }
+        Ok(())
+    }
+
+    fn refuse_unheld_among<'a>(
+        &self,
+        history: &History,
+        paths: impl Iterator<Item = &'a str>,
+    ) -> Result<()> {
+        for path in paths {
             let there = self
                 .vault
                 .tracked_file(path)
@@ -111,7 +132,7 @@ impl Kasten {
         let mut stuck = Vec::new();
         let mut restored = Vec::new();
         for path in made.iter().filter(|p| !before.dirty.contains(*p)) {
-            match self.restore_one(history, path) {
+            match self.restore_one(history, before, path) {
                 Ok(()) => restored.push(path.clone()),
                 Err(_) => stuck.push(path.clone()),
             }
@@ -142,18 +163,26 @@ impl Kasten {
         (revision, Left { stuck, others })
     }
 
-    /// One file as the last commit has it; a file the commit does not have is
-    /// one the batch made, and goes, with the folders it leaves empty.
-    fn restore_one(&self, history: &History, path: &str) -> Result<()> {
+    /// One file as the last commit has it. A file the commit does not have
+    /// goes only if the batch saw it was not there before it made it (with the
+    /// folders it leaves empty); if it was there, it gets its old bytes back;
+    /// if nothing is known of it, it is left as it is and said.
+    fn restore_one(&self, history: &History, before: &Before, path: &str) -> Result<()> {
         let file = self.vault.tracked_file(path)?;
-        match history.blob_at("HEAD", path)? {
+        let held = history.blob_at("HEAD", path)?;
+        let kept = match before.images.get(&file) {
+            Some(Image::Bytes(bytes)) => Some(bytes.as_slice()),
+            _ => None,
+        };
+        let absent = matches!(before.images.get(&file), Some(Image::Absent));
+        match held.as_deref().or(kept) {
             Some(bytes) => {
                 if let Some(dir) = file.parent() {
                     fs::create_dir_all(dir)?;
                 }
-                write_atomic(&file, &bytes)?;
+                write_atomic(&file, bytes)?;
             }
-            None => {
+            None if absent => {
                 // The file this batch made, in no commit: put back like any
                 // failed op's own file (rollback.rs), not deleted by this code.
                 if fs::symlink_metadata(&file).is_ok() {
@@ -172,6 +201,11 @@ impl Kasten {
                     }
                     dir = d.parent();
                 }
+            }
+            // No commit and no record of it: it may have been the person's
+            // own, so it stays.
+            None => {
+                return Err(Error::Invalid(format!("{path} could not be put back")));
             }
         }
         Ok(())
@@ -209,9 +243,11 @@ mod tests {
         fs::write(dir.join(&made), b"made by the batch").unwrap();
         fs::write(&file_b, b"typed in another editor").unwrap();
 
+        // The batch saw, as it made it, that there was no such note before.
         let before = Before {
             dirty: BTreeSet::new(),
             tally: None,
+            images: BTreeMap::from([(k.vault.root().join(&made), Image::Absent)]),
         };
         let (_, left) = k.put_back(history, &Actor::Human, &before, &[a.clone(), made.clone()]);
 
@@ -237,6 +273,62 @@ mod tests {
         let staged = history.dirty().unwrap();
         assert_eq!(staged, vec![b.clone()]);
         assert_ne!(fs::read(&file_b).unwrap(), kept_b);
+        drop(k);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A note the vault's ignore list keeps out of History has no commit to go
+    /// back to: what the batch saw before it wrote the note is what comes
+    /// back, and with nothing seen the note stays and is named, never removed.
+    #[test]
+    fn a_note_in_no_commit_is_never_removed_when_the_batch_is_put_back() {
+        let dir = std::env::temp_dir().join(format!(
+            "kasten-put-back-unheld-{}",
+            crate::ulid_at(Instant::now().millis)
+        ));
+        let k = Kasten::init(&dir, "Put back").unwrap();
+        let mut ignore = fs::read_to_string(dir.join(".gitignore")).unwrap_or_default();
+        ignore.push_str("\nprivate/\n");
+        fs::write(dir.join(".gitignore"), ignore).unwrap();
+        fs::create_dir_all(dir.join("private")).unwrap();
+        let (seen, blind, big) = (
+            "private/seen.md".to_owned(),
+            "private/blind.md".to_owned(),
+            "private/big.md".to_owned(),
+        );
+        for path in [&seen, &blind, &big] {
+            fs::write(dir.join(path), b"mine, before").unwrap();
+        }
+        k.capture(&Actor::Human, "A card.", &[], Instant::now())
+            .unwrap();
+        k.commit_edits().unwrap();
+        k.commit_external().unwrap();
+        let history = k.history.get().unwrap();
+        assert!(history.dirty().unwrap().is_empty(), "{:?}", history.dirty());
+
+        // The batch rewrote all three.
+        for path in [&seen, &blind, &big] {
+            fs::write(dir.join(path), b"changed by the batch").unwrap();
+        }
+        let before = Before {
+            dirty: BTreeSet::new(),
+            tally: None,
+            images: BTreeMap::from([
+                (
+                    k.vault.root().join(&seen),
+                    Image::Bytes(b"mine, before".to_vec()),
+                ),
+                (k.vault.root().join(&big), Image::Unread),
+            ]),
+        };
+        let made = [seen.clone(), blind.clone(), big.clone()];
+        let (_, left) = k.put_back(history, &Actor::Human, &before, &made);
+
+        assert_eq!(fs::read(dir.join(&seen)).unwrap(), b"mine, before");
+        assert!(dir.join(&blind).is_file() && dir.join(&big).is_file());
+        assert_eq!(left.stuck, vec![blind.clone(), big.clone()]);
+        let told = left.told(Error::Invalid("It failed.".into())).to_string();
+        assert!(told.contains("could not be put back"), "{told}");
         drop(k);
         let _ = fs::remove_dir_all(&dir);
     }

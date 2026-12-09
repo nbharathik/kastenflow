@@ -10,6 +10,14 @@ describe("the sandbox", () => {
   it("is scripts only", () => {
     expect(SMART_SANDBOX).toBe("allow-scripts");
   });
+
+  it("lets the frame open no window, take the top window anywhere or share the app's origin", () => {
+    const tokens = SMART_SANDBOX.split(/\s+/).filter(Boolean);
+    expect(tokens).toEqual(["allow-scripts"]);
+    for (const token of ["allow-popups", "allow-popups-to-escape-sandbox", "allow-top-navigation", "allow-top-navigation-by-user-activation", "allow-top-navigation-to-custom-protocols", "allow-same-origin"]) {
+      expect(tokens, token).not.toContain(token);
+    }
+  });
 });
 
 describe("a message from a frame", () => {

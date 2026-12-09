@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 import { inTauri } from "../../../lib/api";
 import { AGENT_PROVIDERS } from "./names";
-import type { AgentCheck, AgentInfo } from "./types";
+import type { AgentCheck, AgentInfo, AgentPrefs, AllAgentPrefs } from "./types";
 
 const PREVIEW_NOTE = "Coding agents run as programs on your computer, in the desktop app.";
 
@@ -29,6 +29,20 @@ export async function listAgents(): Promise<AgentInfo[]> {
 export async function testAgent(id: AgentInfo["id"]): Promise<AgentCheck> {
   if (inTauri()) return invoke<AgentCheck>("agents_test", { id });
   return { ok: false, version: null, signedIn: null, message: PREVIEW_NOTE };
+}
+
+const NONE: AgentPrefs = { command: "", model: "", extraArgs: [] };
+
+/** What the person set for each agent (kept in the app's settings folder, never in a vault). */
+export async function agentPrefs(): Promise<AllAgentPrefs> {
+  if (inTauri()) return invoke<AllAgentPrefs>("agents_prefs");
+  return { "claude-code": NONE, opencode: NONE };
+}
+
+/** Keeps one agent's settings after the app checks them; refused in words when one is not allowed. */
+export async function saveAgentPrefs(id: AgentInfo["id"], prefs: AgentPrefs): Promise<AllAgentPrefs> {
+  if (!inTauri()) throw new Error(PREVIEW_NOTE);
+  return invoke<AllAgentPrefs>("agents_prefs_set", { id, prefs });
 }
 
 /** Answers an agent's question with the card's button. Whether the question was still open. */

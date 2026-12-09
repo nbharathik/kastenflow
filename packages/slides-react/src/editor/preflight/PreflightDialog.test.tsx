@@ -92,15 +92,14 @@ describe("the dialog", () => {
     expect(go).not.toHaveBeenCalled();
   });
 
-  it("says what the format changes in the file, and what was not looked at, and looks at the web when asked", async () => {
+  it("lists only the missing pictures for an export, not what the format changes or what was not looked at", async () => {
     const embed = { type: "embed", id: "e", url: "https://example.com", poster: "assets/gone.png", x: 100, y: 200, w: 300, h: 200 } as Element;
     const here = await open([embed]);
     await checkThen(here.session, here.ui, "pptx", "Export", vi.fn());
     const box = await dialog("Before you export");
-    expect(within(box).getByRole("region", { name: "What changes in the file" }).textContent).toContain("Embedded web pages (1)");
-    const notChecked = within(box).getByRole("region", { name: "Not checked" });
-    expect(notChecked.textContent).toContain("1 web address");
-    expect(within(notChecked).getByRole("button", { name: /Check web addresses/ })).toBeTruthy();
+    expect(within(box).getByText(/gone\.png/)).toBeTruthy();
+    expect(within(box).queryByRole("region", { name: "What changes in the file" })).toBeNull();
+    expect(within(box).queryByRole("region", { name: "Not checked" })).toBeNull();
   });
 });
 

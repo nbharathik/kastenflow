@@ -9,7 +9,7 @@ import { keyLabel, useKeys } from "../shortcuts/store";
 import { smartAvailable } from "../smart/availability";
 import { smartChoices } from "../smart/author/starter-list";
 import { startNewDeck } from "../slides/store";
-import { captureCard } from "../workspace/overlays/commands";
+import { captureCard } from "../workspace/capture-card";
 import { useWorkspace } from "../workspace/store";
 
 export interface HomeAction {

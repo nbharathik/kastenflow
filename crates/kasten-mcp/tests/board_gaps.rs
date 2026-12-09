@@ -87,6 +87,12 @@ fn reach(change: &BoardChange) -> Reach {
         BoardChange::Source { .. } => {
             Reach::Editor("what a board made from a page remembers about the page, kept by the app")
         }
+        BoardChange::Size { .. } => Reach::Agent("board_edit: resize"),
+        BoardChange::Fit { .. } => Reach::Agent("board_edit: fit"),
+        BoardChange::Align { .. } => Reach::Agent("board_edit: align"),
+        BoardChange::Distribute { .. } => Reach::Agent("board_edit: distribute"),
+        BoardChange::Arrange { .. } => Reach::Agent("board_edit: arrange"),
+        BoardChange::Lock { .. } => Reach::Agent("board_edit: lock"),
     }
 }
 

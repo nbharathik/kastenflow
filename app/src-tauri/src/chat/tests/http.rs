@@ -146,7 +146,7 @@ fn claude_is_asked_with_its_headers_and_streams_back() {
         asked.head
     );
     assert_eq!(header(&asked.head, "x-api-key"), Some("sk-test"));
-    assert_eq!(header(&asked.head, "anthropic-version"), Some("2023-06-01"));
+    assert_eq!(header(&asked.head, "anthropic-version"), Some("2026-10-21"));
     assert_eq!(header(&asked.head, "authorization"), None);
     assert_eq!(asked.body["model"], "model-large");
     assert_eq!(asked.body["max_tokens"], 16_000);

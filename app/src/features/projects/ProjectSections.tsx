@@ -1,6 +1,6 @@
 // The sections of a project's home, each a card of the dashboard.
 
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, memo, Suspense, useMemo, useState, type ReactNode } from "react";
 
 import { relativeTime } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
@@ -16,7 +16,7 @@ import { useWorkspace } from "../workspace/store";
 import { Capture } from "../workspace/views/Capture";
 import type { ProjectSection as SectionId } from "./home";
 import { newBoard, newPage } from "./home-actions";
-import { inFolder, partsOf, type ProjectParts } from "./project-data";
+import { inFolder, sharedParts, type ProjectParts } from "./project-data";
 import { ProjectSummary } from "./ProjectSummary";
 
 const ProjectKanban = lazy(() => import("./ProjectKanban").then((m) => ({ default: m.ProjectKanban })));
@@ -32,28 +32,35 @@ function useParts(project: NoteMeta): ProjectParts {
   const notes = useWorkspace((s) => s.notes);
   const boards = useBoards((s) => s.list);
   const decks = useDecks((s) => s.list);
-  return useMemo(() => partsOf(notes, boards, project, decks), [notes, boards, project, decks]);
+  return useMemo(() => sharedParts(notes, boards, project, decks), [notes, boards, project, decks]);
 }
 
-export function ProjectSection({ id, project, folder }: SectionProps) {
-  const parts = useParts(project);
+/** The sections that read the project's parts follow its notes, boards and
+ * decks; the others (a quick note, to-dos, the task board) do not, so a change
+ * to a note leaves them alone. */
+function WithParts({ project, children }: { project: NoteMeta; children: (parts: ProjectParts) => ReactNode }) {
+  return <>{children(useParts(project))}</>;
+}
+
+/** Memoized: the home draws its sections again only when the project, a section or the folder is another. */
+export const ProjectSection = memo(function ProjectSection({ id, project, folder }: SectionProps) {
   switch (id) {
     case "summary":
-      return <ProjectSummary project={project} parts={parts} />;
+      return <WithParts project={project}>{(parts) => <ProjectSummary project={project} parts={parts} />}</WithParts>;
     case "capture":
       return <QuickNote folder={folder} />;
     case "todo":
       return <Todos project={project} folder={folder} />;
     case "recent":
-      return <Recent parts={parts} />;
+      return <WithParts project={project}>{(parts) => <Recent parts={parts} />}</WithParts>;
     case "pages":
-      return <Pages parts={parts} folder={folder} />;
+      return <WithParts project={project}>{(parts) => <Pages parts={parts} folder={folder} />}</WithParts>;
     case "cards":
-      return <Cards parts={parts} />;
+      return <WithParts project={project}>{(parts) => <Cards parts={parts} />}</WithParts>;
     case "boards":
-      return <Boards parts={parts} folder={folder} title={titleOf(project)} />;
+      return <WithParts project={project}>{(parts) => <Boards parts={parts} folder={folder} title={titleOf(project)} />}</WithParts>;
     case "decks":
-      return <Decks parts={parts} folder={folder} />;
+      return <WithParts project={project}>{(parts) => <Decks parts={parts} folder={folder} />}</WithParts>;
     case "kanban":
       return (
         <Suspense fallback={<DashCard title="Task board" icon="kanban"><DashEmpty>Opening the board…</DashEmpty></DashCard>}>
@@ -61,7 +68,7 @@ export function ProjectSection({ id, project, folder }: SectionProps) {
         </Suspense>
       );
   }
-}
+});
 
 /** A thought caught into the project as a card, with the same box as
  * Home's and the Inbox's; Recently edited lists it. */

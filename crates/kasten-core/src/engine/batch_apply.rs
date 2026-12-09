@@ -11,7 +11,8 @@
 //! changed before the batch started and could not be committed (too big for
 //! the backup) are left as they are.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 use std::thread::ThreadId;
 
 use serde_json::{Value, json};
@@ -23,6 +24,7 @@ use crate::batch::{self, refused};
 use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::policy::BATCH_CHECKPOINT_OVER;
+use crate::preimage::{Image, Recording};
 use crate::time::Instant;
 
 /// Whose guardrails a batch is held to.
@@ -53,7 +55,7 @@ pub(super) struct Running {
 
 /// While it lives, the thread's ops join the batch; dropping it (even in a
 /// panic) ends that.
-struct Scope<'a>(&'a Kasten);
+struct Scope<'a>(&'a Kasten, Recording);
 
 impl<'a> Scope<'a> {
     fn start(kasten: &'a Kasten) -> Scope<'a> {
@@ -61,7 +63,13 @@ impl<'a> Scope<'a> {
             thread: std::thread::current().id(),
             paths: BTreeSet::new(),
         });
-        Scope(kasten)
+        // From here every file the batch writes is noted as it was first.
+        Scope(kasten, Recording::start())
+    }
+
+    /// What the files the batch wrote held before its first write to each.
+    fn images(&self) -> BTreeMap<PathBuf, Image> {
+        self.1.take()
     }
 
     /// The files the batch wrote so far.
@@ -154,11 +162,12 @@ impl Kasten {
         let mut ran: Vec<String> = Vec::new();
         let mut rolled: Option<Revision> = None;
         let outcome = self.apply_committing(actor, "batch", false, now.millis, &trailers, |_| {
-            let started = Before {
+            let mut started = Before {
                 dirty: history.dirty()?.into_iter().collect(),
                 tally: actor
                     .session()
                     .and_then(|s| self.state().tallies.get(s).cloned()),
+                images: BTreeMap::new(),
             };
             self.refuse_unsaved(ops, &started.dirty)?;
             let scope = Scope::start(self);
@@ -185,6 +194,7 @@ impl Kasten {
                 },
             );
             let paths = scope.paths();
+            started.images = scope.images();
             drop(scope);
             match results {
                 Ok(results) => {

@@ -163,7 +163,28 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
         ));
         slides.push(json!({ "n": i + 1, "id": slide.id, "layout": slide.layout, "title": title, "elements": slide.elements.len(), "steps": slide.steps, "hidden": slide.hidden, "errors": e, "warnings": w, "info": n }));
     }
-    let data = json!({ "deck": name, "title": deck.title, "theme": deck.theme.name, "size": { "w": deck.size.w, "h": deck.size.h }, "hash": text.hash, "slides": slides });
+    // Slides put aside are not in the flow, so they have no number; the ids are what set_slide_flags takes to bring them back.
+    let mut aside = Vec::new();
+    for entry in &deck.archive {
+        let title = slide_title(&deck, &entry.slide);
+        aside.push(json!({ "id": entry.slide.id, "title": title }));
+        lines.push(format!(
+            "Archived  {}  \"{}\"  (set_slide_flags with archived false brings it back)",
+            entry.slide.id, title
+        ));
+    }
+    // What the last session left for this one (deck_script resume_set): read it first and carry on in the same design.
+    let resume = super::scripts::resume_of(store, &name);
+    if let Some(note) = &resume {
+        lines.push(format!(
+            "Resume note from the last session (deck_script lists the saved scripts and the design note):\n{}",
+            note.trim_end()
+        ));
+    }
+    let mut data = json!({ "deck": name, "title": deck.title, "theme": deck.theme.name, "size": { "w": deck.size.w, "h": deck.size.h }, "hash": text.hash, "slides": slides, "archived": aside });
+    if let Some(note) = resume {
+        data["resume"] = json!(note);
+    }
     Ok(ToolOutput {
         text: lines.join("\n"),
         data: Some(data),

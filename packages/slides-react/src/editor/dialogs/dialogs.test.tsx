@@ -101,6 +101,17 @@ describe("Print or save as PDF", () => {
     expect(print).toHaveBeenCalledWith({ steps: "each", notes: true });
   });
 
+  it("saves a PDF with the pages chosen, and not with notes", async () => {
+    const pdf = vi.fn();
+    const kit = await mountDialogs({ dialog: "export" });
+    act(() => void (kit.ui.actions = { pdf }));
+    fireEvent.click(screen.getByLabelText("Speaker notes under each slide (handout)"));
+    expect(button("Save PDF").hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByLabelText("Speaker notes under each slide (handout)"));
+    fireEvent.click(button("Save PDF"));
+    expect(pdf).toHaveBeenCalledWith({ steps: "final" });
+  });
+
   it("cannot print where the host cannot", async () => {
     await mountDialogs({ dialog: "export" });
     expect(button("Print…").hasAttribute("disabled")).toBe(true);

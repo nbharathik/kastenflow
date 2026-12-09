@@ -32,6 +32,8 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
       </p>
     );
   }
+  // A group's count is all its to-dos, even while only some are drawn.
+  const totals = new Map(groups.map((g) => [g.key, g.rows.length]));
   let left = shown;
   const drawn = groups.flatMap((g) => {
     if (left <= 0) return [];
@@ -42,19 +44,22 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
   return (
     <div onKeyDown={moveBetweenTodos}>
       {drawn.map((g) => (
-        <section key={g.key} className="mt-7" aria-label={g.label}>
-          {g.path ? (
-            <button type="button" onClick={(e) => openPath(g.path!, howFrom(e))} className="inline-flex items-center gap-1.5 rounded px-1 text-14 font-semibold hover:bg-line/50">
-              {g.icon && <IconOrEmoji icon={g.icon} />}
-              {g.label}
-            </button>
-          ) : (
-            <h2 className={`flex items-center gap-1.5 px-1 text-14 font-semibold ${g.tone === "late" ? "text-danger" : g.tone === "today" ? "text-accent" : ""}`}>
-              {g.icon && <IconOrEmoji icon={g.icon} />}
-              {g.label}
-            </h2>
-          )}
-          <ul className="mt-1.5">
+        <section key={g.key} className="kasten-tasks-group" aria-label={g.label}>
+          <div className="kasten-tasks-group-head">
+            {g.path ? (
+              <button type="button" onClick={(e) => openPath(g.path!, howFrom(e))} className="kasten-tasks-group-title">
+                {g.icon && <IconOrEmoji icon={g.icon} />}
+                {g.label}
+              </button>
+            ) : (
+              <h2 className={`kasten-tasks-group-title${g.tone === "late" ? " is-late" : g.tone === "today" ? " is-today" : ""}`}>
+                {g.icon && <IconOrEmoji icon={g.icon} />}
+                {g.label}
+              </h2>
+            )}
+            <span className="kasten-tasks-count">{totals.get(g.key) ?? g.rows.length}</span>
+          </div>
+          <ul className="kasten-tasks-list">
             {g.rows.map((row) => (
               <Row key={`${row.path}:${row.line}`} row={row} by={by} today={today} />
             ))}
@@ -85,14 +90,12 @@ function moveBetweenTodos(event: KeyboardEvent<HTMLDivElement>): void {
 function Row({ row, by, today }: { row: TaskRow; by: Grouping; today: string }) {
   const late = !row.done && row.due !== null && row.due < today;
   return (
-    <li className="group flex items-start gap-2.5 rounded-md px-1 py-1 hover:bg-line/30">
-      <input type="checkbox" className="mt-[3px] size-4 shrink-0 accent-[var(--color-accent)]" checked={row.done} aria-label={row.text} onChange={() => void tickTask(row)} />
-      <span className={`min-w-0 flex-1 text-14 ${row.done ? "text-muted line-through" : ""}`}>{row.text}</span>
-      {row.due && (
-        <span className={`shrink-0 rounded px-1.5 text-12 leading-5 ${late ? "bg-danger/10 text-danger" : row.due === today ? "bg-accent/10 text-accent" : "bg-line/60 text-muted"}`}>{row.due === today ? "Today" : row.due}</span>
-      )}
+    <li className={`kasten-tasks-row${row.done ? " is-done" : ""}`}>
+      <input type="checkbox" checked={row.done} aria-label={row.text} onChange={() => void tickTask(row)} />
+      <span className="kasten-tasks-text">{row.text}</span>
+      {row.due && <span className={`kasten-tasks-due${late ? " is-late" : row.due === today ? " is-today" : ""}`}>{row.due === today ? "Today" : row.due}</span>}
       {by !== "page" && (
-        <button type="button" onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))} className="max-w-[40%] shrink-0 truncate text-13 text-muted hover:text-ink hover:underline">
+        <button type="button" onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))} className="kasten-tasks-from">
           <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {isDay(row.title) ? shortDay(row.title) : row.title}
         </button>
       )}

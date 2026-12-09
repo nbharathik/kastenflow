@@ -1,12 +1,12 @@
 //! `build_deck`: a whole deck from one structured spec. Each slide names a layout and the words for its slots, and may
-//! have elements, speaker notes and steps of its own. The spec is checked first and every problem is told at once; the
-//! deck is made in memory and written as one new deck, so it is one change to undo and, in a vault that reviews an
-//! assistant's work, one proposal.
+//! have elements, speaker notes and steps of its own. The spec is checked first (`build_spec.rs`) and every problem is
+//! told at once; the deck is made in memory and written as one new deck, so it is one change to undo and, in a vault
+//! that reviews an assistant's work, one proposal.
 
-use std::collections::BTreeMap;
+use serde_json::{Value, json};
 
-use serde_json::{Map, Value, json};
-
+use super::build_spec::{Steps, text};
+pub(super) use super::build_spec::{Wanted, read_slide};
 use super::edit::apply_all;
 use super::read::slide_title;
 use super::session::Agent;
@@ -21,190 +21,7 @@ use crate::themes;
 const MOST_SLIDES: usize = 100;
 /// The most problems told one by one.
 const MOST_TOLD: usize = 20;
-/// The most clicks a slide has.
-const MOST_STEPS: u64 = 50;
 const DECK_FIELDS: [&str; 4] = ["title", "theme", "slides", "project"];
-const SLIDE_FIELDS: [&str; 8] = [
-    "layout", "slots", "image", "elements", "notes", "steps", "hidden", "backup",
-];
-const RECIPES: [&str; 3] = ["reveal", "walkthrough", "spotlight"];
-
-/// How a slide's clicks are asked for.
-enum Steps {
-    Count(u64),
-    Recipe {
-        recipe: String,
-        ids: Option<Vec<String>>,
-    },
-}
-
-/// One slide of the spec, once it is known to be well formed.
-struct Wanted {
-    layout: String,
-    content: BTreeMap<String, String>,
-    image: Option<(String, Option<String>)>,
-    elements: Vec<Value>,
-    notes: Option<String>,
-    hidden: bool,
-    backup: bool,
-    steps: Option<Steps>,
-}
-
-/// Where a field is, for a message: `slides[2].notes`, or `title` at the top.
-fn path(at: &str, key: &str) -> String {
-    if at.is_empty() {
-        key.to_owned()
-    } else {
-        format!("{at}.{key}")
-    }
-}
-
-fn text<'a>(
-    object: &'a Map<String, Value>,
-    key: &str,
-    at: &str,
-    errors: &mut Vec<String>,
-) -> Option<&'a str> {
-    match object.get(key) {
-        None | Some(Value::Null) => None,
-        Some(Value::String(s)) => Some(s.as_str()),
-        Some(_) => {
-            errors.push(format!("`{}` must be text", path(at, key)));
-            None
-        }
-    }
-}
-
-fn flag(object: &Map<String, Value>, key: &str, at: &str, errors: &mut Vec<String>) -> bool {
-    match object.get(key) {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(_) => {
-            errors.push(format!("`{}` must be true or false", path(at, key)));
-            false
-        }
-    }
-}
-
-fn steps_of(value: &Value, at: &str, errors: &mut Vec<String>) -> Option<Steps> {
-    let told = format!(
-        "`{at}.steps` is a number of clicks (0 to {MOST_STEPS}), a recipe ({}), or {{recipe, ids?}}",
-        RECIPES.join(", ")
-    );
-    let recipe = |name: &str| RECIPES.contains(&name).then(|| name.to_owned());
-    let found = match value {
-        Value::Null => return None,
-        Value::Number(n) => n.as_u64().filter(|n| *n <= MOST_STEPS).map(Steps::Count),
-        Value::String(name) => recipe(name).map(|recipe| Steps::Recipe { recipe, ids: None }),
-        Value::Object(object) => object
-            .get("recipe")
-            .and_then(Value::as_str)
-            .and_then(recipe)
-            .map(|recipe| {
-                let ids = object.get("ids").and_then(Value::as_array).map(|list| {
-                    list.iter()
-                        .filter_map(|v| v.as_str().map(str::to_owned))
-                        .collect()
-                });
-                Steps::Recipe { recipe, ids }
-            }),
-        _ => None,
-    };
-    if found.is_none() {
-        errors.push(told);
-    }
-    found
-}
-
-/// Reads one slide of the spec, adding what is wrong with it to `errors`.
-fn read_slide(item: &Value, at: &str, errors: &mut Vec<String>) -> Option<Wanted> {
-    let Some(object) = item.as_object() else {
-        errors.push(format!("`{at}` must be an object {{layout, slots, ...}}"));
-        return None;
-    };
-    let before = errors.len();
-    for key in object
-        .keys()
-        .filter(|k| !SLIDE_FIELDS.contains(&k.as_str()))
-    {
-        errors.push(format!(
-            "`{at}.{key}` is not a field of a slide. The fields are: {}",
-            SLIDE_FIELDS.join(", ")
-        ));
-    }
-    let layout = text(object, "layout", at, errors)
-        .unwrap_or("title-body")
-        .to_owned();
-    let mut content = BTreeMap::new();
-    match object.get("slots") {
-        None | Some(Value::Null) => {}
-        Some(Value::Object(slots)) => {
-            for (role, words) in slots {
-                match words {
-                    Value::String(words) => {
-                        content.insert(role.clone(), words.clone());
-                    }
-                    _ => errors.push(format!("`{at}.slots.{role}` must be Markdown text")),
-                }
-            }
-        }
-        Some(_) => errors.push(format!(
-            "`{at}.slots` must be an object of the words for each slot, by role"
-        )),
-    }
-    let image = match object.get("image") {
-        None | Some(Value::Null) => None,
-        Some(Value::Object(picture)) => match picture
-            .get("src")
-            .and_then(Value::as_str)
-            .filter(|s| !s.trim().is_empty())
-        {
-            Some(src) => Some((
-                src.to_owned(),
-                picture
-                    .get("alt")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned),
-            )),
-            None => {
-                errors.push(format!(
-                    "`{at}.image.src` is missing: the picture's path, such as assets/figure.png"
-                ));
-                None
-            }
-        },
-        Some(_) => {
-            errors.push(format!("`{at}.image` must be {{src, alt?}}"));
-            None
-        }
-    };
-    let elements = match object.get("elements") {
-        None | Some(Value::Null) => Vec::new(),
-        Some(Value::Array(list)) if list.iter().all(Value::is_object) => list.clone(),
-        Some(_) => {
-            errors.push(format!(
-                "`{at}.elements` must be a list of elements, as add_elements takes them"
-            ));
-            Vec::new()
-        }
-    };
-    let notes = text(object, "notes", at, errors).map(str::to_owned);
-    let (hidden, backup) = (
-        flag(object, "hidden", at, errors),
-        flag(object, "backup", at, errors),
-    );
-    let steps = object.get("steps").and_then(|v| steps_of(v, at, errors));
-    (errors.len() == before).then_some(Wanted {
-        layout,
-        content,
-        image,
-        elements,
-        notes,
-        hidden,
-        backup,
-        steps,
-    })
-}
 
 /// The ids a recipe works on when the spec names none: everything but the title, the subtitle and the lines.
 fn default_ids(deck: &Deck, slide: &str) -> Vec<String> {
@@ -220,10 +37,17 @@ fn default_ids(deck: &Deck, slide: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Builds the slide `wanted` in `engine`; its id, or why it could not be.
-fn build_slide(engine: &mut Engine, wanted: &Wanted) -> Result<String, ToolError> {
+/// Builds the slide `wanted` in `engine`, after the slide `after` (at the end when none); its id, or why it could not be.
+pub(super) fn build_slide(
+    engine: &mut Engine,
+    wanted: &Wanted,
+    after: Option<&str>,
+) -> Result<String, ToolError> {
     let mut input =
         json!({ "layout": wanted.layout, "content": wanted.content, "backup": wanted.backup });
+    if let Some(after) = after {
+        input["after"] = json!(after);
+    }
     if let Some(notes) = wanted.notes.as_deref().filter(|n| !n.trim().is_empty()) {
         input["notes"] = json!(notes);
     }
@@ -350,7 +174,7 @@ pub fn build_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> Too
         let Some(wanted) = read_slide(item, &at, &mut errors) else {
             continue;
         };
-        match build_slide(&mut engine, &wanted) {
+        match build_slide(&mut engine, &wanted, None) {
             Ok(_) => made += 1,
             Err(e) => errors.push(format!("`{at}` ({}): {}", wanted.layout, e.message)),
         }
@@ -393,7 +217,7 @@ pub fn build_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> Too
 }
 
 /// Every problem of the spec in one answer; nothing was written.
-fn told(errors: &[String]) -> ToolError {
+pub(super) fn told(errors: &[String]) -> ToolError {
     let shown: Vec<String> = errors
         .iter()
         .take(MOST_TOLD)

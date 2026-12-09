@@ -13,34 +13,29 @@ use rmcp::model::{
     PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities,
     ServerConfig,
 };
-use rmcp::service::{RequestContext, RoleServer};
+use rmcp::service::{NotificationContext, RequestContext, RoleServer};
 use rmcp::{ServerHandler, tool_handler};
 use serde::Serialize;
 
 use crate::plugins::{PluginTools, plugin_tools, routes_for};
+use crate::schema::slimmed;
 
 const LEAD: &str = "KastenFlow is the user's notes vault: Markdown cards, pages, journal days, projects, whiteboards and slide decks. \
 Capture quick thoughts to the inbox with `capture`. Link related notes by writing [[Their title]], or [[their/path|Their title]] when several notes share the title. \
 Change one section with `replace_section` or add with `append` instead of rewriting a note; `propose_edit` sends a full rewrite to the user for review. \
 Brainstorm on whiteboards. Nothing is ever deleted: `trash_note` moves notes to the trash. ";
 
-/// Only while the Diagrams plugin is on: its tools are not listed otherwise.
-const DIAGRAMS: &str = "Diagrams (flowcharts, architecture, sketches) are draw.io files you draw with typed steps, never with XML: make one with `diagram_new` (from a spec, a Mermaid flowchart or a template), \
-read one with `diagram_describe`, change it with `diagram_edit` (add_node, add_edge, update, move, group, delete, layout…), check it with `diagram_lint` and `diagram_preview`, keep a picture with `diagram_export`, \
-and look shapes up by name with `diagram_find_shapes`. `get_diagram`, `create_diagram` and `update_diagram` read and write the raw XML; prefer the typed tools. `trash_diagram` always waits for the user. ";
-
 const REST: &str = "Slide decks are built and changed with the deck tools (`create_deck`, or `deck_from_note` to start from a note): \
-run `lint_deck` after every batch of changes and fix what it reports. What you make in a deck is marked for the user until they accept it. \
-What the user does with menus is a tool too: `set_parent` and `reorder_children` for sub-pages, `duplicate_note`, `restore_note` (see `list_trash`), `set_note_meta`, `apply_template`, `journal_day` (with `project`, a project's own journal; so do `journal_append` and `get_journal`), \
-`list_tasks` with `set_task`, `add_comment` for pointing something out without changing their text, `create_collection` for saved searches, `add_reference` (always waits), `board_edit` for whiteboards, \
-`list_projects` with `create_project` and `set_project_state`, `list_setups` with `save_project_setup` (always waits), and `undo_session` to take back your own session. \
-To lay out a page by its blocks (columns, toggles, callouts, tables, tasks, embeds), read it with `read_page_blocks` and change it with `edit_page`: each step names blocks by the id and hash you were given, the hash must match, and when you are told a block \"changed since\" you read it, nothing was written, so read the page again and redo the steps. \
-Some writes come back as `pending_review` with a proposal id; the user decides those. Locked notes are read-only.";
+run `lint_deck` after every batch of changes and fix what it reports. \
+What the user does with menus has a tool too (sub-pages, tasks, comments, saved searches, references, projects, the trash): look in the tool list. \
+For whiteboards, `read_board` with kind `help` says how to lay one out. \
+A Studio is a project whose page you write whole as html, css and js: call the `studio` tool with kind `help` first. \
+Before writing pages, slides or boards, call `skills` (list) and follow the active ones for that kind of work. \
+`undo_session` takes back your own session. Some writes come back as `pending_review` with a proposal id; the user decides those. Locked notes are read-only.";
 
 /// What the server tells an agent on connecting: how to work in the vault,
 /// then how to build a page by blocks, then in its slide decks, then how to
-/// draw diagrams (the text of the `kasten-diagrams` skill, written from the
-/// style catalogue).
+/// draw diagrams (the short form of the `kasten-diagrams` skill).
 pub(crate) fn instructions() -> &'static str {
     static TEXT: OnceLock<String> = OnceLock::new();
     TEXT.get_or_init(|| build(true, true, true))
@@ -61,10 +56,7 @@ pub(crate) fn instructions_for(config: &kasten_core::Config) -> String {
 }
 
 fn build(diagrams: bool, latex: bool, smart: bool) -> String {
-    let mut parts = vec![format!(
-        "{LEAD}{}{REST}",
-        if diagrams { DIAGRAMS } else { "" }
-    )];
+    let mut parts = vec![format!("{LEAD}{REST}")];
     parts.push(crate::agent_guide::GUIDE.to_owned());
     parts.push(crate::page_instructions::RECIPE.to_owned());
     if latex {
@@ -78,9 +70,17 @@ fn build(diagrams: bool, latex: bool, smart: bool) -> String {
     }
     parts.push(crate::decks::instructions());
     if diagrams {
-        parts.push(kasten_core::diagrams::presets::instructions());
+        parts.push(crate::diagram_guide::guide());
     }
     parts.join("\n\n")
+}
+
+/// What the server tells an agent on connecting, for the vault `kasten` (smart pages are talked about wherever any of
+/// the vault may use them).
+pub(crate) fn instructions_of(kasten: &Kasten) -> String {
+    let mut config = kasten.config();
+    config.set_plugin_enabled(kasten_core::SMART_PLUGIN, kasten.smart_enabled_anywhere());
+    instructions_for(&config)
 }
 
 /// Sessions for HTTP, where a request may come without a connection: a
@@ -98,10 +98,28 @@ enum Sessions {
     Shared(SharedSessions),
 }
 
+/// The HTTP connection a request came in on, put in the request's extensions by the HTTP server. A client that keeps no MCP
+/// session (the current protocol names it in each request) is told apart from another of its name by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Connection(pub u64);
+
+/// The task that tells one HTTP session's client when its tools change; it ends with the session's server.
+#[derive(Default)]
+struct Watching(Mutex<Option<tokio::task::JoinHandle<()>>>);
+
+impl Drop for Watching {
+    fn drop(&mut self) {
+        if let Some(task) = self.0.get_mut().unwrap_or_else(|p| p.into_inner()).take() {
+            task.abort();
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct KastenServer {
     pub kasten: Arc<Kasten>,
     sessions: Sessions,
+    watching: Arc<Watching>,
     /// The tools every vault has; a plugin's are added while it is on.
     pub tool_router: ToolRouter<KastenServer>,
     plugins: Arc<Vec<PluginTools>>,
@@ -126,15 +144,24 @@ fn client_name(context: &RequestContext<RoleServer>) -> String {
         .unwrap_or_else(|| "agent".to_owned())
 }
 
-/// Which HTTP session a request belongs to: the MCP session the server
-/// gave its connection, or, for a request that has none, its client.
+/// The key of an HTTP session: the MCP session the server gave the client, or, for a request that has none, the client's name
+/// on the connection it came in on (two clients of one name, or none, are two sessions, so one cannot undo the other's work).
+fn key_of(mcp_session: Option<&str>, connection: Option<Connection>, client: &str) -> String {
+    match (mcp_session, connection) {
+        (Some(id), _) => format!("session {id}"),
+        (None, Some(Connection(n))) => format!("client {client} on connection {n}"),
+        (None, None) => format!("client {client}"),
+    }
+}
+
+/// Which HTTP session a request belongs to.
 fn session_key(context: &RequestContext<RoleServer>, client: &str) -> String {
-    context
-        .extensions
-        .get::<hyper::http::request::Parts>()
+    let parts = context.extensions.get::<hyper::http::request::Parts>();
+    let id = parts
         .and_then(|parts| parts.headers.get("mcp-session-id"))
-        .and_then(|id| id.to_str().ok())
-        .map_or_else(|| format!("client {client}"), |id| format!("session {id}"))
+        .and_then(|id| id.to_str().ok());
+    let connection = parts.and_then(|parts| parts.extensions.get::<Connection>().copied());
+    key_of(id, connection, client)
 }
 
 impl KastenServer {
@@ -142,23 +169,28 @@ impl KastenServer {
         KastenServer {
             kasten,
             sessions: Sessions::Own(Arc::new(Mutex::new(None))),
+            watching: Arc::default(),
             tool_router: Self::core_router(),
             plugins: Arc::new(plugin_tools()),
-            slides_more: Self::slides_more_tools(),
+            slides_more: slimmed(Self::slides_more_tools()),
         }
     }
 
     /// The tools every vault has, whatever plugins are on. Of the deck tools, the ones that start a deck and the guide to
     /// making one; the rest are listed while the vault has a deck (`live_router`).
     pub fn core_router() -> ToolRouter<KastenServer> {
-        Self::read_tools()
-            + Self::write_tools()
-            + Self::board_tools()
-            + Self::page_tools()
-            + Self::structure_tools()
-            + Self::parity_tools()
-            + Self::slides_entry_tools()
-            + Self::selection_tools()
+        slimmed(
+            Self::read_tools()
+                + Self::write_tools()
+                + Self::board_tools()
+                + Self::page_tools()
+                + Self::structure_tools()
+                + Self::studio_tools()
+                + Self::skills_tools()
+                + Self::parity_tools()
+                + Self::slides_entry_tools()
+                + Self::selection_tools(),
+        )
     }
 
     /// Every tool there is, plugins' included, all the deck tools, and the one that stands in for
@@ -167,8 +199,7 @@ impl KastenServer {
         plugin_tools()
             .into_iter()
             .fold(Self::core_router(), |all, (_, tools)| all + tools)
-            + Self::smart_request_tools()
-            + Self::slides_more_tools()
+            + slimmed(Self::smart_request_tools() + Self::slides_more_tools())
     }
 
     /// The tools a client sees now: the core ones, and each plugin's while the
@@ -178,17 +209,40 @@ impl KastenServer {
     /// one tool listed instead is `request_smart_pages`. The deck tools that edit and look
     /// at a deck are listed while the vault has a deck; before that, only the ones that start one.
     pub fn live_router(&self) -> ToolRouter<KastenServer> {
-        let mut config = self.kasten.config();
-        let smart = self.kasten.smart_enabled_anywhere();
+        Self::listed(
+            &self.kasten,
+            &self.tool_router,
+            &self.plugins,
+            &self.slides_more,
+        )
+    }
+
+    /// `live_router` from its parts, so `server_status` can say what is listed without a server.
+    pub(crate) fn listed(
+        kasten: &Kasten,
+        core: &ToolRouter<KastenServer>,
+        plugins: &[PluginTools],
+        slides_more: &ToolRouter<KastenServer>,
+    ) -> ToolRouter<KastenServer> {
+        let mut config = kasten.config();
+        let smart = kasten.smart_enabled_anywhere();
         config.set_plugin_enabled(kasten_core::SMART_PLUGIN, smart);
-        let mut listed = routes_for(&self.tool_router, &self.plugins, &config);
-        if crate::slides_group::has_decks(&self.kasten) {
-            listed += self.slides_more.clone();
+        let mut listed = routes_for(core, plugins, &config);
+        if crate::slides_group::has_decks(kasten) {
+            listed += slides_more.clone();
         }
         if smart {
             listed
         } else {
-            listed + Self::smart_request_tools()
+            listed + slimmed(Self::smart_request_tools())
+        }
+    }
+
+    /// How the client is connected: one process per client over stdio, or shared sessions over HTTP.
+    pub fn transport(&self) -> &'static str {
+        match self.sessions {
+            Sessions::Own(_) => "stdio",
+            Sessions::Shared(_) => "http",
         }
     }
 
@@ -295,7 +349,34 @@ impl ServerHandler for KastenServer {
         request: ReadResourceRequestParams,
         _context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
-        crate::mcp_resources::read(&request.uri, self.kasten.smart_enabled_anywhere())
+        crate::mcp_resources::read(
+            &request.uri,
+            self.kasten.smart_enabled_anywhere(),
+            &self.kasten,
+        )
+    }
+
+    /// An HTTP client that has finished its handshake hears of changes to the tools, as a stdio client does (`stdio` starts that
+    /// watch for its one client): the task ends with this session's server.
+    async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
+        // Each new connection leaves the build it was offered, for the app to compare with its own.
+        let client = context
+            .peer
+            .peer_info()
+            .map(|info| info.client_info.name.clone())
+            .unwrap_or_default();
+        crate::build::record_connection(&self.kasten, &client);
+        if !matches!(self.sessions, Sessions::Shared(_)) {
+            return;
+        }
+        let task = tokio::spawn(crate::config_watch::watch(
+            Arc::clone(&self.kasten),
+            context.peer.clone(),
+        ));
+        let mut slot = self.watching.0.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(old) = slot.replace(task) {
+            old.abort();
+        }
     }
 
     fn get_info(&self) -> ServerConfig {
@@ -307,17 +388,35 @@ impl ServerHandler for KastenServer {
                 .build(),
         )
         .with_server_info(
-            Implementation::new("kasten", kasten_core::VERSION)
+            // The version and a short hash of the tool names: an agent that kept an older server running shows an
+            // older hash, in its own list of servers.
+            Implementation::new("kasten", crate::build::announced_version())
                 .with_title(kasten_core::PRODUCT_NAME),
         )
-        .with_instructions(instructions_for(&{
-            // Smart pages are talked about wherever any of the vault may use them.
-            let mut config = self.kasten.config();
-            config.set_plugin_enabled(
-                kasten_core::SMART_PLUGIN,
-                self.kasten.smart_enabled_anywhere(),
-            );
-            config
-        }))
+        .with_instructions(instructions_of(&self.kasten))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_request_without_an_mcp_session_is_kept_apart_by_its_connection_and_never_pooled_with_another_clients()
+     {
+        // A session the server gave wins, whatever the connection.
+        assert_eq!(
+            key_of(Some("abc"), Some(Connection(3)), "claude"),
+            key_of(Some("abc"), Some(Connection(4)), "other")
+        );
+        // Without one, two clients of the same name (or of no name) are two sessions when they are on two connections.
+        let a = key_of(None, Some(Connection(1)), "agent");
+        let b = key_of(None, Some(Connection(2)), "agent");
+        assert_ne!(a, b);
+        // The same connection is the same session, and a name still tells clients apart.
+        assert_eq!(a, key_of(None, Some(Connection(1)), "agent"));
+        assert_ne!(a, key_of(None, Some(Connection(1)), "other-agent"));
+        // No connection to go by (a request built by hand): the old key, by name.
+        assert_eq!(key_of(None, None, "agent"), "client agent");
     }
 }

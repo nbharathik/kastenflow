@@ -55,11 +55,11 @@ describe("the place under a point", () => {
 });
 
 describe("a click on a table", () => {
-  it("selects it whole the first time, and picks the cell under the pointer when it is clicked selected", async () => {
+  it("picks the cell under the pointer at the first click, with the table selected", async () => {
     const { session, grid, click } = await open();
     click(210, 160);
     expect(session.state.selection).toEqual([grid]);
-    expect(session.state.cells).toBeNull();
+    expect(session.state.cells).toEqual(selectionAt(grid, { row: 1, col: 1 }));
     click(210, 160);
     expect(session.state.cells).toEqual(selectionAt(grid, { row: 1, col: 1 }));
     expect(session.state.editing).toBeNull();

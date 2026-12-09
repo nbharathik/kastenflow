@@ -266,6 +266,65 @@ pub trait Store {
     fn run_generator(&mut self, _job: &GeneratorJob) -> StoreResult<GeneratorDrawn> {
         unavailable("Running a code picture")
     }
+
+    /// The scripts and notes saved beside the deck `deck` (`results.js`, `design.txt`, `resume.txt`), by name.
+    /// A store with no such folder answers that it cannot; one with none yet answers an empty list.
+    fn script_files(&mut self, _deck: &str) -> StoreResult<Vec<StoredScript>> {
+        unavailable("Saved scripts")
+    }
+
+    /// Saves one of them whole: `base` is the hash it was read with (empty for a new file). Answers the new hash.
+    fn script_save(
+        &mut self,
+        _deck: &str,
+        _file: &str,
+        _text: &str,
+        _base: &str,
+    ) -> StoreResult<String> {
+        unavailable("Saving a script")
+    }
+
+    /// Runs a saved script where programs are run safely (in KastenFlow, the app's sandbox) and answers with the
+    /// slide steps it returned. A failure says why in a sentence with the line of the script.
+    fn run_script(&mut self, _job: &ScriptJob) -> StoreResult<ScriptRan> {
+        unavailable("Running a script")
+    }
+}
+
+/// A file saved beside a deck.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoredScript {
+    /// `results.js`, `design.txt` or `resume.txt`.
+    pub name: String,
+    pub text: String,
+    /// Names the version of the text: the same text always has the same hash.
+    pub hash: String,
+}
+
+/// A saved script to run for the deck `deck`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScriptJob {
+    /// The deck as the store names it: a person's "Allow to run" is kept for it.
+    pub deck: String,
+    /// The script's name without `.js`, for the words of an error.
+    pub name: String,
+    /// The script's whole text.
+    pub code: String,
+    /// What it reads, from its `@input` lines.
+    pub inputs: Vec<crate::model::GeneratorInput>,
+    /// The deck's colours by token for the builder.
+    pub theme: std::collections::BTreeMap<String, String>,
+}
+
+/// What a script returned.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScriptRan {
+    /// The JSON the script returned: `{ "slides": [...] }`.
+    pub steps: Value,
+    /// When it ran, in milliseconds since 1970.
+    pub at: u64,
+    pub warnings: Vec<String>,
+    pub logs: Vec<String>,
 }
 
 /// A code picture's program to run, for the deck `deck`.

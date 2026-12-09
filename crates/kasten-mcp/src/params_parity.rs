@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct DuplicateNoteArgs {
     /// The note to copy: its id, title or vault path.
     pub note: String,
@@ -17,6 +18,7 @@ pub struct DuplicateNoteArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct RestoreNoteArgs {
     /// What to bring back: the path list_trash gives, the path the note had,
     /// or its title.
@@ -25,6 +27,7 @@ pub struct RestoreNoteArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct SetNoteMetaArgs {
     /// The note: its id, title or vault path.
     pub note: String,
@@ -38,6 +41,7 @@ pub struct SetNoteMetaArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ApplyTemplateArgs {
     /// The empty page to fill: its id, title or vault path.
     pub note: String,
@@ -49,6 +53,7 @@ pub struct ApplyTemplateArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct JournalDayArgs {
     /// The day, YYYY-MM-DD. Defaults to today (UTC).
     pub date: Option<String>,
@@ -58,6 +63,7 @@ pub struct JournalDayArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ListTasksArgs {
     /// `open` (default), `done` or `all`.
     pub status: Option<String>,
@@ -77,6 +83,7 @@ pub struct ListTasksArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct SetTaskArgs {
     /// The note the to-do is in: its id, title or vault path.
     pub note: String,
@@ -91,6 +98,7 @@ pub struct SetTaskArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ListProjectsArgs {
     /// Today, YYYY-MM-DD, for what is overdue. Defaults to today (UTC).
     pub today: Option<String>,
@@ -98,6 +106,7 @@ pub struct ListProjectsArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct AddCommentArgs {
     /// The page: its id, title or vault path.
     pub note: String,
@@ -113,6 +122,7 @@ pub struct AddCommentArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ResolveCommentArgs {
     /// The page: its id, title or vault path.
     pub note: String,
@@ -124,6 +134,7 @@ pub struct ResolveCommentArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ListCommentsArgs {
     /// The page: its id, title or vault path.
     pub note: String,
@@ -133,6 +144,7 @@ pub struct ListCommentsArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct CreateCollectionArgs {
     /// The saved search's name.
     pub name: String,
@@ -145,6 +157,7 @@ pub struct CreateCollectionArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct UpdateCollectionArgs {
     /// The saved search: its name or its path (views/<name>.yaml).
     pub collection: String,
@@ -157,6 +170,7 @@ pub struct UpdateCollectionArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ListReferencesArgs {
     /// Words that must all be in the reference's key or fields.
     pub query: Option<String>,
@@ -166,6 +180,7 @@ pub struct ListReferencesArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct AddReferenceArgs {
     /// The entry type: article, book, inproceedings, misc...
     #[serde(rename = "type")]
@@ -187,30 +202,70 @@ pub struct AddReferenceArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(tag = "step", rename_all = "snake_case")]
 pub enum BoardStep {
-    /// A new sticky note with its top-left corner at x, y.
-    AddSticky { text: String, x: i64, y: i64 },
-    /// Moves a node's top-left corner to x, y.
+    /// A sticky (260 by 120) at x, y (0 if left out: use `arrange`). Later
+    /// steps may name it by its words.
+    AddSticky {
+        text: String,
+        #[serde(default)]
+        x: i64,
+        #[serde(default)]
+        y: i64,
+    },
+    /// Moves a node's top-left corner to x, y. A node is named by its id or
+    /// its words (a card's title, a section's label, a sticky's text).
     Move { id: String, x: i64, y: i64 },
-    /// Gives a node a size; x and y are its top-left corner (keep its own to
-    /// leave it where it is).
+    /// Sizes a node; x and y, if given, are its new top-left corner.
     Resize {
         id: String,
-        x: i64,
-        y: i64,
+        x: Option<i64>,
+        y: Option<i64>,
         width: i64,
         height: i64,
     },
-    /// Takes nodes off the board with their arrows. Their notes stay.
-    /// Taking off many at once waits for the user.
+    /// An arrow between two nodes (ids or words), from the facing sides unless
+    /// sides are given. Joined nodes keep their arrow.
+    Connect {
+        from: String,
+        to: String,
+        label: Option<String>,
+        from_side: Option<String>,
+        to_side: Option<String>,
+    },
+    /// A titled section around nodes (ids or words), as group_on_board does.
+    Group { ids: Vec<String>, label: String },
+    /// Lines nodes up: `how` is left, centre, right, top, middle or bottom.
+    Align { ids: Vec<String>, how: String },
+    /// Even gaps between three or more nodes: `axis` horizontal or vertical.
+    Distribute { ids: Vec<String>, axis: String },
+    /// Lays nodes out: `mode` grid, columns (`columns` of them) or tree
+    /// (along the arrows, `direction` down or right). No `ids`: every node
+    /// but sections and locked ones; `gap` in px (default 40).
+    Arrange {
+        #[serde(default)]
+        ids: Vec<String>,
+        mode: String,
+        columns: Option<i64>,
+        gap: Option<i64>,
+        direction: Option<String>,
+    },
+    /// Sets stickies and shapes to the height their words need (no `ids`: all).
+    Fit {
+        #[serde(default)]
+        ids: Vec<String>,
+    },
+    /// Locks nodes so later steps leave them alone (or unlocks them). Unlock
+    /// only if the person asks.
+    Lock { ids: Vec<String>, locked: bool },
+    /// Takes nodes off the board with their arrows; their notes stay. Many at
+    /// once waits for the user.
     Remove { ids: Vec<String> },
-    /// Colours nodes or arrows: `1` to `6` or `#rrggbb`; null goes back to
-    /// the default.
+    /// Colours nodes or arrows: `1` to `6` or `#rrggbb`; null is the default.
     Restyle {
         ids: Vec<String>,
         color: Option<String>,
     },
-    /// Styles an arrow: its label, colour, ends (`none` or `arrow`), and
-    /// `line` (straight, curve or elbow) and `dashed`. Leave out what stays.
+    /// Styles an arrow: label, colour, ends (`none` or `arrow`), `line`
+    /// (straight, curve or elbow) and `dashed`. Leave out what stays.
     EdgeStyle {
         id: String,
         label: Option<String>,
@@ -220,17 +275,24 @@ pub enum BoardStep {
         line: Option<String>,
         dashed: Option<bool>,
     },
-    /// Rewords a sticky or a shape (its text), a section (its label) or a web
-    /// link card (its address, which must be an http or https address). A card
-    /// for a note shows the note: change the note instead.
+    /// Rewords a sticky, shape, section label or web link card (an http or
+    /// https address). A note's card shows the note: change the note instead.
     SetText { id: String, text: String },
-    /// A card for a web address (http or https) with its top-left corner at x, y.
-    AddLink { url: String, x: i64, y: i64 },
-    /// An empty section (a titled frame) at x, y with a size, behind the other
-    /// nodes. To put existing nodes in one, use group_on_board.
+    /// A card for a web address (http or https) at x, y.
+    AddLink {
+        url: String,
+        #[serde(default)]
+        x: i64,
+        #[serde(default)]
+        y: i64,
+    },
+    /// An empty section (titled frame) at x, y with a size. To wrap existing
+    /// nodes use `group`.
     AddSection {
         label: String,
+        #[serde(default)]
         x: i64,
+        #[serde(default)]
         y: i64,
         width: i64,
         height: i64,
@@ -240,19 +302,20 @@ pub enum BoardStep {
     AddShape {
         shape: String,
         text: String,
+        #[serde(default)]
         x: i64,
+        #[serde(default)]
         y: i64,
         width: i64,
         height: i64,
     },
-    /// Gives a sticky or shape another outline (the shapes of add_shape); an
-    /// empty one makes it a plain sticky again.
+    /// Gives a sticky or shape another outline (as add_shape); empty makes it
+    /// a plain sticky.
     Reshape { id: String, shape: String },
-    /// Takes arrows off the board by their ids. The cards stay. Taking many
-    /// off at once waits for the user, as it does for cards.
+    /// Takes arrows off by id; cards stay. Many at once waits for the user.
     Unlink { ids: Vec<String> },
-    /// How a note's card shows: `title` only or `expanded` to the whole note;
-    /// null goes back to the title and first lines.
+    /// A note card's look: `title` only or `expanded`; null is title and
+    /// first lines.
     CardSize { id: String, size: Option<String> },
     /// Folds a section to its label (true) or opens it again (false).
     Collapse { id: String, collapsed: bool },
@@ -260,17 +323,19 @@ pub enum BoardStep {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct BoardEditArgs {
     /// The board's title or vault path (`.canvas`).
     pub board: String,
-    /// The steps, in order. All are made or none. Node and arrow ids come
-    /// from read_board; a sticky made by an earlier step can not be named
-    /// until the next call.
+    /// The steps, in order (at most 200), all made or none. Name a node by its
+    /// id (from read_board) or its words, also one a step above made. Layout
+    /// rules: `read_board` with kind `help`.
     pub steps: Vec<BoardStep>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct RenameDiagramArgs {
     /// The diagram: its title or vault path (`.drawio`).
     pub diagram: String,
@@ -280,6 +345,7 @@ pub struct RenameDiagramArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct MoveDiagramArgs {
     /// The diagram: its title or vault path (`.drawio`).
     pub diagram: String,
@@ -289,6 +355,7 @@ pub struct MoveDiagramArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct DuplicateDiagramArgs {
     /// The diagram: its title or vault path (`.drawio`).
     pub diagram: String,
@@ -296,6 +363,7 @@ pub struct DuplicateDiagramArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ListSessionsArgs {
     /// At most this many sessions, newest first (default 20).
     pub limit: Option<usize>,
@@ -303,6 +371,7 @@ pub struct ListSessionsArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ActivityDigestArgs {
     /// How far back to look: a span like `24h` or `3d`, `today`, a day like
     /// `2026-10-23`, or a time like `2026-10-23T08:00:00Z` (all UTC).
@@ -312,6 +381,7 @@ pub struct ActivityDigestArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct UndoSessionArgs {
     /// The session to take back, from list_sessions. Left out takes back
     /// your own. Another session's changes wait for the user's review unless

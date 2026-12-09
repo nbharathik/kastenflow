@@ -17,6 +17,7 @@ import { NotesPane } from "./notes/NotesPane.tsx";
 import { Filmstrip } from "./filmstrip/Filmstrip.tsx";
 import { Gallery, Grid, Outline, usePreloadParts } from "./lazy-parts.tsx";
 import { PanelHost } from "./panels/PanelHost.tsx";
+import { RightDock } from "./dock/RightDock.tsx";
 import { RecoveryHost } from "./recovery/RecoveryHost.tsx";
 import { DeckFonts } from "./fonts/DeckFonts.tsx";
 import { EditorWebPreview } from "./preview/EditorWebPreview.tsx";
@@ -173,6 +174,8 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
     if (event.defaultPrevented || event.nativeEvent.defaultPrevented) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
     if (target?.closest(".ks-dialog")) return;
+    // A page written in at the side (the deck notes) has its own keys: Ctrl+Enter there is not "present".
+    if (target?.closest("[data-ks-own-keys]")) return;
     dispatchKey(event.nativeEvent, context, target?.closest("input, textarea, select, [contenteditable='true']") ? "field" : "canvas");
   };
 
@@ -193,7 +196,7 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
       // sections), lets go of what is selected on the slide. The slide and the lists have their own; a gap between two controls is not this.
       onPointerDown={(event) => {
         const target = event.target;
-        if (target instanceof HTMLElement && isBareBackground(target) && (target.closest(".ks-titlebar") || target.matches(".ks-side-panel, .ks-sp-tabs, .ks-sp-body"))) clearSelection(session, event);
+        if (target instanceof HTMLElement && isBareBackground(target) && (target.closest(".ks-titlebar") || target.matches(".ks-side-panel, .ks-sp-tabs, .ks-sp-body, .ks-dock-head"))) clearSelection(session, event);
       }}
       onFocus={(event) => {
         // The editor whose own place took the focus is the one in use (an editor inside this one, the layout designer, is its own).
@@ -202,21 +205,27 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
       }}
       onBlur={(event) => ui.areas.noteBlur(event.target, event.relatedTarget)}
     >
-      <header className="ks-top">
-        <TitleBar session={session} ui={ui} />
-        <Toolbar session={session} ui={ui} />
-      </header>
-      <div className="ks-body">
-        {view.filmstripOpen && view.view === "edit" ? <Filmstrip session={session} ui={ui} /> : null}
-        {view.galleryOpen && view.view === "edit" ? <Gallery.Part session={session} ui={ui} /> : null}
-        <main className="ks-center">
-          {view.view === "edit" ? <SlideCanvas session={session} ui={ui} /> : null}
-          {view.view === "outline" ? <Outline.Part session={session} ui={ui} /> : null}
-          {view.view === "grid" ? <Grid.Part session={session} ui={ui} /> : null}
-          {view.view === "edit" ? <NotesPane session={session} ui={ui} /> : null}
-        </main>
-        <PanelHost session={session} ui={ui} />
-        <EditorWebPreview session={session} />
+      {/* The bars, the slide and the panel in one column; the assistant and the deck notes in a tall one beside it, top to bottom. */}
+      <div className="ks-frame">
+        <div className="ks-column">
+          <header className="ks-top">
+            <TitleBar session={session} ui={ui} />
+            <Toolbar session={session} ui={ui} />
+          </header>
+          <div className="ks-body">
+            {view.filmstripOpen && view.view === "edit" ? <Filmstrip session={session} ui={ui} /> : null}
+            {view.galleryOpen && view.view === "edit" ? <Gallery.Part session={session} ui={ui} /> : null}
+            <main className="ks-center">
+              {view.view === "edit" ? <SlideCanvas session={session} ui={ui} /> : null}
+              {view.view === "outline" ? <Outline.Part session={session} ui={ui} /> : null}
+              {view.view === "grid" ? <Grid.Part session={session} ui={ui} /> : null}
+              {view.view === "edit" ? <NotesPane session={session} ui={ui} /> : null}
+            </main>
+            <PanelHost session={session} ui={ui} />
+            <EditorWebPreview session={session} />
+          </div>
+        </div>
+        <RightDock session={session} ui={ui} />
       </div>
       <Dialogs session={session} ui={ui} />
       <ContextMenus session={session} ui={ui} />

@@ -44,7 +44,7 @@ export const BoardRow = memo(function BoardRow({ path, title, depth = 0 }: { pat
           </span>
           <span className="truncate">{title}</span>
         </button>
-        <span className="hidden items-center group-focus-within:flex group-hover:flex">
+        <span className="hidden items-center group-focus-within:flex group-hover:flex has-[[aria-expanded=true]]:flex">
           <Menu
             label={`More for ${title}`}
             float

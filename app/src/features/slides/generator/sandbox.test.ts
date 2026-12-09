@@ -105,6 +105,21 @@ describe("running code in the sandbox", () => {
     state.onMessage({ type: "error", id: sentRun().id, message: "late", line: null, column: null });
   });
 
+  it("says at once that this run's answer is too large, and does not wait for the time to be up", async () => {
+    for (const field of ["svg", "steps"]) {
+      const { host, timers, state, frame, sentRun } = fake();
+      const pending = runCode(request, host, timers);
+      await tick();
+      state.onMessage({ type: "ready" });
+      // Another run's big answer is none of this run's business.
+      state.onMessage({ type: "result", id: "not-this-run", [field]: "x".repeat(1024 * 1024 + 1), logs: [], warnings: [] });
+      expect(frame.closed).toBe(false);
+      state.onMessage({ type: "result", id: sentRun().id, [field]: "x".repeat(1024 * 1024 + 1), logs: [], warnings: [] });
+      expect(await pending).toEqual({ ok: false, error: { message: "What the code made is larger than 1 MB, so the run was stopped." } });
+      expect(frame.closed).toBe(true);
+    }
+  });
+
   it("ends the frame when the time is up, and says how long the code was given", async () => {
     const { host, timers, state, fired, frame, sentRun } = fake();
     const pending = runCode({ ...request, timeoutMs: 5_000 }, host, timers);

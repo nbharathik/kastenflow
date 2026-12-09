@@ -119,6 +119,35 @@ describe("its smart view", () => {
     expect(again.container.querySelector(".kasten-smart-allow-note")!.textContent).not.toContain("History is off");
   });
 
+  it("asks once for the whole vault, in the Allow to run state, before any of its pages runs", async () => {
+    const backend = new FakeBackend();
+    backend.trustOf = { madeBy: null, vaultBlocked: true, needsAllow: true, allowed: false };
+    const { container } = mount(backend);
+    expect(await screen.findByText("This vault has pages that run code. Allow them on this computer?")).toBeTruthy();
+    FakeObserver.show(true);
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(backend.made).toEqual([]);
+    // It is not the agent's or the unknown maker's words, and the note says what the click covers.
+    expect(screen.queryByText(/Made by/)).toBeNull();
+    expect(screen.queryByText("Not known who made this")).toBeNull();
+    expect(container.querySelector(".kasten-smart-allow-note")!.textContent).toContain("on this computer");
+    fireEvent.click(screen.getByRole("button", { name: "Allow to run" }));
+    await frameOf(container);
+    expect(backend.allowed).toEqual([PAGE]);
+    expect(screen.queryByText("This vault has pages that run code. Allow them on this computer?")).toBeNull();
+  });
+
+  it("says a page written outside KastenFlow is not known to anyone, and that History is on", async () => {
+    const backend = new FakeBackend();
+    backend.trustOf = { madeBy: null, unknownMaker: true, writtenOutside: true, needsAllow: true, allowed: false };
+    const { container } = mount(backend);
+    expect(await screen.findByText("Not known who made this")).toBeTruthy();
+    const note = container.querySelector(".kasten-smart-allow-note")!.textContent!;
+    expect(note).toContain("written outside KastenFlow");
+    expect(note).not.toContain("History is off");
+    expect(container.querySelector("iframe")).toBeNull();
+  });
+
   it("says when there is no view yet, offers the notes, and lists what is wrong", async () => {
     const backend = new FakeBackend();
     backend.pageInfo = { ready: false, problems: ["The folder has no index.html, so there is nothing to show."] };

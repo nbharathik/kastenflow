@@ -227,7 +227,7 @@ describe("on a slide in the filmstrip", () => {
   it("adds, duplicates and deletes slides", async () => {
     const { session, open } = await setup();
     open("slide");
-    expect(names()).toEqual(["Cut", "Copy", "Paste", "New slide", "Duplicate slide", "Delete slide", "Select all slides", "Skip slide", "Backup slide", "Move slide", "Change layout…", "Change background…", "Save slide as layout…", "Reset slide to layout", "Add section here", "Rename section", "Remove section"]);
+    expect(names()).toEqual(["Cut", "Copy", "Paste", "New slide", "Duplicate slide", "Delete slide", "Archive slide", "Archive a copy", "Select all slides", "Skip slide", "Backup slide", "Move slide", "Change layout…", "Change background…", "Save slide as layout…", "Reset slide to layout", "Add section here", "Rename section", "Remove section"]);
     fireEvent.click(row(/^New slide/));
     expect(session.deck.slides).toHaveLength(2);
     open("slide");
@@ -236,6 +236,11 @@ describe("on a slide in the filmstrip", () => {
     open("slide");
     fireEvent.click(row(/^Delete slide/));
     expect(session.deck.slides).toHaveLength(2);
+    // Archive puts the slide aside in the deck instead of deleting it.
+    open("slide");
+    fireEvent.click(row(/^Archive slide/));
+    expect(session.deck.slides).toHaveLength(1);
+    expect(session.deck.archive).toHaveLength(1);
   });
 
   it("checks Skip and Backup for the slides picked, and toggles them", async () => {

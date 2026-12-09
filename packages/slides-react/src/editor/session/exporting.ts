@@ -4,9 +4,11 @@
 import { type ExportOptions, type ExportWarning, picturePaths } from "@kasten-slides/wasm";
 
 import { mathPictures } from "../../export/math-png.ts";
+import { type JpegPage, jpegOf, pdfOf } from "../../export/pdf.ts";
 import { DEFAULT_PNG, type PngOptions, slidePictures } from "../../export/png.ts";
 import { posterPaths } from "../../export/posters.ts";
 import { DEFAULT_PRINT, type PrintOptions, mountPrintLayout, printDeck } from "../../export/print.tsx";
+import { officePictures, svgTwins } from "../../export/svg-twins.ts";
 import { zipStored } from "../../export/zip.ts";
 import type { DeliveredFile } from "../host.ts";
 import type { EditorSession } from "./session.ts";
@@ -36,32 +38,35 @@ export class Exports {
     }
   }
 
+  /** One picture from the host: its bytes, or undefined when it has none by that name or cannot read it. */
+  private readonly read = async (path: string): Promise<Uint8Array | undefined> => {
+    const { host } = this.s;
+    try {
+      if (host.readImage) return (await host.readImage(path)) ?? undefined;
+      const url = host.imageUrl(path);
+      if (!url) return undefined;
+      const response = await fetch(url);
+      return response.ok ? new Uint8Array(await response.arrayBuffer()) : undefined;
+    } catch {
+      // A picture that cannot be read is a grey box in the file, and a warning.
+      return undefined;
+    }
+  };
+
   /** Puts in `found` the pictures the deck names that the host can give. */
   private async images(found: Map<string, Uint8Array>): Promise<void> {
-    const { host } = this.s;
     await Promise.all(
       [...new Set([...picturePaths(this.s.deck), ...posterPaths(this.s.deck)])].map(async (path) => {
-        try {
-          if (host.readImage) {
-            const bytes = await host.readImage(path);
-            if (bytes) found.set(path, bytes);
-            return;
-          }
-          const url = host.imageUrl(path);
-          if (!url) return;
-          const response = await fetch(url);
-          if (response.ok) found.set(path, new Uint8Array(await response.arrayBuffer()));
-        } catch {
-          // A picture that cannot be read is a grey box in the file, and a warning.
-        }
+        const bytes = await this.read(path);
+        if (bytes) found.set(path, bytes);
       }),
     );
   }
 
-  /** The pictures a PowerPoint file needs: those the deck names, and its formulas drawn. */
+  /** The pictures a PowerPoint file needs: those the deck names (an SVG with the PNG beside it that the file needs), and its formulas drawn. */
   private async pictures(): Promise<Map<string, Uint8Array>> {
     const found = new Map<string, Uint8Array>();
-    await Promise.all([this.images(found), this.formulas(found)]);
+    await Promise.all([this.images(found).then(() => officePictures(found)).then(() => svgTwins(found, this.read)), this.formulas(found)]);
     return found;
   }
 
@@ -89,6 +94,25 @@ export class Exports {
     return { file: { name: fileNameOf(this.s.deck.title, "zip"), bytes: zipStored(pictures), type: "application/zip" }, warnings: told };
   }
 
+  /** The deck as a PDF: one slide to a page, edge to edge, hidden slides left out. */
+  async pdf(options: { steps: PngOptions["steps"] } = { steps: "final" }): Promise<Exported> {
+    const images = new Map<string, Uint8Array>();
+    await this.images(images);
+    const { pictures, warnings } = await slidePictures(this.s.deck, { scope: "all", scale: 3, steps: options.steps }, { images, current: this.s.slide.id });
+    const pages: JpegPage[] = [];
+    for (const picture of pictures) {
+      const page = await jpegOf(picture.bytes);
+      // A PDF with a slide missing would not be noticed until it was shown, so no file is made.
+      if (!page) throw new Error(`Slide ${picture.number} could not be drawn. Use Print… and “Save as PDF” instead.`);
+      pages.push(page);
+    }
+    if (pages.length === 0) throw new Error("There are no slides to put in a PDF: every slide is hidden.");
+    return {
+      file: { name: fileNameOf(this.s.deck.title, "pdf"), bytes: pdfOf(pages, this.s.deck.size.w, this.s.deck.size.h), type: "application/pdf" },
+      warnings: warnings.map((message) => ({ slide: null, element: null, message })),
+    };
+  }
+
   /** The pictures of the deck as the printout asks for them. */
   private imageUrl = (path: string): string | undefined => this.s.host.imageUrl(path);
 
@@ -103,9 +127,9 @@ export class Exports {
   }
 
   /** The deck as one web page that shows it offline. It is loaded when first wanted: it carries reveal.js. */
-  async html(): Promise<Exported> {
+  async html(options: { notes?: boolean } = {}): Promise<Exported> {
     const { exportHtml } = await import("../../export/html.ts");
-    return exportHtml(this.s.deck, this.s.host, { name: fileNameOf(this.s.deck.title, "html") });
+    return exportHtml(this.s.deck, this.s.host, { name: fileNameOf(this.s.deck.title, "html"), notes: options.notes === true });
   }
 
   /** The deck as a Markdown outline. */

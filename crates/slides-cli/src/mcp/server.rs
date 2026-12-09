@@ -31,12 +31,13 @@ pub struct SlidesServer {
 
 /// Tools this program cannot run: they draw or run code in KastenFlow's window, which a folder of decks
 /// does not have (the store answers "not available in this build"), so listing them would only invite a refusal.
-const NEEDS_THE_APP: [&str; 5] = [
+const NEEDS_THE_APP: [&str; 6] = [
     "render_diff",
     "place_diagram",
     "place_code_picture",
     "run_code_picture",
     "rerun_code_pictures",
+    "deck_script",
 ];
 
 /// Settings and table touch-ups that are seldom the point of a request. They are left out of the list so that

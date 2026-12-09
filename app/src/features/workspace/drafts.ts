@@ -39,11 +39,20 @@ export const madeOf = (path: string): NoteFile | undefined => made.get(path);
 /** Where `path` is now: a made draft's note, or itself. */
 export const nowAt = (path: string): string => made.get(path)?.meta.path ?? path;
 
+/** How many made drafts are remembered: a tab that still shows one is among the latest, and each holds the page's whole text. */
+export const MOST_MADE = 100;
+
 /** Records that the draft at `path` became `note`. */
 export function markMade(path: string, note: NoteFile): void {
   specs.delete(path);
   made.set(path, note);
   madeFrom.set(note.meta.path, path);
+  // The oldest are forgotten past the limit (a Map keeps the order things went in).
+  while (made.size > MOST_MADE) {
+    const [oldest, gone] = made.entries().next().value as [string, NoteFile];
+    made.delete(oldest);
+    if (madeFrom.get(gone.meta.path) === oldest) madeFrom.delete(gone.meta.path);
+  }
 }
 
 /** One key for a draft and the page it became, so a view that shows the

@@ -9,11 +9,11 @@ use std::time::Duration;
 
 use serde_json::json;
 
-use super::block_on;
 use super::chatgpt::{account, kept, signed_in, token, token_with};
 use super::flaky::{Act, say, serve_acts};
 use super::http::client;
 use super::script::{Step, always, serve_script};
+use super::{block_on, nothing_listening};
 use crate::chat::chatgpt::oauth;
 use crate::chat::chatgpt::session::Account;
 use crate::chat::chatgpt::test_keys::{JWKS_A, KID_A, Signer, claims, sign, with};
@@ -39,7 +39,13 @@ fn a_renewal_the_caller_gave_up_on_still_keeps_the_new_refresh_token() {
         let gone = tokio::time::timeout(Duration::from_millis(50), account.access(&http)).await;
         assert!(gone.is_err());
         // The server rotated the token anyway; the renewal finishes on its own.
-        tokio::time::sleep(Duration::from_millis(900)).await;
+        // How long that takes depends on the machine, so wait for it, up to 5 s.
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while kept(&keys).unwrap()["refresh_token"] != "rt-2"
+            && std::time::Instant::now() < deadline
+        {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
         assert_eq!(kept(&keys).unwrap()["refresh_token"], "rt-2");
         // And the next caller needs no second renewal.
         assert_eq!(account.access(&http).await.unwrap(), "at-1");
@@ -90,7 +96,7 @@ fn six_callers_at_once_spend_one_refresh_token_once() {
 fn a_connection_that_fails_never_signs_anyone_out() {
     // Nothing listening, a server that hangs up, and answers that are not a refusal of the token.
     let keys = signed_in("rt-1");
-    let account_down = account(&keys, "http://127.0.0.1:9");
+    let account_down = account(&keys, &nothing_listening());
     block_on(async {
         let err = account_down.access(&client()).await.unwrap_err();
         assert!(err.contains("Could not reach ChatGPT"), "{err}");

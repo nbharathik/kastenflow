@@ -11,6 +11,7 @@ type Item = Record<string, unknown>;
 
 interface Extras {
   collapsed?: unknown;
+  locked?: unknown;
   cardSize?: unknown;
   [key: string]: unknown;
 }
@@ -60,6 +61,21 @@ export function setCollapsed(canvas: Canvas, id: string, collapsed: boolean) {
   if (!collapsed) all.collapsed = ids.filter((v) => v !== id);
 }
 
+export function isLocked(canvas: Canvas, id: string): boolean {
+  const ids = (canvas["x-kasten"] as Extras | undefined)?.locked;
+  return Array.isArray(ids) && ids.includes(id);
+}
+
+/** Locks or unlocks a node against an assistant's changes (the core's `x-kasten.locked`). */
+export function setLocked(canvas: Canvas, id: string, locked: boolean) {
+  nodeOf(canvas, id);
+  const all = extras(canvas);
+  if (!Array.isArray(all.locked)) all.locked = [];
+  const ids = all.locked as unknown[];
+  if (locked && !ids.includes(id)) ids.push(id);
+  if (!locked) all.locked = ids.filter((v) => v !== id);
+}
+
 /** The most branches a source may remember (the core's `MAX_BRANCHES`). */
 const MAX_BRANCHES = 1_000;
 
@@ -94,6 +110,7 @@ export function forget(canvas: Canvas, gone: Set<string>) {
   if (!isObject(all)) return;
   if (isObject(all.cardSize)) for (const id of gone) delete all.cardSize[id];
   if (Array.isArray(all.collapsed)) all.collapsed = all.collapsed.filter((v) => typeof v !== "string" || !gone.has(v));
+  if (Array.isArray(all.locked)) all.locked = all.locked.filter((v) => typeof v !== "string" || !gone.has(v));
 }
 
 /** Points every board's cards at notes that moved, as the core's

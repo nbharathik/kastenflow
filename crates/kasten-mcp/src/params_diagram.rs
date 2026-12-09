@@ -7,6 +7,7 @@ use serde_json::Value;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct DiagramPageArgs {
     /// The diagram's title or vault path (`.drawio`).
     pub diagram: String,
@@ -16,6 +17,7 @@ pub struct DiagramPageArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct FindShapesArgs {
     /// What to look for: words of the thing, such as `lambda`, `message queue`, `pod`, `decision`. Left empty, the libraries are listed.
     #[serde(default)]
@@ -28,6 +30,7 @@ pub struct FindShapesArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct NewDiagramArgs {
     /// The diagram's title: it names the file.
     pub title: String,
@@ -45,6 +48,7 @@ pub struct NewDiagramArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct EditDiagramArgs {
     /// The diagram's title or vault path (`.drawio`).
     pub diagram: String,
@@ -60,6 +64,7 @@ pub struct EditDiagramArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ExportDiagramArgs {
     /// The diagram's title or vault path (`.drawio`).
     pub diagram: String,

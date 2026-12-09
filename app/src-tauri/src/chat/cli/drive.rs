@@ -96,22 +96,22 @@ enum Killed {
     Done,
 }
 
-struct OpenAsk {
-    ask: Ask,
-    since: Instant,
+pub(super) struct OpenAsk {
+    pub(super) ask: Ask,
+    pub(super) since: Instant,
 }
 
-struct Run<'a> {
-    d: &'a Drive<'a>,
+pub(super) struct Run<'a> {
+    pub(super) d: &'a Drive<'a>,
     parser: Parser,
     text: String,
     session: Option<String>,
     finished: Option<Finish>,
     finished_at: Option<Instant>,
     calls: HashMap<String, (String, Value)>,
-    asks: Vec<OpenAsk>,
+    pub(super) asks: Vec<OpenAsk>,
     /// Lines to send at the next look: refusals that were not the person's to make.
-    outbox: Vec<String>,
+    pub(super) outbox: Vec<String>,
     errors: Vec<String>,
 }
 
@@ -122,7 +122,7 @@ impl Run<'_> {
         self.d.events.emit(event);
     }
 
-    fn card(&self, ask: &Ask, state: ApprovalState) {
+    pub(super) fn card(&self, ask: &Ask, state: ApprovalState) {
         let label = self.d.agent.label();
         self.emit(EventKind::Approval, |e| {
             e.approval = Some(Approval {
@@ -238,61 +238,6 @@ impl Run<'_> {
         });
     }
 
-    /// Passes on the answers the person gave to the open questions, and the
-    /// refusals made without asking.
-    fn answers(&mut self, t: &mut dyn Transport) {
-        for line in std::mem::take(&mut self.outbox) {
-            let _ = t.send_line(&line);
-        }
-        let chat = self.d.chat;
-        let mut at = 0;
-        while at < self.asks.len() {
-            let id = self.asks[at].ask.request_id.clone();
-            let Some(answer) = self.d.approvals.take(chat, &id) else {
-                at += 1;
-                continue;
-            };
-            let open = self.asks.remove(at);
-            let line = if answer.allow {
-                claude::allow_line(&id, &open.ask.input)
-            } else {
-                claude::deny_line(
-                    &id,
-                    answer
-                        .message
-                        .as_deref()
-                        .unwrap_or("The user did not allow this in KastenFlow."),
-                )
-            };
-            let state = if answer.allow {
-                ApprovalState::Allowed
-            } else {
-                ApprovalState::Denied
-            };
-            self.card(&open.ask, state);
-            let _ = t.send_line(&line);
-        }
-    }
-
-    /// Refuses the questions nobody answered in time.
-    fn expire(&mut self, t: &mut dyn Transport) {
-        let late: Vec<String> = self
-            .asks
-            .iter()
-            .filter(|a| a.since.elapsed() >= self.d.limits.ask)
-            .map(|a| a.ask.request_id.clone())
-            .collect();
-        for id in late {
-            self.d.approvals.answer(
-                self.d.chat,
-                &id,
-                false,
-                Some("Nobody answered in KastenFlow in time, so this was refused.".to_owned()),
-            );
-        }
-        self.answers(t);
-    }
-
     fn tail(&self) -> String {
         self.errors.join("\n")
     }
@@ -365,6 +310,11 @@ pub fn drive(t: &mut dyn Transport, start: &[String], d: &Drive<'_>) -> Outcome 
         input_open = false;
     }
     let code = loop {
+        // A question waiting for the person is not the program going quiet (the wait may be
+        // longer than `quiet`), and neither is what it is doing for the answer just sent.
+        if !run.asks.is_empty() {
+            last = Instant::now();
+        }
         if killed.is_none() {
             if d.cancel.load(Ordering::SeqCst) {
                 t.kill();
@@ -383,8 +333,9 @@ pub fn drive(t: &mut dyn Transport, start: &[String], d: &Drive<'_>) -> Outcome 
                 killed = Some(Killed::Done);
             }
         }
-        run.answers(t);
-        run.expire(t);
+        if run.answers(t) | run.expire(t) {
+            last = Instant::now();
+        }
         match t.recv(d.limits.poll) {
             Recv::Out(line) => {
                 last = Instant::now();

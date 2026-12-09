@@ -9,9 +9,11 @@ use serde::Serialize;
 
 use super::Agent;
 use super::env::scrubbed;
+use super::explain::{start_failure, too_old};
 use super::items::{Problem, classify};
+use super::prefs::{AgentPrefs, AllPrefs};
 use super::process::{Process, Recv, Spec, Transport};
-use super::resolve::{Found, resolve};
+use super::resolve::{Found, resolve_with_command};
 use super::tools::clip;
 
 /// How long `--version` may take.
@@ -59,7 +61,7 @@ fn status_args(agent: Agent) -> Vec<String> {
     }
 }
 
-fn spec(found: &Found, args: Vec<String>, cwd: &Path) -> Spec {
+pub(crate) fn spec(found: &Found, args: Vec<String>, cwd: &Path) -> Spec {
     Spec {
         program: found.path.clone(),
         args,
@@ -70,7 +72,7 @@ fn spec(found: &Found, args: Vec<String>, cwd: &Path) -> Spec {
 
 /// Runs a short question to its end: its exit code and what it printed.
 /// Ended at `wait`.
-fn ask(spec: &Spec, wait: Duration) -> Result<(Option<i32>, String), String> {
+pub(crate) fn ask(spec: &Spec, wait: Duration) -> Result<(Option<i32>, String), String> {
     let mut process = Process::start(spec)?;
     process.close_input();
     let began = Instant::now();
@@ -94,12 +96,50 @@ fn ask(spec: &Spec, wait: Duration) -> Result<(Option<i32>, String), String> {
     }
 }
 
-/// The version a CLI printed: its first line.
+/// Whether `line` has a version number in it (digits, a dot, digits, a dot, digits).
+fn has_version(line: &str) -> bool {
+    let bytes = line.as_bytes();
+    (0..bytes.len()).any(|at| {
+        let mut parts = 0;
+        let mut i = at;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+            parts += 1;
+            if parts == 3 {
+                return true;
+            }
+            if i < bytes.len()
+                && bytes[i] == b'.'
+                && bytes.get(i + 1).is_some_and(u8::is_ascii_digit)
+            {
+                i += 1;
+            } else {
+                break;
+            }
+        }
+        false
+    })
+}
+
+/// What Node prints about itself on the way (`(node:12345) ExperimentalWarning: ...`, `(Use \`node --trace-warnings ...\``): not the program's answer.
+fn is_node_noise(line: &str) -> bool {
+    line.starts_with("(node:") || line.starts_with("(Use `node ")
+}
+
+/// The version a CLI printed: the first line with a version number in it, else its first line that is not Node's own noise.
+/// (The answer is what the program printed on both outputs, so a warning may come before it.)
 pub fn version_of(output: &str) -> Option<String> {
-    output
-        .lines()
-        .map(str::trim)
-        .find(|l| !l.is_empty())
+    let lines = || {
+        output
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !is_node_noise(l))
+    };
+    lines()
+        .find(|l| has_version(l))
+        .or_else(|| lines().next())
         .map(|l| l.chars().take(80).collect())
 }
 
@@ -107,6 +147,8 @@ pub fn version_of(output: &str) -> Option<String> {
 pub fn signed_in_from(code: Option<i32>, output: &str) -> Option<bool> {
     let words = output.to_ascii_lowercase();
     if words.contains("0 credentials")
+        || words.contains("no credentials")
+        || words.contains("not signed in")
         || words.contains("not logged in")
         || words.contains("\"loggedin\": false")
         || words.contains("\"loggedin\":false")
@@ -122,7 +164,7 @@ pub fn signed_in_from(code: Option<i32>, output: &str) -> Option<bool> {
     None
 }
 
-fn home_folder() -> std::path::PathBuf {
+pub(crate) fn home_folder() -> std::path::PathBuf {
     std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .map(Into::into)
@@ -130,11 +172,11 @@ fn home_folder() -> std::path::PathBuf {
 }
 
 /// Every agent, with where its program is and its version, asked of the program.
-pub fn list() -> Vec<AgentInfo> {
+pub fn list(prefs: &AllPrefs) -> Vec<AgentInfo> {
     Agent::ALL
         .into_iter()
         .map(|agent| {
-            let found = resolve(agent);
+            let found = resolve_with_command(agent, &prefs.of(agent).command);
             let version = found.as_ref().and_then(|f| {
                 ask(&spec(f, version_args(), &home_folder()), VERSION_WAIT)
                     .ok()
@@ -155,42 +197,53 @@ pub fn list() -> Vec<AgentInfo> {
         .collect()
 }
 
-/// "Test": starts the program for its version, then asks whether it is signed in.
-pub fn test(agent: Agent) -> AgentCheck {
-    let Some(found) = resolve(agent) else {
-        return AgentCheck {
-            ok: false,
-            version: None,
-            signed_in: None,
-            message: format!(
-                "{} was not found on this computer. {}",
-                agent.label(),
-                agent.install_hint()
-            ),
-        };
+fn failed(message: String) -> AgentCheck {
+    AgentCheck {
+        ok: false,
+        version: None,
+        signed_in: None,
+        message,
+    }
+}
+
+/// "Test": starts the program, in the vault's folder as a chat would, for its
+/// version, then asks whether it is signed in.
+pub fn test(agent: Agent, prefs: &AgentPrefs, folder: Option<&Path>) -> AgentCheck {
+    let Some(found) = resolve_with_command(agent, &prefs.command) else {
+        if !prefs.command.trim().is_empty() {
+            return failed(format!(
+                "There is no file at {}. Check the path in the settings below, or clear it to look for {} as usual.",
+                prefs.command.trim(),
+                agent.label()
+            ));
+        }
+        return failed(format!(
+            "{} was not found on this computer. {}",
+            agent.label(),
+            agent.install_hint()
+        ));
     };
-    let cwd = home_folder();
+    let cwd = folder.map_or_else(home_folder, Path::to_path_buf);
+    if folder.is_some() && !cwd.is_dir() {
+        return failed(start_failure(agent, "not found", &cwd));
+    }
     let version = match ask(&spec(&found, version_args(), &cwd), VERSION_WAIT) {
         Ok((Some(0), out)) => version_of(&out),
         Ok((code, out)) => {
             let said = clip(&out, 200);
             let how = code.map_or("it was ended".to_owned(), |c| format!("exit code {c}"));
-            return AgentCheck {
-                ok: false,
-                version: None,
-                signed_in: None,
-                message: format!("{} did not start ({how}). {said}", agent.label()),
-            };
+            return failed(format!("{} did not start ({how}). {said}", agent.label()));
         }
-        Err(err) => {
-            return AgentCheck {
-                ok: false,
-                version: None,
-                signed_in: None,
-                message: format!("{} could not be started: {err}", agent.label()),
-            };
-        }
+        Err(err) => return failed(start_failure(agent, &err, &cwd)),
     };
+    if let Some(old) = version.as_deref().and_then(|v| too_old(agent, v)) {
+        return AgentCheck {
+            ok: false,
+            version,
+            signed_in: None,
+            message: old,
+        };
+    }
     let signed_in = ask(&spec(&found, status_args(agent), &cwd), STATUS_WAIT)
         .ok()
         .and_then(|(code, out)| signed_in_from(code, &out));

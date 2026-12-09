@@ -6,7 +6,6 @@ import { ImportButton } from "./ImportButton";
 import { NotePicker } from "./NotePicker";
 import { startDeck } from "./make-deck";
 import { startFromNote, startFromOutline } from "./start-from";
-import { TemplateCards } from "./TemplateCards";
 
 const SIZE = { w: 960, h: 540 };
 
@@ -28,8 +27,8 @@ function WayFace({ icon, name, hint }: { icon: IconName; name: string; hint: str
 }
 
 /**
- * "Start a new presentation": a blank one, one from a page or an outline, a PowerPoint file brought in, and the templates as a gallery
- * with their first slides drawn. Each card makes the deck at once and opens it, with the New deck form (a name, a shape, your own
+ * "Start a new presentation": a blank one, one from a page or an outline, and a PowerPoint file brought in. Each card makes the deck at
+ * once and opens it; the templates are not a strip here (they took much room), they are in the New deck form (a name, a shape, your own
  * templates) one press away. The deck is called "Untitled presentation" until it is named in the editor, so starting one never asks
  * a question first.
  */
@@ -75,7 +74,6 @@ export function StartRow({ onGallery }: { onGallery(): void }) {
         </ImportButton>
       </div>
       {picking && <NotePicker onPick={fromNote} onClose={() => setPicking(false)} />}
-      <TemplateCards busy={making !== null} onMake={(name) => void make(name, () => startDeck({ template: name, examples: true, size: SIZE }))} />
     </section>
   );
 }

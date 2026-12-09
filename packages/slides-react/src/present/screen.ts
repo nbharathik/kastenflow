@@ -16,8 +16,10 @@ export interface ShowScreen {
 /**
  * @param fill the host's `fillScreen`; left out where the host has none (the page's own full screen is then the F key's job)
  * @param onLeft called when the person leaves full screen another way than the F key (the browser's Esc): the show ends with it
+ * @param flip the host's `toggleFullScreen`: where the host has one, the F key flips the window's full screen with it and the screen
+ *   stays the show's (giving it back would also send the show to the display the window came from, and end moving it)
  */
-export function showScreen(fill: SlidesHost["fillScreen"] | undefined, onLeft: () => void): ShowScreen | null {
+export function showScreen(fill: SlidesHost["fillScreen"] | undefined, onLeft: () => void, flip?: SlidesHost["toggleFullScreen"]): ShowScreen | null {
   if (!fill) return null;
   let leave: (() => void) | null = null;
   /** The screen is held, or asked for and not yet answered. */
@@ -61,5 +63,12 @@ export function showScreen(fill: SlidesHost["fillScreen"] | undefined, onLeft: (
     back?.();
   };
 
-  return { enter, release, toggle: () => (wanted ? release() : void enter()) };
+  const toggle = (): void => {
+    if (!wanted) return void enter();
+    if (!flip) return release();
+    // A flip that fails leaves the window as it is: the show goes on.
+    new Promise<void>((resolve) => resolve(flip())).catch(() => {});
+  };
+
+  return { enter, release, toggle };
 }

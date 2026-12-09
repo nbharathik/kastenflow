@@ -111,14 +111,17 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const root = useRef<HTMLDivElement>(null);
   const focusNext = useRef<string | null>(null);
 
+  // Every dated item and range once: what is drawn is these, narrowed; whether there is anything at all is these too.
+  const allItems = useMemo(() => (schemas ? dateItems(notes, schemas) : NO_ITEMS), [notes, schemas]);
+  const allRanges = useMemo(() => (schemas ? dateRanges(notes, schemas) : NO_RANGES), [notes, schemas]);
   const items = useMemo(() => {
-    const found = schemas && show.dated ? dateItems(notes, schemas) : NO_ITEMS;
+    const found = show.dated ? allItems : NO_ITEMS;
     return scopeDate ? found.filter((item) => item.key === scopeDate) : found;
-  }, [notes, schemas, scopeDate, show.dated]);
+  }, [allItems, scopeDate, show.dated]);
   const ranges = useMemo(() => {
-    const found = schemas && show.dated ? dateRanges(notes, schemas) : NO_RANGES;
+    const found = show.dated ? allRanges : NO_RANGES;
     return scopeDate ? found.filter((range) => range.startKey === scopeDate || range.endKey === scopeDate) : found;
-  }, [notes, schemas, scopeDate, show.dated]);
+  }, [allRanges, scopeDate, show.dated]);
   const shown = useMemo(() => withMoves(items, moves.pending), [items, moves.pending]);
   const shownRanges = useMemo(() => withRangeMoves(ranges, moves.pending), [ranges, moves.pending]);
   const itemsByDay = useMemo(() => byDay(shown), [shown]);
@@ -142,7 +145,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   }, [items, ranges]);
   const loading = schemas === null || tasks === null;
   // Nothing on any day, whatever Show hides: the empty state explains.
-  const anyDated = useMemo(() => schemas !== null && (dateItems(notes, schemas).length > 0 || dateRanges(notes, schemas).length > 0), [notes, schemas]);
+  const anyDated = allItems.length > 0 || allRanges.length > 0;
   const empty = !loading && (scopeTag ? items.length === 0 && ranges.length === 0 : !anyDated && (allTasks?.length ?? 0) === 0 && allJournals.size === 0 && externalEvents.length === 0);
 
   // Opening the Calendar looks at the subscribed calendars not asked for lately.

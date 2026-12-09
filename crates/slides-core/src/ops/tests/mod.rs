@@ -3,6 +3,7 @@
 
 mod access;
 mod align_one;
+mod archive;
 mod chart_data;
 mod citations;
 mod collapse;
@@ -29,6 +30,7 @@ mod paragraphs;
 mod present;
 mod rich_marks;
 mod sections;
+mod slide_tags;
 mod step_fx;
 mod steps;
 mod steps_build;

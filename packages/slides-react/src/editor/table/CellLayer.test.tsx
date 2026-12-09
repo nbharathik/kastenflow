@@ -99,6 +99,26 @@ describe("a double click on a table cell", () => {
   });
 });
 
+describe("typing in a cell while the canvas draws again", () => {
+  it("commits nothing until the edit ends, then one step of undo holds all the words", async () => {
+    const { session, ui, words, type, openCell, view } = await open();
+    openCell(1, 1);
+    const revision = session.state.revision;
+    type("Hel");
+    // Another zoom and a pointer over the slide draw the canvas again, and with it a new object for the cell that is open.
+    act(() => ui.setZoom(1.25));
+    act(() => ui.setZoom(1));
+    fireEvent.pointerMove(view.container.querySelector(".ks-page")!, { pointerId: 1, clientX: 20, clientY: 20 });
+    type("lo");
+    expect(session.state.revision, "nothing was written into the table while typing").toBe(revision);
+    expect(words()[1]).toEqual(["", "", ""]);
+    act(() => session.stopEditing());
+    expect(words()[1]).toEqual(["", "Hello", ""]);
+    act(() => session.undo());
+    expect(words()[1], "one undo takes all of it back").toEqual(["", "", ""]);
+  });
+});
+
 describe("Enter in a cell", () => {
   it("writes the cell and opens the one below", async () => {
     const { session, id, words, press, type, openCell } = await open();

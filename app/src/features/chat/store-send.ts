@@ -6,6 +6,7 @@ import { useWorkspace } from "../workspace/store";
 import { allowed, capabilitiesOf, pruned } from "./capabilities";
 import { chatModelFor, keepModel, learnedEffort, savedSettings } from "./prefs";
 import { excerptsFor } from "./pdf-excerpts";
+import { OFFLINE_KEPT } from "./saved-thread";
 import { isSet } from "./settings";
 import type { ChatState } from "./store";
 import { trials } from "./store-learn";
@@ -17,7 +18,7 @@ type Update = (id: string, change: (thread: Thread) => Thread) => void;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-const holdOffline = (thread: Thread, text: string, attachments: SentAttachment[]): Thread => ({ ...thread, offline: [...(thread.offline ?? []), { text, ...(attachments.length ? { attachments } : {}) }] });
+const holdOffline = (thread: Thread, text: string, attachments: SentAttachment[]): Thread => ({ ...thread, offline: [...(thread.offline ?? []), { text, ...(attachments.length ? { attachments } : {}) }].slice(0, OFFLINE_KEPT) });
 
 interface Hooks {
   /** Hands streamed text waiting for the next frame to the store. */
@@ -33,7 +34,7 @@ interface Hooks {
 export const offlineNow = (): boolean => typeof navigator !== "undefined" && navigator.onLine === false;
 
 /** `send`, `continueThread` and `flushOffline` for the store's `get` and `update`. */
-export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatState, "send" | "continueThread" | "flushOffline"> {
+export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatState, "send" | "continueThread" | "flushOffline" | "dropOffline"> {
   /** What the model gets of the thread's settings (only what it takes), and the person's say on pictures. */
   async function settingsFor(thread: Thread, provider: string, model: string, id: string, pictures: boolean): Promise<GenerationSettings | undefined> {
     const client = get().ensure();
@@ -114,11 +115,14 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
       return true;
     },
 
-    async flushOffline() {
+    async flushOffline(only) {
       for (const [id, thread] of Object.entries(get().threads)) {
         const held = thread.offline;
         if (!held?.length) continue;
-        update(id, (t) => ({ ...t, offline: undefined }));
+        // What came back from an earlier run goes only when the person says "Send now".
+        if (thread.offlineHeld && only !== id) continue;
+        if (only !== undefined && only !== id) continue;
+        update(id, (t) => ({ ...t, offline: undefined, offlineHeld: undefined }));
         for (const [i, one] of held.entries()) {
           if (await get().send(id, one.text, one.attachments)) continue;
           // It did not go: it and what follows wait on.
@@ -126,6 +130,10 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
           break;
         }
       }
+    },
+
+    dropOffline(id) {
+      update(id, (t) => (t.offline ? { ...t, offline: undefined, offlineHeld: undefined } : t));
     },
 
     async continueThread(id) {

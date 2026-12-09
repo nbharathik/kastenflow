@@ -4,24 +4,36 @@ import { LazyBoard } from "../features/boards/canvas/LazyBoard";
 import { LazyDeck } from "../features/slides/LazyDeck";
 import { LazyNotePage } from "../features/workspace/page/LazyNotePage";
 import { Home } from "../features/home/Home";
-import { Inbox } from "../features/inbox/Inbox";
-import { JournalView } from "../features/journal/JournalView";
 import { howFromView, useWorkspace, type Place } from "../features/workspace/store";
-import { BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, ReferencesView, Review, ReviewScreens, Settings, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
+import { BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, ReferencesView, Review, ReviewScreens, Settings, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
 import { viewById } from "../plugins/contributions";
 import { PluginOffView } from "../plugins/OffView";
 import { usePlugins, usePluginsVersion } from "../plugins/registry";
 import { ViewBoundary } from "../ui/ViewBoundary";
+import { Skeleton, useAfter, WAIT_MS, type SkeletonShape } from "../ui/Wait";
 
 /** Renders a tab's place; views load their code when first opened. */
 export function ViewOutlet({ place }: { place: Place }) {
   return (
     <ViewBoundary place={`${place.view}:${place.path ?? ""}`}>
-      <Suspense fallback={null}>
+      <Suspense fallback={<Pending place={place} />}>
         <View place={place} />
       </Suspense>
     </ViewBoundary>
   );
+}
+
+/** The skeleton of the view being loaded, drawn only after WAIT_MS so a quick load never flashes. */
+export function shapeOf(place: Place): SkeletonShape {
+  if (place.view === "page") return "page";
+  if (place.view === "boards" || place.view === "slides") return place.path ? (place.view === "slides" ? "deck" : "board") : "cards";
+  if (place.view === "library" || place.view === "home") return "cards";
+  return "list";
+}
+
+function Pending({ place }: { place: Place }) {
+  const late = useAfter(WAIT_MS);
+  return late ? <Skeleton shape={shapeOf(place)} label="Opening" /> : null;
 }
 
 function View({ place }: { place: Place }) {

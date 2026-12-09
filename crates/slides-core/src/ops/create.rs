@@ -150,6 +150,7 @@ impl Engine {
             theme,
             slides,
             sections: Vec::new(),
+            archive: Vec::new(),
             // A new deck shows no slide numbers; a deck read from a file keeps what the file says.
             present: Present {
                 slide_numbers: false,

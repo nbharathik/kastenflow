@@ -33,7 +33,7 @@ const SEED = {
 };
 
 /** Every call that could write to the vault, noted by name. */
-const WRITERS = new Set(["create", "capture", "saveBody", "updateProps", "setTags", "setProjectState", "move", "moveToInbox", "trash", "convert", "rename", "journal", "applyTemplate", "append", "replaceSection", "setMeta", "addToBoard", "createBoard", "createCollection", "updateCollection", "duplicate", "restore", "commitEdits", "saveAsset", "applySetup", "addKit"]);
+const WRITERS = new Set(["create", "capture", "saveBody", "updateProps", "setTags", "setProjectState", "move", "moveToInbox", "trash", "convert", "rename", "journal", "applyTemplate", "append", "replaceSection", "setMeta", "addToBoard", "createBoard", "createCollection", "updateCollection", "duplicate", "restore", "commitEdits", "saveAsset", "applySetup", "setupSkills", "addKit"]);
 
 function watched(vault: MemoryVault): { client: VaultClient; calls: string[] } {
   const calls: string[] = [];

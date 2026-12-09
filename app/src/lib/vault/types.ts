@@ -93,7 +93,7 @@ export type { Adopted, BibEntry, BibFile, Bibliography, CitingDeck, CitingPage, 
 export { ENTRY_TYPES, FIELD_ORDER, MANAGED_BIB } from "./reference-types";
 export type { BundleExported, BundleFile, BundleFileKind, BundleOps, BundlePlan, BundleProject } from "./bundle-types";
 export { BUNDLE_MANIFEST } from "./bundle-types";
-export type { Health, HealthCounts, HealthOps, LastCheck, MeaningHealth } from "./health-types";
+export type { ActivityFacts, Health, HealthCounts, HealthOps, LastCheck, MeaningHealth } from "./health-types";
 export type { Revision, RevisionArea, RevisionOps } from "./revision-types";
 
 /** What the core tells the window while it runs. */
@@ -105,6 +105,8 @@ export interface VaultEvents {
   error(message: string): void;
   /** The vault's change counters moved (after any change, whoever made it). */
   revised?(revision: Revision): void;
+  /** The watcher lost track of a burst of changes and the core read the vault again: every list may have changed. */
+  rescanned?(): void;
 }
 
 /** Every vault operation the app uses. Each maps to one kasten-core op. */
@@ -151,9 +153,9 @@ export interface VaultClient
   /** Saves a page as a new template called `name`. */
   saveAsTemplate(path: string, name: string): Promise<NoteFile>;
   /** The page header's keys, and a page's own layout (`font`, `width`, `text`). */
-  setMeta(path: string, key: MetaField, value: string | null): Promise<NoteFile>;
-  /** New title; the file follows it and every link to the note is updated. */
-  rename(path: string, title: string): Promise<Renamed>;
+  setMeta(path: string, key: MetaField, value: string | null, baseHash?: string): Promise<NoteFile>;
+  /** New title; the file follows it and every link to the note is updated. With `baseHash` (the page as it was last read), nothing is renamed when the file has changed since. */
+  rename(path: string, title: string, baseHash?: string): Promise<Renamed>;
   /** Moves a note and its sub-pages into a project folder, or with null to the library. */
   move(path: string, project: string | null): Promise<Placed>;
   /** Moves a note back into the inbox, as Undo of filing it asks. */
@@ -201,6 +203,8 @@ export interface VaultClient
   /** A note's text at a commit. */
   version(rev: string, path: string): Promise<string | null>;
   restoreVersion(path: string, rev: string): Promise<NoteFile>;
+  /** Names the file as it stands (a deck's "Before the committee"): a new entry in its history that changes nothing in it. Returns the entry's id. */
+  nameVersion(path: string, label: string): Promise<string>;
   /** Puts every file back as it was at `rev`, as one commit; files made
    * since go to the trash. Undo takes it back with `undoCommit`. */
   restoreVault(rev: string): Promise<VaultRestore>;
@@ -255,7 +259,8 @@ export interface VaultClient
   /** The bibliography the citations of decks are looked up in: the text of every `.bib` file in the vault, one after another. Empty when there are none. */
   references(): Promise<string>;
   /** Creates a deck holding `text` (the Slides engine makes it) in the project or the library; resolves to its path. */
-  createDeck(title: string, project: string | null, text: string): Promise<string>;
+  /** `copyScriptsFrom`: the deck this one is a duplicate of, whose saved scripts are copied beside the new one. */
+  createDeck(title: string, project: string | null, text: string, copyScriptsFrom?: string): Promise<string>;
   /** Saves a deck if the file is still the one read (`baseHash`); if it changed, the text goes to a copy beside it. */
   saveDeck(path: string, text: string, baseHash: string): Promise<DeckSaved>;
   /** Saves several decks together, all or none, as one change that `undoCommit` takes back whole. Every deck must be as it was when its new text was worked out (`baseHash`), or nothing is written. Save open decks first. */

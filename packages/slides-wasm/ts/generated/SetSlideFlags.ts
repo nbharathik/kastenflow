@@ -8,4 +8,20 @@ hidden?: boolean | null,
 /**
  * Stacked under the slide above.
  */
-backup?: boolean | null, };
+backup?: boolean | null, 
+/**
+ * true puts the slides aside in the deck's archive (out of the show, exports and checks, kept whole); false brings archived slides back. Not combined with the other flags.
+ */
+archived?: boolean | null, 
+/**
+ * With `archived: false`: put them at the end instead of where they stood.
+ */
+toEnd?: boolean, 
+/**
+ * Tags to give the slides (words that sort them by topic); one of each, case aside.
+ */
+addTags?: Array<string>, 
+/**
+ * Tags to take from the slides, case aside.
+ */
+removeTags?: Array<string>, };

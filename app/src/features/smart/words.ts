@@ -22,6 +22,16 @@ export const ALLOW_NOTE =
 /** Added when History is off: why nobody can tell who made the page. */
 export const UNKNOWN_MAKER_NOTE = "History is off, so KastenFlow cannot tell who made it. Turn History on in Settings to see that.";
 
+/** Added to the unknown maker's note when the page was written as plain files and History is on. */
+export const WRITTEN_OUTSIDE_NOTE = "It was written outside KastenFlow, so KastenFlow cannot tell who made it.";
+
+/** The sentence every page of a vault waits behind until this computer has been told they may run. */
+export const VAULT_LINE = "This vault has pages that run code. Allow them on this computer?";
+
+/** What that click covers, in plain words. */
+export const VAULT_NOTE =
+  "A vault that someone sent you can switch smart pages on by itself, so none of its pages has run yet. Allowing covers this vault on this computer, once. A page an agent made can still ask again.";
+
 /** Shown where a page would be, while smart pages are turned off. */
 export const OFF_LINE = "Smart pages are off";
 

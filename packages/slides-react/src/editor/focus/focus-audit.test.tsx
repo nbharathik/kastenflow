@@ -76,6 +76,7 @@ const DIALOGS: DialogName[] = [
   "link",
   "export",
   "png",
+  "web",
   "about",
   "import",
   "lint",

@@ -9,11 +9,18 @@ import { useStamp } from "../workspace/revision";
 import { useWorkspace } from "../workspace/store";
 import { scopeKey } from "./graph-model";
 
-/** Changes when any note is added, removed or changed. */
+/** The stamp of each list of notes this window has held: a list is replaced, never changed in place, so it is read once. */
+const stamped = new WeakMap<readonly NoteMeta[], string>();
+
+/** Changes when any note is added, removed or changed. A selector asks for it at every change of the store, so a list already read answers at once. */
 export function notesStamp(notes: readonly NoteMeta[]): string {
+  const known = stamped.get(notes);
+  if (known !== undefined) return known;
   let latest = 0;
   for (const n of notes) if (n.modified > latest) latest = n.modified;
-  return `${notes.length}:${latest}`;
+  const stamp = `${notes.length}:${latest}`;
+  stamped.set(notes, stamp);
+  return stamp;
 }
 
 /** How long after the notes last changed the graph is asked for again. */

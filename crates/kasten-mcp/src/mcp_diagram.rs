@@ -21,7 +21,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "A diagram's source: draw.io's uncompressed mxfile XML (pages of mxCell elements: vertices with a value and a geometry, edges with a source and a target). Read it before changing it with update_diagram.",
+        description = "A diagram's source: draw.io's uncompressed mxfile XML (mxCell vertices and edges). Read it before update_diagram.",
         annotations(read_only_hint = true)
     )]
     async fn get_diagram(&self, Parameters(a): Parameters<DiagramArgs>) -> CallToolResult {
@@ -41,7 +41,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Replaces a diagram's source with the XML given: take get_diagram's XML, change it, send the whole of it, and keep the id of every cell you do not mean to change. A change that takes many cells out waits for the user's review (pending_review); if the user changed the diagram meanwhile, theirs stays and yours is kept as a copy beside it."
+        description = "Replaces a diagram's source with the XML given: take get_diagram's XML, change it, send the whole of it, and keep the id of every cell you do not mean to change. Taking many cells out waits for review (pending_review); if the user changed the diagram meanwhile, theirs stays and yours is kept as a copy."
     )]
     async fn update_diagram(
         &self,

@@ -8,6 +8,7 @@ mod adopt;
 mod archived;
 mod bound;
 mod cli;
+mod cli_run;
 mod launch;
 mod persist;
 mod queue;

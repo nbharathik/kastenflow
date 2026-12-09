@@ -32,6 +32,22 @@ fn the_count_is_zero_after_a_push_and_grows_with_each_commit() {
 }
 
 #[test]
+fn the_size_of_the_history_is_not_walked_again_for_every_commit() {
+    let (_t, k, _remote) = with_backup();
+    k.push(NOW.millis).unwrap();
+    let size = k
+        .backup_status(NOW.millis)
+        .repo_size
+        .expect("the size of the history is read once");
+    commit_page(&k, "One", 1);
+    commit_page(&k, "Two", 2);
+    let later = k.backup_status(NOW.millis + 1_000);
+    // What is waiting is counted at once; the size of the objects (a walk of the folder) is only looked at again after a while.
+    assert_eq!(later.unpushed, 2);
+    assert_eq!(later.repo_size, Some(size));
+}
+
+#[test]
 fn a_failed_push_does_not_change_the_count() {
     let (_t, k, remote) = with_backup();
     k.push(NOW.millis).unwrap();

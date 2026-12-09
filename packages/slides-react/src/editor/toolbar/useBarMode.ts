@@ -19,8 +19,8 @@ export interface BarMode {
   diagram: boolean;
 }
 
-/** Whether a selected element can hold words. */
-const holdsText = (type: string): boolean => type === "text" || type === "shape";
+/** Whether a selected element can hold words: a table does in its cells, which the text controls reach (`table/text.ts`). */
+const holdsText = (type: string): boolean => type === "text" || type === "shape" || type === "table";
 
 export function useBarMode(session: EditorSession, ui: EditorUi): BarMode {
   const open = useUiValue(ui, (state) => state.text !== null);

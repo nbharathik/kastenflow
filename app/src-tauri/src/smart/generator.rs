@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use kasten_core::Instant;
 use kasten_core::deck::{GeneratorFile, GeneratorInfo, GeneratorSaved};
 use kasten_core::history::Actor;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 use super::runtime::Runtime;
 use super::settings;
@@ -27,9 +27,10 @@ pub const ID: &str = "generator";
 const RUNNER_HTML: &str = include_str!("../../../src/generator-kit/runner.html");
 const RUNNER_JS: &str = include_str!("../../../src/generator-kit/runner.js");
 const KIT_JS: &str = include_str!("../../../src/generator-kit/kit.js");
+const DECK_KIT_JS: &str = include_str!("../../../src/generator-kit/deck-kit.js");
 
 /// The file a request names, when `rest` (the parts of the address after the frame's secret) is
-/// `generator/<file>` and the file is one of the three the runner is made of.
+/// `generator/<file>` and the file is one of the four the runner is made of.
 pub fn file(rest: &[String]) -> Option<(String, Vec<u8>)> {
     let [folder, name] = rest else {
         return None;
@@ -41,13 +42,14 @@ pub fn file(rest: &[String]) -> Option<(String, Vec<u8>)> {
         "runner.html" => RUNNER_HTML,
         "runner.js" => RUNNER_JS,
         "kit.js" => KIT_JS,
+        "deck-kit.js" => DECK_KIT_JS,
         _ => return None,
     };
     Some((name.clone(), text.as_bytes().to_vec()))
 }
 
 fn data_dir(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_local_data_dir().ok()
+    settings::dir_for(app)
 }
 
 /// Begins a frame for running a code picture: the secret its address, and every address it loads

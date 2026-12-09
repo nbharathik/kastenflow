@@ -9,6 +9,7 @@ import "./browser.css";
 import { useEffect, useRef, useState } from "react";
 
 import { openUrl } from "../../lib/api";
+import { modKey, modalOpen } from "../../lib/keys";
 import { said } from "../../lib/said";
 import { Button } from "../../ui/Button";
 import { openSettingsAt } from "../workspace/views/settings/jump";
@@ -140,8 +141,9 @@ export function BrowserView({ place }: { place: Place }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (useWorkspace.getState().layout.focus !== paneId) return;
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "l") {
+      if (useWorkspace.getState().layout.focus !== paneId || modalOpen()) return;
+      // Ctrl+Shift+L is the theme's key, so Shift is not part of this one.
+      if (modKey(event, "l")) {
         event.preventDefault();
         address.current?.focus();
       } else if (event.key === "Escape" && full && !event.defaultPrevented) {

@@ -9,9 +9,9 @@ use std::sync::OnceLock;
 use serde_json::{Value, json};
 use slides_core::agent::{self, ToolSpec};
 
-const DECK_WORDS: &str = "The deck: its path as list_decks shows it (such as library/talk.deck), or its title. May be left out when the vault has only one deck.";
+const DECK_WORDS: &str = "library/talk.deck or title.";
 
-const PROJECT_WORDS: &str = "The project to make the deck in, as list_notes names a note's project (its folder under projects/). Without one the deck goes to the library.";
+const PROJECT_WORDS: &str = "Folder under projects/; left out means the library.";
 
 /// Words a description uses for a folder, and what they say in a vault. The longer phrase comes first.
 const REWORDED: [(&str, &str); 5] = [
@@ -29,7 +29,7 @@ const REWORDED: [(&str, &str); 5] = [
 ];
 
 /// Said of the tools that can take slides out of a deck: by removing them, or by leaving them with nothing on them.
-const REMOVING_NOTE: &str = " In KastenFlow a call that takes slides out of decks (removes them, or leaves them with nothing on them) waits, as a whole, for the person's review once the slides you have taken out in the last 10 minutes come to more than 3 (the person sets the number).";
+const REMOVING_NOTE: &str = " If you have removed or emptied more than 3 slides (the person sets the number) in 10 minutes, the call waits, as a whole, for the person's review.";
 
 /// Said of the tool that writes a deck out: a Markdown outline is not kept as a file, since a vault reads every `.md` file as a note.
 const EXPORT_NOTE: &str = " In a vault pptx and png files are kept (in assets/); get_outline gives the outline as Markdown, and create_note keeps it as a note.";
@@ -78,6 +78,16 @@ const LEFT_OUT: &[(&str, &str)] = &[
     (
         "accept_marks",
         "the stars on what an agent made are cleared by the person who accepts it",
+    ),
+    // The marks of a saved script's slides are set by a script run (deck_script) and by the editor.
+    (
+        "mark_script",
+        "deck_script runs a saved script and marks the slides it makes; an agent never marks slides itself",
+    ),
+    // One slide taken from an older version of a deck: the editor's history dialog, not an agent's tool.
+    (
+        "put_slide",
+        "puts one slide of an older version back in the deck, which the history dialog does",
     ),
     // The layouts a person keeps are the editor's: an agent reads them (list_layouts) and uses them (add_slide).
     (
@@ -158,6 +168,11 @@ fn adapt(mut spec: ToolSpec) -> ToolSpec {
     }
     for (was, now) in REWORDED {
         spec.description = spec.description.replace(was, now);
+    }
+    // In a vault the fields of each composite are in `slides_help`, not in the instructions.
+    if let Some(Value::String(words)) = spec.input_schema.pointer_mut("/$defs/Element/description")
+    {
+        *words = words.replace("see the instructions", "see slides_help");
     }
     match spec.name.as_str() {
         "create_deck" | "import_pptx" | "build_deck" => {

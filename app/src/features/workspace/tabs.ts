@@ -215,7 +215,8 @@ export function reopenTab(layout: Layout): Layout {
 }
 
 /** Opens `place` in a pane to the right of the focused one: a new pane
- * while there are fewer than three, else a new tab in the next pane. */
+ * while there are fewer than three, else a new tab in the next pane (from the
+ * last pane, in the one before it: the page being read is never covered). */
 export function split(layout: Layout, place: Place): Layout {
   const index = layout.panes.findIndex((p) => p.id === layout.focus);
   if (layout.panes.length < MAX_PANES) {
@@ -226,7 +227,7 @@ export function split(layout: Layout, place: Place): Layout {
     const panes = [...layout.panes.slice(0, index), { ...from, size: half }, pane, ...layout.panes.slice(index + 1)];
     return { ...layout, panes, focus: pane.id };
   }
-  const target = layout.panes[Math.min(index + 1, layout.panes.length - 1)]!;
+  const target = layout.panes[index + 1] ?? layout.panes[index - 1] ?? layout.panes[index]!;
   return openTab(layout, place, target.id);
 }
 

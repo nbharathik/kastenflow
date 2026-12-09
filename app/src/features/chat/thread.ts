@@ -130,6 +130,8 @@ export interface Thread {
   queued?: string[];
   /** Messages written while offline, sent when the connection returns. Only this window holds them. */
   offline?: OfflineMessage[];
+  /** `offline` came back from an earlier run: it waits for "Send now" or "Remove" and is never sent by itself. */
+  offlineHeld?: boolean;
   /** Earlier versions of the conversation from a question on (thread-versions.ts); absent when nothing was asked again. */
   forks?: Fork[];
   /** The step the model is on while it works. */

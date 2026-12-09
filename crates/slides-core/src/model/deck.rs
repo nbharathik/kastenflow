@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{
-    DeckComment, DeckFont, Effect, Element, Extra, Guides, HeaderFooter, MotionDirection,
-    SlideAccess, Theme, is_false, is_zero,
+    ArchivedSlide, DeckComment, DeckFont, Effect, Element, Extra, Guides, HeaderFooter,
+    MotionDirection, SlideAccess, Theme, is_false, is_zero,
 };
 
 model! {
@@ -149,6 +149,9 @@ model! {
         /// Stacked under the slide above it: skipped unless the presenter goes down.
         #[serde(default, skip_serializing_if = "is_false")]
         pub backup: bool,
+        /// A few words that sort slides by topic, as the person wrote them; one of each, case aside.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub tags: Vec<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub transition: Option<Transition>,
         /// Clicks on the slide after it appears; 0 for none.
@@ -191,6 +194,9 @@ model! {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         pub sections: Vec<Section>,
         pub present: Present,
+        /// Slides put aside: kept whole, in no show, export or check. Written only when there are some.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub archive: Vec<ArchivedSlide>,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -227,6 +233,7 @@ impl Slide {
             layout: layout.into(),
             hidden: false,
             backup: false,
+            tags: Vec::new(),
             transition: None,
             steps: 0,
             background: None,
@@ -286,5 +293,12 @@ impl Deck {
 
     pub fn index_of(&self, id: &str) -> Option<usize> {
         self.slides.iter().position(|s| s.id == id)
+    }
+
+    /// The ids of the slides in the flow and in the archive: none of them is given to a new slide.
+    pub fn taken_slide_ids(&self) -> std::collections::HashSet<String> {
+        let kept = self.slides.iter().map(|s| s.id.clone());
+        kept.chain(self.archive.iter().map(|a| a.slide.id.clone()))
+            .collect()
     }
 }

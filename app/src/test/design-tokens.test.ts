@@ -96,7 +96,53 @@ describe("design tokens", () => {
     // The smart kit's badge (a status chip inside a page's own frame, which cannot use the app's
     // styles) is the one place a style sheet may set capitals, and only text-transform there.
     const kitBadge = (hit: string, file: string) => file === "smart-kit/kit.css" && /^text-transform/.test(hit);
-    expect(found(STYLES, /text-transform:\s*uppercase|backdrop-filter/g, kitBadge)).toEqual([]);
+    // The small row of actions on a deck card is frosted glass over the slide picture, by the owner's choice: the one blurred surface.
+    const deckCardRow = (hit: string, file: string) => file.endsWith("features/slides/home.css") && /backdrop-filter/.test(hit);
+    expect(found(STYLES, /text-transform:\s*uppercase|backdrop-filter/g, (hit, file) => kitBadge(hit, file) || deckCardRow(hit, file))).toEqual([]);
     expect(found(SCRIPTS, /(?<![\w-])(?:uppercase|backdrop-blur(?:-\w+)?)(?![\w-])(?=[^"`]*["`])/g)).toEqual([]);
+  });
+});
+
+// Ratchets: each count below is what the style sheets hold today. It may
+// only go down (lower the budget when a step removes some); a new
+// violation fails the test.
+describe("design token ratchets", () => {
+  /** The files that define the tokens; they may write the literal values. */
+  const TOKEN_FILES = new Set(["styles.css", "motion.css", "features/pages/editor/styles/tokens.css"]);
+  const bare = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+  const sheets = STYLES.filter((path) => !TOKEN_FILES.has(relative(SRC, path).replaceAll("\\", "/")));
+  const count = (pattern: RegExp) => sheets.reduce((n, path) => n + [...bare(readFileSync(path, "utf8")).matchAll(pattern)].length, 0);
+
+  const BUDGET = {
+    colours: 106,
+    radii: 60,
+    shadows: 193, // measured 2026-12-08 once the pattern stopped counting tokened shadows
+    fontSizes: 3,
+    brightness: 11,
+    zIndex: 41,
+    outlines: 58, // measured 2026-12-08 once the pattern stopped counting focus-token outlines
+  };
+
+  it("keeps literal colours to the budget", () => {
+    expect(count(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(/g)).toBeLessThanOrEqual(BUDGET.colours);
+  });
+  it("keeps pixel radii to the budget", () => {
+    expect(count(/border-radius:\s*[^;{}]*\d+(?:\.\d+)?px/g)).toBeLessThanOrEqual(BUDGET.radii);
+  });
+  it("keeps raw shadows to the budget", () => {
+    // The look-ahead holds the spaces too: with `\s*` before it, the spaces backtrack and every tokened shadow would count.
+    expect(count(/box-shadow:(?!\s*(?:none\b|var\(--shadow|inherit\b))[^;{}]+/g)).toBeLessThanOrEqual(BUDGET.shadows);
+  });
+  it("keeps pixel font sizes to the budget", () => {
+    expect(count(/font-size:\s*[\d.]+px|\bfont:\s*(?:\d{3}\s+)?[\d.]+px/g)).toBeLessThanOrEqual(BUDGET.fontSizes);
+  });
+  it("keeps filter: brightness to the budget", () => {
+    expect(count(/filter:\s*[^;{}]*brightness\(/g)).toBeLessThanOrEqual(BUDGET.brightness);
+  });
+  it("keeps a raw z-index of 10 or more to the budget", () => {
+    expect(count(/z-index:\s*-?\d{2,}\b/g)).toBeLessThanOrEqual(BUDGET.zIndex);
+  });
+  it("keeps outlines that skip the focus token to the budget", () => {
+    expect(count(/(?<![\w-])outline:(?!\s*(?:none\b|0\b|var\(--focus-ring\)))[^;{}]+|outline-offset:(?!\s*var\(--focus-(?:offset|inset)\))[^;{}]+/g)).toBeLessThanOrEqual(BUDGET.outlines);
   });
 });

@@ -10,21 +10,22 @@ use super::render;
 
 /// What is different about decks in a vault.
 const IN_A_VAULT: &str = "SLIDE DECKS
-The vault also holds slide decks: .deck files in library/ or in a project's decks/ folder. The deck tools below build and change them with the same operations the editor uses. Every change is committed in your session like a note, and the person can undo the whole session.
-- Name a deck by the path list_decks shows (library/talk.deck) or by its title; with only one deck the name may be left out. create_deck and import_pptx take `project` to make the deck in a project, as create_note does.
-- A person may have the deck open. Your change is made to the deck as it is when you write, the person's own edits are kept, and the open deck follows. Nothing is left beside the deck as a copy.
-- Some changes wait for the person: a call that takes the slides you have taken out of decks in the last 10 minutes past 3 (the person sets the number), and every trash_deck. A slide is taken out when it is removed and when it is left with nothing on it, and a batch with replace_deck counts every slide it puts something else in place of; splitting a large change into small calls does not get round it. The answer is {\"status\": \"pending_review\"} with a proposal id; nothing was changed. Tell the person what is waiting and go on; do not repeat it. Trusting a session does not lift this. Nothing is ever deleted: a deck put in the trash can be restored, and the person can undo what you did.
-- Pictures go to assets/ with add_asset (base64, or a path of a picture in the vault) and are listed by search_assets. A file made by export is kept in assets/ too, and never written over another. A picture is refused when it is over the size limit (10 MB by default), or when the pictures you have added in the last 10 minutes would come to more than 30 or 50 MB (the person sets these); import_pptx brings a PowerPoint file in with its pictures as one change, and one that would go past a limit is not imported at all.
-- Citation keys are checked against the .bib files in the vault; with none, they are not checked.
-- deck_from_note makes a deck from a note of the vault: each heading becomes a slide with the note's list on it and the note's prose as the speaker notes, its pictures become picture slides, and the citation keys the .bib files know become the slides' footers with a references slide at the end. `include_linked` also turns the notes it links to into sections. Use it to start a talk from what the person has written, then refine slide by slide and run lint_deck after every batch.
-- What you make or change in a deck is marked for the person, with a small star on each element and on the slide in the filmstrip, until they accept it or change it themselves. You cannot accept marks or take them off, so do not try; say which slides you changed so the person knows where to look.
-- Until the vault has a deck only the tools that start one are listed (list_decks, create_deck, build_deck, deck_from_note, import_pptx) and slides_help, which gives the order of work; the rest come once there is a deck. place_diagram puts a draw.io diagram of the vault on a slide (the Diagrams plugin must be on); export also keeps png pictures of the slides in assets/.
+The vault also holds slide decks: .deck files in library/ or in a project's decks/ folder. The deck tools below change them with the editor's own operations, and the person can undo your whole session.
+- Name a deck by the path list_decks shows (library/talk.deck) or by its title; leave it out when there is only one. deck_from_note starts a deck from a note.
+- A person may have the deck open. Your change is made to the deck as it is when you write, and their edits are kept.
+- Some changes wait for the person: every trash_deck, and a call that takes the slides you have removed or emptied (replace_deck counts what it replaces) in the last 10 minutes past 3 (the person sets the number); small calls do not get round it, and trusting a session does not lift it. The answer is {\"status\": \"pending_review\"}: nothing was changed, so say what waits and do not repeat it. Nothing is ever deleted.
+- Pictures go to assets/ with add_asset. Limits (the person sets them): 10 MB each, and 30 pictures or 50 MB in 10 minutes. Citation keys are checked against the vault's .bib files.
+- What you make or change in a deck is marked for the person, with a small star on each element and slide, until they accept it. You cannot take marks off; say which slides you changed.
+- Until the vault has a deck only list_decks, create_deck, build_deck, deck_from_note, import_pptx and slides_help are listed.
 ";
+
+/// Stands in the instructions for what `slides_help` carries.
+const IN_HELP: &str = "COMPOSITE ELEMENTS (code, math, chat, token-probs, card-grid, citation, step-label, embed, video, chart, timer, qr) and the lint rules: call slides_help for each one's fields before you use them.\n\n";
 
 /// Whether the agent can see the slides it builds, in this program.
 fn seeing(facts: &Facts) -> &'static str {
     if facts.render {
-        "- render_slide and render_grid draw slides as pictures, and render_diff a slide before and after a change: in the open KastenFlow app (it draws in its own window), or where Chrome, Chromium or Edge is installed. Draw one picture at a time. When a drawing fails (the app is closed and there is no browser, or too many at once) you cannot see the slides just then: ask the person to open KastenFlow, lint is your eyes meanwhile, and tell the person what you could not check. server_status says whether slides can be drawn here.\n"
+        "- render_slide and render_grid draw slides as pictures, and render_diff a slide before and after a change: in the open KastenFlow app (it draws in its own window), or where Chrome, Chromium or Edge is installed. Draw one at a time. When a drawing fails you cannot see the slides just then: ask the person to open KastenFlow, use lint meanwhile, and say what you could not check. server_status says whether slides can be drawn here.\n"
     } else {
         "- This program does not draw slides, so you cannot see them. Lint is your eyes; tell the person what it could not check.\n"
     }
@@ -40,13 +41,40 @@ fn conventions(all: &str) -> &str {
     }
 }
 
+/// `text` without the part from `from` up to `to`, which is put in `taken`.
+fn without(text: &str, from: &str, to: &str, taken: &mut String) -> String {
+    match (text.find(from), text.find(to)) {
+        (Some(a), Some(b)) if a < b => {
+            taken.push_str(&text[a..b]);
+            format!("{}{}", &text[..a], &text[b..])
+        }
+        _ => text.to_owned(),
+    }
+}
+
+/// The conventions in two: what every connection is told, and the reference (the composite elements and the lint
+/// rules) that `slides_help` gives when a deck is to be built.
+fn split(facts: &Facts) -> (String, String) {
+    let all = agent::instructions_for(facts);
+    let mut reference = String::new();
+    let told = without(
+        conventions(&all),
+        "COMPOSITE ELEMENTS",
+        "SLIDES THAT READ WELL",
+        &mut reference,
+    );
+    let told = without(&told, "LINT (", "HOW TO WORK", &mut reference);
+    (told, reference)
+}
+
+/// What `slides_help` answers in a vault: slides-core's order of work, then the reference.
+pub(super) fn help(workflow: &str) -> String {
+    format!("{workflow}\n{}", split(&render::facts()).1)
+}
+
 /// The deck part of the server's instructions for a program with these facts.
 pub(crate) fn instructions_for(facts: &Facts) -> String {
-    format!(
-        "{IN_A_VAULT}{}\n{}",
-        seeing(facts),
-        conventions(&agent::instructions_for(facts))
-    )
+    format!("{IN_A_VAULT}{}\n{IN_HELP}{}", seeing(facts), split(facts).0)
 }
 
 /// The deck part of the server's instructions for this program: what it can do

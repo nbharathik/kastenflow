@@ -103,7 +103,10 @@ export function SmartBlock({ pagePath, pageId, title, view = "", scope, backend 
         </p>
       );
     }
-    if (trust.trust.needsAllow) return <AllowRun compact madeBy={trust.trust.madeBy ?? "an agent"} unknownMaker={trust.trust.unknownMaker} onAllow={() => void trust.allow()} busy={trust.busy} problem={trust.problem} />;
+    if (trust.trust.needsAllow) {
+      const { madeBy, unknownMaker, vaultBlocked } = trust.trust;
+      return <AllowRun compact madeBy={madeBy ?? "an agent"} unknownMaker={unknownMaker} vaultBlocked={vaultBlocked} onAllow={() => void trust.allow()} busy={trust.busy} problem={trust.problem} />;
+    }
     if (!info.ready) return <p className="kasten-smart-note">{NO_VIEW_LINE}</p>;
     if (place === "live") {
       const named = view ? entryOfView(info, view) : null;

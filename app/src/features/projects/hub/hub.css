@@ -11,7 +11,7 @@
 .kasten-hub-page {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 24px 32px 48px;
+  padding: var(--space-6) var(--gutter) var(--space-12);
 }
 .kasten-hub-sr {
   position: absolute;

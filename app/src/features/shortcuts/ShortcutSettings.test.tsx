@@ -45,11 +45,11 @@ describe("Keyboard shortcuts in Settings", () => {
     // A modifier on its own waits for the key.
     fireEvent.keyDown(change, { key: "Control", ctrlKey: true });
     expect(change.textContent).toBe("Press keys…");
-    fireEvent.keyDown(change, { key: "Y", ctrlKey: true, shiftKey: true });
-    expect(change.textContent).toBe("Ctrl+Shift+Y");
+    fireEvent.keyDown(change, { key: "U", ctrlKey: true, shiftKey: true });
+    expect(change.textContent).toBe("Ctrl+Shift+U");
     expect(actionFor(press("j", { ctrlKey: true }))).toBeNull();
-    expect(actionFor(press("Y", { ctrlKey: true, shiftKey: true }))).toBe(runFor("journal"));
-    expect(JSON.parse(localStorage.getItem("kasten.keys")!)).toEqual({ journal: ["Mod+Shift+Y"] });
+    expect(actionFor(press("U", { ctrlKey: true, shiftKey: true }))).toBe(runFor("journal"));
+    expect(JSON.parse(localStorage.getItem("kasten.keys")!)).toEqual({ journal: ["Mod+Shift+U"] });
   });
 
   it("moves a key another command had, and says which", () => {

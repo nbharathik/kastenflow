@@ -20,7 +20,8 @@ export const DEFAULT_KEYS: Keymap = {
   forward: ["Alt+ArrowRight"],
   sidebar: ["Mod+\\"],
   panel: ["Mod+."],
-  "page-history": ["Mod+Shift+H"],
+  // Ctrl+Shift+H is the page editor's highlight, which sees the key first; Ctrl+Shift+Y is free in both.
+  "page-history": ["Mod+Shift+Y"],
   focus: ["Mod+Shift+\\"],
   "toggle-properties": ["Mod+Alt+P"],
   theme: ["Mod+Shift+L"],

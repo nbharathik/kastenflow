@@ -13,6 +13,7 @@ import { contextualParser } from "../../markdown/codec";
 import { loadMarkdown, saveMarkdown, type MarkdownCodec } from "../../markdown/lossless";
 import type { MdNode } from "../blocks/mdast";
 import { milkdownCodec } from "../milkdown-codec";
+import { remembering } from "./recent";
 import { markerRanges, withoutColumns } from "./remark";
 import { composeColumns, splitSource, type OriginalColumns } from "./serialize";
 import { contextOf, sourceOf } from "./source";
@@ -46,15 +47,24 @@ function patched(codec: MarkdownCodec<Node>, column: Node, core: string, context
   }
 }
 
+/** The markers and column texts of a columns block's own source, read once per editor and source. */
+const originals = new WeakMap<Ctx, (src: string) => OriginalColumns | null>();
 function originalOf(ctx: Ctx, src: string): OriginalColumns | null {
   if (src === "") return null;
-  try {
-    const { children } = ctx.get(remarkCtx).parse(src) as unknown as { children: MdNode[] };
-    const marks = markerRanges(children);
-    return marks ? splitSource(src, marks) : null;
-  } catch {
-    return null;
+  let read = originals.get(ctx);
+  if (!read) {
+    read = remembering(8, (text) => {
+      try {
+        const { children } = ctx.get(remarkCtx).parse(text) as unknown as { children: MdNode[] };
+        const marks = markerRanges(children);
+        return marks ? splitSource(text, marks) : null;
+      } catch {
+        return null;
+      }
+    });
+    originals.set(ctx, read);
   }
+  return read(src);
 }
 
 /** Whether `text` reopens as one columns block with the same columns holding the same kinds of blocks. */

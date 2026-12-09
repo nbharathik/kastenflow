@@ -32,14 +32,27 @@ export function CellLayer({ session, ui, id, at }: { session: EditorSession; ui:
   const original = useRef<Text | null>(null);
   const home = useRef(session.slide.id);
 
+  // The cell by its numbers: the canvas hands a new object for the same cell each time it is drawn, and a new `write` ends the edit (below).
+  const { row, col } = at;
   const write = useCallback(() => {
     const text = pending.current;
     pending.current = null;
-    if (text && (original.current === null || !sameWords(text, original.current))) session.tables.setCell(id, at, text, home.current);
-  }, [session, id, at]);
+    if (text && (original.current === null || !sameWords(text, original.current))) {
+      session.tables.setCell(id, { row, col }, text, home.current);
+      // What is in the table now is what a later write is compared with.
+      original.current = text;
+    }
+  }, [session, id, row, col]);
 
-  // Whatever ends the edit, by any route but Escape, writes what was typed.
-  useEffect(() => () => write(), [write]);
+  // Whatever ends the edit, by any route but Escape, writes what was typed. While the cell is open the session can ask for the words too
+  // (a save, the editor closing), without the cell being left first.
+  useEffect(() => {
+    const forget = session.registerOpenWriter(write);
+    return () => {
+      forget();
+      write();
+    };
+  }, [session, write]);
 
   // The commands (bold, size, colour, link) reach the cell through the window's state.
   useEffect(() => {

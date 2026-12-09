@@ -28,6 +28,7 @@ pub(crate) fn is_zero(n: &u32) -> bool {
     *n == 0
 }
 
+mod archive;
 mod audio;
 mod chart;
 mod composite;
@@ -53,6 +54,7 @@ mod table_style;
 mod text;
 mod theme;
 
+pub use archive::*;
 pub use audio::*;
 pub use chart::*;
 pub use composite::*;

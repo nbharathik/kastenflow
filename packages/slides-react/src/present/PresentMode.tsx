@@ -11,7 +11,7 @@ import { flushSync } from "react-dom";
 import type { PreviewMode } from "../editor/web-preview-host.ts";
 import { type Anchor, anchorOf, pointAnchor } from "../editor/ui/Popover.tsx";
 import type { PageAccess } from "../embed/usePageText.ts";
-import { type LinkWays, followLink, kindOfLink, linkAt, linkHint, openInWindow } from "../pages/follow.ts";
+import { type LinkWays, followLink, kindOfLink, linkAt, openInWindow } from "../pages/follow.ts";
 import type { ImageUrl } from "../render/index.ts";
 import { PresentContext } from "./context.ts";
 import { DeckTree } from "./DeckTree.tsx";
@@ -19,9 +19,10 @@ import { inkExtras } from "./ink/extras.ts";
 import { InkTools } from "./ink/InkTools.tsx";
 import { InkStore } from "./ink/store.ts";
 import { type LinkChoice, LinkMenu, copyLink, isWebPage } from "./link-menu.tsx";
+import { keepFit } from "./fit-scale.ts";
 import { createMediaLink } from "./media.ts";
 import { PagePanel } from "./PagePanel.tsx";
-import { readKeepInk, writeKeepInk } from "./options.ts";
+import { readKeepInk, readPictureZoom, writeKeepInk } from "./options.ts";
 import { readPreviewMode, writePreviewMode } from "./preview-mode.ts";
 import { type Matte, matteColor } from "./matte.ts";
 import { type Plan, type Position, clampPosition, fromState, planOf, samePosition, spotAt, startPosition } from "./plan.ts";
@@ -35,6 +36,8 @@ import { ScrollView } from "./ScrollView.tsx";
 import { BEAT_MS, imagesOf } from "./show-images.ts";
 import { PresentStore } from "./store.ts";
 import type { PresentSync } from "./sync.ts";
+import { type ShowLook, applyLook } from "./show-look.ts";
+import { useLinkTabs, useStageFocus } from "./useStage.ts";
 import { useShowSync } from "./useShowSync.ts";
 import { AudioLayer } from "./audio/AudioLayer.tsx";
 import { DeckFontStyle } from "../editor/fonts/DeckFonts.tsx";
@@ -108,9 +111,13 @@ function SlideShow({ deck, start, imageUrl, onExit, sync, onPresenter, rehearse,
   });
   const [media] = useState(() => createMediaLink((event) => latest.current.sync?.post({ type: "media", media: event })));
   // Read when used: reveal.js's handlers are made once, and the plan, the store and the link change under them.
-  const latest = useRef({ onExit, onPresenter, fullscreen, sync, plan, store, screens, toolbar, ink });
+  // What the presenter's toolbar asks of this showing (see show-look.ts) goes to reveal.js and the chrome once they are up.
+  const looks = useRef<((look: ShowLook) => void) | null>(null);
+  const look = useCallback((asked: ShowLook) => looks.current?.(asked), []);
+  const size = deck.size;
+  const latest = useRef({ onExit, onPresenter, fullscreen, sync, plan, store, screens, toolbar, ink, look, size });
   useEffect(() => {
-    latest.current = { onExit, onPresenter, fullscreen, sync, plan, store, screens, toolbar, ink };
+    latest.current = { onExit, onPresenter, fullscreen, sync, plan, store, screens, toolbar, ink, look, size };
   });
 
   useLayoutEffect(() => installRevealCss(), []);
@@ -194,26 +201,8 @@ function SlideShow({ deck, start, imageUrl, onExit, sync, onPresenter, rehearse,
   const follow = useCallback((href: string) => followLink(href, ways), [ways]);
   const context = useMemo(() => ({ pages, onLink: follow, media: media.channel, ink }), [pages, follow, media, ink]);
 
-  // The words that link are reached by Tab too, and say where they go.
-  useEffect(() => {
-    const root = stage.current;
-    if (!root) return;
-    for (const node of root.querySelectorAll<HTMLElement>(".ks-text-link[data-href]:not([tabindex])")) {
-      // An address that could run is not a link here: it is words.
-      if (kindOfLink(node.dataset.href) === null) continue;
-      node.tabIndex = 0;
-      node.setAttribute("role", "link");
-      if (!node.title) node.title = linkHint(node.dataset.href ?? "");
-    }
-  }, [snapshot.position, deck]);
-
-  // Keys go to the stage, not to whatever had the focus before it.
-  useEffect(() => {
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    before?.blur();
-    stage.current?.focus({ preventScroll: true });
-    return () => before?.focus({ preventScroll: true });
-  }, []);
+  useLinkTabs(stage, snapshot.position, deck);
+  useStageFocus(stage);
 
   // The pointer goes after 2 s at rest; the arrows and the progress bar are the person's choice (off to begin with).
   // The deck's own choices: go back to the first slide after the last, and move on by itself after some seconds (a kiosk).
@@ -263,6 +252,7 @@ function SlideShow({ deck, start, imageUrl, onExit, sync, onPresenter, rehearse,
       ...(latest.current.fullscreen ? { fullscreen: () => latest.current.fullscreen?.() } : {}),
       ...(stage.current ? { fullscreenTarget: stage.current } : {}),
       toolbar: latest.current.toolbar,
+      zoomPictures: readPictureZoom(),
       // Read when used, so a show that gets its screens late (or loses them) is followed.
       ...(latest.current.screens
         ? {
@@ -275,6 +265,9 @@ function SlideShow({ deck, start, imageUrl, onExit, sync, onPresenter, rehearse,
           }
         : {}),
     });
+    looks.current = (asked) => applyLook(asked, { reveal: instance, stage: stage.current, chrome });
+    // The slides are laid out again when the window is full screen or on another display, and never wider than the screen.
+    const fit = keepFit(instance, () => ({ w: latest.current.size.w, h: latest.current.size.h }));
     // The pen's button shows pressed while it is in hand; a pen and the laser are not in hand together.
     const shown = latest.current.ink;
     let last: string | null = null;
@@ -292,6 +285,8 @@ function SlideShow({ deck, start, imageUrl, onExit, sync, onPresenter, rehearse,
       instance.off("autoanimate", animateMorph as unknown as EventListener);
       instance.off("slidechanged", arrives);
       stopTool();
+      looks.current = null;
+      fit();
       chrome.destroy();
     };
     const held = latest.current.store;

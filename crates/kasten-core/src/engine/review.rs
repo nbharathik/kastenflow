@@ -52,6 +52,12 @@ impl Kasten {
         if let Some(file) = self.smart_op_preview(op)? {
             return Ok(file);
         }
+        if let Some(file) = self.deck_script_preview(op)? {
+            return Ok(file);
+        }
+        if let Some(file) = self.studio_op_preview(op)? {
+            return Ok(file);
+        }
         if let Some(page) = self.page_op_preview(op)? {
             return Ok(page);
         }
@@ -203,6 +209,9 @@ impl Kasten {
             | AgentOp::SmartCreate { .. }
             | AgentOp::SmartWrite { .. }
             | AgentOp::SmartDelete { .. }
+            | AgentOp::DeckScript { .. }
+            | AgentOp::StudioWrite { .. }
+            | AgentOp::StudioCreate { .. }
             | AgentOp::EditPage { .. }
             | AgentOp::EditDiagram { .. } => (None, None, String::new()),
             AgentOp::RequestSmartPages { .. } => (None, None, self.smart_request_words(op)),
@@ -332,6 +341,9 @@ impl Kasten {
             | AgentOp::SmartCreate { reason, .. }
             | AgentOp::SmartWrite { reason, .. }
             | AgentOp::SmartDelete { reason, .. }
+            | AgentOp::DeckScript { reason, .. }
+            | AgentOp::StudioWrite { reason, .. }
+            | AgentOp::StudioCreate { reason, .. }
             | AgentOp::EditPage { reason, .. }
             | AgentOp::UpdateDiagram { reason, .. } => reason.clone(),
             AgentOp::RequestSmartPages { reason, .. } => Some(reason.trim().to_owned()),

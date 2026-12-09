@@ -58,6 +58,17 @@ const KEEP: &[&str] = &[
     "CLAUDE_CONFIG_DIR",
     "OPENCODE_CONFIG_DIR",
     "OPENCODE_CONFIG",
+    // Where Claude Code finds Git Bash on Windows (it will not start without it), and the switches and places that send it
+    // to Bedrock or Vertex or a local model: a path, a yes and a region name, none of them a key. A key of those clouds
+    // (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, ...) is still not passed on.
+    "CLAUDE_CODE_GIT_BASH_PATH",
+    "CLAUDE_CODE_USE_BEDROCK",
+    "CLAUDE_CODE_USE_VERTEX",
+    "AWS_PROFILE",
+    "AWS_REGION",
+    "AWS_DEFAULT_REGION",
+    "CLOUD_ML_REGION",
+    "OLLAMA_HOST",
 ];
 
 /// Prefixes kept (locale and the XDG folders).

@@ -7,6 +7,11 @@ export function isTextField(element: Element | null): element is HTMLInputElemen
   return element instanceof HTMLInputElement && /^(text|search|url|tel|email|password|number|)$/.test(element.type);
 }
 
+/** The editable box a focus sits in, such as the speaker notes, which are written like a page. */
+export function editableBox(element: Element | null): HTMLElement | null {
+  return element?.closest<HTMLElement>("[contenteditable]:not([contenteditable='false'])") ?? null;
+}
+
 /** Selects the text of a field, putting the focus in it first. */
 export function selectFieldText(field: HTMLInputElement | HTMLTextAreaElement): void {
   field.focus({ preventScroll: true });

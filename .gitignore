@@ -15,6 +15,7 @@ Thumbs.db
 !.vscode/extensions.json
 
 fixtures/big-vault/
+dev/perf/results/*.json
 
 /_site/
 /packages/slides-wasm/pkg/

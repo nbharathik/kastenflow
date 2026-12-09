@@ -1,0 +1,90 @@
+/* Theme cards: the chosen one has an ink border and the grey selected fill. */
+
+.kasten-theme-cards {
+  display: flex;
+  gap: 8px;
+}
+
+.kasten-theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 96px;
+  padding: 6px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-12);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-hover);
+  }
+
+  &[aria-checked="true"] {
+    border-color: var(--color-ink);
+    background: var(--color-selected);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+}
+
+.kasten-theme-name {
+  text-align: center;
+}
+
+/* A small window: a side strip and two lines of text. "System" shows both themes, split. */
+.kasten-theme-preview {
+  display: flex;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.kasten-theme-half {
+  position: relative;
+  flex: 1;
+  background: var(--preview-light-canvas);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 28%;
+    background: var(--preview-light-panel);
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 10px;
+    right: 6px;
+    left: 38%;
+    height: 12px;
+    background: linear-gradient(var(--preview-light-ink) 0 4px, transparent 4px 8px, var(--preview-light-ink) 8px 12px);
+    opacity: 0.45;
+  }
+
+  &.is-dark {
+    background: var(--preview-dark-canvas);
+
+    &::before {
+      background: var(--preview-dark-panel);
+    }
+
+    &::after {
+      background: linear-gradient(var(--preview-dark-ink) 0 4px, transparent 4px 8px, var(--preview-dark-ink) 8px 12px);
+    }
+  }
+}
+
+.kasten-theme-preview.is-light .is-dark,
+.kasten-theme-preview.is-dark .is-light {
+  display: none;
+}

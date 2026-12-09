@@ -20,7 +20,11 @@ export class SaveQueue {
   private again: { overwrite: boolean } | null = null;
   /** The text last written to the host, or read from it. */
   private written: string | null = null;
+  /** The text being written right now: the host can tell of the file changing before the write has answered. */
+  private writing: string | null = null;
   private held = false;
+  /** How many outside edits have been held, to tell one newer than a save in flight. */
+  private holds = 0;
 
   constructor(private readonly deps: Deps) {}
 
@@ -38,12 +42,13 @@ export class SaveQueue {
   hold(theirs: string): void {
     clearTimeout(this.timer);
     this.held = true;
+    this.holds++;
     this.deps.report({ status: "conflict", theirs });
   }
 
-  /** Whether `text` is what this queue itself last wrote (the echo of our own save). */
+  /** Whether `text` is what this queue itself last wrote, or is writing now (the echo of our own save). */
   isOwn(text: string): boolean {
-    return text === this.written;
+    return text === this.written || text === this.writing;
   }
 
   /** The host holds `text` and nothing is waiting: after a load. */
@@ -93,6 +98,8 @@ export class SaveQueue {
   }
 
   private async write(text: string, overwrite: boolean): Promise<void> {
+    const holds = this.holds;
+    this.writing = text;
     try {
       const outcome = await this.deps.host.save(text, overwrite ? { overwrite } : undefined);
       if (outcome.status === "conflict") {
@@ -100,12 +107,16 @@ export class SaveQueue {
         this.deps.report({ status: "conflict", theirs: outcome.theirs, copy: outcome.copy });
         return;
       }
-      this.held = false;
       this.written = text;
+      // An outside edit that arrived while this was being written is newer than it: it stays until settled.
+      if (this.holds !== holds) return;
+      this.held = false;
       // Changes made while it was being written are still to be saved.
       this.deps.report(this.deps.text() === text ? { status: "saved" } : { status: "unsaved" });
     } catch (thrown) {
       this.deps.report({ status: "error", message: thrown instanceof Error ? thrown.message : String(thrown) });
+    } finally {
+      this.writing = null;
     }
   }
 }

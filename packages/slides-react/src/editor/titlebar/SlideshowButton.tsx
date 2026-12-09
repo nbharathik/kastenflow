@@ -1,7 +1,7 @@
 import { type JSX, useEffect, useMemo, useState } from "react";
 
 import { MATTES, readMatte, writeMatte } from "../../present/matte.ts";
-import { readControls, readKeepInk, readToolbar, writeControls, writeKeepInk, writeToolbar } from "../../present/options.ts";
+import { readControls, readKeepInk, readPictureZoom, readToolbar, writeControls, writeKeepInk, writePictureZoom, writeToolbar } from "../../present/options.ts";
 import type { ScreenInfo } from "../host.ts";
 import { keysOf, runCommand } from "../commands/index.ts";
 import { SEPARATOR, commandItem, groups, plainItem, submenu } from "../menus/build.ts";
@@ -69,6 +69,7 @@ export function SlideshowButton({ session, ui }: { session: EditorSession; ui: E
           const looping = isLooping(deck);
           const interval = intervalOf(deck);
           const ink = readKeepInk();
+          const zoom = readPictureZoom();
           return groups(
             [
               commandItem("view.present-start", ctx, { label: "Present from beginning" }),
@@ -96,6 +97,7 @@ export function SlideshowButton({ session, ui }: { session: EditorSession; ui: E
                 INTERVALS.map((seconds) => plainItem(`auto-${seconds}`, intervalName(seconds), () => setAutoAdvance(session, seconds), { checked: seconds === interval })),
               ),
               plainItem("keep-ink", "Keep pen ink on its slide", () => writeKeepInk(!ink), { checked: ink }),
+              plainItem("picture-zoom", "Click a picture to zoom in", () => writePictureZoom(!zoom), { checked: zoom }),
             ],
             [
               // A slide is shown whole and centred at its own proportions, never cropped or scrolled; the matte is what shows round it on a screen of another shape.

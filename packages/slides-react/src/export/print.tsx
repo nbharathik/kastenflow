@@ -57,6 +57,8 @@ const cssFor = (deck: Deck, options: PrintOptions): string => {
       html, body { margin: 0 !important; padding: 0 !important; background: none !important; }
       body > *:not(.ks-print-root) { display: none !important; }
       .ks-print-root { display: block !important; }
+      /* Without this a browser leaves out backgrounds and fills unless its "Background graphics" is ticked. */
+      .ks-print-root * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     }
     .ks-print-root { display: none; }
     .ks-print-page { position: relative; width: ${w}px; height: ${h}px; overflow: hidden; break-after: page; page-break-after: always; background: #fff; }

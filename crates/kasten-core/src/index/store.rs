@@ -145,7 +145,10 @@ impl Index {
         // Written in one go, the search index starts out tidy.
         tx.execute("DELETE FROM meta WHERE key = 'unmerged'", [])?;
         let mut count = 0;
-        for file in &files {
+        for file in files
+            .iter()
+            .filter(|f| f.size <= crate::vault::MOST_NOTE_BYTES)
+        {
             if let Ok(text) = fs::read_to_string(vault.root().join(&file.path)) {
                 insert(&tx, &file.path, &text, file.modified, file.size)?;
                 count += 1;
@@ -181,6 +184,7 @@ impl Index {
             let full = vault.root().join(path);
             if let Ok(meta) = fs::metadata(&full)
                 && meta.is_file()
+                && meta.len() <= crate::vault::MOST_NOTE_BYTES
                 && let Ok(text) = fs::read_to_string(&full)
             {
                 projects.extend(insert(&tx, path, &text, millis(&meta), meta.len())?);

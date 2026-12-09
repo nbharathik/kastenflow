@@ -3,7 +3,7 @@
 
 import type { BoardAdded, BoardEdge, BoardNode, BoardView, NoteMeta, TagSchema } from "../../../lib/vault/types";
 import { dashed, drawingOf, lineOf, shapeOf } from "./board-drawing";
-import { cardSizeOf, isCollapsed, sourceOf } from "./board-extras";
+import { cardSizeOf, isCollapsed, isLocked, sourceOf } from "./board-extras";
 import { readBlock, readFlow, writeFlow, type Flow } from "../../../lib/flow-yaml";
 
 /** Reads `tags/<name>.yaml` as the core does, leniently. */
@@ -173,6 +173,7 @@ export function viewBoard(path: string, canvas: Canvas, notes: NoteMeta[], other
     const size = n.type === "file" ? cardSizeOf(canvas, node.id) : undefined;
     if (size) node.size = size;
     if (n.type === "group" && isCollapsed(canvas, node.id)) node.collapsed = true;
+    if (isLocked(canvas, node.id)) node.locked = true;
     if (n.type === "text") {
       const shape = shapeOf(canvas, node.id);
       if (shape) node.shape = shape;

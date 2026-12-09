@@ -21,7 +21,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "A whiteboard's nodes (cards with their note titles, stickies, sections, links) and connections.",
+        description = "A whiteboard's nodes (cards with their note titles, stickies, sections, links) and connections. `kind`: outline, lint (what to fix), preview (SVG) or help (how to lay out a board).",
         annotations(read_only_hint = true)
     )]
     async fn read_board(&self, Parameters(a): Parameters<BoardArgs>) -> CallToolResult {

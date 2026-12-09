@@ -186,6 +186,11 @@ fn fence_marker(line: &str) -> Option<(char, usize)> {
         return None;
     }
     let n = t.chars().take_while(|&x| x == c).count();
+    // The info string of a backtick fence holds no backtick (CommonMark): such
+    // a line is inline code, not a fence that would swallow the rest of the note.
+    if c == '`' && t[n..].contains('`') {
+        return None;
+    }
     (n >= 3).then_some((c, n))
 }
 

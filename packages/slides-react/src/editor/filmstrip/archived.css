@@ -1,0 +1,56 @@
+/* The slides put aside: folded at the end of the filmstrip, drawn dimmed, each with its buttons to bring it back. */
+.ks-fs-archive {
+  margin: 6px 3px 0;
+  border-top: 1px solid var(--ks-line);
+  padding-top: 4px;
+}
+.ks-btn.ks-fs-archive-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 26px;
+  padding: 0 6px 0 2px;
+  color: var(--ks-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+}
+.ks-btn.ks-fs-archive-head:hover {
+  color: var(--ks-ink);
+}
+.ks-fs-archive-list {
+  margin: 0;
+  padding: 2px 0 6px;
+  list-style: none;
+}
+.ks-fs-archived {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 3px 8px;
+}
+.ks-fs-archived-thumb {
+  position: relative;
+  width: max-content;
+  border: 1px solid var(--ks-line);
+  border-radius: 2px;
+  opacity: 0.5;
+}
+.ks-fs-archived-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ks-btn.ks-fs-restore {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  color: var(--ks-muted);
+  font-size: 11px;
+}
+.ks-btn.ks-fs-restore:hover {
+  color: var(--ks-ink);
+}

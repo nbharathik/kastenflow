@@ -22,6 +22,16 @@
   outline: none;
   display: grid;
 }
+/* What Tab says about the object it reached: read aloud, never drawn. */
+.ks-canvas-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 /* Space held, or the middle button: the pointer is a hand and the slide is what it takes hold of. */
 .ks-stage[data-pan] .ks-page,
 .ks-stage[data-pan] .ks-page * {
@@ -72,7 +82,7 @@
     opacity: 0;
   }
 }
-@keyframes ks-pop {
+@keyframes ks-handle-in {
   from {
     opacity: 0;
     scale: 0.55;
@@ -125,7 +135,7 @@
   border: 1.5px solid var(--ks-accent);
   border-radius: 2px;
   pointer-events: auto;
-  animation: ks-pop var(--ks-base) var(--ks-ease);
+  animation: ks-handle-in var(--ks-base) var(--ks-ease);
   transition: opacity var(--ks-fast) var(--ks-ease);
 }
 /* A handle is a small square to look at and a larger place to grab: the pointer finds it a few pixels before it is on it. */
@@ -332,7 +342,7 @@
   cursor: move;
   pointer-events: auto;
   touch-action: none;
-  animation: ks-pop var(--ks-base) var(--ks-ease);
+  animation: ks-handle-in var(--ks-base) var(--ks-ease);
   transition:
     background var(--ks-fast),
     box-shadow var(--ks-fast);

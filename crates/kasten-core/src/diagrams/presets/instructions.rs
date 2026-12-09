@@ -1,5 +1,5 @@
 //! The text agents are taught diagrams with, written from the catalogue: the
-//! MCP server's instructions and the `kasten-diagrams` skill are this text,
+//! `kasten-diagrams` skill is this text (the MCP server tells a shorter form),
 //! so what an agent is told is what the tools accept.
 
 use std::collections::BTreeSet;
@@ -126,7 +126,7 @@ the default is `{DEFAULT}`. A kind is explained where it is first listed.\n\n"
     out
 }
 
-/// The conventions and the catalogue, as the MCP server's instructions carry them.
+/// The conventions and the catalogue, in full.
 pub fn instructions() -> String {
     let colours = SWATCHES
         .iter()

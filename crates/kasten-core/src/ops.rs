@@ -129,10 +129,12 @@ pub(crate) fn free_file_besides(
     };
     // A page is never given the name of a comments or highlights file that
     // is there, even a stray one: it would take it for its own.
+    // A deck is likewise never given the name of a scripts folder that is there, so it does not take a deleted deck's scripts.
     let taken = |rel: &str| {
         planned.contains(rel)
             || vault.file_of(rel, &[ext]).is_ok_and(|p| p.exists())
             || (ext == ".md" && crate::companions::name_taken(vault, rel))
+            || (ext == ".deck" && crate::deck::scripts_dir_taken(vault, rel))
     };
     let mut n = 1;
     loop {

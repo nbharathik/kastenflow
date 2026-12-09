@@ -7,6 +7,7 @@ import type { EditorView, NodeView, ViewMutationRecord } from "@milkdown/kit/pro
 import { $view } from "@milkdown/kit/utils";
 
 import { el } from "../ui/dom";
+import { composing } from "../ui/ime";
 import { isBlankBody, toggleSchema } from "./toggle";
 
 /** Live toggle views, so Ctrl+Enter can fold the one around the caret. */
@@ -25,10 +26,11 @@ export function carryFolds(editor: EditorView, from: number, to: number): void {
   queueMicrotask(() => kept.forEach((node) => carried.delete(node)));
 }
 
-/** Folds or unfolds the toggle at `pos`; false if none is shown there. */
-export function flipToggleAt(pos: number): boolean {
+/** Folds or unfolds the toggle at `pos` of `editor`; false if none is shown there. Positions
+ * are per editor: two panes can show toggles at the same one. */
+export function flipToggleAt(pos: number, editor: EditorView): boolean {
   for (const view of views) {
-    if (view.position() === pos) {
+    if (view.editor === editor && view.position() === pos) {
       view.flip();
       return true;
     }
@@ -76,6 +78,7 @@ class ToggleView implements NodeView {
     });
     this.summary.addEventListener("input", () => this.setAttrs({ summary: this.summary.value }));
     this.summary.addEventListener("keydown", (event) => {
+      if (composing(event)) return;
       if (event.key === "Enter" || event.key === "ArrowDown") {
         event.preventDefault();
         this.setExpanded(true);

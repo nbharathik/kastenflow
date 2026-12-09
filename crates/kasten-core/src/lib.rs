@@ -37,6 +37,7 @@ pub mod frontmatter;
 #[doc(hidden)]
 pub mod generate;
 pub mod graph;
+mod hard_links;
 pub mod history;
 mod id;
 pub mod import;
@@ -54,6 +55,7 @@ mod note;
 mod ops;
 pub mod pages;
 pub mod policy;
+mod preimage;
 pub mod props;
 mod readable;
 mod rename;
@@ -62,10 +64,14 @@ mod rollback;
 mod save;
 mod search;
 pub mod sections;
+pub mod skills;
+mod skills_input;
+mod skills_setup;
 mod slug;
 pub mod smart;
 pub mod sources;
 pub mod structure;
+pub mod studio;
 mod survey;
 mod synced;
 pub mod tag_query;
@@ -85,6 +91,7 @@ pub use engine::DiagramPicture;
 pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
+pub use engine::{Activity, ActivityIndex};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,
     BoardApplied, BoardInfo, Brainstormed, ChangedFile, DeckInfo, Emptied, Idea, Kasten, KitInfo,
@@ -108,6 +115,7 @@ pub use engine::{
 };
 pub use engine::{MAX_TAGGED, TagAdded};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
+pub use engine::{NewStudio, StudioInfo};
 pub use engine::{ProjectSmart, SMART_PLUGIN, SMART_PROJECT_KEY};
 pub use engine::{Revision, RevisionArea, area_of, shipped_template};
 pub use error::{Error, Result};
@@ -121,13 +129,14 @@ pub use ops::{Kind, NewNote, Saved, create_note, save_body, set_meta, trash_note
 pub use rename::{Renamed, rename_note};
 pub use replace::{FindSpec, MatchSample};
 pub use search::{Backlink, DayMention, Hit};
+pub use skills_setup::SkillsSetup;
 pub use slug::slugify;
 pub use survey::{Survey, SurveyedVault, survey};
 pub use synced::{home_folder, synced_by, synced_warning};
 pub use templated::{apply_template, journal_day};
 pub use time::Instant;
 pub use trash::{Trashed, list_trash, read_trashed, restore_board, restore_deck, restore_note};
-pub use vault::{FileStat, Vault};
+pub use vault::{FileStat, MOST_NOTE_BYTES, Vault};
 
 /// Version of the core crate, shown by every shell so bug reports can name it.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

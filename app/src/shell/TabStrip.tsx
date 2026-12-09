@@ -3,12 +3,10 @@ import "./tabs.css";
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 
 import { boardTitle, useBoards } from "../features/boards/store";
-import { boxOf } from "../features/browser/bounds";
-import { holdWhile, useOccludes } from "../features/browser/occlusion";
+import { holdWhile } from "../features/browser/occlusion";
 import { useWebTitles, webTitle } from "../features/browser/titles";
 import { viewById } from "../plugins/contributions";
 import { deckTitle, useDecks } from "../features/slides/store";
-import { Popup } from "../features/pages/page/Popup";
 import { draftSpec, isDraft } from "../features/workspace/drafts";
 import { iconOf, titleOf } from "../features/workspace/names";
 import { useWorkspace } from "../features/workspace/store";
@@ -19,9 +17,11 @@ import type { BoardInfo, DeckInfo, NoteMeta, SourceInfo } from "../lib/vault/typ
 import { sourceTitle, useSources } from "../features/sources/store";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
 import { lineIcon } from "../ui/glyph";
-import { Icon } from "../ui/Icon";
+import { IconButton } from "../ui/Button";
 import { GlobalActions } from "./GlobalActions";
+import type { MenuEntry } from "./menu-types";
 import { NewTabButton } from "./NewTab";
+import { PointMenu } from "./PointMenu";
 import { TabSets } from "./TabSets";
 import { findNav } from "./nav";
 import { useScrollEdges } from "./scroll-edges";
@@ -186,17 +186,17 @@ export function TabStrip({ pane, actions = false }: { pane: Pane; actions?: bool
               </span>
               {!tab.pinned && <span className="kasten-tab-title">{face.title}</span>}
               {!tab.pinned && (
-                <button
-                  type="button"
-                  aria-label={`Close ${face.title}`}
+                <IconButton
+                  icon="close"
+                  label={`Close ${face.title}`}
+                  size="sm"
+                  iconClass="size-3.5"
                   className="kasten-tab-close"
                   onClick={(e) => {
                     e.stopPropagation();
                     ws.closeTab(pane.id, tab.id);
                   }}
-                >
-                  <Icon name="close" className="size-3.5" />
-                </button>
+                />
               )}
             </div>
           );
@@ -222,37 +222,16 @@ export function TabStrip({ pane, actions = false }: { pane: Pane; actions?: bool
   );
 }
 
+/** The tab's right-click menu: kept inside the window (it opens upwards or to the left where there is no room), over a browser tab's page, with the arrow keys. */
 function TabMenu({ pane, at, onClose }: { pane: Pane; at: MenuAt; onClose: () => void }) {
   const ws = useWorkspace.getState();
-  // Over a browser tab's page, the menu would be behind it.
-  const box = useRef<HTMLDivElement>(null);
-  useOccludes(true, () => (box.current ? boxOf(box.current.getBoundingClientRect()) : null));
-  const items: [string, () => void][] = [
-    [at.tab.pinned ? "Unpin tab" : "Pin tab", () => ws.togglePin(pane.id, at.tab.id)],
-    ["Open in split view", () => ws.splitRight(at.tab.place)],
-    ...(at.tab.place.view === "page" && at.tab.place.path ? [["Open in side stack", () => ws.openInStack(at.tab.place.path!)] as [string, () => void]] : []),
-    ["Close tab", () => ws.closeTab(pane.id, at.tab.id)],
-    ["Close other tabs", () => pane.tabs.filter((t) => t.id !== at.tab.id && !t.pinned).forEach((t) => ws.closeTab(pane.id, t.id))],
-    ...(pane.tabs.findIndex((t) => t.id === at.tab.id) < pane.tabs.length - 1 ? [["Close tabs to the right", () => ws.closeRight(pane.id, at.tab.id)] as [string, () => void]] : []),
+  const items: MenuEntry[] = [
+    { label: at.tab.pinned ? "Unpin tab" : "Pin tab", onSelect: () => ws.togglePin(pane.id, at.tab.id) },
+    { label: "Open in split view", onSelect: () => ws.splitRight(at.tab.place) },
+    ...(at.tab.place.view === "page" && at.tab.place.path ? [{ label: "Open in side stack", onSelect: () => ws.openInStack(at.tab.place.path!) }] : []),
+    { label: "Close tab", onSelect: () => ws.closeTab(pane.id, at.tab.id) },
+    { label: "Close other tabs", onSelect: () => pane.tabs.filter((t) => t.id !== at.tab.id && !t.pinned).forEach((t) => ws.closeTab(pane.id, t.id)) },
+    ...(pane.tabs.findIndex((t) => t.id === at.tab.id) < pane.tabs.length - 1 ? [{ label: "Close tabs to the right", onSelect: () => ws.closeRight(pane.id, at.tab.id) }] : []),
   ];
-  return (
-    <div ref={box} className="fixed z-50" style={{ left: at.x, top: at.y }}>
-      <Popup label="Tab options" onClose={onClose} className="kasten-shell-menu min-w-48 p-1">
-        {items.map(([label, run]) => (
-          <button
-            key={label}
-            type="button"
-            role="menuitem"
-            className="flex w-full items-center rounded px-2 py-1.5 text-left text-13 hover:bg-line/50"
-            onClick={() => {
-              onClose();
-              run();
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </Popup>
-    </div>
-  );
+  return <PointMenu x={at.x} y={at.y} label="Tab options" items={items} onClose={onClose} />;
 }

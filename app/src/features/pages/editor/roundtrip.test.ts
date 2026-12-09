@@ -18,12 +18,7 @@ import { openNote } from "./session";
 const fixtures = markdownFixtures();
 
 /** Known editor limitations, each with the reason it cannot pass yet. */
-const KNOWN_RELOAD_ISSUES = new Map([
-  [
-    "roundtrip/05-tasks.md#* [ ] star task",
-    "Milkdown writes a task item whose text starts with a space as `-  [ ] text`, which reopens as plain text",
-  ],
-]);
+const KNOWN_RELOAD_ISSUES = new Map<string, string>();
 
 let crepe: Crepe;
 let root: HTMLElement;

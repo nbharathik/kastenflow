@@ -10,6 +10,7 @@ import { usePrefs } from "../workspace/prefs";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { DeckThumb } from "./DeckThumb";
 import { duplicateDeck, renameDeck } from "./deck-actions";
+import { findDeckNotes, openDeckNotes } from "./deck-notes";
 import type { DeckView } from "./home-prefs";
 import { useDeckPreview } from "./previews";
 import { useDecks } from "./store";
@@ -44,7 +45,10 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
   const favourite = usePrefs((s) => s.favourites.includes(info.path));
   const project = useWorkspace((s) => (info.project ? projectTitle(s.notes, info.project) : null));
   const [naming, setNaming] = useState<string | null>(null);
+  // The deck's notes (a page for its research and ideas): the icon stays in view on a deck that has some.
+  const hasNotes = useWorkspace((s) => findDeckNotes(info.path, info.title, s.notes) !== null);
   const { openPath, trash, toast } = useWorkspace.getState();
+  const openNotes = () => void openDeckNotes(info.path, info.title).catch((error: unknown) => toast(error instanceof Error ? error.message : String(error)));
   const tab = tabbable ? 0 : -1;
 
   const run = (job: Promise<unknown>, done?: () => void) =>
@@ -127,7 +131,17 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
           className="sh-name h-8 rounded-md border border-line bg-canvas px-2 text-14 font-semibold outline-none focus:border-accent/60"
         />
       )}
-      <div className="sh-actions absolute right-2 top-2 flex items-center gap-0.5 rounded-lg bg-canvas p-0.5 opacity-0 shadow-card transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 data-[on=true]:opacity-100" data-on={favourite}>
+      <div className="sh-actions absolute right-2 top-2 flex items-center gap-0.5 rounded-lg p-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 data-[on=true]:opacity-100" data-on={favourite || hasNotes}>
+        <button
+          type="button"
+          tabIndex={tab}
+          aria-label={hasNotes ? `Notes for ${info.title}` : `Start notes for ${info.title}`}
+          title={hasNotes ? "Deck notes" : "Start deck notes"}
+          onClick={openNotes}
+          className={`grid size-6 place-items-center rounded-md hover:bg-hover ${hasNotes ? "text-ink" : "text-muted"}`}
+        >
+          <Icon name="notebook" className="size-4" />
+        </button>
         <button
           type="button"
           tabIndex={tab}
@@ -145,6 +159,7 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
           items={[
             { label: "Open", icon: <Icon name="present" className="size-4" />, onSelect: () => openPath(info.path, "here") },
             { label: "Open in new tab", icon: <Icon name="external" className="size-4" />, hint: "Ctrl+click", onSelect: () => openPath(info.path, "tab") },
+            { label: hasNotes ? "Deck notes" : "Start deck notes", icon: <Icon name="notebook" className="size-4" />, onSelect: openNotes },
             "divider",
             { label: "Rename", icon: <Icon name="edit" className="size-4" />, onSelect: startNaming },
             { label: "Duplicate", icon: <Icon name="copy" className="size-4" />, onSelect: copy },

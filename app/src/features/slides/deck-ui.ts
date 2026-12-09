@@ -23,19 +23,19 @@ export function keepDeckUi(deck: string, snapshot: UiSnapshot): void {
 export const forgetDeckUi = (deck: string): void => void kept.delete(deck);
 
 /** The editors that are open now (shown, or kept ready out of sight), by deck: just what is needed to open a panel in one. */
-const live = new Map<string, { openPanel(panel: "ai"): void }>();
+const live = new Map<string, { openDock(dock: "ai"): void }>();
 
-export function setLiveDeck(deck: string, ui: { openPanel(panel: "ai"): void } | null): void {
+export function setLiveDeck(deck: string, ui: { openDock(dock: "ai"): void } | null): void {
   if (ui) live.set(deck, ui);
   else live.delete(deck);
 }
 
-/** Opens the deck's assistant panel: now when its editor is open, else the next time it is shown. How a click on a working chat brings the person to it. */
+/** Opens the deck's assistant (the column at the right): now when its editor is open, else the next time it is shown. How a click on a working chat brings the person to it. */
 export function wantAssistant(deck: string): void {
   const open = live.get(deck);
-  if (open) return open.openPanel("ai");
+  if (open) return open.openDock("ai");
   const now = kept.get(deck);
-  keepDeckUi(deck, now ? { ...now, panel: "ai" } : { panel: "ai", view: "edit", slideId: "", slideSelection: [], selection: [], filmstripOpen: true, filmstripWidth: null, filmstripScroll: 0 });
+  keepDeckUi(deck, now ? { ...now, dock: "ai" } : { panel: null, dock: "ai", view: "edit", slideId: "", slideSelection: [], selection: [], filmstripOpen: true, filmstripWidth: null, filmstripScroll: 0 });
 }
 
 /** For tests: forgets every deck. */

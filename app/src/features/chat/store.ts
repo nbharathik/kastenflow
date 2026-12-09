@@ -57,6 +57,8 @@ export interface ChatState {
   /** The backend, connected on first use. */
   ensure(): ChatClient;
   connect(client: ChatClient | null): void;
+  /** Forgets every thread held here (the vault changed: a thread belongs to the vault it was started in). The backend's saved copies stay where they are. */
+  forgetThreads(): void;
   loadProviders(): Promise<void>;
   /** Reads the vault's saved threads; those still working are picked up at once. */
   loadSaved(): Promise<void>;
@@ -98,8 +100,10 @@ export interface ChatState {
   /** Whether the message went. While the model works it is queued for its next
    * step; not without a provider, text, or while Stop is waited for. */
   send(id: string, text: string, attachments?: SentAttachment[]): Promise<boolean>;
-  /** Sends what was written while offline, now that the connection is back. */
-  flushOffline(): Promise<void>;
+  /** Sends what was written while offline, now that the connection is back. With `only`, that thread's, even when it was kept from an earlier run. */
+  flushOffline(only?: string): Promise<void>;
+  /** Removes what was written offline from a thread. */
+  dropOffline(id: string): void;
   /** Carries a paused turn on in place with a fresh budget. Whether it did. */
   continueThread(id: string): Promise<boolean>;
   stop(id: string): Promise<void>;
@@ -234,6 +238,10 @@ export const useChat = create<ChatState>()((set, get, api) => {
       unlisten = client ? client.onEvent((event) => get().receive(event)) : null;
       set({ client, providers: null, providersError: null, saved: {}, savedLoaded: false, adoptFailures: {}, failedOpen: null });
       kept.watch(client);
+    },
+
+    forgetThreads() {
+      set({ threads: {}, order: [], active: null, saved: {}, savedLoaded: false, adoptFailures: {}, failedOpen: null });
     },
 
     async loadProviders() {

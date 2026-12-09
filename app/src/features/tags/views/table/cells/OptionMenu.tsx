@@ -22,6 +22,8 @@ interface OptionMenuProps {
   /** A select's pick, a multi-select's toggle. */
   onPick(option: string): void;
   onRemove(option: string): void;
+  /** Typed text that is no option yet can be made one ("Create “x”"), then used. */
+  onCreate?(text: string): void;
   onClose(move?: Move, refocus?: boolean): void;
 }
 
@@ -33,12 +35,12 @@ interface Item {
 
 /** The options matching `query`, then values set that the schema lacks, then
  * the typed text when the schema lists no options. */
-export function optionItems(options: readonly string[], chosen: readonly string[], query: string): Item[] {
+export function optionItems(options: readonly string[], chosen: readonly string[], query: string, creatable = false): Item[] {
   const all = [...options, ...chosen.filter((c) => !options.some((o) => sameText(o, c)))];
   const q = query.trim().toLowerCase();
   const found = all.filter((o) => o.toLowerCase().includes(q)).map((value) => ({ value, fresh: false }));
   const typed = query.trim();
-  if (options.length === 0 && typed && !all.some((o) => sameText(o, typed))) found.push({ value: typed, fresh: true });
+  if ((options.length === 0 || creatable) && typed && !all.some((o) => sameText(o, typed))) found.push({ value: typed, fresh: true });
   return found;
 }
 
@@ -50,13 +52,14 @@ export function Chip({ text, options }: { text: string; options: readonly string
   );
 }
 
-export function OptionMenu({ anchor, label, options, chosen, multi, seed, onPick, onRemove, onClose }: OptionMenuProps) {
+export function OptionMenu({ anchor, label, options, chosen, multi, seed, onPick, onRemove, onCreate, onClose }: OptionMenuProps) {
   const [query, setQuery] = useState(seed ?? "");
-  const items = useMemo(() => optionItems(options, chosen, query), [options, chosen, query]);
+  const items = useMemo(() => optionItems(options, chosen, query, onCreate !== undefined), [options, chosen, query, onCreate]);
   const list = useId();
   const isChosen = (value: string) => chosen.some((c) => sameText(c, value));
   const pick = (item: Item) => {
-    onPick(item.value);
+    if (item.fresh && onCreate) onCreate(item.value);
+    else onPick(item.value);
     if (multi) setQuery("");
   };
   // Backspace in an empty search takes off the last value, as in Notion.
@@ -110,8 +113,14 @@ export function OptionMenu({ anchor, label, options, chosen, multi, seed, onPick
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(item)}
             >
-              {item.fresh && <span className="kasten-table-pop-note">{multi ? "Add" : "Use"}</span>}
-              <Chip text={item.value} options={options} />
+              {item.fresh && onCreate ? (
+                <span className="kasten-table-pop-note">{`Create “${item.value}”`}</span>
+              ) : (
+                <>
+                  {item.fresh && <span className="kasten-table-pop-note">{multi ? "Add" : "Use"}</span>}
+                  <Chip text={item.value} options={options} />
+                </>
+              )}
               <span className="flex-1" />
               {isChosen(item.value) && <Glyph name="tick" className="is-tick" />}
             </li>

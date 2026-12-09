@@ -11,7 +11,7 @@ use super::chatgpt::{account, signed_in, token};
 use super::http::{client, provider};
 use super::script::{always, serve_script};
 use super::settings::ask;
-use super::{Fake, Step, vault};
+use super::{Fake, Step, nothing_listening, vault};
 use crate::chat::errors::{FailKind, classify};
 use crate::chat::http::HttpModel;
 use crate::chat::model::{Call, Failure, Model, Reply, Stop};
@@ -106,7 +106,7 @@ fn a_refused_request_is_told_apart_by_what_the_provider_said() {
 fn a_server_that_cannot_be_reached_is_a_connection_failure() {
     let model = HttpModel::new(
         client(),
-        &provider("openai", "http://127.0.0.1:9/v1"),
+        &provider("openai", &format!("{}/v1", nothing_listening())),
         None,
         "m",
     )

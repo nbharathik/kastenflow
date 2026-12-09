@@ -3,10 +3,12 @@
 // that was closed) and hand it back as `initialUi`. Nothing in it is about the deck's content.
 
 import type { EditorSession } from "./session/session.ts";
-import { type EditorUi, type PanelName, type ViewMode } from "./ui-state.ts";
+import { type DockName, type EditorUi, type PanelName, type ViewMode } from "./ui-state.ts";
 
 export interface UiSnapshot {
   panel: PanelName | null;
+  /** The tall column at the right: the assistant or the deck notes. */
+  dock?: DockName | null;
   view: ViewMode;
   /** The slide shown, and the slides picked in the filmstrip (it is among them). */
   slideId: string;
@@ -21,13 +23,14 @@ export interface UiSnapshot {
 }
 
 const VIEWS: readonly ViewMode[] = ["edit", "outline", "grid"];
-const PANELS: readonly PanelName[] = ["format", "themes", "transitions", "steps", "ai", "comments", "access", "ideas", "history"];
+const PANELS: readonly PanelName[] = ["format", "themes", "transitions", "steps", "comments", "access", "ideas", "history"];
+const DOCKS: readonly DockName[] = ["ai", "notes"];
 
 /** What the editor shows now. */
 export function snapshotOf(session: EditorSession, ui: EditorUi): UiSnapshot {
-  const { panel, view, filmstripOpen } = ui.state;
+  const { panel, dock, view, filmstripOpen } = ui.state;
   const { slideId, slideSelection, selection } = session.state;
-  return { panel, view, slideId, slideSelection: [...slideSelection], selection: [...selection], filmstripOpen, filmstripWidth: ui.memory.filmstripWidth, filmstripScroll: ui.memory.filmstripScroll };
+  return { panel, dock, view, slideId, slideSelection: [...slideSelection], selection: [...selection], filmstripOpen, filmstripWidth: ui.memory.filmstripWidth, filmstripScroll: ui.memory.filmstripScroll };
 }
 
 /** A key that is the same for two snapshots that say the same thing, so a host is told only of a change. */
@@ -41,6 +44,9 @@ export function readSnapshot(value: unknown): Partial<UiSnapshot> {
   const raw = value as Record<string, unknown>;
   const out: Partial<UiSnapshot> = {};
   if (raw.panel === null || PANELS.includes(raw.panel as PanelName)) out.panel = raw.panel as PanelName | null;
+  // Kept before the column existed, the assistant was a panel: it opens in the column now.
+  else if (raw.panel === "ai" || raw.panel === "notes") out.dock = raw.panel;
+  if (raw.dock === null || DOCKS.includes(raw.dock as DockName)) out.dock = raw.dock as DockName | null;
   if (VIEWS.includes(raw.view as ViewMode)) out.view = raw.view as ViewMode;
   if (typeof raw.slideId === "string") out.slideId = raw.slideId;
   out.slideSelection = strings(raw.slideSelection);
@@ -58,6 +64,7 @@ export function readSnapshot(value: unknown): Partial<UiSnapshot> {
 export function applySnapshot(session: EditorSession, ui: EditorUi, given: unknown): void {
   const snapshot = readSnapshot(given);
   if (snapshot.panel !== undefined) ui.openPanel(snapshot.panel);
+  if (snapshot.dock !== undefined) ui.openDock(snapshot.dock);
   if (snapshot.view !== undefined) ui.setView(snapshot.view);
   if (snapshot.filmstripOpen !== undefined && snapshot.filmstripOpen !== ui.state.filmstripOpen) ui.toggleFilmstrip();
   ui.remember({

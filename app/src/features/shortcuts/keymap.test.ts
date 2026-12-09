@@ -36,6 +36,20 @@ describe("bindingOf", () => {
   });
 });
 
+describe("the window's default keys and the page editor's", () => {
+  // The editor sees a key first, so a window key it also uses never runs while the caret is in a page.
+  const EDITOR_OWNED = ["Mod+B", "Mod+I", "Mod+U", "Mod+E", "Mod+D", "Mod+Shift+S", "Mod+Shift+X", "Mod+Shift+H", "Mod+Shift+ArrowUp", "Mod+Shift+ArrowDown", "Alt+Shift+ArrowUp", "Alt+Shift+ArrowDown", "Alt+Shift+ArrowLeft", "Alt+Shift+ArrowRight", "Mod+Alt+T", "Mod+Enter", "Mod+/", "Mod+F", "Mod+Alt+F", "Mod+Z", "Mod+Y", "Mod+Shift+Z", ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((d) => `Mod+Alt+${d}`)];
+
+  it("share none, so every window key runs from inside a page", () => {
+    const shared = Object.entries(DEFAULT_KEYS).flatMap(([id, keys]) => keys.filter((k) => EDITOR_OWNED.includes(k)).map((k) => `${id}: ${k}`));
+    expect(shared).toEqual([]);
+  });
+
+  it("keeps History on Ctrl+Shift+Y, not the highlight's Ctrl+Shift+H", () => {
+    expect(DEFAULT_KEYS["page-history"]).toEqual(["Mod+Shift+Y"]);
+  });
+});
+
 describe("formatBinding", () => {
   it("writes keys as each system does", () => {
     expect(formatBinding("Mod+Shift+N", false)).toBe("Ctrl+Shift+N");

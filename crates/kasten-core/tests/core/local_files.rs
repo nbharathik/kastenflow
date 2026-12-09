@@ -197,6 +197,32 @@ fn history_never_goes_through_a_git_file_into_another_repository() {
     fs::remove_dir_all(theirs.path().parent().unwrap()).unwrap();
 }
 
+/// A junction needs no privilege, unlike a symbolic link: it is still a link, whatever else Windows marks.
+#[cfg(windows)]
+#[test]
+fn a_junction_in_the_private_folders_is_refused_though_other_reparse_points_are_not_links() {
+    let t = dev_vault();
+    let other = dev_vault();
+    let root = t.vault.root().join("new-vault");
+    fs::create_dir(&root).unwrap();
+    let target = other.vault.root().join("sentinel-folder");
+    fs::create_dir(&target).unwrap();
+    let made = std::process::Command::new("cmd")
+        .arg("/C")
+        .arg("mklink")
+        .arg("/J")
+        .arg(root.join(".kasten"))
+        .arg(&target)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+    assert!(kasten_core::local_paths::check(&root.join(".kasten")).is_err());
+    assert!(Kasten::init(&root, "Linked").is_err());
+    assert_eq!(fs::read_dir(&target).unwrap().count(), 0);
+    // A plain folder is as it was.
+    assert!(kasten_core::local_paths::check(&target).is_ok());
+}
+
 #[cfg(unix)]
 #[test]
 fn history_never_goes_through_a_link_into_another_repository() {

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 
 import { dayFrom, shortDay } from "../../lib/dates";
+import { modalOpen } from "../../lib/keys";
 import { useShell } from "../../lib/store";
 import type { NoteMeta } from "../../lib/vault/types";
 import { openMenuHandlers } from "../../shell/open-menu";
@@ -47,10 +48,21 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
   // A capture that left the Inbox is no longer picked.
   const live = picked.filter((path) => cards.some((card) => card.path === path));
 
+  // Set while a key's action runs, so a second press does not act on the same card again.
+  const busy = useRef(false);
+  const whileRunning = (running: Promise<unknown>) => {
+    busy.current = true;
+    void running.then(
+      () => (busy.current = false),
+      () => (busy.current = false),
+    );
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
     const path = target.dataset.capture;
-    if (!path || event.ctrlKey || event.metaKey || event.altKey) return;
+    // A held key repeats, and a key in a dialog or while an action runs is not the list's.
+    if (!path || event.repeat || busy.current || modalOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
     const rows = [...(list.current?.querySelectorAll<HTMLElement>("[data-capture]") ?? [])];
     const at = rows.indexOf(target);
     const go = (i: number) => rows[Math.max(0, Math.min(i, rows.length - 1))]?.focus();
@@ -67,8 +79,8 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
     else if (key === "t") setOpen({ path, what: "tag" });
     else if (key === "b") setOpen({ path, what: "board" });
     else if (key === "m") useShell.getState().setMoving(path);
-    else if (key === "p") void convert(path, "page").then(thenNext);
-    else if (key === "d") void trash(path).then(thenNext);
+    else if (key === "p") whileRunning(convert(path, "page").then(thenNext));
+    else if (key === "d") whileRunning(trash(path).then(thenNext));
     else return;
     event.preventDefault();
   };

@@ -57,7 +57,7 @@ async function footer() {
   useWorkspace.setState({ notes: NOTES, ...derive(initialLayout({ view: "page", path: PARENT.path })), stack: [], stackOpen: false, recent: [], toasts: [] });
   render(
     <>
-      <PageFooter note={PARENT} notes={NOTES} client={client} />
+      <PageFooter note={PARENT} client={client} />
       <OpenMenuHost />
     </>,
   );

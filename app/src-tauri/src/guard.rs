@@ -201,19 +201,22 @@ pub(crate) fn may_navigate(window: &str, url: &Url, embeds: Option<&Embeds>) -> 
         || (matches!(window, MAIN | PRESENTER) && embeds.is_some_and(|embeds| embeds.allows(url)))
 }
 
-/// The app's commands, each answered only for a window that may call it.
+/// The app's commands, each answered only for a window that may call it, and
+/// only for a call that came from the app's own page: a frame inside the main
+/// window (a smart page's) has the window's label and address, but not its origin.
 pub fn commands<R: Runtime>(
     handler: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     move |invoke| {
         let window = invoke.message.webview_ref().label().to_owned();
         let command = invoke.message.command().to_owned();
+        let origin = caller::origin_of_call(invoke.message.headers());
         let local = invoke
             .message
             .webview_ref()
             .url()
             .is_ok_and(|url| own_page(&url) && url.scheme() != "about");
-        if !local || !may_call(&window, &command) {
+        if !local || !caller::caller_allowed(&window, origin.as_deref(), &command) {
             invoke
                 .resolver
                 .reject(format!("This window can't use {command}"));
@@ -237,8 +240,13 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         .build()
 }
 
+mod caller;
+
 #[cfg(test)]
 mod embed_tests;
+
+#[cfg(test)]
+mod origin_tests;
 
 #[cfg(test)]
 mod tests {

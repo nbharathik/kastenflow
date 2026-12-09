@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::store::{DeckText, Saved, Store};
 use super::{
     ToolError, ToolOutput, ToolResult, build, bulk, chart_tool, code_pictures, comments, create,
-    edit, figures, files, look, place, read, steps, template,
+    edit, figures, files, look, place, read, scripts, steps, template,
 };
 use crate::canonical;
 use crate::lint::{self, Options, Severity};
@@ -108,6 +108,7 @@ impl Agent {
             "place_code_picture" => code_pictures::place_code_picture(self, store, &args),
             "run_code_picture" => code_pictures::run_code_picture(self, store, &args),
             "rerun_code_pictures" => code_pictures::rerun_code_pictures(self, store, &args),
+            "deck_script" => scripts::deck_script(self, store, &args),
             // An operation that is not on the list is called inside `update_elements`, not by its name;
             // the person's own (`accept_marks`) is still run so it can say whose it is.
             other

@@ -49,6 +49,22 @@
   contain: layout style;
 }
 
+/* A node locked against assistants wears a small padlock at its top right corner. The colours follow the theme. */
+.kasten-board .react-flow__node.is-locked::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background-color: var(--color-ink);
+  opacity: 0.75;
+  pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'><rect x='3.5' y='7' width='9' height='6.5' rx='1.4' fill='black'/><path d='M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7'/></svg>") center / contain no-repeat;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'><rect x='3.5' y='7' width='9' height='6.5' rx='1.4' fill='black'/><path d='M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7'/></svg>") center / contain no-repeat;
+}
+
 :root[data-theme="dark"] .kasten-board,
 :root[data-theme="dark"] .kasten-board-layer {
   --board-bg: #151515;

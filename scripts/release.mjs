@@ -1,5 +1,5 @@
-// The owner's release helper: the same steps as dev/releasing.md, as three
-// commands. It only reads, dispatches CI and pushes a tag; it never commits,
+// The owner's release helper: the release steps (full CI, readiness check, tag),
+// as three commands. It only reads, dispatches CI and pushes a tag; it never commits,
 // merges, rebases or force-pushes, and it never moves a tag.
 //
 //   node scripts/release.mjs check [x.y.z]   what is ready and what is not, for the current commit

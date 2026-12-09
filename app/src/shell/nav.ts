@@ -9,15 +9,13 @@
 // away in "More views".
 
 import { useBrowserPrefs } from "../features/browser/prefs";
-import { capturesPlace, capturesShown, isCapturesPlace } from "../features/extension/captures";
 import { useReview } from "../features/review/store";
 import type { Place, ViewId } from "../features/workspace/store";
 import { sidebarRows, viewById } from "../plugins/contributions";
 import type { IconName } from "../ui/Icon";
 
-/** A view's id. Rows that open another view's place (the Browser's tab, the
- * Captures database in the Tag Database) are named here too. */
-export type NavId = ViewId | "browser" | "captures";
+/** A view's id. The Browser's row, which opens a tab of its own, is named here too. */
+export type NavId = ViewId | "browser";
 
 export type NavGroup = "capture" | "think" | "organise" | "tools";
 
@@ -35,10 +33,6 @@ export interface NavItem {
   group: NavGroup;
   /** Pinned to the sidebar until the person unpins it. */
   pinned?: boolean;
-  /** While the view is there and not pinned, it is listed in the sidebar right
-   * after this one: a view that comes and goes with a setting, kept beside what
-   * it belongs with, without taking a place in the person's pinned order. */
-  follows?: NavId;
   /** Whether the view is there to open; absent means it is. */
   available?: () => boolean;
 }
@@ -46,8 +40,6 @@ export interface NavItem {
 /** Every view the sidebar can list, grouped as "More views" shows them. */
 export const NAV: readonly NavItem[] = [
   { id: "inbox", label: "Inbox", icon: "inbox", group: "capture", pinned: true },
-  // The `capture` tag's database; listed under the Inbox once there are captures or the browser or its extension is on.
-  { id: "captures", label: "Captures", icon: "bookmark", group: "capture", follows: "inbox", available: capturesShown },
   { id: "journal", label: "Journal", icon: "journal", group: "capture", pinned: true },
   { id: "boards", label: "Whiteboards", icon: "board", group: "think" },
   { id: "slides", label: "Slides", icon: "present", group: "think" },
@@ -74,14 +66,12 @@ export const NAV: readonly NavItem[] = [
 /** Settings has its own button at the foot of the sidebar. */
 export const SETTINGS_NAV: NavItem = { id: "settings", label: "Settings", icon: "settings", group: "tools" };
 
-/** The tab a view's row opens: the Browser's row opens a browser tab, at its start page, and Captures the `capture` tag's database. */
-export const placeOfNav = (id: string): Place => (id === "browser" ? { view: "web" } : id === "captures" ? capturesPlace : { view: id as ViewId });
+/** The tab a view's row opens: the Browser's row opens a browser tab, at its start page. */
+export const placeOfNav = (id: string): Place => (id === "browser" ? { view: "web" } : { view: id as ViewId });
 
 /** Whether the focused tab shows the view of a row. The Captures database is
- * the Tag Database's too, but with its own row listed it is that row's. */
+ * the Tag Database's, so that row shows it open. */
 export function showsNav(open: Place, id: string): boolean {
-  if (id === "captures") return isCapturesPlace(open);
-  if (id === "tags" && isCapturesPlace(open)) return !capturesShown();
   return open.view === (id === "browser" ? "web" : id);
 }
 
@@ -120,19 +110,12 @@ export function pinnedIds(saved: readonly string[] | null): NavId[] {
 }
 
 /** What shows in the sidebar's views list: the pinned views in their
- * order, with each view that `follows` another (and is not pinned) right after
- * it, then the others that must stay in sight, the view open and the views
+ * order, then the others that must stay in sight, the view open and the views
  * with a count, in the registry's order. Views that are not there yet never show. */
 export function sidebarNav(pinned: readonly string[], keep: { open?: string; counted?: ReadonlySet<string> }, items: readonly NavItem[] = availableNav()): NavItem[] {
   const byId = new Map(items.map((item) => [item.id as string, item]));
   const list = pinned.map((id) => byId.get(id)).filter((item): item is NavItem => item !== undefined);
   const have = new Set(list.map((item) => item.id as string));
-  for (const item of items) {
-    if (!item.follows || have.has(item.id)) continue;
-    // Right after the view it follows, or first when that one is not listed.
-    list.splice(list.findIndex((listed) => listed.id === item.follows) + 1, 0, item);
-    have.add(item.id);
-  }
   const stays = items.filter((item) => !have.has(item.id) && (item.id === keep.open || keep.counted?.has(item.id)));
   return [...list, ...stays];
 }

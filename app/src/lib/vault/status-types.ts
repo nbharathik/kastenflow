@@ -30,6 +30,8 @@ export interface CommitInfo {
   /** It joins two lines of history, as getting the latest does; it can't
    * be undone as one change. */
   merge?: boolean;
+  /** The name a person or an agent gave a version: set on the entry that names it. */
+  label?: string | null;
 }
 
 /** `unconfirmed`: the vault names a remote no one confirmed on this

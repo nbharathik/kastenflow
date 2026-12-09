@@ -229,7 +229,8 @@ export class MemoryNotes {
     return path;
   }
 
-  async setMeta(path: string, key: MetaField, value: string | null): Promise<NoteFile> {
+  // `_baseHash`: the real vault refuses a change to a page that moved on; this in-memory copy has no outside writer to guard against.
+  async setMeta(path: string, key: MetaField, value: string | null, _baseHash?: string): Promise<NoteFile> {
     const layout = key === "locked" ? ["true"] : isLayoutKey(key) ? (LAYOUT_VALUES[key] as readonly string[]) : null;
     if (!HEADER_KEYS.includes(key) && !layout) throw new Error(`The page header cannot change \`${key}\``);
     if (layout && value !== null && !layout.includes(value)) throw new Error(`A page's ${key} is one of: ${layout.join(", ")}`);
@@ -241,7 +242,7 @@ export class MemoryNotes {
     return this.put(path, next + body);
   }
 
-  async rename(path: string, title: string): Promise<Renamed> {
+  async rename(path: string, title: string, _baseHash?: string): Promise<Renamed> {
     const name = title.trim();
     if (!name || /[[\]|\n\r]/.test(name)) throw new Error("A title needs some text and no [ ] or | characters");
     const current = this.get(path);

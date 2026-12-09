@@ -79,12 +79,31 @@ export interface Health {
   configProblem?: string | null;
 }
 
+/**
+ * What the status bar shows, and nothing more: the part of `Health` it reads
+ * (backup, copies a conflict left, proposals, files the index has not taken).
+ * A whole `Health` fits it.
+ */
+export interface ActivityFacts {
+  backup: Health["backup"];
+  backupFile: Health["backupFile"];
+  proposals: number;
+  conflicts: string[];
+  index: { unindexed: number };
+}
+
 export interface HealthOps {
   /** Looks at the vault and changes nothing. */
   vaultHealth(): Promise<Health>;
+  /** The light look the status bar takes after each save: no counts, no trash, no walk of the vault. */
+  vaultActivity(): Promise<ActivityFacts>;
+  /** Reads the whole vault again, for when the watcher may have missed changes (after a sleep): catches the index up and makes every view load again. Changes no note. */
+  rescanVault(): Promise<void>;
 }
 
 /** What a call about a draft does, for each call of `HealthOps`. */
 export const HEALTH_RULES = {
   vaultHealth: "pass",
+  vaultActivity: "pass",
+  rescanVault: "pass",
 } as const satisfies Record<keyof HealthOps, DraftRule>;

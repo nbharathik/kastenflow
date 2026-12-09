@@ -22,6 +22,9 @@
   }
 }
 
+/* The layers' order, as in styles.css (the first sheet to name a layer sets it). */
+@layer theme, base, crepe, components, utilities;
+
 /* A reset only, in the base layer so that every class wins over it: the
    page's own, the kit's (ui-btn) and utilities alike. */
 @layer base {

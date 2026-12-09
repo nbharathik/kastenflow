@@ -64,7 +64,10 @@ export function SmartPage({ pagePath, pageId, title, side, onSide, backend, auth
         </p>
       );
     }
-    if (trust.trust.needsAllow) return <AllowRun madeBy={trust.trust.madeBy ?? "an agent"} unknownMaker={trust.trust.unknownMaker} onAllow={() => void trust.allow()} busy={trust.busy} problem={trust.problem} />;
+    if (trust.trust.needsAllow) {
+      const { madeBy, unknownMaker, writtenOutside, vaultBlocked } = trust.trust;
+      return <AllowRun madeBy={madeBy ?? "an agent"} unknownMaker={unknownMaker} writtenOutside={writtenOutside} vaultBlocked={vaultBlocked} onAllow={() => void trust.allow()} busy={trust.busy} problem={trust.problem} />;
+    }
     if (!info.ready) {
       return (
         <div className="kasten-smart-note kasten-smart-empty">

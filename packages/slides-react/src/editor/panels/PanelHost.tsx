@@ -5,6 +5,7 @@ import { useUiValue } from "../chrome/useUiValue.ts";
 import { moveMs, play } from "../motion.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi, PanelName } from "../ui-state.ts";
+import { tooNarrowForBoth } from "../dock/RightDock.tsx";
 import { SidePanel } from "./SidePanel.tsx";
 
 const EASE = "cubic-bezier(0.2, 0, 0, 1)";
@@ -39,6 +40,8 @@ export function PanelHost({ session, ui }: { session: EditorSession; ui: EditorU
     const node = host.current;
     if (wanted !== null) {
       setDrawn(wanted);
+      // Opened in a narrow editor: the column at the right (the assistant, the notes) makes way, so the slide keeps its room.
+      if (before === null && ui.state.dock !== null && tooNarrowForBoth(node)) ui.openDock(null);
       // Opening from nothing: grow out of the edge. Moving to another tab keeps the width.
       if (before === null && node) {
         const grow = play(node, [{ width: "0px" }, { width: `${latest.current}px` }], { duration: moveMs(node), easing: EASE });

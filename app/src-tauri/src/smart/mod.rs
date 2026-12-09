@@ -10,6 +10,7 @@
 
 pub mod author;
 pub mod bridge;
+mod closing;
 pub mod commands;
 pub mod errors;
 pub mod generator;
@@ -17,7 +18,7 @@ pub mod guard;
 mod kit;
 mod page;
 pub mod protocol;
-mod reads;
+pub(crate) mod reads;
 mod runtime;
 pub(crate) mod settings;
 mod starters;

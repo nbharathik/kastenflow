@@ -6,6 +6,7 @@ import { iconElement } from "../../../../ui/icon-dom";
 import type { IconName } from "../../../../ui/icons";
 import { occludeElement } from "../../../browser/occlusion";
 import { el, type Rect } from "./dom";
+import { composing } from "./ime";
 
 export interface MenuItem {
   key: string;
@@ -54,10 +55,21 @@ const GAP = 4;
 const MARGIN = 8;
 const PREFERRED_BELOW = 220;
 
+/** A key written as `Mod-Alt-t`, `Mod-Shift-u`, `Mod-d` or `Delete`: the modifiers must be exactly those named. */
 function matchesKey(event: KeyboardEvent, key: string): boolean {
-  const mod = event.ctrlKey || event.metaKey;
-  if (key.startsWith("Mod-")) return mod && event.key.toLowerCase() === key.slice(4).toLowerCase();
-  return !mod && event.key === key;
+  let rest = key;
+  const wanted = { mod: false, alt: false, shift: false };
+  for (;;) {
+    if (rest.startsWith("Mod-")) wanted.mod = true;
+    else if (rest.startsWith("Alt-")) wanted.alt = true;
+    else if (rest.startsWith("Shift-")) wanted.shift = true;
+    else break;
+    rest = rest.slice(rest.indexOf("-") + 1);
+  }
+  if (wanted.mod !== (event.ctrlKey || event.metaKey) || wanted.alt !== event.altKey || wanted.shift !== event.shiftKey) return false;
+  if (rest.length > 1) return event.key === rest;
+  // A letter: by what it types, or by the key it is on (Alt changes what a Mac types).
+  return event.key.toLowerCase() === rest.toLowerCase() || event.code === `Key${rest.toUpperCase()}`;
 }
 
 export class Popover {
@@ -118,6 +130,7 @@ export class Popover {
 
   /** Handles a key for the menu; true when the menu used it. */
   handleKey(event: KeyboardEvent): boolean {
+    if (composing(event)) return false;
     if (this.child) {
       if (event.key === "ArrowLeft" || event.key === "Escape") {
         this.closeChild();
@@ -293,6 +306,8 @@ export class Popover {
   }
 
   private readonly onKey = (event: KeyboardEvent) => {
+    // A composition's keys are the input method's, and its text is typed into the editor as usual.
+    if (composing(event)) return;
     const used = this.handleKey(event);
     // A menu that owns the keyboard also keeps plain typing away from the editor.
     if (used || !(event.ctrlKey || event.metaKey || event.altKey)) {

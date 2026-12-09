@@ -15,7 +15,7 @@ import { linkFor } from "../../../workspace/links";
 import { titleOf } from "../../../workspace/names";
 import { noteAt } from "../../../workspace/tree";
 import { useBoard, useBoardState } from "../context";
-import { layout, removeFromBoard, restyleEdge, setCardSize, setColor, toggleFold, wrapInSection } from "../state/gestures";
+import { layout, removeFromBoard, restyleEdge, setCardSize, setColor, toggleFold, toggleLock, wrapInSection } from "../state/gestures";
 import { copySelection, duplicateSelection, hasCopied, pasteCopied } from "../state/clipboard";
 import { setFocus } from "../state/focus";
 import { addSection, addSticky, newCard, openFile } from "../state/making";
@@ -302,6 +302,9 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
         })}
       />
       {single?.kind === "group" && <Item label={single.collapsed ? "Unfold section" : "Fold section"} onSelect={run(() => toggleFold(board, single.id))} />}
+      {/* A lock keeps an assistant's hands off; the person can still change what is locked. */}
+      <Item label={nodes.length > 0 && nodes.every((n) => n.locked) ? "Unlock from assistants" : "Lock against assistants"} onSelect={run(() => toggleLock(board, target.ids))} />
+
       {single?.kind === "group" && <Item label="Present from here" hint="P" onSelect={run(() => present(board))} />}
       {nodes.length > 1 && <Item label={layoutOpen ? "Hide layout" : "Align and arrange…"} onSelect={() => setLayoutOpen((o) => !o)} />}
       {layoutOpen && <LayoutMenu onDone={close} />}

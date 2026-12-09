@@ -8,7 +8,6 @@ import { useShell } from "../../lib/store";
 import { bindingOf, isMac } from "../shortcuts/keymap";
 import { useKeys } from "../shortcuts/store";
 import { usePlugins } from "../../plugins/registry";
-import { allCommands } from "./overlays/commands";
 import { toggleFoldOfOpenPage } from "./page/properties-fold";
 import { useWorkspace } from "./store";
 
@@ -28,17 +27,44 @@ const KEY_ACTIONS: Record<string, () => void> = {
   "toggle-properties": toggleFoldOfOpenPage,
 };
 
+// The palette's commands are many files of code the first window does not
+// need to draw: they load in a quiet moment after it, or on the first key that
+// needs them (which then runs as soon as they are there).
+type Commands = typeof import("./overlays/commands");
+let loaded: Commands | null = null;
+let loading: Promise<Commands> | null = null;
 let commands: Map<string, () => void> | null = null;
+const waiting = new Map<string, () => void>();
+
+/** Loads the palette's commands, once. */
+export function loadCommands(): Promise<Commands> {
+  return (loading ??= import("./overlays/commands").then((m) => {
+    loaded = m;
+    commands = null;
+    return m;
+  }));
+}
 
 // A plugin turned on or off adds or takes away its commands' keys.
 usePlugins.subscribe((state, before) => {
   if (state.loaded !== before.loaded) commands = null;
 });
 
-/** What a command id runs. */
+/** What a command id runs. Before the commands are loaded, an id the keys know
+ * gives an action that loads them and then runs it. */
 export function runFor(id: string): (() => void) | null {
-  commands ??= new Map(allCommands().map((c) => [c.id, c.run]));
-  return KEY_ACTIONS[id] ?? commands.get(id) ?? null;
+  const keyed = KEY_ACTIONS[id];
+  if (keyed) return keyed;
+  if (!loaded) {
+    let wait = waiting.get(id);
+    if (!wait) {
+      const again = () => void loadCommands().then(() => runFor(id)?.());
+      waiting.set(id, (wait = again));
+    }
+    return wait;
+  }
+  commands ??= new Map(loaded.allCommands().map((c) => [c.id, c.run]));
+  return commands.get(id) ?? null;
 }
 
 /** The action for a key press, or null. Exported for tests. */
@@ -80,8 +106,15 @@ export function useGlobalShortcuts(): void {
       action();
     });
     window.addEventListener("keydown", onKey);
+    // The commands load once the window is quiet, so the first key finds them
+    // (not in development or tests: Vite compiles each file as it is asked for, and a key loads them anyway).
+    const early = !import.meta.env.DEV && import.meta.env.MODE !== "test";
+    const idle = early && typeof requestIdleCallback === "function" ? requestIdleCallback(() => void loadCommands(), { timeout: 3000 }) : null;
+    const timer = early && idle === null ? setTimeout(() => void loadCommands(), 1500) : null;
     return () => {
       window.removeEventListener("keydown", onKey);
+      if (idle !== null) cancelIdleCallback(idle);
+      if (timer !== null) clearTimeout(timer);
       stop();
     };
   }, []);

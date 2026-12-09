@@ -1,0 +1,225 @@
+/* Kit pieces added with the shared states: chip, search field, tabs, the
+   round primary icon button, empty and error states, view frames and the
+   skeleton shapes. Tokens only.
+
+   Components import this file, so it can load before styles.css. The first
+   sheet to name a layer sets the layers' order, so it names them all here, in
+   the same order as styles.css: otherwise "components" comes first, under
+   Tailwind's base reset, and every kit control loses its padding and colour. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .ui-chip {
+    display: inline-flex;
+    height: var(--control-sm);
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-well);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    font-weight: 500;
+    transition:
+      background-color var(--motion-fast) var(--ease-standard),
+      color var(--motion-fast) var(--ease-standard);
+  }
+  button.ui-chip:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+  .ui-chip[aria-pressed="true"],
+  .ui-chip.is-selected {
+    background: var(--color-selected);
+    color: var(--color-ink);
+  }
+  .ui-chip-x {
+    display: inline-grid;
+    width: 16px;
+    height: 16px;
+    place-items: center;
+    border-radius: var(--radius-xs);
+    color: var(--color-muted);
+  }
+  .ui-chip-x:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+
+  .ui-search {
+    position: relative;
+    display: flex;
+    height: var(--control);
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-canvas);
+    color: var(--color-muted);
+  }
+  .ui-search.is-sm {
+    height: var(--control-sm);
+  }
+  .ui-search:focus-within {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .ui-search input {
+    min-width: 0;
+    flex: 1;
+    background: transparent;
+    color: var(--color-ink);
+    font-size: var(--text-13);
+    outline: none;
+  }
+  .ui-search input::placeholder {
+    color: var(--color-faint);
+  }
+
+  .ui-tabs {
+    display: flex;
+    gap: var(--space-1);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .ui-tab {
+    display: inline-flex;
+    height: var(--row);
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+    border-bottom: 2px solid transparent;
+    color: var(--color-muted);
+    font-size: var(--text-13);
+    font-weight: 500;
+  }
+  .ui-tab:hover {
+    color: var(--color-ink);
+  }
+  .ui-tab[aria-selected="true"] {
+    border-bottom-color: var(--color-ink);
+    color: var(--color-ink);
+  }
+  .ui-tab:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+  .ui-tab-count {
+    color: var(--color-faint);
+    font-size: var(--text-11);
+  }
+
+  .ui-icon-btn.is-round {
+    border-radius: 50%;
+  }
+  .ui-icon-btn.is-primary,
+  .ui-icon-btn.is-primary:hover {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .ui-icon-btn.is-primary:hover {
+    background: var(--color-accent-hover);
+  }
+
+  /* Empty and error states: icon, title, text, one action, centred. */
+  .ui-state {
+    display: flex;
+    max-width: 360px;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-12) auto;
+    padding: 0 var(--space-4);
+    color: var(--color-muted);
+    text-align: center;
+  }
+  .ui-state-icon {
+    color: var(--color-faint);
+  }
+  .ui-state.is-error .ui-state-icon {
+    color: var(--color-danger);
+  }
+  .ui-state-title {
+    color: var(--color-ink);
+    font-size: var(--text-14);
+    font-weight: 600;
+  }
+  .ui-state-text {
+    font-size: var(--text-13);
+    line-height: 1.5;
+  }
+  .ui-state > .ui-btn {
+    margin-top: var(--space-2);
+  }
+
+  /* A view's frame: a width, a top edge and the side gutter. */
+  .ui-frame {
+    width: 100%;
+    margin: 0 auto;
+    padding: var(--space-6) var(--gutter) 0;
+  }
+  .ui-frame.is-page {
+    max-width: calc(var(--frame-page) + 2 * var(--gutter));
+  }
+  .ui-frame.is-view {
+    max-width: calc(var(--frame-view) + 2 * var(--gutter));
+  }
+  .ui-frame.is-wide {
+    max-width: calc(var(--frame-wide) + 2 * var(--gutter));
+  }
+  .ui-frame.is-full {
+    max-width: none;
+  }
+  @media (max-width: 640px) {
+    .ui-frame {
+      padding-inline: var(--space-4);
+    }
+  }
+
+  /* Skeleton shapes: still blocks, so nothing moves under reduced motion. */
+  .ui-shape {
+    display: grid;
+    width: 100%;
+    gap: var(--space-4);
+    padding: var(--space-6) var(--gutter);
+  }
+  .ui-shape > span {
+    display: block;
+    border-radius: var(--radius-md);
+    background: var(--color-well);
+  }
+  .ui-shape.is-page {
+    max-width: var(--frame-page);
+    margin: 0 auto;
+  }
+  .ui-shape.is-page > span {
+    height: var(--space-3);
+  }
+  .ui-shape.is-page > span:first-child {
+    height: 40px;
+    width: 50%;
+  }
+  .ui-shape.is-deck {
+    grid-template-columns: 160px 1fr;
+    height: 100%;
+  }
+  .ui-shape.is-deck > span {
+    min-height: 120px;
+  }
+  .ui-shape.is-board > span,
+  .ui-shape.is-cards > span {
+    height: 120px;
+  }
+  .ui-shape.is-board,
+  .ui-shape.is-cards {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+  .ui-shape.is-list > span,
+  .ui-shape.is-thread > span {
+    height: var(--row);
+  }
+  .ui-shape.is-thread > span:nth-child(even) {
+    width: 70%;
+    margin-left: auto;
+  }
+}

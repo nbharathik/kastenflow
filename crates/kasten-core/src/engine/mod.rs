@@ -4,6 +4,7 @@
 //! and commits to git. Human typing is batched into one commit after a
 //! quiet spell; agent ops commit at once.
 
+mod activity;
 mod agent;
 mod agent_assets;
 mod agent_checkpoints;
@@ -24,6 +25,7 @@ mod backup_file;
 mod backup_link;
 mod backup_now;
 mod backup_pull;
+mod base_hash;
 mod batch_apply;
 mod batch_decide;
 mod batch_person;
@@ -39,6 +41,7 @@ mod commits;
 mod create;
 mod deck_agent;
 mod deck_limits;
+mod deck_scripts;
 mod decks;
 mod diagram_agent;
 mod diagram_edit;
@@ -90,6 +93,7 @@ mod reads;
 mod references;
 mod rename_note;
 mod replace;
+mod rescan;
 mod restore;
 mod review;
 mod review_hunks;
@@ -103,6 +107,7 @@ mod setup_save_plan;
 mod setup_saved;
 mod setup_skeleton;
 mod setups;
+mod skill_review;
 mod smart;
 mod smart_agent;
 mod smart_author;
@@ -117,6 +122,9 @@ pub use smart_switch::{PROJECT_KEY as SMART_PROJECT_KEY, ProjectSmart, SMART_PLU
 pub use smart_template::{SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
 mod sources;
 mod stage;
+mod studio;
+mod studio_agent;
+pub use studio::{NewStudio, StudioInfo};
 mod state;
 mod structure;
 mod structure_agent;
@@ -125,8 +133,10 @@ mod tag_many;
 mod undo;
 mod verify;
 mod verify_names;
+mod versions;
 mod view_order;
 mod wake;
+mod walk_memo;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock, RwLock};
@@ -141,6 +151,7 @@ use crate::index::Index;
 use crate::lock::WriteLock;
 use crate::vault::Vault;
 
+pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use assets::MAX_ASSET_BYTES;
 pub use backup_file::{
@@ -218,6 +229,8 @@ pub struct Kasten {
     /// Facts read from boards and decks, kept while the files stay as they are
     /// (engine/file_cache.rs).
     file_cache: Mutex<FileCache>,
+    /// The lists of files a walk of the vault found (engine/walk_memo.rs).
+    walk_memo: walk_memo::WalkMemo,
     /// The notes and links of the last graph, while the index is as it was
     /// (engine/graph.rs).
     graph_inputs: Mutex<Option<std::sync::Arc<graph::GraphInputs>>>,
@@ -249,6 +262,9 @@ impl Kasten {
     pub fn open(root: impl Into<PathBuf>) -> Result<Kasten> {
         let vault = Vault::open(crate::local_paths::resolve_root(&root.into())?)?;
         own_folders_in_place(vault.root())?;
+        // Before anything else is written: new files are placed with hard
+        // links, which some drives (exFAT, FAT) do not have.
+        crate::hard_links::require_hard_links(vault.root())?;
         crate::atomic::sweep_stale(vault.root());
         let config = Config::load(vault.root())?;
         // Before anything is written: a newer format is left as it is.
@@ -295,6 +311,7 @@ impl Kasten {
             }),
             listener: OnceLock::new(),
             file_cache: Mutex::new(FileCache::default()),
+            walk_memo: walk_memo::WalkMemo::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
             wakes: wake::Wakes::default(),
@@ -463,13 +480,28 @@ impl Kasten {
                     state.last_edit = Some(now);
                     state.typed = Some(now);
                 } else {
-                    commit = history.commit_with(
+                    commit = match history.commit_with(
                         &change.paths,
                         &change.message,
                         actor,
                         op,
                         &trailers,
-                    )?;
+                    ) {
+                        Ok(commit) => commit,
+                        Err(err) => {
+                            // The files are already written and the index
+                            // follows them. History only grows, so they are
+                            // not put back from the commit: they wait as
+                            // edits for the next commit, which takes them in
+                            // before anything else, and are never lost.
+                            let mut state = self.state();
+                            for path in &change.paths {
+                                state.edits.insert(path.clone(), now);
+                            }
+                            state.last_edit = Some(now);
+                            return Err(err);
+                        }
+                    };
                     let mut state = self.state();
                     for path in &change.paths {
                         state.edits.remove(path);

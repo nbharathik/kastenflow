@@ -16,7 +16,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use kasten_core::bridge::{
     Call, GeneratorOutput, GeneratorPayload, MAX_GENERATED_PNG, MAX_GENERATED_SIDE,
-    MAX_GENERATED_SVG, Request, clamp_run_ms,
+    MAX_GENERATED_STEPS, MAX_GENERATED_SVG, Request, clamp_run_ms,
 };
 use kasten_core::latex::{FigureKind, sniff};
 use serde_json::{Value, json};
@@ -32,8 +32,6 @@ pub const ASK_EVENT: &str = "kasten://allow-generator";
 /// How long a person is given to answer, and the room the window needs besides the code's own time.
 pub const PERMISSION_WAIT: Duration = Duration::from_secs(100);
 const RUN_SLACK: Duration = Duration::from_secs(10);
-/// How much of the code a person is shown in the question (the window shows the rest on request).
-const SHOWN_CODE_CHARS: usize = 4_000;
 /// The most warnings and log lines kept, and the longest of each.
 const MOST_LINES: usize = 20;
 const LINE_CHARS: usize = 300;
@@ -159,6 +157,25 @@ fn checked(answer: &str, output: GeneratorOutput) -> Result<Value, String> {
             }
             Ok(told)
         }
+        GeneratorOutput::Steps => {
+            let text = value["steps"]
+                .as_str()
+                .ok_or_else(|| "The window sent no slides".to_owned())?;
+            if text.len() > MAX_GENERATED_STEPS {
+                return Err("The slides the script made are larger than 1 MB".to_owned());
+            }
+            let steps: Value = serde_json::from_str(text)
+                .map_err(|_| "The slides the script made were not readable".to_owned())?;
+            if !steps["slides"].is_array() {
+                return Err("The script did not return {slides: [...]}".to_owned());
+            }
+            Ok(json!({
+                "output": "steps",
+                "steps": steps,
+                "warnings": warnings,
+                "logs": logs,
+            }))
+        }
         GeneratorOutput::Png => {
             let text = value["png_base64"]
                 .as_str()
@@ -185,12 +202,14 @@ fn permission(
     payload: &GeneratorPayload,
     hash: &str,
 ) -> Result<(), String> {
-    let shown: String = payload.code.chars().take(SHOWN_CODE_CHARS).collect();
+    // All of the code goes to the question: a person who allows code decides on every line of it, and a
+    // cut would hide what ran past it. (`codeBytes` is its length as the window counts it, so the window
+    // never says part of it was left out.)
     let job = json!({
         "deck": deck,
         "agent": client,
-        "code": shown,
-        "codeBytes": payload.code.len(),
+        "code": payload.code,
+        "codeBytes": payload.code.encode_utf16().count(),
         // What "Allow to run" is kept for: the hash of all of the code, not only of the part shown.
         "hash": hash,
         "inputs": payload.inputs.iter().map(|i| i.name.clone()).collect::<Vec<_>>(),

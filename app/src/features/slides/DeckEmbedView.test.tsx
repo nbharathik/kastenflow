@@ -11,7 +11,7 @@ import { DeckEmbedView } from "./DeckEmbedView";
 import { presentFrom } from "./embed-present";
 import { useDecks } from "./store";
 
-const present = vi.hoisted(() => ({ close: vi.fn(), openPresentation: vi.fn(), willPresent: vi.fn(), fillScreen: vi.fn() as unknown }));
+const present = vi.hoisted(() => ({ close: vi.fn(), openPresentation: vi.fn(), willPresent: vi.fn(), fillScreen: vi.fn() as unknown, screens: undefined as unknown }));
 
 // The package is the real one, but for the slide (the engine draws it) and the presentation (nothing opens over a test).
 vi.mock("@kasten-slides/react", async (original) => ({
@@ -24,7 +24,7 @@ vi.mock("@kasten-slides/react", async (original) => ({
   openPresentation: present.openPresentation,
 }));
 vi.mock("./kasten-host", () => ({
-  kastenHost: () => ({ imageUrl: (path: string) => `asset://${path}`, willPresent: present.willPresent, fillScreen: present.fillScreen }),
+  kastenHost: () => ({ imageUrl: (path: string) => `asset://${path}`, willPresent: present.willPresent, fillScreen: present.fillScreen, screens: present.screens }),
 }));
 
 const text = (slides: number) => JSON.stringify({ size: { w: 1280, h: 720 }, slides: Array.from({ length: slides }, (_, i) => ({ id: `s${i + 1}` })) });
@@ -168,5 +168,24 @@ describe("presenting from a page", () => {
     present.fillScreen = undefined;
     await presentFrom(client, "talks/pitch.deck", JSON.parse(text(1)), 0, vi.fn());
     expect(present.openPresentation.mock.calls[0]![0]).not.toHaveProperty("fullscreen");
+  });
+
+  it("carries the slideshow options and the screens, as the editor's show does", async () => {
+    const { client } = vault(1);
+    present.willPresent.mockReset();
+    present.fillScreen = undefined;
+    present.screens = { list: vi.fn().mockResolvedValue([]), swap: vi.fn(), moveTo: vi.fn() };
+    try {
+      await presentFrom(client, "talks/pitch.deck", JSON.parse(text(1)), 0, vi.fn());
+    } finally {
+      present.screens = undefined;
+    }
+    const request = present.openPresentation.mock.calls[0]![0] as { matte: unknown; toolbar: unknown; screens?: { list(): unknown } };
+    expect(request.matte).toBe("black");
+    expect(request.toolbar).toBe(true);
+    expect(typeof request.screens?.list).toBe("function");
+    // Where the host has no screens the show offers no menu of them.
+    await presentFrom(client, "talks/pitch.deck", JSON.parse(text(1)), 0, vi.fn());
+    expect(present.openPresentation.mock.calls[1]![0]).not.toHaveProperty("screens");
   });
 });

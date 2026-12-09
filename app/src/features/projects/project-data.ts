@@ -37,8 +37,31 @@ export function partsOf(notes: readonly NoteMeta[], boards: readonly BoardInfo[]
     .map((note) => ({ note, children: childrenOf(notes, note).length }));
   const own = folder ? boards.filter((b) => b.project === folder).sort(newest) : [];
   const ownDecks = folder ? decks.filter((d) => d.project === folder).sort(newest) : [];
-  const edited = Math.max(project.modified, ...mine.map((n) => n.modified), ...own.map((b) => b.modified), ...ownDecks.map((d) => d.modified));
+  // A loop, not `Math.max(...list)`: a huge project would overflow the call's arguments.
+  let edited = project.modified;
+  for (const n of mine) if (n.modified > edited) edited = n.modified;
+  for (const b of own) if (b.modified > edited) edited = b.modified;
+  for (const d of ownDecks) if (d.modified > edited) edited = d.modified;
   return { recent: [...mine].sort(newest), pages, top, cards, boards: own, decks: ownDecks, edited };
+}
+
+/** The last answer for each project page (by the page's folder, so a few homes open at once, as in split panes, keep their own). */
+const shared = new Map<string, { args: unknown[]; parts: ProjectParts }>();
+/** The most projects whose answers are kept. */
+const KEPT = 8;
+
+/** `partsOf` once per set of inputs: the cards of one home share the result. */
+export function sharedParts(notes: readonly NoteMeta[], boards: readonly BoardInfo[], project: NoteMeta, decks: readonly DeckInfo[]): ProjectParts {
+  const args = [notes, boards, project, decks];
+  const key = project.path;
+  const last = shared.get(key);
+  if (last && last.args.every((a, i) => a === args[i])) return last.parts;
+  const parts = partsOf(notes, boards, project, decks);
+  // Newest last: the oldest answer goes when more than a few are kept.
+  shared.delete(key);
+  shared.set(key, { args, parts });
+  if (shared.size > KEPT) shared.delete(shared.keys().next().value!);
+  return parts;
 }
 
 /** Whether a to-do lives in the project's folder. */

@@ -1,7 +1,7 @@
 // The right panel beside an open page: the page's details in one tab (its
 // properties, outline, links and facts, one under the other) and its history in
 // the next and its comments in the third. Ctrl+. shows or hides it;
-// Ctrl+Shift+H opens it on History. The chat is the window's own, docked at
+// Ctrl+Shift+Y opens it on History. The chat is the window's own, docked at
 // the right (ChatDock), not a tab of each page.
 
 import "./panel.css";
@@ -19,7 +19,7 @@ import { CommentsTab } from "../pages/comments/CommentsTab";
 import type { CommentsEditor } from "../pages/comments/use-comments";
 import { HistoryTab } from "./history/HistoryTab";
 import { LinksTab } from "./links/LinksTab";
-import { Outline, PageFacts } from "./outline/Outline";
+import { Outline, PageFacts, type OutlineEditor } from "./outline/Outline";
 import type { PanelPage, Reload } from "./page-edit";
 import { PANEL_SHARE, PANEL_TABS, usePanel, usePanelTab, usePanelWidth } from "./panel-store";
 import { PropertiesTab } from "./properties/PropertiesTab";
@@ -38,7 +38,7 @@ export interface RightPanelProps {
   /** Starts the page again on a note, after a change the session cannot adopt. */
   onReload: Reload;
   /** The page's editor, for the Comments tab to place comments in its words and to show them. */
-  editor?: RefObject<CommentsEditor | null>;
+  editor?: RefObject<(CommentsEditor & OutlineEditor) | null>;
   /** Counts the times the editor became ready. */
   ready?: number;
   /** The highlights on a page kept from the web, listed in the Details tab. */
@@ -65,10 +65,10 @@ export function RightPanel({ note, body, root, client, session, onReload, editor
         {tab === "details" && (
           <>
             <PropertiesTab note={note} page={page} />
-            <Outline root={root} />
+            <Outline root={root} editor={editor} ready={ready} />
             <LinksTab note={note} page={page} />
             {highlights && editor && <HighlightsSection model={highlights} editor={editor} ready={ready} />}
-            <PageFacts note={note} root={root} />
+            <PageFacts note={note} root={root} editor={editor} ready={ready} />
           </>
         )}
         {tab === "history" && <HistoryTab note={note} body={body} page={page} />}

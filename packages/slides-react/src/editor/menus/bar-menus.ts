@@ -34,7 +34,7 @@ function fileItems(ctx: CommandContext): MenuItem[] {
     // The deck's look as a template of your own, and a template put on this deck (both need a host that keeps templates).
     [commandItem("deck.save-template", ctx), commandItem("deck.apply-template", ctx)],
     // The saved versions of the deck (needs a host that keeps them).
-    [commandItem("deck.history", ctx)],
+    [commandItem("deck.history", ctx), commandItem("deck.scripts", ctx)],
     [submenu("download", "Download", EXPORTS.map((format) => commandItem(`file.export-${format}`, ctx, { disabledIf: !exportAs })), "download")],
     [commandItem("file.print", ctx, { disabledIf: !print })],
   );
@@ -105,7 +105,7 @@ function formatItems(ctx: CommandContext): MenuItem[] {
 
 function slideItems(ctx: CommandContext): MenuItem[] {
   return groups(
-    [commandItem("slide.new", ctx), commandItem("slide.duplicate", ctx), commandItem("slide.delete", ctx)],
+    [commandItem("slide.new", ctx), commandItem("slide.duplicate", ctx), commandItem("slide.delete", ctx), commandItem("slide.archive", ctx), commandItem("slide.archive-copy", ctx)],
     [commandItem("slide.skip", ctx), commandItem("slide.backup", ctx), submenu("move", "Move slide", moveSlideItems(ctx), "arrow-up")],
     [submenu("steps", "Steps", stepItems(ctx), "list")],
     // The layouts: one picked from the list, or from the dialog; saving this slide as one, editing the one in use, putting the slide's

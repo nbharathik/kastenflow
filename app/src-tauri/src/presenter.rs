@@ -26,10 +26,11 @@ const HEIGHT: f64 = 780.0;
 /// The kinds of message the two windows exchange: the presenter asking for the deck, the deck, a position, the talk being a rehearsal,
 /// the show's heartbeat, the presenter asking for the show to end, the presenter asking for the show to change screens, and a window closing.
 /// Also an edit of the deck while the show runs (what changed, not the whole deck), a video that played, paused or sought, the laser's
-/// place on the slide, and ink drawn, taken back or cleared.
-const KINDS: [&str; 12] = [
+/// place on the slide, ink drawn, taken back or cleared, and the presenter's toolbar changing how the show looks (white screen,
+/// hidden cursor, slide numbers, loop, auto-advance).
+const KINDS: [&str; 13] = [
     "hello", "deck", "state", "rehearse", "beat", "end", "screen", "bye", "edit", "media",
-    "pointer", "ink",
+    "pointer", "ink", "look",
 ];
 
 /// The most one message may weigh: a deck with its pictures' addresses, and nothing like a picture itself.
@@ -341,6 +342,14 @@ mod tests {
             &json!({ "type": "pointer", "at": { "slide": "s1", "x": 0.5, "y": 0.25 } })
         ));
         assert!(is_message(&json!({ "type": "pointer", "at": null })));
+    }
+
+    #[test]
+    fn the_presenters_toolbar_can_change_how_the_show_looks() {
+        assert!(KINDS.contains(&"look"));
+        assert!(is_message(
+            &json!({ "type": "look", "look": { "white": true } })
+        ));
     }
 
     #[test]

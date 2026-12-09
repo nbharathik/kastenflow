@@ -8,17 +8,22 @@ const mocks = vi.hoisted(() => ({
   scale: [] as (() => void)[],
   stopScale: vi.fn(),
   fullscreen: vi.fn((_on?: boolean) => Promise.resolve()),
+  // What the window reports about itself; left undefined, the window cannot say (older runtime) and the show fills the display again.
+  state: {} as { full?: boolean; window?: { width: number; height: number }; monitor?: { width: number; height: number } },
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => mocks.invoke(...args) }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     setFullscreen: mocks.fullscreen,
+    ...(mocks.state.full === undefined ? {} : { isFullscreen: () => Promise.resolve(mocks.state.full) }),
+    ...(mocks.state.window ? { outerSize: () => Promise.resolve(mocks.state.window) } : {}),
     onScaleChanged: (run: () => void) => {
       mocks.scale.push(run);
       return Promise.resolve(mocks.stopScale);
     },
   }),
+  currentMonitor: () => Promise.resolve(mocks.state.monitor ? { size: mocks.state.monitor } : null),
 }));
 vi.mock("./api", () => ({ inTauri: () => mocks.desktop }));
 vi.mock("./fullscreen", () => ({
@@ -28,11 +33,12 @@ vi.mock("./fullscreen", () => ({
   },
 }));
 
-import { PRESENT_ON_KEY, fillShowScreen, presentScreens, readPresentOn, writePresentOn } from "./present-screen";
+import { PRESENT_ON_KEY, fillShowScreen, flipShowScreen, presentScreens, readPresentOn, writePresentOn } from "./present-screen";
 
 beforeEach(() => {
   localStorage.clear();
   mocks.desktop = true;
+  mocks.state = {};
   mocks.scale.length = 0;
   for (const mock of [mocks.invoke, mocks.plain, mocks.back, mocks.stopScale, mocks.fullscreen]) mock.mockClear();
   mocks.invoke.mockResolvedValue(undefined);
@@ -150,5 +156,59 @@ describe("filling the screen for a show", () => {
     await vi.waitFor(() => expect(mocks.fullscreen.mock.calls).toEqual([[false], [true]]));
     leave();
     expect(mocks.stopScale).toHaveBeenCalled();
+  });
+
+  it("does not bounce full screen when the window already fills its display, and looks once for a burst of scale changes", async () => {
+    mocks.state = { full: true, window: { width: 3840, height: 2160 }, monitor: { width: 3840, height: 2160 } };
+    const leave = await fillShowScreen(() => {});
+    mocks.fullscreen.mockClear();
+    mocks.invoke.mockClear();
+    mocks.scale[0]!();
+    mocks.scale[0]!();
+    mocks.scale[0]!();
+    await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("present_check"));
+    await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(1));
+    expect(mocks.fullscreen).not.toHaveBeenCalled();
+    leave();
+  });
+
+  it("fills the display again when the window is full screen but not the size of its display (stale bounds)", async () => {
+    mocks.state = { full: true, window: { width: 2560, height: 1440 }, monitor: { width: 3840, height: 2160 } };
+    const leave = await fillShowScreen(() => {});
+    mocks.scale[0]!();
+    await vi.waitFor(() => expect(mocks.fullscreen.mock.calls).toEqual([[false], [true]]));
+    leave();
+  });
+
+  it("leaves the window alone when the person took it out of full screen with the F key", async () => {
+    mocks.state = { full: false };
+    const leave = await fillShowScreen(() => {});
+    mocks.scale[0]!();
+    await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("present_check"));
+    await Promise.resolve();
+    expect(mocks.fullscreen).not.toHaveBeenCalled();
+    leave();
+  });
+
+  it("does not fill again when the app itself moved the show and filled the new display", async () => {
+    mocks.invoke.mockImplementation((name: string) => Promise.resolve(name === "present_check" ? true : undefined));
+    const leave = await fillShowScreen(() => {});
+    mocks.scale[0]!();
+    await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("present_check"));
+    await Promise.resolve();
+    expect(mocks.fullscreen).not.toHaveBeenCalled();
+    leave();
+  });
+});
+
+describe("the F key during a show", () => {
+  it("flips the window's full screen and never asks the app to end the show or move it back", async () => {
+    mocks.state = { full: true };
+    await flipShowScreen();
+    expect(mocks.fullscreen).toHaveBeenLastCalledWith(false);
+    mocks.state = { full: false };
+    await flipShowScreen();
+    expect(mocks.fullscreen).toHaveBeenLastCalledWith(true);
+    expect(mocks.invoke).not.toHaveBeenCalled();
   });
 });

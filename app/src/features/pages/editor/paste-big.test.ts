@@ -6,7 +6,7 @@ import { TextSelection } from "@milkdown/kit/prose/state";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { useTestEditor } from "../../../test/editor";
-import { BIG_PASTE_CHARS, PIECE_CHARS, pasteInPieces, piecesOf } from "./paste-big";
+import { BIG_PASTE_CHARS, PIECE_CHARS, bigPasteBusy, onBigPasteSettled, pasteInPieces, piecesOf } from "./paste-big";
 
 const editor = useTestEditor();
 afterEach(() => vi.restoreAllMocks());
@@ -100,6 +100,43 @@ describe("pasting 1 MB into a page", () => {
     expect(sorted.at(-1)!).toBeLessThan(2000);
   }, 120_000);
 
+  it("keeps its place when the caret goes elsewhere between pieces, and gives the caret back", async () => {
+    const text = Array.from({ length: 6 }, (_, i) => `Piece ${i} ${"words ".repeat(4000)}\n\n`).join("");
+    expect(piecesOf(text).length).toBeGreaterThan(3);
+    editor.open("Start.\n\nEnd.\n");
+    editor.caret("Start.", true);
+    const { view } = editor;
+    let turns = 0;
+    await pasteInPieces(view, text, async () => {
+      // The person clicks in the page's last line while the rest still comes in.
+      if (++turns === 1) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.doc.content.size - 2)));
+    });
+    const saved = editor.save();
+    const order = [0, 1, 2, 3, 4, 5].map((i) => saved.indexOf(`Piece ${i} `));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order[0]).toBeGreaterThan(saved.indexOf("Start."));
+    expect(saved.indexOf("End.")).toBeGreaterThan(order[5]!);
+    // The caret is back where the person put it: in the last line, not at the end of the paste.
+    const $head = view.state.selection.$head;
+    expect($head.parent.textContent).toContain("End.");
+  }, 120_000);
+
+  it("saves once at the end, not after every piece", async () => {
+    const text = Array.from({ length: 5 }, (_, i) => `Piece ${i} ${"words ".repeat(4000)}\n\n`).join("");
+    editor.open("Start.\n");
+    editor.caret("Start.", true);
+    const seen: boolean[] = [];
+    const stop = onBigPasteSettled(editor.view, () => seen.push(bigPasteBusy(editor.view)));
+    let during = 0;
+    await pasteInPieces(editor.view, text, async () => {
+      during += bigPasteBusy(editor.view) ? 1 : 0;
+    });
+    stop();
+    expect(during).toBeGreaterThan(2);
+    expect(bigPasteBusy(editor.view)).toBe(false);
+    expect(seen).toEqual([false]);
+  }, 120_000);
+
   it("is taken over by the page's paste handler only when it is plain text and big", async () => {
     const paste = (data: Record<string, string>, files: unknown[] = []) => {
       const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { files, getData: (type: string) => data[type] ?? "" } });
@@ -114,7 +151,8 @@ describe("pasting 1 MB into a page", () => {
     expect(spy).not.toHaveBeenCalled();
     // Big plain text: taken over, and lands piece by piece.
     paste({ "text/plain": `${"A paragraph of plain words.\n\n".repeat(6000)}` });
-    await vi.waitFor(() => expect(spy.mock.calls.length).toBe(piecesOf("A paragraph of plain words.\n\n".repeat(6000)).length));
+    // Room enough for a busy machine: every piece is a turn of the page's editor in jsdom.
+    await vi.waitFor(() => expect(spy.mock.calls.length).toBe(piecesOf("A paragraph of plain words.\n\n".repeat(6000)).length), { timeout: 45_000 });
   }, 60_000);
 
   it("stops quietly when the page goes away between pieces", async () => {

@@ -25,6 +25,7 @@ mod guard;
 mod handlers;
 mod launch;
 mod main_window;
+mod mcp_setup;
 mod meaning;
 mod notify;
 mod open_vault;
@@ -32,6 +33,7 @@ mod plugins;
 mod popups;
 mod poster;
 mod presenter;
+mod presenter_choice;
 mod presenter_move;
 mod presenter_screen;
 mod rehearsals;
@@ -41,6 +43,7 @@ mod secrets;
 mod shortcut;
 mod smart;
 mod startup;
+mod studio;
 mod tray;
 mod update_install;
 mod updates;
@@ -191,12 +194,16 @@ pub fn run() {
             if std::env::args().any(|a| a == "--capture") {
                 capture::show(app.handle());
             }
+            // A vault's smart pages run on this computer only once a person has said so; the vault that is
+            // open the first time this rule runs is counted as said (a new install has none open).
+            smart::settings::begin(app.handle(), settings.as_deref());
             // The vault from KASTEN_VAULT, else the one chosen in the app,
             // opened on a thread of its own so the window never waits.
             let handle = app.handle().clone();
             let chat_settings = settings.clone();
             let vault = open_vault::OpenVault::start(settings, move |kasten| {
                 startup::mark("vault");
+                smart::settings::vault_opened(&handle, kasten);
                 let chat = handle.state::<chat::commands::ChatState>();
                 chat.know_vault(chat_settings, kasten.root().display().to_string());
                 // Saved chats and their attachments live in the app's data, not in the vault.
@@ -223,6 +230,8 @@ pub fn run() {
         RunEvent::Exit => {
             // A LaTeX engine still building does not outlive the app.
             plugins::latex::proc::kill_all();
+            // So does a coding agent (Claude Code, OpenCode) and what it started, whichever way the app was closed.
+            chat::cli::process::kill_all();
             // Agents are told the app is closed.
             bridge::stop(handle);
             if let Some(kasten) = handle.state::<commands::notes::OpenVault>().kasten() {

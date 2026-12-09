@@ -21,8 +21,6 @@ const TOKENS = [
   "--ks-success",
   "--ks-warning",
   "--ks-favourite",
-  "--ks-agent",
-  "--ks-on-agent",
   "--ks-hover",
   "--ks-selected",
   "--ks-pressed",

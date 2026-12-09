@@ -1,9 +1,9 @@
 // The left pane of Settings: a search box over the groups, under small
 // headings that fold. Up and Down move between them, Enter opens one; while a
 // search is on the list shows only the groups that have a match, each with
-// how many. A narrow window swaps the list for a drop-down.
+// how many. A narrow window swaps the list for a row that scrolls sideways.
 
-import type { KeyboardEvent, RefObject } from "react";
+import { type KeyboardEvent, type RefObject, type WheelEvent, useEffect, useRef } from "react";
 
 import { IconButton } from "../../../../ui/Button";
 import { Icon } from "../../../../ui/Icon";
@@ -80,17 +80,7 @@ export function SettingsNav({ query, onQuery, found, current, onPick, folded, on
         {query ? <IconButton icon="close" label="Clear search" size="sm" onClick={() => onQuery("")} /> : <Kbd keys="/" className="kasten-set-slash" />}
       </div>
       {narrow ? (
-        <select className="ui-field kasten-set-select" aria-label="Settings group" value={visible.some((g) => g.id === current) ? current : (visible[0]?.id ?? current)} onChange={(event) => onPick(event.target.value as GroupId)}>
-          {rows.map(({ heading, groups }) => (
-            <optgroup key={heading} label={heading}>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {found ? `${g.title} (${count(g.id)})` : g.title}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <Strip groups={rows.flatMap((r) => r.groups)} current={found ? null : current} count={found ? count : null} onPick={onPick} />
       ) : (
         <div className="kasten-set-list" onKeyDown={onListKey}>
           {rows.map(({ heading, groups }) => (
@@ -117,5 +107,31 @@ export function SettingsNav({ query, onQuery, found, current, onPick, folded, on
         </div>
       )}
     </nav>
+  );
+}
+
+/** A narrow window: every group in one row that scrolls sideways, the open one kept in view. */
+function Strip({ groups, current, count, onPick }: { groups: readonly (typeof GROUPS)[number][]; current: GroupId | null; count: ((id: GroupId) => number) | null; onPick(group: GroupId): void }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    strip.current?.querySelector<HTMLElement>("[aria-current='page']")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [current]);
+  const onWheel = (event: WheelEvent<HTMLDivElement>) => {
+    // A mouse wheel scrolls the row sideways.
+    const el = event.currentTarget;
+    if (event.deltaY !== 0 && Math.abs(event.deltaY) > Math.abs(event.deltaX) && el.scrollWidth > el.clientWidth) el.scrollLeft += event.deltaY;
+  };
+  return (
+    <div ref={strip} className="kasten-set-strip" role="list" aria-label="Settings groups" onWheel={onWheel}>
+      {groups.map((g) => (
+        <div key={g.id} role="listitem">
+          <button type="button" className="kasten-set-tab" aria-current={g.id === current ? "page" : undefined} onClick={() => onPick(g.id)}>
+            <Icon name={g.icon} className="size-4" />
+            {g.title}
+            {count && <span className="kasten-set-count">{count(g.id)}</span>}
+          </button>
+        </div>
+      ))}
+    </div>
   );
 }

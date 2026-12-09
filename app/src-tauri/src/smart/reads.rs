@@ -47,6 +47,16 @@ pub fn row(note: &NoteMeta) -> Value {
 
 /// The notes tagged `spec.tag`, filtered and sorted as a database view would.
 pub fn query(kasten: &Kasten, spec: &QuerySpec) -> Result<Value, String> {
+    query_in(kasten, spec, &|_| true)
+}
+
+/// `query` among the notes `grant` lets through (it is asked of a note's path), so the limit counts notes the reader may see and
+/// notes it may not see cannot use it up.
+pub fn query_in(
+    kasten: &Kasten,
+    spec: &QuerySpec,
+    grant: &dyn Fn(&str) -> bool,
+) -> Result<Value, String> {
     let tag = tag_of(&spec.tag);
     let schema = kasten
         .tag_schemas()
@@ -57,7 +67,7 @@ pub fn query(kasten: &Kasten, spec: &QuerySpec) -> Result<Value, String> {
         .list()
         .map_err(err)?
         .into_iter()
-        .filter(|n| n.kind != "template" && has_tag(n, tag))
+        .filter(|n| n.kind != "template" && has_tag(n, tag) && grant(&n.path))
         .collect();
     let view = json!({
         "filter": serde_json::to_value(&spec.filter).map_err(|e| e.to_string())?,
@@ -103,6 +113,17 @@ pub fn tasks(
     tag: Option<&str>,
     done: Option<bool>,
 ) -> Result<Value, String> {
+    tasks_in(kasten, project, tag, done, &|_| true)
+}
+
+/// `tasks` among the notes `grant` lets through (asked of the note's path), before the most a call gives is counted.
+pub fn tasks_in(
+    kasten: &Kasten,
+    project: Option<&str>,
+    tag: Option<&str>,
+    done: Option<bool>,
+    grant: &dyn Fn(&str) -> bool,
+) -> Result<Value, String> {
     let notes = kasten.list().map_err(err)?;
     let tagged: Option<HashSet<&str>> = tag.map(|t| {
         notes
@@ -111,11 +132,15 @@ pub fn tasks(
             .map(|n| n.path.as_str())
             .collect()
     });
+    // Each note's id by its path, found once: a call may give a few thousand to-dos over as many notes.
+    let ids: std::collections::HashMap<&str, &Option<String>> =
+        notes.iter().map(|n| (n.path.as_str(), &n.id)).collect();
     let rows: Vec<Value> = kasten
         .tasks()
         .map_err(err)?
         .into_iter()
         .filter(|r| done.is_none_or(|d| r.done == d))
+        .filter(|r| grant(&r.path))
         .filter(|r| {
             project.is_none_or(|p| {
                 r.path
@@ -131,10 +156,7 @@ pub fn tasks(
         })
         .take(TASK_LIMIT)
         .map(|r| {
-            let id = notes
-                .iter()
-                .find(|n| n.path == r.path)
-                .and_then(|n| n.id.clone());
+            let id = ids.get(r.path.as_str()).and_then(|id| (*id).clone());
             json!({
                 "id": id,
                 "path": r.path,

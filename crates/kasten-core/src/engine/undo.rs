@@ -9,11 +9,11 @@ use std::fs;
 use serde::Serialize;
 
 use super::{Change, Kasten};
-use crate::atomic::write_atomic;
 use crate::deck;
 use crate::error::{Error, Result};
 use crate::history::{Actor, CommitInfo, History};
 use crate::merge::merge3;
+use crate::rollback::Rollback;
 use crate::time::Instant;
 
 /// How far back history is searched for a session's commits.
@@ -219,14 +219,17 @@ impl Kasten {
                     .iter()
                     .map(|c| vault.tracked_file(&c.path))
                     .collect::<Result<Vec<_>>>()?;
-                let mut writes: Vec<(String, Option<Vec<u8>>)> = Vec::new();
+                // Each write: the path, the bytes to put there (None: the
+                // file goes) and the bytes it holds now.
+                type Write = (String, Option<Vec<u8>>, Option<Vec<u8>>);
+                let mut writes: Vec<Write> = Vec::new();
                 for (change, file) in changes.iter().zip(&files) {
                     let current = crate::atomic::read_if_there(file)?;
                     if current == change.before {
                         continue;
                     }
                     if current == change.after {
-                        writes.push((change.path.clone(), change.before.clone()));
+                        writes.push((change.path.clone(), change.before.clone(), current));
                         continue;
                     }
                     // Edited since: take the commit's change out, keep the later edit.
@@ -260,7 +263,7 @@ impl Kasten {
                                     "It was edited after this change, and taking the change out would leave a deck that is not usable: {why}"
                                 ));
                             }
-                            writes.push((change.path.clone(), Some(m.into_bytes())));
+                            writes.push((change.path.clone(), Some(m.into_bytes()), current));
                         }
                         None => {
                             return stops(match current {
@@ -270,33 +273,42 @@ impl Kasten {
                         }
                     }
                 }
-                for (path, bytes) in &writes {
-                    let full = vault.tracked_file(path)?;
-                    match bytes {
-                        Some(bytes) => {
-                            if let Some(dir) = full.parent() {
-                                fs::create_dir_all(dir)?;
-                            }
-                            write_atomic(&full, bytes)?;
-                        }
-                        // The commit made this file and nothing changed it
-                        // since; its text stays in that commit. Folders it
-                        // leaves empty go too.
-                        None => {
-                            fs::remove_file(&full)?;
-                            let mut dir = full.parent();
-                            while let Some(d) = dir.filter(|d| *d != root) {
-                                if fs::remove_dir(d).is_err() {
-                                    break;
+                // All or nothing: a file that cannot be written puts back the
+                // ones already written, so nothing is half undone and no
+                // commit is made.
+                let mut done = Rollback::default();
+                let written = (|| -> Result<()> {
+                    for (path, bytes, current) in &writes {
+                        let full = vault.tracked_file(path)?;
+                        match bytes {
+                            Some(bytes) => done.write(&full, bytes, current.clone())?,
+                            // The commit made this file and nothing changed it
+                            // since; its text stays in that commit. Folders it
+                            // leaves empty go too.
+                            None => {
+                                fs::remove_file(&full)?;
+                                if let Some(was) = current {
+                                    done.replaced(&full, was.clone());
                                 }
-                                dir = d.parent();
+                                let mut dir = full.parent();
+                                while let Some(d) = dir.filter(|d| *d != root) {
+                                    if fs::remove_dir(d).is_err() {
+                                        break;
+                                    }
+                                    dir = d.parent();
+                                }
                             }
                         }
                     }
+                    Ok(())
+                })();
+                if let Err(err) = written {
+                    done.put_back();
+                    return Err(err);
                 }
                 Ok(Change {
                     value: None,
-                    paths: writes.into_iter().map(|(p, _)| p).collect(),
+                    paths: writes.into_iter().map(|(p, _, _)| p).collect(),
                     message: format!("undo: {}", commit.summary),
                 })
             },
@@ -306,16 +318,19 @@ impl Kasten {
         }
         // Already reverted by later changes: record the undo anyway, so the
         // commit reads as undone.
-        if history.commit_info("HEAD")?.undoes.as_deref() != Some(commit.id.as_str()) {
-            self.lock.hold(|| {
+        // The look at HEAD and the marker are one step under the lock: another undo of the same commit may not slip in between and
+        // leave two markers.
+        self.lock.hold(|| {
+            if history.commit_info("HEAD")?.undoes.as_deref() != Some(commit.id.as_str()) {
                 history.commit_marker(
                     &format!("undo: {}", commit.summary),
                     &Actor::Human,
                     "undo",
                     &trailers,
-                )
-            })?;
-        }
+                )?;
+            }
+            Ok(())
+        })?;
         Ok(None)
     }
 }

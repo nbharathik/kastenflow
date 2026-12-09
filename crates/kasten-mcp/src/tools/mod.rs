@@ -22,6 +22,7 @@ mod lookup;
 mod notes_more;
 mod pages;
 mod read;
+mod skills;
 mod smart;
 mod smart_check;
 mod smart_data;
@@ -29,6 +30,9 @@ mod smart_errors;
 mod staged;
 mod status;
 mod structure;
+mod studio;
+mod studio_help;
+mod studio_lint;
 mod templates;
 mod write;
 
@@ -65,13 +69,15 @@ pub(crate) use lookup::{STAGED_NOTE, locked};
 pub(crate) use notes_more::*;
 pub(crate) use pages::{edit_page, read_page_blocks};
 pub(crate) use read::*;
+pub(crate) use skills::{resource_text, skills};
 pub(crate) use smart::{
     request_smart_pages, smart_create, smart_delete_file, smart_edit, smart_read, smart_render,
     smart_write_file,
 };
 pub(crate) use smart_check::smart_check;
-pub(crate) use status::{health, plugins, server_status};
+pub(crate) use status::{health, plugins, server_status_over};
 pub(crate) use structure::*;
+pub(crate) use studio::studio;
 pub(crate) use templates::*;
 pub(crate) use write::*;
 
@@ -461,6 +467,9 @@ pub fn call_full(
         "smart_check" => smart_check(k, parse(args)?),
         "smart_render" => smart_render(k, parse(args)?),
         "request_smart_pages" => request_smart_pages(k, s, writes, parse(args)?),
+        // Studios: no plugin; the tool is the person's kind of project, written by an agent.
+        "studio" => studio(k, s, writes, parse(args)?),
+        "skills" => skills(k, s, writes, parse(args)?),
         "server_status" => status::server_status(k, Some(s)),
         // The deck tools: slides-core's, on the vault (see decks/).
         other if crate::decks::is_tool(other) => {

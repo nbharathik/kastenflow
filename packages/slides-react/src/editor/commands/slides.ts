@@ -49,7 +49,8 @@ export const slideCommands: Command[] = [
     icon: "trash",
     keys: ["Delete", "Backspace"],
     scope: "filmstrip",
-    enabled: many,
+    // A deck keeps at least one slide: deleting them all is refused.
+    enabled: (s) => many(s) && s.slideSelection.length < s.deck.slides.length,
     run: ({ session }) => session.slides.remove(),
   },
   {
@@ -67,12 +68,28 @@ export const slideCommands: Command[] = [
     id: "slide.backup",
     label: "Backup slide",
     icon: "layers",
-    enabled: (s) => many(s) && s.deck.slides[0]?.id !== s.slideSelection[0],
+    // The first slide opens the show, so it is never a backup.
+    enabled: (s) => many(s) && !s.slideSelection.includes(s.deck.slides[0]?.id ?? ""),
     checked: (s) => s.deck.slides.filter((x) => s.slideSelection.includes(x.id)).every((x) => x.backup),
     run: ({ session }) => {
       const chosen = session.state.deck.slides.filter((x) => session.state.slideSelection.includes(x.id));
       session.slides.setFlags({ backup: !chosen.every((x) => x.backup) });
     },
+  },
+  {
+    id: "slide.archive",
+    label: "Archive slide",
+    icon: "archive",
+    // A deck keeps at least one slide in its flow.
+    enabled: (s) => many(s) && s.slideSelection.length < s.deck.slides.length,
+    run: ({ session }) => session.slides.archive(),
+  },
+  {
+    id: "slide.archive-copy",
+    label: "Archive a copy",
+    icon: "archive",
+    enabled: many,
+    run: ({ session }) => session.slides.archiveCopy(),
   },
   {
     id: "slide.up",

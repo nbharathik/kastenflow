@@ -13,6 +13,7 @@ import { Segmented } from "../../ui/Segmented";
 import { BUTTON, Callout, ClientBadge, ConfirmBar, Empty, QUIET } from "./ui";
 import { count } from "./words";
 import { Icon } from "../../ui/Icon";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
 
 const NO_STATE: CardState = {};
@@ -67,7 +68,7 @@ export function Review() {
   const openPath = useWorkspace.getState().openPath;
 
   return (
-    <div className="mx-auto w-full max-w-[1040px] px-6 pb-24 pt-10 sm:px-12">
+    <ViewFrame width="page" className="pb-24">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="flex-1 text-28 font-bold tracking-tight">
           <Icon name="review" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
@@ -126,7 +127,7 @@ export function Review() {
           </FlipList>
         </section>
       ))}
-    </div>
+    </ViewFrame>
   );
 }
 

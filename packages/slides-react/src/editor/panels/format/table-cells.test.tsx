@@ -5,6 +5,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { table } from "../../factory.ts";
+import { baseLookOf } from "../../menus/format-view.ts";
 import { selectionAt } from "../../table/cells.ts";
 import { edit, held, mount, pickColor, section, slide } from "./test-kit.tsx";
 
@@ -70,6 +71,36 @@ describe("the Table section with cells picked", () => {
     expect(split().hasAttribute("disabled")).toBe(false);
     fireEvent.click(split());
     expect(tableOf(kit, id).rows[0]?.cells[0]?.colSpan ?? 1).toBe(1);
+  });
+
+  it("sets the text size of the cells picked from a Text size row", async () => {
+    const kit = await mount({ elements: [grid()] });
+    const [id] = kit.ids as [string];
+    edit(() => kit.session.selectCells(selectionAt(id, at(1, 1))));
+    const box = within(section("table")).getByRole("textbox", { name: "Text size" });
+    fireEvent.change(box, { target: { value: "30" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    const size = (r: number, c: number) => tableOf(kit, id).rows[r]?.cells[c]?.text.paragraphs[0]?.runs[0]?.size;
+    expect(size(1, 1)).toBe(30);
+    expect(size(0, 0)).toBeUndefined();
+  });
+
+  it("shows the size the words have from their style, not a blank, for cells that set none", async () => {
+    const kit = await mount({ elements: [grid()] });
+    const [id] = kit.ids as [string];
+    edit(() => kit.session.select([id]));
+    const box = within(section("table")).getByRole("textbox", { name: "Text size" }) as HTMLInputElement;
+    expect(baseLookOf(kit.session).size).toBeGreaterThan(0);
+    expect(Number.parseFloat(box.value)).toBe(baseLookOf(kit.session).size);
+  });
+
+  it("tells the text style of a table's words, as it does for a text box", async () => {
+    const kit = await mount({ elements: [grid()] });
+    const [id] = kit.ids as [string];
+    edit(() => kit.session.select([id]));
+    expect(kit.session.text.paragraphStyle()).toBe("body");
+    edit(() => kit.session.text.setParagraphStyle("title"));
+    expect(kit.session.text.paragraphStyle()).toBe("title");
   });
 
   it("has only the steppers when no cells are picked, or in a selection of several tables", async () => {

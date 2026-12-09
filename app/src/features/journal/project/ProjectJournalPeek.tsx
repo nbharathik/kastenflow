@@ -8,8 +8,9 @@ import "./project-journal.css";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 
-import { dayFrom, longDay } from "../../../lib/dates";
+import { longDay } from "../../../lib/dates";
 import { copyOrSay } from "../../../lib/said";
+import { useToday } from "../../../lib/use-today";
 import type { NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { IconButton } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
@@ -32,7 +33,8 @@ const openTitle = (title: string, how: OpenHow) => void useWorkspace.getState().
 
 export function ProjectJournalPeek({ client, project, onClose }: Props) {
   const folder = project.project ?? "";
-  const [today] = useState(() => dayFrom());
+  // The day the window is on, which moves on at midnight with the peek open.
+  const today = useToday();
   const journal = useProjectJournal(client, folder, today);
   const { viewing, days, total } = journal;
   const name = journal.title ?? project.title;
@@ -70,17 +72,25 @@ export function ProjectJournalPeek({ client, project, onClose }: Props) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void journal.add(entry).then((added) => {
-      if (added) setEntry("");
+    const sent = entry;
+    void journal.add(sent).then((added) => {
+      // Only the line that was sent is cleared, not one typed while it saved.
+      if (added) setEntry((now) => (now === sent ? "" : now));
       input.current?.focus();
     });
   };
 
+  const opening = useRef(false);
   const openAsPage = async () => {
-    const path = await journal.pathOfViewed();
-    if (!path) return;
-    onClose();
-    useWorkspace.getState().openPath(path);
+    // One at a time: a second press while the day is being made would make it twice.
+    if (opening.current) return;
+    opening.current = true;
+    try {
+      // The page opens to the right, beside the one being read; the peek's job is done.
+      if (await journal.openViewedRight()) onClose();
+    } finally {
+      opening.current = false;
+    }
   };
 
   const copyLink = async () => {

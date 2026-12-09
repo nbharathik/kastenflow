@@ -90,7 +90,34 @@ fn prepare(deck: &Deck, op: &str, input: &mut Value) -> Result<(), ToolError> {
 
 /// Operations that are a person's to do. The marks that show an assistant's work are taken off by the person
 /// who accepts it, never by the assistant: it can neither call these nor put them in a batch.
-pub(super) const PERSONS: &[&str] = &["accept_marks"];
+pub(super) const PERSONS: &[&str] = &["accept_marks", "mark_script"];
+
+/// Operations that are the editor's own: they take what only the editor has (a slide of an older version, a page
+/// of the app, a layout or font file the person chose) and check little of it, since the editor makes it. They run
+/// in the editor and in the app's own code, never in a batch an assistant sends.
+pub(super) const EDITOR_ONLY: &[&str] = &[
+    "put_slide",
+    "apply_template",
+    "add_layout",
+    "save_layout",
+    "edit_layout",
+    "set_layout_design",
+    "delete_layout",
+    "move_layout",
+    "import_layouts",
+    "add_page_contents",
+    "update_page_contents",
+    "add_page_slides",
+    "add_storyboard_slides",
+    "acknowledge_source",
+    "set_dictionary",
+    "set_deck_fonts",
+];
+
+/// Whether an assistant's batch may not hold the operation.
+pub(super) fn closed_to_batches(op: &str) -> bool {
+    PERSONS.contains(&op) || EDITOR_ONLY.contains(&op)
+}
 
 /// The operations a change removes content with: a copy of the deck is kept first.
 /// Tools that are an operation under another name and take the same input, so a batch takes either name.
@@ -175,7 +202,7 @@ pub fn update_elements(agent: &mut Agent, store: &mut dyn Store, args: &Value) -
     }
     let known: Vec<&str> = ops::names()
         .into_iter()
-        .filter(|name| !PERSONS.contains(name))
+        .filter(|name| !closed_to_batches(name))
         .collect();
     let mut operations = Vec::new();
     for (n, item) in list.iter().enumerate() {
@@ -188,6 +215,13 @@ pub fn update_elements(agent: &mut Agent, store: &mut dyn Store, args: &Value) -
             return Err(ToolError::new(format!(
                 "Operation {} names `{given}`, which is the person's to do: an assistant's work is accepted by the person who looks at it, not by the assistant.",
                 n + 1
+            )));
+        }
+        if EDITOR_ONLY.contains(&op) {
+            return Err(ToolError::new(format!(
+                "Operation {} names `{given}`, which is the editor's own: a person makes that change in the editor. The operations a batch takes are: {}.",
+                n + 1,
+                known.join(", ")
             )));
         }
         if !known.contains(&op) {

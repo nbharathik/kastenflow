@@ -14,6 +14,7 @@ use crate::ids::IdGen;
 use crate::model::Deck;
 
 mod access;
+mod archive;
 mod changes;
 pub(crate) mod chart_data;
 mod chart_table;
@@ -44,6 +45,7 @@ mod paragraphs;
 mod picture;
 mod present;
 mod replace;
+mod script_marks;
 mod sections;
 mod slides;
 mod step_fx;
@@ -152,6 +154,7 @@ macro_rules! registry {
 }
 
 use access::SetSlideAccess;
+use archive::PutSlide;
 use citations::AddCitation;
 use collapse::CollapseSlides;
 use comments::{AddDeckComment, ReplyDeckComment, ResolveDeckComment};
@@ -176,6 +179,7 @@ use paragraphs::FormatParagraphs;
 use picture::ReplacePicture;
 use present::SetPresent;
 use replace::*;
+use script_marks::MarkScript;
 use sections::{AddSection, RemoveSection, RenameSection};
 use slides::*;
 use step_fx::SetStepFx;
@@ -199,6 +203,7 @@ registry![
     AddSlide,
     AddSlides,
     ReplaceDeck,
+    PutSlide,
     DuplicateSlides,
     DeleteSlides,
     MoveSlides,
@@ -268,6 +273,7 @@ registry![
     ReplacePicture,
     ReplaceAll,
     AcceptMarks,
+    MarkScript,
     AddDeckComment,
     ReplyDeckComment,
     ResolveDeckComment,

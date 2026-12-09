@@ -11,6 +11,7 @@ import { $prose, $view } from "@milkdown/kit/utils";
 import katex from "katex";
 
 import { el } from "../ui/dom";
+import { composing } from "../ui/ime";
 import { KATEX } from "./katex-limits";
 import { mathBlockSchema, mathInlineSchema } from "./math";
 
@@ -93,6 +94,7 @@ class MathInlineView implements NodeView {
     this.place();
     field.addEventListener("input", () => this.set(field.value));
     field.addEventListener("keydown", (event) => {
+      if (composing(event)) return;
       if (event.key === "Enter" || event.key === "Escape" || event.key === "Tab") {
         event.preventDefault();
         this.close(true);

@@ -12,6 +12,8 @@
   --ks-ink: #31302e;
   --ks-muted: #64615c;
   --ks-faint: #6f6c67;
+  /* The secondary ink: what some older sheets call ink-2 is the muted ink. */
+  --ks-ink-2: var(--ks-muted);
   --ks-line: rgb(0 0 0 / 0.085);
   --ks-line-strong: rgb(0 0 0 / 0.16);
   --ks-accent: #0075de;
@@ -147,8 +149,8 @@
   background: var(--ks-pressed);
 }
 .ks-icon-btn.is-on {
-  background: var(--ks-soft);
-  color: var(--ks-accent);
+  background: var(--ks-selected);
+  color: var(--ks-ink);
 }
 .ks-text-btn {
   height: var(--ks-control);

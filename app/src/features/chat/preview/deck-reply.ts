@@ -81,7 +81,8 @@ export async function playDeck(turn: DeckTurn): Promise<boolean> {
   }
   say({ kind: "toolResult", result: { id: read1, ok: true, summary: `Read slide ${made.number} of ${named(deck.title)}`, paths: [] } });
 
-  if (REMOVAL.test(turn.text)) return removal(turn, deck.title, deck.slides.slice(1).map((s) => s.id));
+  // "All the other slides": every slide but the one being talked about.
+  if (REMOVAL.test(turn.text)) return removal(turn, deck.title, deck.slides.filter((s) => s.id !== ask.slide).map((s) => s.id));
   if (DIAGRAM.test(turn.text)) {
     return stream(`\n\nThe preview cannot draw a diagram for you. In the app I would call \`add_diagram\` for ${named(made.title)}, with boxes and arrows laid out for me, and then check it with lint.`);
   }

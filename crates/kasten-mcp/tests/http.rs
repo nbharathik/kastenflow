@@ -248,6 +248,94 @@ fn each_client_of_the_current_protocol_works_in_a_session_of_its_own() {
 }
 
 #[test]
+fn clients_of_the_current_protocol_with_one_name_on_two_connections_work_in_two_sessions() {
+    let v = vault();
+    let server = start(&v.0);
+    let headers = [
+        ("Host", format!("127.0.0.1:{}", server.port)),
+        ("Authorization", format!("Bearer {}", server.token)),
+        ("MCP-Protocol-Version", "2026-07-28".to_owned()),
+        ("Mcp-Method", "tools/call".to_owned()),
+        ("Mcp-Name", "capture".to_owned()),
+    ];
+    // Two programs that call themselves the same, each on a connection of its own: one must not undo the other's work.
+    for text in ["Twin one", "Twin two"] {
+        let (status, message) = post(server.port, &headers, &capture_as("twin-stateless", text));
+        assert_eq!(status, 200, "{message:?}");
+    }
+    let k = kasten_core::Kasten::open(&v.0).unwrap();
+    let sessions: std::collections::HashSet<String> = k
+        .log(None, 20)
+        .unwrap()
+        .into_iter()
+        .filter(|c| c.author == "agent:twin-stateless")
+        .filter_map(|c| c.session)
+        .collect();
+    assert_eq!(sessions.len(), 2, "{sessions:?}");
+}
+
+/// Opens the stream a session listens on (a GET) and answers it, with what the server has sent so far.
+fn listen(port: u16, headers: &[(&str, String)]) -> TcpStream {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let mut request = String::from("GET /mcp HTTP/1.1\r\nAccept: text/event-stream\r\n");
+    for (k, v) in headers {
+        request.push_str(&format!("{k}: {v}\r\n"));
+    }
+    request.push_str("\r\n");
+    stream.write_all(request.as_bytes()).unwrap();
+    stream
+}
+
+#[test]
+fn a_client_of_a_session_hears_when_the_tools_change_as_a_stdio_client_does() {
+    let v = vault();
+    let server = start(&v.0);
+    let host = ("Host", format!("127.0.0.1:{}", server.port));
+    let auth = ("Authorization", format!("Bearer {}", server.token));
+    let (response, _) = send(
+        server.port,
+        "/mcp",
+        &[host.clone(), auth.clone()],
+        &initialize(),
+    );
+    let id = header_of(&response, "mcp-session-id").expect("a session id");
+    let within = [
+        host,
+        auth,
+        ("Mcp-Session-Id", id),
+        ("MCP-Protocol-Version", "2025-06-18".to_owned()),
+    ];
+    let ready = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
+    send(server.port, "/mcp", &within, &ready);
+
+    let mut stream = listen(server.port, &within);
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(1)))
+        .unwrap();
+    // A plugin is turned on in the app, as a person does in Settings.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    std::fs::create_dir_all(v.0.join(".kasten")).unwrap();
+    std::fs::write(v.0.join(".kasten/config.yaml"), "plugins:\n  latex: true\n").unwrap();
+
+    let started = std::time::Instant::now();
+    let mut heard = String::new();
+    let mut chunk = [0u8; 4096];
+    while started.elapsed() < std::time::Duration::from_secs(20)
+        && !heard.contains("notifications/tools/list_changed")
+    {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => heard.push_str(&String::from_utf8_lossy(&chunk[..n])),
+            Err(_) => {}
+        }
+    }
+    assert!(
+        heard.contains("notifications/tools/list_changed"),
+        "the client was not told: {heard}"
+    );
+}
+
+#[test]
 fn clients_of_one_name_on_two_connections_work_in_two_sessions() {
     let v = vault();
     let server = start(&v.0);

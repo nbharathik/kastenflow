@@ -3,13 +3,14 @@
 
 import { useEffect, useState } from "react";
 
-import { appInfo, inTauri, mcpToken } from "../../../../lib/api";
+import { appInfo, inTauri, mcpBuildWarning, mcpToken } from "../../../../lib/api";
 import type { VaultConfig } from "../../../../lib/vault/types";
 import { Button } from "../../../../ui/Button";
 import { useWorkspace } from "../../store";
 import { appServer, BARE, claudeCodeCommand, httpCommand, httpUrl, mcpConfig, tokenPath, urlConfig, type Server } from "./connect";
 import { AgentModeSettings } from "./AgentModeSettings";
 import { CodingAgents } from "./CodingAgents";
+import { ConnectApps } from "./ConnectApps";
 import { entryById } from "./index";
 import { Group, Row } from "./parts";
 
@@ -49,6 +50,11 @@ export function AgentSettings() {
   useEffect(() => {
     appInfo().then((info) => info?.exe && setServer(appServer(info.exe)), () => {});
   }, []);
+  // The agent that last connected may still be running an older server than this app ships.
+  const [stale, setStale] = useState<string | null>(null);
+  useEffect(() => {
+    mcpBuildWarning().then(setStale, () => {});
+  }, []);
 
   const save = async (key: string, value: number) => {
     if (!client || !config || !Number.isFinite(value) || value < 0 || config.guardrails[key] === value) return;
@@ -78,7 +84,18 @@ export function AgentSettings() {
           <CodingAgents />
         </Group>
       )}
+      {inTauri() && (
+        <Group title="Connect an app" sub help="Claude Code, Claude Desktop, Cursor, VS Code and Codex, connected to this vault with one click.">
+          <ConnectApps />
+        </Group>
+      )}
       <Group title="AI agents" sub>
+        {stale && (
+          // A node, not a string: a long string goes behind the ?, and this should be read where it is.
+          <Row label="KastenFlow server" detail={<span>{stale}</span>}>
+            <CopyButton text={claudeCodeCommand(vault, server)} label="Copy the setup line" />
+          </Row>
+        )}
         <Row id="agents.claude">
           <CopyButton text={claudeCodeCommand(vault, server)} label="Copy command" />
         </Row>

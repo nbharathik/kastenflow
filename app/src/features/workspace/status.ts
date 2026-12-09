@@ -109,7 +109,15 @@ export function startLive(client: VaultClient): () => void {
   void useDiagrams.getState().load();
   let timer: ReturnType<typeof setTimeout> | null = null;
   let waiting = new Set<string>();
+  // The lists the window holds, read again, and the open pages looked at again.
+  const readAgain = () => {
+    void reloadLists();
+    void useDecks.getState().load();
+    void useDiagrams.getState().load();
+    checkOpenPages();
+  };
   const stop = client.watch?.({
+    rescanned: readAgain,
     changed(paths) {
       filesChanged(paths);
       boardFilesChanged(paths);
@@ -142,12 +150,10 @@ export function startLive(client: VaultClient): () => void {
   });
   loadRevision(client);
   const stopEvery = startInterval(() => void useVaultStatus.getState().refresh(), 60_000);
-  // After a sleep the watcher may not have reported what changed meanwhile (a sync, another computer): read the lists and look at the open pages again.
+  // After a sleep the watcher may not have reported what changed meanwhile (a sync, another computer): the core reads the vault again first (its index and the lists it keeps), then the window reads the lists and looks at the open pages again.
   const stopWake = onWake(() => {
-    void reloadLists();
-    void useDecks.getState().load();
-    void useDiagrams.getState().load();
-    checkOpenPages();
+    // A vault that cannot rescan (the preview) is read as before.
+    client.rescanVault().then(readAgain, readAgain);
   });
   return () => {
     stop?.();

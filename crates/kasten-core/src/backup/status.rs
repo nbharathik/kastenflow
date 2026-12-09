@@ -86,10 +86,15 @@ impl History {
 
     /// All three counts, for a status.
     pub fn extras(&self, known: &[&str]) -> BackupExtras {
+        self.extras_sized(known, self.history_size())
+    }
+
+    /// The counts with the size of the history given: a walk of the objects' folder is not done again for every commit.
+    pub fn extras_sized(&self, known: &[&str], repo_size: Option<u64>) -> BackupExtras {
         BackupExtras {
             unpushed: self.unpushed_since(known),
             warn: self.large_files(),
-            repo_size: self.history_size(),
+            repo_size,
         }
     }
 }

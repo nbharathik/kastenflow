@@ -11,6 +11,19 @@ export function contents(nodes: readonly BoardNode[], section: BoardNode): Board
   return nodes.filter((n) => n.id !== section.id && holds(box, shownRect(n)));
 }
 
+const counted = new WeakMap<readonly BoardNode[], Map<string, number>>();
+
+/** How many nodes `section` holds. Remembered for as long as the board's node
+ * list is the same list, so a selector can ask at every store tick (a drag)
+ * without a pass over the whole board for each folded section. */
+export function insideCount(nodes: readonly BoardNode[], section: BoardNode): number {
+  let counts = counted.get(nodes);
+  if (!counts) counted.set(nodes, (counts = new Map()));
+  let count = counts.get(section.id);
+  if (count === undefined) counts.set(section.id, (count = contents(nodes, section).length));
+  return count;
+}
+
 /** Ids of the nodes folded sections hide. */
 export function hiddenIds(nodes: readonly BoardNode[]): Set<string> {
   const hidden = new Set<string>();

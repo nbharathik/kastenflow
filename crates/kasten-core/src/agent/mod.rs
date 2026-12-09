@@ -7,6 +7,7 @@ mod change_set;
 mod import;
 mod op;
 mod proposal;
+mod seen;
 mod session;
 
 pub use change_set::{
@@ -16,4 +17,5 @@ pub use change_set::{
 pub use import::{DeckImport, ImportedDeck};
 pub use op::{AgentOp, SmartNewFile};
 pub use proposal::{PROPOSALS, Proposal, ProposalStatus, Target};
+pub use seen::{McpSeen, load_mcp_seen, mcp_stale_warning, save_mcp_seen};
 pub use session::{NAME_MAX, Session, Tally, clean_name, is_invisible, load_trust, save_trust};

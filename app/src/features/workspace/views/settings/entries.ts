@@ -172,6 +172,13 @@ export const ENTRIES: SettingEntry[] = [
       "claude code opencode cli terminal subscription install sign in login test version coding agent chat program",
       { card: "Coding agents in the chat", only: "desktop" },
     ],
+    [
+      "connect",
+      "Connect an app",
+      "One click connects the app to this vault. Claude Code is set up with its own command; for the others, KastenFlow adds its entry to the app's MCP settings file and leaves the rest of the file as it was. The first time, the file as it was is kept beside it.",
+      "mcp setup connect one step install claude code desktop cursor vs code vscode codex",
+      { card: "Connect an app", only: "desktop" },
+    ],
     ["claude", "Connect Claude Code", "Run this once in a terminal.", "mcp command cli claude code"],
     ["config", "Claude Desktop, Cursor and other MCP apps", "Add this to the app's MCP settings (its mcpServers).", "mcp json config cursor"],
     ["url", "Clients that connect by URL", "Start the server with the command, then connect to its address with the token as a bearer. It answers this computer only.", "http token bearer server address"],

@@ -32,7 +32,7 @@ export async function askAssistant({ session, ui }: CommandContext, task: AiTask
     ...(words ? { words } : {}),
     ...(page ? { page: { path: page.path, title: page.title } } : {}),
   });
-  ui.openPanel("ai");
+  ui.openDock("ai");
   const outcome = await host.ask({ task, prompt, deckPath: session.host.deckPath, slideId: slide.id, elementIds });
   if (outcome.status !== "sent") session.host.notify?.(outcome.message);
 }

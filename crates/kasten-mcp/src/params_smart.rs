@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 /// Arguments of `request_smart_pages`, the one smart page tool listed while smart pages are off.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct RequestSmartPagesArgs {
     /// Why you want smart pages, in a sentence or two: the person reads it.
     pub reason: String,
@@ -27,6 +28,7 @@ pub struct SmartFileArg {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct SmartCreateArgs {
     /// The page's title.
     pub title: String,
@@ -34,9 +36,9 @@ pub struct SmartCreateArgs {
     pub project: Option<String>,
     /// A page to put it inside, by id, title or vault path.
     pub parent: Option<String>,
-    /// The page's files: text only (html, js, css, json, svg, txt), at most 200 KB together, and an
-    /// `index.html` among them. A manifest `smart.yaml` is made for you from `title`, `queries` and
-    /// `views`; send your own `smart.yaml` here instead only if you need more in it.
+    /// The page's files: text only (html, js, css, json, svg, txt), at most 200 KB together, with an
+    /// `index.html`. `smart.yaml` is made from `title`, `queries` and `views`; send your own only
+    /// if you need more in it.
     pub files: Vec<SmartFileArg>,
     /// Named queries the page reads, by name: `{"venues": {"tag": "venue", "filter": [{"key": "status",
     /// "op": "is", "value": "open"}], "sort": [{"key": "deadline", "dir": "asc"}], "limit": 50}}`.
@@ -50,11 +52,12 @@ pub struct SmartCreateArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct SmartReadArgs {
     /// The smart page: its id, title or vault path.
     pub page: String,
-    /// One file to read whole, such as `app.js`. Left out, you get every file's hash and as much
-    /// text as fits, with the manifest, the last errors the page reported, and the data its queries return now.
+    /// One file to read whole, such as `app.js`. Left out: every file's hash and as much text as fits,
+    /// the manifest, the last errors and the query data.
     pub file: Option<String>,
 }
 
@@ -79,12 +82,13 @@ pub enum SmartStep {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct SmartEditArgs {
     /// The smart page: its id, title or vault path.
     pub page: String,
     /// The file to change, relative to the page's folder (`index.html`).
     pub file: String,
-    /// The `hash` `smart_read` gave for this file. When the file changed since, nothing is written and you read it again.
+    /// The `hash` `smart_read` gave for this file. If it changed since, nothing is written.
     pub base_hash: String,
     /// The steps, in order; all are made or none: `{"op": "replace", "search": "…", "replace": "…"}` or `{"op": "rewrite", "content": "…"}`.
     pub steps: Vec<SmartStep>,
@@ -94,6 +98,7 @@ pub struct SmartEditArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct SmartWriteFileArgs {
     /// The smart page: its id, title or vault path.
     pub page: String,
@@ -109,10 +114,11 @@ pub struct SmartWriteFileArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct SmartDeleteFileArgs {
     /// The smart page: its id, title or vault path.
     pub page: String,
-    /// The file to take out, relative to the page's folder. It goes to the trash, where the person can put it back.
+    /// The file to take out, relative to the page's folder. It goes to the trash.
     pub file: String,
     /// Why, for the person reviewing it.
     pub reason: Option<String>,
@@ -120,6 +126,7 @@ pub struct SmartDeleteFileArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct SmartCheckArgs {
     /// The smart page: its id, title or vault path.
     pub page: String,
@@ -127,6 +134,7 @@ pub struct SmartCheckArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct SmartRenderArgs {
     /// The smart page: its id, title or vault path.
     pub page: String,

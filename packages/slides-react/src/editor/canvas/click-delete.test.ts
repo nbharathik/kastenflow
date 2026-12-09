@@ -53,6 +53,11 @@ describe.each(kinds)("a click on %s", (_name, make) => {
     controller.up(at(MIDDLE.x, MIDDLE.y));
     expect(session.state.selection).toEqual([id]);
     expect(session.state.editing).toBeNull();
+    // A table picks the cell under the click at once; Escape goes back to the frame, and then Delete removes the table.
+    if (_name === "table") {
+      expect(session.state.cells).not.toBeNull();
+      session.selectCells(null);
+    }
     expect(session.state.cells).toBeNull();
     expect(dispatchKey(press("Delete"), { session, ui }, "stage")).toBe(true);
     expect(session.slide.elements.some((e) => e.id === id)).toBe(false);

@@ -23,7 +23,7 @@ export function MoreMenu({ session, ui, dot }: { session: EditorSession; ui: Edi
         {...(dot ? { dot } : {})}
         {...dd.trigger}
       />
-      <DropMenu dd={dd} ui={ui} label="More" items={() => groups([commandItem("view.ai-panel", ctx), commandItem("view.full-screen", ctx)])} />
+      <DropMenu dd={dd} ui={ui} label="More" items={() => groups([commandItem("view.ai-panel", ctx), ...(session.host.notesPanel ? [commandItem("view.deck-notes", ctx)] : []), commandItem("view.full-screen", ctx)])} />
     </>
   );
 }

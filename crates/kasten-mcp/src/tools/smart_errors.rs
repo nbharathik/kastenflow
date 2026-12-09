@@ -17,13 +17,22 @@ const LOG_BYTES: u64 = 1024 * 1024;
 /// The page's last reported errors, newest last. None yet, or a log that does
 /// not read, is an empty list.
 pub(super) fn recent(k: &Kasten, note: &NoteFile) -> Vec<Value> {
-    let Some(id) =
-        note.meta.id.as_deref().filter(|id| {
-            !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-        })
-    else {
+    note.meta
+        .id
+        .as_deref()
+        .map(|id| recent_by_id(k, id))
+        .unwrap_or_default()
+}
+
+/// The last reported errors kept under `id` (a page's id, or a Studio's `studio_<folder>`), newest last.
+pub(super) fn recent_by_id(k: &Kasten, id: &str) -> Vec<Value> {
+    if id.is_empty()
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
         return Vec::new();
-    };
+    }
     let file = k
         .root()
         .join(".kasten/cache/smart")

@@ -22,6 +22,7 @@ mod pptx;
 pub mod render;
 mod routes;
 mod run;
+pub mod scripts;
 mod store;
 mod store_diagram;
 mod store_files;

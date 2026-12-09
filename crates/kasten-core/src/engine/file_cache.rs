@@ -273,7 +273,7 @@ impl Kasten {
     /// cache when the file is as it was and parsed when it is not. The parsing
     /// is done without holding the cache, so a slow file blocks no other call.
     pub(super) fn walk_facts(&self, endings: &[&str]) -> Result<Walked> {
-        let found = self.vault.files_among(endings)?;
+        let found = self.walked_files(endings)?;
         // What each file has, taken from the cache in one short look.
         let mut slots: Vec<Slot> = Vec::with_capacity(found.len());
         let since;

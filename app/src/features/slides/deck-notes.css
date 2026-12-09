@@ -1,0 +1,11 @@
+/* The deck's notes in the Slides editor's narrow side panel: the page's title at a size that fits beside the slides. */
+.kasten-deck-notes .kasten-page-title {
+  font-size: var(--text-24);
+}
+
+/* Words only beside the slides: no page icon, no cover and no row of icon buttons over the title. */
+.kasten-deck-notes .kasten-page-icon-wrap,
+.kasten-deck-notes .kasten-page-cover,
+.kasten-deck-notes .kasten-page-controls {
+  display: none;
+}

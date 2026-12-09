@@ -75,6 +75,7 @@ export function LayoutMenu({ controls }: { controls: LayoutControls }): JSX.Elem
         <div role="menu" aria-label="Layout" className="ks-pv-menu">
           {PANELS.map(({ panel, label }) => item(label, layout.show[panel], () => controls.toggle(panel), { disabled: panel !== "clock" && isLastPanel(layout, panel) }))}
           {item("Next two steps", layout.then, controls.toggleThen)}
+          {item("Slide gallery", layout.gallery, controls.toggleGallery)}
           <hr className="ks-pv-menu-rule" />
           {PRESETS.map(({ name, label }) => item(label, layout.preset === name, () => controls.preset(name), { radio: true, closes: true }))}
           {item("Swap sides", layout.swap, controls.toggleSwap)}

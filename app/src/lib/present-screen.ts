@@ -5,7 +5,7 @@
 
 import type { PresentScreens, ScreenInfo } from "@kasten-slides/react";
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 
 import { inTauri } from "./api";
 import { fillScreen } from "./fullscreen";
@@ -49,25 +49,61 @@ export const presentScreens: PresentScreens = {
 
 const none = (): void => {};
 
+/** How long the window's changes of scale are left to settle before the display is looked at. */
+const SCALE_SETTLE = 150;
+
+/** The window is full screen and as large as the display it is on (a pixel or two off is the system's rounding). */
+async function fillsItsDisplay(win: ReturnType<typeof getCurrentWindow>): Promise<boolean> {
+  const [size, monitor] = await Promise.all([win.outerSize?.(), currentMonitor().catch(() => null)]);
+  if (!size || !monitor) return false;
+  return Math.abs(size.width - monitor.size.width) <= 2 && Math.abs(size.height - monitor.size.height) <= 2;
+}
+
+/**
+ * The window's display or scale changed: the app looks again (and fills the display itself when it had to move the show). When it
+ * did not, and the window is full screen on a display it does not fill (stale bounds), full screen is taken again. A window that
+ * is not full screen (the person pressed F) or already fills its display is left as it is: no flicker.
+ */
+async function fillAgain(): Promise<void> {
+  try {
+    const win = getCurrentWindow();
+    const moved = await invoke<boolean | undefined>("present_check").catch(() => false);
+    if (moved === true) return;
+    const full = await win.isFullscreen?.();
+    if (full === false) return;
+    if (full === true && (await fillsItsDisplay(win))) return;
+    await win.setFullscreen(false);
+    await win.setFullscreen(true);
+  } catch {
+    // The window keeps what it has.
+  }
+}
+
+/** What the F key does in a show: the window's full screen on or off, on the display the show is on. The show is not ended or moved. */
+export async function flipShowScreen(): Promise<void> {
+  if (!inTauri()) return;
+  const win = getCurrentWindow();
+  await win.setFullscreen(!(await win.isFullscreen()));
+}
+
 /**
  * Fills the screen for a show: on the display chosen. Resolves to what gives it all back (the window to where it was, and the
  * presenter's window with it); `onLeft` is called when the person leaves full screen another way.
  */
 export async function fillShowScreen(onLeft: () => void): Promise<() => void> {
   if (!inTauri()) return fillScreen(onLeft);
-  // The window goes to the display first: a window that is full screen on one display stays there.
+  // The window goes to the display first (the app leaves full screen, moves it and waits for it to land): a window that is full
+  // screen on one display stays there.
   await invoke("present_enter", { choice: readPresentOn() }).catch(none);
   const back = await fillScreen(onLeft);
   // A display that is plugged in or out, or one with another scale, changes the window's: a show left on a display that is gone comes
-  // back to the main one (the app decides), then the display the window is on now is filled.
+  // back to the main one (the app decides), then the display the window is on now is filled. One move sends several changes
+  // (the size, then the scale), so they are looked at once, when they have settled.
+  let rescale = 0;
   const stop = await getCurrentWindow()
     .onScaleChanged(() => {
-      const win = getCurrentWindow();
-      void invoke("present_check")
-        .catch(none)
-        .then(() => win.setFullscreen(false))
-        .then(() => win.setFullscreen(true))
-        .catch(none);
+      window.clearTimeout(rescale);
+      rescale = window.setTimeout(() => void fillAgain(), SCALE_SETTLE);
     })
     .catch(() => none);
   // A window that was left off every display (the one it was on was unplugged) is moved by the system: look again once it settles.
@@ -77,6 +113,7 @@ export async function fillShowScreen(onLeft: () => void): Promise<() => void> {
     settle = window.setTimeout(() => void invoke("present_check").catch(none), 400);
   })).catch(() => none);
   return () => {
+    window.clearTimeout(rescale);
     window.clearTimeout(settle);
     stopMoved?.();
     stop();

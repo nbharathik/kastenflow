@@ -65,7 +65,16 @@ export const useShell = create<ShellState>()((set) => ({
   toggleSource: () => set((s) => ({ sourceOpen: !s.sourceOpen })),
   setPalette: (paletteOpen, paletteQuery = "") => set({ paletteOpen, paletteQuery }),
   setShortcuts: (shortcutsOpen) => set({ shortcutsOpen }),
-  setSaveState: (path, state) => set((s) => (s.saveStates[path] === state ? s : { saveStates: { ...s.saveStates, [path]: state } })),
+  // A page that is saved is the usual state and is left out (every reader takes a missing one as saved), so the map holds only pages that are not.
+  setSaveState: (path, state) =>
+    set((s) => {
+      if (state === "saved") {
+        if (!(path in s.saveStates)) return s;
+        const { [path]: _saved, ...rest } = s.saveStates;
+        return { saveStates: rest };
+      }
+      return s.saveStates[path] === state ? s : { saveStates: { ...s.saveStates, [path]: state } };
+    }),
   setMoving: (moving) => set({ moving }),
   openGallery: (gallery) => set({ gallery }),
   toggleChat: (open) => set((s) => ({ chatOpen: open ?? !s.chatOpen })),

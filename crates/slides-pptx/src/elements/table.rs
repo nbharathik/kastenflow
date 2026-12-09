@@ -372,6 +372,13 @@ pub fn write(x: &mut Xml, cx: &mut Cx, el: &TableEl, site: &Site) {
     }
     let columns = emus(&laid.columns, frame.rect.w);
     let rows = emus(&laid.rows, frame.rect.h);
+    // A table in a file cannot be turned (its frame has no rotation): it goes out upright, and the person is told.
+    if frame.rotation.abs() > 0.01 {
+        cx.warn(format!(
+            "a table cannot be turned in a PowerPoint file, so it was written upright (it is turned {:.0} degrees in the deck)",
+            frame.rotation
+        ));
+    }
     let frame = Frame {
         rect: slides_core::resolve::Rect {
             x: frame.rect.x,

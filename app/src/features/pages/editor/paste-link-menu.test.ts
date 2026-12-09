@@ -115,6 +115,21 @@ describe("an address pasted on an empty line", () => {
     expect(editor.doc.firstChild!.textContent).toBe("A [b] c");
   });
 
+  it("titles the first address though a second was pasted while its title was being read", async () => {
+    emptyPage();
+    const answers = new Map<string, (title: string) => void>();
+    webTitle.mockImplementation((url: string) => new Promise<string>((resolve) => answers.set(url, resolve)));
+    paste(URL);
+    items()[1]!.click();
+    // A new line below, and another address on it, before the first title has come.
+    const { view } = editor;
+    view.dispatch(view.state.tr.split(view.state.selection.from));
+    paste("https://example.com/b");
+    answers.get(URL)!("First page");
+    await settle();
+    expect(editor.save()).toContain(`[First page](${URL})`);
+  });
+
   it("leaves the page alone when it was edited while the title was read", async () => {
     emptyPage();
     let answer: (title: string) => void = () => {};

@@ -15,6 +15,8 @@ export async function setLocked(note: NoteMeta, locked: boolean): Promise<void> 
       // Through the open page, so its next save builds on this one.
       session.editHeader("locked", value);
       await session.flush();
+      // A save that failed has said so (and tries again by itself): this is not the place to say it worked.
+      if (session.holds("locked")) return;
     } else if (ws.client) {
       ws.noteChanged((await ws.client.setMeta(note.path, "locked", value)).meta);
     } else return;

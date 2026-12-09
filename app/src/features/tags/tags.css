@@ -157,8 +157,7 @@
     color: var(--color-on-accent);
 
     &:hover:not(:disabled) {
-      background: var(--color-accent);
-      filter: brightness(1.08);
+      background: var(--color-accent-hover);
     }
   }
 }

@@ -335,7 +335,7 @@ describe("opening Settings at a place", () => {
 });
 
 describe("a narrow window", () => {
-  it("swaps the list for a drop-down of the groups", async () => {
+  it("swaps the list for a row of the groups that scrolls sideways", async () => {
     class Narrow {
       watch: ResizeObserverCallback;
       constructor(watch: ResizeObserverCallback) {
@@ -350,14 +350,14 @@ describe("a narrow window", () => {
     vi.stubGlobal("ResizeObserver", Narrow);
     const { container } = render(<Settings />);
     expect(container.querySelector(".kasten-settings")!.classList.contains("is-narrow")).toBe(true);
-    const select = (await screen.findByRole("combobox", { name: "Settings group" })) as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual(GROUPS.map((g) => g.title));
-    expect(select.value).toBe("appearance");
-    fireEvent.change(select, { target: { value: "calendar" } });
+    const tabs = async () => [...(await screen.findByRole("list", { name: "Settings groups" })).querySelectorAll("button")];
+    expect((await tabs()).map((b) => b.textContent)).toEqual(GROUPS.map((g) => g.title));
+    expect((await tabs()).find((b) => b.getAttribute("aria-current") === "page")?.textContent).toBe("Appearance");
+    fireEvent.click((await tabs()).find((b) => b.textContent === "Calendar")!);
     expect(title()).toBe("Calendar");
-    // The search is still there, and the drop-down lists what it found.
+    // The search is still there, and the row lists what it found.
     type("zoom");
-    expect([...(screen.getByRole("combobox", { name: "Settings group" }) as HTMLSelectElement).options].map((o) => o.textContent)).toEqual(["Appearance (1)", `Keyboard shortcuts (${commandHits(["zoom"]).length})`]);
+    expect((await tabs()).map((b) => b.textContent)).toEqual(["Appearance1", `Keyboard shortcuts${commandHits(["zoom"]).length}`]);
   });
 });
 

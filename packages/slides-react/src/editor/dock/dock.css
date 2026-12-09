@@ -1,0 +1,115 @@
+/* The tall column at the right: the whole height of the editor, beside the bars and the slide, as wide as the person made it. */
+.ks-frame {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.ks-column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.ks-dock {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  /* Never so wide the slide has no room. */
+  max-width: 62%;
+  border-left: 1px solid var(--ks-line);
+  background: var(--ks-panel);
+  outline: none;
+}
+.ks-dock.is-dragging {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ks-dock-edge {
+  position: absolute;
+  z-index: 5;
+  left: -5px;
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+}
+.ks-dock-edge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 3px;
+  background: transparent;
+  transition: background var(--ks-fast) var(--ks-ease);
+}
+.ks-dock-edge:hover::after,
+.ks-dock-edge:focus-visible::after,
+.ks-dock-edge.is-active::after {
+  background: var(--ks-accent);
+}
+/* The head lines up with the title bar beside it. */
+.ks-dock-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ks-line);
+}
+.ks-dock-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--ks-muted);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    color var(--ks-fast) var(--ks-ease),
+    background var(--ks-fast) var(--ks-ease);
+}
+.ks-dock-tab:hover {
+  color: var(--ks-ink);
+  background: var(--ks-hover);
+}
+.ks-dock-tab[aria-selected="true"] {
+  color: var(--ks-ink);
+  background: var(--ks-hover);
+}
+.ks-dock-tab:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: -2px;
+}
+.ks-dock-spacer {
+  flex: 1;
+}
+.ks-dock-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ks-dock-body > * {
+  flex: 1;
+  min-height: 0;
+}
+.ks-dock-notes {
+  display: flex;
+  flex-direction: column;
+}
+.ks-dock-notes > * {
+  flex: 1;
+  min-height: 0;
+}

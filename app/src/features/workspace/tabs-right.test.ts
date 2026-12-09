@@ -69,10 +69,11 @@ describe("open to the right", () => {
     expect(pathsIn(l, 1)).toEqual(["d.md"]);
     expect(pathsIn(l, 2)).toEqual(["c.md"]);
     // From the last pane (no pane to its right), a third pane cannot be
-    // added, so split opens a tab where it is.
+    // added, so split opens a tab in the pane before it and leaves the page being read as it is.
     l = { ...l, focus: l.panes[2]!.id };
     l = openRight(l, page("e.md"));
     expect(l.panes).toHaveLength(3);
-    expect(pathsIn(l, 2)).toEqual(["c.md", "e.md"]);
+    expect(pathsIn(l, 2)).toEqual(["c.md"]);
+    expect(pathsIn(l, 1)).toEqual(["d.md", "e.md"]);
   });
 });

@@ -50,6 +50,18 @@ impl Sessions {
             .map(|e| e.session.clone())
     }
 
+    /// Forgets the number for the thread: the CLI no longer has that conversation.
+    pub fn forget(&self, chat: &str) {
+        let json = {
+            let mut map = self.map();
+            if map.remove(chat).is_none() {
+                return;
+            }
+            serde_json::to_vec_pretty(&*map)
+        };
+        self.write(json);
+    }
+
     /// Keeps the number for the thread.
     pub fn set(&self, chat: &str, agent: Agent, session: &str) {
         let entry = Entry {
@@ -64,6 +76,10 @@ impl Sessions {
             map.insert(chat.to_owned(), entry);
             serde_json::to_vec_pretty(&*map)
         };
+        self.write(json);
+    }
+
+    fn write(&self, json: serde_json::Result<Vec<u8>>) {
         let file = self.file.lock().unwrap_or_else(|e| e.into_inner()).clone();
         if let (Some(file), Ok(json)) = (file, json) {
             if let Some(dir) = file.parent() {

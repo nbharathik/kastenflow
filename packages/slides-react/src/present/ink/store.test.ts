@@ -180,6 +180,19 @@ describe("the laser of this window", () => {
     expect(lasers).toEqual([{ slide: "s1", x: 0.1, y: 0.2 }, null]);
   });
 
+  it("is seen by the person holding it, and goes from both windows when it leaves the slide", () => {
+    const { store, lasers } = made();
+    store.setLaser(true);
+    store.pointAt(0.3, 0.4);
+    expect(store.getSnapshot().ownLaser).toEqual({ x: 0.3, y: 0.4 });
+    store.pointAway();
+    expect(store.getSnapshot().ownLaser).toBeNull();
+    expect(lasers).toEqual([{ slide: "s1", x: 0.3, y: 0.4 }, null]);
+    store.pointAt(0.5, 0.5);
+    store.setLaser(false);
+    expect(store.getSnapshot().ownLaser).toBeNull();
+  });
+
   it("is put down when a pen is picked up, and the other way round", () => {
     const { store, lasers } = made();
     store.setLaser(true);

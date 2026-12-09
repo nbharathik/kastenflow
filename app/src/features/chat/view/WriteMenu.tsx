@@ -27,21 +27,26 @@ export function WriteMenu({ thread }: { thread: Pick<Thread, "id" | "direct" | "
   const held = heldByMode();
   const choice = writeChoiceOf(thread);
   const label = writeLabel(thread, held);
-  const entries: MenuEntry[] = [
-    { heading: held === "review" ? "Review everything is on: changes wait" : held === "autonomous" ? "Autonomous agents are on: changes are saved" : "When the chat changes your notes" },
-    ...WRITE_CHOICES.map(({ choice: each, label: name }) => ({
-      label: name,
-      hint: HINTS[each],
-      checked: choice === each,
-      onSelect: () => {
-        if (held) return useWorkspace.getState().toast(held === "review" ? "Review everything is on, so changes wait for you whatever is chosen here" : "Autonomous agents are on, so changes are saved as the chat makes them");
-        useChat.getState().setWrites(thread.id, each);
-      },
-    })),
-  ];
+  // A coding agent (Claude Code, OpenCode) changes notes through its own tools, in a session of its own: Ask first, Apply directly
+  // and Auto are the built-in chat's way of holding writes, and would only look like they did something there.
+  const agent = isAgentProvider(thread.provider);
+  const entries: MenuEntry[] = agent
+    ? [{ heading: held === "review" ? "Review everything is on: the agent's changes wait" : held === "autonomous" ? "Autonomous agents are on: the agent's changes are saved" : "A coding agent saves its changes in a session of its own: History lists it" }]
+    : [
+        { heading: held === "review" ? "Review everything is on: changes wait" : held === "autonomous" ? "Autonomous agents are on: changes are saved" : "When the chat changes your notes" },
+        ...WRITE_CHOICES.map(({ choice: each, label: name }) => ({
+          label: name,
+          hint: HINTS[each],
+          checked: choice === each,
+          onSelect: () => {
+            if (held) return useWorkspace.getState().toast(held === "review" ? "Review everything is on, so changes wait for you whatever is chosen here" : "Autonomous agents are on, so changes are saved as the chat makes them");
+            useChat.getState().setWrites(thread.id, each);
+          },
+        })),
+      ];
   // What the chat changed stays reachable here when its chip under the thread is hidden.
   // (Not for a coding agent: it changes notes in a session of its own, which History lists.)
-  if (thread.changed && thread.session && !isAgentProvider(thread.provider)) {
+  if (thread.changed && thread.session && !agent) {
     const session = thread.session;
     entries.push("divider");
     if (!thread.undone && !thread.streaming) entries.push({ label: "Undo this chat's changes", icon: <Icon name="undo" className="size-4" />, onSelect: () => useSessionUi.getState().askUndo(thread.id) });
@@ -49,7 +54,12 @@ export function WriteMenu({ thread }: { thread: Pick<Thread, "id" | "direct" | "
   }
   return (
     <span className="kasten-chat-write">
-      {label && (
+      {label && held === "autonomous" && (
+        <span className="kasten-chat-write-label" role="img" aria-label={label} title={label}>
+          <Icon name="agent" className="size-4" />
+        </span>
+      )}
+      {label && held !== "autonomous" && (
         <span className="kasten-chat-write-label" title={WRITE_CHOICES.find((c) => c.choice === choice)?.says}>
           {label}
         </span>

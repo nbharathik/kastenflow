@@ -198,7 +198,9 @@ export class TextCommands {
 
   /** The text style the paragraphs of these elements are set in, or "mixed" where they differ; null where there is no text. */
   paragraphStyle(ids: readonly string[] = this.s.state.selection): string | null {
-    const names = this.targets(ids).flatMap(({ text, baseStyle }) => text.paragraphs.map((paragraph) => paragraph.style || baseStyle));
+    // The words of a selected table are its cells' (the cells picked, else all of them), as for the other commands here.
+    const cells = this.tables(ids).flatMap((table) => tableTexts(this.s, table));
+    const names = [...this.targets(ids), ...cells].flatMap(({ text, baseStyle }) => text.paragraphs.map((paragraph) => paragraph.style || baseStyle));
     const [first] = names;
     if (first === undefined) return null;
     return names.every((name) => name === first) ? first : "mixed";

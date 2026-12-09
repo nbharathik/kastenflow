@@ -173,8 +173,12 @@ fn what_the_window_says_it_could_not_draw_is_told_to_the_agent() {
 fn with_the_app_closed_the_agent_is_told_to_open_it_and_to_use_lint_meanwhile() {
     let (_v, k, s) = open();
     let (path, ids) = deck_of_eight(&k, &s);
-    for tool in ["render_slide", "render_grid"] {
-        let err = call(&k, &s, tool, json!({"deck": path, "slide": ids[1]})).unwrap_err();
+    // Each tool with its own arguments: `render_grid` takes no `slide`.
+    for (tool, args) in [
+        ("render_slide", json!({"deck": path, "slide": ids[1]})),
+        ("render_grid", json!({"deck": path})),
+    ] {
+        let err = call(&k, &s, tool, args).unwrap_err();
         assert!(
             err.contains("KastenFlow") && err.contains("lint_deck"),
             "{tool}: {err}"

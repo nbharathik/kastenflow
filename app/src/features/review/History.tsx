@@ -12,6 +12,7 @@ import { SessionsTab, type SessionFocus } from "./SessionsTab";
 import { message } from "./store";
 import { Callout } from "./ui";
 import { Icon } from "../../ui/Icon";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
 
 /** Commits read per batch; "Show more" past them reads another batch. */
@@ -78,7 +79,7 @@ export function History() {
   useEffect(() => () => void (reads.current += 1), []);
 
   return (
-    <div className="mx-auto w-full max-w-[880px] px-6 pb-24 pt-10 sm:px-12">
+    <ViewFrame width="page" className="pb-24">
       <h1 className="text-28 font-bold tracking-tight">
         <Icon name="history" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
         History
@@ -122,6 +123,6 @@ export function History() {
           <SessionsTab sessions={sessions} commits={commits} checkpoints={checkpoints} onChanged={load} focus={focus} />
         )}
       </div>
-    </div>
+    </ViewFrame>
   );
 }

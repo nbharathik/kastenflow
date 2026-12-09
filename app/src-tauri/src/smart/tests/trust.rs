@@ -15,11 +15,20 @@ use crate::smart::runtime::Runtime;
 use crate::smart::settings;
 use crate::smart::trust::{client_name, may_open, trust};
 
-pub(super) fn data(name: &str) -> PathBuf {
+/// A data folder with nothing in it: a computer that has allowed nothing yet.
+pub(super) fn fresh(name: &str) -> PathBuf {
     let dir = std::env::temp_dir()
         .join(format!("kasten-smart-trust-{}", std::process::id()))
         .join(name);
     let _ = fs::remove_dir_all(&dir);
+    dir
+}
+
+/// A data folder of a computer where a person has allowed this vault's smart pages to run, so what a
+/// test is about is the page's own "Allow to run" (the vault's switch alone is in `trust_vault`).
+pub(super) fn data(name: &str) -> PathBuf {
+    let dir = fresh(name);
+    settings::set_vault_allowed(&dir).unwrap();
     dir
 }
 
@@ -100,7 +109,7 @@ fn a_page_an_agent_made_in_review_mode_waits_for_a_person() {
     let (other, _) = made_by(s.k(), &agent("claude-code"), "Second tracker");
     assert!(trust(s.k(), &note(s.k(), &other), Some(&dir), now).needs_allow);
     // A fresh data folder (a vault someone sent, a new computer) never brings it along.
-    assert!(trust(s.k(), &note(s.k(), &path), Some(&data("fresh")), now).needs_allow);
+    assert!(trust(s.k(), &note(s.k(), &path), Some(&fresh("fresh")), now).needs_allow);
     assert!(trust(s.k(), &note(s.k(), &path), None, now).needs_allow);
 }
 

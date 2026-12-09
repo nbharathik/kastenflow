@@ -16,6 +16,8 @@ use kasten_core::{Instant, Kasten, Outcome, frontmatter};
 mod diagrams;
 #[path = "core/files.rs"]
 mod files;
+#[path = "core/saves.rs"]
+mod saves;
 
 const NOTES: usize = 10_000;
 
@@ -339,6 +341,7 @@ criterion_group!(
     budgets,
     files::facts,
     diagrams::group,
+    saves::group,
     rebuild,
     marks,
     long_history

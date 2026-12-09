@@ -56,6 +56,7 @@ const OLD_CONTROLS: [group: string, label: string][] = [
   ["Search by meaning", "Provider"],
   ["Search by meaning", "Embedding model"],
   ["Search by meaning", "Vectors"],
+  ["AI agents", "Connect an app"],
   ["AI agents", "Connect Claude Code"],
   ["AI agents", "Claude Desktop, Cursor and other MCP apps"],
   ["AI agents", "Clients that connect by URL"],

@@ -1,5 +1,8 @@
+import { textFormat } from "../../commands/index.ts";
+import { baseLookOf, shownFormat } from "../../menus/format-view.ts";
 import { rowsIn, colsIn } from "../../table/cells.ts";
 import { IconButton, TextButton } from "../../ui/Button.tsx";
+import { NumberField } from "../../ui/Fields.tsx";
 import { Cluster, Row, TriToggle } from "./controls.tsx";
 import { PanelSection } from "./PanelSection.tsx";
 import { addAtEnd, canShrink, removeAtEnd } from "./table-edit.ts";
@@ -12,8 +15,14 @@ import { patchEach } from "./write.ts";
  * The rows and columns of a table, whether its first row is a header, and what can be done to the cells picked in it. The steppers add and
  * take away the last row or column, or, with cells picked, as many rows or columns as are picked, after or at them.
  */
-export function TableSection({ session, elements }: SectionProps) {
+export function TableSection({ session, ui, elements }: SectionProps) {
   const tables = only(elements, "table");
+  // The size of the words of the cells picked, else of every cell ("mixed" where they differ); typing one sets it on those cells.
+  const ctx = { session, ui };
+  const base = baseLookOf(session);
+  const { size: shown } = shownFormat(ctx, base);
+  // Cells that set no size are set in their text style's: that size is shown, as the toolbar's size box shows it.
+  const size = typeof shown === "number" ? shown : shown === "mixed" ? "mixed" : base.size;
   const rows = agree(tables.map((t) => t.rows.length), 0);
   const columns = agree(tables.map((t) => t.columns.length), 0);
   const header = agree(tables.map((t) => Boolean(t.headerRow)), false);
@@ -57,6 +66,9 @@ export function TableSection({ session, elements }: SectionProps) {
       {stepper("row", rows)}
       {stepper("column", columns)}
       <TriToggle label="Header row" on={header} onChange={(next) => patchEach(session, tables, (t) => (Boolean(t.headerRow) === next ? null : { headerRow: next }))} />
+      <Row label="Text size">
+        <NumberField label="Text size" unit="pt" min={1} max={400} decimals={1} width={56} value={size} disabled={tables.length === 0} onCommit={(points) => textFormat.setSize(ctx, points)} />
+      </Row>
       <TableStyleGallery session={session} tables={tables} picked={here ? here.cells : null} />
       {here ? (
         <Row label="Cells" wide>

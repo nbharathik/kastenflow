@@ -7,11 +7,13 @@ import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditorValue } from "../useEditor.ts";
 import { useUiState } from "../useUi.ts";
+import { ArchivedSection } from "./ArchivedSection.tsx";
 import { DragBadge } from "./DragBadge.tsx";
 import { FilmstripFrame, useFilmstripWidth } from "./FilmstripGrip.tsx";
 import { collapseSelection, jumpShown, selectEvery, stepShown } from "./keys.ts";
-import { FRAME, SECTION_H, backupWidth, entryOf, gapAt, gapShifts, layoutFilmstrip, sectionOf, thumbHeight, thumbWidth, visibleIds } from "./model.ts";
+import { FRAME, SECTION_H, backupWidth, entryOf, gapAt, gapShifts, hasTag, layoutFilmstrip, sectionOf, thumbHeight, thumbWidth, visibleIds } from "./model.ts";
 import { NewSlideButton } from "./NewSlideButton.tsx";
+import { TagBar } from "./TagBar.tsx";
 import { type Drop, type Spot, useReorder } from "./reorder.ts";
 import { openSlideMenu, pickSection, pickSlide, slidesOfSection } from "./picking.ts";
 import { useGapShifts, useLanding, useRowMotion } from "./row-motion.ts";
@@ -31,6 +33,8 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
   const shown = useEditorValue(session, (state) => state.slideId);
   const selection = useEditorValue(session, (state) => state.slideSelection);
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  // A tag picked at the top lists only the slides that have it.
+  const [only, setOnly] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const viewport = useScrollWindow(scroller);
@@ -46,7 +50,7 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
   // The width the person chose for the filmstrip decides how big the thumbnails are, and so how tall a row is.
   const sized = useFilmstripWidth(ui);
   const thumb = thumbWidth(sized.width);
-  const layout = useMemo(() => layoutFilmstrip(deck, folded, thumb), [deck.slides, deck.sections, deck.size, folded, thumb]);
+  const layout = useMemo(() => layoutFilmstrip(deck, folded, thumb, only), [deck.slides, deck.sections, deck.size, folded, thumb, only]);
   const latest = useRef(layout);
   latest.current = layout;
   // Where slides that were in the hand were put down, so that the rows do not glide to places they already made room at.
@@ -129,12 +133,26 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
     const room = element.clientHeight;
     if (room <= 0) return;
     const margin = 8;
-    if (entry.top < element.scrollTop + margin) element.scrollTop = Math.max(0, entry.top - margin);
-    else if (entry.top + entry.height > element.scrollTop + room - margin) element.scrollTop = entry.top + entry.height - room + margin;
+    // The rows start below the tags, which stay at the top of the list over the rows scrolled under them.
+    const bar = list.current?.offsetTop ?? 0;
+    const top = entry.top + bar;
+    if (top < element.scrollTop + bar + margin) element.scrollTop = Math.max(0, top - bar - margin);
+    else if (top + entry.height > element.scrollTop + room - margin) element.scrollTop = top + entry.height - room + margin;
   }, [shown, layout]);
   useEffect(() => {
     const section = sectionOf(session.state.deck, shown);
     if (section && folded.has(section.startsAt)) toggleSection(section.startsAt);
+  }, [shown]);
+
+  // A tag that no slide has any more lists nothing: every slide comes back.
+  useEffect(() => {
+    if (only !== null && !deck.slides.some((slide) => hasTag(slide, only))) setOnly(null);
+  }, [deck.slides, only]);
+  // Another slide is shown (a new one, or one picked from a grid or a search) that lacks the tag: the list would show nothing of it, so every slide comes back.
+  useEffect(() => {
+    if (only === null) return;
+    const slide = session.state.deck.slides.find((s) => s.id === shown);
+    if (slide && !hasTag(slide, only)) setOnly(null);
   }, [shown]);
 
   // ---- the pointer
@@ -244,6 +262,7 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
         ui.openContextMenu({ kind: "filmstrip", x: event.clientX, y: event.clientY });
       }}
     >
+      <TagBar session={session} deck={deck} picked={selection.length > 0 ? selection : [shown]} only={only} onOnly={setOnly} />
       <div
         ref={list}
         className={`ks-fs-list${drag ? " is-dragging" : ""}${drag?.spot ? " is-shifted" : ""}`}
@@ -293,6 +312,7 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
         <DragBadge drag={drag} badge={reorder.badge} />
       </div>
       <NewSlideButton session={session} ui={ui} />
+      <ArchivedSection session={session} deck={deck} thumbDeck={thumbDeck} imageUrl={imageUrl} width={thumb} />
     </div>
   );
   return (

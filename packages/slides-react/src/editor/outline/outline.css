@@ -72,8 +72,6 @@
   font-size: 9.5px;
   font-weight: 600;
   line-height: 14px;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 .ks-ol-row.is-skipped .ks-ol-main {
   opacity: 0.6;

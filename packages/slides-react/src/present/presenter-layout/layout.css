@@ -14,9 +14,14 @@
 
 .ks-presenter .ks-pv-fit .ks-show-scroll-frame {
   width: min(100cqw, calc(100cqh * var(--ks-ratio, 1.7778)));
+  overflow: hidden;
   border: 1px solid var(--ks-pv-line);
-  border-radius: 6px;
+  border-radius: 4px;
   background: #fff;
+}
+
+.ks-presenter .ks-pv-now .ks-show-scroll-frame {
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
 }
 
 /* The next two steps or slides, small, in a row under the next one. */
@@ -73,7 +78,7 @@
   background: var(--ks-pv-line);
   opacity: 0;
   transform: translate(-50%, -50%);
-  transition: opacity 0.12s, background-color 0.12s;
+  transition: opacity var(--ks-base, 140ms), background-color var(--ks-base, 140ms);
 }
 
 .ks-pv-splitter.is-vertical::after {
@@ -113,9 +118,9 @@
   min-width: 190px;
   padding: 4px;
   border: 1px solid var(--ks-pv-line);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--ks-pv-panel);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.4);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
 }
 
 .ks-pv-menu-item {

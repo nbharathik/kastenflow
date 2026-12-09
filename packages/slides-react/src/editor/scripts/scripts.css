@@ -1,0 +1,107 @@
+/* The scripts panel: a list of the deck's scripts and notes beside the code of the one picked. Colours are the editor's own
+   tokens, so it follows light and dark. */
+
+.ks-sc {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 12px;
+  min-height: 300px;
+}
+.ks-sc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ks-sc-list > button {
+  padding: 6px 8px;
+  text-align: left;
+  border: 0;
+  border-radius: var(--ks-radius);
+  color: var(--ks-ink);
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-sc-list > button:hover {
+  background: var(--ks-panel);
+}
+.ks-sc-list > button.is-current {
+  font-weight: 600;
+  background: var(--ks-panel);
+  box-shadow: inset 2px 0 0 var(--ks-accent);
+}
+.ks-sc-list > button:focus-visible,
+.ks-sc-new input:focus-visible,
+.ks-sc-note:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: -2px;
+}
+.ks-sc-new {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.ks-sc-new input {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: var(--ks-radius);
+  color: var(--ks-ink);
+  background: var(--ks-canvas);
+}
+.ks-sc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ks-sc-note {
+  min-height: 220px;
+  padding: 8px 10px;
+  resize: vertical;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: var(--ks-radius);
+  font: 13px/1.5 ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+  color: var(--ks-ink);
+  background: var(--ks-canvas);
+}
+.ks-sc-status {
+  min-height: 1.2em;
+  font-size: 12px;
+  color: var(--ks-faint);
+}
+.ks-sc-error {
+  margin: 0;
+  color: var(--ks-danger);
+}
+.ks-sc-leave {
+  padding: 8px 10px;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: var(--ks-radius);
+  background: var(--ks-panel);
+}
+.ks-sc-leave p {
+  margin: 0 0 6px;
+  color: var(--ks-ink);
+}
+.ks-sc-leave-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ks-sc-notes {
+  margin: 0;
+  max-height: 120px;
+  overflow: auto;
+  font-size: 12px;
+  color: var(--ks-faint);
+}
+@media (max-width: 560px) {
+  .ks-sc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -44,7 +44,7 @@ describe("editing table cells", () => {
     fireEvent.click(cellOf(grid, "Write intro", "status"));
     const find = screen.getByRole("textbox", { name: "Find an option for status of Write intro" });
     fireEvent.change(find, { target: { value: "do" } });
-    expect(within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent)).toEqual(["Todo", "Doing", "Done"]);
+    expect(within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent)).toEqual(["Todo", "Doing", "Done", "Create “do”"]);
     fireEvent.change(find, { target: { value: "don" } });
     await act(async () => fireEvent.keyDown(find, { key: "Enter" }));
     await expect.poll(async () => (await propsOf(vault, INTRO)).status).toBe("Done");

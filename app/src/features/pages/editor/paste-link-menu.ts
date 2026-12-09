@@ -11,7 +11,7 @@ import type { LinkProvider } from "./links";
 import type { Rect } from "./ui/dom";
 import { closesWith } from "./ui/close-with-editor";
 import { Popover, type MenuItem } from "./ui/popover";
-import { pastedKey } from "./paste-link-key";
+import { pastedKey, type PastedMeta } from "./paste-link-key";
 
 /** The longest title kept; a page's own may run on. */
 const LONGEST = 200;
@@ -42,16 +42,17 @@ export async function titleFor(links: LinkProvider, url: string): Promise<string
  * A bookmark is a line of its own, so writing goes on in a new line below it
  * (left out of the file until something is typed), if the caret was there. */
 async function titled(view: EditorView, links: LinkProvider, id: number, kind: "bookmark" | "mention"): Promise<void> {
-  const pasted = pastedKey.getState(view.state);
-  if (!pasted || pasted.id !== id) return;
+  const pasted = pastedKey.getState(view.state)?.get(id);
+  if (!pasted) return;
   const title = await titleFor(links, pasted.url);
-  const now = pastedKey.getState(view.state);
-  const link = view.state.schema.marks.link;
-  if (view.isDestroyed || !now || now.id !== id || !link) return;
+  // Another address may have been pasted while the title was read: this one is found by its own id, where it is now.
+  const now = view.isDestroyed ? undefined : pastedKey.getState(view.state)?.get(id);
+  const link = view.isDestroyed ? undefined : view.state.schema.marks.link;
+  if (!now || !link) return;
   if (view.state.doc.textBetween(now.from, now.to) !== now.url) return;
   const { state } = view;
   const text = state.schema.text(title, [link.create({ href: now.url })]);
-  const tr = state.tr.replaceWith(now.from, now.to, text).setMeta(pastedKey, null);
+  const tr = state.tr.replaceWith(now.from, now.to, text).setMeta(pastedKey, { forget: id } satisfies PastedMeta);
   const { selection } = state;
   if (kind === "bookmark" && selection.empty && selection.from >= now.from && selection.from <= now.to) {
     const below = tr.doc.resolve(now.from).after();
@@ -65,7 +66,7 @@ async function titled(view: EditorView, links: LinkProvider, id: number, kind: "
 /** Opens the menu under the link pasted as `id`. Esc, or any key that is not for the menu, closes it and leaves the link. */
 export function openPasteMenu(view: EditorView, links: LinkProvider, id: number, kind: "bookmark" | "mention"): Popover {
   const anchor = (): Rect => {
-    const pasted = pastedKey.getState(view.state);
+    const pasted = pastedKey.getState(view.state)?.get(id);
     try {
       if (pasted) return view.coordsAtPos(pasted.to);
     } catch {

@@ -60,6 +60,24 @@ describe("popover menus", () => {
     expect(picked).toEqual(["del"]);
   });
 
+  it("match a key with Alt or Shift in it exactly, so Ctrl+Alt+T groups into a toggle and Ctrl+D is not Ctrl+Alt+D", () => {
+    const picked: string[] = [];
+    const item = (k: string, keys: string[]) => ({ key: k, label: k, keys, onPick: () => void picked.push(k) });
+    open = new Popover([{ items: [item("group", ["Mod-Alt-t"]), item("copy", ["Mod-d"]), item("up", ["Mod-Shift-u"])] }], { anchor, ownKeys: true });
+    key("t", { ctrlKey: true, altKey: true });
+    expect(picked).toEqual(["group"]);
+    open = new Popover([{ items: [item("group", ["Mod-Alt-t"]), item("copy", ["Mod-d"]), item("up", ["Mod-Shift-u"])] }], { anchor, ownKeys: true });
+    key("d", { ctrlKey: true, altKey: true });
+    key("t", { ctrlKey: true });
+    key("U", { ctrlKey: true });
+    expect(picked, "none of them is the key that was pressed").toEqual(["group"]);
+    key("d", { metaKey: true });
+    expect(picked).toEqual(["group", "copy"]);
+    open = new Popover([{ items: [item("up", ["Mod-Shift-u"])] }], { anchor, ownKeys: true });
+    key("U", { ctrlKey: true, shiftKey: true });
+    expect(picked).toEqual(["group", "copy", "up"]);
+  });
+
   it("close on Escape and on a click outside", () => {
     const onClose = vi.fn();
     open = new Popover(menu([]), { anchor, ownKeys: true, onClose });

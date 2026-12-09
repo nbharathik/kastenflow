@@ -16,7 +16,6 @@ export function useTemplateFill(
   session: PageSession,
   onReload: ReturnType<typeof useNoteSession>["reload"],
   live: NoteMeta,
-  notes: NoteMeta[],
 ): () => void {
   /** Fills the blank page from a template; the page goes on either way. */
   const fillFrom = async (template: string) => {
@@ -27,5 +26,6 @@ export function useTemplateFill(
     const next = filled ?? (await client.read(session.path).catch(() => null));
     if (next) onReload(next);
   };
-  return () => useShell.getState().openGallery({ onPick: (template: string) => void fillFrom(template), select: projectTemplateFor(live, notes) ?? undefined });
+  // The list is read when the gallery opens, not subscribed to: a save elsewhere must not draw the page.
+  return () => useShell.getState().openGallery({ onPick: (template: string) => void fillFrom(template), select: projectTemplateFor(live, useWorkspace.getState().notes) ?? undefined });
 }

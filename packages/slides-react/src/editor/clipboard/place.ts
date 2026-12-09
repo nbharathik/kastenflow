@@ -15,8 +15,8 @@ const cellsPicked = (session: Pick<EditorSession, "state"> | undefined): boolean
 const OWN = "input, textarea, select, [contenteditable]:not([contenteditable='false']), .ks-dialog, .ks-gallery, .ks-popover, [role='menu']";
 /** The lists of slides. */
 const SLIDES = ".ks-filmstrip, .ks-grid-view";
-/** Where words can be picked out and copied as words: a panel. */
-const WORDS = ".ks-side-panel";
+/** Where words can be picked out and copied as words: a panel, the right dock. */
+const WORDS = ".ks-side-panel, .ks-dock";
 
 const hasWordsSelected = (): boolean => {
   const picked = typeof window.getSelection === "function" ? window.getSelection() : null;

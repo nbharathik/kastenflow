@@ -8,6 +8,7 @@ import { isDay } from "../../../lib/dates";
 import { noteLink } from "../../../lib/kasten-links";
 import { showOpenMenu } from "../../../shell/open-menu";
 import type { VaultClient } from "../../../lib/vault/types";
+import { openAiPanel } from "../../chat/panels/state";
 import type { LinkHow, LinkProvider } from "../../pages/editor/links";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { showSpot, spotOfLink } from "../../sources/highlight-request";
@@ -63,6 +64,11 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
           () => toast("Copied the link to this heading"),
           () => toast("The link could not be copied"),
         );
+      },
+      askAbout: (block) => {
+        const note = noteAt(useWorkspace.getState().notes, session.path);
+        // The panel's code loads when it is first opened; this adds only the call.
+        openAiPanel({ path: session.path, ...(note?.id ? { id: note.id } : {}) }, block);
       },
       copyText: (text, done) => {
         const { toast } = useWorkspace.getState();

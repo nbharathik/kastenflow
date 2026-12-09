@@ -10,7 +10,7 @@ use kasten_core::smart::SmartListing;
 use kasten_core::smart::ops::{Deleted, Written};
 use kasten_core::{Instant, Kasten, MadeSmart, NewSmartPage, SavedSmartTemplate};
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 use super::{kit, page, starters, trust};
 use crate::commands::notes::OpenVault;
@@ -166,7 +166,7 @@ pub fn smart_new_page(
         Instant::now(),
     )?;
     // A choice kept in the app's data folder; a failure to keep it only means one more click.
-    if let Ok(dir) = app.path().app_local_data_dir() {
+    if let Some(dir) = super::settings::dir_for(&app) {
         let _ = allow_a_page_just_made(&kasten, &dir, &made, &starter);
     }
     Ok(made)
@@ -200,6 +200,10 @@ pub fn may_keep(
     now: Instant,
 ) -> Result<(), String> {
     let held = trust::trust(kasten, note, data_dir, now);
+    // A vault this computer has not been told may run its pages: nothing in it has been looked at yet.
+    if held.vault_blocked {
+        return Err(trust::VAULT_WORDS.to_owned());
+    }
     if held.needs_allow {
         return Err(format!(
             "“{}” was made by {} and has not been allowed to run yet. Allow it first, then keep it as a template.",
@@ -223,7 +227,7 @@ pub fn smart_save_template(
     may_keep(
         &kasten,
         &note,
-        app.path().app_local_data_dir().ok().as_deref(),
+        super::settings::dir_for(&app).as_deref(),
         Instant::now(),
     )?;
     kasten

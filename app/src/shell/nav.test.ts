@@ -14,7 +14,7 @@ describe("the registry of views", () => {
   it("groups the views as the list shows them", () => {
     const all = groupedNav(NAV).map((g) => [g.label, ids(g.items)]);
     expect(all).toEqual([
-      ["Capture", ["inbox", "captures", "journal"]],
+      ["Capture", ["inbox", "journal"]],
       ["Think", ["boards", "slides", "graph"]],
       ["Organise", ["projects", "library", "tags", "collections", "tasks", "calendar", "reviews", "highlights", "references"]],
       ["Tools", ["chat", "browser", "import", "history", "trash", "review"]],
@@ -43,38 +43,19 @@ describe("the registry of views", () => {
     expect(defaultPinned()).toEqual(["inbox", "journal", "tasks", "calendar"]);
   });
 
-  it("lists Captures right after the Inbox, without a place in the pinned order", () => {
-    const items = NAV.filter((n) => n.id !== "review" && n.id !== "browser");
-    const pinned = ["inbox", "journal", "tasks", "calendar"];
-    expect(ids(sidebarNav(pinned, {}, items))).toEqual(["inbox", "captures", "journal", "tasks", "calendar"]);
-    // After the Inbox wherever the person put it, and first when it is not pinned.
-    expect(ids(sidebarNav(["journal", "inbox", "tasks"], {}, items))).toEqual(["journal", "inbox", "captures", "tasks"]);
-    expect(ids(sidebarNav(["journal", "tasks"], {}, items))).toEqual(["captures", "journal", "tasks"]);
-    // Pinned, it is where it was pinned, once; open and not pinned, it stays beside the Inbox.
-    expect(ids(sidebarNav(["journal", "captures", "inbox"], {}, items))).toEqual(["journal", "captures", "inbox"]);
-    expect(ids(sidebarNav(pinned, { open: "captures" }, items))).toEqual(["inbox", "captures", "journal", "tasks", "calendar"]);
-    // Not there (nothing captured, the browser and the extension off): not listed.
-    expect(ids(sidebarNav(pinned, { open: "captures" }))).toEqual(pinned);
-    expect(NAV.find((n) => n.id === "captures")?.follows).toBe("inbox");
-  });
-
-  it("opens the Captures row at the capture tag's database, which is that row's, not the Tag Database's, once listed", () => {
-    expect(placeOfNav("captures")).toEqual({ view: "tags", path: "#capture" });
+  it("has no Captures row: its database is the Tag Database's, so that row shows it open", () => {
+    expect(ids(NAV)).not.toContain("captures");
+    expect(findNav("captures" as never)).toBeUndefined();
     expect(placeOfNav("tags")).toEqual({ view: "tags" });
-    expect(showsNav({ view: "tags", path: "#capture" }, "captures")).toBe(true);
-    expect(showsNav({ view: "tags", path: "#paper" }, "captures")).toBe(false);
-    expect(showsNav({ view: "tags" }, "captures")).toBe(false);
-    expect(showsNav({ view: "tags", path: "#paper" }, "tags")).toBe(true);
-    // Not listed yet: the Tag Database's row is the one that shows it open.
     expect(showsNav({ view: "tags", path: "#capture" }, "tags")).toBe(true);
-    expect(findNav("captures" as never)?.label).toBe("Captures");
+    expect(showsNav({ view: "tags", path: "#paper" }, "tags")).toBe(true);
   });
 
   it("holds the views that are not built yet back until they say they are there", () => {
     const here = ids(availableNav());
-    for (const later of ["browser", "captures"]) expect(here).not.toContain(later);
-    // They are named, so a later phase needs only to say `available: () => true`.
-    for (const later of ["browser", "captures"]) expect(ids(NAV)).toContain(later);
+    expect(here).not.toContain("browser");
+    // It is named, so a later phase needs only to say `available: () => true`.
+    expect(ids(NAV)).toContain("browser");
     // The graph has arrived; diagrams is a plugin's row (see plugins/diagrams), listed under Think, not pinned.
     expect(here).toContain("graph");
     expect(findNav("graph")?.label).toBe("Graph");

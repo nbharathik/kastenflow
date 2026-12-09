@@ -8,21 +8,25 @@
 import { create } from "zustand";
 
 import { useWorkspace, type OpenHow } from "../../store";
-import { settingsTarget, type SettingsTarget } from "./index";
+import type { SettingsTarget } from "./index";
 
-export const useSettingsJump = create<{ target: SettingsTarget | null }>(() => ({ target: null }));
+/** A name stays text here and is understood where Settings is drawn
+ * (`settingsTarget` in index.ts): this file is in the first page's bundle and
+ * the whole list of settings is not, so it must not import it. */
+export type JumpTarget = SettingsTarget | string;
+
+export const useSettingsJump = create<{ target: JumpTarget | null }>(() => ({ target: null }));
 
 /** Opens Settings where `where` says. A name it does not know opens Settings as it is. */
-export function openSettingsAt(where: string | SettingsTarget, how: OpenHow = "here"): void {
-  const target = typeof where === "string" ? settingsTarget(where) : where;
-  useSettingsJump.setState({ target });
+export function openSettingsAt(where: JumpTarget, how: OpenHow = "here"): void {
+  useSettingsJump.setState({ target: where });
   const { place, go } = useWorkspace.getState();
   if (place.view === "settings" && how === "here") return;
   go({ view: "settings" }, how);
 }
 
 /** The target Settings should show first, once. */
-export function takeSettingsJump(): SettingsTarget | null {
+export function takeSettingsJump(): JumpTarget | null {
   const { target } = useSettingsJump.getState();
   useSettingsJump.setState({ target: null });
   return target;

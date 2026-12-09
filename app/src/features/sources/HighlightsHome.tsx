@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent 
 
 import type { Highlight, HighlightColor, NoteMeta } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
+import { EmptyState } from "../../ui/States";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { colorOf } from "./colors";
 import { count } from "./highlights/cover";
@@ -164,7 +165,7 @@ export function HighlightsHome() {
       ) : layout === "newest" ? (
         <section className="kasten-hls-source" aria-label="Newest highlights">
           {newest.length === 0 ? (
-            <p className="kasten-hls-none">Nothing highlighted yet. Open a PDF to read and highlight.</p>
+            <EmptyState icon="highlight" title="Nothing highlighted yet" text="Open a PDF to read and highlight." />
           ) : (
             <ol>
               {newest.map(({ source, h }) => (

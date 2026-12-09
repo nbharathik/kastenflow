@@ -66,6 +66,7 @@ const RULES = {
   history: none,
   version: "own",
   restoreVersion: "make",
+  nameVersion: "pass",
   restoreVault: "pass",
   commitEdits: "pass",
   status: "pass",
@@ -209,6 +210,8 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
   const untouched = (path: string | null | undefined): path is string => typeof path === "string" && isDraft(path) && !madeOf(path) && !making.has(path);
   /** Where a call about `path` goes: a draft's page, made if need be. */
   const real = async (path: string) => (isDraft(path) ? (await make(path)).meta.path : path);
+  /** The hash to check a change against: a draft's page was made a moment ago, so what the page last read of it says nothing. */
+  const baseOf = (path: string, hash: string | undefined) => (hash === undefined || hash === DRAFT_HASH || isDraft(path) ? undefined : hash);
   /** The paths that have notes, a made draft's by its page. */
   const known = (paths: string[]) => paths.filter((p) => !isDraft(p) || madeOf(p)).map(nowAt);
 
@@ -228,11 +231,11 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
       }
       return client.saveBody(at, body, base);
     },
-    async setMeta(path, key, value) {
+    async setMeta(path, key, value, baseHash) {
       if (untouched(path) && (key === "icon" || key === "title")) return value === null ? draftFile(path) : make(path, key === "icon" ? { icon: value } : { title: value });
-      return client.setMeta(await real(path), key, value);
+      return client.setMeta(await real(path), key, value, baseOf(path, baseHash));
     },
-    rename: async (path, title) => (untouched(path) ? { note: await make(path, { title }), relinked: [] } : client.rename(await real(path), title)),
+    rename: async (path, title, baseHash) => (untouched(path) ? { note: await make(path, { title }), relinked: [] } : client.rename(await real(path), title, baseOf(path, baseHash))),
     applyTemplate: async (path, template, date) => (untouched(path) ? make(path, { template, date }) : client.applyTemplate(await real(path), template, date)),
     move: async (path, project) => (untouched(path) ? placed(await make(path, { project })) : client.move(await real(path), project)),
     async nest(path, parent) {

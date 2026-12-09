@@ -24,6 +24,15 @@ afterEach(cleanup);
 const input = () => screen.getByRole("textbox", { name: "Search" });
 
 describe("the palette", () => {
+  it("takes typing at once: the search field has the focus when it opens", () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    render(<Palette />);
+    expect(document.activeElement).toBe(input());
+    opener.remove();
+  });
+
   it("names the chosen row as the arrows move it", () => {
     render(<Palette />);
     const options = screen.getAllByRole("option");

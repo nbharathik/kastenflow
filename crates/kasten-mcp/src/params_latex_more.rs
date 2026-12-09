@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct LatexAddAssetArgs {
     /// The document: its folder (as `latex_list` shows it), its title, or any file in it.
     pub doc: String,
@@ -21,6 +22,7 @@ pub struct LatexAddAssetArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct LatexCiteArgs {
     /// The document: its folder (as `latex_list` shows it), its title, or any file in it.
     pub doc: String,
@@ -36,6 +38,7 @@ pub struct LatexCiteArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct LatexSendPageArgs {
     /// The page: its path, id or title.
     pub page: String,

@@ -1,4 +1,4 @@
-import type { Deck, Slide } from "@kasten-slides/wasm";
+import { type Deck, type HeaderFooter, type Slide, citationOrder } from "@kasten-slides/wasm";
 import { type JSX, memo, useCallback, useMemo } from "react";
 
 import { SlideView } from "../../render/index.ts";
@@ -36,15 +36,33 @@ function Thumb({ deck, slide, number, count, width, imageUrl }: SlideThumbProps)
   );
 }
 
-/** Whether two thumbnails would be drawn the same. Only the parts of the deck a slide is drawn with count. */
+/** The same footer and date in two objects (the deck's, as a change of them makes a new one each). */
+function sameFooter(a: HeaderFooter | null | undefined, b: HeaderFooter | null | undefined): boolean {
+  return a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/** The order the deck's works are numbered in, as one text: a citation is drawn with its work's number. */
+const numbering = (deck: Deck): string => citationOrder(deck).join("\u0001");
+
+/** Whether two decks draw a slide the same: only the parts of the deck a slide is drawn with count. */
+function sameDeck(a: Deck, b: Deck): boolean {
+  return (
+    a === b ||
+    (a.theme === b.theme &&
+      a.size.w === b.size.w &&
+      a.size.h === b.size.h &&
+      a.present.slideNumbers === b.present.slideNumbers &&
+      a.present.stepLabel === b.present.stepLabel &&
+      sameFooter(a.present.headerFooter, b.present.headerFooter) &&
+      numbering(a) === numbering(b))
+  );
+}
+
+/** Whether two thumbnails would be drawn the same. */
 function same(a: SlideThumbProps, b: SlideThumbProps): boolean {
   return (
     a.slide === b.slide &&
-    a.deck.theme === b.deck.theme &&
-    a.deck.size.w === b.deck.size.w &&
-    a.deck.size.h === b.deck.size.h &&
-    a.deck.present.slideNumbers === b.deck.present.slideNumbers &&
-    a.deck.present.stepLabel === b.deck.present.stepLabel &&
+    sameDeck(a.deck, b.deck) &&
     a.number === b.number &&
     a.count === b.count &&
     a.width === b.width &&
@@ -67,10 +85,13 @@ export function useImageUrl(session: EditorSession): ImageUrl {
 
 /**
  * The deck to draw thumbnails with. It stays the same object until the theme,
- * the size or the slide-number setting changes, so that views of single slides
- * are not asked to draw again whenever any slide changes.
+ * the size, the slide-number setting, the header and footer or the numbering of
+ * the citations changes, so that views of single slides are not asked to draw
+ * again whenever any slide changes.
  */
 export function useThumbDeck(deck: Deck): Deck {
   const { theme, size, present } = deck;
-  return useMemo(() => deck, [theme, size.w, size.h, present.slideNumbers, present.stepLabel]);
+  const footer = JSON.stringify(present.headerFooter ?? null);
+  const works = numbering(deck);
+  return useMemo(() => deck, [theme, size.w, size.h, present.slideNumbers, present.stepLabel, footer, works]);
 }

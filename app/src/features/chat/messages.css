@@ -15,7 +15,7 @@
   margin: 0;
   padding: 9px 14px;
   border-radius: var(--radius-3xl) var(--radius-3xl) var(--radius-lg) var(--radius-3xl);
-  background: color-mix(in srgb, var(--notion-accent) 11%, var(--notion-bg));
+  background: var(--color-well);
   font-size: var(--text-14);
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -116,6 +116,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
+  min-height: 24px;
   margin-top: 6px;
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease-standard);

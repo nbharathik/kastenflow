@@ -9,7 +9,7 @@
 
 import "./dock.css";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { useShell } from "../../lib/store";
 import { Icon } from "../../ui/Icon";
@@ -26,6 +26,7 @@ import { useActivePage, useActiveTarget } from "./open-pages";
 import { useSelectionContext } from "./selection/use-selection";
 import { useChat } from "./store";
 import { following } from "./thread";
+import { useSpace } from "./use-space";
 import { Conversation, useChatSetup } from "./view/Conversation";
 
 /** Frames the panes stay hidden for after the dock gives the area back, so a
@@ -46,30 +47,6 @@ function useHeld(on: boolean): boolean {
   return held || on;
 }
 
-/** The room the dock and the panes share: the width of the area they sit in,
- * less the side stack, kept up to date. The window's width where nothing is
- * measured (a test). `shown` says the dock is on the page to be measured from. */
-function useSpace(dock: RefObject<HTMLElement | null>, shown: boolean): number {
-  const [space, setSpace] = useState(() => window.innerWidth);
-  useLayoutEffect(() => {
-    const parent = dock.current?.parentElement;
-    const measure = () => {
-      const whole = parent?.clientWidth || window.innerWidth;
-      const stack = parent?.querySelector<HTMLElement>(".kasten-stack")?.offsetWidth ?? 0;
-      setSpace(whole - stack);
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    const watch = parent && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    if (parent) watch?.observe(parent);
-    return () => {
-      window.removeEventListener("resize", measure);
-      watch?.disconnect();
-    };
-  }, [dock, shown]);
-  return space;
-}
-
 export function ChatDock() {
   useChatSetup();
   const active = useChat((s) => (s.active && s.threads[s.active] ? s.active : null));
@@ -80,11 +57,15 @@ export function ChatDock() {
   const [showPage, setShowPage] = useState(false);
   // The dock is on the page once there is a thread to show.
   const mounted = active !== null;
-  const space = useSpace(dock, mounted);
+  const { space, remeasure } = useSpace(dock, mounted);
   const width = clampWidth(wanted, space);
   const layout = dockLayout(space, width);
   const hidingPanes = layout === "expanded" && !showPage;
   const held = useHeld(hidingPanes);
+  // The panes being hidden or shown moves the side parts without a resize the watching sees: the room is read again.
+  useLayoutEffect(() => {
+    remeasure();
+  }, [hidingPanes]);
 
   // There is always a thread to write in.
   useLayoutEffect(() => {

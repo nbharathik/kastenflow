@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 
 use super::store::{
     AssetInfo, Compare, DeckInfo, DeckText, DiagramPicture, Draw, Drawn, GeneratorDrawn,
-    GeneratorJob, Saved, Store, StoreError, StoreResult, Written,
+    GeneratorJob, Saved, ScriptJob, ScriptRan, Store, StoreError, StoreResult, StoredScript,
+    Written,
 };
 use crate::lint::{Measures, Refs};
 use crate::model::Deck;
@@ -52,6 +53,12 @@ pub struct MemoryStore {
     pub generated: Vec<GeneratorJob>,
     /// The pictures `diagram_picture` answers with, by the diagram's path (such as `projects/talk/flow.drawio`).
     pub diagrams: BTreeMap<String, Vec<u8>>,
+    /// The scripts and notes saved beside each deck: deck name, then file name, then text.
+    pub scripts: BTreeMap<String, BTreeMap<String, String>>,
+    /// What `run_script` answers with, one for each call in order; without any, running a script is not available.
+    pub script_answers: std::collections::VecDeque<StoreResult<ScriptRan>>,
+    /// The scripts it was asked to run, in order.
+    pub scripts_run: Vec<ScriptJob>,
     counter: u64,
 }
 
@@ -263,6 +270,60 @@ impl Store for MemoryStore {
         self.generator_answers.pop_front().unwrap_or_else(|| {
             Err(StoreError::Unavailable(
                 "Running a code picture is not available in this build.".to_owned(),
+            ))
+        })
+    }
+
+    fn script_files(&mut self, deck: &str) -> StoreResult<Vec<StoredScript>> {
+        Ok(self
+            .scripts
+            .get(deck)
+            .map(|files| {
+                files
+                    .iter()
+                    .map(|(name, text)| StoredScript {
+                        name: name.clone(),
+                        text: text.clone(),
+                        hash: hash_of(text),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default())
+    }
+
+    fn script_save(
+        &mut self,
+        deck: &str,
+        file: &str,
+        text: &str,
+        base: &str,
+    ) -> StoreResult<String> {
+        let files = self.scripts.entry(deck.to_owned()).or_default();
+        match (files.get(file), base) {
+            (Some(_), "") => {
+                return Err(StoreError::Invalid(format!(
+                    "{file} is already there; read it and save it against the hash you read"
+                )));
+            }
+            (Some(held), base) if hash_of(held) != base => {
+                return Err(StoreError::Invalid(format!(
+                    "{file} changed since it was read, so it was not written over"
+                )));
+            }
+            (None, base) if !base.is_empty() => {
+                return Err(StoreError::NotFound(format!("There is no file {file}.")));
+            }
+            _ => {}
+        }
+        files.insert(file.to_owned(), text.to_owned());
+        Ok(hash_of(text))
+    }
+
+    fn run_script(&mut self, job: &ScriptJob) -> StoreResult<ScriptRan> {
+        self.scripts_run.push(job.clone());
+        self.script_answers.pop_front().unwrap_or_else(|| {
+            Err(StoreError::Unavailable(
+                "Running a script is not available in this build.".to_owned(),
             ))
         })
     }

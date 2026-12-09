@@ -228,6 +228,53 @@
   }
 }
 
+/* The options editor and the new-property form. */
+.kasten-table-options-edit,
+.kasten-table-new-prop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.kasten-table-option-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+
+  & li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  & .kasten-table-pop-search {
+    flex: 1;
+    min-width: 0;
+  }
+
+  & .kasten-table-pop-x:disabled {
+    opacity: 0.35;
+  }
+}
+
+.kasten-table-option-dot {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: var(--radius-lg);
+  background: var(--chip-fg);
+}
+
+.kasten-table-options-hint {
+  padding: 2px 8px 4px;
+}
+
+.kasten-table-new-prop-go:not(:disabled) {
+  color: var(--color-accent);
+}
+
 .kasten-table-menu-line {
   margin: 4px 2px;
   border: none;

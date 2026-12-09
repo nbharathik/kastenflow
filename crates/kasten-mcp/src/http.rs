@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -22,7 +23,7 @@ use tokio::net::TcpListener;
 use tower_service::Service;
 
 use crate::say;
-use crate::server::KastenServer;
+use crate::server::{Connection, KastenServer};
 
 /// Compares without stopping at the first difference.
 fn same(a: &[u8], b: &[u8]) -> bool {
@@ -133,6 +134,7 @@ pub async fn serve(kasten: Arc<Kasten>, port: u16) -> Result<(), String> {
         config,
     );
     let expected = format!("Bearer {token}");
+    let connections = AtomicU64::new(1);
     loop {
         // One connection failing (reset before it was taken, too many open
         // files for a moment) must not stop the server.
@@ -147,8 +149,10 @@ pub async fn serve(kasten: Arc<Kasten>, port: u16) -> Result<(), String> {
         let mcp = mcp.clone();
         let expected = expected.clone();
         let hosts = Arc::clone(&hosts);
+        // Every request of this connection says so, so a client that keeps no MCP session is told apart from another.
+        let connection = Connection(connections.fetch_add(1, Ordering::Relaxed));
         tokio::spawn(async move {
-            let handle = service_fn(move |request: Request<Incoming>| {
+            let handle = service_fn(move |mut request: Request<Incoming>| {
                 let mut mcp = mcp.clone();
                 let refused = refusal(&request, &expected, &hosts);
                 async move {
@@ -156,6 +160,7 @@ pub async fn serve(kasten: Arc<Kasten>, port: u16) -> Result<(), String> {
                         drain(request.into_body(), DRAIN, DRAIN_TIME).await;
                         return Ok::<_, Infallible>(refuse(status, why));
                     }
+                    request.extensions_mut().insert(connection);
                     mcp.call(request).await
                 }
             });

@@ -8,6 +8,9 @@
 //! belong to no project. Reading accepts any formatting; writing always
 //! uses one diff-friendly house style (see `Canvas::to_text`).
 
+mod apply;
+mod arrange;
+mod arrange_layouts;
 mod change;
 mod checks;
 mod drawing;
@@ -15,11 +18,15 @@ mod edit;
 mod extras;
 mod files;
 mod geometry;
+mod lint;
+mod outline;
+mod picture;
 mod removals;
 mod source;
 mod style;
 #[cfg(test)]
 mod tests;
+mod text_fit;
 mod view;
 
 use std::collections::HashMap;
@@ -36,6 +43,9 @@ pub use files::{
     board_text, boards_referencing, create_board, plan_board, read_board, relink_boards,
     write_board,
 };
+pub use lint::{Finding, Lint, lint};
+pub use outline::outline;
+pub use picture::svg as picture;
 pub use removals::removed_by;
 pub(crate) use style::document_with as json_document;
 pub use view::{BoardView, Drawing, EdgeView, NodeView, file_title, view};

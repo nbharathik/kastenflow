@@ -8,6 +8,7 @@ import { CaptureList } from "./CaptureList";
 import { deferredFrom, queueOf } from "./queue";
 import { Triage } from "./Triage";
 import { Icon } from "../../ui/Icon";
+import { ViewFrame } from "../../ui/ViewFrame";
 
 /** The Inbox: quick notes by the day they were caught, newest first.
  * Each can be tagged, put on a
@@ -27,7 +28,7 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
   }, [start]);
 
   return (
-    <div className="mx-auto w-full max-w-[780px] px-6 pb-24 pt-10 sm:px-12">
+    <ViewFrame width="page" className="pb-24">
       <div className="flex items-center gap-3">
         <h1 className="flex-1 text-28 font-bold tracking-tight">
           <Icon name="inbox" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
@@ -56,6 +57,6 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
           <CaptureList cards={cards} />
         </>
       )}
-    </div>
+    </ViewFrame>
   );
 }

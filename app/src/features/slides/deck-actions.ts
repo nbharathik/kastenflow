@@ -40,7 +40,8 @@ export async function duplicateDeck(client: VaultClient, path: string, title: st
   const [file] = await Promise.all([client.deck(path), loadSlides()]);
   const engine = DeckEngine.fromTemplate(file.text, title.trim(), true);
   try {
-    return await client.createDeck(title.trim(), project ?? null, engine.save());
+    // The copy's slides carry the marks of the scripts that made them: the scripts saved beside the deck are copied beside the copy.
+    return await client.createDeck(title.trim(), project ?? null, engine.save(), path);
   } finally {
     engine.dispose();
   }

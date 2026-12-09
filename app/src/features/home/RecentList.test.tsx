@@ -224,6 +224,22 @@ describe("the keys", () => {
     expect(document.activeElement).not.toBe(field);
   });
 
+  it("leave / alone behind an open dialog, and when another view took the key", () => {
+    setup();
+    const field = screen.getByRole("textbox", { name: "Filter the list" });
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.append(dialog);
+    expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(true);
+    expect(document.activeElement).not.toBe(field);
+    dialog.remove();
+    const taken = new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true });
+    taken.preventDefault();
+    document.body.dispatchEvent(taken);
+    expect(document.activeElement).not.toBe(field);
+  });
+
   it("move through the list with the arrows, from the field and back", () => {
     setup();
     const field = screen.getByRole("textbox", { name: "Filter the list" });

@@ -7,7 +7,9 @@ import "./recent.css";
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
+import { formatCount } from "../../lib/format-count";
 import { useFlip } from "../../lib/flip";
+import { inFocusedPane, modalOpen } from "../../lib/keys";
 import { useShell } from "../../lib/store";
 import { useBoards } from "../boards/store";
 import { useDiagrams } from "../diagrams/store";
@@ -74,10 +76,9 @@ export function RecentList() {
   // "/" goes to the field, from anywhere in the window that is not a field.
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
-      // With several panes, only the one that has the focus answers.
-      const pane = root.current?.closest(".kasten-pane");
-      if (!root.current?.isConnected || (pane && document.querySelectorAll(".kasten-pane").length > 1 && !pane.classList.contains("is-focused"))) return;
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || typing(event.target)) return;
+      // With several panes, only the one that has the focus answers; behind a dialog, none does.
+      if (modalOpen() || !inFocusedPane(root.current)) return;
       event.preventDefault();
       field.current?.focus();
       field.current?.select();
@@ -129,7 +130,7 @@ export function RecentList() {
       {picked.total > picked.items.length && (
         <p className="kasten-home-foot">
           <span>
-            {picked.items.length} of {picked.total}
+            {formatCount(picked.items.length)} of {formatCount(picked.total)}
           </span>
           <button type="button" className="kasten-home-link" onClick={() => useShell.getState().setPalette(true, typed.trim())}>
             Search everywhere

@@ -14,6 +14,17 @@ export function freeKey(event: KeyboardEvent): boolean {
   return !event.defaultPrevented && !event.isComposing && !typingIn(event.target);
 }
 
+/** Whether a dialog is open (`ui/Modal` and every other dialog set `aria-modal`): a key is then the dialog's, not the page behind it. */
+export function modalOpen(): boolean {
+  return typeof document !== "undefined" && document.querySelector('[aria-modal="true"]') !== null;
+}
+
+/** Whether `event` is `letter` with Ctrl (Cmd on a Mac) and no other modifier,
+ * so Ctrl+Shift+L (another command's key) is not taken for Ctrl+L. */
+export function modKey(event: KeyboardEvent, letter: string): boolean {
+  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === letter;
+}
+
 /** Whether `el` sits in the pane keys act on: the focused one, or the only one. */
 export function inFocusedPane(el: HTMLElement | null): boolean {
   if (!el?.isConnected) return false;

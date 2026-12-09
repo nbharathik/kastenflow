@@ -558,11 +558,12 @@ fn an_external_client_makes_edits_checks_and_keeps_a_diagram_over_stdio() {
         "{}",
         c.instructions
     );
-    // The conventions and the catalogue the skill is written from are what the server says.
-    assert!(
-        c.instructions
-            .contains(&kasten_core::diagrams::presets::instructions())
-    );
+    // Every kind in the catalogue is named in what the server says, so an agent can use it.
+    for preset in kasten_core::diagrams::presets::all() {
+        for kind in preset.nodes.iter().chain(preset.edges).chain(preset.groups) {
+            assert!(c.instructions.contains(kind), "{kind} of {}", preset.id);
+        }
+    }
     let tools = c.tools();
     for name in [
         "diagram_describe",

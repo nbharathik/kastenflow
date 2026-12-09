@@ -19,7 +19,7 @@ function files(dir: string): string[] {
 describe("focus rings", () => {
   it("are drawn for selects, checkboxes and radios as for buttons", () => {
     const css = readFileSync(join(SRC, "styles.css"), "utf8");
-    const rule = /:where\(([^)]*)\):focus-visible\s*\{\s*outline: 2px solid/.exec(css);
+    const rule = /:where\(([^)]*)\):focus-visible\s*\{\s*outline: (?:2px solid|var\(--focus-ring\))/.exec(css);
     expect(rule?.[1]).toBeDefined();
     for (const part of ["button", "select", 'input[type="checkbox"]', 'input[type="radio"]']) expect(rule![1]).toContain(part);
   });

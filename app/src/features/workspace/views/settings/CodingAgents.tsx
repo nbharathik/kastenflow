@@ -4,12 +4,16 @@
 // one gets the commands that install it, and "Test" asks the program itself
 // for its version and whether it is signed in.
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 
 import { Button } from "../../../../ui/Button";
 import { listAgents, testAgent } from "../../../chat/agents/client";
 import type { AgentCheck, AgentInfo } from "../../../chat/agents/types";
+import { useChat } from "../../../chat/store";
 import { Block, Row } from "./parts";
+
+// Its own chunk: the app's first load does not carry the form.
+const AgentPrefsForm = lazy(() => import("./AgentPrefsForm"));
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -17,6 +21,7 @@ export function CodingAgents() {
   const [agents, setAgents] = useState<AgentInfo[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [checks, setChecks] = useState<Record<string, AgentCheck | "busy">>({});
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let live = true;
@@ -28,6 +33,15 @@ export function CodingAgents() {
       live = false;
     };
   }, []);
+
+  // After a program path is saved: where the program is changed, so "Test connection" and the chat's model picker read it again.
+  const refresh = () => {
+    listAgents().then(
+      (list) => setAgents(list),
+      (err) => setProblem(message(err)),
+    );
+    void useChat.getState().loadProviders();
+  };
 
   const test = async (agent: AgentInfo) => {
     setChecks((c) => ({ ...c, [agent.id]: "busy" }));
@@ -53,10 +67,20 @@ export function CodingAgents() {
         return (
           <div key={agent.id} data-agent={agent.id}>
             <Row label={agent.label} detail={detail}>
-              <Button size="sm" icon="check" disabled={!agent.found || check === "busy"} onClick={() => void test(agent)} aria-label={`Test ${agent.label}`}>
-                {check === "busy" ? "Testing…" : "Test"}
-              </Button>
+              <div className="flex gap-1.5">
+                <Button size="sm" icon="settings" aria-expanded={opened[agent.id] === true} onClick={() => setOpened((o) => ({ ...o, [agent.id]: !o[agent.id] }))} aria-label={`Settings for ${agent.label}`}>
+                  Settings
+                </Button>
+                <Button size="sm" icon="check" disabled={!agent.found || check === "busy"} onClick={() => void test(agent)} aria-label={`Test ${agent.label}`}>
+                  {check === "busy" ? "Testing…" : "Test connection"}
+                </Button>
+              </div>
             </Row>
+            {opened[agent.id] && (
+              <Suspense fallback={<p className="px-3 pb-2 text-12 text-muted">Opening…</p>}>
+                <AgentPrefsForm id={agent.id} label={agent.label} onSaved={refresh} />
+              </Suspense>
+            )}
             {!agent.found && (
               <p className="px-3 pb-2 text-12 text-muted" role="note">
                 {agent.install} {agent.signIn}

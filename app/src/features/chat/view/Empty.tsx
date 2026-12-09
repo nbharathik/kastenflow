@@ -4,6 +4,7 @@
 import { openProviders } from "../actions";
 import type { Thread } from "../thread";
 import { useChatLinks } from "./links";
+import { Chip } from "../../../ui/Chip";
 import { Icon } from "../../../ui/Icon";
 
 /** No provider to answer; `problem` when they could not even be read. */
@@ -48,9 +49,9 @@ export function Welcome({ thread, onPick }: { thread: Thread; onPick: (text: str
       </p>
       <div className="kasten-chat-suggestions" role="group" aria-label="Start with">
         {suggestions(thread).map((text) => (
-          <button key={text} type="button" onClick={() => onPick(text)}>
+          <Chip key={text} onClick={() => onPick(text)}>
             {text}
-          </button>
+          </Chip>
         ))}
       </div>
     </div>

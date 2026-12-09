@@ -62,6 +62,8 @@ export interface LinkProvider {
   /** Copies a `kasten:` link to a heading of this page, the `nth` one with
    * that text (from 1), for "Copy link to this location". */
   copyLocation?(heading: { text: string; nth: number }): void;
+  /** Opens this page's AI panel with a block as its context (the block menu's "Ask AI"): the block's words, and the heading above it. */
+  askAbout?(block: { text: string; heading?: string }): void;
   /** Follows a Markdown link to a vault file, such as a PDF at a page
    * (`../sources/x.pdf#page=3`), `href` as written in the page; false when
    * it is no file the workspace opens. */

@@ -4,7 +4,7 @@ import { isAddress } from "../../../lib/address";
 import { useWorkspace } from "../store";
 import { captureThought } from "../capture";
 import { clipOrKeep } from "./clip";
-import { editorKeys } from "../../shortcuts/catalog";
+import { editorKeys } from "../../shortcuts/editor-keys";
 import { Icon } from "../../../ui/Icon";
 
 /** The most lines the box grows to before it scrolls. */
@@ -49,7 +49,7 @@ export function Capture({ autoFocus = false, project = null, label = "Quick note
 
   return (
     <form
-      className={`kasten-capture ${className} rounded-xl border border-line bg-canvas px-3.5 py-2.5 shadow-card transition-shadow focus-within:border-accent/60 focus-within:shadow-[0_0_0_4px_var(--color-soft)]`}
+      className={`kasten-capture ${className} rounded-xl border border-line bg-canvas px-3.5 py-2.5 shadow-card transition-shadow has-[:focus-visible]:[outline-offset:var(--focus-offset)] has-[:focus-visible]:[outline:var(--focus-ring)]`}
       onSubmit={(event) => {
         event.preventDefault();
         save(false);

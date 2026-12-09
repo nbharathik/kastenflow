@@ -78,7 +78,28 @@ export function thumbHeight(size: Deck["size"], width = THUMB_W): number {
  * unless the section is collapsed, which leaves the header alone. A row is as
  * tall as a thumbnail of width `thumb`, which follows the filmstrip's width.
  */
-export function layoutFilmstrip(deck: Pick<Deck, "slides" | "sections" | "size">, collapsed: ReadonlySet<string>, thumb = THUMB_W): FilmLayout {
+/** Whether a slide has a tag, case aside. */
+export function hasTag(slide: { tags?: readonly string[] }, tag: string): boolean {
+  const wanted = tag.toLowerCase();
+  return (slide.tags ?? []).some((t) => t.toLowerCase() === wanted);
+}
+
+/** The tags of the deck's slides, each with how many slides have it, in the order they first appear. */
+export function tagsOf(deck: Pick<Deck, "slides">): { tag: string; count: number }[] {
+  const found = new Map<string, { tag: string; count: number }>();
+  for (const slide of deck.slides) {
+    for (const tag of slide.tags ?? []) {
+      const key = tag.toLowerCase();
+      const known = found.get(key);
+      if (known) known.count += 1;
+      else found.set(key, { tag, count: 1 });
+    }
+  }
+  return [...found.values()];
+}
+
+/** `only`: just the slides with this tag are listed (the others are still in the deck, in their places). */
+export function layoutFilmstrip(deck: Pick<Deck, "slides" | "sections" | "size">, collapsed: ReadonlySet<string>, thumb = THUMB_W, only: string | null = null): FilmLayout {
   const rowHeight = thumbHeight(deck.size, thumb) + FRAME + 2 * ROW_PAD;
   const starts = new Map<string, Section>();
   for (const section of deck.sections ?? []) {
@@ -96,6 +117,7 @@ export function layoutFilmstrip(deck: Pick<Deck, "slides" | "sections" | "size">
     }
     if (header) header.count += 1;
     if (header?.collapsed) continue;
+    if (only !== null && !hasTag(slide, only)) continue;
     entries.push({ kind: "slide", id: slide.id, slide, index, backup: slide.backup === true && index > 0, top, height: rowHeight });
     top += rowHeight;
   }

@@ -138,6 +138,37 @@ fn something_that_is_not_a_presentation_is_refused_and_writes_no_deck() {
 }
 
 #[test]
+fn without_o_an_existing_deck_of_the_same_name_is_not_overwritten() {
+    let dir = folder("no-overwrite");
+    let pptx = dir.join("talk.pptx");
+    fs::copy(fixture("python-pptx.pptx"), &pptx).unwrap_or_else(|e| panic!("{e}"));
+    let deck = dir.join("talk.deck");
+    let mine = b"{\"my\": \"deck, written by hand\"}\n";
+    fs::write(&deck, mine).unwrap_or_else(|e| panic!("{e}"));
+
+    let out = slides(&["import", &pptx.to_string_lossy()]);
+
+    assert!(!out.status.success(), "{}", text(&out.stdout));
+    let said = text(&out.stderr);
+    assert!(
+        said.contains("already exists") && said.contains("-o"),
+        "{said}"
+    );
+    assert_eq!(fs::read(&deck).unwrap_or_default(), mine);
+
+    // With -o it is the person's choice, and a name that is free works.
+    let other = dir.join("other.deck");
+    let again = slides(&[
+        "import",
+        &pptx.to_string_lossy(),
+        "-o",
+        &other.to_string_lossy(),
+    ]);
+    assert!(again.status.success(), "{}", text(&again.stderr));
+    assert_eq!(fs::read(&deck).unwrap_or_default(), mine);
+}
+
+#[test]
 fn the_kept_objects_get_pictures_when_libreoffice_is_there_to_draw_them() {
     // A program is there if it starts; `pdftoppm -v` ends with a failure status all the same.
     let has = |program: &str| Command::new(program).arg("-v").output().is_ok();

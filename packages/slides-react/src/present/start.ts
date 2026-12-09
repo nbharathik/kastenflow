@@ -49,7 +49,7 @@ export async function presentDeck(session: EditorSession, host: SlidesHost, from
   let link: PresentSync | null = null;
   let presentation: Presentation | null = null;
   // The screen is the host's to fill; the show ends with it when the person leaves full screen some other way.
-  const screen = showScreen(host.fillScreen?.bind(host), () => presentation?.close());
+  const screen = showScreen(host.fillScreen?.bind(host), () => presentation?.close(), host.toggleFullScreen?.bind(host));
 
   // The presenter's window: opened on the host's terms, else as a browser window. It may be asked for again (the S key) once the
   // presentation is up: with a window already open, or being opened, that asks for nothing.

@@ -150,10 +150,12 @@ fn a_frame_gets_the_files_of_its_own_page_and_no_other_page_is_reachable_from_it
         ],
     );
     let other_frame = s.rt.open_frame(&other).unwrap();
-    // Each frame gets its own page.
+    // Each frame gets its own page (with the script every page is given first, named by the frame's own secret).
     assert_eq!(
         text(&get_in(&s, &other_frame, &format!("/{other}/index.html"))),
-        "<p>neighbour</p>"
+        format!(
+            "<script src=\"smart://localhost/{other_frame}/kit/1/lib/closed.js\"></script><p>neighbour</p>"
+        )
     );
     assert_eq!(
         get(&s, &format!("/{}/index.html", s.id)).status(),

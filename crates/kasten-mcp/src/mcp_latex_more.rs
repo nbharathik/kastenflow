@@ -14,7 +14,7 @@ use crate::tools;
 #[tool_router(router = latex_more_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "Puts a picture in a LaTeX document's figures folder and gives back the path to use in \\includegraphics. Send the bytes as base64, or name a picture already in the vault. Use PNG (or JPG or PDF): an SVG is kept but TeX cannot use it without extra programs. KastenFlow never runs Python or any program, so make a chart on your side and send the PNG. The same picture sent twice is one file. A locked document is refused, and a picture that is too big is refused."
+        description = "Puts a picture (base64, or one in the vault) in a LaTeX document's figures folder and gives back the path for \\includegraphics. Use PNG, JPG or PDF: TeX cannot use SVG. KastenFlow never runs Python or any program, so make charts yourself. A locked document or too big a picture is refused."
     )]
     async fn latex_add_asset(
         &self,
@@ -27,7 +27,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Cites a reference from the user's References in a LaTeX file: it writes \\cite{key} at the end of the paragraph that holds the text you name in at (or at the end of the file's text), and keeps the reference's entry in the document's references.bib, once. The reference itself is never changed. An unknown key is refused (list_references shows the keys). A locked document is refused, and where the user wants to review changes the citation waits for their review (pending_review)."
+        description = "Writes \\cite{key} at the end of the paragraph holding `at` (or of the file's text) and keeps the entry in references.bib once. Unknown keys (see list_references) and locked documents are refused. Waits for review where the user reviews changes."
     )]
     async fn latex_cite(
         &self,
@@ -40,7 +40,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Sends a page, or one section of it, to LaTeX as the app's Send to LaTeX does: the text is converted (special characters escaped, [@key] citations kept as \\cite), then added at the end of the root file of the document you name in doc, or made into a new document (title, template and project). A locked document is refused, and where the user wants to review changes it waits for their review (pending_review)."
+        description = "Sends a page, or one section, to LaTeX as the app's Send to LaTeX does: the text is converted (special characters escaped, [@key] citations kept as \\cite), then added at the end of the root file of the document in doc, or made into a new document (title, template, project). A locked document is refused; where the user reviews changes it waits (pending_review)."
     )]
     async fn latex_send_page(
         &self,

@@ -79,6 +79,28 @@
   color: var(--ks-muted);
   box-shadow: none;
 }
+/* The button that brings one slide back sits under the label of the row, at its right edge. */
+.ks-hs-slide {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+}
+.ks-hs-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  color: var(--ks-muted);
+  font-size: 12px;
+}
+.ks-hs-name-row {
+  display: flex;
+  gap: 8px;
+}
+.ks-hs-name-row .ks-input {
+  flex: 1;
+  min-width: 0;
+}
 .ks-hs-missing {
   display: grid;
   place-items: center;

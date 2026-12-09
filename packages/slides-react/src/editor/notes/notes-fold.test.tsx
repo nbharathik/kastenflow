@@ -39,11 +39,13 @@ describe("folding the notes away", () => {
 
   it("keeps what was typed when the notes are folded and opened again", async () => {
     const { ui, session } = await setup();
-    fireEvent.change(screen.getByRole("textbox", { name: "Speaker notes for this slide" }), { target: { value: "Open with a question" } });
+    const box = screen.getByRole("textbox", { name: "Speaker notes for this slide" });
+    box.textContent = "Open with a question";
+    fireEvent.input(box);
     act(() => ui.toggleNotes());
     // The words are written to the slide as the notes leave.
     expect(session.slide.notes).toBe("Open with a question");
     act(() => ui.toggleNotes());
-    expect((screen.getByRole("textbox", { name: "Speaker notes for this slide" }) as HTMLTextAreaElement).value).toBe("Open with a question");
+    expect(screen.getByRole("textbox", { name: "Speaker notes for this slide" }).textContent).toBe("Open with a question");
   });
 });

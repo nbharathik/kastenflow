@@ -85,6 +85,11 @@ fn floats(bytes: &[u8]) -> Vec<f32> {
         .collect()
 }
 
+/// The open connection: `Vectors::inner` opens it before it hands the state out, so it is always there; a missing one is told, not a panic.
+fn not_open() -> Error {
+    Error::Invalid("The file of meanings is not open".into())
+}
+
 fn open(path: &Path) -> Result<Connection> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -124,7 +129,7 @@ impl Vectors {
     /// Each note's stamp and words' hash for `model`, by path.
     pub(crate) fn stamps(&self, model: &str) -> Result<HashMap<String, (String, String)>> {
         let inner = self.inner()?;
-        let conn = inner.conn.as_ref().expect("opened");
+        let conn = inner.conn.as_ref().ok_or_else(not_open)?;
         let mut stmt =
             conn.prepare_cached("SELECT path, stamp, hash FROM vectors WHERE model = ?1")?;
         let rows = stmt.query_map([model], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?;
@@ -137,7 +142,7 @@ impl Vectors {
             return Ok(());
         }
         let mut inner = self.inner()?;
-        let tx = inner.conn.as_mut().expect("opened").transaction()?;
+        let tx = inner.conn.as_mut().ok_or_else(not_open)?.transaction()?;
         for (path, stamp) in stamps {
             tx.execute(
                 "UPDATE vectors SET stamp = ?3 WHERE model = ?1 AND path = ?2",
@@ -154,7 +159,7 @@ impl Vectors {
             return Ok(());
         }
         let mut inner = self.inner()?;
-        let tx = inner.conn.as_mut().expect("opened").transaction()?;
+        let tx = inner.conn.as_mut().ok_or_else(not_open)?.transaction()?;
         for path in paths {
             tx.execute(
                 "DELETE FROM vectors WHERE model = ?1 AND path = ?2",
@@ -171,7 +176,7 @@ impl Vectors {
     /// Keeps unit vectors: (path, stamp, hash, vector).
     pub(crate) fn keep(&self, model: &str, rows: &[(&str, &str, &str, Vec<f32>)]) -> Result<()> {
         let mut inner = self.inner()?;
-        let tx = inner.conn.as_mut().expect("opened").transaction()?;
+        let tx = inner.conn.as_mut().ok_or_else(not_open)?.transaction()?;
         for (path, stamp, hash, vector) in rows {
             tx.execute(
                 "INSERT INTO vectors (model, path, stamp, hash, vec) VALUES (?1, ?2, ?3, ?4, ?5)
@@ -196,7 +201,7 @@ impl Vectors {
     ) -> Result<Vec<(String, f32)>> {
         let mut inner = self.inner()?;
         if inner.loaded.as_ref().is_none_or(|l| l.model != model) {
-            let conn = inner.conn.as_ref().expect("opened");
+            let conn = inner.conn.as_ref().ok_or_else(not_open)?;
             let mut stmt =
                 conn.prepare("SELECT path, vec FROM vectors WHERE model = ?1 ORDER BY path")?;
             let mut loaded = Loaded {
@@ -222,7 +227,10 @@ impl Vectors {
             drop(stmt);
             inner.loaded = Some(loaded);
         }
-        let loaded = inner.loaded.as_ref().expect("loaded");
+        // Loaded just above when it was not there.
+        let Some(loaded) = inner.loaded.as_ref() else {
+            return Ok(Vec::new());
+        };
         if loaded.dims != query.len() || loaded.paths.is_empty() || limit == 0 {
             return Ok(Vec::new());
         }

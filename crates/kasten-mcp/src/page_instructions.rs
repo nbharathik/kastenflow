@@ -5,7 +5,7 @@
 /// The recipe, as the server tells it and the skill carries it.
 pub const RECIPE: &str = "## Building a dashboard page
 
-Read a page with `read_page_blocks` (its blocks, each with an id and a hash), then change it with `edit_page` steps that name blocks by those ids and hashes. All steps are made together or none is, and a block you did not name keeps every byte. If a block changed since you read it you are told so and nothing is written: read the page again and use the new ids and hashes.
+Read a page with `read_page_blocks` (its blocks, each with an id and a hash), then change it with `edit_page` steps that name blocks by those ids and hashes. All steps are made together or none is. If a block changed since you read it nothing is written: read the page again and use the new ids and hashes.
 
 A dashboard shows live views, not copies:
 

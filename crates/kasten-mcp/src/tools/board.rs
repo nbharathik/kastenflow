@@ -2,12 +2,13 @@
 //! add_to_board, connect and group_on_board, plus list_boards.
 
 use kasten_core::agent::AgentOp;
-use kasten_core::board::BoardView;
-use kasten_core::{Kasten, Result};
-use serde_json::Value;
+use kasten_core::board::{self, BoardView};
+use kasten_core::{Error, Kasten, Result};
+use serde_json::{Value, json};
 
 use super::as_json;
 use super::lookup::Lookup;
+use crate::board_help::BOARD_HELP;
 use crate::params::*;
 
 pub(crate) fn list_boards(k: &Kasten) -> Result<Value> {
@@ -15,8 +16,42 @@ pub(crate) fn list_boards(k: &Kasten) -> Result<Value> {
 }
 
 pub(crate) fn read_board(k: &Kasten, a: BoardArgs) -> Result<Value> {
+    if let Some(help) = board_help(&a) {
+        return Ok(help);
+    }
     let path = k.resolve_board(&a.board)?;
-    board_json(&k.board(&path)?)
+    board_as(a.kind.as_deref(), &k.board(&path)?)
+}
+
+/// The guide to laying out a board, when `kind` asks for it (no board is read).
+pub(crate) fn board_help(a: &BoardArgs) -> Option<Value> {
+    (a.kind.as_deref().map(str::trim) == Some("help")).then(|| json!({ "help": BOARD_HELP }))
+}
+
+/// A board as `kind` asks to read it: its nodes (the default), an outline, a
+/// lint report or a draft picture.
+pub(crate) fn board_as(kind: Option<&str>, view: &BoardView) -> Result<Value> {
+    match kind
+        .map(str::trim)
+        .filter(|k| !k.is_empty())
+        .unwrap_or("nodes")
+    {
+        "nodes" => board_json(view),
+        "outline" => Ok(json!({
+            "path": view.path,
+            "outline": board::outline(view),
+        })),
+        "lint" => as_json(board::lint(view)),
+        "preview" => Ok(json!({
+            "path": view.path,
+            "format": "svg",
+            "svg": board::picture(view),
+            "note": "A draft: boxes and words cut at the box edge, straight arrows. Use lint for what to fix.",
+        })),
+        other => Err(Error::Invalid(format!(
+            "kind is nodes, outline, lint, preview or help, not “{other}”"
+        ))),
+    }
 }
 
 /// A board as an agent reads it. A drawing's line is thousands of numbers

@@ -7,6 +7,7 @@ import type { EditorView, NodeView, ViewMutationRecord } from "@milkdown/kit/pro
 import { $view } from "@milkdown/kit/utils";
 
 import { el } from "../ui/dom";
+import { composing } from "../ui/ime";
 import { Popover } from "../ui/popover";
 import { calloutKind, calloutSchema, PICKER_KINDS } from "./callout";
 
@@ -46,6 +47,7 @@ class CalloutView implements NodeView {
       this.render();
     });
     this.title.addEventListener("keydown", (event) => {
+      if (composing(event)) return;
       if (event.key === "Enter" || event.key === "ArrowDown") {
         event.preventDefault();
         this.focusBody();

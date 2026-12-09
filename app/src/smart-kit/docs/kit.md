@@ -38,6 +38,7 @@ Load order: `kit.js`, `lib/dom.js`, then the other `lib/` files, then components
 | `kasten.resize(px)` | asks for a taller or shorter block |
 | `kasten.log(...args)` | writes to the app's page log |
 | `kasten.update({ id, props })`, `kasten.addTags({ id, tags })`, `kasten.createNote({ title, tags?, props?, body?, project? })`, `kasten.append({ id, md })`, `kasten.toggleTodo({ id, index })` (or `kasten.toggle(id, index)`) | changes a note (runs under the project's agent mode: it is done, or kept for review and the answer says `pending_review`) |
+| `kasten.data.get(key)`, `kasten.data.set(key, value)` | a Studio's own data (JSON, key of lower-case letters, digits, `-`, `_`); Studios only, and the manifest must say `"data": true` |
 | `kasten.ready()` | resolves `{ pageId, theme, view }` when the app has said hello |
 | `kasten.onTheme(fn)` | `fn("light" \| "dark")` on every change; returns a function that stops it |
 

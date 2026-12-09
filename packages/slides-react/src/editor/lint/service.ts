@@ -385,8 +385,14 @@ const services = new WeakMap<EditorSession, LintService>();
 export function lintOf(session: EditorSession): LintService {
   let service = services.get(session);
   if (!service) {
-    service = new LintService(session, { background: false });
-    services.set(session, service);
+    const made = new LintService(session, { background: false });
+    service = made;
+    services.set(session, made);
+    // The service follows the session and the page's fonts and bibliography: it ends with the session, or it would keep the session (and its engine) alive.
+    session.onDispose(() => {
+      made.dispose();
+      services.delete(session);
+    });
   }
   return service;
 }

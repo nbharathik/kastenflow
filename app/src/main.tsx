@@ -36,6 +36,8 @@ watchProblems();
 
 // Slow handlers and long tasks in the console, in dev builds only: the branch is gone from release builds.
 if (import.meta.env.DEV) void import("./lib/interaction-timing").then((m) => m.watchInteractions());
+// The benchmark harness (window.__kastenBench): dev builds and builds made with --mode bench only.
+if (import.meta.env.DEV || import.meta.env.VITE_KASTEN_BENCH === "1") void import("./dev/bench").then((m) => m.installBench());
 
 /** Forgets the saved tabs and recent pages, never notes, and starts again:
  * the way out if a saved layout keeps the window from drawing. */
@@ -53,16 +55,21 @@ function resetLayout(): void {
 const presenter = new URLSearchParams(location.search).get("presenter");
 const PresenterApp = lazy(() => import("./features/slides/PresenterApp"));
 
-createRoot(root).render(
-  presenter ? (
-    <Suspense fallback={null}>
-      <PresenterApp name={presenter} />
-    </Suspense>
-  ) : (
-    <StrictMode>
-      <ViewBoundary place="app" reset={{ label: "Reset the layout", run: resetLayout }}>
-        <AppShell />
-      </ViewBoundary>
-    </StrictMode>
-  ),
-);
+if (import.meta.env.DEV && new URLSearchParams(location.search).has("design")) {
+  // The design-system page (tokens and kit on one page): dev server only, so no production build holds it.
+  void import("./dev/design/DesignPage").then(({ DesignPage }) => createRoot(root).render(<DesignPage />));
+} else {
+  createRoot(root).render(
+    presenter ? (
+      <Suspense fallback={null}>
+        <PresenterApp name={presenter} />
+      </Suspense>
+    ) : (
+      <StrictMode>
+        <ViewBoundary place="app" reset={{ label: "Reset the layout", run: resetLayout }}>
+          <AppShell />
+        </ViewBoundary>
+      </StrictMode>
+    ),
+  );
+}

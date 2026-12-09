@@ -10,7 +10,7 @@ const RAW = import.meta.glob<string>(["../**/*.js"], { query: "?raw", import: "d
 export const kitFiles = (): string[] => Object.keys(RAW).map((k) => k.replace("../", "")).filter((f) => !f.startsWith("starters/") && !f.startsWith("data/"));
 export const kitSource = (file: string): string => RAW[`../${file}`] ?? "";
 
-export const CORE = ["kit.js", "lib/dom.js", "lib/dates.js", "lib/format.js", "lib/keys.js"];
+export const CORE = ["lib/closed.js", "kit.js", "lib/dom.js", "lib/dates.js", "lib/format.js", "lib/keys.js"];
 export const COMPONENTS = [
   "components/legend.js",
   "components/charts.js",

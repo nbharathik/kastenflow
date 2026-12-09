@@ -46,6 +46,33 @@ fn an_allow_holds_for_the_code_the_person_saw_and_changed_code_asks_again() {
 }
 
 #[test]
+fn the_question_shows_all_of_the_code_however_long_it_is() {
+    let scratch = Scratch::new();
+    // Past what the question used to cut at, with a letter that is two bytes but one character.
+    let long = format!(
+        "// é\n{}return kit.svg(200, 100, '');",
+        "// padding\n".repeat(600)
+    );
+    assert!(long.chars().count() > 6_000);
+    let call = call(GeneratorOutput::Svg);
+    let side = agent_window(&scratch.0, Ok("deny".to_owned()), &long);
+    assert!(handle(&side, &by_an_agent(&call), &call).is_err());
+    let asked = side.asked.lock().unwrap();
+    assert_eq!(asked[0].0, ASK_EVENT);
+    assert_eq!(
+        asked[0].1["code"],
+        json!(long),
+        "every line is in the question"
+    );
+    // The window counts as JavaScript does (UTF-16 units), so it never says some was left out.
+    assert_eq!(
+        asked[0].1["codeBytes"].as_u64().unwrap() as usize,
+        long.encode_utf16().count()
+    );
+    assert_eq!(asked[0].1["hash"], json!(settings::code_hash(&long)));
+}
+
+#[test]
 fn code_in_no_deck_is_asked_about_every_time() {
     let scratch = Scratch::new();
     let dir = &scratch.0;

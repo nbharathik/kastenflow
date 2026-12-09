@@ -6,7 +6,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import type { CommitInfo } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
-import { pageView } from "../../workspace/page/open-page";
+import { pageView, passTyping } from "../../workspace/page/open-page";
 import { useWorkspace } from "../../workspace/store";
 import { errorText, type PanelPage } from "../page-edit";
 import { diffCounts, lineDiff } from "./line-diff";
@@ -80,7 +80,8 @@ export function VersionView({ version, path, current, texts, showChanges, onShow
     const { client, session, onReload } = page;
     setBusy(true);
     try {
-      // Typing waiting to be saved goes first, so it stays in the history too.
+      // Typing waiting to be saved goes first, so it stays in the history too: what was typed in the last moments is handed over, then written.
+      passTyping(session);
       await session.flush();
       const restored = await client.restoreVersion(path, version.id);
       useWorkspace.getState().noteChanged(restored.meta);

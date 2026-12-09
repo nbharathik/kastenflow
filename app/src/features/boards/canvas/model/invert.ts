@@ -30,6 +30,8 @@ export function restoreNodes(doc: BoardDoc, nodes: readonly BoardNode[]): BoardC
     if (node.kind === "file" && node.size) out.push({ kind: "card_size", id: node.id, size: node.size });
     if (node.kind === "group" && node.collapsed) out.push({ kind: "collapse", id: node.id, collapsed: true });
   }
+  const locked = nodes.filter((n) => n.locked).map((n) => n.id);
+  if (locked.length) out.push({ kind: "lock", ids: locked, locked: true });
   return out;
 }
 
@@ -111,6 +113,13 @@ function inverseOf(doc: BoardDoc, change: BoardChange, made: string | undefined)
     case "collapse": {
       const old = node(change.id);
       return old?.kind === "group" ? [{ kind: "collapse", id: old.id, collapsed: Boolean(old.collapsed) }] : [];
+    }
+    case "lock": {
+      // One change for the nodes that were locked and one for those that were not, so each goes back as it was.
+      const there = change.ids.map(node).filter((n): n is BoardNode => Boolean(n));
+      const was = there.filter((n) => n.locked).map((n) => n.id);
+      const wasNot = there.filter((n) => !n.locked).map((n) => n.id);
+      return [...(was.length ? [{ kind: "lock" as const, ids: was, locked: true }] : []), ...(wasNot.length ? [{ kind: "lock" as const, ids: wasNot, locked: false }] : [])];
     }
     case "source":
       return [{ kind: "source", source: doc.source ?? null }];

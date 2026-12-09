@@ -5,8 +5,11 @@
 
 mod build;
 mod drive;
+mod late_answers;
 mod parse;
+mod prefs;
 mod process;
+mod resume;
 mod review;
 
 use std::sync::Mutex;

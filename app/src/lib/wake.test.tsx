@@ -155,6 +155,21 @@ describe("what changed while the laptop slept", () => {
     await vi.waitFor(() => expect(useWorkspace.getState().notes.map((n) => n.title)).toContain("Made while asleep"));
     stop();
   });
+
+  it("makes the core read the vault again first, then reads the lists", async () => {
+    vi.useRealTimers();
+    const vault = new MemoryVault({ "library/plan.md": "---\ntitle: Plan\n---\nBody\n" });
+    await useWorkspace.getState().connect({ client: vault });
+    const order: string[] = [];
+    vi.spyOn(vault, "rescanVault").mockImplementation(async () => void order.push("rescan"));
+    vi.spyOn(vault, "list").mockImplementation(async () => (order.push("list"), []));
+    const stop = startLive(vault);
+    order.length = 0;
+    act(() => announceWake());
+    await vi.waitFor(() => expect(order).toContain("list"));
+    expect(order[0]).toBe("rescan");
+    stop();
+  });
 });
 
 describe("start-up marks", () => {

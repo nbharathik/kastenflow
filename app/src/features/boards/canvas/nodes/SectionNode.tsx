@@ -10,7 +10,7 @@ import { memo } from "react";
 import { Icon } from "../../../../ui/Icon";
 import { tint } from "../colors";
 import { useBoard, useBoardState } from "../context";
-import { contents } from "../model/sections";
+import { insideCount } from "../model/sections";
 import { setText, toggleFold } from "../state/gestures";
 import { LineEditor } from "./editors";
 import { Resizer, SideHandles, sameNode, type BoardNodeProps } from "./parts";
@@ -20,7 +20,7 @@ export const SectionNode = memo(function SectionNode({ id, data, selected }: Boa
   const node = data.node;
   const editing = useBoardState((s) => s.editing === id);
   // Counted only while folded, and as a number, so this redraws rarely.
-  const inside = useBoardState((s) => (node.collapsed ? contents(s.doc.nodes, node).length : 0));
+  const inside = useBoardState((s) => (node.collapsed ? insideCount(s.doc.nodes, node) : 0));
   const folded = Boolean(node.collapsed);
   return (
     <div className={`kasten-section${folded ? " is-folded" : ""}${node.color ? " is-tinted" : ""}`} style={tint(node.color)}>

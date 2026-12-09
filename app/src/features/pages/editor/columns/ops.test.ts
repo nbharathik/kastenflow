@@ -28,14 +28,14 @@ afterAll(async () => {
   await h.destroy();
 });
 
-const altArrow = (key: "ArrowLeft" | "ArrowRight") => {
+const altArrow = (key: "ArrowLeft" | "ArrowRight", init: KeyboardEventInit = { altKey: true, shiftKey: true }) => {
   const view = h.view();
-  const event = new KeyboardEvent("keydown", { key, altKey: true, cancelable: true });
+  const event = new KeyboardEvent("keydown", { key, cancelable: true, ...init });
   return view.someProp("handleKeyDown", (f) => f(view, event)) === true;
 };
 
 describe("moving a block across columns", () => {
-  it("Alt+Left moves the block to the column on its left and rewrites only the blocks that changed", () => {
+  it("Alt+Shift+Left moves the block to the column on its left and rewrites only the blocks that changed", () => {
     const text = fixture("01-two-columns.md");
     const note = openNote(h.crepe, text);
     caretAt(h.view(), "Right column text.");
@@ -64,7 +64,7 @@ describe("moving a block across columns", () => {
     );
   });
 
-  it("Alt+Right moves it to the right, and a later Alt+Left puts it back byte for byte", () => {
+  it("Alt+Shift+Right moves it to the right, and a later Alt+Shift+Left puts it back byte for byte", () => {
     const text = fixture("01-two-columns.md");
     const note = openNote(h.crepe, text);
     caretAt(h.view(), "A second paragraph");
@@ -83,6 +83,15 @@ describe("moving a block across columns", () => {
     expect(altArrow("ArrowRight")).toBe(false);
     caretAt(h.view(), "After the columns");
     expect(altArrow("ArrowRight")).toBe(false);
+  });
+
+  it("leaves Alt+Left, Alt+Right and Ctrl+Alt+Right to the window's Back, Forward and Split", () => {
+    openNote(h.crepe, fixture("01-two-columns.md"));
+    caretAt(h.view(), "Right column text.");
+    expect(altArrow("ArrowLeft", { altKey: true })).toBe(false);
+    caretAt(h.view(), "A second paragraph");
+    expect(altArrow("ArrowRight", { altKey: true })).toBe(false);
+    expect(altArrow("ArrowRight", { altKey: true, ctrlKey: true })).toBe(false);
   });
 
   it("a block that leaves a column empties it without losing the column", () => {

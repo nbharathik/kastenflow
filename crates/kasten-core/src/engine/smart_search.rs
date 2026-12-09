@@ -30,7 +30,7 @@ impl Kasten {
         let lowered: Vec<String> = words.iter().map(|word| word.to_lowercase()).collect();
         let suffix = format!("/{INDEX_FILE}");
         let mut hits = Vec::new();
-        for stat in self.vault.files_among(&[INDEX_FILE])? {
+        for stat in self.walked_files(&[INDEX_FILE])? {
             // `<page>.smart/index.html`, nothing else of that name.
             let Some(stem) = stat
                 .path

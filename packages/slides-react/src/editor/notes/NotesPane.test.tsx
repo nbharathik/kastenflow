@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { idsOf, openDeck } from "../filmstrip/test-support.ts";
 import { MAX_HEIGHT, MIN_HEIGHT } from "./height.ts";
 import { NotesPane, WRITE_DELAY } from "./NotesPane.tsx";
+import { toMarkdown } from "./to-markdown.ts";
 
 beforeEach(() => {
   localStorage.clear();
@@ -26,27 +27,36 @@ async function setup(slides = 3) {
   return { ...made, ...view, ids: idsOf(made.session) };
 }
 
-const field = () => screen.getByRole("textbox", { name: "Speaker notes for this slide" }) as HTMLTextAreaElement;
-const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
+const field = () => screen.getByRole("textbox", { name: "Speaker notes for this slide" });
+/** What the box shows, as the Markdown it would write. */
+const value = () => toMarkdown(field());
+const type = (text: string) => {
+  field().textContent = text;
+  fireEvent.input(field());
+};
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 const notesOf = (session: { deck: { slides: { id: string; notes?: string }[] } }, id: string) => session.deck.slides.find((slide) => slide.id === id)?.notes;
 
 describe("what it shows", () => {
   it("asks for notes on a slide that has none", async () => {
     await setup();
-    expect(field().value).toBe("");
-    expect(field().placeholder).toBe("Click to add speaker notes");
+    expect(value()).toBe("");
+    expect(field().dataset.empty).toBe("true");
+    expect(field().dataset.placeholder).toMatch(/^Click to add speaker notes/);
   });
 
   it("shows the notes of the shown slide, and follows it", async () => {
     const { session, ids } = await setup();
     act(() => session.slides.setNotes("Say **hello**.\n\n- then this", ids[1]));
-    expect(field().value).toBe("");
+    expect(value()).toBe("");
     act(() => session.goTo(ids[1]!));
-    // As stored, Markdown and all.
-    expect(field().value).toBe("Say **hello**.\n\n- then this");
+    // Drawn like a page: bold is bold and the list a list, with no Markdown marks; read back, it is the Markdown stored.
+    expect(field().querySelector("strong")?.textContent).toBe("hello");
+    expect(field().querySelector("li")?.textContent).toBe("then this");
+    expect(field().textContent).not.toContain("**");
+    expect(value()).toBe("Say **hello**.\n\n- then this");
     act(() => session.goTo(ids[0]!));
-    expect(field().value).toBe("");
+    expect(value()).toBe("");
   });
 });
 
@@ -55,7 +65,7 @@ describe("writing", () => {
     const { session, ids } = await setup();
     const before = session.deck;
     type("Open with a question");
-    expect(field().value).toBe("Open with a question");
+    expect(value()).toBe("Open with a question");
     wait(WRITE_DELAY - 1);
     expect(session.deck).toBe(before);
     wait(1);
@@ -64,6 +74,14 @@ describe("writing", () => {
     expect(session.state.undoLabel).toBeDefined();
     act(() => session.undo());
     expect(notesOf(session, ids[0]!) ?? "").toBe("");
+  });
+
+  it("is written by the session's flush too, so closing within the wait loses nothing", async () => {
+    const { session, ids } = await setup();
+    type("Last words");
+    expect(notesOf(session, ids[0]!)).toBeUndefined();
+    void session.flush();
+    expect(notesOf(session, ids[0]!)).toBe("Last words");
   });
 
   it("waits for a pause: every key starts the wait again", async () => {
@@ -101,13 +119,13 @@ describe("writing", () => {
     expect(notesOf(session, ids[0]!)).toBe("one");
     expect(document.activeElement).toBe(field());
     type("one two");
-    expect(field().value).toBe("one two");
+    expect(value()).toBe("one two");
   });
 
   it("clears the notes when the box is emptied", async () => {
     const { session, ids } = await setup();
     act(() => session.slides.setNotes("Something", ids[0]!));
-    expect(field().value).toBe("Something");
+    expect(value()).toBe("Something");
     type("");
     wait(WRITE_DELAY);
     expect(notesOf(session, ids[0]!) ?? "").toBe("");
@@ -141,7 +159,7 @@ describe("changing slides", () => {
     act(() => session.goTo(ids[1]!));
     expect(notesOf(session, ids[0]!)).toBe("For the first slide");
     expect(notesOf(session, ids[1]!)).toBeUndefined();
-    expect(field().value).toBe("");
+    expect(value()).toBe("");
     // The old wait ends with nothing to do.
     const settled = session.deck;
     wait(WRITE_DELAY * 2);
@@ -159,7 +177,7 @@ describe("changing slides", () => {
     expect(ids.slice(0, 3).map((id) => notesOf(session, id))).toEqual(["first", "second", "third"]);
     expect(notesOf(session, ids[3]!)).toBeUndefined();
     act(() => session.goTo(ids[0]!));
-    expect(field().value).toBe("first");
+    expect(value()).toBe("first");
   });
 
   it("writes the words when the pane goes away", async () => {
@@ -188,13 +206,13 @@ describe("undo and redo from the keyboard", () => {
     expect(notesOf(session, ids[0]!)).toBe("A note");
     expect(fireEvent.keyDown(field(), { key: "z", ctrlKey: true })).toBe(false);
     expect(notesOf(session, ids[0]!) ?? "").toBe("");
-    expect(field().value).toBe("");
+    expect(value()).toBe("");
     expect(fireEvent.keyDown(field(), { key: "z", ctrlKey: true, shiftKey: true })).toBe(false);
-    expect(field().value).toBe("A note");
+    expect(value()).toBe("A note");
     fireEvent.keyDown(field(), { key: "z", metaKey: true });
-    expect(field().value).toBe("");
+    expect(value()).toBe("");
     fireEvent.keyDown(field(), { key: "y", ctrlKey: true });
-    expect(field().value).toBe("A note");
+    expect(value()).toBe("A note");
   });
 
   it("leaves Ctrl+Z to the box while there are words typed that are not written yet", async () => {
@@ -204,12 +222,12 @@ describe("undo and redo from the keyboard", () => {
     expect(fireEvent.keyDown(field(), { key: "z", ctrlKey: true })).toBe(true);
     expect(session.state.canRedo).toBe(false);
     expect(notesOf(session, ids[0]!)).toBeUndefined();
-    expect(field().value).toBe("Not written");
+    expect(value()).toBe("Not written");
   });
 
   it("does not take other keys with Ctrl, or Z with Alt", async () => {
     await setup();
-    expect(fireEvent.keyDown(field(), { key: "b", ctrlKey: true })).toBe(true);
+    expect(fireEvent.keyDown(field(), { key: "k", ctrlKey: true })).toBe(true);
     expect(fireEvent.keyDown(field(), { key: "z", ctrlKey: true, altKey: true })).toBe(true);
     expect(fireEvent.keyDown(field(), { key: "z" })).toBe(true);
   });
@@ -219,21 +237,21 @@ describe("changes from outside", () => {
   it("shows notes that change under it: undo, or another window", async () => {
     const { session, ids } = await setup();
     act(() => session.slides.setNotes("From a person", ids[0]!));
-    expect(field().value).toBe("From a person");
+    expect(value()).toBe("From a person");
     act(() => session.slides.setNotes("From another window", ids[0]!));
-    expect(field().value).toBe("From another window");
+    expect(value()).toBe("From another window");
     act(() => session.undo());
-    expect(field().value).toBe("From a person");
+    expect(value()).toBe("From a person");
   });
 
   it("does not take the words from a person who is typing", async () => {
     const { session, ids } = await setup();
     type("mine");
     act(() => session.slides.setNotes("theirs", ids[0]!));
-    expect(field().value).toBe("mine");
+    expect(value()).toBe("mine");
     wait(WRITE_DELAY);
     expect(notesOf(session, ids[0]!)).toBe("mine");
-    expect(field().value).toBe("mine");
+    expect(value()).toBe("mine");
   });
 });
 

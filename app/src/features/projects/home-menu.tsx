@@ -8,11 +8,13 @@ import { Icon } from "../../ui/Icon";
 import type { ProjectSmart } from "../smart/backend";
 import { projectChoice, setProjectSmart } from "../smart/availability";
 import { useWorkspace } from "../workspace/store";
-import { projectHome } from "./home";
-import { saveHome } from "./home-actions";
+import { projectHome, type ProjectHomeSettings } from "./home";
 import { pageTemplateOf, setPageTemplate } from "./page-template";
-import { askToSaveSetup } from "./setups/request";
 import { useShell } from "../../lib/store";
+
+// What the rows do loads when a row is chosen, not with the first window.
+const saveHome = (note: NoteMeta, home: ProjectHomeSettings) => import("./home-actions").then((m) => m.saveHome(note, home));
+const askToSaveSetup = (project: string | null) => import("./setups/request").then((m) => m.askToSaveSetup(project));
 
 /** The menu item that shows a project's home again, or hides it. */
 export function homeItem(note: NoteMeta) {

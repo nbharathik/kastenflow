@@ -41,9 +41,10 @@
   overflow-y: auto;
 }
 
+/* 960 px on a window that size, and wider as the window grows (a 4K screen would otherwise leave each slide a small card in the middle). */
 .ks-show-scroll-head,
 .ks-show-scroll-item {
-  max-width: 960px;
+  max-width: clamp(960px, 90vw, 2400px);
   margin: 0 auto;
 }
 

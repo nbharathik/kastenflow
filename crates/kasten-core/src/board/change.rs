@@ -138,26 +138,37 @@ pub enum BoardChange {
     /// What the board remembers about the page it was made from (an object
     /// naming the page, kept under `x-kasten.source`); None forgets it.
     Source { source: Option<Value> },
+    /// Gives a node a size, keeping its top-left corner.
+    Size { id: String, width: i64, height: i64 },
+    /// Sets stickies and shapes to the height their words need (none named:
+    /// every one on the board). Width stays.
+    Fit { ids: Vec<String> },
+    /// Lines nodes up: `left`, `centre`, `right`, `top`, `middle`, `bottom`.
+    Align { ids: Vec<String>, how: String },
+    /// Even gaps between three or more nodes, `horizontal` or `vertical`.
+    Distribute { ids: Vec<String>, axis: String },
+    /// Lays nodes out (none named: all but sections): `grid`, `columns`
+    /// (`columns` of them) or `tree` along the arrows (`direction` `down` or `right`).
+    Arrange {
+        ids: Vec<String>,
+        mode: String,
+        columns: Option<i64>,
+        gap: Option<i64>,
+        direction: Option<String>,
+    },
+    /// Locks nodes against an agent's changes, or unlocks them.
+    Lock { ids: Vec<String>, locked: bool },
 }
 
 impl Canvas {
-    /// Applies `changes` in order, all of them or, when one is refused,
-    /// none. Returns the id of what each change that makes something made
-    /// or reused, in order.
-    pub fn apply(&mut self, changes: &[BoardChange], now: Instant) -> Result<Vec<String>> {
-        let mut next = self.clone();
-        let mut made = Vec::new();
-        for change in changes {
-            if let Some(id) = next.change(change, now)? {
-                made.push(id);
-            }
-        }
-        *self = next;
-        Ok(made)
-    }
-
-    fn change(&mut self, change: &BoardChange, now: Instant) -> Result<Option<String>> {
+    pub(super) fn change(&mut self, change: &BoardChange, now: Instant) -> Result<Option<String>> {
         match change {
+            BoardChange::Size { .. }
+            | BoardChange::Fit { .. }
+            | BoardChange::Align { .. }
+            | BoardChange::Distribute { .. }
+            | BoardChange::Arrange { .. }
+            | BoardChange::Lock { .. } => self.arrange_change(change)?,
             BoardChange::Place {
                 id,
                 x,
@@ -371,11 +382,11 @@ impl Canvas {
         Ok(None)
     }
 
-    fn node_mut(&mut self, id: &str) -> Option<&mut Map<String, Value>> {
+    pub(super) fn node_mut(&mut self, id: &str) -> Option<&mut Map<String, Value>> {
         self.item_mut("nodes", id)
     }
 
-    fn edge_mut(&mut self, id: &str) -> Option<&mut Map<String, Value>> {
+    pub(super) fn edge_mut(&mut self, id: &str) -> Option<&mut Map<String, Value>> {
         self.item_mut("edges", id)
     }
 

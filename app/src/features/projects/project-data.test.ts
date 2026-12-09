@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { BoardInfo, NoteMeta, TaskRow } from "../../lib/vault/types";
-import { inFolder, partsOf, todoCounts } from "./project-data";
+import type { BoardInfo, DeckInfo, NoteMeta, TaskRow } from "../../lib/vault/types";
+import { inFolder, partsOf, sharedParts, todoCounts } from "./project-data";
 
 function note(path: string, fields: Partial<NoteMeta> = {}): NoteMeta {
   const project = /^projects\/([^/]+)\//.exec(path)?.[1] ?? null;
@@ -36,6 +36,50 @@ describe("a project's parts", () => {
     ]);
     expect(parts.boards.map((b) => b.title)).toEqual(["Map"]);
     expect(parts.edited).toBe(70);
+  });
+
+  it("prepares the parts once for the six cards of one home, again when a list changes", () => {
+    const none: DeckInfo[] = [];
+    const first = sharedParts(NOTES, BOARDS, PROJECT, none);
+    for (let card = 0; card < 5; card++) expect(sharedParts(NOTES, BOARDS, PROJECT, none)).toBe(first);
+    const changed = [...NOTES, note("projects/p/pages/new.md", { modified: 90 })];
+    expect(sharedParts(changed, BOARDS, PROJECT, none)).not.toBe(first);
+    expect(sharedParts(changed, BOARDS, PROJECT, none).pages).toHaveLength(4);
+  });
+
+  it("keeps the parts of two homes open at once (split panes), each prepared once", () => {
+    const other = note("projects/q/_project.md", { title: "Q", modified: 6 });
+    const all = [...NOTES, other];
+    const none: DeckInfo[] = [];
+    const p = sharedParts(all, BOARDS, PROJECT, none);
+    const q = sharedParts(all, BOARDS, other, none);
+    expect(q).not.toBe(p);
+    for (let draw = 0; draw < 4; draw++) {
+      expect(sharedParts(all, BOARDS, PROJECT, none)).toBe(p);
+      expect(sharedParts(all, BOARDS, other, none)).toBe(q);
+    }
+  });
+
+  it("finds when a project last changed however many notes it holds", () => {
+    const base = note("projects/p/cards/c.md", { modified: 1 });
+    // More than a call can take as arguments (`Math.max(...list)` throws a RangeError here).
+    const huge: NoteMeta[] = [PROJECT];
+    for (let i = 0; i < 300_000; i++) huge.push({ ...base, path: `projects/p/cards/c${i}.md`, modified: i });
+    expect(partsOf(huge, [], PROJECT).edited).toBe(299_999);
+  }, 30_000);
+
+  it("stays quick on thousands of notes, six cards or not", () => {
+    const many: NoteMeta[] = [PROJECT];
+    for (let i = 0; i < 10_000; i++) {
+      const parent = i % 10 === 0 ? { id: `I${i}` } : { parent: `I${i - (i % 10)}` };
+      many.push(note(`projects/${i % 50 === 0 ? "p" : `x${i % 40}`}/pages/n${i}.md`, { ...parent, modified: i }));
+    }
+    const start = performance.now();
+    const none: DeckInfo[] = [];
+    for (let card = 0; card < 6; card++) sharedParts(many, BOARDS, PROJECT, none);
+    // Generous for a loaded CI machine; the work runs once, not six times.
+    expect(performance.now() - start).toBeLessThan(1500);
+    expect(sharedParts(many, BOARDS, PROJECT, none).pages.length).toBe(200);
   });
 
   it("counts the project's to-dos", () => {

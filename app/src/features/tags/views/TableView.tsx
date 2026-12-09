@@ -33,6 +33,7 @@ import { NewRow, useFresh } from "./table/NewRow";
 import { ORDER_TYPE, RowToolsContext, type RowTools } from "./table/row-tools";
 import { groupState, type GroupState } from "./table/rows-select";
 import { cellId, Row } from "./table/Row";
+import { SchemaToolsContext, useSchemaTools } from "./table/schema-tools";
 import { SelectionBar } from "./table/SelectionBar";
 import type { FlatRow } from "./table/subitems";
 import { useGrid, type Editing } from "./table/useGrid";
@@ -72,6 +73,7 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
   const itemOf = grouped ? grouped.itemOf : null;
   const layout = useMemo(() => ({ rowHeight, itemOf, footHeight: calcs ? HEAD_HEIGHT : 0 }), [rowHeight, itemOf, calcs]);
   const grid = useGrid(scroller, foot, notes, columns, widths, layout);
+  const schemaTools = useSchemaTools(schema);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const openMenu = useCallback((x: number, y: number) => setMenuAt({ x, y }), []);
   useLayoutEffect(() => {
@@ -188,6 +190,7 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
   };
   return (
     <RowToolsContext.Provider value={tools}>
+      <SchemaToolsContext.Provider value={schemaTools}>
       <div className={`kasten-table${displayClasses(view)}${selection.picked.paths.size > 0 ? " has-picks" : ""}`} style={{ "--row-h": `${rowHeight}px` } as CSSProperties}>
         <p id={`${idBase}-keys`} className="sr-only">
           Arrow keys and Tab move between cells, Enter edits one, and Escape, then Tab, leaves the table. Space picks the row; Shift with the arrows picks several.
@@ -260,6 +263,7 @@ function Table({ tag, schema, view, notes: listed, pool, onChange, add, label }:
           onKeepFirst={selection.api.keepFirst}
         />
       )}
+      </SchemaToolsContext.Provider>
     </RowToolsContext.Provider>
   );
 }

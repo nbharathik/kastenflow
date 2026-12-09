@@ -6,7 +6,7 @@
 // that no block is split.
 
 import type { Ctx } from "@milkdown/kit/ctx";
-import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
+import { Plugin, PluginKey, TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
@@ -45,22 +45,85 @@ export function piecesOf(text: string, size = PIECE_CHARS): string[] {
 /** The window's next turn: whatever it has waiting (keys, scrolling, painting) runs first. */
 const nextTurn = () => new Promise<void>((done) => setTimeout(done, 0));
 
-/** Pastes `text` into `view` a piece at a time; resolves when all is in or the page is gone. */
+/** Where the next piece goes, kept in step with the page by every change made while the window had its turn. */
+interface Spot {
+  pos: number | null;
+}
+
+const key = new PluginKey<Spot>("KASTEN_PASTE_BIG");
+
+const busy = new WeakSet<EditorView>();
+const listeners = new WeakMap<EditorView, Set<() => void>>();
+
+/** Whether a big paste is still going into this page; the page's own save waits for its end. */
+export const bigPasteBusy = (view: EditorView): boolean => busy.has(view);
+
+/** Calls `fn` each time a big paste into `view` has ended (all in, or the page went away). Returns how to stop. */
+export function onBigPasteSettled(view: EditorView, fn: () => void): () => void {
+  const set = listeners.get(view) ?? new Set<() => void>();
+  listeners.set(view, set);
+  set.add(fn);
+  return () => void set.delete(fn);
+}
+
+/** Moves the caret to the paste's own place, if the person moved it, and pastes there. Returns the person's caret, mapped past the piece. */
+function pasteAt(view: EditorView, piece: string, spot: number | null): { from: number; to: number } | null {
+  let keep: { from: number; to: number } | null = null;
+  if (spot !== null) {
+    const { selection, doc } = view.state;
+    const here = Math.min(spot, doc.content.size);
+    if (selection.from !== here || selection.to !== here) {
+      keep = { from: selection.from, to: selection.to };
+      view.dispatch(view.state.tr.setSelection(TextSelection.near(doc.resolve(here))).setMeta("addToHistory", false));
+    }
+  }
+  const sizeBefore = view.state.doc.content.size;
+  const place = view.state.selection.from;
+  view.pasteText(piece);
+  if (!keep) return null;
+  const delta = view.state.doc.content.size - sizeBefore;
+  const move = (p: number) => (p >= place ? p + delta : p);
+  return { from: move(keep.from), to: move(keep.to) };
+}
+
+/** Pastes `text` into `view` a piece at a time; resolves when all is in or the page is gone.
+ * Every piece goes where the paste began (followed through what is typed or clicked between pieces), and
+ * the person's caret is put back after each piece, so a caret moved meanwhile never scatters the text. */
 export async function pasteInPieces(view: EditorView, text: string, turn: () => Promise<void> = nextTurn): Promise<void> {
   const pieces = piecesOf(text);
-  for (let i = 0; i < pieces.length; i++) {
-    if (view.isDestroyed) return;
-    view.pasteText(pieces[i]!);
-    if (i < pieces.length - 1) await turn();
+  busy.add(view);
+  try {
+    for (let i = 0; i < pieces.length; i++) {
+      if (view.isDestroyed) return;
+      const caret = pasteAt(view, pieces[i]!, i === 0 ? null : (key.getState(view.state)?.pos ?? null));
+      if (view.isDestroyed) return;
+      // Remember the end of this piece as the place of the next; give the caret back to the person.
+      let tr = view.state.tr.setMeta(key, { pos: view.state.selection.to }).setMeta("addToHistory", false);
+      if (caret) {
+        const size = tr.doc.content.size;
+        tr = tr.setSelection(TextSelection.create(tr.doc, Math.min(caret.from, size), Math.min(caret.to, size)));
+      }
+      view.dispatch(tr);
+      if (i < pieces.length - 1) await turn();
+    }
+  } finally {
+    busy.delete(view);
+    if (!view.isDestroyed) for (const fn of [...(listeners.get(view) ?? [])]) fn();
   }
 }
 
-const key = new PluginKey("KASTEN_PASTE_BIG");
-
 export const pasteBig = $prose(
   (_ctx: Ctx) =>
-    new Plugin({
+    new Plugin<Spot>({
       key,
+      state: {
+        init: () => ({ pos: null }),
+        apply(tr, spot) {
+          const set = tr.getMeta(key) as Spot | undefined;
+          if (set) return set;
+          return tr.docChanged && spot.pos !== null ? { pos: tr.mapping.map(spot.pos, 1) } : spot;
+        },
+      },
       props: {
         handleDOMEvents: {
           paste(view, event) {

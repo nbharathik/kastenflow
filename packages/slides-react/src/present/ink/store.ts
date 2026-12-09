@@ -19,6 +19,8 @@ export interface InkSnapshot {
   laser: boolean;
   /** Where the other window's laser is on the slide; null when it is not. */
   remoteLaser: { x: number; y: number } | null;
+  /** Where this window's own laser is on the slide, so the person holding it sees it too; null when it is off the slide. */
+  ownLaser: { x: number; y: number } | null;
 }
 
 /** How often a stroke that is being drawn is sent to the other window, at most. */
@@ -32,7 +34,7 @@ export interface InkLink {
 export class InkStore {
   private readonly bySlide = new Map<string, Stroke[]>();
   private readonly listeners = new Set<() => void>();
-  private current: InkSnapshot = { tool: null, color: "red", keep: false, slide: null, strokes: [], live: null, laser: false, remoteLaser: null };
+  private current: InkSnapshot = { tool: null, color: "red", keep: false, slide: null, strokes: [], live: null, laser: false, remoteLaser: null, ownLaser: null };
   private drawing: Stroke | null = null;
   private sentAt = 0;
   private count = 0;
@@ -61,7 +63,7 @@ export class InkStore {
     if (slide === this.current.slide) return;
     this.drawing = null;
     if (!this.current.keep) this.bySlide.clear();
-    this.change({ slide, live: null, remoteLaser: null });
+    this.change({ slide, live: null, remoteLaser: null, ownLaser: null });
   }
 
   setTool(tool: InkTool | null): void {
@@ -69,7 +71,7 @@ export class InkStore {
     this.finish();
     // The laser and the pen are not in hand together.
     const wasLaser = this.current.laser;
-    this.change({ tool, ...(tool ? { laser: false } : {}) });
+    this.change({ tool, ...(tool ? { laser: false, ownLaser: null } : {}) });
     if (tool && wasLaser) this.link.laser?.(null);
   }
 
@@ -151,13 +153,22 @@ export class InkStore {
   /** The laser (the presenter's window): while it is on, `pointAt` tells the other window where it is. */
   setLaser(on: boolean): void {
     if (on === this.current.laser) return;
-    this.change({ laser: on, ...(on ? { tool: null } : {}) });
+    this.change({ laser: on, ownLaser: null, ...(on ? { tool: null } : {}) });
     if (!on) this.link.laser?.(null);
   }
 
   pointAt(x: number, y: number): void {
     const slide = this.current.slide;
-    if (this.current.laser && slide) this.link.laser?.({ slide, x, y });
+    if (!this.current.laser || !slide) return;
+    this.change({ ownLaser: { x, y } });
+    this.link.laser?.({ slide, x, y });
+  }
+
+  /** The laser left the slide: it goes from both windows. */
+  pointAway(): void {
+    if (!this.current.laser || this.current.ownLaser === null) return;
+    this.change({ ownLaser: null });
+    this.link.laser?.(null);
   }
 
   /** What the other window did. */

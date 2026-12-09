@@ -37,6 +37,8 @@ describe("urls and policy", () => {
   it("allows no network and adds web pictures only on request", () => {
     expect(SMART_CSP).toContain("default-src 'none'");
     expect(SMART_CSP).toContain("connect-src 'none'");
+    // A peer connection's traffic is not a connect-src request, so it is closed by name.
+    expect(SMART_CSP).toContain("webrtc 'block'");
     // These two do not fall back to default-src, so they are named.
     expect(SMART_CSP.endsWith("; base-uri 'none'; form-action 'none'")).toBe(true);
     expect(SMART_CSP).not.toContain("https:");

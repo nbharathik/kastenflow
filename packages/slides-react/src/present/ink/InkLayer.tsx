@@ -63,12 +63,14 @@ export function InkLayer({ store, aspect }: InkLayerProps): JSX.Element {
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={onUp}
+      onPointerLeave={() => store.pointAway()}
       onClick={(event) => active && event.stopPropagation()}
     >
       {state.strokes.map((stroke) => (
         <Line key={stroke.id} stroke={stroke} aspect={aspect} />
       ))}
       {state.live ? <Line stroke={state.live} aspect={aspect} /> : null}
+      {state.ownLaser ? <circle className="ks-ink-laser" cx={state.ownLaser.x} cy={state.ownLaser.y * aspect} r={0.009} /> : null}
       {state.remoteLaser ? <circle className="ks-ink-laser" cx={state.remoteLaser.x} cy={state.remoteLaser.y * aspect} r={0.009} /> : null}
     </svg>
   );

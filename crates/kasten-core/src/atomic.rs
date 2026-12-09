@@ -120,6 +120,8 @@ fn replace_temp(temp: &Path, target: &Path) -> io::Result<()> {
 /// On Unix the file keeps its mode; Windows keeps only a read-only flag,
 /// which would stop the new file from replacing it anyway.
 pub fn write_atomic(target: &Path, bytes: &[u8]) -> io::Result<()> {
+    // A running batch keeps what the file held, to put it back if it fails.
+    crate::preimage::note_before(target);
     let temp = write_temp(target, bytes)?;
     if cfg!(unix)
         && let Ok(meta) = fs::metadata(target)
@@ -139,6 +141,7 @@ pub fn write_atomic(target: &Path, bytes: &[u8]) -> io::Result<()> {
 /// Writes a new file atomically, failing with `AlreadyExists` rather than
 /// replacing one that is there.
 pub fn create_atomic(target: &Path, bytes: &[u8]) -> io::Result<()> {
+    crate::preimage::note_before(target);
     let temp = write_temp(target, bytes)?;
     // A hard link fails if the target exists, unlike rename. Unsupported
     // filesystems fail safely: an existence check followed by rename can

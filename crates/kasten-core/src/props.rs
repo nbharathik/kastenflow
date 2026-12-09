@@ -5,7 +5,7 @@
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
-use crate::frontmatter::{Front, set_key_raw, yaml_flow_scalar, yaml_scalar};
+use crate::frontmatter::{Front, set_key_raw, yaml_flow_scalar, yaml_ok, yaml_scalar};
 
 /// A JSON value as one line of YAML: scalars plain or quoted, lists and
 /// maps in flow style.
@@ -104,6 +104,15 @@ pub fn set_props(prefix: &str, changes: &Map<String, Value>, eol: &str) -> Resul
     });
     let indent = block.and_then(|(s, e)| indent_of(&lines, s, e));
     let (Some((start, end)), Some(indent), false) = (block, indent, inline) else {
+        // Writing `props:` afresh starts from what the YAML parser reads. Where
+        // the frontmatter does not parse, that is nothing, and the properties
+        // the note holds would be dropped.
+        if block.is_some() && !yaml_ok(prefix) {
+            return Err(Error::Invalid(
+                "This note's frontmatter is not valid YAML, so its properties were left as they are. Fix the frontmatter first"
+                    .to_owned(),
+            ));
+        }
         return Ok(rewrite(prefix, changes, eol));
     };
     let line_eol = if lines[0].ends_with("\r\n") {

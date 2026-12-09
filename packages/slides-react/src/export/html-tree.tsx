@@ -1,5 +1,5 @@
 // The slides of the exported web page as markup: the sections reveal.js moves between, each with a layer for every step of the
-// slide (the page shows the one for the steps taken), and the speaker notes kept beside it for the page that scrolls.
+// slide (the page shows the one for the steps taken), and, only when asked, the speaker notes kept beside it for the page that scrolls.
 
 import type { Deck, Slide } from "@kasten-slides/wasm";
 import { type JSX } from "react";
@@ -18,9 +18,11 @@ interface SectionProps {
   count: number;
   imageUrl: ImageUrl;
   arrivals: Arrivals;
+  /** Whether the speaker notes are kept in the page. */
+  notes: boolean;
 }
 
-function Section({ deck, slide, number, count, imageUrl, arrivals }: SectionProps): JSX.Element {
+function Section({ deck, slide, number, count, imageUrl, arrivals, notes }: SectionProps): JSX.Element {
   const steps = stepsOf(slide);
   return (
     <section {...sectionAttributes(slide, arrivals.arrival(slide), arrivals.run(slide))}>
@@ -37,7 +39,7 @@ function Section({ deck, slide, number, count, imageUrl, arrivals }: SectionProp
           Step {i + 1} of {steps}
         </span>
       ))}
-      {slide.notes && slide.notes.trim() !== "" ? (
+      {notes && slide.notes && slide.notes.trim() !== "" ? (
         <aside className="ks-show-notes-store" hidden>
           <Notes markdown={slide.notes} />
         </aside>
@@ -47,10 +49,10 @@ function Section({ deck, slide, number, count, imageUrl, arrivals }: SectionProp
 }
 
 /** The `.reveal` element of the page: all the slides, a stack for each slide with backups. */
-export function ExportTree({ plan, imageUrl }: { plan: Plan; imageUrl: ImageUrl }): JSX.Element {
+export function ExportTree({ plan, imageUrl, notes = false }: { plan: Plan; imageUrl: ImageUrl; notes?: boolean }): JSX.Element {
   const { deck } = plan;
   const arrivals = arrivalsOf(plan);
-  const section = (slide: Slide) => <Section key={slide.id} deck={deck} slide={slide} number={plan.numbers.get(slide.id) ?? 0} count={plan.count} imageUrl={imageUrl} arrivals={arrivals} />;
+  const section = (slide: Slide) => <Section key={slide.id} deck={deck} slide={slide} number={plan.numbers.get(slide.id) ?? 0} count={plan.count} imageUrl={imageUrl} arrivals={arrivals} notes={notes} />;
   return (
     <div className="reveal ks-show-reveal">
       <div className="slides">

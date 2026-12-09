@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct LatexCreateDocumentArgs {
     /// The document's title. Its folder is named after it, with a number added when the name is taken.
     pub title: String,
@@ -19,6 +20,7 @@ pub struct LatexCreateDocumentArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct LatexWriteFileArgs {
     /// The document: its folder (as `latex_list` shows it), its title, or any file in it.
     pub doc: String,
@@ -34,6 +36,7 @@ pub struct LatexWriteFileArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct LatexAppendArgs {
     /// The document: its folder (as `latex_list` shows it), its title, or any file in it.
     pub doc: String,
@@ -51,6 +54,7 @@ pub struct LatexAppendArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct LatexDeleteFileArgs {
     /// The document: its folder (as `latex_list` shows it), its title, or any file in it.
     pub doc: String,

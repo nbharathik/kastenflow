@@ -11,6 +11,7 @@ mod folder;
 mod locks;
 mod log;
 pub(crate) mod merging;
+mod named;
 mod push;
 mod remote;
 mod restage;
@@ -35,6 +36,7 @@ use folder::{exclude_local, has_git_folder, stays_inside};
 use locks::Writing;
 pub(crate) use log::COPY_OF;
 pub use log::CommitInfo;
+pub use named::{LABEL_MAX, clean_label};
 pub(crate) use push::BEHIND;
 pub use push::{BackupState, BackupStatus};
 pub use remote::check_remote;
@@ -116,6 +118,17 @@ impl History {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// The repository's index as the disk has it now. libgit2 keeps the index
+    /// it read in memory, so a commit made by another handle (the app next to
+    /// an MCP server) would be missing from it, and the next `write_tree` would
+    /// put the old files back. Reading again, unforced, takes only a file that
+    /// changed.
+    pub(crate) fn fresh_index(repo: &Repository) -> Result<git2::Index> {
+        let mut index = repo.index()?;
+        index.read(false)?;
+        Ok(index)
+    }
+
     /// Commits the current state of `paths` (added, changed or gone).
     /// Returns the new commit's id, or None when nothing changed.
     pub fn commit(
@@ -147,7 +160,7 @@ impl History {
         }
         {
             let repo = self.repo();
-            let mut index = repo.index()?;
+            let mut index = Self::fresh_index(&repo)?;
             for path in paths.iter().filter(|p| !local_only(p)) {
                 let rel = Path::new(path);
                 if self.root.join(rel).is_file() {
@@ -209,7 +222,7 @@ impl History {
         empty: bool,
     ) -> Result<Option<String>> {
         let repo = self.repo();
-        let mut index = repo.index()?;
+        let mut index = Self::fresh_index(&repo)?;
         let tree_id = index.write_tree()?;
         let head = repo.head().ok().and_then(|h| h.peel_to_commit().ok());
         if !empty && head.as_ref().is_some_and(|h| h.tree_id() == tree_id) {

@@ -9,6 +9,7 @@ import type { NoteMeta } from "../../../lib/vault/types";
 import { mapPage } from "../../../shell/page-menu";
 import { askPageOpens } from "../../../shell/PageOpens";
 import { askAboutPage } from "../../chat/ask-page";
+import { openAiPanel } from "../../chat/panels/state";
 import { homeItem, templateItems } from "../../projects/home-menu";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
@@ -211,6 +212,15 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note) void askAboutPage(note);
+    },
+  },
+  {
+    id: "ai-panel",
+    label: "Open an AI panel for this page",
+    words: "ai assistant chat claude ask side panel beside several at once",
+    run: () => {
+      const note = openNote();
+      if (note) openAiPanel(note);
     },
   },
   {

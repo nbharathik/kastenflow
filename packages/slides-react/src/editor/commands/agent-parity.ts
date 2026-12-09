@@ -35,4 +35,5 @@ export const NOT_APPLIED_BY_THE_EDITOR: Readonly<Record<string, string>> = {
   add_diagram: "the editor draws a diagram in the draw.io window and puts it on the slide as a picture (add_elements); an agent lays out boxes and arrows",
   format_paragraphs: "the editor changes lists and alignment with the text commands, which save as set_rich_text",
   add_storyboard_slides: "applied by the app's storyboard (Present, Storyboard), not by the package",
+  mark_script: "a script's run is applied to the deck's file by the host (File, Scripts…), which builds the slides and marks them with the deck's own engine; the editor applies nothing by this name",
 };

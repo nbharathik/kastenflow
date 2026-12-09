@@ -4,7 +4,7 @@
 // (engine/projects.rs, setups.rs, revision.rs and health.rs).
 
 import { dayFrom, isoDay } from "../../../lib/dates";
-import type { Health } from "../../../lib/vault/health-types";
+import type { ActivityFacts, Health } from "../../../lib/vault/health-types";
 import type { AppliedSetup, ProjectStateChange, ProjectSummary, SavedSetup, SetupGone, SetupInfo, SetupPlan, SetupSource, SetupTarget } from "../../../lib/vault/project-types";
 import type { Revision } from "../../../lib/vault/revision-types";
 import type { NoteFile, VaultEvents } from "../../../lib/vault/types";
@@ -194,4 +194,12 @@ export class MemoryProjects extends MemoryPictures {
       indexed: notes.length,
     });
   }
+
+  async vaultActivity(): Promise<ActivityFacts> {
+    const { backup, backupFile, proposals, conflicts, index } = await this.vaultHealth();
+    return { backup, backupFile, proposals, conflicts, index: { unindexed: index.unindexed } };
+  }
+
+  /** The preview keeps no index and no watcher: nothing to read again. */
+  async rescanVault(): Promise<void> {}
 }

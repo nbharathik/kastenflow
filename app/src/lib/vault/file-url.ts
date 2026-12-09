@@ -16,6 +16,9 @@ export function setFileRoot(folder: string | null): void {
   root = folder;
 }
 
+/** The open vault's folder; null in the browser preview. */
+export const fileRoot = (): string | null => root;
+
 /** A web address (a video on the web, say) is its own URL. Only `http` and `https`, with no name and password in front: nothing else
  * is a web address a window may load, and the window's content policy decides which kinds of thing may come from the web. */
 function webAddress(path: string): string | null {

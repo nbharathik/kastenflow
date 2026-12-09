@@ -18,7 +18,11 @@ layout: string, hidden?: boolean,
 /**
  * Stacked under the slide above it: skipped unless the presenter goes down.
  */
-backup?: boolean, transition?: Transition | null, 
+backup?: boolean, 
+/**
+ * A few words that sort slides by topic, as the person wrote them; one of each, case aside.
+ */
+tags?: Array<string>, transition?: Transition | null, 
 /**
  * Clicks on the slide after it appears; 0 for none.
  */

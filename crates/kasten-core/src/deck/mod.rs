@@ -13,6 +13,7 @@ mod files;
 mod generator_library;
 mod head;
 mod library;
+mod scripts;
 mod structure;
 mod templates;
 mod uses;
@@ -34,6 +35,14 @@ pub use head::{FORMAT, Head, MAX_BYTES, head_of, images_of};
 pub use library::{
     LAYOUT_EXT, LAYOUT_FOLDER, LAYOUT_FORMAT, LayoutFile, LayoutHead, LayoutInfo, LayoutSaved,
     layout_head, list_layouts, path_of_id, read_layout, save_layout,
+};
+pub use scripts::{
+    DESIGN_FILE, MAX_SCRIPT_BYTES, MAX_SCRIPT_FILES, RESUME_FILE, SCRIPTS_SUFFIX, ScriptFile,
+    ScriptWritten, check_file as check_script_file, is_script_name, list_scripts, scripts_dir,
+};
+pub(crate) use scripts::{
+    carry_scripts, check_write as check_script_write, copy_scripts, dir_taken as scripts_dir_taken,
+    existing_dir as existing_scripts_dir, write_script,
 };
 pub use structure::{check_structure, structure_problem};
 pub use templates::{TEMPLATE_FOLDER, create_template, is_template};

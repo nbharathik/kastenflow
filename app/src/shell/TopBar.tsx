@@ -14,12 +14,15 @@ import type { NoteMeta } from "../lib/vault/types";
 import { keyTitle } from "../features/shortcuts/store";
 import { JournalActions, JournalCrumbs } from "../features/journal/JournalBar";
 import { ProjectJournalButton } from "../features/journal/project/JournalButton";
+import { AskAiButton } from "../features/chat/panels/AskAiButton";
 import { journalPath } from "../features/journal/feed";
 import { isoDay } from "../lib/dates";
 import { AutonomousMark } from "./AutonomousMark";
 import { BoardActions, BoardCrumbs } from "./BoardBar";
 import { useSmartLayout, useSmartPage } from "../features/pages/present/actions";
+import { Button, IconButton } from "../ui/Button";
 import { Icon } from "../ui/Icon";
+import { useAfter, WAIT_MS } from "../ui/Wait";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
 import { lineIcon } from "../ui/glyph";
 import { Menu } from "./Menu";
@@ -172,6 +175,14 @@ function Breadcrumb({ note, notes }: { note: NoteMeta; notes: NoteMeta[] }) {
   );
 }
 
+/** No dot while saved. Unsaved work shows a still dot only once it has waited WAIT_MS; a failure shows a danger dot at once. */
+function SaveDot({ state }: { state: keyof typeof STATUS }) {
+  const late = useAfter(WAIT_MS);
+  if (state === "failed") return <span className="size-1.5 rounded-full bg-danger" aria-hidden="true" />;
+  if (state === "saved" || !late) return null;
+  return <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />;
+}
+
 function PageActions({ note, paneId }: { note: NoteMeta; paneId: string }) {
   const saveState = useShell((s) => s.saveStates[note.path] ?? "saved");
   const panelOpen = useShell((s) => s.panels.includes(paneId));
@@ -190,14 +201,13 @@ function PageActions({ note, paneId }: { note: NoteMeta; paneId: string }) {
   return (
     <div ref={actions} className="flex shrink-0 items-center gap-0.5">
       <span role="status" title={STATUS[saveState]} className={`mr-1.5 flex items-center gap-1.5 rounded px-2 py-0.5 text-12 ${saveState === "failed" ? "bg-danger/10 text-danger" : "text-muted"}`}>
-        <span className={`size-1.5 rounded-full ${saveState === "saved" ? "bg-success" : saveState === "failed" ? "bg-danger" : "animate-pulse bg-warning"}`} aria-hidden="true" />
+        <SaveDot key={saveState} state={saveState} />
         <span className="kasten-topbar-word">{STATUS[saveState]}</span>
       </span>
       {movable(note) && !note.project && !note.parent && (
-        <button type="button" onClick={() => shell.setMoving(note.path)} title="Put this page in a project" className="mr-1 flex h-7 items-center gap-1.5 rounded-md px-2 text-13 text-muted transition-colors hover:bg-hover hover:text-ink">
-          <Icon name="move-to" className="size-4" />
+        <Button tone="quiet" size="sm" icon="move-to" onClick={() => shell.setMoving(note.path)} title="Put this page in a project" className="mr-1">
           <span className="kasten-topbar-word">Add to project</span>
-        </button>
+        </Button>
       )}
       <button
         type="button"
@@ -210,9 +220,8 @@ function PageActions({ note, paneId }: { note: NoteMeta; paneId: string }) {
         <Icon name="star" className={favourite ? "fill-current" : ""} />
       </button>
       {note.kind === "project" && <ProjectJournalButton project={note} />}
-      <button type="button" aria-label="Outline and details" title={keyTitle("Outline and details", "panel")} aria-pressed={panelOpen} onClick={() => shell.togglePanel(paneId)} className={`${iconButton} ${panelOpen ? "bg-line/60 text-ink" : ""}`}>
-        <Icon name="panel" />
-      </button>
+      <AskAiButton note={note} />
+      <IconButton icon="panel" label="Outline and details" title={keyTitle("Outline and details", "panel")} active={panelOpen} onClick={() => shell.togglePanel(paneId)} />
       <Menu
         label="Page options"
         buttonClass={iconButton}

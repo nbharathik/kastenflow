@@ -46,6 +46,9 @@ fn not_previewed(op: &AgentOp) -> String {
         AgentOp::SendPageToLatex { .. } => "Sending a page to LaTeX",
         AgentOp::SaveProjectSetup { .. } => "Saving a project as a setup",
         AgentOp::RequestSmartPages { .. } => "A request to turn on smart pages",
+        AgentOp::StudioCreate { .. } => "A new Studio",
+        AgentOp::StudioWrite { .. } => "A change to a file of a Studio",
+        AgentOp::DeckScript { .. } => "A script saved beside a slide deck",
         _ => "This change",
     };
     format!("{what} is not previewed with the other changes, so it waits for your review")
@@ -234,5 +237,42 @@ impl Kasten {
             return Ok(planned);
         }
         Ok(Planned::Review(not_previewed(op)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_studio_or_a_deck_script_is_named_in_the_reason_it_waits_for_review() {
+        let create = AgentOp::StudioCreate {
+            title: "Trip".to_owned(),
+            starter: None,
+            reason: None,
+        };
+        let write = AgentOp::StudioWrite {
+            page: "projects/trip/_project.md".to_owned(),
+            path: "app/app.js".to_owned(),
+            content: String::new(),
+            base: String::new(),
+            reason: None,
+        };
+        let script = AgentOp::DeckScript {
+            deck: "library/talk.deck".to_owned(),
+            file: "build.js".to_owned(),
+            content: String::new(),
+            base: String::new(),
+            reason: None,
+        };
+        for (op, what) in [
+            (&create, "A new Studio"),
+            (&write, "A change to a file of a Studio"),
+            (&script, "A script saved beside a slide deck"),
+        ] {
+            let told = not_previewed(op);
+            assert!(told.starts_with(what), "{told}");
+            assert!(!told.starts_with("This change"), "{told}");
+        }
     }
 }

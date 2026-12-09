@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../lib/store";
-import { actionFor } from "../workspace/shortcuts";
+import { actionFor, loadCommands } from "../workspace/shortcuts";
 import { useWorkspace } from "../workspace/store";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { PANEL_WIDTH, usePanel } from "./panel-store";
@@ -14,6 +14,11 @@ const SEED = {
 };
 
 let vault: MemoryVault;
+
+// The palette's commands load on their own in the app; here before a test resets the modules.
+beforeAll(async () => {
+  await loadCommands();
+}, 120_000);
 
 beforeEach(() => {
   localStorage.clear();
@@ -56,11 +61,12 @@ describe("Right panel", () => {
     expect(facts.textContent).toContain("2026");
   });
 
-  it("opens on History with Ctrl+Shift+H, closes with its button", async () => {
+  it("opens on History with Ctrl+Shift+Y (Ctrl+Shift+H is the editor's highlight), closes with its button", async () => {
     await openWithPanel(vault, PATH, "details");
     act(() => useShell.setState({ panels: [] }));
     expect(screen.queryByRole("complementary", { name: "Page details" })).toBeNull();
-    const action = actionFor(new KeyboardEvent("keydown", { key: "H", ctrlKey: true, shiftKey: true }));
+    expect(actionFor(new KeyboardEvent("keydown", { key: "H", ctrlKey: true, shiftKey: true }))).toBeNull();
+    const action = actionFor(new KeyboardEvent("keydown", { key: "Y", ctrlKey: true, shiftKey: true }));
     act(() => action!());
     expect(useShell.getState().panels).toEqual([useWorkspace.getState().layout.focus]);
     const tab = screen.getByRole("tab", { name: "History" });

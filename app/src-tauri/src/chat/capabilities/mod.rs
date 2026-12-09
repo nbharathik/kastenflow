@@ -12,14 +12,17 @@ mod window;
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(test)]
+pub use resolve::defaults_for;
 pub use resolve::{Applied, apply};
 pub use table::{lookup, route_of};
 pub use window::DEFAULT_WINDOW;
 
 /// Bumped when the table changes what some model is offered, so a stored
 /// answer from an older table can be told apart. Version 2 added the
-/// context window and whether the model reads pictures.
-pub const CAPABILITIES_VERSION: u32 = 2;
+/// context window and whether the model reads pictures. Version 3 added the
+/// Claude 5 models' adaptive thinking, effort and longer answers.
+pub const CAPABILITIES_VERSION: u32 = 3;
 
 /// Which API a request goes to; the settings a model takes depend on it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -90,6 +93,8 @@ pub struct ModelCapabilities {
     pub thinking: Option<Budget>,
     pub temperature: Option<Range<f64>>,
     pub max_output: Option<Range<u32>>,
+    /// The effort a Claude 5 model starts at; none for any other model.
+    pub claude_effort: Option<&'static str>,
     /// This computer found that the model refused a reasoning effort.
     pub effort_refused: bool,
     /// The model reads pictures. On the ChatGPT plan this is a try: a refusal

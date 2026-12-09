@@ -10,7 +10,7 @@
   min-height: 0;
   max-width: 1480px;
   margin: 0 auto;
-  padding: 24px 32px 0;
+  padding: var(--space-6) var(--gutter) 0;
 }
 
 .kasten-overview-head {
@@ -74,7 +74,8 @@
 .kasten-overview-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  /* A table wider than a narrow pane (a split) scrolls sideways instead of being cut off. */
+  overflow: auto;
   padding: 16px 0 32px;
 
   /* A saved table fills the room, its header in view, and a graph fills it too. */

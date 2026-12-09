@@ -4,6 +4,7 @@ import { loadNotePage } from "../features/workspace/page/LazyNotePage";
 
 import { MemoryVault } from "../features/workspace/preview/memory-vault";
 import { draftSpec, isDraft } from "../features/workspace/drafts";
+import { loadCommands } from "../features/workspace/shortcuts";
 import { flushOpenPage } from "../features/workspace/page/use-note-session";
 import { usePrefs } from "../features/workspace/prefs";
 import { derive } from "../features/workspace/store-layout";
@@ -33,6 +34,8 @@ beforeAll(async () => {
   await import("../features/workspace/overlays/Palette");
   await import("../features/workspace/overlays/ShortcutsHelp");
   await import("../features/stack/SideStack");
+  // The palette's commands load on the first key that needs them (or in an idle moment, not in tests): a key is sync here.
+  await loadCommands();
 }, 120_000);
 
 async function renderShell() {
@@ -192,7 +195,8 @@ describe("AppShell", () => {
   it("moves an inbox note into a project", async () => {
     const sidebar = await renderShell();
     fireEvent.click(within(sidebar).getByRole("button", { name: /Inbox/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Move An idea to a project" }));
+    // The inbox's code is fetched when it is first opened.
+    fireEvent.click(await screen.findByRole("button", { name: "Move An idea to a project" }, { timeout: 10_000 }));
     const picker = await screen.findByRole("dialog", { name: "Move to" });
     fireEvent.change(within(picker).getByRole("textbox"), { target: { value: "demo" } });
     await act(async () => fireEvent.keyDown(within(picker).getByRole("textbox"), { key: "Enter" }));

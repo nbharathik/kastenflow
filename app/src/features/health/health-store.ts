@@ -5,37 +5,54 @@
 
 import { create } from "zustand";
 
-import type { Health } from "../../lib/vault/health-types";
+import type { ActivityFacts, Health } from "../../lib/vault/health-types";
 import type { VerifyReport } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 
 interface HealthState {
   health: Health | null;
+  /** What the status bar shows (the light look; the whole report is `health`). */
+  activity: ActivityFacts | null;
   /** The problems of the last check run in this window; none before one is. */
   report: VerifyReport | null;
   /** Why the last reading failed; the report before it stays. */
   error: string | null;
   refresh(): Promise<void>;
+  /** Reads only what the status bar shows: cheap enough to run after every save. */
+  refreshActivity(): Promise<void>;
   /** Checks the vault (the core's verify) and keeps what it found; throws what went wrong. */
   check(): Promise<VerifyReport | null>;
 }
 
 /** Readings can cross; only the newest one is kept. */
 let latest = 0;
+let latestActivity = 0;
 
 export const useHealth = create<HealthState>()((set, get) => ({
   health: null,
+  activity: null,
   report: null,
   error: null,
   async refresh() {
     const ticket = ++latest;
     const client = useWorkspace.getState().client;
-    if (!client) return set({ health: null, report: null, error: null });
+    if (!client) return set({ health: null, activity: null, report: null, error: null });
     try {
       const health = await client.vaultHealth();
       if (ticket === latest) set({ health, error: null });
     } catch (err) {
       if (ticket === latest) set({ error: err instanceof Error ? err.message : String(err) });
+    }
+  },
+  async refreshActivity() {
+    const ticket = ++latestActivity;
+    const client = useWorkspace.getState().client;
+    if (!client) return set({ activity: null });
+    try {
+      const activity = await client.vaultActivity();
+      if (ticket === latestActivity) set({ activity });
+    } catch {
+      // Keep the last reading; the next beat tries again.
     }
   },
   async check() {

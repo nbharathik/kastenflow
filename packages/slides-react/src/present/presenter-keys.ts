@@ -63,6 +63,8 @@ export interface PresenterKeys {
   onResetTimer(): void;
   /** Escape, before it arms the end of the show: returns true when it put something away (a pen that was in hand). */
   onEscape?: (() => boolean) | undefined;
+  /** G: every slide in a grid, to pick one. */
+  onOverview?: (() => void) | undefined;
 }
 
 /** How long a number typed for a slide waits for Enter. */
@@ -75,7 +77,7 @@ export const END_CONFIRM_MS = 2000;
  * Listens for the keys; returns the number typed so far (for a line that says it), and whether a first Escape is waiting for a
  * second (the show ends on the second press within `END_CONFIRM_MS`, so one stray press does not end a talk in front of people).
  */
-export function usePresenterKeys({ plan, position, paused, onGo, onEnd, onResize, onToggleTimer, onResetTimer, onEscape }: PresenterKeys): { typed: string; endArmed: boolean } {
+export function usePresenterKeys({ plan, position, paused, onGo, onEnd, onResize, onToggleTimer, onResetTimer, onEscape, onOverview }: PresenterKeys): { typed: string; endArmed: boolean } {
   const [typed, setTyped] = useState("");
   const [endArmed, setEndArmed] = useState(false);
   const armedNow = useRef(false);
@@ -146,6 +148,9 @@ export function usePresenterKeys({ plan, position, paused, onGo, onEnd, onResize
       } else if (event.key === "b" || event.key === "B") {
         event.preventDefault();
         onGo(position, !paused);
+      } else if ((event.key === "g" || event.key === "G") && onOverview) {
+        event.preventDefault();
+        onOverview();
       } else if (event.key === "t" || event.key === "T") {
         event.preventDefault();
         onToggleTimer();
@@ -163,7 +168,7 @@ export function usePresenterKeys({ plan, position, paused, onGo, onEnd, onResize
     };
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [plan, position, paused, onGo, onEnd, onResize, onToggleTimer, onResetTimer, onEscape]);
+  }, [plan, position, paused, onGo, onEnd, onResize, onToggleTimer, onResetTimer, onEscape, onOverview]);
 
   return { typed, endArmed };
 }

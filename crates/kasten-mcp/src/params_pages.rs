@@ -7,6 +7,7 @@ use serde_json::Value;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ReadPageBlocksArgs {
     /// The page's id, title or vault path.
     pub note: String,
@@ -19,6 +20,7 @@ pub struct ReadPageBlocksArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct EditPageArgs {
     /// The page's id, title or vault path.
     pub note: String,

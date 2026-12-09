@@ -68,6 +68,15 @@ impl Kasten {
         self.decks_where(|path| !deck::is_template(path))
     }
 
+    /// Whether the vault has a deck (a slide template is not one). It stops at the first `.deck` file and reads no
+    /// deck, so a server that asks now and then costs little; with no deck it is a walk of the folders, which
+    /// `vault_walks` counts.
+    pub fn has_any_deck(&self) -> Result<bool> {
+        self.count_walk();
+        self.vault
+            .any_file(".deck", &|path| !deck::is_template(path))
+    }
+
     /// Every slide template, by title.
     pub fn deck_templates(&self) -> Result<Vec<DeckInfo>> {
         self.decks_where(deck::is_template)
@@ -275,10 +284,15 @@ impl Kasten {
             false,
             Instant::now().millis,
             |vault| {
-                let path = crate::trash::restore_deck(vault, trashed)?;
+                let (path, moves) = crate::trash::restore_deck(vault, trashed)?;
+                // The deck and each file of the scripts folder that came back with it, at both ends.
+                let paths: Vec<String> = moves
+                    .into_iter()
+                    .flat_map(|(from, to)| [from, to])
+                    .collect();
                 Ok(Change {
                     message: format!("restore: {}", deck::title_at(vault, &path)),
-                    paths: vec![trashed.to_owned(), path.clone()],
+                    paths,
                     value: path,
                 })
             },

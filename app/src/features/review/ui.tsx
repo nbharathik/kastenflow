@@ -98,12 +98,10 @@ export function ConfirmBar({ title, detail, confirm, onConfirm, onCancel }: Conf
 /** A calm empty state: an icon, a line and a hint. */
 export function Empty({ icon, title, children }: { icon: IconName; title: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center px-6 py-16 text-center">
-      <span className="grid size-12 place-items-center rounded-full bg-panel text-muted" aria-hidden="true">
-        <Icon name={icon} className="size-6" />
-      </span>
-      <h2 className="mt-4 text-16 font-semibold">{title}</h2>
-      {children && <div className="mt-1.5 max-w-md text-13 leading-relaxed text-muted">{children}</div>}
+    <div className="ui-state">
+      <Icon name={icon} className="ui-state-icon size-6" />
+      <h2 className="ui-state-title">{title}</h2>
+      {children && <div className="ui-state-text">{children}</div>}
     </div>
   );
 }

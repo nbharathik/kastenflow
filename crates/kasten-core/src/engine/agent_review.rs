@@ -51,6 +51,10 @@ impl Kasten {
             AgentOp::Trash { path, .. } => (self.with_sub_pages(path)?, 0),
             // A page is built of many files; code edits are not counted as notes changed.
             AgentOp::SmartWrite { .. } | AgentOp::SmartDelete { .. } => (vec![], 0),
+            // A saved script or note is not a note changed.
+            AgentOp::DeckScript { .. } => (vec![], 0),
+            // The files of a Studio are not notes changed.
+            AgentOp::StudioWrite { .. } => (vec![], 0),
             AgentOp::JournalAppend { date, project, .. } => {
                 let path =
                     crate::journal_path::journal_path_in(&self.vault, project.as_deref(), date)?;
@@ -85,6 +89,11 @@ impl Kasten {
         op: &AgentOp,
         now: Instant,
     ) -> Result<OpClass> {
+        // Skills: an instruction for every agent, so a change to one waits (not in Autonomous).
+        let class = self.skill_review_reason(op);
+        if class != OpClass::Ordinary {
+            return Ok(class);
+        }
         // Decks: a deck to the trash waits even when trusted, and many slides taken out too.
         let class = self.deck_review_reason(session, op, now)?;
         if class != OpClass::Ordinary {

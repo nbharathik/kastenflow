@@ -3,7 +3,7 @@
 // in the vault; a kit's toast offers Undo, which takes the whole kit back.
 
 import type { KitInfo } from "../../lib/vault/types";
-import { flushOpenPage } from "../workspace/page/use-note-session";
+import { flushOpenPage } from "../workspace/page/open-page";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
 import { templateName } from "../workspace/tree";

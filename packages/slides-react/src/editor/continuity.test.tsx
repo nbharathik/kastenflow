@@ -48,17 +48,19 @@ describe("the window state a host keeps", () => {
     const first = new EditorSession((await import("@kasten-slides/wasm")).DeckEngine.open(text), new MemoryHost());
     const ui = new EditorUi();
     const second = first.deck.slides[1]!.id;
-    ui.openPanel("ai");
+    ui.openPanel("steps");
+    ui.openDock("ai");
     ui.setView("outline");
     first.goTo(second);
     ui.remember({ filmstripWidth: 260, filmstripScroll: 48 });
     const snapshot = snapshotOf(first, ui);
-    expect(snapshot).toMatchObject({ panel: "ai", view: "outline", slideId: second, filmstripWidth: 260, filmstripScroll: 48, filmstripOpen: true });
+    expect(snapshot).toMatchObject({ panel: "steps", dock: "ai", view: "outline", slideId: second, filmstripWidth: 260, filmstripScroll: 48, filmstripOpen: true });
 
     const again = new EditorSession((await import("@kasten-slides/wasm")).DeckEngine.open(text), new MemoryHost());
     const fresh = new EditorUi();
     applySnapshot(again, fresh, JSON.parse(JSON.stringify(snapshot)));
-    expect(fresh.state.panel).toBe("ai");
+    expect(fresh.state.panel).toBe("steps");
+    expect(fresh.state.dock).toBe("ai");
     expect(fresh.state.view).toBe("outline");
     expect(again.state.slideId).toBe(second);
     expect(fresh.memory).toEqual({ filmstripWidth: 260, filmstripScroll: 48 });
@@ -130,12 +132,12 @@ describe("the window state a host keeps", () => {
     await waitFor(() => expect(first.container.querySelector(".ks-stage")).not.toBeNull());
     await act(async () => {});
     act(() => {
-      ui!.openPanel("ai");
+      ui!.openDock("ai");
       session!.goBy(2);
     });
     const third = session!.deck.slides[2]!.id;
     first.unmount();
-    expect(kept.current).toMatchObject({ panel: "ai", slideId: third });
+    expect(kept.current).toMatchObject({ dock: "ai", slideId: third });
 
     let again: EditorSession | null = null;
     render(

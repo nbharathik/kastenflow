@@ -25,8 +25,16 @@ export function dropAsk(ui: EditorUi): void {
   asks.delete(ui);
 }
 
-/** What a check before a presentation looks at: what the host holds. The lint of the whole deck is left to the Lint dialog and to exports. */
-const FOR_PRESENTING: PreflightOptions = { lint: false };
+/** What a check on the way out looks at: what the host holds. The lint of the whole deck is left to the Lint dialog. */
+const ON_THE_WAY_OUT: PreflightOptions = { lint: false };
+
+/**
+ * What is worth stopping an export for: a picture that would be missing from the file. Everything else (tidiness, links, what a
+ * format cannot keep) was a long list nobody could act on while exporting, so it is not shown.
+ */
+export function essential(report: PreflightReport): PreflightReport {
+  return { ...report, errors: report.errors.filter((issue) => issue.rule === "missing-image"), warnings: [], reductions: [], unchecked: [] };
+}
 
 /**
  * Checks the deck for `format`, then goes on (`go`) at once when there is nothing to look at, or opens the preflight dialog when there is. A
@@ -35,7 +43,8 @@ const FOR_PRESENTING: PreflightOptions = { lint: false };
 export async function checkThen(session: EditorSession, ui: EditorUi, format: PreflightFormat, verb: string, go: () => void): Promise<void> {
   let report: PreflightReport;
   try {
-    report = await runPreflight(session, session.host, format, format === "present" ? FOR_PRESENTING : {});
+    report = await runPreflight(session, session.host, format, ON_THE_WAY_OUT);
+    if (format !== "present") report = essential(report);
   } catch {
     go();
     return;

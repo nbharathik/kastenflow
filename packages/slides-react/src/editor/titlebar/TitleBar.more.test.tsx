@@ -54,7 +54,7 @@ describe("the title bar at a narrow width", () => {
     const { ui } = await narrow(480);
     click(button("More"));
     click(screen.getByRole("menuitemcheckbox", { name: /^Assistant/ }));
-    expect(ui.state.panel).toBe("ai");
+    expect(ui.state.dock).toBe("ai");
     expect(screen.queryByRole("menu")).toBeNull();
 
     click(button("More"));
@@ -64,7 +64,7 @@ describe("the title bar at a narrow width", () => {
 
   it("says in the menu what is on", async () => {
     const { ui } = await narrow(480);
-    act(() => ui.togglePanel("ai"));
+    act(() => ui.toggleDock("ai"));
     click(button("More"));
     expect(screen.getByRole("menuitemcheckbox", { name: /^Assistant/ }).getAttribute("aria-checked")).toBe("true");
   });

@@ -16,6 +16,8 @@ export interface Layout {
   show: Record<Panel | "clock", boolean>;
   /** The next two steps or slides after the next one, as a small strip. */
   then: boolean;
+  /** Every slide in a column at the side, to jump to one. */
+  gallery: boolean;
 }
 
 export const SPLIT_MIN = 0.25;
@@ -41,7 +43,7 @@ const SIZES: Record<PresetName, { split: number; side: number }> = {
 };
 
 export function defaultLayout(): Layout {
-  return { ...SIZES.balanced, preset: "balanced", swap: false, show: { now: true, next: true, notes: true, clock: true }, then: false };
+  return { ...SIZES.balanced, preset: "balanced", swap: false, show: { now: true, next: true, notes: true, clock: true }, then: false, gallery: true };
 }
 
 export function clamp(value: number, min: number, max: number): number {
@@ -154,6 +156,7 @@ export function parseLayout(raw: string | null): Layout {
     swap: flag(data.swap, false),
     show,
     then: flag(data.then, false),
+    gallery: flag(data.gallery, true),
   };
 }
 

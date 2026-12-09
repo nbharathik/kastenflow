@@ -29,6 +29,7 @@ export interface LayoutControls {
   resetSplitter(which: "split" | "side"): void;
   toggle(what: Panel | "clock"): void;
   toggleThen(): void;
+  toggleGallery(): void;
   toggleSwap(): void;
   preset(name: PresetName): void;
   reset(): void;
@@ -47,6 +48,7 @@ export function useLayout(): LayoutControls {
     resetSplitter: useCallback((which) => set((now) => (which === "split" ? resetSplit(now) : resetSide(now))), [set]),
     toggle: useCallback((what) => set((now) => toggled(now, what)), [set]),
     toggleThen: useCallback(() => set((now) => ({ ...now, then: !now.then })), [set]),
+    toggleGallery: useCallback(() => set((now) => ({ ...now, gallery: !now.gallery })), [set]),
     toggleSwap: useCallback(() => set((now) => ({ ...now, swap: !now.swap })), [set]),
     preset: useCallback((name) => set((now) => applyPreset(now, name)), [set]),
     reset: useCallback(() => setLayout(defaultLayout()), []),

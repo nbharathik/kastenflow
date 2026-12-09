@@ -33,51 +33,79 @@ fn must_be_there(vault: &Vault, path: &str) -> Result<()> {
 }
 
 /// Moves the source and its picture to `dir/stem.drawio`, or the next free
-/// name, putting back what was moved if a step fails.
-fn move_pair(vault: &Vault, path: &str, dir: &str, stem: &str) -> Result<Moves> {
+/// name, noting each step in `done`. A step that fails leaves the earlier ones
+/// in `done`: the caller puts them back, with whatever else it did.
+fn move_pair(
+    vault: &Vault,
+    path: &str,
+    dir: &str,
+    stem: &str,
+    done: &mut Rollback,
+) -> Result<Moves> {
     must_be_there(vault, path)?;
     let target = free_pair(vault, dir, stem);
-    let mut done = Rollback::default();
     let mut moves = Vec::new();
-    let result = (|| -> Result<()> {
-        done.rename(&source_file(vault, path)?, &source_file(vault, &target)?)?;
-        moves.push((path.to_owned(), target.clone()));
-        let picture = picture_file(vault, path)?;
-        if picture.is_file() {
-            done.rename(&picture, &picture_file(vault, &target)?)?;
-            moves.push((sidecar_of(path), sidecar_of(&target)));
-        }
-        Ok(())
-    })();
-    match result {
-        Ok(()) => Ok((target, moves)),
-        Err(err) => {
-            done.put_back();
-            Err(err)
-        }
+    done.rename(&source_file(vault, path)?, &source_file(vault, &target)?)?;
+    moves.push((path.to_owned(), target.clone()));
+    let picture = picture_file(vault, path)?;
+    if picture.is_file() {
+        done.rename(&picture, &picture_file(vault, &target)?)?;
+        moves.push((sidecar_of(path), sidecar_of(&target)));
     }
+    Ok((target, moves))
+}
+
+/// Runs `step` with a fresh rollback and puts back what it did if it fails.
+fn alone(step: impl FnOnce(&mut Rollback) -> Result<Moves>) -> Result<Moves> {
+    let mut done = Rollback::default();
+    let result = step(&mut done);
+    if result.is_err() {
+        done.put_back();
+    }
+    result
 }
 
 /// Gives the diagram at `path` a new title: both files take the name the
 /// title makes, in the same folder. The same name again moves nothing.
 pub fn rename_diagram(vault: &Vault, path: &str, title: &str) -> Result<Moves> {
+    alone(|done| rename_diagram_with(vault, path, title, done))
+}
+
+/// `rename_diagram`, noting every step in `done` so that the caller can put
+/// them back if a later step of its op (relinking pages and boards) fails.
+pub(crate) fn rename_diagram_with(
+    vault: &Vault,
+    path: &str,
+    title: &str,
+    done: &mut Rollback,
+) -> Result<Moves> {
     let stem = stem_of_title(&checked_title(title)?);
     must_be_there(vault, path)?;
     if stem == stem_of_path(path) {
         return Ok((path.to_owned(), Vec::new()));
     }
-    move_pair(vault, path, folder_of(path), &stem)
+    move_pair(vault, path, folder_of(path), &stem, done)
 }
 
 /// Moves the diagram at `path` into `project` (a folder under `projects/`)
 /// or, with None, into the library, keeping its name where it is free.
 pub fn move_diagram(vault: &Vault, path: &str, project: Option<&str>) -> Result<Moves> {
+    alone(|done| move_diagram_with(vault, path, project, done))
+}
+
+/// `move_diagram`, noting every step in `done` (see `rename_diagram_with`).
+pub(crate) fn move_diagram_with(
+    vault: &Vault,
+    path: &str,
+    project: Option<&str>,
+    done: &mut Rollback,
+) -> Result<Moves> {
     let dir = kind_folder(vault, project, "diagrams")?;
     must_be_there(vault, path)?;
     if folder_of(path) == dir {
         return Ok((path.to_owned(), Vec::new()));
     }
-    move_pair(vault, path, &dir, stem_of_path(path))
+    move_pair(vault, path, &dir, stem_of_path(path), done)
 }
 
 /// Copies the diagram at `path` beside itself as `<name>-copy`, with a copy

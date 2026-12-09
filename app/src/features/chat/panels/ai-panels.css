@@ -1,0 +1,45 @@
+/* The AI panels at the right of the pages: a narrow column, one small chat for each page, stacked. A folded
+   panel is only its header. Colours come from the page palette, so light and dark follow the theme. */
+
+.kasten-ai-panels {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: min(360px, 40%);
+  min-width: 280px;
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--color-line);
+  background: var(--notion-bg);
+}
+
+.kasten-ai-panel {
+  flex: 1 1 0;
+  /* Room for a few messages and the box, so three stacked panels stay usable; the column scrolls beyond that. */
+  min-height: 240px;
+  height: auto;
+
+  & + & {
+    border-top: 1px solid var(--color-line);
+  }
+
+  &[data-folded] {
+    flex: none;
+    min-height: 0;
+  }
+
+  & .kasten-chat-foot {
+    padding: 0 8px 8px;
+  }
+}
+
+.kasten-ai-mark {
+  color: var(--kasten-agent);
+}
+
+.kasten-ai-note {
+  padding: 16px 14px;
+  color: var(--notion-text-2);
+  font-size: var(--text-13);
+  line-height: 1.5;
+}

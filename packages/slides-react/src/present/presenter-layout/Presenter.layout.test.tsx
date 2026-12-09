@@ -33,6 +33,11 @@ const items = () => [...host.querySelectorAll<HTMLElement>('[role="menu"] [role^
 const item = (label: string) => items().find((i) => i.textContent?.includes(label));
 const stored = () => JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "null") as Record<string, unknown> | null;
 async function openMenu() {
+  // The menu and the toolbar come up after the view does (lazy chunks): wait for both before looking for the button.
+  await act(async () => {
+    await import("./LayoutMenu.tsx");
+    await import("../PresenterToolbar.tsx");
+  });
   await click([...host.querySelectorAll("button")].find((b) => b.textContent === "Layout"));
 }
 
@@ -50,7 +55,7 @@ describe("the layout of the presenter's view", () => {
   it("opens a Layout menu with the toggles, the presets and a reset, and closes it with Escape", async () => {
     await render(view());
     await openMenu();
-    expect(items().map((i) => i.textContent?.replace("✓", ""))).toEqual(["Current slide", "Next slide", "Notes", "Timer and clock", "Next two steps", "Balanced", "Big notes", "Big slides", "Notes only", "Swap sides", "Reset layout"]);
+    expect(items().map((i) => i.textContent?.replace("✓", ""))).toEqual(["Current slide", "Next slide", "Notes", "Timer and clock", "Next two steps", "Slide gallery", "Balanced", "Big notes", "Big slides", "Notes only", "Swap sides", "Reset layout"]);
     expect(item("Notes")?.getAttribute("aria-checked")).toBe("true");
     await act(async () => void item("Notes")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     expect(has('[role="menu"]')).toBe(false);

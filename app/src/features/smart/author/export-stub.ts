@@ -19,7 +19,7 @@ export const STUB_SOURCE = `(function () {
     return s === undefined ? "null" : s;
   }
   saved.forEach(function (e) { byKey[e.key] = e; });
-  var WRITES = ["update", "addTags", "createNote", "append", "toggleTodo"];
+  var WRITES = ["update", "addTags", "createNote", "append", "toggleTodo", "dataSet"];
   var QUIET = ["resize", "log", "report", "unwatch", "open"];
   var listeners = [];
   function reply(m) {

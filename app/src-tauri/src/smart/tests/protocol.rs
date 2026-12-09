@@ -26,6 +26,7 @@ pub(super) fn ask(
             kasten: Some(s.k()),
             frame_page: &|nonce| s.rt.frame_page(nonce),
             web_images: &|_| web,
+            studio_code: &|_| None,
         },
         &request,
     )
@@ -74,6 +75,12 @@ pub(super) fn assert_safe_headers(response: &Response<Vec<u8>>, policy: &str, wh
     assert_eq!(
         header_of(response, header::REFERRER_POLICY),
         "no-referrer",
+        "{what}"
+    );
+    // Names are not looked up ahead of time for the page's links.
+    assert_eq!(
+        header_of(response, header::X_DNS_PREFETCH_CONTROL),
+        "off",
         "{what}"
     );
     assert!(
@@ -191,7 +198,7 @@ fn every_answer_carries_the_exact_policy_and_says_what_it_is() {
     // The policy is the contract's, word for word: no network, no frames, no plugins.
     assert_eq!(
         CSP,
-        "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+        "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; webrtc 'block'; base-uri 'none'; form-action 'none'"
     );
     for forbidden in ["http:", "https:", "*", "unsafe-eval", "wss:", "ws:"] {
         assert!(!CSP.contains(forbidden), "{forbidden}");
@@ -214,6 +221,7 @@ fn pictures_from_the_web_are_allowed_for_the_page_that_was_given_leave_only() {
                 kasten: Some(s.k()),
                 frame_page: &|nonce| s.rt.frame_page(nonce),
                 web_images: &|asked| asked == allowed,
+                studio_code: &|_| None,
             },
             &r,
         )
@@ -316,6 +324,7 @@ fn nothing_is_served_while_no_vault_is_open() {
                 kasten: None,
                 frame_page: &|nonce| s.rt.frame_page(nonce),
                 web_images: &|_| true,
+                studio_code: &|_| None,
             },
             &request,
         )

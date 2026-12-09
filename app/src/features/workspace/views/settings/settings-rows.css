@@ -2,6 +2,49 @@
    dot in the margin when the value is not the usual one; and the odd parts that
    sit in a card: blocks, notes, forms, the key editor. */
 
+/* Connect an app: one line for each app, its name and how it stands, the button at the right. */
+.kasten-connect-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kasten-connect-app {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 0;
+  border-top: 1px solid var(--color-line);
+}
+.kasten-connect-app:first-child {
+  border-top: 0;
+}
+.kasten-connect-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.kasten-connect-name {
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  font-weight: 500;
+}
+.kasten-connect-state {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  overflow-wrap: anywhere;
+}
+.kasten-connect-app[data-state="connected"] .kasten-connect-state {
+  color: var(--color-success);
+}
+.kasten-connect-app[data-state="missing"] .kasten-connect-name {
+  color: var(--color-muted);
+}
+
 .kasten-set-row {
   position: relative;
   display: flex;
@@ -153,7 +196,7 @@
   position: absolute;
   top: calc(100% + 6px);
   left: -8px;
-  z-index: 40;
+  z-index: var(--z-popover);
   display: block;
   width: max-content;
   max-width: min(20rem, 70vw);

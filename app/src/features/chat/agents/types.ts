@@ -18,6 +18,17 @@ export interface AgentInfo {
   signIn: string;
 }
 
+/** What the person set for one agent; empty means as the app does it. Never a key. */
+export interface AgentPrefs {
+  /** A whole path to the program. */
+  command: string;
+  model: string;
+  extraArgs: string[];
+}
+
+/** The settings of every agent, by id. */
+export type AllAgentPrefs = Record<AgentInfo["id"], AgentPrefs>;
+
 /** How "Test" went. */
 export interface AgentCheck {
   ok: boolean;

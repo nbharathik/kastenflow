@@ -127,7 +127,12 @@ pub(super) fn credentials(
             "the server refused the saved token; sign in again or paste a new one",
         )),
         SignIn::Token => {
-            let token = token.expect("choose picks a token only when there is one");
+            // `choose` picks a token only when there is one.
+            let Some(token) = token else {
+                return Err(git2::Error::from_str(
+                    "no token is saved for this remote; sign in again or paste a new one",
+                ));
+            };
             Cred::userpass_plaintext(&token.username, &token.secret)
         }
         SignIn::CredentialHelper => {

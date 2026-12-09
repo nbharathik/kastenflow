@@ -74,8 +74,10 @@ pub const MAX_QUERY_LIMIT: u32 = 10_000;
 /// What a smart frame may load: its own files only, no network. `base-uri` and
 /// `form-action` do not fall back to `default-src`, so they are named: a
 /// `<base>` cannot re-point the page's relative addresses and no form can post
-/// anywhere.
-pub const CSP: &str = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'";
+/// anywhere. `webrtc` is named for the same reason (a peer connection's traffic
+/// is not a `connect-src` request); an engine that does not know the directive
+/// finds the peer connection gone from the page instead (the kit's `lib/closed.js`).
+pub const CSP: &str = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; webrtc 'block'; base-uri 'none'; form-action 'none'";
 
 /// The policy for a page, with web pictures when the person allowed them.
 pub fn csp(web_images: bool) -> String {

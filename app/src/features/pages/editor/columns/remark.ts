@@ -20,6 +20,7 @@
 import { $remark } from "@milkdown/kit/utils";
 
 import { eachParent, htmlBlockValue, type MdNode } from "../blocks/mdast";
+import { remembering } from "./recent";
 
 // The ratio may be spelled with spaces around the slashes (`40 / 60`); it is read without them.
 const OPENER = /^<!--\s*columns(?:\s+(\d+(?:\s*\/\s*\d+)*))?\s*-->$/i;
@@ -120,6 +121,8 @@ function definitionsOf(processor: { parse?: (text: string) => unknown }, src: st
 
 export const remarkColumns = $remark("kastenColumns", () => function (this: { parse?: (text: string) => unknown }) {
   const processor = { parse: this.parse?.bind(this) };
+  // The same text comes again with every save of a page with columns: it is read once.
+  const definitions = remembering(8, (text) => definitionsOf(processor, text));
   return (tree: unknown, file: { value?: unknown }) => {
     if (!columnsEnabled()) return;
     const src = String(file.value ?? "");
@@ -129,7 +132,7 @@ export const remarkColumns = $remark("kastenColumns", () => function (this: { pa
       if (spans.length === 0) return;
       // A block in a column is read again on its own when saved, and needs the page's
       // definitions to see the same links the page did.
-      const context = definitionsOf(processor, src);
+      const context = definitions(src);
       const children: MdNode[] = [];
       let k = 0;
       for (const s of spans) {

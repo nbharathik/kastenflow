@@ -27,15 +27,27 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
     });
     let events = app.clone();
     let for_watch = Arc::clone(&kasten);
-    let watcher = watch(kasten.root(), move |paths| {
+    let watcher = watch(kasten.root(), move |changes| {
+        let paths = changes.paths;
         // A slip while indexing one change must not stop the watcher.
         let indexed = crash::caught(|| {
-            for_watch.outside_changes(&paths, Instant::now().millis);
+            // A burst the watcher could not follow: read the whole vault again
+            // (the index, the kept lists of files) rather than trust what it named.
+            if changes.rescan {
+                for_watch
+                    .rescan(Instant::now().millis)
+                    .map_err(|err| err.to_string())?;
+            } else {
+                for_watch.outside_changes(&paths, Instant::now().millis);
+            }
             Ok(())
         });
         match indexed {
             Ok(()) => {
                 // To the main window only: the browser tab's webviews hear nothing.
+                if changes.rescan {
+                    let _ = events.emit_to(MAIN, "vault-rescanned", ());
+                }
                 let _ = events.emit_to(MAIN, "vault-changed", &paths);
             }
             Err(problem) => {
@@ -47,6 +59,11 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
         eprintln!("Changes made outside KastenFlow will show after a restart: {err}")
     })
     .ok();
+    // With the watcher running, every change made outside is counted, so the
+    // lists of files a walk finds can be kept until a change is counted.
+    if watcher.is_some() {
+        kasten.memo_walks();
+    }
 
     let pushing = Arc::clone(&kasten);
     let clock = app.clone();
@@ -110,7 +127,7 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                 pace(&mut last);
                 let mark = pushing.work_mark();
                 // Who can see the backup repository: at the start, then daily.
-                if looks.due() {
+                if looks.due(pushing.config().git.remote.as_deref()) {
                     crate::git_host::visibility::tick(&backup, &pushing, &mut looks);
                 }
                 // The daily backup file, looked at once a minute at most.
@@ -173,7 +190,7 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                 // file is due, or until the engine reports a change. With
                 // none of them waiting, only a change (or the safety limit)
                 // wakes this thread.
-                let mut wait = SAFETY.min(looks.next_in());
+                let mut wait = SAFETY.min(looks.next_in(pushing.config().git.remote.as_deref()));
                 if let Some(ms) = pushing.push_wait(Instant::now().millis) {
                     wait = wait.min(Duration::from_millis(ms));
                 }

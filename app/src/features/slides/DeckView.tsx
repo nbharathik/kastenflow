@@ -1,7 +1,7 @@
 import { SlidesEditor, type EditorSession, type EditorUi } from "@kasten-slides/react";
 import { useEffect, useRef, useState } from "react";
 
-import { Icon } from "../../ui/Icon";
+import { ErrorState } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
 import { registerFlusher } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
@@ -20,6 +20,8 @@ export function DeckView({ path }: { path: string }) {
   const client = useWorkspace((s) => s.client)!;
   const toast = useWorkspace((s) => s.toast);
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
+  // Bumped by "Try again" to read the file once more.
+  const [attempt, setTry] = useState(0);
   const editing = useRef<{ session: EditorSession; ui: EditorUi } | null>(null);
   // Quit, restart, a vault switch, a backup or a restore write the open pages first: the deck's waiting changes go with them.
   const forgetFlusher = useRef<(() => void) | null>(null);
@@ -43,27 +45,34 @@ export function DeckView({ path }: { path: string }) {
     return () => {
       live = false;
     };
-  }, [client, path, toast]);
+  }, [client, path, toast, attempt]);
 
   // The file changed outside the editor: an agent, another window, a sync.
+  // A read that comes back after the tab moved to another deck, or after a newer read, is dropped: it would put one deck's text in
+  // another's editor, or older text over newer.
   useEffect(() => {
-    return onDeckFiles((paths) => {
+    let live = true;
+    let seq = 0;
+    const stop = onDeckFiles((paths) => {
       if (!paths.includes(path)) return;
+      const ticket = ++seq;
       void client.deck(path).then(
-        (file) => editing.current?.session.receive(file.text),
+        (file) => {
+          if (live && ticket === seq) editing.current?.session.receive(file.text);
+        },
         () => {},
       );
     });
+    return () => {
+      live = false;
+      stop();
+    };
   }, [client, path]);
 
   if (loaded.status === "loading") return <Wait view label="Opening the deck" />;
   if (loaded.status === "failed") {
     return (
-      <div role="alert" className="mx-auto mt-24 max-w-[420px] text-center">
-        <Icon name="alert" className="mx-auto size-7 text-danger" />
-        <p className="mt-3 text-14">This deck could not be opened.</p>
-        <p className="mt-1 text-13 text-muted">{loaded.message}</p>
-      </div>
+      <ErrorState title="This deck could not be opened." message={loaded.message} onRetry={() => setTry((n) => n + 1)} />
     );
   }
   return (

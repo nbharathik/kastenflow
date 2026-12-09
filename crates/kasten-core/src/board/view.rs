@@ -66,6 +66,9 @@ pub struct NodeView {
     /// Groups: folded to their label.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub collapsed: bool,
+    /// Locked against an agent's changes (`x-kasten.locked`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
     /// Text nodes drawn as a shape: its outline.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shape: Option<String>,
@@ -193,6 +196,7 @@ impl BoardView {
                     width: rect.width,
                     height: rect.height,
                     color: get("color"),
+                    locked: canvas.is_locked(&get("id").unwrap_or_default()),
                     ..NodeView::default()
                 };
                 match view.kind.as_str() {
@@ -259,6 +263,16 @@ impl BoardView {
     /// link's url. A name several nodes share is refused with their ids,
     /// unless they all show the same file.
     pub fn resolve(&self, reference: &str) -> Result<String> {
+        self.find(reference)?.ok_or_else(|| {
+            Error::Invalid(format!(
+                "Nothing on this board is called {}",
+                reference.trim()
+            ))
+        })
+    }
+
+    /// `resolve`, but None, not an error, when nothing is called that.
+    pub fn find(&self, reference: &str) -> Result<Option<String>> {
         let wanted = reference.trim();
         if wanted.is_empty() {
             return Err(Error::Invalid(
@@ -276,7 +290,7 @@ impl BoardView {
             .find(|node| node.id == wanted)
             .or_else(by_file)
         {
-            return Ok(node.id.clone());
+            return Ok(Some(node.id.clone()));
         }
         let key = wanted.to_lowercase();
         let named: Vec<&NodeView> = self
@@ -288,15 +302,13 @@ impl BoardView {
             })
             .collect();
         match named.as_slice() {
-            [] => Err(Error::Invalid(format!(
-                "Nothing on this board is called {wanted}"
-            ))),
+            [] => Ok(None),
             [first, rest @ ..]
                 if rest
                     .iter()
                     .all(|node| node.file.is_some() && node.file == first.file) =>
             {
-                Ok(first.id.clone())
+                Ok(Some(first.id.clone()))
             }
             many => {
                 let ids: Vec<&str> = many.iter().map(|node| node.id.as_str()).collect();

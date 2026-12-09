@@ -120,6 +120,11 @@ pub fn action(name: &str, input: &Value) -> Option<String> {
         "place_code_picture" => format!("draw a picture with code in {deck}"),
         "run_code_picture" => format!("run the code of a picture in {deck}"),
         "rerun_code_pictures" => format!("run the code pictures of {deck} again"),
+        "deck_script" => match text(input, "kind") {
+            "run" => format!("run the script {} of {deck}", quoted(text(input, "name"))),
+            "list" | "read" | "design_get" => format!("read the scripts of {deck}"),
+            _ => format!("save a script or note beside {deck}"),
+        },
         "delete_slides" => format!("delete slides from {deck}"),
         "add_slide" => format!("add a slide to {deck}"),
         "set_cells" => format!("fill cells in {deck}"),
@@ -315,6 +320,22 @@ pub fn told(kasten: &Kasten, name: &str, input: &Value, value: &Value) -> Option
             format!("Added the picture {}", quoted(text(done, "path"))),
             vec![],
         ),
+        "deck_script" => {
+            let path = deck_path(done);
+            let deck = deck_words(kasten, input, &path);
+            match text(input, "kind") {
+                "run" => (
+                    format!(
+                        "Ran the script {} of {deck}{}",
+                        quoted(text(input, "name")),
+                        lint_words(&done["lint"])
+                    ),
+                    vec![path],
+                ),
+                "list" | "read" | "design_get" => (format!("Read the scripts of {deck}"), vec![]),
+                _ => (format!("Saved a script or note beside {deck}"), vec![]),
+            }
+        }
         "export" => (format!("Exported {}", quoted(text(done, "path"))), vec![]),
         other => {
             let path = deck_path(done);

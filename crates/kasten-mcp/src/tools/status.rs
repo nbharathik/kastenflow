@@ -33,7 +33,11 @@ pub(crate) fn mode(kasten: &Kasten) -> Value {
 }
 
 /// The status, and the problems in it (the sentences `--check` exits 1 for).
-pub(crate) fn health(kasten: &Kasten, session: Option<&Session>) -> (Value, Vec<String>) {
+pub(crate) fn health(
+    kasten: &Kasten,
+    session: Option<&Session>,
+    transport: &str,
+) -> (Value, Vec<String>) {
     let mut problems = Vec::new();
     let history = kasten.has_history();
     if !history {
@@ -50,6 +54,7 @@ pub(crate) fn health(kasten: &Kasten, session: Option<&Session>) -> (Value, Vec<
     problems.extend(drawing.problems);
     let value = json!({
         "version": kasten_core::VERSION,
+        "build": crate::build::block(kasten, transport),
         "vault": canonical(kasten.root()),
         "history": history,
         "session": session.map(|s| json!({ "id": s.id, "client": s.client })),
@@ -62,7 +67,16 @@ pub(crate) fn health(kasten: &Kasten, session: Option<&Session>) -> (Value, Vec<
     (value, problems)
 }
 
-/// The tool: what `health` says.
+/// The tool: what `health` says, for a caller that is not a connected client (the app's chat, a test).
 pub(crate) fn server_status(kasten: &Kasten, session: Option<&Session>) -> Result<Value> {
-    Ok(health(kasten, session).0)
+    server_status_over(kasten, session, "in-process")
+}
+
+/// The tool as a connected client asks for it, over `transport` (`stdio` or `http`).
+pub(crate) fn server_status_over(
+    kasten: &Kasten,
+    session: Option<&Session>,
+    transport: &str,
+) -> Result<Value> {
+    Ok(health(kasten, session, transport).0)
 }

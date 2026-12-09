@@ -55,17 +55,17 @@ const MOST_PROBLEMS: usize = 8;
 pub(super) fn spec() -> ToolSpec {
     ToolSpec {
         name: "deck_from_note".to_owned(),
-        description: "Makes a new deck from a note of the vault and returns where it is and what lint thinks of it. The note's headings become slides: the list under a heading is the slide, the note's prose under it becomes the speaker notes. Its pictures become picture slides placed at their own proportions, and the citation keys it uses ([@key], \\cite{key}) that the vault's .bib files know become the slide's footer, with a references slide at the end. `include_linked` also turns the notes it links to into sections. Layouts are chosen for what is on each slide. Use it to start a talk from what the person already wrote, then refine slide by slide with the other deck tools and lint after every batch; a note that has no headings gives one slide. Like create_deck it never replaces a deck, and it is held to the same limits and review. To plan the slides first, call it with `draft: true`: it makes nothing and answers the storyboard, one entry for each section of the note (title, point, evidence, notes, layout, and the section it came from); change the entries (reorder, merge, drop, rewrite) and call it again with `storyboard` set to them to make the deck, whose slides remember the sections they came from so the person can bring them up to date when the note changes.".to_owned(),
+        description: "Makes a new deck from a note: each heading becomes a slide with its list, the prose becomes speaker notes, pictures become picture slides, and known citation keys become footers and a references slide. Returns the deck's path and lint. Never replaces a deck; same limits and review as create_deck. To plan first, call with `draft: true` (makes nothing, answers a storyboard), change the entries and call again with them as `storyboard`.".to_owned(),
         input_schema: json!({
             "type": "object",
             "properties": {
-                "note": { "type": "string", "description": "The note to make the deck from: its title, its path (such as projects/talk/pages/plan.md) or its id." },
-                "include_linked": { "type": "boolean", "description": "Also make sections of the notes it links to (the first six, a few slides each). Off by default." },
+                "note": { "type": "string", "description": "The note's id, title or vault path." },
+                "include_linked": { "type": "boolean", "description": "Also make sections of the notes it links to (the first six)." },
                 "title": { "type": "string", "description": "The deck's title, if not the note's." },
-                "theme": { "type": "string", "description": "Light (default), Dark, Serif, Lecture, Minimal, Bold, Modern, Academic, Pitch, Dark Studio or Warm Paper." },
-                "project": { "type": "string", "description": "The project to make the deck in, as list_notes names a note's project (its folder under projects/). Without one the deck goes to the library." },
-                "draft": { "type": "boolean", "description": "Only draft: answer the storyboard (the slides the note would make) and make no deck. Off by default." },
-                "split": { "type": "integer", "minimum": 0, "maximum": 6, "description": "With `draft`: the heading level a slide starts at (1 to 6); 0 or left out for the level that suits the note." },
+                "theme": { "type": "string", "description": "A built-in theme; Light by default." },
+                "project": { "type": "string", "description": "Folder under projects/; left out means the library." },
+                "draft": { "type": "boolean", "description": "Only answer the storyboard; make no deck." },
+                "split": { "type": "integer", "minimum": 0, "maximum": 6, "description": "With `draft`: heading level a slide starts at; 0 chooses." },
                 "storyboard": {
                     "type": "array",
                     "description": "The entries of a draft, changed as you like, to make the deck from instead of the note's own headings.",

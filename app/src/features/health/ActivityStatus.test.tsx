@@ -23,14 +23,14 @@ const report = (patch: Partial<Health> = {}): Health => ({
 
 let vault: MemoryVault;
 
-/** The health the vault answers with. */
+/** The light look the vault answers with (a whole report has every field of it). */
 function answer(health: Health) {
-  vi.spyOn(vault, "vaultHealth").mockResolvedValue(health);
+  vi.spyOn(vault, "vaultActivity").mockResolvedValue(health);
 }
 
 beforeEach(async () => {
   vault = new MemoryVault({ "library/a.md": "---\ntitle: A\n---\nText\n" });
-  useHealth.setState({ health: null, error: null });
+  useHealth.setState({ health: null, activity: null, error: null });
   useShell.setState({ saveStates: {} });
   useVaultStatus.setState({ status: null, error: null });
   useSettingsJump.setState({ target: null });
@@ -51,7 +51,15 @@ describe("the activity indicator in the status area", () => {
     render(<ActivityStatus />);
     expect(indicator().dataset.activity).toBe("saved");
     expect(indicator().textContent).toContain("Saved");
-    await waitFor(() => expect(vault.vaultHealth).toHaveBeenCalled());
+    await waitFor(() => expect(vault.vaultActivity).toHaveBeenCalled());
+  });
+
+  it("takes only the light look: the full report is not read for the bar", async () => {
+    answer(report());
+    const whole = vi.spyOn(vault, "vaultHealth");
+    render(<ActivityStatus />);
+    await waitFor(() => expect(vault.vaultActivity).toHaveBeenCalled());
+    expect(whole).not.toHaveBeenCalled();
   });
 
   it("follows each page's save state: Saving while it is edited, Failed when it could not be saved", async () => {

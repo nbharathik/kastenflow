@@ -88,7 +88,7 @@
   bottom: -1px;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--ks-accent);
+  background: var(--ks-ink);
 }
 .ks-sp-tab:focus-visible {
   outline: 2px solid var(--ks-accent);
@@ -133,4 +133,11 @@
 .ks-sp-empty p {
   margin: 0;
   line-height: 1.5;
+}
+
+/* The deck notes, drawn by the host, fill the panel and scroll on their own. */
+.ks-sp-notes {
+  height: 100%;
+  min-height: 0;
+  margin: 0 -12px;
 }

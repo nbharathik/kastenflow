@@ -13,6 +13,9 @@ use crate::time::Instant;
 /// backup is known to hold (the one last sent, the one last fetched).
 pub(super) type ExtrasKey = (Option<String>, Vec<String>);
 
+/// How long the size of the history's objects is kept before the folder is walked again.
+const SIZE_EVERY_MS: u64 = 60_000;
+
 impl Kasten {
     /// Whether the backup at `url` was rewritten: Some(true) when it no
     /// longer holds the commit sent from here, Some(false) when it does,
@@ -78,15 +81,23 @@ impl Kasten {
     /// backup is known to hold stay as they are.
     fn extras_for(&self, history: &History, known: Vec<String>) -> BackupExtras {
         let key: ExtrasKey = (history.head(), known);
-        if let Some((kept, extras)) = &self.state().backup_extras
+        let previous = self.state().backup_extras.clone();
+        if let Some((kept, extras, _)) = &previous
             && *kept == key
         {
             return extras.clone();
         }
-        // Counted with no lock held: the repository has its own.
+        // Counted with no lock held: the repository has its own. The size of the objects is a walk of a folder, so it is
+        // looked at again only after SIZE_EVERY_MS, not for every commit the status is asked after.
         let hidden: Vec<&str> = key.1.iter().map(String::as_str).collect();
-        let extras = history.extras(&hidden);
-        self.state().backup_extras = Some((key, extras.clone()));
+        let now = Instant::now().millis;
+        let (extras, sized_at) = match &previous {
+            Some((_, old, at)) if now.saturating_sub(*at) < SIZE_EVERY_MS => {
+                (history.extras_sized(&hidden, old.repo_size), *at)
+            }
+            _ => (history.extras(&hidden), now),
+        };
+        self.state().backup_extras = Some((key, extras.clone(), sized_at));
         extras
     }
 

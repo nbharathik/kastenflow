@@ -149,12 +149,20 @@ function grouped(parts: Part[]): ({ part: Exclude<Part, { kind: "tool" }>; at: n
   return out;
 }
 
+/** The name of the tool the answer is waiting on (its last part, with no result yet), so a long call is never silent. */
+function runningTool(parts: Part[]): string | null {
+  const last = parts[parts.length - 1];
+  return last?.kind === "tool" && last.result === null ? last.call.name : null;
+}
+
 /** The line under a working answer: how long it has worked, and the step it is on. */
-function WorkingLine({ since, step }: { since: number | undefined; step: number | undefined }) {
+function WorkingLine({ since, step, doing }: { since: number | undefined; step: number | undefined; doing: string | null }) {
   const seconds = useElapsed(since, true);
   return (
     <p className="kasten-chat-step">
-      <span>Working · {clock(seconds)}</span>
+      <span>
+        {doing ?? "Working"} · {clock(seconds)}
+      </span>
       {step !== undefined && (
         <>
           {" · "}
@@ -193,7 +201,7 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
         </p>
       )}
       {streaming && answer.parts.length > 0 && <span className="kasten-chat-caret" aria-hidden="true" />}
-      {streaming && <WorkingLine since={answer.startedAt} step={step} />}
+      {streaming && <WorkingLine since={answer.startedAt} step={step} doing={runningTool(answer.parts)} />}
       {answer.retry && (
         <p className="kasten-chat-retry" role="status">
           {answer.retry}

@@ -72,19 +72,33 @@
   outline-offset: -2px;
 }
 
+/* The notes are written like a page: the same type as the presenter's view (`.ks-show-notes`), no Markdown marks. */
 .ks-notes-text {
+  position: relative;
   flex: 1;
   min-height: 0;
   width: 100%;
-  padding: 10px 16px;
-  border: 0;
+  margin: 0;
+  padding: 8px 18px 14px;
+  overflow-y: auto;
   outline: none;
-  resize: none;
-  background: transparent;
   color: var(--ks-ink);
-  font: inherit;
-  line-height: 1.5;
+  cursor: text;
 }
-.ks-notes-text::placeholder {
+.ks-notes-text.ks-show-notes {
+  margin: 0;
+}
+.ks-notes-text[data-empty="true"]::before {
+  content: attr(data-placeholder);
+  position: absolute;
   color: var(--ks-faint);
+  pointer-events: none;
+}
+
+/* The notes, styled as they are typed (Markdown marks turn into styles); the deck keeps Markdown. */
+.ks-notes-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }

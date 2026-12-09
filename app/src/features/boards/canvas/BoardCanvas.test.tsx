@@ -16,6 +16,7 @@ import { useBoards } from "../store";
 import { BoardCanvas, BoardView, boardDeps } from "./BoardCanvas";
 import { BoardController } from "./state/controller";
 import { connect } from "./state/gestures";
+import { leaseBoard, rekeyBoard } from "./state/registry";
 import { mockReactFlow, reportResizes } from "./test/flow-mocks";
 import { placeOn, sideFor } from "./toolbar/ContextMenu";
 import { forgetTrails } from "./trail";
@@ -205,6 +206,34 @@ describe("the whiteboard", () => {
     expect(crumbs.textContent).toContain("Inner");
     fireEvent.click(within(crumbs).getByRole("button", { name: "Main" }));
     expect(useWorkspace.getState().place).toEqual({ view: "boards", path: MAIN });
+  });
+
+  it("leaves the problem of one board behind when the path becomes another board, which starts afresh", async () => {
+    const read = vault.board.bind(vault);
+    vault.board = async (path) => {
+      if (path === "library/broken.canvas") throw new Error("The board is damaged");
+      return read(path);
+    };
+    const view = render(<BoardCanvas path="library/broken.canvas" />);
+    expect(await view.findByText("The board is damaged")).toBeTruthy();
+    view.rerender(<BoardCanvas path={INNER} />);
+    const board = await view.findByLabelText("Whiteboard: Inner");
+    expect(view.queryByText("The board is damaged")).toBeNull();
+    // Going on to another board draws its canvas anew (its own view and tools).
+    view.rerender(<BoardCanvas path={MAIN} />);
+    expect(view.queryByLabelText("Whiteboard: Inner")).toBeNull();
+    const next = await view.findByLabelText("Whiteboard: Main");
+    expect(next).not.toBe(board);
+  });
+
+  it("gives a trashed board's controller up at once, so a board put back is read again", async () => {
+    const first = await leaseBoard(MAIN, async () => new BoardController(MAIN, await vault.board(MAIN), boardDeps(vault, MAIN)), vault).board;
+    const trashed = await useWorkspace.getState().trash(MAIN, true);
+    await useWorkspace.getState().restore(trashed!);
+    const lease = leaseBoard(MAIN, async () => new BoardController(MAIN, await vault.board(MAIN), boardDeps(vault, MAIN)), vault);
+    expect(await lease.board).not.toBe(first);
+    lease.release();
+    rekeyBoard(MAIN);
   });
 
   it("shows a note on two boards the same, and edits reach both", async () => {

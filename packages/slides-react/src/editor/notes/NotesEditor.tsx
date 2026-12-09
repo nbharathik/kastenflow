@@ -1,0 +1,131 @@
+import { type JSX, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import { Notes } from "../../present/notes.tsx";
+import { undoKey } from "../filmstrip/keys.ts";
+import type { EditorSession } from "../session/session.ts";
+import { useEditorValue } from "../useEditor.ts";
+import { type Style, styleOfKey } from "./format.ts";
+import { applyRich, inlineShortcut, lineShortcut } from "./rich.ts";
+import { toMarkdown } from "./to-markdown.ts";
+
+/** How long after the last key the words are written to the slide. */
+export const WRITE_DELAY = 600;
+
+/**
+ * The notes of one slide, written in like a page: bold shows bold and a list shows as a list, the way the presenter sees them, and
+ * no Markdown marks show (the deck keeps them as Markdown all the same). What is typed stays here until it is written to the slide:
+ * a moment after the last key, when the focus leaves, and when this editor goes away because another slide is shown.
+ */
+export function NotesEditor({ session, slideId }: { session: EditorSession; slideId: string }): JSX.Element {
+  const stored = useEditorValue(session, (state) => state.deck.slides.find((slide) => slide.id === slideId)?.notes ?? "");
+  const pending = useRef<string | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const box = useRef<HTMLDivElement>(null);
+  const seedBox = useRef<HTMLDivElement>(null);
+  /** The Markdown the box shows now: what it was filled with, or what was typed since. */
+  const shown = useRef<string | null>(null);
+  // The notes drawn out of sight, then copied into the box: the box's own content is the person's, never React's.
+  const [seed, setSeed] = useState({ text: stored });
+  const [empty, setEmpty] = useState(stored === "");
+
+  const write = useCallback(() => {
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+    const text = pending.current;
+    if (text === null) return;
+    pending.current = null;
+    // A slide that has gone has no notes to write.
+    if (!session.state.deck.slides.some((slide) => slide.id === slideId)) return;
+    session.slides.setNotes(text, slideId);
+    const written = session.state.deck.slides.find((slide) => slide.id === slideId)?.notes ?? "";
+    if (written !== text) pending.current = text;
+  }, [session, slideId]);
+
+  // Goes before the editor leaves, and before the session ends.
+  useLayoutEffect(() => write, [write]);
+  // The session's flush (quit, switching vaults, "Keep mine") writes the words still waiting here too.
+  useEffect(() => session.registerOpenWriter(write), [session, write]);
+
+  useLayoutEffect(() => {
+    const target = box.current;
+    if (!target) return;
+    const drawn = seedBox.current?.firstElementChild;
+    target.replaceChildren(...(drawn ? [...drawn.cloneNode(true).childNodes] : []));
+    shown.current = seed.text;
+    setEmpty(seed.text === "");
+  }, [seed]);
+
+  // Notes changed from outside (undo, another window) while nothing typed is waiting: the box shows them.
+  useLayoutEffect(() => {
+    if (pending.current === null && stored !== shown.current) setSeed({ text: stored });
+  }, [stored]);
+
+  const typed = () => {
+    const target = box.current;
+    if (!target) return;
+    const text = toMarkdown(target);
+    shown.current = text;
+    // Anything typed, even one space or an empty bullet, hides the hint.
+    setEmpty(target.textContent === "" && !target.querySelector("li, h3, h4, blockquote, pre"));
+    pending.current = text;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(write, WRITE_DELAY);
+  };
+
+  const style = (which: Style) => {
+    const target = box.current;
+    if (!target) return;
+    applyRich(target, which);
+    typed();
+  };
+
+  return (
+    <div className="ks-notes-body">
+      <div
+        ref={box}
+        className="ks-notes-text ks-show-notes"
+        role="textbox"
+        aria-multiline="true"
+        aria-label="Speaker notes for this slide"
+        contentEditable
+        suppressContentEditableWarning
+        spellCheck
+        data-empty={empty}
+        data-placeholder="Click to add speaker notes"
+        onFocus={() => document.execCommand?.("defaultParagraphSeparator", false, "p")}
+        onInput={(event) => {
+          // Markdown typed as on a page: `- ` makes a list, `**words**` bold, and the marks go.
+          const input = event.nativeEvent as InputEvent;
+          if (input.inputType === "insertText" && box.current && !lineShortcut(box.current)) inlineShortcut(box.current);
+          typed();
+        }}
+        onBlur={write}
+        // Only the words come in: what is pasted takes the notes' own styles.
+        onPaste={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          document.execCommand?.("insertText", false, event.clipboardData.getData("text/plain"));
+          typed();
+        }}
+        onKeyDown={(event) => {
+          if (undoKey(event, session, pending.current !== null)) return;
+          const key = styleOfKey(event);
+          if (key) {
+            event.preventDefault();
+            event.stopPropagation();
+            style(key);
+            return;
+          }
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          write();
+          const root = event.currentTarget.closest(".ks-editor") ?? document;
+          root.querySelector<HTMLElement>(".ks-stage")?.focus();
+        }}
+      />
+      <div ref={seedBox} hidden aria-hidden="true">
+        <Notes markdown={seed.text} />
+      </div>
+    </div>
+  );
+}

@@ -165,7 +165,17 @@ export interface AppliedSetup {
   commit: string | null;
 }
 
+/** What setting up Skills did: the project to open, and the files it made (none when everything was there). */
+export interface SkillsSetup {
+  /** The Skills project's page. */
+  project: string;
+  folder: string;
+  written: string[];
+}
+
 export interface ProjectOps {
+  /** Sets up Skills in one step: the Skills project, the #skill tag database and three starter pages; safe to run again, it only adds what is missing. */
+  setupSkills(): Promise<SkillsSetup>;
   /** Changes a project page's status, health, next action and review days in one commit. */
   setProjectState(path: string, change: ProjectStateChange): Promise<NoteFile>;
   /** Every project (archived ones too), by title, with its counts. `today` is the person's day, `YYYY-MM-DD`; it decides what is overdue and due. */
@@ -188,6 +198,7 @@ export interface ProjectOps {
 
 /** What a call about a draft does, for each call of `ProjectOps`. */
 export const PROJECT_RULES = {
+  setupSkills: "pass",
   setProjectState: "pass",
   projectSummaries: "pass",
   listSetups: "pass",

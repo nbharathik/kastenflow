@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { formatCount } from "../../lib/format-count";
 import type { TagSchema, TaskRow } from "../../lib/vault/types";
 import { Disclosure } from "../../ui/Disclosure";
 import { activityByDay, dateItems, dateRanges } from "../calendar/dates";
@@ -49,7 +50,7 @@ export function DayActivity({ day }: { day: string }) {
     [found.made.length, "made"],
     [found.edited.length, "edited"],
   ] as const;
-  const summary = parts.filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`);
+  const summary = parts.filter(([n]) => n > 0).map(([n, what]) => `${formatCount(n)} ${what}`);
   if (summary.length === 0) return null;
   return (
     <Disclosure id="journal.on-this-day" title="On this day" meta={summary.join(" · ")}>

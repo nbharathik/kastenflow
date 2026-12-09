@@ -9,7 +9,6 @@
   min-height: var(--ks-bar);
   padding: 0 8px;
   overflow: hidden;
-  transition: height var(--ks-base) var(--ks-ease);
 }
 .ks-tb-groups {
   flex: 1 1 0;
@@ -111,10 +110,10 @@
 }
 :is(.ks-toolbar, .ks-tb-more) .ks-icon-btn.is-on,
 :is(.ks-toolbar, .ks-tb-more) .ks-icon-btn.is-on:hover:not(:disabled) {
-  color: var(--ks-accent);
+  color: var(--ks-ink);
 }
 :is(.ks-toolbar, .ks-tb-more) .ks-icon-btn.is-on:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ks-accent) 18%, transparent);
+  background: var(--ks-pressed);
 }
 :is(.ks-toolbar, .ks-tb-more) .ks-icon-btn.has-text {
   font-size: 13px;
@@ -123,7 +122,7 @@
   color: var(--ks-ink);
 }
 :is(.ks-toolbar, .ks-tb-more) .ks-icon-btn.is-on .ks-btn-text {
-  color: var(--ks-accent);
+  color: var(--ks-ink);
 }
 :is(.ks-toolbar, .ks-tb-more) .ks-icon-btn:disabled .ks-btn-text {
   color: inherit;
@@ -302,8 +301,6 @@
   color: var(--ks-faint);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .ks-shape-grid {
   display: grid;
@@ -332,8 +329,8 @@
   outline-offset: -1px;
 }
 .ks-shape-cell.is-on {
-  background: var(--ks-soft);
-  color: var(--ks-accent);
+  background: var(--ks-selected);
+  color: var(--ks-ink);
 }
 
 /* The tooltip: drawn by the toolbar, since the row clips the kit's own. */

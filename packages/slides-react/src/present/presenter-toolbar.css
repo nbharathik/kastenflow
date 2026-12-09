@@ -1,0 +1,82 @@
+/* The presenter's toolbar: a row of groups in the foot of the presenter's view. Each opens its list upward, over the slide's column only
+   while it is open; closed, it takes no room from the slide. */
+
+.ks-pt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ks-pt-group {
+  position: relative;
+}
+
+.ks-pt-popup.ks-pv-menu {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 4px);
+  left: 0;
+  max-width: 320px;
+}
+
+.ks-pt-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  color: var(--ks-pv-dim);
+}
+
+.ks-pt-field input {
+  width: 5em;
+  padding: 4px 8px;
+  border: 1px solid var(--ks-pv-line);
+  border-radius: 6px;
+  background: var(--ks-pv-bg);
+  color: var(--ks-pv-fg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.ks-pt-field input:focus-visible,
+.ks-pt-pick:focus-visible,
+.ks-pt-group > .ks-pv-button:focus-visible {
+  outline: 2px solid var(--ks-pv-accent);
+  outline-offset: 1px;
+}
+
+.ks-pt-note {
+  margin: 0;
+  padding: 0 10px 6px;
+  color: var(--ks-pv-dim);
+}
+
+.ks-pt-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 4px;
+  max-height: 200px;
+  padding: 4px 6px 6px;
+  overflow-y: auto;
+}
+
+.ks-pt-pick {
+  padding: 4px 0;
+  border: 1px solid var(--ks-pv-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ks-pv-fg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.ks-pt-pick:hover {
+  border-color: var(--ks-pv-dim);
+}
+
+.ks-pt-pick[aria-current="true"] {
+  border-color: var(--ks-pv-accent);
+  color: var(--ks-pv-accent);
+}

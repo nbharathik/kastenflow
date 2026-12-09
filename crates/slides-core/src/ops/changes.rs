@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::model::{Deck, Present, Section, Size, Slide, Theme};
+use crate::model::{ArchivedSlide, Deck, Present, Section, Size, Slide, Theme};
 
 /// The slides, order, theme and details an operation may change or create.
 #[derive(Clone, Debug, Default)]
@@ -67,6 +67,9 @@ model! {
         pub size: Size,
         pub sections: Vec<Section>,
         pub present: Present,
+        /// The slides put aside, as `Deck::archive` has them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub archive: Vec<ArchivedSlide>,
     }
 }
 
@@ -77,6 +80,7 @@ impl Meta {
             size: deck.size.clone(),
             sections: deck.sections.clone(),
             present: deck.present.clone(),
+            archive: deck.archive.clone(),
         }
     }
 }
@@ -182,6 +186,7 @@ impl Snapshot {
             deck.size = meta.size;
             deck.sections = meta.sections;
             deck.present = meta.present;
+            deck.archive = meta.archive;
         }
     }
 
@@ -276,6 +281,7 @@ impl Changes {
             deck.size = meta.size.clone();
             deck.sections = meta.sections.clone();
             deck.present = meta.present.clone();
+            deck.archive = meta.archive.clone();
         }
     }
 

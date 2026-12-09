@@ -50,13 +50,22 @@ function loadExpanded(): Set<string> {
 
 /** Which rows are open, shared by every tree and kept across restarts. */
 const expanded = loadExpanded();
+/** Rows a person closed although they hold the open page (or match the filter), which would keep them open: for as long as the window lives. */
+const closed = new Set<string>();
 
-export function useExpanded(path: string, auto: boolean): [boolean, () => void] {
+/** Whether a row is open: by the person's choice, or because it holds the open page (`auto`), unless the person closed it since;
+ * `force` (a typed filter finds something in it) opens it whatever was chosen. */
+export function useExpanded(path: string, auto: boolean, force = false): [boolean, () => void] {
   const [, redraw] = useState(0);
-  const open = expanded.has(path) || auto;
+  const open = force || ((expanded.has(path) || auto) && !closed.has(path));
   const toggle = () => {
-    if (open) expanded.delete(path);
-    else expanded.add(path);
+    if (open) {
+      expanded.delete(path);
+      closed.add(path);
+    } else {
+      expanded.add(path);
+      closed.delete(path);
+    }
     try {
       localStorage.setItem(EXPANDED_KEY, JSON.stringify([...expanded]));
     } catch {
@@ -131,11 +140,13 @@ export const TreeRow = memo(function TreeRow({ note, depth = 0, extras }: { note
   const children = useWorkspace((s) => sidebarRows(s.notes, note, showCards || filter !== null, pins));
   const favourite = usePrefs((s) => s.favourites.includes(note.path));
   const pinned = pins.includes(note.path);
-  const [open, toggle] = useExpanded(note.path, holdsCurrent || Boolean(filter?.open.has(note.path)));
+  const [open, toggle] = useExpanded(note.path, holdsCurrent, Boolean(filter?.open.has(note.path)));
   const [renaming, setRenaming] = useState(false);
   const hasBoards = useBoards((s) => note.kind === "project" && s.list.some((b) => b.project === note.project));
   const hasDecks = useDecks((s) => note.kind === "project" && s.list.some((d) => d.project === note.project));
   const hasDiagrams = useDiagrams((s) => note.kind === "project" && s.list.some((d) => d.project === note.project));
+  // A project with only whiteboards, decks or diagrams has something to open too.
+  const holdsRows = children.length > 0 || hasBoards || hasDecks || hasDiagrams;
   // The page this one is inside, to take it out again.
   const holder = useWorkspace((s) => (note.parent ? treeOf(s.notes).byId.get(note.parent) : undefined));
   // Whether it can go up (1) or down (2) among the sub-pages beside it.
@@ -189,7 +200,7 @@ export const TreeRow = memo(function TreeRow({ note, depth = 0, extras }: { note
             void moveStep(note.path, e.key === "ArrowUp" ? -1 : 1).then((moved) => moved && refocusRow(note.path));
             return;
           }
-          treeKey(e, { open, canOpen: children.length > 0, toggle });
+          treeKey(e, { open, canOpen: holdsRows, toggle });
         }}
         {...nestDrop.handlers}
         data-drop-into={nestDrop.over ? "" : undefined}
@@ -203,7 +214,7 @@ export const TreeRow = memo(function TreeRow({ note, depth = 0, extras }: { note
         <button
           type="button"
           aria-label={open ? `Collapse ${titleOf(note)}` : `Expand ${titleOf(note)}`}
-          className={`grid size-5 shrink-0 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink ${children.length ? "" : "invisible"}`}
+          className={`grid size-5 shrink-0 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink ${holdsRows ? "" : "invisible"}`}
           onClick={toggle}
         >
           <Icon name="chevron" className={`size-3.5 transition-transform ${open ? "rotate-90" : ""}`} />
@@ -242,7 +253,7 @@ export const TreeRow = memo(function TreeRow({ note, depth = 0, extras }: { note
             onDoubleClick={() => !picking && note.kind !== "journal" && startRename()}
             aria-current={active ? "page" : undefined}
             aria-pressed={picking ? picked : undefined}
-            aria-expanded={children.length > 0 ? open : undefined}
+            aria-expanded={holdsRows ? open : undefined}
             aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
             data-row-title=""
           >
@@ -253,7 +264,7 @@ export const TreeRow = memo(function TreeRow({ note, depth = 0, extras }: { note
           </button>
         )}
         {extras?.badge ?? (pinned ? <PinMark /> : null)}
-        <span className="hidden items-center group-focus-within:flex group-hover:flex">
+        <span className="hidden items-center group-focus-within:flex group-hover:flex has-[[aria-expanded=true]]:flex">
           <Menu
             label={`More for ${titleOf(note)}`}
             float

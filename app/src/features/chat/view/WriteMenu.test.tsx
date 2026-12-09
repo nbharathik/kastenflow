@@ -12,6 +12,7 @@ import { savedOf } from "../saved-thread";
 import { useChat } from "../store";
 import { CLAUDE, resetChat, scriptedChat, type Scripted } from "../test-kit";
 import { Conversation } from "./Conversation";
+import { WriteMenu } from "./WriteMenu";
 
 let chat: Scripted;
 
@@ -88,8 +89,22 @@ describe("the chat's … menu", () => {
     expect(useWorkspace.getState().toasts.some((t) => /Review everything is on/.test(t.text))).toBe(true);
   });
 
-  it("and to Autonomous agents", async () => {
+  it("offers no write choices for a coding agent, which saves its changes in a session of its own", async () => {
+    await show();
+    cleanup();
+    const thread = { id: "t9", direct: false, auto: false, streaming: false, changed: false, session: null, undone: false, provider: "Claude Code (CLI)" } as const;
+    render(<WriteMenu thread={thread} />);
+    await openMenu();
+    expect(within(screen.getByRole("menu")).queryAllByRole("menuitemcheckbox")).toEqual([]);
+    expect(screen.getByRole("menu").textContent).toMatch(/coding agent saves its changes in a session of its own/);
+  });
+
+  it("and to Autonomous agents, shown as an icon with the name as its label", async () => {
     await show("autonomous");
-    expect(document.querySelector(".kasten-chat-write-label")?.textContent).toBe("Autonomous agents");
+    const mark = document.querySelector(".kasten-chat-write-label");
+    expect(mark?.textContent).toBe("");
+    expect(mark?.querySelector("svg")).not.toBeNull();
+    expect(mark?.getAttribute("title")).toBe("Autonomous agents");
+    expect(mark?.getAttribute("aria-label")).toBe("Autonomous agents");
   });
 });

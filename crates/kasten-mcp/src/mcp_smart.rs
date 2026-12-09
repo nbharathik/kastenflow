@@ -19,7 +19,7 @@ use crate::tools;
 #[tool_router(router = smart_request_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "Smart pages are off, so none of their tools are listed. Use this to ask the person to turn them on: give a short reason (what you would make and why a normal page will not do), and a project if you need them only there. It makes nothing and turns nothing on; the request waits for the person in their list of changes to review, in every mode, and only they can accept it. If they decline, go on with normal pages, tables, boards and diagrams. Ask once; do not ask again until you are told they are on."
+        description = "Smart pages are off, so their tools are not listed. Asks the person to turn them on: give a short reason (what you would make and why a normal page will not do), and a project if you need them only there. It makes nothing and turns nothing on; the request waits for the person's review in every mode. If they decline, go on with normal pages, tables, boards and diagrams. Ask once."
     )]
     async fn request_smart_pages(
         &self,
@@ -35,7 +35,7 @@ impl KastenServer {
 #[tool_router(router = smart_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "Makes a smart page: a page with its own code (html, js, css, data) that the app runs in place of the page's text, to show live views of the user's notes. Send the files (text only, an index.html among them, at most 200 KB together) and, if the page reads notes, the queries it uses by name; a smart.yaml is made for you. The page and its files are made together as one change that one undo takes back, and in Review mode they wait for the user as one proposal. Run smart_check on it afterwards."
+        description = "Makes a smart page: a page with its own code that the app runs in place of the page's text, to show live views of the user's notes. Send the files (text only, an index.html among them, at most 200 KB together) and the queries it reads by name; a smart.yaml is made for you. One change, one undo; in Review mode it waits as one proposal. Run smart_check afterwards."
     )]
     async fn smart_create(
         &self,
@@ -48,7 +48,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Reads a smart page: each file with its hash (and its text, up to a size), the manifest, the last errors the page reported while open in the app, and the data its queries return now. Send a hash back as base_hash when you change a file. Use file to read one file whole.",
+        description = "Reads a smart page: each file with its hash (and text, up to a size), the manifest, the last errors the page reported in the app, and the data its queries return now. Send a hash back as base_hash when you change a file. Use file to read one whole.",
         annotations(read_only_hint = true)
     )]
     async fn smart_read(&self, Parameters(a): Parameters<SmartReadArgs>) -> CallToolResult {
@@ -56,7 +56,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Changes one file of a smart page with steps: replace one piece of text with another (it must be in the file once), or rewrite the whole file. base_hash must be the hash smart_read gave: when the file changed since, nothing is written, so read it again and redo the change. Send line feeds in the text; a file with mixed line endings must match exactly. A locked page is refused, and in Review mode the change waits for the user (pending_review)."
+        description = "Changes one file of a smart page with steps: replace one piece of text (it must be in the file once), or rewrite the whole file. base_hash must be the hash smart_read gave: if the file changed since, nothing is written, so read it again. Send line feeds; a file with mixed line endings must match exactly. A locked page is refused; in Review mode the change waits (pending_review)."
     )]
     async fn smart_edit(
         &self,
@@ -95,7 +95,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Checks a smart page's files and says what to fix: each finding has a severity (error, warning, info), the file, the line and a sentence. It looks for HTML that is not closed, web addresses and network calls (a page has no network), files the page loads that are not there, queries that do not fit their tag's properties, a kit version this app does not have, and files over the size limits. It reads the files and does not run the page. It is a text check, not a parser: it can miss a script error or an address built from pieces, and the app's sandbox, not this check, keeps a page offline.",
+        description = "Checks a smart page's files and says what to fix (unclosed HTML, network use, missing files, queries that do not fit their tag, size limits). A text check: it does not run the page and can miss script errors.",
         annotations(read_only_hint = true)
     )]
     async fn smart_check(&self, Parameters(a): Parameters<SmartCheckArgs>) -> CallToolResult {
@@ -103,7 +103,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Cannot draw a picture of a smart page yet: it answers drawn: false with the reason (not an error), after checking that the page and the view exist. Use smart_check for what is wrong with the files and smart_read for the errors the page reported while it was open in the app.",
+        description = "Cannot draw a smart page yet: it answers drawn: false with the reason (not an error), after checking the page and view exist. Use smart_check for file problems and smart_read for the errors the page reported in the app.",
         annotations(read_only_hint = true)
     )]
     async fn smart_render(&self, Parameters(a): Parameters<SmartRenderArgs>) -> CallToolResult {

@@ -120,7 +120,8 @@ fn a_thinking_budget_goes_with_room_above_it_and_without_a_temperature() {
             .get("temperature")
             .is_none()
     );
-    // A temperature alone, and a longest answer alone.
+    // A temperature alone is not sent (the API turns one down); a longest
+    // answer alone is.
     let warm = Applied {
         temperature: Some(0.3),
         max_output: Some(2000),
@@ -128,8 +129,8 @@ fn a_thinking_budget_goes_with_room_above_it_and_without_a_temperature() {
     };
     let body = anthropic::body("m", 16_000, &call, &warm);
     assert_eq!(
-        (body["temperature"].as_f64(), body["max_tokens"].as_u64()),
-        (Some(0.3), Some(2000))
+        (body.get("temperature"), body["max_tokens"].as_u64()),
+        (None, Some(2000))
     );
     assert!(body.get("thinking").is_none());
 }
@@ -220,6 +221,7 @@ fn plan_model(account: &Arc<Account>, url: &str, effort: Option<Effort>) -> Http
             thinking_budget: Some(2000),
             temperature: Some(0.5),
             max_output: Some(900),
+            ..Applied::default()
         })
         .at(url)
 }

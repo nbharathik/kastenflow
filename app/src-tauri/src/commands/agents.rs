@@ -91,6 +91,22 @@ pub fn commit_changes(
     state.run(|k| k.commit_changes(&rev))
 }
 
+/// The one sentence Settings shows when the agent that last connected was offered an older server than this app ships.
+/// Nothing when it matches, and nothing when no agent has connected yet.
+#[tauri::command(async)]
+pub fn mcp_build_warning(state: State<'_, OpenVault>) -> Result<Option<String>, String> {
+    let kasten = state.require()?;
+    let Some(seen) = kasten_core::agent::load_mcp_seen(kasten.root()) else {
+        return Ok(None);
+    };
+    let (tools, router_hash) = kasten_mcp::build::shipped();
+    Ok(kasten_core::agent::mcp_stale_warning(
+        &seen,
+        tools,
+        &router_hash,
+    ))
+}
+
 /// The token clients send to this vault's MCP server over HTTP, made on
 /// first use: for "Copy token" in Settings. Only the main window may ask.
 #[tauri::command(async)]

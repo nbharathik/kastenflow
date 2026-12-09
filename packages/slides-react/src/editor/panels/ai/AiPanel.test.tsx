@@ -26,22 +26,22 @@ function probe(seen: AiPanelProps[]) {
   };
 }
 
-describe("the assistant tab", () => {
+describe("the assistant in the column at the right", () => {
   it("says it is available in KastenFlow when the host has no panel of its own", async () => {
-    await mount({ panel: "ai" });
-    const panel = screen.getByRole("tabpanel");
+    await mount({ dock: "ai" });
+    const panel = screen.getByRole("complementary", { name: "Assistant" });
     expect(within(panel).getByRole("heading", { name: "Assistant" })).toBeTruthy();
     expect(panel.textContent).toContain("Available in KastenFlow");
     expect(panel.querySelector("input, textarea")).toBeNull();
   });
 
   it("gives the host's panel the deck, the slide and the selection, and again when they change", async () => {
-    const kit = await mount({ panel: "ai", elements: [box(10), box(200)], select: [0] });
+    const kit = await mount({ dock: "ai", elements: [box(10), box(200)], select: [0] });
     const seen: AiPanelProps[] = [];
     kit.host.aiPanel = probe(seen);
-    // The panel is drawn again when the host gains one: open another tab and come back.
-    edit(() => kit.ui.openPanel("format"));
-    edit(() => kit.ui.openPanel("ai"));
+    // The panel is drawn again when the host gains one: close the column and open it again.
+    edit(() => kit.ui.openDock(null));
+    edit(() => kit.ui.openDock("ai"));
     const where = () => screen.getByTestId("where").textContent;
     expect(where()).toBe("Slide 2 of 2: Untitled slide in Panels (Light), 1 selected, 0 pending, no path");
     const first = seen.at(-1)!;
@@ -61,7 +61,7 @@ describe("the assistant tab", () => {
     const marked = JSON.parse(kit.engine.save());
     marked.slides[1]["x-agent"] = [{ at: 1_000, by: "claude-code", ids: kit.ids, session: "s1" }];
     edit(() => kit.session.load(JSON.stringify(marked)));
-    edit(() => kit.ui.openPanel("ai"));
+    edit(() => kit.ui.openDock("ai"));
     expect(screen.getByTestId("where").textContent).toContain("2 pending");
     edit(() => void screen.getByRole("button", { name: "Accept all now" }).click());
     expect(screen.getByTestId("where").textContent).toContain("0 pending");

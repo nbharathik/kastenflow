@@ -2,11 +2,13 @@
 //! keeping unknown keys, and the edits agents make. Boards on disk are
 //! tested in `tests/board.rs`.
 
+mod arrange;
 mod changes;
 mod connections;
 mod edits;
 mod extras;
 mod format;
+mod locks;
 mod refusals;
 mod shapes;
 mod source;

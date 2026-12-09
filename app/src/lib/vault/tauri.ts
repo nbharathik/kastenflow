@@ -83,6 +83,7 @@ function watchVault(events: VaultEvents): () => void {
     listen("vault-committed", () => events.committed()),
     listen<string>("vault-error", (e) => events.error(e.payload)),
     listen<Revision>("vault-revision", (e) => events.revised?.(e.payload)),
+    listen("vault-rescanned", () => events.rescanned?.()),
   ];
   return () => stops.forEach((stop) => void stop.then((fn) => fn(), () => {}));
 }
@@ -102,8 +103,8 @@ export function tauriVault(label: string): VaultClient {
     read: (path) => invoke<NoteFile>("read_note", { path }),
     create: ({ tags, props, body, ...note }: NewNote) => invoke<NoteFile>("create_note", { new: note, body: body ?? null, tags: tags ?? [], props: props ?? {} }),
     saveBody: (path, body, baseHash) => invoke<Saved>("save_note_body", { path, body, baseHash }),
-    setMeta: (path, key, value) => invoke<NoteFile>("set_note_meta", { path, key, value }),
-    rename: (path, title) => invoke<Renamed>("rename_note", { path, title }),
+    setMeta: (path, key, value, baseHash) => invoke<NoteFile>("set_note_meta", { path, key, value, baseHash: baseHash ?? null }),
+    rename: (path, title, baseHash) => invoke<Renamed>("rename_note", { path, title, baseHash: baseHash ?? null }),
     move: (path, project) => invoke<Placed>("move_note", { path, project }),
     moveToInbox: (path) => invoke<Placed>("move_to_inbox", { path }),
     nest: (path, parent) => invoke<Placed>("nest_note", { path, parent }),
@@ -129,6 +130,7 @@ export function tauriVault(label: string): VaultClient {
     history: (path, limit) => invoke<CommitInfo[]>("note_history", { path, limit }),
     version: (rev, path) => invoke<string | null>("note_version", { rev, path }),
     restoreVersion: (path, rev) => invoke<NoteFile>("restore_version", { path, rev }),
+    nameVersion: (path, label) => invoke<string>("name_version", { path, label }),
     restoreVault: (rev) => invoke<VaultRestore>("restore_vault", { rev }),
     commitEdits: () => invoke<string | null>("commit_edits"),
     status: () => invoke<VaultStatus>("vault_status"),
@@ -184,7 +186,7 @@ export function tauriVault(label: string): VaultClient {
     decks: () => invoke<DeckInfo[]>("list_decks"),
     deck: (path) => invoke<DeckFile>("read_deck", { path }),
     references: () => invoke<string>("references"),
-    createDeck: (title, project, text) => invoke<string>("create_deck", { title, project, text }),
+    createDeck: (title, project, text, copyScriptsFrom) => invoke<string>("create_deck", { title, project, text, copyScriptsFrom: copyScriptsFrom ?? null }),
     saveDeck: (path, text, baseHash) => invoke<DeckSaved>("save_deck", { path, text, baseHash }),
     saveDecks: (request) => invoke<DecksSaved>("save_decks", { request }),
     deckTemplates: () => invoke<DeckInfo[]>("list_deck_templates"),

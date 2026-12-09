@@ -39,30 +39,6 @@
     gap: 6px;
   }
 
-  & .kasten-chat-approval-actions button {
-    height: 26px;
-    padding: 0 12px;
-    border-radius: var(--radius-lg);
-    background: var(--notion-hover);
-    color: var(--notion-text);
-    font-size: var(--text-12);
-    cursor: pointer;
-
-    &:hover:not(:disabled) {
-      background: var(--notion-hover-strong, var(--notion-hover));
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--notion-accent, currentColor);
-      outline-offset: 1px;
-    }
-
-    &:disabled {
-      opacity: 0.6;
-      cursor: default;
-    }
-  }
-
   & .kasten-chat-approval-state {
     margin: 0;
     color: var(--notion-text-2);
