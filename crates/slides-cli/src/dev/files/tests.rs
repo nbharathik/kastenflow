@@ -81,7 +81,13 @@ fn writes_at_once_to_one_file_never_share_a_temporary_or_mix() {
         let (file, done) = (file.clone(), Arc::clone(&done));
         thread::spawn(move || {
             while !done.load(Ordering::Relaxed) {
-                let seen = fs::read(&file).unwrap();
+                // Windows refuses a read in the instant the file is being replaced: that is a
+                // moment to read again, not a blend.
+                let seen = match fs::read(&file) {
+                    Ok(seen) => seen,
+                    Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => continue,
+                    Err(e) => panic!("{e}"),
+                };
                 assert_eq!(seen.len(), SIZE);
                 assert!(seen.iter().all(|b| *b == seen[0]), "two writes blended");
             }

@@ -197,6 +197,11 @@ const RULES: &[Rule] = &[
                 "a download of a plugin's payload that did not check out: a file the installer wrote in the app's own data folder, never anything in the vault",
             ),
             (
+                "app/src-tauri/src/mcp_setup/mod.rs",
+                1,
+                "Connect an app's own `.kastenflow-new` file beside another app's settings, after a write that failed; the settings file itself is never removed, and a backup was made first",
+            ),
+            (
                 "app/src-tauri/src/plugins/latex/cache.rs",
                 2,
                 "a file or a link left inside one LaTeX build's own cache folder (.kasten/cache/latex/<hash>/, never committed, rebuilt from the document's folder at the next build); refuses any path that is not strictly below that folder, removes a link itself and never what it points to",
