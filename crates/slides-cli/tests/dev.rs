@@ -34,6 +34,9 @@ fn start(name: &str) -> (Server, std::path::PathBuf) {
             break rest.trim_end_matches('/').parse().unwrap();
         }
     };
+    // Keep reading what the server prints until it ends: a pipe closed under it makes its next
+    // line fail ("The pipe is being closed" on Windows), and the server stops.
+    std::thread::spawn(move || lines.for_each(drop));
     (Server { child, port }, dir)
 }
 
