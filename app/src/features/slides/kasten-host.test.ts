@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setDemoForTests } from "../../demo/flag";
 import type { VaultClient } from "../../lib/vault/types";
-import { fillShowScreen, presentScreens } from "../../lib/present-screen";
+import { fillShowScreen, flipShowScreen, presentScreens } from "../../lib/present-screen";
 import { windowCovered } from "../browser/cover";
 import { useOcclusion } from "../browser/occlusion";
 import { SHOW_HOLD, showing } from "../browser/show";
@@ -145,6 +145,7 @@ describe("presenting in the desktop app", () => {
     desktop.on = true;
     const h = host();
     expect(h.fillScreen).toBe(fillShowScreen);
+    expect(h.toggleFullScreen).toBe(flipShowScreen);
     expect(h.screens).toBe(presentScreens);
   });
 

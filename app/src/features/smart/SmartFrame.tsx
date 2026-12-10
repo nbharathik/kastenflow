@@ -39,6 +39,8 @@ export interface SmartFrameProps {
   showErrors?: boolean;
   /** Called when the page reported an error (the code editor shows the list itself). */
   onErrors?(): void;
+  /** Called with the frame's secret when its document has loaded, which is when its scripts returned. */
+  onLoaded?(frame: string): void;
 }
 
 function useAppTheme(): SmartTheme {
@@ -91,7 +93,7 @@ function useOnScreen(box: RefObject<HTMLElement | null>): { seen: boolean; now: 
  * when it is first scrolled into view, and while it is hidden or the window
  * is in the background its watches send nothing.
  */
-export function SmartFrame({ pagePath, pageId, title, entry = "index.html", view, height, maxHeight, fill = false, reloadKey, backend, showErrors = true, onErrors }: SmartFrameProps) {
+export function SmartFrame({ pagePath, pageId, title, entry = "index.html", view, height, maxHeight, fill = false, reloadKey, backend, showErrors = true, onErrors, onLoaded }: SmartFrameProps) {
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const host = useRef<BridgeHost | null>(null);
@@ -207,7 +209,10 @@ export function SmartFrame({ pagePath, pageId, title, entry = "index.html", view
           referrerPolicy="no-referrer"
           className="kasten-smart-frame"
           style={fill ? undefined : { height: px }}
-          onLoad={() => host.current?.frameLoaded()}
+          onLoad={() => {
+            host.current?.frameLoaded();
+            onLoaded?.(frameToken);
+          }}
         />
       )}
       {loaded && frameToken !== null && showErrors && <ErrorChip pagePath={pagePath} backend={asked} version={errorVersion} />}

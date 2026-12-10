@@ -57,8 +57,9 @@ pub fn read(kasten: &Kasten, path: &str) -> Result<NoteFile, String> {
             note.meta.title
         ));
     };
-    // What is kept by id (a person's leave, the error log) would be shared.
-    if kasten.id_is_shared(id).unwrap_or(false) {
+    // What is kept by id (a person's leave, the error log) would be shared. An index that cannot say
+    // counts as shared: the page does not run on a guess (as `path_of` below).
+    if kasten.id_is_shared(id).unwrap_or(true) {
         return Err(format!(
             "“{}” has the same id as another page, so it does not run. Make a copy of it with Duplicate and use the copy.",
             note.meta.title
@@ -78,21 +79,37 @@ pub fn path_of(kasten: &Kasten, id: &str) -> Option<String> {
     (note.meta.id.as_deref() == Some(id) && is_smart(&note.text)).then_some(path)
 }
 
-/// A short stamp of the page's files as they are now: names, sizes and the
-/// time each was last changed. A person's leave for pictures from the web is
-/// given for these files; once the stamp differs, the leave is over.
+/// A short stamp of the page's files as they are now: the name, size and a hash
+/// of the bytes of each. A person's leave for pictures from the web is given for
+/// these files; once the stamp differs, the leave is over. The bytes decide, not
+/// the time a file was changed (an edit that keeps its size and its time, or a
+/// file put back with an old time, is still new code). A folder or a file that
+/// cannot be read gives a stamp that matches nothing, so the leave is over then
+/// too.
 pub fn fingerprint(kasten: &Kasten, page: &str) -> String {
+    let Ok(listing) = kasten.smart_read(page) else {
+        return unreadable();
+    };
     let mut lines = Vec::new();
-    if let Ok(listing) = kasten.smart_read(page) {
-        for file in &listing.files {
-            let stamp = std::fs::metadata(kasten.root().join(&listing.dir).join(&file.path))
-                .and_then(|meta| meta.modified())
-                .ok()
-                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-                .map_or(0, |since| since.as_nanos());
-            lines.push(format!("{}:{}:{stamp}", file.path, file.size));
-        }
+    for file in &listing.files {
+        let Ok(bytes) = kasten.smart_file(page, &file.path) else {
+            // Listed but not readable (too big, or not a file a folder may hold): it is part of
+            // what was there, by its name and size.
+            lines.push(format!("{}:{}:unread", file.path, file.size));
+            continue;
+        };
+        lines.push(format!("{}:{}:{}", file.path, file.size, bytes.hash));
     }
     lines.sort();
     kasten_core::smart::hash_bytes(lines.join("\n").as_bytes())
+}
+
+/// A stamp that is never the same twice.
+fn unreadable() -> String {
+    static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("unreadable-{nanos}-{n}")
 }

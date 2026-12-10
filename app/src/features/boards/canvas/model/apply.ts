@@ -149,6 +149,19 @@ export function applyChange(doc: BoardDoc, change: BoardChange, made?: string): 
         else delete next.collapsed;
         return next;
       });
+    case "lock": {
+      let out = doc;
+      for (const id of change.ids) {
+        out = editNode(out, id, (node) => {
+          if (Boolean(node.locked) === change.locked) return node;
+          const next = { ...node };
+          if (change.locked) next.locked = true;
+          else delete next.locked;
+          return next;
+        });
+      }
+      return out;
+    }
     case "shape": {
       if (!made) return doc;
       const box = { x: round(change.x), y: round(change.y), width: round(change.width), height: round(change.height) };

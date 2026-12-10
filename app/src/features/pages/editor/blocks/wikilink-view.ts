@@ -33,10 +33,18 @@ const views = new Set<WikiLinkView>();
 /** Page blocks' hints by title, read once and kept until pages change. */
 const hints = new Map<string, string>();
 
-/** Redraws every mention, e.g. after pages were created, renamed or trashed. */
-export function refreshMentions(): void {
-  hints.clear();
-  for (const view of views) view.refresh();
+/** The pages that changed: their paths and titles. */
+export interface MentionScope {
+  paths: ReadonlySet<string>;
+}
+
+/** Redraws the mentions, e.g. after pages were created, renamed or trashed: every one, or with `scope` only
+ * those of the pages named and of links that name no page yet (a mention of another page keeps what it shows,
+ * and an embed of it is not read again). */
+export function refreshMentions(scope?: MentionScope): void {
+  if (scope) for (const key of scope.paths) hints.delete(key);
+  else hints.clear();
+  for (const view of views) view.refresh(scope);
 }
 
 /** Whether an event came from an embedded page's header. */
@@ -99,8 +107,18 @@ class WikiLinkView implements NodeView {
     views.add(this);
   }
 
-  refresh(): void {
+  refresh(scope?: MentionScope): void {
+    if (scope && !this.touchedBy(scope)) return;
     this.render();
+  }
+
+  /** Whether a change to the pages in `scope` can change what this link shows. */
+  private touchedBy(scope: MentionScope): boolean {
+    const { title } = parseWikiTarget(String(this.node.attrs.value));
+    if (!title || scope.paths.has(title)) return true;
+    const path = this.vaultPath();
+    // A link that names nothing yet may now name the page that was made.
+    return path === null || scope.paths.has(path);
   }
 
   destroy(): void {

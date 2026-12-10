@@ -8,10 +8,10 @@ import "./notes.css";
 
 const SAFE_LINK = /^(https?:|mailto:)/i;
 
-/** A line's words as elements: `**bold**`, `*italic*`, `` `code` ``, `~~struck~~` and `[a link](https://…)`. */
+/** A line's words as elements: `**bold**`, `*italic*`, `` `code` ``, `~~struck~~`, `==highlighted==` and `[a link](https://…)`. */
 export function inline(text: string, keyBase = ""): ReactNode[] {
   const out: ReactNode[] = [];
-  const pattern = /(`+)([^`]+?)\1|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|\*([^*\s][^*]*?)\*|(?<![\w])_([^_\s][^_]*?)_(?![\w])|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  const pattern = /(`+)([^`]+?)\1|\*\*(\*[^*]+\*|.+?)\*\*|__(.+?)__|~~(.+?)~~|\*([^*\s][^*]*?)\*|(?<![\w])_([^_\s][^_]*?)_(?![\w])|\[([^\]]+)\]\(([^)\s]+)\)|==([^=\s][^=]*?)==/g;
   let at = 0;
   let n = 0;
   for (const match of text.matchAll(pattern)) {
@@ -21,6 +21,7 @@ export function inline(text: string, keyBase = ""): ReactNode[] {
     else if (match[3] !== undefined || match[4] !== undefined) out.push(<strong key={key}>{inline(match[3] ?? match[4] ?? "", `${key}.`)}</strong>);
     else if (match[5] !== undefined) out.push(<s key={key}>{inline(match[5], `${key}.`)}</s>);
     else if (match[6] !== undefined || match[7] !== undefined) out.push(<em key={key}>{inline(match[6] ?? match[7] ?? "", `${key}.`)}</em>);
+    else if (match[10] !== undefined) out.push(<mark key={key}>{inline(match[10], `${key}.`)}</mark>);
     else if (match[8] !== undefined && match[9] !== undefined) {
       out.push(
         SAFE_LINK.test(match[9]) ? (

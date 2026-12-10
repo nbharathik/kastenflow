@@ -48,8 +48,12 @@ fn drawing_without_a_browser_says_what_is_missing_and_offers_to_install_nothing(
     let (_v, k, s) = open();
     let (path, ids) = deck_of_eight(&k, &s);
     pretend_no_browser(true);
-    for tool in ["render_slide", "render_grid"] {
-        let err = call(&k, &s, tool, json!({"deck": path, "slide": ids[1]})).unwrap_err();
+    // Each tool with its own arguments: `render_grid` takes no `slide`.
+    for (tool, args) in [
+        ("render_slide", json!({"deck": path, "slide": ids[1]})),
+        ("render_grid", json!({"deck": path})),
+    ] {
+        let err = call(&k, &s, tool, args).unwrap_err();
         assert!(
             err.contains("Drawing slides needs Chrome or Chromium, and none was found")
                 && err.contains("does not install a browser"),

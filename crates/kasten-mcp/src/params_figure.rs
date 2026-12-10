@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct DiagramToFigureArgs {
     /// The diagram's title or vault path (`.drawio`).
     pub diagram: String,

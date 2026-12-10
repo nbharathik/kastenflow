@@ -21,6 +21,7 @@ import { currentBlock, editSelectedBlock, extendBlockSelection, moveBlock, selec
 import { pickedBlocks } from "./block-range";
 import type { BlockKind } from "./catalog";
 import { deleteRange, duplicateSelected, groupSelected, leaveRange, turnSelected } from "./range-keys";
+import { composing } from "../ui/ime";
 
 /** Ctrl+Alt+digit turns the block into Notion's kind for that digit. */
 const DIGITS: Record<string, BlockKind> = {
@@ -52,7 +53,7 @@ const highlight: Command = (state, dispatch) => {
 };
 
 /** Ctrl+Enter: ticks the to-do around the caret, or folds its toggle. */
-const flip: Command = (state, dispatch) => {
+const flip: Command = (state, dispatch, view) => {
   const { $from } = state.selection;
   for (let depth = $from.depth; depth > 0; depth--) {
     const node = $from.node(depth);
@@ -60,7 +61,8 @@ const flip: Command = (state, dispatch) => {
       dispatch?.(state.tr.setNodeMarkup($from.before(depth), undefined, { ...node.attrs, checked: !node.attrs.checked }));
       return true;
     }
-    if (node.type.name === "toggle") return flipToggleAt($from.before(depth));
+    // Toggles are found by position within this editor: another pane's page can have one at the same place.
+    if (node.type.name === "toggle") return view ? flipToggleAt($from.before(depth), view) : false;
   }
   return false;
 };
@@ -128,6 +130,8 @@ export const notionKeymap = $prose((ctx) => {
     props: {
       handleDOMEvents: {
         keydown: (view, event) => {
+          // Keys of an input method's composition are its own (Enter confirms a word).
+          if (composing(event)) return false;
           handle ??= keydownHandler({ ...bindings(ctx), "Mod-/": (_s, _d, v) => (v ? openMenuHere(v) : false) });
           const used = guardSelectedBlock(view, event) || handle(view, event);
           // Returning true only stops ProseMirror; the browser's own action must stop too.

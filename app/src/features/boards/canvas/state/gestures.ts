@@ -2,7 +2,7 @@
 // sizing, folding, wrapping, connecting, nudging and taking things off.
 // Making new things is in making.ts.
 
-import type { BoardChange, BoardEnd, BoardSide, LineStyle } from "../../../../lib/vault/types";
+import type { BoardChange, BoardEnd, BoardNode, BoardSide, LineStyle } from "../../../../lib/vault/types";
 import { noteAt } from "../../../workspace/tree";
 import { CARD } from "../model/geometry";
 import { align, clusterByTag, distribute, tidy, type Alignment, type Axis } from "../model/layout";
@@ -88,6 +88,17 @@ export function setCardSize(board: BoardController, ids: string[], size: "title"
 export function toggleFold(board: BoardController, id: string): void {
   const node = board.node(id);
   if (node?.kind === "group") void board.commit([{ kind: "collapse", id, collapsed: !node.collapsed }]);
+}
+
+/**
+ * Locks the nodes against an assistant's changes (it moves, resizes and rewrites none of them, and a section holding one is not moved
+ * by it), or unlocks them when all of them are locked already. The board's owner can still change a locked node.
+ */
+export function toggleLock(board: BoardController, ids: string[]): void {
+  const nodes = ids.map((id) => board.node(id)).filter((n): n is BoardNode => Boolean(n));
+  if (nodes.length === 0) return;
+  const unlock = nodes.every((n) => n.locked);
+  void board.commit([{ kind: "lock", ids: nodes.map((n) => n.id), locked: !unlock }]);
 }
 
 /** A section around the nodes, whose label is then written. */

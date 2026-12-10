@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { longDay, shortDay } from "../../../lib/dates";
 import { lineIconName } from "../../../ui/glyph";
 import { Icon } from "../../../ui/Icon";
+import { composing } from "../editor/ui/ime";
 import { CoverPicker } from "./CoverPicker";
 import { coverBackground, randomCover } from "./covers";
 import { EmojiPicker } from "./EmojiPicker";
@@ -241,6 +242,8 @@ function TitleField({ value, onChange, onEnter, onDone, readOnly, autoFocus, onD
         onDone?.();
       }}
       onKeyDown={(event) => {
+        // Enter in the middle of an input method's composition confirms a word; it is not the end of the title.
+        if (composing(event.nativeEvent)) return;
         if (menu.current?.isOpen && menu.current.handleKey(event.nativeEvent)) return event.preventDefault();
         const field = event.currentTarget;
         const atEnd = field.selectionStart === field.value.length;

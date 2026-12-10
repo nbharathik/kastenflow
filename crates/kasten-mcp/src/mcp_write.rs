@@ -123,7 +123,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Many changes as one: up to 100 (1 MB), each a write tool's name and arguments. All are made or none, as one change that one undo takes back. One refused change refuses the batch and names it; if any change needs review the whole batch waits as one proposal. Prefer it to many separate calls. Name notes that exist already."
+        description = "Many changes as one: up to 100 (1 MB), each a write tool's name and arguments. All are made or none, as one change one undo takes back. One refused change refuses the batch and names it; if any needs review the whole batch waits as one proposal. Prefer it to many calls. Name notes that exist already."
     )]
     async fn batch(
         &self,
@@ -181,7 +181,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Proposes a tag's schema: its colour, properties and views. A property of type formula is worked out when the rows are read and is never written to a note, for example {key: days_left, type: formula, formula: \"days_until(deadline)\"}; a formula that does not parse, or names a property the tag lacks, is refused with the position of the mistake. Always waits for review."
+        description = "Proposes a tag's schema: its colour, properties and views. A property of type formula is worked out when rows are read and never written to a note, e.g. {key: days_left, type: formula, formula: \"days_until(deadline)\"}; a formula that does not parse or names a missing property is refused with the position. Always waits for review."
     )]
     async fn update_tag_schema(
         &self,

@@ -1,5 +1,7 @@
 //! Checks for the private files opened outside the note path resolver.
-//! Reject links and Windows reparse points before touching their contents.
+//! Reject links (symbolic links, and on Windows junctions and the other reparse points that stand for
+//! another name) before touching their contents. The reparse points sync apps keep on their own folders
+//! and files are not links.
 
 use std::fs;
 use std::io;
@@ -32,15 +34,16 @@ pub fn resolve_root(path: &Path) -> io::Result<std::path::PathBuf> {
     }
 }
 
+/// Whether an entry is a link that points somewhere else: a symbolic link, and on Windows a junction or any other
+/// reparse point that stands for another name (the standard library reads the reparse tag for this). A reparse
+/// point of another kind is not a link: OneDrive and the other sync apps mark their folders and files that way (Cloud
+/// Files placeholders) while the data is the folder's own, and a vault there is warned about, never refused.
+fn is_link(metadata: &fs::Metadata) -> bool {
+    metadata.file_type().is_symlink()
+}
+
 fn plain(path: &Path, metadata: &fs::Metadata) -> io::Result<()> {
-    #[cfg(windows)]
-    let reparse = {
-        use std::os::windows::fs::MetadataExt;
-        metadata.file_attributes() & 0x400 != 0 // FILE_ATTRIBUTE_REPARSE_POINT
-    };
-    #[cfg(not(windows))]
-    let reparse = false;
-    if metadata.file_type().is_symlink() || reparse || !(metadata.is_file() || metadata.is_dir()) {
+    if is_link(metadata) || !(metadata.is_file() || metadata.is_dir()) {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
             format!(

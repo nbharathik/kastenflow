@@ -34,6 +34,10 @@ export interface Trust {
   madeBy: string | null;
   /** History is off, so nothing says who made the page, and agents are held to Review. */
   unknownMaker?: boolean;
+  /** The page's files were written as plain files, not through KastenFlow (an agent's file tools, a sync tool, a script). */
+  writtenOutside?: boolean;
+  /** This computer has not been told that the vault's smart pages may run, so every one of them waits. */
+  vaultBlocked?: boolean;
   needsAllow: boolean;
   allowed: boolean;
 }

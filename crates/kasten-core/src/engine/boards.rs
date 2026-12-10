@@ -190,7 +190,10 @@ impl Kasten {
         let title_of = self.card_titles()?;
         self.apply(actor, "board_apply", true, now.millis, |vault| {
             let mut canvas = board::read_board(vault, path)?;
-            let made = canvas.apply(changes, now)?;
+            // Nodes may be named by their words; an agent's batch keeps off
+            // what is locked.
+            let by_agent = matches!(actor, Actor::Agent { .. });
+            let made = canvas.apply_with(changes, now, &title_of, by_agent)?;
             board::write_board(vault, path, &canvas)?;
             let board = BoardView::with_titles(path, &canvas, title_of);
             let n = changes.len();

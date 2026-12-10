@@ -169,6 +169,49 @@ fn the_environment_is_clean_of_the_apps_and_the_shells_secrets() {
 }
 
 #[test]
+fn where_git_bash_is_and_which_cloud_or_local_model_the_agent_uses_reach_it_but_no_key_does() {
+    let out = scrubbed(
+        vars(&[
+            (
+                "CLAUDE_CODE_GIT_BASH_PATH",
+                "C:\\Program Files\\Git\\bin\\bash.exe",
+            ),
+            ("claude_code_use_bedrock", "1"),
+            ("CLAUDE_CODE_USE_VERTEX", "1"),
+            ("AWS_PROFILE", "work"),
+            ("AWS_REGION", "eu-west-1"),
+            ("AWS_DEFAULT_REGION", "eu-west-1"),
+            ("CLOUD_ML_REGION", "europe-west1"),
+            ("OLLAMA_HOST", "127.0.0.1:11434"),
+            ("AWS_ACCESS_KEY_ID", "AKIAX"),
+            ("AWS_SECRET_ACCESS_KEY", "x"),
+            ("AWS_SESSION_TOKEN", "x"),
+            ("ANTHROPIC_VERTEX_PROJECT_ID", "p"),
+        ]),
+        &[],
+    );
+    let names: Vec<String> = out
+        .iter()
+        .map(|(k, _)| k.to_str().unwrap().to_ascii_uppercase())
+        .collect();
+    for kept in [
+        "CLAUDE_CODE_GIT_BASH_PATH",
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX",
+        "AWS_PROFILE",
+        "AWS_REGION",
+        "AWS_DEFAULT_REGION",
+        "CLOUD_ML_REGION",
+        "OLLAMA_HOST",
+    ] {
+        assert!(names.iter().any(|n| n == kept), "{kept}: {names:?}");
+    }
+    for dropped in ["AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"] {
+        assert!(!names.iter().any(|n| n == dropped), "{dropped}");
+    }
+}
+
+#[test]
 fn what_the_app_sets_wins_over_what_was_inherited() {
     let out = scrubbed(
         vars(&[("NO_PROXY", "a")]),
@@ -410,6 +453,28 @@ fn the_cli_is_asked_its_version_and_whether_it_is_signed_in() {
     assert_eq!(signed_in_from(Some(0), "0 credentials"), Some(false));
     assert_eq!(signed_in_from(Some(2), "unknown command"), None);
     assert_eq!(signed_in_from(Some(0), ""), None);
+}
+
+#[test]
+fn node_warnings_are_not_a_version_and_no_credentials_is_not_signed_in_even_with_exit_zero() {
+    // A warning Node prints on its way to the program's own answer comes first on the merged output.
+    assert_eq!(
+        version_of(
+            "(node:12345) ExperimentalWarning: something\n(Use `node --trace-warnings ...` to show where)\n2.1.211 (Claude Code)\n"
+        ),
+        Some("2.1.211 (Claude Code)".to_owned())
+    );
+    // With no number to find, the first line that is not such a warning.
+    assert_eq!(
+        version_of("(node:12345) Warning: x\nOpenCode dev build\n"),
+        Some("OpenCode dev build".to_owned())
+    );
+    assert_eq!(version_of("(node:1) Warning: only\n"), None);
+    assert_eq!(signed_in_from(Some(0), "No credentials found"), Some(false));
+    assert_eq!(
+        signed_in_from(Some(0), "You are not signed in"),
+        Some(false)
+    );
 }
 
 #[test]

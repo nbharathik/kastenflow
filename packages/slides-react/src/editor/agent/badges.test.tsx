@@ -1,14 +1,14 @@
-import type { Deck, Element, Slide } from "@kasten-slides/wasm";
+import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { shape, textBox } from "../factory.ts";
 import { runCommand } from "../commands/index.ts";
+import { Filmstrip } from "../filmstrip/Filmstrip.tsx";
 import { ContextMenus } from "../menus/ContextMenus.tsx";
 import { MenuBar } from "../menus/MenuBar.tsx";
 import { openEditor } from "../menus/testing.ts";
-import { AgentBadges } from "./AgentBadges.tsx";
-import { SlideMark } from "./SlideMark.tsx";
+import { SlideCanvas } from "../canvas/SlideCanvas.tsx";
 
 afterEach(cleanup);
 
@@ -26,40 +26,21 @@ async function setup() {
   return { ...editor, ids };
 }
 
-const slideOf = (deck: Deck, i: number): Slide => deck.slides[i]!;
-
-describe("the badge on an element an assistant made", () => {
-  it("is drawn for each marked element, at its top right corner, with words for a screen reader", async () => {
-    const { session, ids } = await setup();
-    const boxes = new Map<string, { x: number; y: number; w: number; h: number }>([
-      [ids[0]!, { x: 60, y: 100, w: 200, h: 60 }],
-      [ids[1]!, { x: 300, y: 100, w: 160, h: 60 }],
-    ]);
-    const { container } = render(<AgentBadges slide={slideOf(session.deck, 1)} boxes={boxes} zoom={0.5} />);
-    const badges = [...container.querySelectorAll<HTMLElement>("[data-agent-badge]")];
-    expect(badges.map((b) => b.dataset.agentBadge)).toEqual([ids[0], ids[1]]);
-    expect(badges[0]!.style.left).toBe("126px");
-    expect(badges[0]!.style.top).toBe("54px");
-    expect(badges[0]!.getAttribute("role")).toBe("img");
-    expect(badges[0]!.getAttribute("aria-label")).toBe("Made by claude-code, 3 minutes ago. Not accepted yet.");
-  });
-
-  it("is not drawn for a slide with nothing marked", async () => {
-    const { session } = await setup();
-    const { container } = render(<AgentBadges slide={slideOf(session.deck, 0)} boxes={new Map()} zoom={1} />);
+describe("an assistant's work", () => {
+  it("shows no mark in the filmstrip or on the slide, though the deck still says who made it", async () => {
+    const { session, ui } = await setup();
+    // The data stays: two elements are still waiting to be accepted.
+    expect(session.marks.pending).toBe(2);
+    const { container } = render(
+      <>
+        <Filmstrip session={session} ui={ui} />
+        <SlideCanvas session={session} ui={ui} />
+      </>,
+    );
     expect(container.querySelector("[data-agent-badge]")).toBeNull();
-  });
-});
-
-describe("the mark on a slide in the filmstrip", () => {
-  it("counts the marked elements in its words, and is not there for a slide with none", async () => {
-    const { session } = await setup();
-    const marked = render(<SlideMark slide={slideOf(session.deck, 1)} />);
-    const mark = marked.getByRole("img");
-    expect(mark.getAttribute("aria-label")).toBe("2 elements made by claude-code, not accepted yet");
-    cleanup();
-    const none = render(<SlideMark slide={slideOf(session.deck, 0)} />);
-    expect(none.container.firstChild).toBeNull();
+    expect(container.querySelector(".ks-agent-mark")).toBeNull();
+    expect(container.querySelector(".ks-agent-badge")).toBeNull();
+    expect(container.querySelector(".ks-agent-layer")).toBeNull();
   });
 });
 

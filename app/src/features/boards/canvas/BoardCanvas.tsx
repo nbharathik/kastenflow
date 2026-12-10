@@ -53,8 +53,9 @@ export function BoardView({ board, embedded = false }: { board: BoardController;
  * stickies, sections, links, images and nested boards, joined by edges. */
 export function BoardCanvas({ path, embedded = false }: { path: string; embedded?: boolean }) {
   const client = useWorkspace((s) => s.client);
-  const [board, setBoard] = useState<BoardController | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // What was read, tagged with the board and vault it is for: when `path`
+  // changes, the board and the problem of the one before are not this one's.
+  const [loaded, setLoaded] = useState<{ client: VaultClient; path: string; board: BoardController | null; problem: string | null } | null>(null);
   useEffect(() => {
     if (!client) return;
     let live = true;
@@ -63,16 +64,19 @@ export function BoardCanvas({ path, embedded = false }: { path: string; embedded
     lease.board.then(
       (shared) => {
         if (!live) return;
-        setBoard(shared);
+        setLoaded({ client, path, board: shared, problem: null });
         void shared.refresh();
       },
-      (err: unknown) => live && setProblem(err instanceof Error ? err.message : String(err)),
+      (err: unknown) => live && setLoaded({ client, path, board: null, problem: err instanceof Error ? err.message : String(err) }),
     );
     return () => {
       live = false;
       lease.release();
     };
   }, [client, path]);
+  const here = loaded && loaded.client === client && loaded.path === path ? loaded : null;
+  const board = here?.board ?? null;
+  const problem = here?.problem ?? null;
   if (problem) {
     return (
       <section className="mx-auto mt-24 max-w-md px-6 text-center">
@@ -82,5 +86,6 @@ export function BoardCanvas({ path, embedded = false }: { path: string; embedded
     );
   }
   if (!board) return <Wait view label="Opening the board" />;
-  return <BoardView board={board} embedded={embedded} />;
+  // Keyed by path: another board starts with its own view, selection and tools.
+  return <BoardView key={board.path} board={board} embedded={embedded} />;
 }

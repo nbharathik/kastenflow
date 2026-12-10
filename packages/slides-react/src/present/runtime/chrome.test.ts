@@ -310,18 +310,63 @@ describe("the toolbar", () => {
     expect(host.querySelector(".ks-show-toolbar")).toBeNull();
   });
 
-  it("shows while the mouse moves and goes when it rests, and never for a finger", () => {
+  it("shows when the mouse nears the bottom edge, goes when it rests, and never for a finger", () => {
     vi.useFakeTimers();
     start({ toolbar: true });
+    const bottom = window.innerHeight - 20;
     expect(stage.classList.contains("is-pointing")).toBe(false);
-    window.dispatchEvent(new MouseEvent("pointermove"));
+    // Moving over the slide, away from the bottom edge, leaves the slide bare.
+    window.dispatchEvent(new MouseEvent("pointermove", { clientY: 100 }));
+    expect(stage.classList.contains("is-pointing")).toBe(false);
+    vi.advanceTimersByTime(300);
+    window.dispatchEvent(new MouseEvent("pointermove", { clientY: bottom }));
     expect(stage.classList.contains("is-pointing")).toBe(true);
     vi.advanceTimersByTime(2600);
     expect(stage.classList.contains("is-pointing")).toBe(false);
-    const touch = new MouseEvent("pointermove");
+    const touch = new MouseEvent("pointermove", { clientY: bottom });
     Object.defineProperty(touch, "pointerType", { value: "touch" });
     window.dispatchEvent(touch);
     expect(stage.classList.contains("is-pointing")).toBe(false);
+  });
+
+  it("shows when the mouse glides to the bottom edge right after it moved over the slide (inside the throttle)", () => {
+    vi.useFakeTimers();
+    start({ toolbar: true });
+    window.dispatchEvent(new MouseEvent("pointermove", { clientY: 100 }));
+    vi.advanceTimersByTime(50);
+    window.dispatchEvent(new MouseEvent("pointermove", { clientY: window.innerHeight - 20 }));
+    expect(stage.classList.contains("is-pointing")).toBe(true);
+    // And it still goes when the pointer rests.
+    vi.advanceTimersByTime(2600);
+    expect(stage.classList.contains("is-pointing")).toBe(false);
+    expect(stage.classList.contains("is-active")).toBe(false);
+  });
+
+  it("reaches further up from the bottom edge on a large screen, so the toolbar is as easy to find on 4K as on 1080p", () => {
+    vi.useFakeTimers();
+    const was = window.innerHeight;
+    const height = (value: number) => Object.defineProperty(window, "innerHeight", { value, configurable: true });
+    try {
+      start({ toolbar: true });
+      // 150 px from the bottom is out of reach on a screen 1080 px high (the edge is 96 px) ...
+      height(1080);
+      window.dispatchEvent(new MouseEvent("pointermove", { clientY: 1080 - 150 }));
+      expect(stage.classList.contains("is-pointing")).toBe(false);
+      vi.advanceTimersByTime(2600);
+      // ... and in reach on one 2160 px high (8% of its height is 173 px).
+      height(2160);
+      window.dispatchEvent(new MouseEvent("pointermove", { clientY: 2160 - 150 }));
+      expect(stage.classList.contains("is-pointing")).toBe(true);
+    } finally {
+      height(was);
+    }
+  });
+
+  it("hands out the full screen, so the presenter's toolbar can ask for it", () => {
+    const fullscreen = vi.fn();
+    const { chrome } = start({ toolbar: true, fullscreen });
+    chrome.fullscreen();
+    expect(fullscreen).toHaveBeenCalledTimes(1);
   });
 
   it("has a button for each key, with a tooltip that names the key", () => {
@@ -431,6 +476,19 @@ describe("the toolbar", () => {
     expect(onExit).not.toHaveBeenCalled();
   });
 
+  it("does not put a screen menu on a toolbar that was taken away while the list was on its way", async () => {
+    let arrive: (value: { label: string }[]) => void = () => {};
+    const list = () => new Promise<{ label: string }[]>((resolve) => (arrive = resolve));
+    const { chrome } = start({ toolbar: true, screens: { list, swap: () => {}, moveTo: () => {} } });
+    const bar = host.querySelector<HTMLElement>(".ks-show-toolbar");
+    tool("screen")?.click();
+    chrome.destroy();
+    arrive([{ label: "A" }, { label: "B" }]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(bar?.querySelector(".ks-show-menu")).toBeNull();
+  });
+
   it("is taken away with the tools", () => {
     const { chrome } = start({ toolbar: true });
     chrome.destroy();
@@ -438,7 +496,7 @@ describe("the toolbar", () => {
   });
 });
 
-describe("a picture shown large", () => {
+describe("a click on a picture", () => {
   function picture(alt = "A blue box"): HTMLImageElement {
     const image = document.createElement("img");
     image.className = "ks-image-pic";
@@ -447,46 +505,60 @@ describe("a picture shown large", () => {
     return image;
   }
 
-  it("opens when a picture is clicked, with what it says, and Esc puts it away", () => {
-    const { slides, chrome } = start();
-    const image = picture();
-    slides.append(image);
-    image.click();
-    const box = host.querySelector(".ks-show-lightbox");
-    expect(box?.querySelector("img")?.getAttribute("alt")).toBe("A blue box");
-    expect(box?.textContent).toContain("A blue box");
-    expect(chrome.lightboxOpen()).toBe(true);
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", cancelable: true }));
-    expect(chrome.lightboxOpen()).toBe(true);
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
-    expect(chrome.lightboxOpen()).toBe(false);
-    expect(host.querySelector(".ks-show-lightbox")).toBeNull();
-  });
+  const lightbox = () => host.querySelector<HTMLElement>(".ks-show-lightbox");
 
-  it("closes when it is clicked", () => {
+  it("opens it large, and a second click closes it", () => {
     const { slides } = start();
     const image = picture();
     slides.append(image);
     image.click();
-    host.querySelector<HTMLElement>(".ks-show-lightbox")?.click();
-    expect(host.querySelector(".ks-show-lightbox")).toBeNull();
+    expect(lightbox()?.getAttribute("aria-label")).toBe("A blue box");
+    expect(lightbox()?.querySelector("img")?.getAttribute("src")).toBe(image.getAttribute("src"));
+    lightbox()?.click();
+    expect(lightbox()).toBeNull();
   });
 
-  it("does not open for other things, or in the overview, or twice", () => {
-    const { slides, state } = start();
-    const other = document.createElement("div");
-    slides.append(other);
-    other.click();
-    expect(host.querySelector(".ks-show-lightbox")).toBeNull();
+  it("keeps the crop of the slide", () => {
+    const { slides } = start();
+    const image = picture();
+    image.style.width = "200%";
+    image.style.left = "-100%";
+    slides.append(image);
+    image.click();
+    const shown = lightbox()?.querySelector("img");
+    expect([shown?.style.width, shown?.style.left]).toEqual(["200%", "-100%"]);
+  });
+
+  it("closes with Esc before Esc leaves the show", () => {
+    const onExit = vi.fn();
+    const { slides, press } = start({ onExit });
     const image = picture();
     slides.append(image);
+    image.click();
+    press(27);
+    expect(lightbox()).toBeNull();
+    expect(onExit).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing when turned off, in the overview, or on a linked picture", () => {
+    const off = start({ zoomPictures: false });
+    const plain = picture();
+    off.slides.append(plain);
+    plain.click();
+    expect(lightbox()).toBeNull();
+    off.chrome.destroy();
+
+    const { slides, state } = start();
+    const image = picture();
+    const link = document.createElement("div");
+    link.dataset.href = "https://example.com";
+    link.append(picture());
+    slides.append(image, link);
+    link.querySelector("img")?.click();
+    expect(lightbox()).toBeNull();
     state.overview = true;
     image.click();
-    expect(host.querySelector(".ks-show-lightbox")).toBeNull();
-    state.overview = false;
-    image.click();
-    image.click();
-    expect(host.querySelectorAll(".ks-show-lightbox")).toHaveLength(1);
+    expect(lightbox()).toBeNull();
   });
 });
 

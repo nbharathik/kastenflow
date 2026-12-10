@@ -6,7 +6,7 @@
 
 import "./health.css";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useShell } from "../../lib/store";
 import { Button } from "../../ui/Button";
@@ -15,6 +15,7 @@ import { browserBackend } from "../browser/backend";
 import { useDiagramEditor } from "../diagrams/editor";
 import { useDiagrams } from "../diagrams/store";
 import type { SaveState } from "../workspace/page/page-session";
+import { useStamp } from "../workspace/revision";
 import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { sectionsOf, type Level, type Section } from "./health-sections";
@@ -23,6 +24,9 @@ import { IssueRow } from "./IssueRow";
 
 const DOT: Record<Level, string> = { ok: "bg-success", info: "bg-muted/60", warn: "bg-warning", fail: "bg-danger" };
 const WORD: Record<Level, string> = { ok: "Fine", info: "For your information", warn: "Needs a look", fail: "Problem" };
+
+/** The report is read again this long after the last change to the vault. */
+const SETTLE_MS = 400;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -49,6 +53,22 @@ export function HealthCenter() {
     if (!useDiagrams.getState().loaded) void useDiagrams.getState().load();
     if (!useDiagramEditor.getState().info) void useDiagramEditor.getState().refresh();
   }, [client]);
+
+  // While this page is open the whole report follows the vault: the status bar
+  // reads only its own light look after a save, so the full report is read here.
+  const stamp = useStamp("notes", "boards", "decks");
+  const pending = useVaultStatus((s) => s.status?.pending);
+  const opened = useRef(true);
+  useEffect(() => {
+    if (!client) return;
+    // The reading above is the first one.
+    if (opened.current) {
+      opened.current = false;
+      return;
+    }
+    const timer = setTimeout(() => void useHealth.getState().refresh(), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [client, stamp, pending, commitError]);
 
   const editorInstalled = editor ? editor.installed : null;
   const sections = useMemo(

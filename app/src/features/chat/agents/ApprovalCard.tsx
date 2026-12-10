@@ -7,6 +7,7 @@ import "./agents.css";
 
 import { useState } from "react";
 
+import { Button } from "../../../ui/Button";
 import { useWorkspace } from "../../workspace/store";
 import { answerApproval } from "./client";
 import type { Approval, ApprovalState } from "./types";
@@ -36,12 +37,12 @@ export function ApprovalCard({ thread, ask }: { thread: string; ask: Approval })
       {ask.detail && <pre className="kasten-chat-approval-detail">{ask.detail}</pre>}
       {state === "asking" ? (
         <div className="kasten-chat-approval-actions">
-          <button type="button" disabled={busy} onClick={() => void answer(true)}>
+          <Button tone="primary" size="sm" disabled={busy} onClick={() => void answer(true)}>
             Allow
-          </button>
-          <button type="button" disabled={busy} onClick={() => void answer(false)}>
+          </Button>
+          <Button size="sm" disabled={busy} onClick={() => void answer(false)}>
             Deny
-          </button>
+          </Button>
         </div>
       ) : (
         <p className="kasten-chat-approval-state">{STATES[state]}</p>

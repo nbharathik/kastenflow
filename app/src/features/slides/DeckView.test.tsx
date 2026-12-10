@@ -43,7 +43,7 @@ describe("the deck's window state", () => {
       <DeckView path={DECK} />
     </PaneContext.Provider>
   );
-  const snapshot = { panel: "ai", view: "edit", slideId: "s3", slideSelection: ["s3"], selection: ["e1"], filmstripOpen: true, filmstripWidth: 260, filmstripScroll: 120 };
+  const snapshot = { panel: null, dock: "ai", view: "edit", slideId: "s3", slideSelection: ["s3"], selection: ["e1"], filmstripOpen: true, filmstripWidth: 260, filmstripScroll: 120 };
 
   it("opens a deck never seen on its usual state", async () => {
     render(shown());
@@ -70,13 +70,13 @@ describe("the deck's window state", () => {
     expect(last().initialUi).toBeUndefined();
   });
 
-  it("opens the assistant panel in the editor that is shown, when something asks for it", async () => {
+  it("opens the assistant in the editor that is shown, when something asks for it", async () => {
     render(shown());
     await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
-    const openPanel = vi.fn();
-    act(() => (last().onSession as (s: unknown, u: unknown) => void)({}, { openPanel }));
+    const openDock = vi.fn();
+    act(() => (last().onSession as (s: unknown, u: unknown) => void)({}, { openDock }));
     wantAssistant(DECK);
-    expect(openPanel).toHaveBeenCalledWith("ai");
+    expect(openDock).toHaveBeenCalledWith("ai");
   });
 });
 

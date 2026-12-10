@@ -2,7 +2,6 @@ import { type JSX, useMemo, useRef } from "react";
 
 import { keysOf, runCommand } from "../commands/index.ts";
 import { useKeptLibrary } from "../layouts/library-cache.ts";
-import { LintCount } from "../lint/LintCount.tsx";
 import { CollapsedMenu } from "../menus/CollapsedMenu.tsx";
 import { MenuBar } from "../menus/MenuBar.tsx";
 import { MenuSearch } from "../menus/MenuSearch.tsx";
@@ -40,7 +39,7 @@ export function TitleBar({ session, ui }: { session: EditorSession; ui: EditorUi
   const conflict = status === "conflict";
   // A message that needs reading (saving paused, or failed) is too long to share the row with the menus.
   const stacked = conflict || status === "error";
-  const { panel, fullScreen } = useUiState(ui);
+  const { dock, fullScreen } = useUiState(ui);
   // What the assistant is doing for this deck shows on its button, so it is seen with the panel closed.
   const aiStatus = useAiStatus(session.host);
   const ctx = useMemo(() => ({ session, ui }), [session, ui]);
@@ -74,7 +73,6 @@ export function TitleBar({ session, ui }: { session: EditorSession; ui: EditorUi
         <DeckTitle session={session} ui={ui} />
         <FavouriteStar session={session} />
         <SaveStatus session={session} />
-        <LintCount session={session} ui={ui} />
       </div>
       {folded ? <CollapsedMenu session={session} ui={ui} /> : <MenuBar session={session} ui={ui} />}
       <MenuSearch session={session} ui={ui} />
@@ -84,10 +82,14 @@ export function TitleBar({ session, ui }: { session: EditorSession; ui: EditorUi
         <MoreMenu session={session} ui={ui} {...(aiStatus === "idle" ? {} : { dot: aiStatus })} />
       ) : (
         <>
+          {/* The two that open the tall column at the right sit together, nearest to it. */}
+          {session.host.notesPanel ? (
+            <IconButton icon="notebook-pen" label="Deck notes" on={dock === "notes"} onClick={() => void runCommand("view.deck-notes", ctx)} />
+          ) : null}
           <IconButton
             icon="sparkles"
             label={aiStatus === "idle" ? "Assistant" : `Assistant, ${AI_WORDS[aiStatus]}`}
-            on={panel === "ai"}
+            on={dock === "ai"}
             {...(aiStatus === "idle" ? {} : { dot: aiStatus })}
             onClick={() => void runCommand("view.ai-panel", ctx)}
           />

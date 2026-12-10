@@ -47,6 +47,8 @@ export interface NoteFile {
 export interface Placed extends NoteFile {
   moves: [string, string][];
   relinked: string[];
+  /** Notes whose links could not be rewritten (held open, read-only): they still point at the old place. */
+  notRelinked?: string[];
 }
 
 export type Saved =
@@ -120,6 +122,8 @@ export interface Renamed {
   note: NoteFile;
   /** Other notes whose links now name the new title. */
   relinked: string[];
+  /** Notes whose links could not be rewritten (held open, read-only): they still name the old title. */
+  notRelinked?: string[];
 }
 
 export interface Trashed {

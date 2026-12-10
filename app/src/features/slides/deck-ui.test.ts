@@ -9,9 +9,9 @@ afterEach(resetDeckUi);
 
 describe("how each deck's window was left", () => {
   it("keeps the latest state for each deck, apart from the others", () => {
-    keepDeckUi("a.deck", snap({ panel: "ai", slideId: "s3" }));
+    keepDeckUi("a.deck", snap({ dock: "ai", slideId: "s3" }));
     keepDeckUi("b.deck", snap());
-    keepDeckUi("a.deck", snap({ panel: "ai", slideId: "s4", filmstripWidth: 260 }));
+    keepDeckUi("a.deck", snap({ dock: "ai", slideId: "s4", filmstripWidth: 260 }));
     expect(deckUi("a.deck")).toMatchObject({ slideId: "s4", filmstripWidth: 260 });
     expect(deckUi("b.deck")?.panel).toBeNull();
     expect(deckUi("c.deck")).toBeUndefined();
@@ -27,16 +27,16 @@ describe("how each deck's window was left", () => {
     expect(deckUi("d44.deck")).toBeDefined();
   });
 
-  it("opens the assistant panel of a deck whose tab is shown now, or the next time it is", () => {
-    const openPanel = vi.fn();
-    setLiveDeck("a.deck", { openPanel });
+  it("opens the assistant of a deck whose tab is shown now, or the next time it is", () => {
+    const openDock = vi.fn();
+    setLiveDeck("a.deck", { openDock });
     wantAssistant("a.deck");
-    expect(openPanel).toHaveBeenCalledWith("ai");
+    expect(openDock).toHaveBeenCalledWith("ai");
     setLiveDeck("a.deck", null);
     keepDeckUi("a.deck", snap({ slideId: "s2" }));
     wantAssistant("a.deck");
-    expect(deckUi("a.deck")).toMatchObject({ panel: "ai", slideId: "s2" });
+    expect(deckUi("a.deck")).toMatchObject({ dock: "ai", slideId: "s2" });
     wantAssistant("new.deck");
-    expect(deckUi("new.deck")?.panel).toBe("ai");
+    expect(deckUi("new.deck")?.dock).toBe("ai");
   });
 });

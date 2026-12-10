@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 use kasten_core::{Config, Kasten};
 use rmcp::handler::server::router::tool::ToolRouter;
 
+use crate::schema::slimmed;
 use crate::server::KastenServer;
 
 /// A plugin and the tools it adds.
@@ -17,7 +18,7 @@ pub(crate) type PluginTools = (&'static str, ToolRouter<KastenServer>);
 
 /// The plugins that add tools. Another plugin's tools are added to this list.
 pub(crate) fn plugin_tools() -> Vec<PluginTools> {
-    vec![
+    let all = vec![
         (
             "diagrams",
             KastenServer::diagram_tools()
@@ -35,7 +36,10 @@ pub(crate) fn plugin_tools() -> Vec<PluginTools> {
         ("smart", KastenServer::smart_tools()),
         // A tool that needs two plugins is listed, and answers, only while both are on.
         ("diagrams+latex", KastenServer::figure_tools()),
-    ]
+    ];
+    all.into_iter()
+        .map(|(id, tools)| (id, slimmed(tools)))
+        .collect()
 }
 
 /// The id of the plugin that is on for a vault by the vault's plugin or one

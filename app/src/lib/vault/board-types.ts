@@ -67,6 +67,8 @@ export interface BoardNode {
   size?: "title" | "expanded";
   /** Sections: folded to their label. */
   collapsed?: boolean;
+  /** Locked against an assistant's changes (`x-kasten.locked`); the board's owner can still change it. */
+  locked?: boolean;
   /** Text nodes drawn as a shape. */
   shape?: ShapeKind;
   /** Text nodes that are a drawn stroke. */
@@ -118,6 +120,8 @@ export type BoardChange =
   /** How a card shows; null goes back to its title and first lines. */
   | { kind: "card_size"; id: string; size: "title" | "expanded" | null }
   | { kind: "collapse"; id: string; collapsed: boolean }
+  /** Locks nodes against an assistant's changes, or unlocks them. */
+  | { kind: "lock"; ids: string[]; locked: boolean }
   /** Puts back nodes and edges as they were, ids and all (undo). JSON Canvas
    * objects: `{id, type, x, y, width, height, ...}` and `{id, fromNode, toNode, ...}`. */
   | { kind: "restore"; nodes: Record<string, unknown>[]; edges: Record<string, unknown>[] }

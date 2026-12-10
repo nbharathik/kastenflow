@@ -40,6 +40,20 @@ function agrees(changes: BoardChange[]) {
   return { local, view, made };
 }
 
+describe("locks", () => {
+  it("lock and unlock nodes in the window as the core does, and the view says which are locked", () => {
+    const { local, view } = agrees([
+      { kind: "lock", ids: ["a", "c", "g"], locked: true },
+      { kind: "lock", ids: ["c"], locked: false },
+    ]);
+    expect(local.nodes.filter((n) => n.locked).map((n) => n.id)).toEqual(["g", "a"]);
+    expect(view.nodes.find((n) => n.id === "c")?.locked).toBeUndefined();
+    // Locking what is locked, and a node that is not there, change nothing.
+    const again = applyChanges(local, [{ kind: "lock", ids: ["a", "nope"], locked: true }]);
+    expect(again).toEqual(local);
+  });
+});
+
 describe("board changes applied in the window", () => {
   it("places, resizes and writes like the core", () => {
     agrees([

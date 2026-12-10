@@ -24,4 +24,12 @@ export const reviewCommands: Command[] = [
     enabled: (_, __, host) => host.history !== undefined,
     run: ({ ui }) => ui.openDialog("deck-history"),
   },
+  {
+    // The scripts saved beside the deck: edit one, press Run, and the slides it makes show in the filmstrip.
+    id: "deck.scripts",
+    label: "Scripts…",
+    icon: "code",
+    enabled: (_, __, host) => host.scripts !== undefined,
+    run: ({ ui }) => ui.openDialog("deck-scripts"),
+  },
 ];

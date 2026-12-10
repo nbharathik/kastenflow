@@ -9,6 +9,7 @@ import { $prose } from "@milkdown/kit/utils";
 
 import { openAi } from "../ai/ai";
 import type { Rect } from "../ui/dom";
+import { composing } from "../ui/ime";
 import { Popover, type MenuSection } from "../ui/popover";
 import { filesOf } from "../files";
 import { insertFiles, pickFiles } from "../paste-files";
@@ -20,6 +21,7 @@ import { matchChoices, slashChoices, type Choice } from "./catalog";
 import { startCitePick } from "../cite/cite-pick";
 import { startDeckPick } from "./deck-pick";
 import { startLink } from "./mention";
+import { recentChoices, rememberPick } from "./recents";
 import { turnInto } from "./transform";
 
 interface SlashState {
@@ -144,7 +146,9 @@ function sections(query: string, pick: (choice: Choice) => void, templates: bool
   if (query.trim() !== "") return [{ items: found.map(toItem) }];
   const bySection = new Map<string, Choice[]>();
   for (const choice of found) bySection.set(choice.section, [...(bySection.get(choice.section) ?? []), choice]);
-  return [...bySection].map(([title, choices]) => ({ title, items: choices.map(toItem) }));
+  const recent = recentChoices(found);
+  const rest = [...bySection].map(([title, choices]) => ({ title, items: choices.map(toItem) }));
+  return recent.length > 0 ? [{ title: "Recent", items: recent.map(toItem) }, ...rest] : rest;
 }
 
 class SlashMenuView {
@@ -204,6 +208,7 @@ class SlashMenuView {
     const { state } = this.view;
     const from = slashKey.getState(state)?.from;
     if (from == null) return;
+    rememberPick(choice);
     this.view.dispatch(state.tr.delete(from, state.selection.head).setMeta(slashKey, { close: true } satisfies SlashMeta));
     choiceCommand(choice, this.ctx)(this.view.state, this.view.dispatch, this.view);
     this.view.focus();
@@ -258,6 +263,7 @@ export const slashMenu = $prose((ctx) => {
       // it splits the block anyway and ProseMirror replays it as a key press.
       handleDOMEvents: {
         keydown: (_view, event) => {
+          if (composing(event)) return false;
           const used = menu?.handleKey(event) ?? false;
           if (used) event.preventDefault();
           return used;

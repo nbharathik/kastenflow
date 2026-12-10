@@ -1,0 +1,117 @@
+// A deck file that changed outside the editor is read and handed to the editor of the deck it belongs to: a read that comes back late,
+// after the tab moved to another deck or after a newer read, never reaches the wrong editor or goes over newer text.
+
+import type { SlidesEditorProps } from "@kasten-slides/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { PaneContext } from "../workspace/pane-context";
+import { useWorkspace } from "../workspace/store";
+import { derive } from "../workspace/store-layout";
+import { focusPane, initialLayout } from "../workspace/tabs";
+import { DeckView } from "./DeckView";
+import { resetDeckUi } from "./deck-ui";
+
+const seen = vi.hoisted(() => [] as Record<string, unknown>[]);
+const watchers = vi.hoisted(() => new Set<(paths: string[]) => void>());
+
+vi.mock("@kasten-slides/react", async (original) => ({
+  ...(await original<typeof import("@kasten-slides/react")>()),
+  SlidesEditor: (props: SlidesEditorProps) => {
+    seen.push(props as unknown as Record<string, unknown>);
+    return <div data-testid="editor" data-path={String(props.text)} />;
+  },
+}));
+vi.mock("./AiTab", () => ({ AiTab: () => null }));
+vi.mock("./events", () => ({
+  onDeckFiles: (listener: (paths: string[]) => void) => {
+    watchers.add(listener);
+    return () => void watchers.delete(listener);
+  },
+}));
+
+const A = "decks/a.deck";
+const B = "decks/b.deck";
+const last = () => seen.at(-1)!;
+
+/** A read of a deck that the test answers when it likes. */
+function later() {
+  let answer: (text: string) => void = () => {};
+  const promise = new Promise<{ path: string; text: string; hash: string }>((resolve) => (answer = (text) => resolve({ path: "x", text, hash: "h" })));
+  return { promise, answer };
+}
+
+let reads: Map<string, (() => Promise<{ path: string; text: string; hash: string }>)[]>;
+
+beforeEach(() => {
+  seen.length = 0;
+  watchers.clear();
+  reads = new Map();
+  const base = initialLayout({ view: "slides", path: A });
+  const client = {
+    // The first read of a deck is at once (its text is its path); the ones after it are what the test queued.
+    deck: (path: string) => {
+      const queued = reads.get(path)?.shift();
+      return queued ? queued() : Promise.resolve({ path, text: `first of ${path}`, hash: "h" });
+    },
+  };
+  useWorkspace.setState({ ...derive(focusPane(base, base.panes[0]!.id)), notes: [], toasts: [], client: client as never });
+});
+
+afterEach(() => {
+  cleanup();
+  resetDeckUi();
+});
+
+const pane = () => useWorkspace.getState().layout.panes[0]!.id;
+const view = (path: string) => (
+  <PaneContext.Provider value={pane()}>
+    <DeckView path={path} />
+  </PaneContext.Provider>
+);
+const session = () => ({ receive: vi.fn(), flush: vi.fn() });
+const hand = (s: unknown) => act(() => (last().onSession as (s: unknown, u: unknown) => void)(s, { openDock: vi.fn() }));
+const changed = (path: string) => act(() => void [...watchers].forEach((listener) => listener([path])));
+
+describe("a deck file that changed outside", () => {
+  it("is handed to the editor that is open", async () => {
+    render(view(A));
+    await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
+    const mine = session();
+    await hand(mine);
+    reads.set(A, [() => Promise.resolve({ path: A, text: "from outside", hash: "h2" })]);
+    await changed(A);
+    await waitFor(() => expect(mine.receive).toHaveBeenCalledWith("from outside"));
+  });
+
+  it("does not reach the editor of another deck when the tab moved on before the read came back", async () => {
+    const view1 = render(view(A));
+    await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
+    await hand(session());
+    const slow = later();
+    reads.set(A, [() => slow.promise]);
+    await changed(A);
+    // The tab goes to deck B, and its editor is the one that has the session now.
+    view1.rerender(view(B));
+    await waitFor(() => expect(screen.getByTestId("editor").getAttribute("data-path")).toBe(`first of ${B}`));
+    const other = session();
+    await hand(other);
+    await act(async () => slow.answer("the text of deck A"));
+    expect(other.receive).not.toHaveBeenCalled();
+  });
+
+  it("never lets an older read go over a newer one", async () => {
+    render(view(A));
+    await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
+    const mine = session();
+    await hand(mine);
+    const first = later();
+    const second = later();
+    reads.set(A, [() => first.promise, () => second.promise]);
+    await changed(A);
+    await changed(A);
+    await act(async () => second.answer("newer"));
+    await act(async () => first.answer("older"));
+    expect(mine.receive.mock.calls.map((call) => call[0])).toEqual(["newer"]);
+  });
+});

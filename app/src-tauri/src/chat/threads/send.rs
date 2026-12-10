@@ -11,7 +11,7 @@ use kasten_core::Kasten;
 use kasten_core::agent::Session;
 
 use super::launch::{Launch, Mode, Sending, launch, queued_event};
-use super::{Chats, Queued, day};
+use super::{AdoptReason, Chats, Queued, day};
 use crate::chat::attach::{MAX_PICTURE_BYTES, MAX_PICTURES, Resolved};
 use crate::chat::capabilities::{DEFAULT_WINDOW, ModelCapabilities};
 use crate::chat::context::{self, TextAttachment};
@@ -188,7 +188,12 @@ pub fn send_with<M: Model + 'static>(
         },
     };
     may_send(&profile, &request, &attached.images)?;
-    chats.ensure_loaded(&chat, &kasten);
+    // A chat that cannot be brought back is never replaced by an empty one: only a chat with no file is new.
+    if let Err(why) = chats.adopt(&chat, &kasten)
+        && why.reason != AdoptReason::Missing
+    {
+        return Err(why.to_string());
+    }
     let events = chats.feed(&chat, events);
     let today = day(request.date.as_deref());
     let writes = request.writes;

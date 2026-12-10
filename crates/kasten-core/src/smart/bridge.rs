@@ -159,6 +159,16 @@ pub enum BridgeCall {
         id: String,
         index: u32,
     },
+    /// A Studio's own data kept under `key` (`null` when there is none). Studios only: a smart
+    /// page is answered that it is not a call it knows.
+    DataGet {
+        key: String,
+    },
+    /// A Studio's own data set under `key` to a JSON value. Studios only.
+    DataSet {
+        key: String,
+        value: Value,
+    },
 }
 
 impl BridgeCall {
@@ -185,6 +195,8 @@ impl BridgeCall {
             BridgeCall::CreateNote { .. } => "createNote",
             BridgeCall::Append { .. } => "append",
             BridgeCall::ToggleTodo { .. } => "toggleTodo",
+            BridgeCall::DataGet { .. } => "dataGet",
+            BridgeCall::DataSet { .. } => "dataSet",
         }
     }
 
@@ -197,6 +209,7 @@ impl BridgeCall {
                 | BridgeCall::CreateNote { .. }
                 | BridgeCall::Append { .. }
                 | BridgeCall::ToggleTodo { .. }
+                | BridgeCall::DataSet { .. }
         )
     }
 }

@@ -42,10 +42,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Test the website build and workflow setup
         run: node --test scripts/build-site.test.mjs scripts/workflows.test.mjs
+      # The demo runs slides-core as WebAssembly, so it needs the wasm32 target,
+      # as the CI and release builds install it.
       - name: Install the pinned Rust toolchain
         run: |
           channel=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
-          rustup toolchain install "$channel" --profile minimal
+          rustup toolchain install "$channel" --profile minimal --target wasm32-unknown-unknown
       # The demo's Settings → About lists the same licences as the app.
       - name: Write the third-party notices
         run: node scripts/notices.mjs

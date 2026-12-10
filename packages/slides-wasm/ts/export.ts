@@ -36,7 +36,10 @@ const PICTURE_KEYS = new Set(["src", "image", "preview"]);
  * The picture paths a deck names, in the order they first appear: the `src`
  * of image elements, background images, and stand-in images of other elements.
  * Anything else that has such a key and a string in it is asked for too; the
- * host says which it has, and the rest is left out of the file.
+ * host says which it has, and the rest is left out of the file. Not asked for:
+ * the slides put aside in the archive (no export or show has them), and the
+ * files of videos and audio (not pictures; a show that plays them asks for
+ * them itself).
  */
 export function picturePaths(deck: Deck): string[] {
   const found = new Set<string>();
@@ -44,13 +47,16 @@ export function picturePaths(deck: Deck): string[] {
     if (Array.isArray(value)) {
       for (const item of value) walk(item);
     } else if (value !== null && typeof value === "object") {
+      const media = "type" in value && (value.type === "video" || value.type === "audio");
       for (const [key, inner] of Object.entries(value)) {
+        if (media && key === "src") continue;
         if (PICTURE_KEYS.has(key) && typeof inner === "string" && inner !== "") found.add(inner);
         else walk(inner);
       }
     }
   };
-  walk(deck);
+  const { archive: _put_aside, ...shown } = deck;
+  walk(shown);
   return [...found];
 }
 

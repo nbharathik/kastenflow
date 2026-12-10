@@ -115,12 +115,11 @@ describe("the sections", () => {
     expect(deckUi("library/copy.deck")?.view).toBe("outline");
   });
 
-  it("show each template with its first slides, and all of them on request", async () => {
+  it("have no strip of templates; they are in the gallery button", async () => {
     await open();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Pitch presentation" })).toBeTruthy());
-    const more = screen.getByRole("button", { name: /^All \d+ templates/ });
-    fireEvent.click(more);
-    expect(screen.getByRole("button", { name: /^Fewer templates/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pitch presentation" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^All \d+ templates/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Template gallery/ })).toBeTruthy();
   });
 });
 
@@ -207,7 +206,7 @@ describe("the menu on a deck", () => {
   it("opens on a right-click with Open, Rename, Duplicate and Move to Trash", async () => {
     await open();
     const menu = await menuOf("Lecture");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent?.replace(/Ctrl\+click/, ""))).toEqual(["Open", "Open in new tab", "Rename", "Duplicate", "Move to Trash"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent?.replace(/Ctrl\+click/, ""))).toEqual(["Open", "Open in new tab", "Start deck notes", "Rename", "Duplicate", "Move to Trash"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Open" }));
     expect(openPath).toHaveBeenCalledWith("library/lecture.deck", "here");
   });
@@ -232,9 +231,11 @@ describe("the menu on a deck", () => {
     const client = await open();
     fireEvent.click(within(await menuOf("Q3 review")).getByRole("menuitem", { name: "Duplicate" }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Made “Q3 review copy”"));
-    const [title, project] = client.createDeck.mock.calls[0] as [string, string | null];
+    const [title, project, , from] = client.createDeck.mock.calls[0] as [string, string | null, string, string];
     expect(title).toBe("Q3 review copy");
     expect(project).toBe("trip");
+    // The scripts saved beside the deck are copied beside the copy: the call names the deck it is a copy of.
+    expect(from).toMatch(/q3-review\.deck$/);
   });
 });
 

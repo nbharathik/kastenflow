@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { firstPageFiles, kb, measure, report } from "./check-bundle.mjs";
+import { devOnlyFiles, devOnlyProblem, firstPageFiles, kb, measure, report } from "./check-bundle.mjs";
 
 const manifest = {
   "index.html": { file: "assets/main.js", src: "index.html", isEntry: true, imports: ["_vendor.js"], css: ["assets/main.css"], dynamicImports: ["src/Editor.tsx"] },
@@ -42,6 +42,18 @@ test("each entry is held to its own budget, the rest to the default", () => {
   assert.match(text, /index\.html: 280\.0 kB gzip of 290 kB\n/);
   assert.match(text, /capture\.html: 3\.0 kB gzip of 300 kB\n/);
   assert.equal(report(measure(manifest, sizeOf), { "capture.html": 2 }).ok, false);
+});
+
+test("a clean manifest holds no dev-only code", () => {
+  assert.deepEqual(devOnlyFiles(manifest), []);
+  assert.equal(devOnlyProblem(manifest, {}), null);
+});
+
+test("dev-only code is found by key or source, and fails unless it is a bench build", () => {
+  const dirty = { ...manifest, "src/dev/bench/index.ts": { file: "assets/bench.js", src: "src/dev/bench/index.ts", isDynamicEntry: true } };
+  assert.deepEqual(devOnlyFiles(dirty), ["src/dev/bench/index.ts"]);
+  assert.match(devOnlyProblem(dirty, {}), /A build holds dev-only code: src\/dev\/bench\/index\.ts/);
+  assert.equal(devOnlyProblem(dirty, { KASTEN_BENCH_BUILD: "1" }), null);
 });
 
 test("sizes read in kilobytes", () => {

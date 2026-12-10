@@ -48,8 +48,30 @@
   transform: translateY(-50%);
 }
 .sh-card[data-view="grid"] .sh-thumb {
+  padding: 8px;
   border-bottom: 1px solid var(--color-line);
   border-radius: 12px 12px 0 0;
+}
+/* The name and the facts take a set height, so the actions can sit on the slide's bottom right corner just above them. */
+.sh-card[data-view="grid"] .sh-text {
+  box-sizing: border-box;
+  height: 58px;
+  padding-top: 9px;
+  padding-bottom: 10px;
+}
+/* The actions on a card: a small row of frosted glass on the slide's bottom right corner. */
+.sh-card .sh-actions {
+  border: 1px solid color-mix(in srgb, var(--color-canvas) 60%, transparent);
+  background: color-mix(in srgb, var(--color-canvas) 62%, transparent);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(10px) saturate(1.4);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4);
+}
+.sh-card[data-view="grid"] .sh-actions {
+  top: auto;
+  right: 14px;
+  /* The text's height, the thumbnail's padding and the line between them, and a little room. */
+  bottom: calc(58px + 1px + 8px + 6px);
 }
 
 /* Continue: up to four decks across; two when the window is narrow. */

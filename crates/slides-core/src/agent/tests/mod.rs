@@ -1,13 +1,16 @@
 //! Tests of the agent tools, run against a store in memory.
 
+mod archive;
 mod code_pictures;
 mod comments;
 mod decks;
+mod editor_only;
 mod edits;
 mod files;
 mod more_tools;
 mod raw;
 mod render;
+mod scripts;
 mod slide_tools;
 
 use serde_json::{Value, json};

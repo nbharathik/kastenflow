@@ -36,7 +36,8 @@ describe("page peeks", () => {
   it("peeks at a page in the center, and closes with Escape", async () => {
     await shell();
     await act(async () => useWorkspace.getState().openPath("library/plan.md", "peek"));
-    const peek = await screen.findByRole("dialog", { name: "Page peek" });
+    // The first peek in a run fetches its code.
+    const peek = await screen.findByRole("dialog", { name: "Page peek" }, { timeout: 10_000 });
     expect(peek.querySelector(".kasten-peek-title")?.textContent).toContain("Plan");
     // The view behind stays where it was.
     expect(useWorkspace.getState().place.path).toBe("library/notes.md");

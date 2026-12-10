@@ -241,6 +241,20 @@ describe("offline", () => {
     expect(within(screen.getByRole("log")).getAllByText("Are you there?")).toHaveLength(1);
   });
 
+  it("holds what came back from an earlier run until Send now, and Remove drops it", async () => {
+    const { id } = await show();
+    act(() => useChat.setState((s) => ({ threads: { ...s.threads, [id]: { ...s.threads[id]!, offline: [{ text: "Kept" }, { text: "Also" }], offlineHeld: true } } })));
+    expect(screen.getByText("2 messages waiting")).toBeTruthy();
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    expect(chat.requests).toEqual([]);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send now" })));
+    expect(chat.requests.map((r) => r.text)).toContain("Kept");
+    expect(store().threads[id]!.offlineHeld).toBeUndefined();
+    act(() => useChat.setState((s) => ({ threads: { ...s.threads, [id]: { ...s.threads[id]!, offline: [{ text: "Gone" }], offlineHeld: true } } })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove" })));
+    expect(store().threads[id]!.offline).toBeUndefined();
+  });
+
   it("does not show a failed answer when the send fails because the connection went", async () => {
     const { id, box } = await show();
     online(true).mockReturnValueOnce(true).mockReturnValue(false);

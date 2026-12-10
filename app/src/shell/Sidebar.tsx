@@ -1,6 +1,8 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { inTauri } from "../lib/api";
 import { useFlip } from "../lib/flip";
+import { useStudios } from "../features/studio/studios";
 import { usePluginsVersion } from "../plugins/registry";
 import { useBoards } from "../features/boards/store";
 import { useDiagrams } from "../features/diagrams/store";
@@ -33,6 +35,9 @@ import { SidebarNav } from "./SidebarNav";
 import { DOT } from "./StatusBar";
 import { TreeFilterBox, TreeFilterProvider } from "./tree-filter";
 
+/** The new-Studio dialog loads when it is first opened. */
+const NewStudioDialog = lazy(() => import("../features/studio/NewStudioDialog").then((m) => ({ default: m.NewStudioDialog })));
+
 export function Sidebar() {
   const toggleSidebar = useShell((s) => s.toggleSidebar);
   const setPalette = useShell((s) => s.setPalette);
@@ -54,11 +59,21 @@ export function Sidebar() {
   const pagesDrop = useDropInto(null);
   const naming = useShell((s) => s.namingProject);
   const setNaming = useShell.getState().nameProject;
-  const favouriteNotes = favourites.map((p) => noteAt(notes, p)).filter((n): n is NonNullable<typeof n> => Boolean(n));
+  // Worked out again only when the notes or the lists they come from change, not at every key typed in the filter box.
+  const favouriteNotes = useMemo(() => favourites.map((p) => noteAt(notes, p)).filter((n): n is NonNullable<typeof n> => Boolean(n)), [favourites, notes]);
+  const loose = useMemo(() => sidebarLoose(notes, pinnedPages), [notes, pinnedPages]);
+  const folders = useMemo(() => noteFolders(notes), [notes]);
   const favouriteBoards = favourites.filter((p) => p.endsWith(".canvas"));
   const favouriteDecks = favourites.filter((p) => p.endsWith(".deck"));
   usePluginsVersion();
   const favouriteExtras = usePluginFavourites(favourites);
+  // Studios are a kind of project the core knows by its header; ask again when the projects change.
+  const loadStudios = useStudios((s) => s.load);
+  const projectPaths = useMemo(() => notes.filter((n) => n.kind === "project").map((n) => n.path).join("|"), [notes]);
+  useEffect(() => {
+    void loadStudios();
+  }, [loadStudios, projectPaths, client]);
+  const [makingStudio, setMakingStudio] = useState(false);
 
   // What is typed in the filter box narrows the tree to the titles that
   // match, whiteboards, decks and diagrams included, with what holds them opened out.
@@ -153,17 +168,27 @@ export function Sidebar() {
               )}
             </ProjectList>
           </Section>
+          {inTauri() && (
+            <Section title="Studios" onAdd={() => setMakingStudio(true)} addLabel="New Studio">
+              <ProjectList studios />
+            </Section>
+          )}
           <Section title="Pages" onAdd={() => newPage()} addLabel="New page" drop={pagesDrop}>
-            <RowList notes={sidebarLoose(notes, pinnedPages)} listKey="pages" />
+            <RowList notes={loose} listKey="pages" />
           </Section>
-          {noteFolders(notes).count > 0 && (
+          {folders.count > 0 && (
             <Section title="Folders">
-              <FolderTree root={noteFolders(notes)} />
+              <FolderTree root={folders} />
             </Section>
           )}
         </TreeFilterProvider>
       </div>
 
+      {makingStudio && (
+        <Suspense fallback={null}>
+          <NewStudioDialog onClose={() => setMakingStudio(false)} />
+        </Suspense>
+      )}
       <SelectionBar />
       <div className="mt-1 flex items-center gap-1 border-t border-line px-2 pt-2">
         <FooterButton />

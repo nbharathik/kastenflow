@@ -327,8 +327,12 @@ impl History {
                 }
                 break;
             }
+            // A parent has a tree (it was read with it above); with none the walk ends here.
+            let Some(parent_tree) = parent_tree else {
+                break;
+            };
             commit = parent;
-            tree = parent_tree.expect("a parent commit has a tree");
+            tree = parent_tree;
         }
         Ok(Some(Walk { head, trails }))
     }

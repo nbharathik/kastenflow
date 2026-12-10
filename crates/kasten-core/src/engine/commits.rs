@@ -153,11 +153,12 @@ impl Kasten {
     /// and commits must not wait with it.
     pub fn commit_tick(&self, now: u64) -> Result<Tick> {
         let mut tick = Tick::default();
-        let (edits_due, outside_due) = {
+        let (edits_due, outside_due, outside_seen) = {
             let state = self.state();
             (
                 !state.edits.is_empty() && state.last_edit.is_some_and(|t| now >= t + QUIET_MS),
                 state.outside.is_some_and(|t| now >= t + QUIET_MS),
+                state.outside,
             )
         };
         if edits_due {
@@ -167,7 +168,12 @@ impl Kasten {
         // its own, not outside edits.
         if outside_due && !self.unfinished_get_latest() {
             tick.external = self.commit_external()?;
-            self.state().outside = None;
+            // Only when no outside change was seen while it was being committed: that one's own quiet spell is
+            // still running, and clearing it would leave the file it changed uncommitted until something else did.
+            let mut state = self.state();
+            if state.outside == outside_seen {
+                state.outside = None;
+            }
         }
         // Between edits, keep the search index quick. A failed tidy only
         // leaves it a little slower, so it does not fail the tick.

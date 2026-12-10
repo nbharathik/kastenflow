@@ -22,8 +22,36 @@ fn the_table_is_pinned_to_its_version() {
     let table: Vec<String> = RULES.iter().map(|r| format!("{r:?}")).collect();
     assert_eq!(
         (CAPABILITIES_VERSION, fingerprint(&table.join("\n"))),
-        (2, 7_096_765_717_702_838_565)
+        (3, 6_117_609_148_501_804_219)
     );
+}
+
+#[test]
+fn the_claude_5_models_start_at_an_effort_and_keep_the_answer_length_the_person_set() {
+    use super::resolve::with_defaults;
+    for (model, effort) in [
+        ("claude-fable-5-2", "high"),
+        ("claude-opus-5-5", "medium"),
+        ("claude-opus-5", "high"),
+        ("claude-sonnet-5-5", "high"),
+        ("claude-haiku-5-5", "medium"),
+    ] {
+        let caps = lookup(CLAUDE, model);
+        assert_eq!(caps.claude_effort, Some(effort), "{model}");
+        let applied = with_defaults(&caps, Applied::default());
+        assert_eq!(
+            (applied.claude_effort, applied.max_output),
+            (Some(effort), Some(64_000)),
+            "{model}"
+        );
+        let long = set(|s| s.max_output_tokens = Some(5_000));
+        let own = with_defaults(&caps, resolve(&caps, &long).unwrap());
+        assert_eq!(own.max_output, Some(5_000), "{model}");
+        assert_eq!(own.claude_effort, Some(effort), "{model}");
+    }
+    for model in ["claude-opus-4-8", "claude-sonnet-4-5", "model-large"] {
+        assert_eq!(lookup(CLAUDE, model).claude_effort, None, "{model}");
+    }
 }
 
 #[test]
@@ -178,7 +206,7 @@ fn claude_models_that_think_by_themselves_take_no_budget_and_no_temperature() {
 }
 
 #[test]
-fn claude_models_with_a_budget_take_a_temperature_only_while_not_thinking() {
+fn claude_models_with_a_budget_take_no_temperature() {
     for model in [
         "claude-opus-4-6",
         "claude-sonnet-4-6",
@@ -193,11 +221,7 @@ fn claude_models_with_a_budget_take_a_temperature_only_while_not_thinking() {
             budget.min >= 1024 && budget.default >= budget.min && budget.default <= budget.max,
             "{model}"
         );
-        assert_eq!(
-            caps.temperature,
-            Some(Range { min: 0.0, max: 1.0 }),
-            "{model}"
-        );
+        assert_eq!(caps.temperature, None, "{model}");
         assert!(
             caps.max_output.is_some_and(|m| m.max > budget.max),
             "{model}: room for the answer"
@@ -307,7 +331,7 @@ fn a_temperature_and_a_longest_answer_are_held_to_their_ranges() {
             "{bad}"
         );
     }
-    assert!(refusal(CLAUDE, "claude-sonnet-4-5", &at(1.5)).contains("between 0 and 1"));
+    assert!(refusal(CLAUDE, "claude-sonnet-4-5", &at(0.5)).contains("takes no temperature"));
     let up_to = |n: u32| set(|s| s.max_output_tokens = Some(n));
     assert_eq!(
         resolve(&lookup(LOCAL, "m"), &up_to(8000))
@@ -364,12 +388,15 @@ fn a_thinking_budget_leaves_room_for_the_answer_and_no_temperature() {
     assert!(resolve(&caps, &think(40_000)).is_err());
     assert!(refusal(CLAUDE, "claude-opus-5-5", &think(4000)).contains("no thinking budget"));
     assert!(refusal(OPENAI, "gpt-5", &think(4000)).contains("no thinking budget"));
-    // A temperature alone is fine; with thinking on, it is one or the other.
-    assert_eq!(
-        resolve(&caps, &set(|s| s.temperature = Some(0.4)))
-            .unwrap()
-            .temperature,
-        Some(0.4)
+    // A temperature is never taken by a Claude model; with thinking on, the
+    // budget is what the sentence is about.
+    assert!(
+        refusal(
+            CLAUDE,
+            "claude-sonnet-4-5",
+            &set(|s| s.temperature = Some(0.4))
+        )
+        .contains("takes no temperature")
     );
     let both = set(|s| {
         s.thinking_budget = Some(4000);

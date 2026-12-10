@@ -135,6 +135,21 @@ impl Kasten {
         value: Option<&str>,
         now: Instant,
     ) -> Result<NoteFile> {
+        self.set_meta_checked(actor, path, key, value, None, now)
+    }
+
+    /// `set_meta` against the hash of the page as the person last read it: if
+    /// the file changed on disk since, nothing is written. `None` skips the
+    /// check, as `set_meta` does.
+    pub fn set_meta_checked(
+        &self,
+        actor: &Actor,
+        path: &str,
+        key: &str,
+        value: Option<&str>,
+        base_hash: Option<&str>,
+        now: Instant,
+    ) -> Result<NoteFile> {
         // The lock keeps agents out, so only a person moves it.
         if key == "locked" && actor.is_agent() {
             return Err(Error::Invalid(
@@ -142,6 +157,7 @@ impl Kasten {
             ));
         }
         let note = self.apply(actor, "edit", true, now.millis, |vault| {
+            super::base_hash::require(vault, path, base_hash)?;
             let note = ops::set_meta(vault, path, key, value, now)?;
             Ok(Change {
                 message: format!("edit: {}", note.meta.title),
@@ -174,7 +190,14 @@ impl Kasten {
                     return Err(err);
                 }
             }
-            paths.extend(self.keep_for_new(vault, &note.meta)?);
+            // The links the copy's title may change go back with the copy.
+            match self.keep_for_new_with(vault, &note.meta, &mut done) {
+                Ok(kept) => paths.extend(kept),
+                Err(err) => {
+                    done.put_back();
+                    return Err(err);
+                }
+            }
             Ok(Change {
                 message: format!("duplicate: {title}"),
                 paths,
@@ -186,6 +209,20 @@ impl Kasten {
     /// Moves a note to `.trash/`, with every sub-page below it, as one
     /// change; returns where the note went.
     pub fn trash(&self, actor: &Actor, path: &str, now: Instant) -> Result<String> {
+        // A Studio's page is not trashed apart from its folder: its code and
+        // data would stay behind with no page to own them. Nothing is
+        // deleted; a Studio is archived with its project state instead.
+        if crate::studio::folder_of_page(path).is_some()
+            && self
+                .vault
+                .read(path)
+                .is_ok_and(|page| crate::studio::is_studio_text(&page.text))
+        {
+            return Err(Error::Invalid(
+                "A Studio's page cannot be put in the trash on its own: its folder holds its code and data. Archive the project instead"
+                    .to_owned(),
+            ));
+        }
         self.apply(actor, "trash_note", false, now.millis, |vault| {
             let title = title_of(vault, path);
             let going = self.with_sub_pages(path)?;
@@ -198,6 +235,10 @@ impl Kasten {
             for page in &going {
                 files.extend(companions::existing(vault, page));
                 folders.extend(companions::existing_dir(vault, page));
+                // A deck's saved scripts go with it too, as a whole folder.
+                if page.ends_with(".deck") {
+                    folders.extend(crate::deck::existing_scripts_dir(vault, page));
+                }
             }
             let kept: Vec<String> = folders
                 .iter()

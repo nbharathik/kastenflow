@@ -1,5 +1,5 @@
 // The chats that work or paused, from the Chat button: each row is the chat's name, what it is doing and the document it is tied to.
-// A click opens the document and the chat (a deck opens with its assistant panel). Loaded when the popover first opens.
+// A click opens the document and the chat (a deck opens with its assistant in the dock). Loaded when the popover first opens.
 
 import "../features/pages/editor/styles/tokens.css";
 import "../features/pages/page/popups.css";
@@ -31,7 +31,7 @@ function tabOfPath(path: string): { paneId: string; tabId: string } | undefined 
 export function openRunning(row: RunningRow): void {
   const ws = useWorkspace.getState();
   if (row.bound) {
-    // A deck shows its chat in its assistant panel.
+    // A deck shows its chat in its assistant, in the dock.
     if (row.bound.kind === "deck") wantAssistant(row.bound.path);
     const open = tabOfPath(row.bound.path);
     if (open) ws.selectTab(open.paneId, open.tabId);

@@ -17,7 +17,8 @@ use serde_json::Value;
 use slides_core::Deck;
 use slides_core::agent::{
     AssetInfo, Compare, DeckInfo, DeckText, DiagramPicture, Draw, Drawn, GeneratorDrawn,
-    GeneratorJob, Imported, Saved, Store, StoreError, StoreResult, Written,
+    GeneratorJob, Imported, Saved, ScriptJob, ScriptRan, Store, StoreError, StoreResult,
+    StoredScript, Written,
 };
 use slides_core::lint::{Measures, Refs};
 
@@ -363,7 +364,55 @@ impl Store for KastenStore<'_> {
 
     /// A code picture's program, run in the app's sandbox (see `code_window`).
     fn run_generator(&mut self, job: &GeneratorJob) -> StoreResult<GeneratorDrawn> {
-        super::code_window::run(self.kasten, self.session, self.cancel, job)
+        super::code_window::run(self.kasten, self.stage, self.session, self.cancel, job)
+    }
+
+    /// The scripts and notes saved beside the deck, as the vault holds them.
+    fn script_files(&mut self, deck: &str) -> StoreResult<Vec<StoredScript>> {
+        let path = self.resolve(deck)?;
+        Ok(self
+            .kasten
+            .deck_scripts(&path)
+            .map_err(failed)?
+            .into_iter()
+            .map(|f| StoredScript {
+                name: f.name,
+                text: f.text,
+                hash: f.hash,
+            })
+            .collect())
+    }
+
+    /// A script or note saved beside the deck: an agent op in the session, so the modes, the review and the refusals
+    /// of every agent write hold, and one undo takes it back.
+    fn script_save(
+        &mut self,
+        deck: &str,
+        file: &str,
+        text: &str,
+        base: &str,
+    ) -> StoreResult<String> {
+        let op = AgentOp::DeckScript {
+            deck: self.resolve(deck)?,
+            file: file.to_owned(),
+            content: text.to_owned(),
+            base: base.to_owned(),
+            reason: None,
+        };
+        match self.run(&op)? {
+            Ran::Done(result) => Ok(result["hash"].as_str().unwrap_or_default().to_owned()),
+            Ran::Waiting => Err(waiting()),
+        }
+    }
+
+    /// A saved script, run in the app's sandbox (see `code_window`). The person's "Allow to run" is kept for the
+    /// deck's path and the script's hash.
+    fn run_script(&mut self, job: &ScriptJob) -> StoreResult<ScriptRan> {
+        let mut job = job.clone();
+        if let Ok(path) = self.resolve(&job.deck) {
+            job.deck = path;
+        }
+        super::code_window::run_script(self.kasten, self.stage, self.session, self.cancel, &job)
     }
 
     /// A diagram of the vault drawn as a picture, to be kept in `assets/` and placed on a slide.

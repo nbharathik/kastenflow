@@ -36,7 +36,8 @@ const decksOf = (thread: Thread): string[] => [
 export function SessionBar({ thread }: { thread: Thread }) {
   // A coding agent changes notes in a session of its own (its MCP connection), which the chat's undo does
   // not hold: those changes are undone from History, where the agent's sessions are listed.
-  return thread.changed && thread.session && !isAgentProvider(thread.provider) ? <Undo thread={thread} session={thread.session} /> : null;
+  // Keyed by thread: the question, the busy flag, the outcome and the handled-ask count are one chat's own.
+  return thread.changed && thread.session && !isAgentProvider(thread.provider) ? <Undo key={thread.id} thread={thread} session={thread.session} /> : null;
 }
 
 function Undo({ thread, session }: { thread: Thread; session: string }) {

@@ -108,6 +108,31 @@ describe("motion tokens", () => {
     expect(found).toEqual([]);
   });
 
+  // The Slides packages are not under the app's sources; their styles and
+  // scripts are counted here so the numbers can only go down.
+  const PACKAGES = [join(SRC, "..", "..", "packages"), join(process.cwd(), "packages")].find((dir) => existsSync(dir));
+  const PACKAGE_STYLES = PACKAGES
+    ? readdirSync(PACKAGES).flatMap((name) => (existsSync(join(PACKAGES, name, "src")) ? files(join(PACKAGES, name, "src"), /\.css$/) : []))
+    : [];
+  const PACKAGE_BUDGET = { seconds: 4, layout: 0 };
+
+  it("keeps durations in seconds in the packages to the budget", () => {
+    expect(PACKAGES).toBeDefined();
+    const n = PACKAGE_STYLES.reduce(
+      (sum, path) => sum + [...readFileSync(path, "utf8").matchAll(/(?<![\w-])(?:transition|animation)(?:-duration)?\s*:[^;{}]*(?<![\w.-])\d*\.?\d+s\b/g)].length,
+      0,
+    );
+    expect(n).toBeLessThanOrEqual(PACKAGE_BUDGET.seconds);
+  });
+
+  it("keeps height and width transitions in the packages to the budget", () => {
+    const n = PACKAGE_STYLES.reduce(
+      (sum, path) => sum + [...readFileSync(path, "utf8").matchAll(/(?<![\w-])transition(?:-property)?\s*:[^;{}]*(?<![\w-])(?:width|height|all)(?![\w-])/g)].length,
+      0,
+    );
+    expect(n).toBeLessThanOrEqual(PACKAGE_BUDGET.layout);
+  });
+
   it("lets a grid fold animate its rows only in the two places that fold", () => {
     // The one named exception to "no layout animation": a fold grows from
     // 0fr to 1fr, which only a grid does without measuring.

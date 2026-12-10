@@ -44,7 +44,7 @@ impl History {
         self.clear_stale_locks();
         let _writing = Writing::start(&self.root);
         let repo = self.repo();
-        let mut index = repo.index()?;
+        let mut index = Self::fresh_index(&repo)?;
         for (path, kept) in paths.iter().filter(|(p, _)| !local_only(p)) {
             let rel = Path::new(path);
             if *kept {

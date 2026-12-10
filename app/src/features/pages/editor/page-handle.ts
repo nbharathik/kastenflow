@@ -13,6 +13,7 @@ import { setPainted, type Painted } from "../../annotations/paint";
 import { findMatches } from "./find/find";
 import { focusAt, focusEnd } from "./menus/focus";
 import { foldAll, jumpToSection, listSections, revealPos, type SectionInfo } from "./sections/api";
+import { outlineOf, wordsOfPage, type OutlineItem } from "./page-outline";
 import { moveSection } from "./sections/reorder";
 
 export interface PageEditorHandle {
@@ -33,6 +34,10 @@ export interface PageEditorHandle {
    * the first by default) and puts the caret in it, unfolding the section it
    * is in; false when the page has none. */
   showHeading(text: string, nth?: number): boolean;
+  /** The page's headings (levels 1 to 3), from the document: the outline. */
+  outline(): OutlineItem[];
+  /** The page's own words, one block to a line, for the counts. */
+  pageWords(): string;
   /** Opens the find bar on the first of `queries` the page holds, marking
    * every place it occurs. */
   find(queries: readonly string[]): void;
@@ -107,7 +112,8 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
       const at = Math.max(0, Math.min(pos, state.doc.content.size));
       revealPos(view(), at);
       view().dispatch(view().state.tr.setSelection(TextSelection.near(view().state.doc.resolve(at))));
-      view().focus();
+      // Focus without scrolling: the reader's place is put back by the page, not moved to the caret.
+      view().dom.focus({ preventScroll: true });
     },
     showHeading: (text, nth) => {
       const at = headingAt(view().state.doc, text, nth);
@@ -119,6 +125,8 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
       view().focus();
       return true;
     },
+    outline: () => outlineOf(view().state.doc),
+    pageWords: () => wordsOfPage(view().state.doc),
     find: (queries) => {
       const doc = view().state.doc;
       const query = queries.find((q) => findMatches(doc, q).length > 0);

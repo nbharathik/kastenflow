@@ -79,7 +79,8 @@ pub async fn chat_providers(
     let list = blocking(move || Ok(providers::list(&kasten, keys.as_ref()))).await?;
     let mut list = marked(&state, list);
     // The coding agents the person can have a thread use, after the providers.
-    list.extend(blocking(|| Ok(super::cli::commands::providers())).await?);
+    let prefs = super::cli::commands::saved(&state);
+    list.extend(blocking(move || Ok(super::cli::commands::providers(&prefs))).await?);
     Ok(list)
 }
 

@@ -151,7 +151,7 @@
 .kasten-set-count {
   min-width: 18px;
   padding: 0 5px;
-  border-radius: 9999px;
+  border-radius: var(--radius-full);
   background: var(--color-well);
   color: var(--color-muted);
   font-size: var(--text-11);
@@ -165,27 +165,61 @@
   height: 28px;
 }
 
-/* A narrow window: the groups are a drop-down beside the search, over the page. */
+/* A narrow window: the search, then every group in one row that scrolls sideways, over the page. */
 .kasten-settings.is-narrow {
   flex-direction: column;
 }
 
 .is-narrow .kasten-set-nav {
   width: 100%;
-  flex-direction: row;
-  align-items: center;
   border-right: 0;
   border-bottom: 1px solid var(--color-line);
 }
 
 .is-narrow .kasten-set-search {
-  min-width: 0;
-  flex: 1;
-  margin: 8px 0 8px 12px;
+  margin: 10px var(--space-4) 6px;
 }
 
-.is-narrow .kasten-set-nav .kasten-set-select {
-  margin: 8px 12px 8px 8px;
+.kasten-set-strip {
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  padding: 2px var(--space-4) 10px;
+  scroll-padding-inline: var(--space-4);
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+
+.kasten-set-tab {
+  display: inline-flex;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  color: var(--color-muted);
+  font-size: var(--text-13);
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+
+.kasten-set-tab:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+
+.kasten-set-tab[aria-current="page"] {
+  background: var(--color-selected);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+.kasten-set-tab:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
 }
 
 /* ---- The page ---- */
@@ -198,9 +232,9 @@
 }
 
 .kasten-set-page {
-  max-width: 48rem;
+  max-width: calc(var(--frame-view) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: 0 32px 96px;
+  padding: 0 var(--gutter) 96px;
 }
 
 .kasten-set-head {
@@ -328,6 +362,6 @@
 
 @container setmain (max-width: 34rem) {
   .kasten-set-page {
-    padding-inline: 16px;
+    padding-inline: var(--space-4);
   }
 }

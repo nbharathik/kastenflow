@@ -9,6 +9,7 @@ use crate::diagrams::{
 };
 use crate::error::{Error, Result};
 use crate::history::Actor;
+use crate::rollback::Rollback;
 use crate::time::Instant;
 use crate::vault::Vault;
 
@@ -22,14 +23,44 @@ fn touched(moves: &[(String, String)], rest: &[String]) -> Vec<String> {
 }
 
 /// Rewrites the pages' links and the boards' cards that named the source
-/// after it moved; returns what was written.
-fn relink(vault: &Vault, moves: &[(String, String)], bare_follows: bool) -> Result<Vec<String>> {
+/// after it moved; returns what was written. Every write is noted in `done`.
+fn relink(
+    vault: &Vault,
+    moves: &[(String, String)],
+    bare_follows: bool,
+    done: &mut Rollback,
+) -> Result<Vec<String>> {
     let Some((old, new)) = moves.first() else {
         return Ok(Vec::new());
     };
-    let mut written = diagrams::relink_pages(vault, old, new, bare_follows)?;
-    written.extend(crate::board::relink_boards(vault, moves)?);
+    let mut written = diagrams::relink_pages(vault, old, new, bare_follows, done)?;
+    written.extend(crate::board::relink_boards_with(vault, moves, done)?);
     Ok(written)
+}
+
+/// What a diagram move left: its new path, the moves made, and the pages and
+/// boards rewritten after it.
+type Relinked = (String, Vec<(String, String)>, Vec<String>);
+
+/// The move a diagram op makes (`step`, which notes what it does in the
+/// rollback) and the relinking after it: all or nothing. If a page or board
+/// cannot be rewritten, the files go back where they were and every page and
+/// board written so far is as it was.
+fn moved_and_relinked(
+    vault: &Vault,
+    bare: bool,
+    step: impl FnOnce(&mut Rollback) -> Result<Moves>,
+) -> Result<Relinked> {
+    let mut done = Rollback::default();
+    let result = (|| -> Result<Relinked> {
+        let (new_path, moves) = step(&mut done)?;
+        let relinked = relink(vault, &moves, bare, &mut done)?;
+        Ok((new_path, moves, relinked))
+    })();
+    if result.is_err() {
+        done.put_back();
+    }
+    result
 }
 
 impl Kasten {
@@ -209,8 +240,9 @@ impl Kasten {
         self.apply(actor, "rename_diagram", false, now.millis, |vault| {
             let old = title_of(path);
             let bare = diagrams::has_unique_name(vault, path);
-            let (new_path, moves): Moves = diagrams::rename_diagram(vault, path, title)?;
-            let relinked = relink(vault, &moves, bare)?;
+            let (new_path, moves, relinked) = moved_and_relinked(vault, bare, |done| {
+                diagrams::rename_diagram_with(vault, path, title, done)
+            })?;
             let paths = if moves.is_empty() {
                 vec![path.to_owned()]
             } else {
@@ -239,8 +271,9 @@ impl Kasten {
     ) -> Result<DiagramMoved> {
         self.apply(actor, "move_diagram", false, now.millis, |vault| {
             let bare = diagrams::has_unique_name(vault, path);
-            let (new_path, moves): Moves = diagrams::move_diagram(vault, path, project)?;
-            let relinked = relink(vault, &moves, bare)?;
+            let (new_path, moves, relinked) = moved_and_relinked(vault, bare, |done| {
+                diagrams::move_diagram_with(vault, path, project, done)
+            })?;
             let paths = if moves.is_empty() {
                 vec![path.to_owned()]
             } else {

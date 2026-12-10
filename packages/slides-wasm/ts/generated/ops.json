@@ -446,6 +446,13 @@
               "description": "Stacked under the slide above it: skipped unless the presenter goes down.",
               "type": "boolean"
             },
+            "tags": {
+              "description": "A few words that sort slides by topic, as the person wrote them; one of each, case aside.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "transition": {
               "anyOf": [
                 {
@@ -6190,6 +6197,13 @@
             },
             "present": {
               "$ref": "#/$defs/Present"
+            },
+            "archive": {
+              "description": "Slides put aside: kept whole, in no show, export or check. Written only when there are some.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ArchivedSlide"
+              }
             }
           },
           "required": [
@@ -11903,6 +11917,13 @@
               "description": "Stacked under the slide above it: skipped unless the presenter goes down.",
               "type": "boolean"
             },
+            "tags": {
+              "description": "A few words that sort slides by topic, as the person wrote them; one of each, case aside.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "transition": {
               "anyOf": [
                 {
@@ -12464,6 +12485,5731 @@
             "family",
             "src"
           ]
+        },
+        "ArchivedSlide": {
+          "description": "A slide kept aside in the deck. It is not in the show, the exports, the checks or the numbering,\nand it is kept whole, so bringing it back loses nothing.",
+          "type": "object",
+          "properties": {
+            "slide": {
+              "$ref": "#/$defs/Slide"
+            },
+            "after": {
+              "description": "The id of the slide it stood after when it was put aside; absent when it was the first.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "slide"
+          ]
+        }
+      }
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "null",
+      "type": "null"
+    }
+  },
+  {
+    "name": "put_slide",
+    "about": "Put a slide as an older version of the deck had it: in place of the slide with the same id, or, when the deck has none, after the slide it followed.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "PutSlide",
+      "description": "Puts a slide read from an older version of the deck in the deck.",
+      "type": "object",
+      "properties": {
+        "slide": {
+          "description": "The slide as it was.",
+          "$ref": "#/$defs/Slide"
+        },
+        "after": {
+          "description": "The slide it followed there; it goes after that one when the deck has no slide with its id,\nand at the end when that slide is gone too.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "slide"
+      ],
+      "$defs": {
+        "Slide": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique in the deck, and never reused.",
+              "type": "string"
+            },
+            "layout": {
+              "description": "The name of a layout in the deck's theme.",
+              "type": "string"
+            },
+            "hidden": {
+              "type": "boolean"
+            },
+            "backup": {
+              "description": "Stacked under the slide above it: skipped unless the presenter goes down.",
+              "type": "boolean"
+            },
+            "tags": {
+              "description": "A few words that sort slides by topic, as the person wrote them; one of each, case aside.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "transition": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Transition"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "steps": {
+              "description": "Clicks on the slide after it appears; 0 for none.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "background": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Background"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "notes": {
+              "description": "Speaker notes, in Markdown.",
+              "type": "string"
+            },
+            "footer": {
+              "description": "This slide's own footer and date, over the deck's (`present.header_footer`).",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HeaderFooter"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "elements": {
+              "description": "Bottom to top.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Element"
+              }
+            },
+            "comments": {
+              "description": "Notes left on the slide or on something on it, oldest first.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DeckComment"
+              }
+            },
+            "access": {
+              "description": "A hidden title and the reading order, for a person who cannot see the slide.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SlideAccess"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "layout",
+            "elements"
+          ]
+        },
+        "Transition": {
+          "description": "How a slide arrives.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/TransitionKind"
+            },
+            "duration": {
+              "description": "Seconds; 0.6 for a morph when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "direction": {
+              "description": "The side a push, wipe, cover, uncover or flip comes from; the right when absent.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MotionDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "easing": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "TransitionKind": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "none",
+                "fade",
+                "slide",
+                "morph",
+                "zoom",
+                "flip"
+              ]
+            },
+            {
+              "description": "The new slide pushes the old one out.",
+              "type": "string",
+              "const": "push"
+            },
+            {
+              "description": "The new slide is wiped in over the old one.",
+              "type": "string",
+              "const": "wipe"
+            },
+            {
+              "description": "The new slide slides in over the old one, which stays.",
+              "type": "string",
+              "const": "cover"
+            },
+            {
+              "description": "The old slide slides away and shows the new one under it.",
+              "type": "string",
+              "const": "uncover"
+            },
+            {
+              "description": "A slow cross-fade.",
+              "type": "string",
+              "const": "dissolve"
+            }
+          ]
+        },
+        "MotionDirection": {
+          "description": "The side something comes from, or is swept toward.",
+          "type": "string",
+          "enum": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ]
+        },
+        "Background": {
+          "description": "What fills a slide behind its elements.",
+          "type": "object",
+          "properties": {
+            "color": {
+              "description": "A colour token or hex value.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "image": {
+              "description": "A file in the host's image store, stretched to cover.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "HeaderFooter": {
+          "description": "What the bottom of a slide says, besides its number.",
+          "type": "object",
+          "properties": {
+            "footer": {
+              "description": "The footer words.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "date": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/DateSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "hideOnTitle": {
+              "description": "The deck's footer and date are left off the title slide (a slide whose layout is `title`). A slide with its own footer or date still shows them.",
+              "type": "boolean"
+            },
+            "hidden": {
+              "description": "On a slide: show no footer and no date here, whatever the deck says.",
+              "type": "boolean"
+            }
+          }
+        },
+        "DateSpec": {
+          "description": "The date a slide shows: words that are written as given, or today's date in a format.",
+          "type": "object",
+          "properties": {
+            "text": {
+              "description": "A date written by hand, shown as it is. When absent the date is today's, and changes every day.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "format": {
+              "description": "How today's date is written: `yyyy`, `yy`, `MMMM`, `MMM`, `MM`, `M`, `dd`, `d`, `EEEE` and `EEE` stand for the parts, other characters are kept. `d MMMM yyyy` when absent.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "Element": {
+          "description": "One thing on a slide.",
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "text"
+                }
+              },
+              "$ref": "#/$defs/TextEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "shape"
+                }
+              },
+              "$ref": "#/$defs/ShapeEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "line"
+                }
+              },
+              "$ref": "#/$defs/LineEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "connector"
+                }
+              },
+              "$ref": "#/$defs/ConnectorEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "image"
+                }
+              },
+              "$ref": "#/$defs/ImageEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "group"
+                }
+              },
+              "$ref": "#/$defs/GroupEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "table"
+                }
+              },
+              "$ref": "#/$defs/TableEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "raw"
+                }
+              },
+              "$ref": "#/$defs/RawEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "code"
+                }
+              },
+              "$ref": "#/$defs/CodeEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "math"
+                }
+              },
+              "$ref": "#/$defs/MathEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "chat"
+                }
+              },
+              "$ref": "#/$defs/ChatEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "token-probs"
+                }
+              },
+              "$ref": "#/$defs/TokenProbsEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "card-grid"
+                }
+              },
+              "$ref": "#/$defs/CardGridEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "citation"
+                }
+              },
+              "$ref": "#/$defs/CitationEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "step-label"
+                }
+              },
+              "$ref": "#/$defs/StepLabelEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "embed"
+                }
+              },
+              "$ref": "#/$defs/EmbedEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "video"
+                }
+              },
+              "$ref": "#/$defs/VideoEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "chart"
+                }
+              },
+              "$ref": "#/$defs/ChartEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "timer"
+                }
+              },
+              "$ref": "#/$defs/TimerEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "qr"
+                }
+              },
+              "$ref": "#/$defs/QrEl",
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "audio"
+                }
+              },
+              "$ref": "#/$defs/AudioEl",
+              "required": [
+                "type"
+              ]
+            }
+          ]
+        },
+        "Style": {
+          "description": "Everything about an element's looks that is not its text.",
+          "type": "object",
+          "properties": {
+            "fill": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Fill"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stroke": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Stroke"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "radius": {
+              "description": "Corner radius of a rounded shape, in slide units.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "shadow": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Shadow"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "opacity": {
+              "description": "0 (clear) to 1 (solid) for the whole element.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "startArrow": {
+              "description": "Arrowhead at a line's start.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Arrow"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "endArrow": {
+              "description": "Arrowhead at a line's end.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Arrow"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "adjust": {
+              "description": "A picture's brightness, contrast, saturation, greyscale and blur.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Adjust"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maskShape": {
+              "description": "A picture shows through this preset shape (`star5`, `heart`, ...) instead of its `mask`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "gradient": {
+              "description": "Colours that blend, painted in place of the fill's colour. The fill stays beside it as what a program that knows no gradients draws.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Gradient"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "Fill": {
+          "description": "A solid fill.",
+          "type": "object",
+          "properties": {
+            "color": {
+              "description": "A theme token or `#rrggbb`.",
+              "type": "string"
+            },
+            "alpha": {
+              "description": "0 (clear) to 1 (solid); solid when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "color"
+          ]
+        },
+        "Stroke": {
+          "description": "An outline.",
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string"
+            },
+            "width": {
+              "description": "In slide units (1/96 inch).",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "dash": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Dash"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "alpha": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "color"
+          ]
+        },
+        "Dash": {
+          "type": "string",
+          "enum": [
+            "solid",
+            "dash",
+            "dot",
+            "dashDot",
+            "longDash"
+          ]
+        },
+        "Shadow": {
+          "description": "A soft shadow behind an element.",
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string"
+            },
+            "blur": {
+              "type": "number",
+              "format": "double"
+            },
+            "dx": {
+              "type": "number",
+              "format": "double"
+            },
+            "dy": {
+              "type": "number",
+              "format": "double"
+            },
+            "alpha": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "color",
+            "blur",
+            "dx",
+            "dy"
+          ]
+        },
+        "Arrow": {
+          "type": "string",
+          "enum": [
+            "none",
+            "triangle",
+            "stealth",
+            "open",
+            "oval",
+            "diamond"
+          ]
+        },
+        "Adjust": {
+          "description": "Brightness, contrast, saturation, greyscale and blur of a picture.",
+          "type": "object",
+          "properties": {
+            "brightness": {
+              "description": "-1 (black) to 1 (white); 0 leaves it.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "contrast": {
+              "description": "-1 (flat grey) to 1 (as harsh as can be); 0 leaves it.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "saturation": {
+              "description": "-1 (no colour) to 1 (twice the colour); 0 leaves it.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "greyscale": {
+              "description": "Drawn in shades of grey.",
+              "type": "boolean"
+            },
+            "blur": {
+              "description": "Slide units of blur; 0 or absent for sharp.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          }
+        },
+        "Gradient": {
+          "description": "Colours that blend. It paints a shape in place of its fill's colour, which stays as what a program that\nknows no gradients draws (the nearest solid colour).",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/GradientKind"
+            },
+            "angle": {
+              "description": "Degrees clockwise from left to right, as PowerPoint counts: 0 runs across, 90 runs down. A linear gradient only; 90 when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "stops": {
+              "description": "Two to eight, by position.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/GradientStop"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "stops"
+          ]
+        },
+        "GradientKind": {
+          "oneOf": [
+            {
+              "description": "Along a line at `angle`.",
+              "type": "string",
+              "const": "linear"
+            },
+            {
+              "description": "From the middle of the shape out to its corners.",
+              "type": "string",
+              "const": "radial"
+            }
+          ]
+        },
+        "GradientStop": {
+          "description": "One colour of a gradient and where it is.",
+          "type": "object",
+          "properties": {
+            "pos": {
+              "description": "From 0 (the start) to 1 (the end).",
+              "type": "number",
+              "format": "double"
+            },
+            "color": {
+              "description": "A theme token or `#rrggbb`.",
+              "type": "string"
+            },
+            "alpha": {
+              "description": "0 (clear) to 1 (solid); solid when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "pos",
+            "color"
+          ]
+        },
+        "StepState": {
+          "description": "How an element looks from a step onward, until the next change.",
+          "oneOf": [
+            {
+              "description": "Not shown.",
+              "type": "string",
+              "const": "hidden"
+            },
+            {
+              "description": "Shown faded, at the theme's dimmed opacity.",
+              "type": "string",
+              "const": "dimmed"
+            },
+            {
+              "description": "As styled.",
+              "type": "string",
+              "const": "normal"
+            },
+            {
+              "description": "As styled, with the theme's highlight around it.",
+              "type": "string",
+              "const": "highlighted"
+            }
+          ]
+        },
+        "StepFx": {
+          "description": "How one element's change at a step is drawn.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/FxKind"
+            },
+            "direction": {
+              "description": "The side a fly, wipe or float comes from; below (`down`) when absent.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MotionDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "duration": {
+              "description": "Seconds; 0.4 when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "delay": {
+              "description": "Seconds to wait after the effect's start; 0 when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "start": {
+              "description": "With the effect before it (the first of a click starts the click), or after it; with when absent.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/FxStart"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "color": {
+              "description": "The colour of a `colour` effect: a theme token or `#rrggbb`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "dx": {
+              "description": "Where a `path` begins, across, in slide units from the element's own place.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "dy": {
+              "description": "Where a `path` begins, down, in slide units from the element's own place.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        "FxKind": {
+          "description": "What an element does at a step. Whether it comes in or goes out follows from its state: an effect on a step where the\nelement appears is an entrance, where it disappears an exit; the last three draw the eye to an element that stays.",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "fade",
+                "zoom"
+              ]
+            },
+            {
+              "description": "Just there (or just gone), with no motion.",
+              "type": "string",
+              "const": "appear"
+            },
+            {
+              "description": "A fade that rises a little.",
+              "type": "string",
+              "const": "fadeUp"
+            },
+            {
+              "description": "A fade that grows a little.",
+              "type": "string",
+              "const": "grow"
+            },
+            {
+              "description": "Flies in from (or out to) a side of the slide.",
+              "type": "string",
+              "const": "fly"
+            },
+            {
+              "description": "Revealed (or covered) from a side, as if wiped.",
+              "type": "string",
+              "const": "wipe"
+            },
+            {
+              "description": "Drifts in with a fade, slower than a fly.",
+              "type": "string",
+              "const": "float"
+            },
+            {
+              "description": "Grows from a little smaller, without a bounce.",
+              "type": "string",
+              "const": "pop"
+            },
+            {
+              "description": "Swells and settles back.",
+              "type": "string",
+              "const": "pulse"
+            },
+            {
+              "description": "A wash of `color` that fades.",
+              "type": "string",
+              "const": "colour"
+            },
+            {
+              "description": "Comes in along a straight line from `dx`, `dy` away to its own place.",
+              "type": "string",
+              "const": "path"
+            }
+          ]
+        },
+        "FxStart": {
+          "description": "Whether an effect begins with the one before it in the same click, or when that one ends.",
+          "type": "string",
+          "enum": [
+            "with",
+            "after"
+          ]
+        },
+        "PageSource": {
+          "description": "A page of the host that an element was made from or points at.",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "The page, as the host names pages (a vault path in Kasten, such as `projects/talk/plan.md`).",
+              "type": "string"
+            },
+            "id": {
+              "description": "How the page is told apart from others when the host has a stable name for it, so a moved page is found again.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "description": "What the page was called when it was read.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "icon": {
+              "description": "The page's icon (a glyph or an emoji) when it was read.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "section": {
+              "description": "The heading whose section it is; the whole page when absent.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "$ref": "#/$defs/SourceKind"
+            },
+            "sync": {
+              "description": "Kept in step with the page: \"Update from page\" is on offer, and the host says when the page has changed.",
+              "type": "boolean"
+            },
+            "hash": {
+              "description": "A fingerprint of the Markdown it was made from, to tell whether the page has changed since.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "markdown": {
+              "description": "The Markdown of the page (or of the section) as it was read: what an embedded page is drawn from where the page cannot be read.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "made": {
+              "description": "How the element came to be made from the page. A storyboard writes what the element said then: 16 hex digits of FNV-1a over its content (its words, pictures and looks; not where it stands, its name, its steps or its link). An element whose content no longer gives this was changed by hand, and an update with `keepEdits` leaves it alone; moving an element is not a change. Any other text is the host's own word for it, and the deck keeps it without reading it. (Deck format 2.)",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "diagram": {
+              "description": "The diagram (a draw.io file of the host, by its path) a picture was drawn from. `page` names the same file, and `hash`\nis the diagram's fingerprint when the picture was drawn, so the host can offer \"Update from diagram\" when it has changed.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "page",
+            "kind"
+          ]
+        },
+        "SourceKind": {
+          "description": "What an element is of the page it came from.",
+          "oneOf": [
+            {
+              "description": "A read-only view of the page, drawn from its Markdown (`markdown`).",
+              "type": "string",
+              "const": "embed"
+            },
+            {
+              "description": "The words and pictures of the whole page, made into elements of the slide.",
+              "type": "string",
+              "const": "contents"
+            },
+            {
+              "description": "The words and pictures of one section of the page (`section`), made into elements.",
+              "type": "string",
+              "const": "section"
+            },
+            {
+              "description": "A link to the page, as words or as a card.",
+              "type": "string",
+              "const": "link"
+            }
+          ]
+        },
+        "Text": {
+          "description": "The text of a text box, a shape, a table cell or a label.",
+          "type": "object",
+          "properties": {
+            "paragraphs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Paragraph"
+              }
+            },
+            "valign": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/VAlign"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "insets": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Insets"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "fit": {
+              "description": "What the box does when the words do not fit; they run past the edge when absent.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TextFit"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "wrap": {
+              "description": "`false` keeps every paragraph on one line instead of wrapping at the box's edge.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "paragraphs"
+          ]
+        },
+        "Paragraph": {
+          "description": "A paragraph: runs and how they are set.",
+          "type": "object",
+          "properties": {
+            "runs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Run"
+              }
+            },
+            "align": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Align"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "list": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ListKind"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "level": {
+              "description": "Indent level of a list item, from 0.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint8",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "style": {
+              "description": "The theme text style the paragraph starts from: `title`,\n`subtitle`, `body`, `caption`, `code` or `citation`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "spaceBefore": {
+              "description": "Points.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "spaceAfter": {
+              "description": "Points.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "lineSpacing": {
+              "description": "A multiple of the line height, such as 1.15.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "step": {
+              "description": "The step at which this paragraph appears, for lists that build line by line.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "listStyle": {
+              "description": "How the marker of a list item looks; the level's own when absent.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ListStyle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "start": {
+              "description": "The number a numbered item begins counting at: it starts a run of its own\neven when numbered items come before it (\"restart numbering\", or a run\nthat goes on after something else, \"continue the previous list\").",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "bulletColor": {
+              "description": "The marker's colour, a theme token or `#rrggbb`; the first words' own when absent.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "bulletSize": {
+              "description": "The marker's size as a multiple of the words' size, 0.25 to 4 (25% to 400%); 1 when absent.\nAn empty paragraph's words are the one empty run it holds, whose size, colour and other\nsettings are the paragraph's mark: they decide how large its marker and its line are.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "marginLeft": {
+              "description": "Where the lines after the first start, in slide units from the box's inset. The\nlist level decides when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "indent": {
+              "description": "Where the first line starts, in slide units from `margin_left`; negative hangs it\nout to the left, as a list marker does. The marker's room decides when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "runs"
+          ]
+        },
+        "Run": {
+          "description": "A stretch of text with one look.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "description": "The text.",
+              "type": "string"
+            },
+            "b": {
+              "type": "boolean"
+            },
+            "i": {
+              "type": "boolean"
+            },
+            "u": {
+              "type": "boolean"
+            },
+            "s": {
+              "type": "boolean"
+            },
+            "color": {
+              "description": "A theme token or `#rrggbb`; the paragraph's style when absent.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "highlight": {
+              "description": "A colour behind the words, like a marker pen: a theme token or `#rrggbb`. Inline `code` has a ground of its own; a highlight is drawn instead of it. (Deck format 2.)",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "size": {
+              "description": "Points.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "font": {
+              "description": "`heading`, `body`, `code` or a family name.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "link": {
+              "description": "A web address, `slide:<id>` for a link to a slide, or `page:<path>` (then `#` and a heading) for a link to a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "code": {
+              "description": "Inline code: drawn in the code font.",
+              "type": "boolean"
+            },
+            "math": {
+              "description": "Inline math: `t` is LaTeX.",
+              "type": "boolean"
+            },
+            "field": {
+              "description": "A field the text stands for, such as `slideNumber`; `t` is its sample.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "script": {
+              "description": "Raised (superscript) or lowered (subscript) and set smaller.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Script"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "smallCaps": {
+              "description": "Lower-case letters drawn as small capitals.",
+              "type": "boolean"
+            },
+            "allCaps": {
+              "description": "Every letter drawn as a capital; the words themselves are not changed.",
+              "type": "boolean"
+            },
+            "spacing": {
+              "description": "Extra space between letters, in points; negative tightens.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "t"
+          ]
+        },
+        "Script": {
+          "description": "Raised or lowered text, set smaller as in a footnote mark or a power.",
+          "type": "string",
+          "enum": [
+            "super",
+            "sub"
+          ]
+        },
+        "Align": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right",
+            "justify"
+          ]
+        },
+        "ListKind": {
+          "type": "string",
+          "enum": [
+            "bullet",
+            "number"
+          ]
+        },
+        "ListStyle": {
+          "description": "How the marker in front of a list item looks: a glyph for a bullet list, a\ncounting scheme for a numbered one. The paragraph's `list` says which kind of\nlist it is; a style of the other kind is ignored and the level's own is used.",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "arrow",
+                "check",
+                "dash"
+              ]
+            },
+            {
+              "description": "● (the first level of a bullet list).",
+              "type": "string",
+              "const": "disc"
+            },
+            {
+              "description": "○ (the second level).",
+              "type": "string",
+              "const": "circle"
+            },
+            {
+              "description": "■ (the third level).",
+              "type": "string",
+              "const": "square"
+            },
+            {
+              "description": "1. 2. 3. (the first level of a numbered list).",
+              "type": "string",
+              "const": "decimal"
+            },
+            {
+              "description": "1) 2) 3)",
+              "type": "string",
+              "const": "decimalParen"
+            },
+            {
+              "description": "a. b. c. (the second level).",
+              "type": "string",
+              "const": "lowerAlpha"
+            },
+            {
+              "description": "A. B. C.",
+              "type": "string",
+              "const": "upperAlpha"
+            },
+            {
+              "description": "i. ii. iii. (the third level).",
+              "type": "string",
+              "const": "lowerRoman"
+            },
+            {
+              "description": "I. II. III.",
+              "type": "string",
+              "const": "upperRoman"
+            }
+          ]
+        },
+        "VAlign": {
+          "type": "string",
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ]
+        },
+        "Insets": {
+          "description": "Space between a box's edge and its text, in slide units.",
+          "type": "object",
+          "properties": {
+            "left": {
+              "type": "number",
+              "format": "double"
+            },
+            "top": {
+              "type": "number",
+              "format": "double"
+            },
+            "right": {
+              "type": "number",
+              "format": "double"
+            },
+            "bottom": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "required": [
+            "left",
+            "top",
+            "right",
+            "bottom"
+          ]
+        },
+        "TextFit": {
+          "description": "What a text box does when its words do not fit it.",
+          "oneOf": [
+            {
+              "description": "The words run past the edge of the box (the default).",
+              "type": "string",
+              "const": "none"
+            },
+            {
+              "description": "The type is set smaller, to a floor, until the words fit.",
+              "type": "string",
+              "const": "shrink"
+            },
+            {
+              "description": "The box grows or shrinks in height to fit its words.",
+              "type": "string",
+              "const": "resize"
+            }
+          ]
+        },
+        "TextEl": {
+          "description": "What every element has.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "text": {
+              "$ref": "#/$defs/Text"
+            },
+            "columns": {
+              "description": "How many columns the words run in, 2 or 3; one column when absent.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint8",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "columnGap": {
+              "description": "Space between columns, in slide units; the renderer's default when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "text"
+          ]
+        },
+        "ShapeEl": {
+          "description": "A preset shape, with text inside if it has any.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "shape": {
+              "description": "A PPTX preset name: `rect`, `roundRect`, `ellipse`, `triangle`, `rtTriangle`, `diamond`, `chevron`, `rightArrow`, ...",
+              "type": "string"
+            },
+            "text": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "shape"
+          ]
+        },
+        "Route": {
+          "type": "string",
+          "enum": [
+            "straight",
+            "elbow",
+            "curved"
+          ]
+        },
+        "LineEl": {
+          "description": "A free line or arrow. It runs from the box's top left to its bottom\nright, turned by the flips.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "route": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Route"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "Anchor": {
+          "description": "One end of a connector: a side of another element.",
+          "type": "object",
+          "properties": {
+            "el": {
+              "type": "string"
+            },
+            "side": {
+              "$ref": "#/$defs/Side"
+            }
+          },
+          "required": [
+            "el",
+            "side"
+          ]
+        },
+        "Side": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        "ConnectorEl": {
+          "description": "A line attached to two elements. Its box always follows them.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "route": {
+              "$ref": "#/$defs/Route"
+            },
+            "from": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "to": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "route"
+          ]
+        },
+        "Crop": {
+          "description": "The part of an image that shows, as fractions cut from each edge.",
+          "type": "object",
+          "properties": {
+            "left": {
+              "type": "number",
+              "format": "double"
+            },
+            "top": {
+              "type": "number",
+              "format": "double"
+            },
+            "right": {
+              "type": "number",
+              "format": "double"
+            },
+            "bottom": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "required": [
+            "left",
+            "top",
+            "right",
+            "bottom"
+          ]
+        },
+        "Mask": {
+          "type": "string",
+          "enum": [
+            "rect",
+            "roundRect",
+            "ellipse"
+          ]
+        },
+        "ImageEl": {
+          "description": "What every element has.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "src": {
+              "description": "A file in the host's image store: a vault path such as `assets/figure.png`.",
+              "type": "string"
+            },
+            "crop": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Crop"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "mask": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Mask"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "src"
+          ]
+        },
+        "GroupEl": {
+          "description": "Elements that move and scale together. Children keep slide coordinates.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Element"
+              }
+            }
+          },
+          "required": [
+            "children"
+          ]
+        },
+        "TableRow": {
+          "type": "object",
+          "properties": {
+            "height": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "cells": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TableCell"
+              }
+            }
+          },
+          "required": [
+            "cells"
+          ]
+        },
+        "TableCell": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "$ref": "#/$defs/Text"
+            },
+            "fill": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Fill"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "colSpan": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "rowSpan": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "borders": {
+              "description": "The lines around the cell, over the table's style.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CellBorders"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ]
+        },
+        "CellBorders": {
+          "description": "The lines around one cell. A side left out follows the table's style; a line of width 0 is no line.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Stroke"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "right": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Stroke"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "bottom": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Stroke"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "left": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Stroke"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "TableStyle": {
+          "description": "The style of a table as a whole.",
+          "type": "object",
+          "properties": {
+            "preset": {
+              "description": "One of `table_style_ids()`; a name that is not known is drawn as the first.",
+              "type": "string"
+            },
+            "bandedRows": {
+              "description": "Every other row, after the header, is shaded.",
+              "type": "boolean"
+            },
+            "firstColumn": {
+              "description": "The first column is set apart.",
+              "type": "boolean"
+            },
+            "lastRow": {
+              "description": "The last row is set apart, as a total row is.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "preset"
+          ]
+        },
+        "TableEl": {
+          "description": "What every element has.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "columns": {
+              "description": "Column widths in slide units.",
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TableRow"
+              }
+            },
+            "headerRow": {
+              "type": "boolean"
+            },
+            "tableStyle": {
+              "description": "A look for the whole table, made from the theme's colours; the table's `style` is its box's.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TableStyle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "columns",
+            "rows"
+          ]
+        },
+        "RawEl": {
+          "description": "What an import could not turn into anything above. It keeps the\noriginal XML so an export can write it back, and a picture to show.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "original": {
+              "description": "Where it came from, such as `pptx:chart`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "xml": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "preview": {
+              "description": "An image of it, in the host's image store.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "CodeTheme": {
+          "type": "string",
+          "enum": [
+            "dark",
+            "light"
+          ]
+        },
+        "CodeEl": {
+          "description": "Code with syntax colours, optionally walked through a few lines at a time.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "language": {
+              "description": "A language name or file extension: `python`, `rust`, `ts`; `text` for none.",
+              "type": "string",
+              "default": ""
+            },
+            "code": {
+              "type": "string"
+            },
+            "theme": {
+              "description": "`dark` (the default) or `light` colours for the block.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CodeTheme"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lineNumbers": {
+              "type": "boolean"
+            },
+            "firstLine": {
+              "description": "The number the first line is given, for an excerpt of a longer file. 1 when absent.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "focus": {
+              "description": "One entry per step: the lines in focus, such as `\"1\"`, `\"2-3\"` or `\"4,6-10\"`. The other lines are dimmed at that step.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "fontSize": {
+              "description": "Points; the theme's code size when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "code"
+          ]
+        },
+        "MathEl": {
+          "description": "A formula, drawn by KaTeX.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "latex": {
+              "description": "LaTeX, without the surrounding `$`.",
+              "type": "string"
+            },
+            "inline": {
+              "description": "Set in a line of its own and larger, the default; inline is smaller and tighter.",
+              "type": "boolean"
+            },
+            "color": {
+              "description": "A colour token or hex value; the text colour when absent.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fontSize": {
+              "description": "Points; 32 when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "latex"
+          ]
+        },
+        "ChatMessage": {
+          "type": "object",
+          "properties": {
+            "role": {
+              "$ref": "#/$defs/ChatRole"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "role",
+            "text"
+          ]
+        },
+        "ChatRole": {
+          "type": "string",
+          "enum": [
+            "system",
+            "user",
+            "assistant",
+            "toolCall",
+            "toolResult"
+          ]
+        },
+        "ChatEl": {
+          "description": "A conversation with a model: one bubble for each message.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "messages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ChatMessage"
+              }
+            }
+          },
+          "required": [
+            "messages"
+          ]
+        },
+        "NextToken": {
+          "description": "A token the model might write next, and how likely.",
+          "type": "object",
+          "properties": {
+            "token": {
+              "type": "string"
+            },
+            "p": {
+              "description": "0 to 1.",
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "required": [
+            "token",
+            "p"
+          ]
+        },
+        "TokenProbsEl": {
+          "description": "The text so far as token chips, and a bar for each likely next token.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "tokens": {
+              "description": "The tokens already written, in order.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": []
+            },
+            "next": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/NextToken"
+              }
+            },
+            "chosen": {
+              "description": "The index in `next` of the token that was picked, drawn highlighted.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "next"
+          ]
+        },
+        "Card": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "body": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "title"
+          ]
+        },
+        "CardGridEl": {
+          "description": "Cards in a grid, each a heading and a line.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cards": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Card"
+              }
+            },
+            "columns": {
+              "description": "How many cards to a row; chosen from the number of cards when absent.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "cards"
+          ]
+        },
+        "CitationStyle": {
+          "oneOf": [
+            {
+              "description": "`(Vaswani et al., 2017)`",
+              "type": "string",
+              "const": "short"
+            },
+            {
+              "description": "The whole reference.",
+              "type": "string",
+              "const": "full"
+            },
+            {
+              "description": "`[1]`",
+              "type": "string",
+              "const": "numbered"
+            },
+            {
+              "description": "A list of the whole references, one to a line.",
+              "type": "string",
+              "const": "list"
+            }
+          ]
+        },
+        "CitationEl": {
+          "description": "One or more references, by their BibTeX keys. (`format` names how they are written; `style` is the element's looks, as for every element.)",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "format": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CitationStyle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "links": {
+              "description": "Link each work to where it can be read on the web, when the bibliography gives an address for it (its DOI, else its `url`, else its arXiv page). The words between works are not linked. (Deck format 2.)",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "keys"
+          ]
+        },
+        "StepLabelEl": {
+          "description": "\"Step n / N\", kept up to date as the slide is stepped through.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "format": {
+              "description": "`{n}` and `{total}` are replaced; the deck's own wording when absent.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "Viewport": {
+          "description": "The size of the window a page is laid out for, in CSS pixels: what the page sees as the size of the screen.",
+          "type": "object",
+          "properties": {
+            "w": {
+              "type": "number",
+              "format": "double"
+            },
+            "h": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "required": [
+            "w",
+            "h"
+          ]
+        },
+        "EmbedFit": {
+          "description": "How an embedded page meets its box when it has no zoom of its own.",
+          "oneOf": [
+            {
+              "description": "The page's width fills the box; the rest of the page is scrolled to (the default).",
+              "type": "string",
+              "const": "width"
+            },
+            {
+              "description": "The whole window is seen, with bars at the sides or the top where the box has another shape.",
+              "type": "string",
+              "const": "page"
+            },
+            {
+              "description": "The window covers the box, and what does not fit is cut off at the right and the bottom.",
+              "type": "string",
+              "const": "fill"
+            }
+          ]
+        },
+        "EmbedEl": {
+          "description": "A live web page or local app, shown in present mode; a picture and a link elsewhere. A page of the\nhost (a Kasten page) is an embed too: its address is empty and `source` names the page.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "url": {
+              "description": "A web address; empty for a page of the host, which `source` names.",
+              "type": "string",
+              "default": ""
+            },
+            "poster": {
+              "description": "An image in the host's image store, shown where the page cannot be: the page's snapshot.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "design": {
+              "description": "The window the page is laid out for, scaled to the box so the page keeps its own layout. Desktop (1280 by 800) when absent.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Viewport"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "zoom": {
+              "description": "A fixed zoom from 0.25 to 3 (1 is 100%): the page is laid out as a window of the box divided by it. The page fits the box when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "fit": {
+              "description": "How the page meets the box when there is no zoom; `width` when absent.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EmbedFit"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reader": {
+              "description": "Show the readable text of the page instead of the page itself, where the host can make it.",
+              "type": "boolean"
+            },
+            "provider": {
+              "description": "The site the address is of (`youtube`, `vimeo`, `loom`, `google-slides`, `google-docs`, `google-sheets`, `figma`, `web`), when whoever made the embed knew. Only a hint: the frame is built from the address.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "start": {
+              "description": "Seconds into a video where it starts.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "end": {
+              "description": "Seconds into a video where it stops.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "autoplay": {
+              "description": "A video starts by itself when the slide shows.",
+              "type": "boolean"
+            },
+            "muted": {
+              "description": "A video plays without sound.",
+              "type": "boolean"
+            },
+            "looped": {
+              "description": "A video starts again when it ends.",
+              "type": "boolean"
+            },
+            "controls": {
+              "description": "Whether the player's own controls show; they do when absent.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "VideoEl": {
+          "description": "A video file the host holds, or one on the web, with a still to show until it plays.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "src": {
+              "description": "A file in the host's store, or a web address (`http` or `https`) of a video file.",
+              "type": "string"
+            },
+            "poster": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "autoplay": {
+              "type": "boolean"
+            },
+            "looped": {
+              "type": "boolean"
+            },
+            "start": {
+              "description": "Seconds into the video where it starts.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "end": {
+              "description": "Seconds into the video where it stops.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "captions": {
+              "description": "A WebVTT file in the host's store with the video's captions.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "volume": {
+              "description": "0 (silent) to 1 (as recorded); 1 when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "src"
+          ]
+        },
+        "ChartKind": {
+          "oneOf": [
+            {
+              "description": "Vertical bars (columns), grouped by category.",
+              "type": "string",
+              "const": "bar"
+            },
+            {
+              "description": "A line through the points of each series.",
+              "type": "string",
+              "const": "line"
+            },
+            {
+              "description": "The first series as slices of a circle.",
+              "type": "string",
+              "const": "pie"
+            }
+          ]
+        },
+        "ChartSeries": {
+          "description": "One row of a chart's table: a name and a number for each category.",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            },
+            "color": {
+              "description": "A theme colour or #rrggbb; the theme's accent colours in turn when absent.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mark": {
+              "description": "For a combo chart: `bar` or `line`, how this series is drawn.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChartMark"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "x": {
+              "description": "For a scatter chart: where each point is along the horizontal axis (`values` is how high it is).",
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          },
+          "required": [
+            "name",
+            "values"
+          ]
+        },
+        "ChartMark": {
+          "description": "How marks are drawn, named as Vega-Lite names them.",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "line"
+              ]
+            },
+            {
+              "description": "Vertical bars.",
+              "type": "string",
+              "const": "bar"
+            },
+            {
+              "description": "A line with the area under it filled.",
+              "type": "string",
+              "const": "area"
+            },
+            {
+              "description": "Slices of a circle; with `innerRadius` a doughnut.",
+              "type": "string",
+              "const": "arc"
+            },
+            {
+              "description": "Points on two number axes (a scatter chart).",
+              "type": "string",
+              "const": "point"
+            }
+          ]
+        },
+        "ChartSpec": {
+          "description": "What a chart says beyond its numbers, in the shape of a Vega-Lite spec.",
+          "type": "object",
+          "properties": {
+            "mark": {
+              "description": "How the marks are drawn when `kind` is not enough (area, point, arc ...).",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChartMark"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "innerRadius": {
+              "description": "For an arc: the share of the radius left empty in the middle, 0 to 0.9 (a doughnut).",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "encoding": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChartEncoding"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "ChartEncoding": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChartAxis"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "y": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChartAxis"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "color": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChartColor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "ChartAxis": {
+          "description": "An axis: its title, and how the numbers on it (and on the marks) are written.",
+          "type": "object",
+          "properties": {
+            "title": {
+              "description": "Words set under the horizontal axis, or at the top of the vertical one.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "format": {
+              "description": "A number pattern such as `#,##0`, `0.0`, `$#,##0.00` or `0%`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "stack": {
+              "description": "On the vertical axis: stack the series instead of putting them side by side.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "ChartColor": {
+          "description": "What colours the marks: the series, so this is where their legend is set.",
+          "type": "object",
+          "properties": {
+            "legend": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChartLegend"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "ChartLegend": {
+          "type": "object",
+          "properties": {
+            "orient": {
+              "description": "Under the chart (`bottom`) when absent.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LegendOrient"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "LegendOrient": {
+          "description": "Where the legend goes.",
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ]
+        },
+        "ChartEl": {
+          "description": "A chart of a small table of numbers (columns, stacked columns, lines, areas, pies, doughnuts,\nscatter, or columns with lines), drawn from shapes, lines and text.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "$ref": "#/$defs/ChartKind"
+            },
+            "title": {
+              "description": "What the chart is about, set above it.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "categories": {
+              "description": "The name of each bar group, point on the line or slice.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": []
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ChartSeries"
+              }
+            },
+            "labels": {
+              "description": "The number written on each bar, point and slice.",
+              "type": "boolean"
+            },
+            "legend": {
+              "description": "Whether the legend is drawn; it is for more than one series, and for a pie, when absent.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "spec": {
+              "description": "The rest of what the chart says: its kind of marks, axis titles, number format, legend place.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ChartSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "series"
+          ]
+        },
+        "TimerEl": {
+          "description": "A countdown that runs in present mode.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "seconds": {
+              "description": "How long it counts down from.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "label": {
+              "description": "Words set with the time.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "autostart": {
+              "description": "Starts by itself when the slide shows; otherwise a click starts it.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "seconds"
+          ]
+        },
+        "QrEl": {
+          "description": "A QR code of a text or a web address, drawn from squares so it stays sharp at any size.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "data": {
+              "description": "What the code holds: a web address, or any words (up to about 200 characters).",
+              "type": "string"
+            },
+            "caption": {
+              "description": "Words set under the code.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "data"
+          ]
+        },
+        "AudioEl": {
+          "description": "An audio file the host holds. In a show it plays by itself or on a click and can go on\nover several slides; everywhere else it is drawn as a small speaker chip.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique on its slide. Two slides may share an id on purpose: that is how Morph pairs elements. Left out when adding an element, it is assigned.",
+              "type": "string",
+              "default": ""
+            },
+            "x": {
+              "description": "Left edge in slide units. Absent when a placeholder supplies the box.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "y": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "w": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "h": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "rotation": {
+              "description": "Degrees clockwise, around the centre.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "placeholder": {
+              "description": "The layout slot this element fills: `title`, `body`, `image`, ...",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Style"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stepStates": {
+              "description": "The state from each step onward.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepState"
+                }
+              }
+            },
+            "stepFx": {
+              "description": "How the change at a step is drawn, by step number: the deck's effect for a step that names none.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "$ref": "#/$defs/StepFx"
+                }
+              }
+            },
+            "name": {
+              "description": "The layer's name in the Steps panel and the selection list.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alt": {
+              "description": "What a person who cannot see the element is told.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "link": {
+              "description": "A web address, `slide:<id>`, or `page:<path>` (then `#` and a heading) for a page of the host.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "morphId": {
+              "description": "Pairs this element with one of another id in a Morph.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "description": "The page of the host this element was made from, or points at: what \"Update from page\" reads again.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PageSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "src": {
+              "description": "A file in the host's store (`assets/...`) or a web address (`http` or `https`) of an audio file.",
+              "type": "string"
+            },
+            "label": {
+              "description": "Words set under the chip, such as the title of the piece; the file's name when absent.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "autoplay": {
+              "description": "Starts when the slide shows; otherwise a click on the chip starts it.",
+              "type": "boolean"
+            },
+            "looped": {
+              "description": "Starts again after its end.",
+              "type": "boolean"
+            },
+            "across": {
+              "description": "How many slides, this one included, it keeps playing over. One when absent.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "hidden": {
+              "description": "The chip is not drawn in the show (it still is in the editor).",
+              "type": "boolean"
+            },
+            "volume": {
+              "description": "0 (silent) to 1 (as recorded); 1 when absent.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "start": {
+              "description": "Seconds into the file where it starts.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            },
+            "end": {
+              "description": "Seconds into the file where it stops.",
+              "type": [
+                "number",
+                "null"
+              ],
+              "format": "double"
+            }
+          },
+          "required": [
+            "src"
+          ]
+        },
+        "DeckComment": {
+          "description": "A note left on a slide, on an element of it, or at a point of it, with the answers to it.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique among the deck's comments and replies.",
+              "type": "string"
+            },
+            "element": {
+              "description": "The element it is about; absent when it is about the slide or a point of it.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pin": {
+              "description": "The point it is pinned at; absent when it is about the slide or the element as a whole.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CommentPin"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "author": {
+              "type": "string"
+            },
+            "agent": {
+              "description": "Written by an assistant, not a person.",
+              "type": "boolean"
+            },
+            "text": {
+              "type": "string"
+            },
+            "created": {
+              "type": "string",
+              "default": ""
+            },
+            "resolved": {
+              "description": "Settled. A resolved comment stays and can be reopened.",
+              "type": "boolean"
+            },
+            "replies": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DeckCommentReply"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "author",
+            "text"
+          ]
+        },
+        "CommentPin": {
+          "description": "A place on a slide, in slide units.",
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number",
+              "format": "double"
+            },
+            "y": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ]
+        },
+        "DeckCommentReply": {
+          "description": "An answer under a comment.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique among the deck's comments and replies.",
+              "type": "string"
+            },
+            "author": {
+              "description": "A person's name or an assistant's.",
+              "type": "string"
+            },
+            "agent": {
+              "description": "Written by an assistant, not a person.",
+              "type": "boolean"
+            },
+            "text": {
+              "type": "string"
+            },
+            "created": {
+              "description": "When it was written, as UTC text such as `2026-11-02T09:30:00Z`; empty when the host gave no time.",
+              "type": "string",
+              "default": ""
+            }
+          },
+          "required": [
+            "id",
+            "author",
+            "text"
+          ]
+        },
+        "SlideAccess": {
+          "description": "What a slide tells a person who cannot see it.",
+          "type": "object",
+          "properties": {
+            "title": {
+              "description": "A title that is not drawn, for a slide that shows none; a screen reader and the outline use it.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "readingOrder": {
+              "description": "The ids of the slide's elements in the order they are read, first to last. An element it leaves out is read after these, in the usual order.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
@@ -12651,7 +18397,7 @@
   },
   {
     "name": "set_slide_flags",
-    "about": "Hide slides (they are skipped when presenting) or make them backup slides stacked under the slide above, reached only by going down.",
+    "about": "Hide slides (skipped when presenting), make them backup slides stacked under the slide above (reached only by going down), tag them by topic (`addTags`, `removeTags`), or archive them (`archived`: kept whole in the deck, out of the show, exports and checks; false brings them back). Nothing is deleted.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "SetSlideFlags",
@@ -12676,6 +18422,31 @@
             "boolean",
             "null"
           ]
+        },
+        "archived": {
+          "description": "true puts the slides aside in the deck's archive (out of the show, exports and checks, kept whole); false brings archived slides back. Not combined with the other flags.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "toEnd": {
+          "description": "With `archived: false`: put them at the end instead of where they stood.",
+          "type": "boolean"
+        },
+        "addTags": {
+          "description": "Tags to give the slides (words that sort them by topic); one of each, case aside.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "removeTags": {
+          "description": "Tags to take from the slides, case aside.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -13465,6 +19236,13 @@
             "backup": {
               "description": "Stacked under the slide above it: skipped unless the presenter goes down.",
               "type": "boolean"
+            },
+            "tags": {
+              "description": "A few words that sort slides by topic, as the person wrote them; one of each, case aside.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             },
             "transition": {
               "anyOf": [
@@ -45314,6 +51092,45 @@
       "required": [
         "count"
       ]
+    }
+  },
+  {
+    "name": "mark_script",
+    "about": "Marks slides as made by a saved script, so that running the script again replaces those slides and no others. It is the editor's and a script run's own: nothing else changes, and a mark stops counting as soon as the slide is changed by hand.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "MarkScript",
+      "description": "Marks slides as made by the saved script `script`, as they are now.",
+      "type": "object",
+      "properties": {
+        "script": {
+          "description": "The script's name, without `.js`.",
+          "type": "string"
+        },
+        "slides": {
+          "description": "The slides it made.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "at": {
+          "description": "When it ran, in milliseconds since 1970.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        }
+      },
+      "required": [
+        "script",
+        "slides"
+      ]
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "null",
+      "type": "null"
     }
   },
   {

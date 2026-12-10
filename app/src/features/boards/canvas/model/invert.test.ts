@@ -60,6 +60,24 @@ describe("undoing board batches", () => {
     expect(back).toContainEqual({ kind: "collapse", id: "g", collapsed: true });
   });
 
+  it("sets locks back as they were, one change for the locked and one for the free, and brings a removed locked node back locked", () => {
+    const canvas = readCanvas(JSON.stringify({ ...CANVAS, "x-kasten": { ...CANVAS["x-kasten"], locked: ["a"] } }));
+    const before = view(canvas);
+    const changes: BoardChange[] = [{ kind: "lock", ids: ["a", "b"], locked: false }, { kind: "lock", ids: ["b", "c"], locked: true }];
+    const made = coreApply(canvas, changes);
+    const back = invert(before, changes, made);
+    coreApply(canvas, back);
+    expect(byId(view(canvas))).toEqual(byId(before));
+
+    const removed = readCanvas(JSON.stringify({ ...CANVAS, "x-kasten": { ...CANVAS["x-kasten"], locked: ["a"] } }));
+    const start = view(removed);
+    const gone: BoardChange[] = [{ kind: "remove", ids: ["a"] }];
+    const undo = invert(start, gone, coreApply(removed, gone));
+    expect(undo).toContainEqual({ kind: "lock", ids: ["a"], locked: true });
+    coreApply(removed, undo);
+    expect(byId(view(removed))).toEqual(byId(start));
+  });
+
   it("takes away what a batch made, but not what it found there", () => {
     const back = roundTrip([
       { kind: "sticky", text: "New", x: 0, y: 900 },

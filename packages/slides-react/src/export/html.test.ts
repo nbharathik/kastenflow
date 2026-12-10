@@ -85,12 +85,23 @@ describe("the deck as a web page", () => {
     expect(html).not.toMatch(/(?:src|href)="https?:/);
   });
 
-  it("keeps the speaker notes beside their slide, as markup, for the page that scrolls", async () => {
-    const { dom } = await made(deck);
+  it("keeps the speaker notes beside their slide, as markup, for the page that scrolls, when asked to", async () => {
+    const { dom } = await made(deck, { notes: true });
     const notes = dom.querySelector('[data-slide="s1"] > .ks-show-notes-store');
     expect(notes?.hasAttribute("hidden")).toBe(true);
     expect(notes?.querySelector("strong")?.textContent).toBe("hi");
     expect(dom.querySelector('[data-slide="s2"] > .ks-show-notes-store')).toBeNull();
+  });
+
+  it("leaves the speaker notes out of the file unless asked: not in the markup, the scrolling page or the source", async () => {
+    const secret = deckOf(slide("s1", [words("t1", "Hello")], { notes: "Quietly mention the **wombat**" }));
+    for (const options of [{}, { notes: false }]) {
+      const { dom, html } = await made(secret, options);
+      expect(dom.querySelector(".ks-show-notes-store")).toBeNull();
+      expect(html).not.toContain("wombat");
+      expect(html).not.toContain("Quietly mention");
+    }
+    expect((await made(secret, { notes: true })).html).toContain("wombat");
   });
 
   it("tells the script what it needs: the size, the effect, the slides in order with their place, and how many there are", async () => {

@@ -51,6 +51,7 @@ describe("kit.css", () => {
       expect(value(darkBlock(tokensBlock), n), `dark ${n}`).toBe(value(darkBlock(appStyles), n));
     }
     expect(value(mineLight, "on-accent")).toBe(value(theirsLight, "on-accent"));
+    expect(value(darkBlock(tokensBlock), "on-accent")).toBe(value(darkBlock(appStyles), "on-accent"));
   });
 
   it("follows the app theme with a data-theme switch and respects reduced motion", () => {

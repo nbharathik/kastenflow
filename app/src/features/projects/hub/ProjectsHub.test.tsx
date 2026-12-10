@@ -144,6 +144,18 @@ describe("finding projects", () => {
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Search projects" }));
   });
 
+  it("leaves / alone behind an open dialog", async () => {
+    setup([photos]);
+    await mountHub();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.append(dialog);
+    expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(true);
+    expect(document.activeElement).not.toBe(screen.getByRole("textbox", { name: "Search projects" }));
+    dialog.remove();
+  });
+
   it("says when nothing matches, and Clear filters shows everything again", async () => {
     setup([photos, trip]);
     await mountHub();

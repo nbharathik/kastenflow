@@ -80,9 +80,15 @@
 
 .ks-show .ks-ink-tools {
   position: absolute;
-  left: 12px;
-  bottom: 56px;
+  left: calc(12 * var(--ks-ui, 1px));
+  bottom: calc(56 * var(--ks-ui, 1px));
   z-index: 5;
+  font-size: calc(13 * var(--ks-ui, 1px));
+}
+
+.ks-show .ks-ink-swatch {
+  width: calc(22 * var(--ks-ui, 1px));
+  height: calc(22 * var(--ks-ui, 1px));
 }
 
 .ks-ink-swatch {

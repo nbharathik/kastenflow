@@ -11,6 +11,7 @@ import { useMemo, useState } from "react";
 import type { NoteMeta } from "../../lib/vault/types";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Modal } from "../../ui/Modal";
+import { editorKeys } from "../shortcuts/editor-keys";
 import { iconOf, titleOf } from "../workspace/names";
 import { byModified, matchTitles } from "../workspace/overlays/match";
 import { useWorkspace } from "../workspace/store";
@@ -59,7 +60,7 @@ export function AddExistingPages({ tag, onAdd, onClose }: { tag: string; onAdd(p
           if (e.key === "Escape") onClose();
           else if (e.key === "ArrowDown") setAt(Math.min(current + 1, rows.length - 1));
           else if (e.key === "ArrowUp") setAt(Math.max(current - 1, 0));
-          else if (e.key === " " && rows[current] && (e.ctrlKey || query === "")) toggle(rows[current].path);
+          else if (e.key === " " && rows[current] && (e.ctrlKey || e.metaKey || query === "")) toggle(rows[current].path);
           else if (e.key === "Enter") submit();
           else return;
           e.preventDefault();
@@ -94,7 +95,7 @@ export function AddExistingPages({ tag, onAdd, onClose }: { tag: string; onAdd(p
       </div>
       <div className="kasten-palette-foot">
         <span>↑↓ to choose</span>
-        <span>Ctrl+Space ticks{query === "" ? " (Space, while the box is empty)" : ""}</span>
+        <span>{editorKeys("Ctrl+Space")} ticks{query === "" ? " (Space, while the box is empty)" : ""}</span>
         <span>↵ to add{ticked.length > 0 ? ` ${ticked.length} ticked` : ""}</span>
         <span>Esc to close</span>
       </div>

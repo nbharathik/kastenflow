@@ -16,6 +16,10 @@ const EXIT_MS = 140;
  * double-click that opened it, not a press outside. */
 const DOUBLE_CLICK_MS = 450;
 
+/** The modals open now, the latest on top: a key is for the top one alone (a dialog opened over another takes
+ * Escape and keeps Tab inside itself, and the one beneath leaves both alone). */
+const open: symbol[] = [];
+
 interface ModalProps {
   /** The dialog's name, or `labelledBy`: the id of the heading that names it. */
   label?: string;
@@ -51,7 +55,11 @@ export function Modal({ label, labelledBy, describedBy, role = "dialog", onClose
     opened.current = performance.now();
     // A field that asked for focus keeps it; otherwise the panel takes it.
     if (!panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true });
+    const mine = panel.current;
+    const me = Symbol("modal");
+    open.push(me);
     const onKey = (event: KeyboardEvent) => {
+      if (open.at(-1) !== me) return;
       // Menus inside the panel close first; they stop the event.
       if (event.key === "Escape" && !event.defaultPrevented) {
         event.preventDefault();
@@ -62,7 +70,11 @@ export function Modal({ label, labelledBy, describedBy, role = "dialog", onClose
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      before?.focus?.({ preventScroll: true });
+      open.splice(open.indexOf(me), 1);
+      // Focus goes back to where it was only when it is still here (in the panel, or on nothing because the panel was
+      // taken away): a command that moved focus on purpose, as the palette's does, keeps what it chose.
+      const now = document.activeElement;
+      if (!now || now === document.body || mine?.contains(now)) before?.focus?.({ preventScroll: true });
     };
   }, [before]);
 

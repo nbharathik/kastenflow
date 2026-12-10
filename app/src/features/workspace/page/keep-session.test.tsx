@@ -50,4 +50,39 @@ describe("a page kept ready", () => {
     });
     expect((await vault.read("library/notes.md")).text).toContain("Typed after coming back");
   });
+
+  it("shows a page renamed while it was hidden, without an error", async () => {
+    const vault = new MemoryVault({ "library/notes.md": PAGE });
+    const seen: { body?: string; error?: string | null; errors: string[] } = { errors: [] };
+    function Probe({ path }: { path: string }) {
+      const { loaded, error } = useNoteSession(vault, path);
+      seen.body = loaded?.body;
+      seen.error = error;
+      if (error) seen.errors.push(error);
+      return null;
+    }
+    const ui = (mode: "visible" | "hidden", path: string) => (
+      <Activity mode={mode}>
+        <Probe path={path} />
+      </Activity>
+    );
+    const view = render(ui("visible", "library/notes.md"));
+    await waitFor(() => expect(seen.body).toBe("First line\n"));
+
+    view.rerender(ui("hidden", "library/notes.md"));
+    // Renamed while hidden: the tab now names the new path.
+    const { note } = await vault.rename("library/notes.md", "Renamed notes");
+    expect(note.meta.path).not.toBe("library/notes.md");
+    view.rerender(ui("hidden", note.meta.path));
+    view.rerender(ui("visible", note.meta.path));
+    await waitFor(() => expect(seen.body).toBe("First line\n"));
+    // Let any stale read from the old path answer.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(seen.body).toBe("First line\n");
+    expect(seen.error).toBeNull();
+    // Not even for a moment: the page was never "could not be opened".
+    expect(seen.errors).toEqual([]);
+  });
 });

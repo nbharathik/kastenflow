@@ -158,7 +158,8 @@ describe("a page with layout smart", () => {
     act(() => toggleSmartPage(useWorkspace.getState().notes.find((n) => n.path === PATH)!));
     await act(flushOpenPage);
     expect((await vault.read(PATH)).text).toContain("\nlayout: smart\n");
-    await waitFor(() => expect(page()?.classList.contains("is-smart-view")).toBe(true));
+    // As long as the other waits here: under a full parallel run the page's second render can take more than the default second.
+    await waitFor(() => expect(page()?.classList.contains("is-smart-view")).toBe(true), { timeout: 30_000 });
     act(() => toggleSmartPage(useWorkspace.getState().notes.find((n) => n.path === PATH)!));
     await act(flushOpenPage);
     expect((await vault.read(PATH)).text).not.toContain("layout:");

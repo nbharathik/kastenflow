@@ -3,7 +3,7 @@
 // (the pages a deck embeds may load while it is presented, and the screen is
 // the window's). No presenter's window: that is the editor's.
 
-import { openPresentation, presenting, readControls, showScreen } from "@kasten-slides/react";
+import { openPresentation, presenting, readControls, readMatte, readToolbar, showScreen, showScreens } from "@kasten-slides/react";
 import type { Deck } from "@kasten-slides/wasm";
 
 import type { VaultClient } from "../../lib/vault/types";
@@ -14,18 +14,23 @@ export async function presentFrom(client: VaultClient, path: string, deck: Deck,
   // One talk at a time: asking again must not make the app get ready (and hold the window) for a show that never opens.
   if (presenting()) return;
   const host = kastenHost(client, path, "", notify);
+  const moving = showScreens(host);
   const finished = await host.willPresent?.(deck);
   let close: (() => void) | undefined;
   // The show fills the screen from the start, and F gives it back and takes it again; the show ends with it when the person leaves
   // full screen another way.
-  const screen = showScreen(host.fillScreen?.bind(host), () => close?.());
+  const screen = showScreen(host.fillScreen?.bind(host), () => close?.(), host.toggleFullScreen?.bind(host));
   try {
     await screen?.enter();
     const presentation = openPresentation({
       deck,
       start,
       imageUrl: (image) => host.imageUrl(image),
+      // What the person chose in the slideshow options, as the editor's show reads them, and the screens the toolbar's menu offers.
+      matte: readMatte(),
       controls: readControls(),
+      toolbar: readToolbar(),
+      ...(moving ? { screens: moving } : {}),
       // The vault's pages: the ones the deck embeds are read through the host, and a link to one opens its panel.
       pages: host,
       ...(screen ? { fullscreen: screen.toggle } : {}),

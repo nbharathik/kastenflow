@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { dayFrom, shortDay } from "../../lib/dates";
-import { freeKey, inFocusedPane } from "../../lib/keys";
+import { freeKey, inFocusedPane, modalOpen } from "../../lib/keys";
 import { useShell } from "../../lib/store";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
@@ -37,7 +37,7 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
   const card = shown[index];
   const home = useSuggestedHome(card);
   const goHome = useCallback(() => {
-    if (card && home?.project) void useWorkspace.getState().move(card.path, home.project.folder);
+    return card && home?.project ? useWorkspace.getState().move(card.path, home.project.folder) : undefined;
   }, [card, home]);
 
   useBringBack(cards, (path) => {
@@ -68,19 +68,19 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
         case "later":
           return setPicking(act);
         case "task":
-          return void makeTask(card);
+          return makeTask(card);
         case "archive":
-          return void archiveCard(card);
+          return archiveCard(card);
         case "tomorrow":
         case "week":
         case "month":
-          return void deferCard(card, laterDay(act, today));
+          return deferCard(card, laterDay(act, today));
         case "reading":
-          return void setReading(card, nextReading(readingOf(card)));
+          return setReading(card, nextReading(readingOf(card)));
         case "page":
-          return void workspace.convert(card.path, "page");
+          return workspace.convert(card.path, "page");
         case "done":
-          return void workspace.trash(card.path);
+          return workspace.trash(card.path);
         case "home":
           return goHome();
         case "open":
@@ -92,9 +92,13 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
     [card, index, shown.length, today, onExit, goHome],
   );
 
+  // Set while an action that changes the vault is running: a key pressed meanwhile would act on the same card again.
+  const busy = useRef(false);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (moving || picking || event.ctrlKey || event.metaKey || event.altKey) return;
+      // A held key repeats; a key in a dialog is the dialog's; a key while an action runs waits for it.
+      if (event.repeat || busy.current || modalOpen() || moving || picking || event.ctrlKey || event.metaKey || event.altKey) return;
       // Keys for a field, or for another pane, are not triage's.
       if (!freeKey(event) || !inFocusedPane(root.current)) return;
       const act = actOf(event);
@@ -102,7 +106,14 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
       // Enter on a button presses that button; it does not open the card.
       if (event.key === "Enter" && (event.target as HTMLElement | null)?.closest?.("button, a, [role='button']")) return;
       if (act === "home" && !home?.project) return;
-      perform(act);
+      const running = perform(act);
+      if (running instanceof Promise) {
+        busy.current = true;
+        void running.then(
+          () => (busy.current = false),
+          () => (busy.current = false),
+        );
+      }
       event.preventDefault();
     };
     window.addEventListener("keydown", onKey);

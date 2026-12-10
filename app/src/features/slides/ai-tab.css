@@ -1,6 +1,6 @@
-/* The assistant tab in the editor's side panel: Kasten's chat, made to fill it. */
-.ks-sp-body:has(> .ks-ai),
-.ks-sp-body:has(> .ks-ai-note) {
+/* The assistant in the editor's tall column at the right: Kasten's chat, made to fill it. */
+.ks-dock-body:has(> .ks-ai),
+.ks-dock-body:has(> .ks-ai-note) {
   overflow: hidden;
 }
 .ks-ai {

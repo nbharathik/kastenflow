@@ -8,9 +8,11 @@ import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { applyPatch } from "./deck-patch.ts";
 import { InkStore } from "./ink/store.ts";
 import { createMediaLink } from "./media.ts";
+import type { Mirror } from "./mirror.ts";
 import { type Position, type RevealState, fromState, planOf, toState } from "./plan.ts";
 import { Presenter } from "./Presenter.tsx";
 import { type RehearsalStore, localRehearsals } from "./rehearsal-store.ts";
+import type { ShowLook } from "./show-look.ts";
 import type { PresentSync } from "./sync.ts";
 import "./presenter.css";
 
@@ -61,6 +63,8 @@ export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: Pres
   const [media] = useState(() => createMediaLink((event) => link.current.post({ type: "media", media: event }), true));
   const [state, setState] = useState<RevealState>({ indexh: 0, indexv: 0 });
   const [ended, setEnded] = useState(false);
+  // The picture the show has up large (its element's id).
+  const [zoomed, setZoomed] = useState<string | null>(null);
   const [rehearse, setRehearse] = useState(false);
   const local = useMemo(() => localRehearsals(), []);
   const rehearsal = useMemo(() => ({ store: rehearsals ?? local, autoStart: rehearse }), [rehearsals, local, rehearse]);
@@ -129,6 +133,9 @@ export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: Pres
       } else if (message.type === "pointer") {
         heard();
         ink.receiveLaser(message.at);
+      } else if (message.type === "zoom") {
+        heard();
+        setZoomed(message.element);
       } else if (message.type === "beat") {
         heard();
         setEnded(false);
@@ -173,6 +180,24 @@ export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: Pres
   );
   const end = useCallback(() => sync.post({ type: "end" }), [sync]);
   const swap = useCallback(() => sync.post({ type: "screen", target: "swap" }), [sync]);
+  const look = useCallback((asked: ShowLook) => sync.post({ type: "look", look: asked }), [sync]);
+  const zoom = useCallback((element: string | null) => {
+    setZoomed(element);
+    sync.post({ type: "zoom", element });
+  }, [sync]);
+  // The pointer is told once when it leaves the slide, not at every move while the pen or laser has it.
+  const pointerOff = useRef(true);
+  const mirror = useMemo<Mirror>(
+    () => ({
+      move: (at) => {
+        if (at === null && pointerOff.current) return;
+        pointerOff.current = at === null;
+        sync.post({ type: "cursor", at });
+      },
+      click: (at) => sync.post({ type: "click", at }),
+    }),
+    [sync],
+  );
 
   if (!talk || !plan) {
     return (
@@ -188,7 +213,7 @@ export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: Pres
   }
   return (
     <>
-      <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={fromState(plan, state)} paused={state.paused ?? false} since={talk.since} onGo={go} onEnd={end} rehearsal={rehearsal} ink={ink} media={media.channel}{...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
+      <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={fromState(plan, state)} paused={state.paused ?? false} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} rehearsal={rehearsal} ink={ink} media={media.channel}{...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
       {ended ? (
         <p className="ks-pv-ended" role="status">
           The presentation has ended.

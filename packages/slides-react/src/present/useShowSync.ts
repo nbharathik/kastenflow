@@ -11,7 +11,9 @@ import type { ImageUrl } from "../render/index.ts";
 import { PatchMaker } from "./deck-patch.ts";
 import type { InkStore } from "./ink/store.ts";
 import type { MediaLink } from "./media.ts";
+import { clickShow, showPointer, watchZoom, zoomShow } from "./mirror.ts";
 import { BEAT_MS, imagesOf } from "./show-images.ts";
+import type { ShowLook } from "./show-look.ts";
 import type { ShowScreens } from "./runtime/chrome.js";
 import type { PresentSync } from "./sync.ts";
 
@@ -30,7 +32,7 @@ export interface ShowSyncInput {
   applying: MutableRefObject<boolean>;
   media: MediaLink;
   ink: InkStore;
-  latest: MutableRefObject<{ onExit(): void; screens?: ShowScreens | undefined }>;
+  latest: MutableRefObject<{ onExit(): void; screens?: ShowScreens | undefined; look?: ((look: ShowLook) => void) | undefined }>;
 }
 
 export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, applying, media, ink, latest }: ShowSyncInput): void {
@@ -55,6 +57,7 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, app
       if (message.type === "hello") introduce();
       else if (message.type === "end") latest.current.onExit();
       // The presenter's window asks to change screens: the window moves, this page stays (slide, step and timer are kept).
+      else if (message.type === "look") latest.current.look?.(message.look);
       else if (message.type === "screen") {
         const where = latest.current.screens;
         if (message.target === "swap") where?.swap();
@@ -62,6 +65,11 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, app
       } else if (message.type === "media") media.receive(message.media);
       else if (message.type === "ink") ink.receive(message.ink);
       else if (message.type === "pointer") ink.receiveLaser(message.at);
+      // The presenter's mouse. The reveal.js element is asked for only when it is used.
+      else if (message.type === "cursor") showPointer(reveal.getRevealElement(), message.at);
+      else if (message.type === "click") clickShow(reveal.getRevealElement(), message.at);
+      else if (message.type === "zoom") zoomShow(reveal.getRevealElement(), message.element);
+      else if (message.type === "bye") showPointer(reveal.getRevealElement(), null);
       else if (message.type === "state") {
         applying.current = true;
         try {
@@ -72,9 +80,12 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, app
         }
       }
     });
+    // A picture shown large here is shown large in the presenter's view too.
+    const unwatch = watchZoom(reveal.getRevealElement(), (element) => sync.post({ type: "zoom", element }));
     introduce();
     return () => {
       clearInterval(beat);
+      unwatch();
       stop();
     };
   }, [reveal, sync, rehearse, since, applying, media, ink, latest]);

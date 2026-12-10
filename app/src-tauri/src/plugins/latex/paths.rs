@@ -122,15 +122,21 @@ pub fn below(base: &Path, name: &str) -> Option<String> {
 fn below_text(base: &Path, name: &str) -> Option<String> {
     let base = comparable(&base.to_string_lossy());
     let name = name.replace('\\', "/");
-    let name_cmp = comparable(&name);
-    let rest = name_cmp.strip_prefix(&base)?.strip_prefix('/')?;
-    // Take the spelling from the original name (the comparison may have lower-cased it).
-    let skip = name_cmp.len() - rest.len();
     let original = name
         .strip_prefix("//?/")
         .or_else(|| name.strip_prefix("//./"))
-        .unwrap_or(&name);
-    original.get(skip..).map(str::to_owned)
+        .unwrap_or(&name)
+        .trim_end_matches('/');
+    // Compared a part at a time, and the rest taken from the original name: lower-casing a part may change its length in bytes
+    // (a letter that lower-cases to two), so a length found in the lower-cased text would not fit the original.
+    let mut parts = original.split('/');
+    for wanted in base.split('/') {
+        if comparable(parts.next()?) != wanted {
+            return None;
+        }
+    }
+    let rest: Vec<&str> = parts.collect();
+    (!rest.is_empty()).then(|| rest.join("/"))
 }
 
 /// Whether `rel` (clean, `/` separated) names a plain file below `folder`,

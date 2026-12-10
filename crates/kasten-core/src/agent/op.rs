@@ -380,6 +380,43 @@ pub enum AgentOp {
         #[serde(default)]
         reason: Option<String>,
     },
+    /// A file saved beside a deck (`deck_script`): a script (`<name>.js`), `design.txt` or
+    /// `resume.txt` of the folder `<deck>.scripts/`, written whole. `base` is the hash the agent
+    /// read the file with; empty for a new file, which must not be there yet. Nothing is deleted.
+    DeckScript {
+        /// The deck's vault path.
+        deck: String,
+        /// The file's name in the folder.
+        file: String,
+        content: String,
+        #[serde(default)]
+        base: String,
+        #[serde(default)]
+        reason: Option<String>,
+    },
+    /// A text file of a Studio written whole (`app/index.html`, `app/app.js`, the manifest, a mini
+    /// app's file, a `data/<key>.json`). `page` is the Studio's project page
+    /// (`projects/<name>/_project.md`) and `path` the file inside the project's folder. `base` is
+    /// the hash the agent read the file with; empty for a new file, which must not be there yet.
+    /// Nothing is deleted: a file is replaced, and the old text stays in the history.
+    StudioWrite {
+        page: String,
+        path: String,
+        content: String,
+        #[serde(default)]
+        base: String,
+        #[serde(default)]
+        reason: Option<String>,
+    },
+    /// A new Studio, a project of kind `studio`, made from one of the app's starters (`blank` when
+    /// none is named): the project page and the starter's files, in one commit.
+    StudioCreate {
+        title: String,
+        #[serde(default)]
+        starter: Option<String>,
+        #[serde(default)]
+        reason: Option<String>,
+    },
     /// A request to a person to turn smart pages on, for the whole vault or
     /// for one project (`project`, its folder or name). It changes nothing by
     /// itself and runs in no mode: it is always kept for the person, and only
@@ -573,6 +610,7 @@ impl AgentOp {
                 | AgentOp::CreateDeck { .. }
                 | AgentOp::CreateDiagram { .. }
                 | AgentOp::SmartCreate { .. }
+                | AgentOp::StudioCreate { .. }
                 | AgentOp::CreateLatexDoc { .. }
                 | AgentOp::SendPageToLatex { doc: None, .. }
                 | AgentOp::CreateProject { .. }

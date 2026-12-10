@@ -3,7 +3,7 @@
 //! lint looks for, and the order to work in. The sizes, themes and operations it
 //! names are read from the engine, so the text cannot fall behind it.
 
-use super::edit::PERSONS;
+use super::edit::closed_to_batches;
 use crate::composites::guidance;
 use crate::lint::rules;
 use crate::resize::PAGE_SIZES;
@@ -62,11 +62,11 @@ fn page_sizes() -> String {
         .join(", ")
 }
 
-/// The operations `update_elements` takes: all of them but the ones that are a person's to do.
+/// The operations `update_elements` takes: all of them but the ones that are a person's or the editor's own.
 fn batchable() -> String {
     ops::names()
         .into_iter()
-        .filter(|name| !PERSONS.contains(name))
+        .filter(|name| !closed_to_batches(name))
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -81,6 +81,11 @@ pub(super) fn workflow() -> String {
 4. Lint: lint_deck after every batch of changes; errors come first, each with its fix.
 5. Fix: change what lint or your eyes found, then render and lint again. Finish with no errors and no warning you cannot defend.
 6. Hand over: say which slides you changed and what you could not check. export writes pptx, markdown or png.
+Tidy without deleting: set_slide_flags `archived: true` puts slides aside, `archived: false` brings them back (`toEnd: true`: to the end); `addTags`/`removeTags` sort slides by topic.
+Research behind a deck lives in its notes page: a page tagged `deck-notes`, titled after the deck with `notes` at the end, read and written with the page tools.
+SAVED SCRIPTS (deck_script): code that builds slides, kept beside the deck and run again at any time. First read get_deck (it shows the resume note), deck_script list and design_get; end with resume_set and, for design choices, design_set.
+- A script is the body of a function (kit, inputs, theme, deck): deck.slide(layout, {title, body, notes, ...slots}) with .table(rows), .chart(data, {kind}), .image(path, alt); deck.headings(markdown); kit.csv(text); end with `return deck.done();`. Boxes are on a 960 by 540 page. Data comes in by a first line `// @input name asset|note path`, read as inputs.name; no network.
+- run replaces only the slides it made that nobody changed; one undo takes a run back. Fix by edit ({find, replace} or {lines: \"5-8\", replace}), then run again. Starters (save with `starter`): headings, results-table, chart, agenda, thanks.
 Everything you do is one undo for the person, and nothing is ever deleted.
 "
     .to_owned()
@@ -144,7 +149,7 @@ pub fn instructions_for(facts: &Facts) -> String {
         "2. get_deck shows the slides and their ids. Refine slide by slide with add_diagram, place_image, set_text, set_steps ...; update_elements does several things in one call, and later operations in it can use what earlier ones returned (\"$1.slide\"). The operations it takes: {}.\n",
         batchable()
     ));
-    out.push_str("   Also: set_chart_data (CSV or rows into a chart), place_diagram (draw.io), replace_asset (swap a picture everywhere), set_notes_bulk.\n");
+    out.push_str("   Also: set_chart_data (CSV or rows into a chart), place_diagram (draw.io), replace_asset, set_notes_bulk.\n");
     out.push_str("3. Run lint_deck after every batch of changes, and fix what it reports by its hints. Finish with no errors and no warnings you cannot defend.\n");
     if facts.render {
         out.push_str("   Then look: render_slide draws a slide as a picture and render_grid all of them, to see what lint cannot (dull, crowded, unbalanced). Look at every slide you built before you say you are done.\n");
@@ -211,7 +216,7 @@ mod tests {
             assert!(text.contains(&theme.name), "{}", theme.name);
         }
         for op in ops::names() {
-            if !PERSONS.contains(&op) {
+            if !closed_to_batches(op) {
                 assert!(text.contains(op), "{op}");
             }
         }

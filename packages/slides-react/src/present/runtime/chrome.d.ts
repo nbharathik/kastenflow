@@ -31,6 +31,8 @@ export interface ChromeOptions {
   screens?: ShowScreens;
   /** More keys and toolbar buttons (the app's pen and highlighter). A key list that names P takes the key from "back a slide". */
   extras?: ChromeExtras;
+  /** A click on a picture shows it large. On when left out. */
+  zoomPictures?: boolean;
 }
 
 /** A toolbar button: its id, glyph, label, the key it is listed with, and what it does. */
@@ -69,7 +71,8 @@ export interface Chrome {
   /** Shows a toolbar button as pressed or not. */
   setPressed(id: string, on: boolean): void;
   hints(on?: boolean): boolean;
-  lightboxOpen(): boolean;
+  /** Full screen on or off, as the F key does it. */
+  fullscreen(): void;
 }
 
 /** Gives a running reveal.js the presentation's keys and tools, in `host`, an empty element inside the deck's window. */

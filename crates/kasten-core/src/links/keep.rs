@@ -123,6 +123,29 @@ pub(crate) fn keep_in_vault_with(
     paths: &[String],
     done: &mut Rollback,
 ) -> Result<Vec<String>> {
+    keep_in_vault_report(vault, before, after, moved, paths, done).map(|kept| kept.written)
+}
+
+/// What keeping links did: the notes it rewrote, and the ones whose links
+/// needed it and could not be written (held open, read-only, gone).
+#[derive(Debug, Default)]
+pub(crate) struct Kept {
+    pub written: Vec<String>,
+    pub skipped: Vec<String>,
+}
+
+/// `keep_in_vault_with`, also saying which notes it could not rewrite. Such
+/// a note keeps its old links rather than undo what went before (one note
+/// held open must not stop a move), so the op tells the person which notes
+/// still point at the old place.
+pub(crate) fn keep_in_vault_report(
+    vault: &Vault,
+    before: &[NoteMeta],
+    after: &[NoteMeta],
+    moved: &HashMap<String, String>,
+    paths: &[String],
+    done: &mut Rollback,
+) -> Result<Kept> {
     let (was_dir, now_dir) = (Directory::new(before), Directory::new(after));
     let back: HashMap<&str, &str> = moved
         .iter()
@@ -131,7 +154,7 @@ pub(crate) fn keep_in_vault_with(
     let was_at: HashMap<&str, &NoteMeta> = before.iter().map(|n| (n.path.as_str(), n)).collect();
     let now_at: HashMap<&str, &NoteMeta> = after.iter().map(|n| (n.path.as_str(), n)).collect();
     let mut seen = HashSet::new();
-    let mut written = Vec::new();
+    let mut kept = Kept::default();
     for path in paths {
         if !seen.insert(path.as_str()) {
             continue;
@@ -165,15 +188,13 @@ pub(crate) fn keep_in_vault_with(
         ) else {
             continue;
         };
-        let kept = join(parts.prefix, &body, eol_of(&text));
-        if done
-            .write(&file, kept.as_bytes(), Some(text.clone().into_bytes()))
-            .is_ok()
-        {
-            written.push(path.clone());
+        let text_now = join(parts.prefix, &body, eol_of(&text));
+        match done.write(&file, text_now.as_bytes(), Some(text.clone().into_bytes())) {
+            Ok(()) => kept.written.push(path.clone()),
+            Err(_) => kept.skipped.push(path.clone()),
         }
     }
-    Ok(written)
+    Ok(kept)
 }
 
 /// After `moves`, keeps the links in `candidates` (paths before the moves)
@@ -184,8 +205,22 @@ pub fn keep_after_moves(
     moves: &[(String, String)],
     candidates: &[String],
 ) -> Result<Vec<String>> {
+    keep_after_moves_with(vault, before, moves, candidates, &mut Rollback::default())
+        .map(|kept| kept.written)
+}
+
+/// `keep_after_moves`, noting every note it writes in `done` (so the op
+/// that called it can put them back when a later step fails) and saying
+/// which notes it could not rewrite.
+pub(crate) fn keep_after_moves_with(
+    vault: &Vault,
+    before: &[NoteMeta],
+    moves: &[(String, String)],
+    candidates: &[String],
+    done: &mut Rollback,
+) -> Result<Kept> {
     if moves.is_empty() {
-        return Ok(Vec::new());
+        return Ok(Kept::default());
     }
     let moved: HashMap<String, String> = moves.iter().cloned().collect();
     let mut after: Vec<NoteMeta> = before
@@ -201,5 +236,5 @@ pub fn keep_after_moves(
         .map(|p| moved.get(p).cloned().unwrap_or_else(|| p.clone()))
         .chain(moves.iter().map(|(_, to)| to.clone()))
         .collect();
-    keep_in_vault(vault, before, &after, &moved, &paths)
+    keep_in_vault_report(vault, before, &after, &moved, &paths, done)
 }

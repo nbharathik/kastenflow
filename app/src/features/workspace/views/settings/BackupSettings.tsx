@@ -10,7 +10,7 @@ import { openUrl } from "../../../../lib/api";
 import type { RevokeLink } from "../../../../lib/vault/backup-types";
 import { Button } from "../../../../ui/Button";
 import { canBackUp } from "../../../backup/api";
-import { message, FIELD } from "../../../backup/parts";
+import { message } from "../../../backup/parts";
 import { openWizard } from "../../../backup/open-wizard";
 import { WHEN, WHEN_WORDS, whenOf, type When } from "../../../backup/schedule";
 import { SafetyRows } from "./SafetyRows";
@@ -18,6 +18,7 @@ import { useVaultConfig } from "../../../backup/use-vault-config";
 import { useVaultStatus } from "../../status";
 import { useWorkspace } from "../../store";
 import { VaultSafety } from "../VaultSafety";
+import { NumberBox } from "./NumberBox";
 import { Group, Row, Segmented } from "./parts";
 import { SAFETY_ROW } from "./VaultSettings";
 
@@ -66,15 +67,7 @@ function Schedule() {
           {mode !== "manual" && (
             <label className="flex items-center gap-1.5 text-13 text-muted">
               Look every
-              <input
-                type="number"
-                min={0}
-                max={1440}
-                aria-label="Minutes between looks at the backup"
-                value={minutes}
-                onChange={(e) => void setBackup({ fetch_interval: Math.max(0, Math.min(1440, Math.round(Number(e.target.value) || 0))) })}
-                className={`${FIELD} w-[72px]`}
-              />
+              <NumberBox label="Minutes between looks at the backup" value={minutes} min={0} max={1440} onSave={(next) => void setBackup({ fetch_interval: next })} />
               minutes (0 stops looking)
             </label>
           )}
@@ -83,15 +76,7 @@ function Schedule() {
       <Row id="backup.keep" detail="Backup files in the folder you chose: the newest ones from this computer are kept; an older one goes only when the newest holds all of its history.">
         <label className="flex items-center gap-1.5 text-13 text-muted">
           Keep
-          <input
-            type="number"
-            min={3}
-            max={60}
-            aria-label="How many backup files to keep"
-            value={keep}
-            onChange={(e) => void setBackup({ keep_files: Math.max(3, Math.min(60, Math.round(Number(e.target.value) || 7))) })}
-            className={`${FIELD} w-[72px]`}
-          />
+          <NumberBox label="How many backup files to keep" value={keep} min={3} max={60} onSave={(next) => void setBackup({ keep_files: next })} />
           files (3 to 60)
         </label>
       </Row>

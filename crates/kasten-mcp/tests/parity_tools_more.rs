@@ -228,6 +228,18 @@ fn board_edit_runs_typed_steps_as_one_change_and_a_bad_step_changes_nothing() {
     )
     .unwrap_err();
     assert!(empty.contains("at least one step"), "{empty}");
+    // An edge_style step that changes nothing is told so, not counted as a restyle.
+    let bare = call(
+        &k,
+        &s,
+        "board_edit",
+        json!({ "board": "Brainstorm", "steps": [{ "step": "edge_style", "id": edge }] }),
+    )
+    .unwrap_err();
+    assert!(
+        bare.contains("edge_style needs something to change"),
+        "{bare}"
+    );
 }
 
 #[test]

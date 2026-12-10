@@ -275,6 +275,20 @@ A batch is the elements one agent made or changed, on this slide, up to `at` (mi
 the agent's client, `ids` are the elements (at any depth) and `session` is the agent's session, which a host can
 undo as a whole; it may be left out.
 
+### Marks on a script's slides
+
+A slide made by a script saved beside the deck (a file `<deck name>.scripts/<script>.js`) carries
+`x-script`, so that running the script again replaces that slide and no other.
+
+```json
+"x-script": { "at": 1790000000000, "name": "results", "sig": "6a1d0c93b2f4e871" }
+```
+
+`name` is the script, `at` is when it ran (milliseconds since 1970) and `sig` names the content of the slide as
+the script left it (the slide without its `x-script` and `x-agent` fields). A run replaces a slide only while
+its `name` is the script's and its `sig` still names what the slide holds, so a slide that was changed by hand, or
+added by hand, is kept. A reader that does not know the field keeps it.
+
 - **The tools write them.** After a change, the tools an agent works through mark what differs between the deck
   they read and the deck they made, and keep the marks the deck already had on what the change left alone. Whatever
   marks an agent's output carries are set aside: an agent can neither add nor take off a mark itself, and it
@@ -755,6 +769,19 @@ starts at is deleted, the section starts at the next slide that stays. `move_sli
 does the same when that slide is moved without the rest of the section, and
 takes the section along when all of its slides move.
 
+### The archive
+
+`archive` holds the slides a person put aside: each entry is `{ "slide": <a whole slide>,
+"after": "<the id of the slide it stood after>" }` (no `after` when it was first). The list is
+written only when it has entries. An archived slide is kept whole in the file but is not in
+`slides`, so it is in no show, export, check or slide number, and nothing else has to know to
+skip it. `set_slide_flags { ids, archived: true }` puts slides aside and `archived: false`
+brings them back, to where each stood or, with `toEnd: true`, to the end; each is one step of
+undo, and the deck keeps at least one slide in its flow. A section that started at an
+archived slide starts at the next slide, as when it is deleted. A restored slide takes a new
+id when its own has been taken meanwhile, and the layout `blank` when its layout is gone. No
+slide's id, archived or not, is given to a new slide.
+
 ## Importing a PowerPoint file
 
 `slides import deck.pptx -o deck.deck` (and the editor's *Import slides from
@@ -793,3 +820,8 @@ operation can be undone exactly.
   is written as version 2 only when it uses one of the three, and as version 1 otherwise;
   the first save that adds one makes it version 2, and a deck that no longer has any is
   written as version 1 again.
+- **archive** (added without a new version): the deck's `archive` list of slides put aside. An
+  older build keeps a key it does not know and writes it back, so nothing in it is lost; it shows
+  none of those slides, which is what archived means.
+- **x-script** (added without a new version): the mark on a slide that a saved script made. An
+  older build keeps the field it does not know and writes it back.

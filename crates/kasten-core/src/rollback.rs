@@ -37,6 +37,12 @@ impl Rollback {
         self.steps.push(Step::Made(file.to_owned()));
     }
 
+    /// Notes a folder the op made by other means (before the files in it are
+    /// noted): putting back removes it once it is empty again.
+    pub(crate) fn made_folder(&mut self, dir: &Path) {
+        self.steps.push(Step::Folder(dir.to_owned()));
+    }
+
     /// Notes a file the op changed by other means: putting back writes
     /// `before` into it again.
     pub(crate) fn replaced(&mut self, file: &Path, before: Vec<u8>) {
@@ -63,6 +69,7 @@ impl Rollback {
     /// Moves a file, making the folders it goes into.
     pub(crate) fn rename(&mut self, from: &Path, to: &Path) -> io::Result<()> {
         self.folders_for(to);
+        crate::preimage::note_move(from, to);
         if let Some(dir) = to.parent() {
             fs::create_dir_all(dir)?;
         }

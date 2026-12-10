@@ -22,7 +22,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Reads a LaTeX source file of a document (its root file when you give no file), with its hash, and lists the document's other source files. Send the hash back as base_hash when you change the file with latex_edit. For a long file give around_line or lines (\"40-80\") to get numbered lines only.",
+        description = "Reads a LaTeX source file (the root file when you give none) with its hash, and lists the document's other source files. Send the hash back as base_hash when you change it. For a long file give around_line or lines (\"40-80\") to get numbered lines only.",
         annotations(read_only_hint = true)
     )]
     async fn latex_read(&self, Parameters(a): Parameters<LatexReadArgs>) -> CallToolResult {
@@ -30,7 +30,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Changes a LaTeX source file by replacing one piece of text with another. The text must be in the file once, and base_hash must be the hash latex_read gave: when the file changed since, nothing is written, so read it again and redo the change. A locked document is refused, and a change that takes out much of the file waits for the user's review (pending_review)."
+        description = "Changes a LaTeX source file by replacing one piece of text with another. The text must be in the file once, and base_hash must be the hash latex_read gave: if the file changed since, nothing is written, so read it again. A locked document is refused; taking out much of the file waits for review (pending_review)."
     )]
     async fn latex_edit(
         &self,
@@ -43,7 +43,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "What the last build of a document said: its errors and warnings, each with the file and line. By default this only reads the last build (it says when a file changed after it). With wait set to true the app builds the document now and this gives the result: errors and warnings with file and line, the page count, the PDF's size and how long it took. Building needs the KastenFlow app open: you are told if it is closed or the build did not finish in time (timeout_seconds, 90 if left out, 240 for a first build, at most 300). To fix errors, change files with latex_edit and build again.",
+        description = "What the last build of a document said: errors and warnings, each with file and line. By default it only reads the last build. With wait set to true the app builds now and gives the result, the page count, the PDF's size and the time taken. Building needs the KastenFlow app open (timeout_seconds: 90 if left out, 240 for a first build, at most 300). To fix errors, change files with latex_edit and build again.",
         annotations(read_only_hint = true)
     )]
     async fn latex_build(

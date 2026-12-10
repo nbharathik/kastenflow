@@ -5,7 +5,9 @@
 // The page's Markdown is not touched by any of this.
 
 import type { Node } from "@milkdown/kit/prose/model";
+import type { Transaction } from "@milkdown/kit/prose/state";
 
+import type { Span } from "../changed-span";
 import { citationGroups } from "./scan";
 
 /** One key in a group. */
@@ -50,10 +52,10 @@ function wordsOf(block: Node, pos: number): { text: string; at: number[] } {
   return { text, at };
 }
 
-/** Every citation group in the document, in order. */
-export function scanDoc(doc: Node): DocGroup[] {
+/** Every citation group in the document, in order; only those in the blocks between `from` and `to` when given. */
+export function scanDoc(doc: Node, from = 0, to = doc.content.size): DocGroup[] {
   const out: DocGroup[] = [];
-  doc.descendants((node, pos) => {
+  doc.nodesBetween(from, to, (node, pos) => {
     if (!node.isTextblock) return true;
     if (node.type.spec.code || !node.textContent.includes("@")) return false;
     const { text, at } = wordsOf(node, pos);
@@ -71,6 +73,19 @@ export function scanDoc(doc: Node): DocGroup[] {
     return false;
   });
   return out;
+}
+
+/** `old` groups after a change: those outside `span` (the changed blocks of `tr.doc`) moved along, those inside read again. */
+export function rescanGroups(old: readonly DocGroup[], tr: Transaction, span: Span): DocGroup[] {
+  const map = (p: number) => tr.mapping.map(p, 1);
+  const kept: DocGroup[] = [];
+  for (const g of old) {
+    const from = map(g.from);
+    const to = map(g.to);
+    if (from >= span.from && to <= span.to) continue;
+    kept.push({ from, to, source: g.source, items: g.items.map((i) => ({ ...i, at: map(i.at), from: map(i.from), to: map(i.to) })) });
+  }
+  return kept.concat(scanDoc(tr.doc, span.from, span.to)).sort((a, b) => a.from - b.from);
 }
 
 /** The group the position `pos` is in or right beside, if any. */

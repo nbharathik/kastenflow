@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct LatexReadArgs {
     /// The document: its folder (as `latex_list` shows it), its title, or any file in it.
     pub doc: String,
@@ -21,6 +22,7 @@ pub struct LatexReadArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct LatexEditArgs {
     /// The document: its folder (as `latex_list` shows it), its title, or any file in it.
     pub doc: String,
@@ -38,6 +40,7 @@ pub struct LatexEditArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct LatexBuildArgs {
     /// The document: its folder (as `latex_list` shows it), its title, or any file in it.
     pub doc: String,
@@ -51,6 +54,7 @@ pub struct LatexBuildArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct LatexExportPdfArgs {
     /// The document: its folder (as `latex_list` shows it), its title, or any file in it.
     pub doc: String,

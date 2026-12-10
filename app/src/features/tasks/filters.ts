@@ -104,6 +104,6 @@ export function groupTasks(rows: readonly TaskRow[], by: Grouping, today: string
 /** The places to-dos and tasks live in, for the "Where" menu: everywhere,
  * each project by name, then the journal and pages in no project. */
 export function placesOf(projects: readonly { folder: string; title: string }[]): { value: string; label: string }[] {
-  const named = projects.map((p) => ({ value: `project:${p.folder}`, label: p.title })).sort((a, b) => a.label.localeCompare(b.label));
+  const named = projects.map((p) => ({ value: `project:${p.folder}`, label: p.title })).sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }));
   return [{ value: "all", label: "Everywhere" }, ...named, { value: "journal", label: "Journal" }, { value: "other", label: "Other pages" }];
 }

@@ -15,6 +15,19 @@ function fence(raw: string): 1 | 2 {
   return raw.length > 4 && raw.startsWith("$$") && raw.endsWith("$$") ? 2 : 1;
 }
 
+/** How many dollars fence a span, from a value that may be anything (a pasted attribute): 2 only when it is 2, else 1. */
+export function clampDollars(raw: unknown): 1 | 2 {
+  return Number(raw) === 2 ? 2 : 1;
+}
+
+/** The TeX of a pasted inline span made fit to be written between dollars: line breaks become spaces. Null when it cannot be (nothing
+ * in it, or a dollar that would end the span early), and the span is then pasted as the text it held. */
+export function pastedMath(raw: string): string | null {
+  const tex = raw.replace(/[\r\n]+/g, " ");
+  if (!tex.trim() || /(^|[^\\])\$/.test(tex)) return null;
+  return tex;
+}
+
 /** Whether `raw`, dollars included, is inline math; `next` is the character after it. */
 export function validInline(raw: string, next: string): boolean {
   const dollars = fence(raw);
@@ -57,7 +70,7 @@ export const remarkKastenMath = $remark("kastenMath", () => function (this: Rema
   (data.toMarkdownExtensions ??= []).push({
     handlers: {
       inlineMath: (node: MdNode) => {
-        const dollars = "$".repeat(Number(node.dollars ?? 1));
+        const dollars = "$".repeat(clampDollars(node.dollars ?? 1));
         return dollars + (node.value ?? "") + dollars;
       },
     },

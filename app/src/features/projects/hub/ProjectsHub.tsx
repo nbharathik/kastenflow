@@ -11,6 +11,7 @@ import "./cards.css";
 
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { inFocusedPane, modalOpen } from "../../../lib/keys";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { PointMenu } from "../../../shell/PointMenu";
 import { usePrefs } from "../../workspace/prefs";
@@ -82,10 +83,9 @@ export function ProjectsHub() {
   // "/" goes to the search field from anywhere in the window that is not a field.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
-      // With several panes, only the one that has the focus answers.
-      const pane = root.current?.closest(".kasten-pane");
-      if (!root.current?.isConnected || (pane && document.querySelectorAll(".kasten-pane").length > 1 && !pane.classList.contains("is-focused"))) return;
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || typing(event.target)) return;
+      // With several panes, only the one that has the focus answers; behind a dialog, none does.
+      if (modalOpen() || !inFocusedPane(root.current)) return;
       event.preventDefault();
       field.current?.focus();
       field.current?.select();

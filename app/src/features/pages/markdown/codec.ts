@@ -67,9 +67,14 @@ export function parseVisible<N>(codec: MarkdownCodec<N>, src: string): N[] {
  * unclosed fence swallows it), the block is parsed alone instead. */
 export function contextualParser<N>(codec: MarkdownCodec<N>, context: string): (src: string) => N[] {
   if (context === "") return (src) => parseVisible(codec, src);
-  const contextCount = parseVisible(codec, context).length;
+  // Read only when a block needs it: most saves write blocks with no reference in them.
+  let contextCount: number | null = null;
   return (src) => {
     const alone = parseVisible(codec, src);
+    // A reference link (`[text][ref]`, `[ref]`) or a footnote (`[^1]`) always has a `[`: a block without one
+    // reads the same with the definitions beside it, so it is not parsed a second time.
+    if (!src.includes("[")) return alone;
+    contextCount ??= parseVisible(codec, context).length;
     const all = parseVisible(codec, `${src}\n\n${context}`);
     const nodes = all.slice(0, all.length - contextCount);
     const sameShape = nodes.length === alone.length && nodes.every((n, i) => codec.typeOf(n) === codec.typeOf(alone[i]!));

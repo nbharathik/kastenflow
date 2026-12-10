@@ -35,6 +35,12 @@ describe("slash menu matching", () => {
     expect(keys("yellow back")).toEqual(["background-yellow"]);
   });
 
+  it("shows the shortcut a block's own input rule takes: a quote starts with \", a toggle with >", () => {
+    const hint = (key: string) => BLOCK_CHOICES.find((c) => c.key === key)?.hint;
+    expect(hint("quote")).toBe('"');
+    expect(hint("toggle")).toBe(">");
+  });
+
   it("finds nothing for nonsense", () => {
     expect(keys("zzz")).toEqual([]);
   });

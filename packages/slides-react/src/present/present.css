@@ -9,6 +9,9 @@
   --ks-pr-tool-dim: #a1a1aa;
   --ks-pr-tool-line: rgb(255 255 255 / 0.16);
   --ks-pr-laser: #ff2d2d;
+  /* One pixel of the tools on a screen 1080 pixels high, growing with the screen (2 px on one 2160 high): the laser, the toolbar and
+     the slide numbers are drawn in these, so that they are as large to the eye on a 4K screen at 100% as on a laptop. */
+  --ks-ui: clamp(1px, 0.0926vmin, 4px);
   /* reveal.js's own variables: its progress bar, arrows and overlays. */
   --r-link-color: rgb(255 255 255 / 0.85);
   --r-link-color-hover: #fff;
@@ -46,6 +49,14 @@
   background: var(--ks-show-matte, #000);
 }
 
+/* No 3D layer under the slides: with reveal.js's perspective the browser draws them small and enlarges the picture, so text and
+   vector shapes are soft on a large screen. The transitions that turn a slide in space carry their own perspective (transitions.js). */
+.ks-show .reveal .slides,
+.ks-show .reveal .slides > section,
+.ks-show .reveal .slides > section > section {
+  perspective: none;
+}
+
 /* The slide is its own; reveal.js gives it a place to be and nothing else. */
 .ks-show .reveal .slides section {
   text-align: left;
@@ -64,12 +75,7 @@
 .ks-show .ks-slide[data-mode="present"] .ks-el,
 .ks-show .ks-slide[data-mode="present"] .ks-group,
 .ks-show .ks-slide[data-mode="present"] .ks-p {
-  transition: opacity 0.3s ease;
-}
-
-/* A picture opens large when it is clicked. */
-.ks-show .ks-slide[data-mode="present"] .ks-image-pic {
-  cursor: zoom-in;
+  transition: opacity var(--ks-slow, 200ms) var(--ks-ease, ease);
 }
 
 /* The markers reveal.js counts as steps are read out and never seen. */
@@ -89,15 +95,22 @@
 /* The black screen comes at once. */
 .ks-show .reveal .pause-overlay {
   transition:
-    opacity 0.12s ease,
-    visibility 0.12s ease;
+    opacity var(--ks-base, 140ms) var(--ks-ease, ease),
+    visibility var(--ks-base, 140ms) var(--ks-ease, ease);
+}
+
+/* The slide number reveal.js draws in the corner is in the window's pixels, not the slide's. */
+.ks-show .reveal .slide-number {
+  right: calc(8 * var(--ks-ui));
+  bottom: calc(8 * var(--ks-ui));
+  font-size: calc(12 * var(--ks-ui));
 }
 
 /* The arrows and the progress bar are in a colour that shows on a light slide and on a dark one; the arrows only while the pointer moves. */
 .ks-show .reveal .controls {
   color: #8a8f98;
   opacity: 0;
-  transition: opacity 0.25s ease;
+  transition: opacity var(--ks-slow, 200ms) var(--ks-ease, ease);
 }
 
 .ks-show.is-active .reveal .controls {
@@ -127,7 +140,7 @@
   height: 100%;
   border: 0;
   background: transparent;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--ks-slow, 200ms) var(--ks-ease, ease);
 }
 
 .ks-show .ks-show-live-video {
@@ -148,7 +161,9 @@
 }
 
 .ks-show.ks-show-laser-on,
-.ks-show.ks-show-laser-on * {
+.ks-show.ks-show-laser-on *,
+.ks-show.ks-show-nocursor,
+.ks-show.ks-show-nocursor * {
   cursor: none !important;
 }
 
@@ -162,14 +177,14 @@
   left: 0;
   top: 0;
   z-index: 6;
-  width: 16px;
-  height: 16px;
-  margin: -8px 0 0 -8px;
+  width: calc(16 * var(--ks-ui));
+  height: calc(16 * var(--ks-ui));
+  margin: calc(-8 * var(--ks-ui)) 0 0 calc(-8 * var(--ks-ui));
   border-radius: 50%;
   background: var(--ks-pr-laser);
   box-shadow:
-    0 0 6px 2px var(--ks-pr-laser),
-    0 0 18px 6px rgb(255 45 45 / 0.45);
+    0 0 calc(6 * var(--ks-ui)) calc(2 * var(--ks-ui)) var(--ks-pr-laser),
+    0 0 calc(18 * var(--ks-ui)) calc(6 * var(--ks-ui)) rgb(255 45 45 / 0.45);
   pointer-events: none;
   /* On a layer of its own, the glow is drawn once and the dot is only moved: following the pointer costs the page nothing. */
   will-change: transform;
@@ -189,35 +204,80 @@
   background: #fff;
 }
 
+/* The presenter's mouse, drawn where it is on their copy of the slide: over everything, and in nobody's way. */
+.ks-show .ks-show-pointer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  width: calc(16 * var(--ks-ui));
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4));
+}
+
+.ks-show .ks-show-pointer svg {
+  display: block;
+  width: 100%;
+}
+
+/* A picture shown large: a click on it shows it, and a click or Esc puts it away. The plain pointer stays, with no magnifier. */
+.ks-show .ks-show-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.92);
+}
+
+.ks-show .ks-show-lightbox-box {
+  position: relative;
+  overflow: hidden;
+}
+
+/* With no size measured, the picture is only kept inside the window. */
+.ks-show .ks-show-lightbox-box img {
+  display: block;
+  max-width: 94vw;
+  max-height: 94vh;
+}
+
+.ks-show .ks-show-lightbox-box[style] img {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+}
+
 .ks-show .ks-show-jump {
   position: absolute;
-  left: 20px;
+  left: calc(20 * var(--ks-ui));
   /* Above the toolbar, which sits in the corner. */
-  bottom: 64px;
+  bottom: calc(64 * var(--ks-ui));
   z-index: 5;
-  padding: 8px 14px;
-  border-radius: 8px;
+  padding: calc(8 * var(--ks-ui)) calc(14 * var(--ks-ui));
+  border-radius: calc(8 * var(--ks-ui));
   background: var(--ks-pr-tool-bg);
   color: var(--ks-pr-tool-fg);
-  font-size: 18px;
+  font-size: calc(18 * var(--ks-ui));
   font-variant-numeric: tabular-nums;
 }
 
 /* The mouse toolbar: bottom left, quiet, and gone until the pointer moves (and while it rests, unless the pointer is on it). */
 .ks-show .ks-show-toolbar {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
+  left: calc(12 * var(--ks-ui));
+  bottom: calc(12 * var(--ks-ui));
   z-index: 5;
   display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
+  gap: calc(2 * var(--ks-ui));
+  padding: calc(3 * var(--ks-ui));
+  border-radius: calc(10 * var(--ks-ui));
   background: var(--ks-pr-tool-bg);
   color: var(--ks-pr-tool-fg);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.3s ease;
+  transition: opacity var(--ks-slow, 200ms) var(--ks-ease, ease);
 }
 
 .ks-show.is-pointing .ks-show-toolbar,
@@ -230,20 +290,22 @@
 
 /* The laser hides the pointer; the toolbar is where it is wanted back (to turn the laser off). */
 .ks-show.ks-show-laser-on .ks-show-toolbar,
-.ks-show.ks-show-laser-on .ks-show-toolbar * {
+.ks-show.ks-show-laser-on .ks-show-toolbar *,
+.ks-show.ks-show-nocursor .ks-show-toolbar,
+.ks-show.ks-show-nocursor .ks-show-toolbar * {
   cursor: default !important;
 }
 
 .ks-show .ks-show-tool {
-  width: 32px;
-  height: 32px;
+  width: calc(32 * var(--ks-ui));
+  height: calc(32 * var(--ks-ui));
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: calc(8 * var(--ks-ui));
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 17px;
+  font-size: calc(17 * var(--ks-ui));
   line-height: 1;
   cursor: pointer;
 }
@@ -256,21 +318,21 @@
 .ks-show .ks-show-menu {
   position: absolute;
   left: 0;
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + 6 * var(--ks-ui));
   display: grid;
-  min-width: 220px;
-  padding: 4px;
+  min-width: calc(220 * var(--ks-ui));
+  padding: calc(4 * var(--ks-ui));
   border: 1px solid var(--ks-pr-tool-line);
-  border-radius: 10px;
+  border-radius: calc(10 * var(--ks-ui));
   background: var(--ks-pr-tool-bg);
   color: var(--ks-pr-tool-fg);
-  font-size: 13px;
+  font-size: calc(13 * var(--ks-ui));
 }
 
 .ks-show .ks-show-menu-item {
-  padding: 7px 10px;
+  padding: calc(7 * var(--ks-ui)) calc(10 * var(--ks-ui));
   border: 0;
-  border-radius: 6px;
+  border-radius: calc(6 * var(--ks-ui));
   background: transparent;
   color: inherit;
   font: inherit;
@@ -288,7 +350,7 @@
 
 .ks-show .ks-show-menu-note {
   margin: 0;
-  padding: 7px 10px;
+  padding: calc(7 * var(--ks-ui)) calc(10 * var(--ks-ui));
   color: var(--ks-pr-tool-dim);
 }
 
@@ -330,31 +392,4 @@
 .ks-show .ks-show-hints-what {
   margin: 0;
   color: var(--ks-pr-tool-dim);
-}
-
-.ks-show .ks-show-lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 8;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 24px;
-  background: rgb(0 0 0 / 0.92);
-  cursor: zoom-out;
-  outline: none;
-}
-
-.ks-show .ks-show-lightbox img {
-  max-width: 100%;
-  max-height: calc(100% - 40px);
-  object-fit: contain;
-}
-
-.ks-show .ks-show-lightbox-caption {
-  margin: 0;
-  color: var(--ks-pr-tool-dim);
-  font-size: 13px;
 }

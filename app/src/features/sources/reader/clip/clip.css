@@ -268,9 +268,8 @@
     font-weight: 600;
 
     &:hover:not(:disabled) {
-      background: var(--color-accent);
+      background: var(--color-accent-hover);
       color: var(--color-on-accent);
-      filter: brightness(1.08);
     }
 
     &:disabled {

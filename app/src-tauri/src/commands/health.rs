@@ -1,7 +1,7 @@
 //! Tauri commands for the vault's health: a read-only check of what needs
 //! attention. The core adds up the vault; this adds what only the app knows.
 
-use kasten_core::{Health, Instant};
+use kasten_core::{Activity, Health, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
@@ -64,6 +64,39 @@ mod tests {
         drop(kasten);
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+/// What the status bar shows after each save: the backup, copies a conflict
+/// left, proposals and files the index has not taken. Light: none of the
+/// counts or the walks of the full report.
+#[tauri::command(async)]
+pub fn vault_activity(app: AppHandle, state: State<'_, OpenVault>) -> Result<Activity, String> {
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    let settings = AppSettings::load(&dir);
+    let kasten = state.require()?;
+    crate::crash::caught(|| {
+        let folder = crate::backup::backup_folder(&settings, &kasten);
+        let mut activity = kasten.activity(Instant::now().millis);
+        // Backup files are looked after only where a folder is set.
+        if folder.is_none() {
+            activity.backup_file = None;
+        }
+        Ok(activity)
+    })
+}
+
+/// Reads the vault again, for when the watcher may have missed changes (the
+/// computer slept): the index is caught up and every view loads again. Writes
+/// nothing to the vault's files.
+#[tauri::command(async)]
+pub fn vault_rescan(state: State<'_, OpenVault>) -> Result<(), String> {
+    let kasten = state.require()?;
+    crate::crash::caught(|| {
+        kasten
+            .rescan(Instant::now().millis)
+            .map(|_| ())
+            .map_err(|err| err.to_string())
+    })
 }
 
 /// How the vault stands: its files, index, history, backup, review queue and

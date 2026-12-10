@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { plainDeck } from "../render/testing/decks.ts";
 import { PresenterWindow } from "./PresenterWindow.tsx";
-import { type PresentMessage } from "./sync.ts";
+import type { PresentMessage } from "./sync.ts";
 import { echoBus } from "./wire.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -34,6 +34,16 @@ const flush = () =>
   act(async () => {
     for (let i = 0; i < 8; i++) await Promise.resolve();
   });
+/** Waits for the lazily loaded live layer to put the slide's video on the screen. */
+const videoNode = (): Promise<HTMLVideoElement> =>
+  vi.waitFor(
+    () => {
+      const node = host.querySelector<HTMLVideoElement>(".ks-pv-now video");
+      if (!node) throw new Error("the video is not there yet");
+      return node;
+    },
+    { timeout: 5000 },
+  );
 const press = (key: string) => act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
 
 /** The show, as far as the presenter's window can tell: it gives the deck when asked. */
@@ -53,9 +63,10 @@ describe("the presenter's view shows the slide's videos live", () => {
     const { presenter } = openWith(deckOf(slide("a", { elements: [video as never] })), { "assets/clip.webm": "blob:clip" });
     await render(<PresenterWindow sync={presenter} />);
     await flush();
-    const node = host.querySelector<HTMLVideoElement>(".ks-pv-now video");
-    expect(node?.getAttribute("src")).toBe("blob:clip");
-    expect(node?.muted).toBe(true);
+    // The live layer is a lazy chunk: it arrives when its module has loaded, not after a fixed number of microtasks.
+    const node = await videoNode();
+    expect(node.getAttribute("src")).toBe("blob:clip");
+    expect(node.muted).toBe(true);
   });
 
   it("says a video's play to the show, and plays what the show plays", async () => {
@@ -63,6 +74,7 @@ describe("the presenter's view shows the slide's videos live", () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
     await render(<PresenterWindow sync={presenter} />);
     await flush();
+    await videoNode();
     show.post({ type: "media", media: { key: "a/v1", action: "play", time: 0 } });
     await flush();
     expect(play).toHaveBeenCalled();

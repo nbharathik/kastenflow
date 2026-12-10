@@ -35,6 +35,7 @@ import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject } from "../../projects/export/request";
 import { openCurrentOverview } from "../../projects/overview/open";
+import { setUpSkills } from "../../projects/skills/setup-skills";
 import { saveCurrentProjectAsSetup } from "../../projects/setups/request";
 import { openSettingsAt } from "../views/settings/jump";
 import { openBackupWizard } from "../../backup/wizard";
@@ -43,7 +44,7 @@ import { SMART_AUTHOR_COMMANDS } from "../../smart/author/commands";
 import { databaseCommands } from "../../tags/commands";
 import { PAGE_COMMANDS } from "./page-commands";
 import { useRunningChats } from "../../../shell/running-chats";
-import { firstVisible } from "../../../shell/visible-dom";
+import { captureCard } from "../capture-card";
 
 export interface Command {
   id: string;
@@ -92,6 +93,7 @@ export const COMMANDS: Command[] = [
   // The browser's own commands ("Open browser", capture the page…) come from the browser plugin (plugins/browser).
   { id: "extension-pair", label: "Browser extension: pair with Chrome or Edge…", words: "connect code settings capture clip web send", run: () => openSettingsAt({ group: "extension", row: "extension.pair" }) },
   { id: "projects", label: "Go to Projects", words: "all projects gallery hub status health overdue stale review archive pin organise", run: () => workspace().go({ view: "projects" }) },
+  { id: "setup-skills", label: "Set up Skills", words: "skill style memory assistant ai agent instructions how i write preferences notion project", run: () => void setUpSkills() },
   { id: "triage", label: "Triage captures", words: "inbox captures clip sort process keys later archive defer reading one at a time", run: () => workspace().go({ view: "inbox", path: "triage" }) },
   { id: "review-daily", label: "Daily review", words: "today day overdue due captures routine check in", run: () => workspace().go({ view: "reviews", path: "daily" }) },
   { id: "review-weekly", label: "Weekly review", words: "week routine decisions completed projects reminder look back", run: () => workspace().go({ view: "reviews", path: "weekly" }) },
@@ -203,16 +205,7 @@ export function newPageHere(): void {
   newPage({ project: here?.project ?? null });
 }
 
-/** A quick note: into the capture box when one is on screen (the focused
- * pane's first), else a new card as a draft, which makes no file until
- * written in. */
-export function captureCard(): void {
-  const box = firstVisible<HTMLTextAreaElement>(".kasten-pane.is-focused [data-capture-box]") ?? firstVisible<HTMLTextAreaElement>("[data-capture-box]");
-  if (box && !box.disabled) return box.focus();
-  const { place, notes, newPage } = workspace();
-  const here = place.view === "page" ? notes.find((n) => n.path === place.path) : undefined;
-  newPage({ kind: "card", project: here?.project ?? null });
-}
+export { captureCard };
 
 /** The page editor's keys for the shortcut sheet, by section. They are the
  * editor's own and not configurable. */
@@ -246,6 +239,7 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Esc, then ↑ / ↓", "Select blocks"],
       ["Esc, then Shift+↑ / ↓", "Select several blocks"],
       ["Ctrl+Alt+T", "Group blocks into a toggle"],
+      ["Alt+Shift+← / →", "Move into the column on the left / right"],
       ["Ctrl+/", "Turn into, colour, delete"],
     ],
   },

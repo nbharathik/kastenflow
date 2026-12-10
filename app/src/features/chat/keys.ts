@@ -6,7 +6,7 @@
 import { useEffect, type RefObject } from "react";
 
 import { useShell } from "../../lib/store";
-import { firstVisible } from "../../shell/visible-dom";
+import { isShown } from "../../shell/visible-dom";
 import { copyLastAnswer } from "./copy";
 import { useChat } from "./store";
 
@@ -23,9 +23,15 @@ export function copyShownAnswer(): void {
   void copyLastAnswer(shown());
 }
 
+/** The message box of the chat in front: the Chat view's or the dock's, not one of the AI panels beside a page (each of those is its page's own). */
+const chatBox = (): HTMLTextAreaElement | null => {
+  for (const el of document.querySelectorAll<HTMLTextAreaElement>(BOX)) if (!el.closest(".kasten-ai-panels") && isShown(el)) return el;
+  return null;
+};
+
 /** Puts the cursor in the message box in front; opens the chat dock when there is none. */
 export function focusComposer(): void {
-  const box = firstVisible<HTMLTextAreaElement>(BOX);
+  const box = chatBox();
   if (box) {
     box.focus();
     return;
@@ -33,7 +39,7 @@ export function focusComposer(): void {
   const shell = useShell.getState();
   if (!shell.chatOpen) shell.toggleChat(true);
   // The dock's box is drawn after it opens.
-  requestAnimationFrame(() => firstVisible<HTMLTextAreaElement>(BOX)?.focus());
+  requestAnimationFrame(() => chatBox()?.focus());
 }
 
 /** Whether Esc, pressed on `target`, is meant for the answer running in `container`: the focus is in that chat (not on the page

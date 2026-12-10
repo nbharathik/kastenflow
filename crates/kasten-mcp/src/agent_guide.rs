@@ -7,15 +7,15 @@
 /// The rules, as the server tells them and the skill carries them.
 pub const GUIDE: &str = r#"## Changing things safely
 
-- **Many changes: one `batch`.** When you are about to make more than a few changes, send one `batch` of up to 100 (each `{"tool": "append", "args": {...}}`, in order, at most 1 MB) instead of many calls. It is all or nothing: if one change is refused you are told which one and nothing is changed; if any change would wait for the user's review, the whole batch waits as one proposal; otherwise the user can take it all back with one undo. A batch can hold these tools: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `edit_page`, `set_parent`, `reorder_children`, `set_tag_views`, `set_view_order`, `update_tag_schema`. Everything else (`trash_note`, `create_project`, `set_project_state`, `propose_edit`, `undo_session`) is called on its own. In a batch, `update_tag_schema` only makes the schema of a tag that has none, and it makes the whole batch wait for the user. A change cannot name a note that an earlier change in the same batch makes: make that note first.
-- **Modes: how much you may do alone.** The user sets this for the whole vault, or for one project, and `server_status` shows it as `mode`. In Review, every change you make waits as a proposal for the user. In Balanced (the usual), ordinary changes are made at once and bigger or riskier ones wait. In Autonomous, which lasts for a set time, your changes are made at once, even ones that would wait, and the user can go back to how things were before your session. In every mode, deleting for good, locked notes and hidden folders stay off limits. Never try to change the mode, and never turn plugins or setups on or off: those are the user's choice, and no tool does it for you. Do not look for another way round.
+- **Many changes: one `batch`.** For more than a few changes, send one `batch` of up to 100 (each `{"tool": "append", "args": {...}}`, in order, at most 1 MB). It is all or nothing: if one change is refused you are told which and nothing is changed; if any would wait for review, the whole batch waits as one proposal; otherwise one undo takes it all back. A batch can hold these tools: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `edit_page`, `set_parent`, `reorder_children`, `set_tag_views`, `set_view_order`, `update_tag_schema`. Everything else (`trash_note`, `create_project`, `set_project_state`, `propose_edit`, `undo_session`) is called on its own. In a batch, `update_tag_schema` only makes the schema of a tag that has none, and it makes the whole batch wait for the user. A change cannot name a note that an earlier change in the same batch makes: make that note first.
+- **Modes: how much you may do alone.** The user sets this for the whole vault, or for one project, and `server_status` shows it as `mode`. In Review, every change you make waits as a proposal for the user. In Balanced (the usual), ordinary changes are made at once and bigger or riskier ones wait. In Autonomous (for a set time), changes are made at once, even ones that would wait, and the user can go back to before your session. In every mode, deleting for good, locked notes and hidden folders stay off limits. Never try to change the mode or turn plugins or setups on or off: those are the user's choice. Do not look for another way round.
 - **Proposals.** A result with `"status": "pending_review"` means the change waits for the user. Say in a line what is waiting, then move on. Do not send the same change again, and do not split a held change into smaller ones to get it through.
 - **Show live views, do not copy them.** Put an embed on a line of its own: `![[tags/projects.yaml#Board]]` for a tag's view (the view's name after the `#`, as `query_tag` lists them), `![[projects/trip/plan.canvas]]` for a whiteboard, `![[projects/trip/flow.drawio]]` for a diagram. Leave an embed line exactly as it is when you edit around it.
-- **Sub-pages and their order.** `set_parent` puts a page inside another page (leave `parent` out to take it out again). `reorder_children` puts a page's sub-pages in the order you give, and sub-pages you leave out follow alphabetically; an empty list goes back to alphabetical. Order pages with it, never by renaming them. A page cannot go inside, or be put in order inside, a locked page.
+- **Sub-pages and their order.** `set_parent` puts a page inside another page (leave `parent` out to take it out again). `reorder_children` orders a page's sub-pages (those you leave out follow alphabetically; an empty list goes back to alphabetical); never rename pages to order them. A page cannot go inside, or be put in order inside, a locked page.
 - **Project state has its own tool.** `update_props` refuses `status`, `health`, `next_action`, `last_review` and `review_after` on a project's page, and says so. Use `set_project_state` for those. `create_project` can start from a setup (`research`, `writing` or `presentation`, or one the user saved: `list_setups` gives its id). `save_project_setup` saves a project as a setup new projects can start from, and always waits for the user.
-- **Locked notes are read-only.** Every change to one is refused, in a batch too, and so is anything that would change a locked note on the way (a rename that rewrites its links, a diagram file it names). Read it if you need to. Tell the user it is locked; do not work around it.
-- **Edit a page by its blocks, byte for byte.** `edit_page` steps name blocks by the id and hash `read_page_blocks` gave. They are made together or not at all, and a block you did not name keeps every byte of its text, including text and settings you do not understand. If a block changed since you read it, nothing was written: read the page again and redo the steps. Never rewrite a whole page to move one block.
-- **What the user is looking at.** `get_selection` gives the text the user has selected in KastenFlow: up to five pieces, each with its file, heading and place (for a slide, the selected elements). Call it when they say "this", "here" or "the selected part". It needs the app open, and says plainly when nothing is selected, the selection is out of date or the app is closed. It is the user's own text, shared for two minutes after you ask.
+- **Locked notes are read-only.** Every change to one is refused, in a batch too, and so is anything that would change it on the way (a rename that rewrites its links). Read it if you need to; tell the user it is locked and do not work around it.
+- **Edit a page by its blocks, byte for byte.** `edit_page` steps name blocks by the id and hash `read_page_blocks` gave. They are made together or not at all, and a block you did not name keeps every byte. If a block changed since you read it, nothing was written: read the page again and redo the steps. Never rewrite a whole page to move one block.
+- **What the user is looking at.** `get_selection` gives the text the user has selected in KastenFlow (up to five pieces, each with its file, heading and place). Call it when they say "this" or "the selected part". It needs the app open and says plainly when nothing is selected. It is the user's own text, shared for two minutes after you ask.
 - **Routines.** A run nobody watches (Claude Code or Codex over stdio, with the app closed) is one session: keep it to one `batch`, so it is one change to take back. `activity_digest` says what agents did lately and what still waits for the user."#;
 
 #[cfg(test)]
@@ -170,7 +170,7 @@ mod tests {
         let missing: Vec<_> = real.difference(&listed).collect();
         assert!(nonexistent.is_empty(), "not tools: {nonexistent:?}");
         assert!(missing.is_empty(), "not in the skill: {missing:?}");
-        assert_eq!(real.len(), 99);
+        assert_eq!(real.len(), 101);
     }
 
     #[test]
@@ -188,10 +188,10 @@ mod tests {
     }
 
     #[test]
-    fn the_skill_carries_the_guide_and_the_placeholders() {
+    fn the_skill_carries_the_guide_and_leaves_no_placeholder_behind() {
         let skill = skill();
         assert!(skill.contains(GUIDE));
-        assert!(skill.contains("PLACEHOLDER formulas-timeline"));
+        assert!(!skill.contains("PLACEHOLDER"));
         assert!(!skill.contains("PLACEHOLDER smart-pages"));
         assert!(skill.contains("## Smart pages"));
         assert!(!skill.contains("PLACEHOLDER slides-tools"));
@@ -253,7 +253,10 @@ mod tests {
         let skill = skill();
         let from = skill.find("## Every tool, by area").unwrap();
         let rest = &skill[from..];
-        let list = &rest[..rest.find("<!-- PLACEHOLDER").unwrap()];
+        let end = rest["## ".len()..]
+            .find("\n## ")
+            .map_or(rest.len(), |at| at + 3);
+        let list = &rest[..end];
         let words = GUIDE.split_whitespace().count() + list.split_whitespace().count();
         assert!(words < 1500, "{words} words");
     }

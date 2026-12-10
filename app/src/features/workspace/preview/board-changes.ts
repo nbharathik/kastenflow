@@ -4,7 +4,7 @@
 
 import type { BoardChange, BoardEnd, BoardSide } from "../../../lib/vault/types";
 import { addDrawing, addShape, forgetDrawn, reshape, styleLine } from "./board-drawing";
-import { forget, restore, setCardSize, setCollapsed, setSource } from "./board-extras";
+import { forget, restore, setCardSize, setCollapsed, setLocked, setSource } from "./board-extras";
 import { group, newNodeId, type Canvas } from "./memory-extras";
 
 /** Numbers beyond any real board. */
@@ -205,6 +205,9 @@ function applyOne(canvas: Canvas, change: BoardChange): string | null {
       return null;
     case "collapse":
       setCollapsed(canvas, change.id, change.collapsed);
+      return null;
+    case "lock":
+      for (const id of change.ids) setLocked(canvas, id, change.locked);
       return null;
     case "restore":
       restore(canvas, change.nodes, change.edges);

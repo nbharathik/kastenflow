@@ -106,8 +106,16 @@ export const viewCommands: Command[] = [
     id: "view.ai-panel",
     label: "Assistant",
     icon: "sparkles",
-    checked: (_, ui) => ui.panel === "ai",
-    run: ({ ui }) => ui.togglePanel("ai"),
+    checked: (_, ui) => ui.dock === "ai",
+    run: ({ ui }) => ui.toggleDock("ai"),
+  },
+  {
+    id: "view.deck-notes",
+    label: "Deck notes",
+    icon: "notebook-pen",
+    enabled: (_state, _ui, host) => host.notesPanel !== undefined,
+    checked: (_, ui) => ui.dock === "notes",
+    run: ({ ui }) => ui.toggleDock("notes"),
   },
   {
     id: "view.present",

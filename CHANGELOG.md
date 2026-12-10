@@ -4,6 +4,121 @@ Every release of KastenFlow (called Kasten before 1.1.0), newest first.
 Versions follow [Semantic Versioning](https://semver.org); the vault format
 has its own version, described in [docs/vault-format.md](docs/vault-format.md).
 
+## 1.2.5
+
+### Speed and polish
+
+- **Pages open at once.** The latest click wins, with no waiting between clicks, and a
+  page is saved 300 ms after the last key instead of 600 ms.
+- **Quieter background work.** A note save no longer causes a vault walk, the status
+  bar reads a light activity summary, and an idle MCP server stops scanning for decks.
+- **The watcher no longer loses a burst.** After an overflow or a sleep the index is
+  reconciled once.
+- **A consistent look.** Shared tokens for layers, focus and widths; new kit pieces
+  (chips, search field, tabs, empty, error and waiting states); the palette keeps its
+  last hits and lists recent items; toasts sit bottom-right; theme cards in Settings.
+- **Chat.** Current Claude models (adaptive thinking and effort), refusals explained,
+  progress shown during tool calls, and messages queued offline wait for you after a
+  restart.
+- **MCP.** `server_status` reports the server build, and Settings shows a warning when
+  Claude Code uses an older build.
+- **Connect an app in one step.** Settings › AI agents lists Claude Code (also the Code
+  tab in Claude Desktop), Claude Desktop, Cursor, VS Code and Codex, each with one
+  Connect button. Claude Code is set up through `claude mcp add`, with the app path saved
+  in Settings; for the others the settings file is shown first, a backup copy is kept,
+  and only the `kasten` entry is added or updated. Codex's comments are kept, and a file
+  that cannot be edited safely is refused and left as it was. A failed connect shows an
+  error with "Try again".
+- **Skills for agents.** "Set up Skills" (the command palette, or the Projects view) makes
+  a Skills project with a `#skill` database and three starter pages: how you write, a
+  slide style and what to know about you. Agents list the active ones before they write
+  pages, slides or boards, through the new `skills` tool and the `kasten://skills`
+  resource; the in-app chat and the deck Assistant use it too. An agent's change to a
+  skill page waits for your review in Review and Balanced modes and applies in
+  Autonomous. Running "Set up Skills" again adds only what is missing.
+- **Tags and options in table views.** The Tags column shows chips and can be edited;
+  "Create “x”" makes a new option from a cell. The column menu has **Options** (rename,
+  recolour, reorder, remove from the list; values in notes stay) and **New property…**
+  (letters, digits, `-` and `_`, starting with a letter). Option colours follow the
+  option's place in the list.
+- **Shorter MCP text.** The server's instructions and tool list are smaller, with the
+  same tool names.
+- **Slides.** Sentence-case labels, grey on-states, no height animations.
+- **Buttons and page edges look right again.** Segmented choices, kit buttons and view
+  margins (Settings, Inbox, Tasks and others) had lost their styling.
+- **Settings in a narrow window.** The sections are a row you can scroll sideways
+  instead of a drop-down.
+- **Tasks.** A filter bar, each group in a card with its count, and calmer rows.
+
+### Reliability
+
+- **All-or-nothing moves and undo.** A note move or an undo that is refused halfway
+  now puts everything back, and history only grows.
+- **Fixes found in the final check.** Copy, paste and select all inside the dock, and
+  Ctrl+A in the speaker notes, act on the text and not on the slide. The last typing in
+  speaker notes is saved when the app closes. Two decks with the same title no longer
+  share one notes page, the notes page is not made twice, and opening it shows a
+  message and "Try again" instead of hanging. Ctrl+Enter in the deck notes does not
+  start the slideshow. Typing `#tag` and Enter in a Tags cell no longer removes a tag
+  that was there.
+- **Drafts and conflicts.** Unsaved drafts are kept per vault and note; a Slides
+  conflict that arrives during a save is no longer hidden by "Saved"; the project
+  journal's quick-add keeps text typed while a save is in flight.
+
+### Slides
+
+- **Tables.** One click picks a cell; the text size box and controls work on picked
+  cells.
+- **PDF export.** "Save PDF" writes the file at once: one full page for each slide, at
+  the slide's size, with no print headers or margins. Printing now keeps backgrounds.
+- **PowerPoint pictures.** WebP, BMP and AVIF pictures are turned into PNG, so they no
+  longer arrive as grey boxes or blanks.
+- **Cropping pictures.** A selected picture, such as one just pasted, has a Crop
+  button; a double click or the right-click menu crops it too, again and again.
+- **Picture zoom.** While presenting, a click on a picture shows it large; a click or
+  Esc closes it. It is on by default; turn it off under Slideshow options.
+- **Your mouse in presenter view.** Point at the slide in presenter view and the
+  audience sees the pointer there; click, and links and pictures open on their screen.
+- **A new look for presenter view.** A larger timer, rounded panels and the controls in
+  one dock.
+- **Fewer export warnings.** Exporting to PowerPoint or PDF now lists only pictures that
+  are missing; the full check is still in its own dialog.
+- **Big screens.** Slides scale up to large and high-density screens.
+- **History and archive.** Slide history and an archive for slides you set aside.
+- **Smart slides and saved scripts.** Scripts that draw a slide are saved with the
+  deck, run only after "Allow to run", and agents can resume from design notes.
+- **Presenter toolbar** and a cleaner slide view (no templates strip, no lint strip,
+  no purple AI marks).
+- **Zoomed pictures.** No zoom cursor over pictures. While a picture is zoomed, your
+  pointer in presenter view shows on it for the audience.
+- **Speaker notes like a page.** There is no style bar. Type Markdown and it turns into
+  the style in place: `- ` for a list, `# ` for a heading, `**bold**`, `*italic*`,
+  `~~strike~~`, `==highlight==` and backticks. The "Click to add speaker notes" hint goes
+  as soon as you type anything, even a space. Presenter view shows the notes in the
+  same style, ***bold italic*** included.
+- **Deck notes.** Each deck has a notes page for research and ideas, without icons,
+  with sub-pages and breadcrumbs. Agents can read and write it too. Open it from the
+  deck card or from the dock in the editor.
+- **A dock for the assistant and notes.** The Assistant and Deck notes open in a
+  full-height dock on the right. You can drag it wider or close it, and it stays open
+  beside Format options and the other panels.
+- **Slide tags.** Tag slides and filter the filmstrip by tag; a new slide stays
+  visible while a filter is on. "Archive a copy" keeps the slide and puts a copy in
+  the archive.
+- **Deck cards.** Each card's buttons sit in a small glass row at the bottom right,
+  and the cards are shorter.
+
+### App
+
+- **Project home opens fast.** One data preparation shared by all cards, with a
+  placeholder first.
+- **Project journal as a page** on the right, settings for Claude Code and other
+  agents, AI panels beside a page, a quieter chat header and Captures out of the
+  sidebar.
+- **Studio.** Small sandboxed pages that use the vault through the `kasten.*` bridge,
+  limited to what their manifest grants.
+- **Boards.** Agents can arrange, outline and lint whiteboards through the same ops.
+
 ## 1.2.4
 
 ### Slides

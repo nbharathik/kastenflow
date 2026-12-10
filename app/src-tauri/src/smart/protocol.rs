@@ -32,6 +32,9 @@ use crate::commands::assets::percent_decode;
 /// The name of the scheme.
 pub const SCHEME: &str = "smart";
 
+/// A Studio's files: each one's path in the project folder and its bytes.
+pub type StudioFiles = Vec<(String, Vec<u8>)>;
+
 /// What the scheme needs to answer: the open vault, the page a live frame's
 /// secret belongs to, and whether a page may show pictures from the web.
 pub struct Serving<'a> {
@@ -39,6 +42,9 @@ pub struct Serving<'a> {
     /// The id of the page whose frame has this secret, if a frame has it now.
     pub frame_page: &'a dyn Fn(&str) -> Option<String>,
     pub web_images: &'a dyn Fn(&str) -> bool,
+    /// The files of the Studio in a project folder, read once, when they are exactly the code a person
+    /// allowed; none when not. A Studio's files are served from this reading and from no other.
+    pub studio_code: &'a dyn Fn(&str) -> Option<StudioFiles>,
 }
 
 /// What is found for a request: the file's name, its bytes, and the page it
@@ -76,6 +82,8 @@ fn answer(status: StatusCode, kind: &str, policy: &str, body: Vec<u8>) -> Respon
         .header(header::CONTENT_SECURITY_POLICY, policy)
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::REFERRER_POLICY, "no-referrer")
+        // A link or a `dns-prefetch` hint in the page makes the web view look a name up, which is a way to send a word out.
+        .header(header::X_DNS_PREFETCH_CONTROL, "off")
         .header(header::CACHE_CONTROL, "no-cache")
         .body(body)
         .unwrap_or_else(|_| Response::new(Vec::new()))
@@ -164,18 +172,54 @@ fn page_file(kasten: Option<&Kasten>, parts: &[String], owner: &str) -> Result<F
     })
 }
 
+/// A file of the Studio the frame is for: the address must name that Studio (`owner`) and a file of its
+/// page or its mini apps. The bytes are the ones in `code`, the reading whose hash a person allowed,
+/// not a second reading of the disk. Its data is never served; the page reaches it through the bridge.
+fn studio_file(
+    code: &[(String, Vec<u8>)],
+    parts: &[String],
+    owner: &str,
+) -> Result<Found, StatusCode> {
+    let [id, rel @ ..] = parts else {
+        return Err(StatusCode::NOT_FOUND);
+    };
+    if rel.is_empty() || id != owner {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let rel = rel.join("/");
+    if kasten_core::studio::served_place(&rel).is_none() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let (_, bytes) = code
+        .iter()
+        .find(|(path, _)| *path == rel)
+        .ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Found {
+        name: rel,
+        bytes: bytes.clone(),
+        page_id: None,
+    })
+}
+
 /// A page's own references to the kit, `smart://kit/1/kit.js`, name the kit
-/// at the address the frame was reached at, with the frame's secret in it.
+/// at the address the frame was reached at, with the frame's secret in it. A
+/// page (an `.html` file) is also given the script that takes the peer
+/// connection away, first of all (`closing`); the answer says it is UTF-8, so
+/// bytes that are not are read as the web view would read them.
 fn with_kit_at(name: &str, bytes: Vec<u8>, base: &str, frame: &str) -> Vec<u8> {
     let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
-    if !matches!(ext.as_deref(), Some("html" | "css")) {
-        return bytes;
-    }
-    match String::from_utf8(bytes) {
-        Ok(text) => text
-            .replace("smart://kit/", &format!("{base}/{frame}/{}/", kit::SEGMENT))
-            .into_bytes(),
-        Err(err) => err.into_bytes(),
+    let kit_at = format!("{base}/{frame}/{}/", kit::SEGMENT);
+    match ext.as_deref() {
+        Some("html") => {
+            let text = String::from_utf8_lossy(&bytes).replace("smart://kit/", &kit_at);
+            let closed = format!("{kit_at}{}/lib/closed.js", kit::VERSION);
+            super::closing::inject(&text, &closed).into_bytes()
+        }
+        Some("css") => match String::from_utf8(bytes) {
+            Ok(text) => text.replace("smart://kit/", &kit_at).into_bytes(),
+            Err(err) => err.into_bytes(),
+        },
+        _ => bytes,
     }
 }
 
@@ -192,6 +236,10 @@ pub fn live_frame(
     // A code picture's frame belongs to no page of the vault, so no page's setting turns it off.
     if id == super::generator::ID {
         return Some(id);
+    }
+    // A Studio's frame is served while the project is still a Studio; smart pages being off changes nothing for it.
+    if let Some(folder) = crate::studio::folder_of_owner(&id) {
+        return kasten?.is_studio(folder).then_some(id);
     }
     let kasten = kasten?;
     let path = page::path_of(kasten, &id)?;
@@ -211,7 +259,7 @@ pub fn handler<R: tauri::Runtime>(
         let kasten = app
             .try_state::<crate::open_vault::OpenVault>()
             .and_then(|vault| vault.kasten());
-        let dir = app.path().app_local_data_dir().ok();
+        let dir = super::settings::dir_for(&app);
         // The leave is for the files the person saw: it ends when they change.
         let web_images = |id: &str| {
             super::settings::web_images(dir.as_deref(), id, &|| {
@@ -228,6 +276,8 @@ pub fn handler<R: tauri::Runtime>(
                 nonce,
             )
         };
+        let studio_code =
+            |folder: &str| crate::studio::approved_code(kasten.as_deref()?, dir.as_deref(), folder);
         // A frame has only so many requests open at once.
         let runtime = app.try_state::<Runtime>();
         let secret = request
@@ -253,6 +303,7 @@ pub fn handler<R: tauri::Runtime>(
                 kasten: kasten.as_deref(),
                 frame_page: &frame_page,
                 web_images: &web_images,
+                studio_code: &studio_code,
             },
             &request,
         );
@@ -287,6 +338,16 @@ pub fn respond(serving: &Serving, request: &Request<Vec<u8>>) -> Response<Vec<u8
     let Some(owner) = (serving.frame_page)(frame) else {
         return plain(StatusCode::NOT_FOUND, "Not found");
     };
+    // A Studio's code is served only while it is the code a person allowed: a change an agent made
+    // after they allowed it is not run, whatever the frame has open. It is read once here, and
+    // what is served is that reading.
+    let studio = match crate::studio::folder_of_owner(&owner) {
+        Some(folder) => match (serving.studio_code)(folder) {
+            Some(code) => Some(code),
+            None => return plain(StatusCode::NOT_FOUND, "Not found"),
+        },
+        None => None,
+    };
     let found = if owner == super::generator::ID {
         // A code picture's frame gets its runner and nothing else: no page, no kit.
         super::generator::file(rest)
@@ -298,6 +359,8 @@ pub fn respond(serving: &Serving, request: &Request<Vec<u8>>) -> Response<Vec<u8
             .ok_or(StatusCode::NOT_FOUND)
     } else if rest.first().map(String::as_str) == Some(kit::SEGMENT) {
         kit_file(rest)
+    } else if let Some(code) = &studio {
+        studio_file(code, rest, &owner)
     } else {
         page_file(serving.kasten, rest, &owner)
     };

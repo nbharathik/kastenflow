@@ -11,7 +11,7 @@ use kasten_core::smart::ops::Restored;
 use kasten_core::smart::{BridgeCall, BridgeError, BridgeErrorCode, ErrorLog, ErrorReport};
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 use super::runtime::Runtime;
 use super::trust::Trust;
@@ -19,7 +19,7 @@ use super::{bridge, errors, page, settings, trust};
 use crate::commands::notes::OpenVault;
 
 fn data_dir(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_local_data_dir().ok()
+    settings::dir_for(app)
 }
 
 fn refused(message: impl Into<String>) -> BridgeError {
@@ -96,7 +96,8 @@ pub fn smart_frame_open(
 ) -> Result<String, String> {
     let kasten = state.require()?;
     let note = page::read(&kasten, &page)?;
-    // Smart pages being off, and a page an agent made that a person has not allowed
+    // Smart pages being off, a vault this computer has not been told may run its pages, and a page
+    // nobody has vouched for (an agent's, or written outside KastenFlow) that a person has not allowed
     // yet, stop here: no secret, so nothing is served and no call is answered.
     trust::may_open(&kasten, &note, data_dir(&app).as_deref(), Instant::now())?;
     runtime.open_frame(&note.meta.id.unwrap_or_default())
@@ -119,8 +120,8 @@ pub fn smart_trust(
     ))
 }
 
-/// A person's "Allow to run" for the page. Only the window calls it; no agent
-/// tool and no page can.
+/// A person's "Allow to run" for the page, which is also their word that this vault's smart
+/// pages may run on this computer. Only the window calls it; no agent tool and no page can.
 #[tauri::command(async)]
 pub fn smart_allow_run(
     app: AppHandle,
@@ -130,7 +131,16 @@ pub fn smart_allow_run(
     let kasten = state.require()?;
     let id = page::read(&kasten, &page)?.meta.id.unwrap_or_default();
     let dir = data_dir(&app).ok_or("KastenFlow has no place to keep this choice.")?;
-    settings::set_allowed(&dir, &id)
+    trust::allow_run(&dir, &id)
+}
+
+/// Keeps that a person turned smart pages on in this vault here: the switch is vault data and a
+/// vault that is copied or cloned brings it, so only a person's own act in the app counts as
+/// this computer's say. A failure to keep it only means one more click on the page.
+fn allowed_here(app: &AppHandle) {
+    if let Some(dir) = data_dir(app) {
+        let _ = settings::set_vault_allowed(&dir);
+    }
 }
 
 /// Ends the frames of every page smart pages are now off for (the vault's
@@ -139,6 +149,8 @@ pub fn end_disabled_frames(kasten: &kasten_core::Kasten, runtime: &Runtime) {
     runtime.retain_frames(|id| {
         // A code picture's frame is no page's: smart pages being off does not end it.
         id == super::generator::ID
+            // A Studio's frame is the Studio's, not the smart pages plugin's.
+            || crate::studio::folder_of_owner(id).is_some()
             || page::path_of(kasten, id).is_some_and(|path| kasten.smart_enabled_for_page(&path))
     });
 }
@@ -162,6 +174,7 @@ pub fn smart_run_enabled(state: State<'_, OpenVault>, page: Option<String>) -> b
 /// once. Only the window calls it.
 #[tauri::command(async)]
 pub fn smart_set_run_enabled(
+    app: AppHandle,
     state: State<'_, OpenVault>,
     runtime: State<'_, Runtime>,
     on: bool,
@@ -170,7 +183,9 @@ pub fn smart_set_run_enabled(
     kasten
         .set_plugin_enabled(&Actor::Human, kasten_core::SMART_PLUGIN, on, Instant::now())
         .map_err(|e| e.to_string())?;
-    if !on {
+    if on {
+        allowed_here(&app);
+    } else {
         end_disabled_frames(&kasten, &runtime);
     }
     Ok(())
@@ -190,6 +205,7 @@ pub fn smart_project_settings(
 /// project's frames. Only the window calls it.
 #[tauri::command(async)]
 pub fn smart_set_project_setting(
+    app: AppHandle,
     state: State<'_, OpenVault>,
     runtime: State<'_, Runtime>,
     project: String,
@@ -207,7 +223,9 @@ pub fn smart_set_project_setting(
             Instant::now(),
         )
         .map_err(|e| e.to_string())?;
-    if setting != kasten_core::ProjectSmart::On {
+    if setting == kasten_core::ProjectSmart::On {
+        allowed_here(&app);
+    } else {
         end_disabled_frames(&kasten, &runtime);
     }
     Ok(())

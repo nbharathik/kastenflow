@@ -27,7 +27,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Brings a note back from the trash, with the sub-pages that went with it. Name it by its title or by the path list_trash gives. It comes back where it was, or beside that under a free name if the place is taken."
+        description = "Brings a note back from the trash, with its sub-pages. Name it by title or the path list_trash gives. It comes back where it was, or under a free name if that place is taken."
     )]
     async fn restore_note(
         &self,
@@ -39,7 +39,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Changes one setting in a page's header: icon, cover, font (sans, serif, mono), width (normal, wide, full), text size (small, normal, large, xl) or layout (sections). Use rename_note for the title. A page's lock is only ever the user's to set. Locked pages are refused."
+        description = "Changes one setting in a page's header: icon, cover, font (sans, serif, mono), width (normal, wide, full), text size (small, normal, large, xl) or layout (sections). Title: rename_note. A page's lock is only the user's to set. Locked pages are refused."
     )]
     async fn set_note_meta(
         &self,
@@ -63,7 +63,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Opens a day of the journal and makes it from the journal template if it is not there yet (today by default). get_journal only reads; use journal_append to add text to a day. With `project`, that project's journal."
+        description = "Opens a day of the journal, made from the journal template if not there yet (today by default). get_journal only reads; journal_append adds text. With `project`, that project's journal."
     )]
     async fn journal_day(
         &self,
@@ -94,7 +94,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "The to-dos of the whole vault as the Tasks view lists them: open ones first, overdue before dated before undated. Filter by status, day, where they live and words. Each carries the line and the note's hash that set_task needs.",
+        description = "The vault's to-dos as the Tasks view lists them: open first, overdue before dated before undated. Filter by status, day, place and words. Each carries the line and note hash set_task needs.",
         annotations(read_only_hint = true)
     )]
     async fn list_tasks(&self, Parameters(a): Parameters<ListTasksArgs>) -> CallToolResult {
@@ -102,7 +102,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Every project at a glance: its status and health, what it does next, when it is due for review, its open to-dos and how many notes, boards and decks it holds. Use it before changing a project (set_project_state).",
+        description = "Every project at a glance: status, health, next action, review date, open to-dos and how many notes, boards and decks it holds. Use it before set_project_state.",
         annotations(read_only_hint = true)
     )]
     async fn list_projects(&self, Parameters(a): Parameters<ListProjectsArgs>) -> CallToolResult {
@@ -110,7 +110,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Adds a comment to a page, signed by you, about the whole page, a section or some words in it. Use it to point something out to the user without changing their text. Locked pages are refused."
+        description = "Adds a comment, signed by you, to a page, a section or some words in it, to point something out without changing the text. Locked pages are refused."
     )]
     async fn add_comment(
         &self,
@@ -197,7 +197,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Changes a whiteboard with steps: add_sticky, add_link (a web address card), add_section (a titled frame), add_shape, set_text (a sticky's, shape's, section's or link's words), reshape, move, resize, remove, unlink (arrows), restyle (colours), edge_style (an arrow's label, colour, ends, line and dashes), card_size (a note's card: title or expanded) and collapse (fold a section). Ids come from read_board. All steps are made or none. Taking many nodes or arrows off at once waits for the user."
+        description = "Changes a whiteboard with steps (add, move, resize, connect, group, align, arrange, style, lock, remove and more: see steps). Name a node by its id or its words, also one made in the same call. All steps are made or none, one undo. Taking many nodes or arrows off at once waits for the user."
     )]
     async fn board_edit(
         &self,
@@ -216,7 +216,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "What agents did lately, session by session, read from the history: each session's client name (a routine's name), how many changes it made, which notes it touched, how many proposals of it wait for the user, and whether it can still be taken back. The user's own edits are never in it. Use it to say what changed while you were away, or to see what another routine did before you start.",
+        description = "What agents did lately, session by session: each session's client name (a routine's name), how many changes it made, which notes it touched, how many proposals wait for the user, and whether it can still be taken back. The user's own edits are not in it.",
         annotations(read_only_hint = true)
     )]
     async fn activity_digest(
@@ -227,7 +227,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Takes back every change of a session, newest first, keeping edits the user made since; a change they edited on the same lines stops it and is reported. Without a session it takes back your own. Another session's changes wait for the user's review, unless the user has let you work on your own: then they are taken back at once, so name another session only when asked to. A person's own changes are never taken back."
+        description = "Takes back every change of a session, newest first, keeping edits the user made since; a change they edited on the same lines stops it and is reported. Without a session it takes back your own. Another session's changes wait for the user's review (at once if the user lets you work on your own), so name another session only when asked to. A person's own changes are never taken back."
     )]
     async fn undo_session(
         &self,

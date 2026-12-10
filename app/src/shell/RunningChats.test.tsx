@@ -93,14 +93,14 @@ describe("the list", () => {
 });
 
 describe("a click on a chat", () => {
-  it("opens its deck in a tab with the assistant panel open", async () => {
+  it("opens its deck in a tab with the assistant open in the dock", async () => {
     put({ id: "w", streaming: true, bound: { kind: "deck", path: "decks/talk.deck" } });
     render(<GlobalActions />);
     act(() => useUnread.getState().setWorking(1));
     fireEvent.click(button()!);
     fireEvent.click(within(await popover()).getByRole("button", { name: /Q3 Talk/ }));
     expect(openPath).toHaveBeenCalledWith("decks/talk.deck", "tab");
-    expect(deckUi("decks/talk.deck")?.panel).toBe("ai");
+    expect(deckUi("decks/talk.deck")?.dock).toBe("ai");
     expect(useRunningChats.getState().open).toBe(false);
   });
 

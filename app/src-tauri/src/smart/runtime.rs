@@ -107,6 +107,21 @@ impl Runtime {
             .clone()
     }
 
+    /// The session of the Studio in `folder`, begun the first time it is asked for: its changes are
+    /// made by the agent `studio:<folder>`, so the project's agent mode applies to them.
+    pub fn studio_session(&self, folder: &str, now: Instant) -> Session {
+        let key = format!("studio:{folder}");
+        let mut sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        sessions
+            .entry(key.clone())
+            .or_insert_with(|| Session {
+                id: ulid_at(now.millis),
+                client: key,
+                started: now.millis,
+            })
+            .clone()
+    }
+
     /// Begins a frame for the page with `page_id`: a new secret that its
     /// address, and every address it loads from, carries. Two frames of one
     /// page have two secrets.

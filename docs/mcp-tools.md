@@ -6,8 +6,8 @@ the same rules as the app: locked pages are read-only, large removals wait for y
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
 
-The list below was taken from the tools the server registers: **99 tools** for notes, tags,
-boards, diagrams, LaTeX and smart pages, plus the slide deck tools at the end. In the
+The list below was taken from the tools the server registers: **101 tools** for notes, tags,
+boards, diagrams, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
 **Changes?** column, *no* means the tool only looks. When a plugin ([Plugins](plugins.md)) is
 off, its tools are not offered: the diagram tools need draw.io, the LaTeX tools need the LaTeX
 plugin, and the smart page tools need Smart pages, which is off until you turn it on. An agent
@@ -26,6 +26,8 @@ can ask for the current list at any time.
 - [Diagrams](#diagrams)
 - [LaTeX](#latex)
 - [Smart pages](#smart-pages)
+- [Studios](#studios)
+- [Skills, styles and memory](#skills-styles-and-memory)
 - [Slide decks](#slide-decks)
 
 ## Working with an outside AI
@@ -191,12 +193,12 @@ have selected in the app right now.
 | Tool | Changes? | What it does |
 | --- | --- | --- |
 | `list_boards` | no | Every whiteboard with its title, project and number of nodes. |
-| `read_board` | no | A whiteboard's nodes and connections. |
+| `read_board` | no | A whiteboard's nodes and connections. With a `kind` it answers differently: `help` (how to lay a board out), `lint` (overlaps, nodes that cross a section's edge, cut-off words and other things to fix), `preview` (a picture) or `outline` (the board as a list). |
 | `create_board` | yes | A new, empty whiteboard in a project or the library. |
 | `add_to_board` | yes | Puts notes on a whiteboard as cards, in a grid, clustered by tag, or at given positions. |
 | `connect` | yes | Draws an arrow between two nodes, with an optional label. |
 | `group_on_board` | yes | Gathers nodes into a titled section. |
-| `board_edit` | yes | Changes a whiteboard with steps: add a sticky, a web link, a section or a shape; reword a sticky, shape, section or link; give a shape another outline; move, resize, remove; take arrows off; restyle; edge style; show a note's card as title or in full; fold a section. Taking many cards or arrows off at once waits for your review. |
+| `board_edit` | yes | Changes a whiteboard with steps: add a sticky, a web link, a section or a shape; reword a sticky, shape, section or link; give a shape another outline; move, resize, remove; take arrows off; restyle; edge style; show a note's card as title or in full; fold a section; line nodes up, space them evenly, lay them out as a grid, columns or tree, make stickies as tall as their words need; lock nodes against assistants (a layout never moves a locked node, or a section that holds one). Taking many cards or arrows off at once waits for your review. |
 
 ## Diagrams
 
@@ -258,6 +260,31 @@ your list of changes to review, in every mode, and nothing turns on until you ac
 | `smart_check` | no | Checks a smart page's files and says what to fix. |
 | `smart_render` | no | Cannot draw a picture of a smart page yet; says so, after checking the page exists. |
 
+## Studios
+
+A Studio is a project whose page an agent writes whole as html, css and js files; KastenFlow shows
+it full view and runs it in a sandbox with no network. You choose the kind when you make the
+project, and it never changes. The page reads only the notes its `manifest.json` lists, can keep
+data of its own and make notes where the manifest says, and runs only after you press "Allow to
+run" for exactly that code; a change to the code asks again. One tool, with a `kind`:
+
+| Tool | Changes? | What it does |
+| --- | --- | --- |
+| `studio` | yes | `help` (the rules, the bridge and the style kit), `create` (a Studio from a starter), `files` (files with hashes, the manifest, what is wrong and the errors the page reported), `read` (one file), `write` (files whole, each against the hash that was read), `manifest` and `lint` (check the work). Nothing is deleted. Waits for review where you want to review changes; refused for a locked project. |
+
+## Skills, styles and memory
+
+Skills are pages you keep for your AI: how you want pages written (a skill), how slides should look
+(a style) and what it should know about you (memory). They are pages tagged `#skill` in a project
+called Skills, with a Kind, what they are For and a Status, so you edit them like any other page.
+"Set up Skills" (the command palette, or the Projects view) makes the project and three starter pages.
+An agent is told to list the active ones before it writes pages, slides or boards, and the resource
+`kasten://skills` has all their text. One tool, with a `kind`:
+
+| Tool | Changes? | What it does |
+| --- | --- | --- |
+| `skills` | yes | `list` (the skills; narrow by `skill_kind`, `for` and `active_only`), `read` (one skill's text, by title), `save` (add a skill, or change the one with that title). A skill is an instruction every assistant follows, so every change to a skill page waits for your review in Review and Balanced mode, whichever tool makes it (`append`, `edit_page`, `replace_section`, `update_props`, `set_note_meta`, a tag, a new skill, or switching a draft to active); in Autonomous mode it is made at once and `undo_session` takes it back. A kind or place left out keeps the skill's own. It does not make the project or the tag: until you set up Skills there are none. Refused for a locked page. |
+
 ## Slide decks
 
 Deck tools come from the Slides engine. They are listed here by name, in the order the
@@ -286,6 +313,10 @@ server offers them; each has its own description in the server's list.
 - **Steps and motion:** `set_steps`, `set_slide_steps`, `set_transition`, `set_morph`
 - **Files:** `add_asset`, `export` (PowerPoint, or a PNG picture of each slide drawn by the app;
   PDF and HTML are File, Download in the editor), `trash_deck` (always waits for review)
+- **Comments and access:** `add_deck_comment`, `list_deck_comments`, `reply_deck_comment` and
+  `resolve_deck_comment` (pointing at a slide or an element without changing it), and
+  `set_slide_access` (what a slide tells a person who cannot see it: a title it does not draw, and
+  the order a screen reader reads its elements in)
 - **Pictures of slides:** `render_slide`, `render_grid` and `render_diff` (one slide before and
   after a change, side by side, with what changed outlined). The installed app draws them in its
   own window, so KastenFlow must be open on the vault; the `kasten-mcp` program from the
@@ -300,6 +331,15 @@ server offers them; each has its own description in the server's list.
   every code picture of a deck again when its data changed). KastenFlow must be open on the vault. A
   program an assistant wrote waits for you to press Allow to run, once for each deck; errors come back
   to the assistant with the line of the code.
+- **Saved scripts:** `deck_script` keeps scripts that build slides, and two short notes (a design
+  note and a resume note), as plain files in a folder beside the deck (`talk.scripts/`), so a later
+  session can carry on in the same design. It has one `kind` for each job: `list`, `read`, `save`
+  (or copy a starter), `edit` (a small patch; the line numbers of one call all mean the script as it was read), `run`, `design_get`, `design_set` and `resume_set`;
+  `get_deck` shows the resume note. A script runs in the same sandbox as a code picture (no network,
+  no files; it reads only the notes and the `assets/` text files its first lines name), returns
+  slides in the form `build_deck` takes, and one run is one undo step: it replaces only the slides
+  the script made before and nobody changed, and keeps slides you added or edited by hand. A script
+  an assistant wrote waits for Allow to run, and a changed script asks again.
 
 Until the vault has a deck, an outside AI is offered only the tools that start one
 (`list_decks`, `create_deck`, `build_deck`, `deck_from_note`, `import_pptx`) and `slides_help`;

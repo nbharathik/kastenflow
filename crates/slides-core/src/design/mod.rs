@@ -102,6 +102,7 @@ pub fn design_deck(deck: &Deck, name: &str) -> Result<Deck> {
         theme: deck.theme.clone(),
         slides: vec![slide],
         sections: Vec::new(),
+        archive: Vec::new(),
         present: deck.present.clone(),
         extra: Extra::new(),
     })

@@ -61,9 +61,13 @@
   }
 
   &[aria-checked="true"] {
-    box-shadow:
-      0 0 0 2px var(--color-accent),
-      0 8px 24px -12px color-mix(in srgb, var(--color-accent) 60%, transparent);
+    background: var(--color-selected);
+    box-shadow: 0 0 0 2px var(--color-ink);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
   }
 }
 

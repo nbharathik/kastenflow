@@ -2,10 +2,11 @@
 // through the core with the hash it was read with; images are vault files.
 
 import type { SaveOutcome, SlidesHost } from "@kasten-slides/react";
+import { createElement } from "react";
 
 import { inDemo } from "../../demo/flag";
 import { inTauri } from "../../lib/api";
-import { fillShowScreen, presentScreens } from "../../lib/present-screen";
+import { fillShowScreen, flipShowScreen, presentScreens } from "../../lib/present-screen";
 import { fileUrl } from "../../lib/vault/file-url";
 import type { VaultClient } from "../../lib/vault/types";
 import { coverWindow } from "../browser/cover";
@@ -17,10 +18,12 @@ import { AiTab } from "./AiTab";
 import { deckAiSource } from "./ai-status";
 import { brandHost } from "./brand-host";
 import { deckHistory } from "./deck-history";
+import { DeckNotesPanel } from "./DeckNotesPanel";
 import { editorAi } from "./editor-ai";
 import { embedHost } from "./embed-host";
 import { galleryHost } from "./gallery-host";
 import { generatorHost } from "./generator/editor-host";
+import { scriptsHost } from "./scripts/host";
 import { onBibFiles } from "./events";
 import { layoutLibraryHost } from "./layout-library-host";
 import { pageHost } from "./page-host";
@@ -41,6 +44,8 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     deckPath: path,
     // The assistant tab: Kasten's chat, told which slide and elements are selected.
     aiPanel: AiTab,
+    // The deck's notes: a page of the vault for the research and ideas behind it, in the editor's side panel.
+    notesPanel: ({ deckTitle }) => createElement(DeckNotesPanel, { deckPath: path, deckTitle }),
     // What it is doing for this deck shows on the editor's Assistant button, panel open or not.
     aiStatus: deckAiSource(path),
     // The images drawer: the vault's assets, their small copies, where each is used.
@@ -84,6 +89,8 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     watchDiagrams,
     // Code pictures: the code is run in the window's sandbox (no network, no vault), and what an agent wrote waits for Allow to run.
     ...(inTauri() ? generatorHost(client, path) : {}),
+    // Scripts saved beside the deck (File, Scripts…): run in the same sandbox, applied to the deck as one commit.
+    ...(inTauri() ? scriptsHost(client, path) : {}),
     // The star beside the deck's name is the sidebar's favourite: the same list, so each shows what the other did.
     favourite: {
       isOn: () => usePrefs.getState().favourites.includes(path),
@@ -129,6 +136,8 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
           openPresenter: () => openTauriPresenter(path),
           // The show fills the display chosen in "Present on", and the choice of displays is offered with the slideshow options.
           fillScreen: fillShowScreen,
+          // F flips the window's full screen on the display the show is on; it never sends the show back to the laptop.
+          toggleFullScreen: flipShowScreen,
           screens: presentScreens,
           webPreview: webPreviewHost(),
           // Embedded pages and videos: whether a site lets itself be framed, a video's picture, and the editor's frames while one plays.

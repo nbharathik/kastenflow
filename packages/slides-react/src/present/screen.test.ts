@@ -56,6 +56,39 @@ describe("the screen a show fills", () => {
     expect(fill).toHaveBeenCalledTimes(2);
   });
 
+  it("lets the F key flip the host's full screen without giving the screen back, when the host can", async () => {
+    const give = vi.fn();
+    const fill = vi.fn(async () => give);
+    const flip = vi.fn(async () => {});
+    const screen = showScreen(fill, () => {}, flip)!;
+    await screen.enter();
+    screen.toggle();
+    screen.toggle();
+    expect(flip).toHaveBeenCalledTimes(2);
+    expect(give).not.toHaveBeenCalled();
+    expect(fill).toHaveBeenCalledTimes(1);
+    // Giving the screen back at the end of the show is still what releases it.
+    screen.release();
+    expect(give).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the screen with the F key when it was never held, even where the host can flip", async () => {
+    const fill = vi.fn(async () => () => {});
+    const flip = vi.fn(async () => {});
+    const screen = showScreen(fill, () => {}, flip)!;
+    screen.toggle();
+    await Promise.resolve();
+    expect(fill).toHaveBeenCalledTimes(1);
+    expect(flip).not.toHaveBeenCalled();
+  });
+
+  it("does not throw when the host's flip fails", async () => {
+    const screen = showScreen(async () => () => {}, () => {}, () => Promise.reject(new Error("no")))!;
+    await screen.enter();
+    expect(() => screen.toggle()).not.toThrow();
+    await Promise.resolve();
+  });
+
   it("ends the show when the person leaves full screen another way, and gives nothing back twice", async () => {
     const host = slowHost();
     const left = vi.fn();

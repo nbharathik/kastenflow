@@ -52,4 +52,5 @@ pub(crate) use names::{free_pair, stem_of_path};
 pub use pairs::{
     Moves, duplicate_diagram, files_of, has_unique_name, move_diagram, rename_diagram,
 };
+pub(crate) use pairs::{move_diagram_with, rename_diagram_with};
 pub(crate) use relink::relink_pages;

@@ -8,9 +8,9 @@ use tauri::ipc::Invoke;
 
 use crate::{
     backup, brainstorm, browser, calendars, capture, chat, clip, closing, commands, desktop_prefs,
-    diagrams, downloads, drops, extension, framing, git_host, guard, main_window, meaning, poster,
-    presenter, presenter_move, presenter_screen, rehearsals, reveal, shortcut, startup,
-    update_install, updates, web,
+    diagrams, downloads, drops, extension, framing, git_host, guard, main_window, mcp_setup,
+    meaning, poster, presenter, presenter_move, presenter_screen, rehearsals, reveal, shortcut,
+    startup, update_install, updates, web,
 };
 
 /// Every command of the app, wrapped by the guard.
@@ -97,6 +97,10 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::vault::note_history,
         commands::vault::note_version,
         commands::vault::restore_version,
+        commands::vault::name_version,
+        commands::deck_scripts::deck_scripts_list,
+        commands::deck_scripts::deck_script_save,
+        commands::deck_scripts::deck_script_apply,
         commands::vault::restore_vault,
         commands::vault::get_config,
         commands::vault::set_config,
@@ -178,6 +182,9 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         diagrams::commands::diagram_editor_cancel,
         diagrams::commands::diagram_editor_remove,
         commands::agents::mcp_token,
+        commands::agents::mcp_build_warning,
+        mcp_setup::mcp_setup_status,
+        mcp_setup::mcp_setup_connect,
         commands::agents::list_proposals,
         commands::agents::accept_proposal,
         commands::agents::accept_proposal_hunks,
@@ -234,6 +241,21 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         crate::smart::author::smart_file_write,
         crate::smart::author::smart_file_delete,
         crate::smart::author::smart_kit_files,
+        // --- Studios (1.2.5): the window's calls for a Studio's frame, who may run it and its files go here only
+        crate::studio::commands::studio_list,
+        crate::studio::commands::studio_starters,
+        crate::studio::commands::studio_create,
+        crate::studio::commands::studio_info,
+        crate::studio::commands::studio_read_file,
+        crate::studio::commands::studio_allow_run,
+        crate::studio::commands::studio_frame_open,
+        crate::studio::commands::studio_frame_close,
+        crate::studio::commands::studio_frame_loaded,
+        crate::studio::commands::studio_run_anyway,
+        crate::studio::commands::studio_call,
+        crate::studio::commands::studio_report,
+        crate::studio::commands::studio_errors,
+        crate::studio::commands::studio_clear_errors,
         // --- plugins (1.2.2): catalog, install and removal commands go here only
         crate::plugins::commands::plugins_list,
         crate::plugins::commands::plugin_set_enabled,
@@ -353,6 +375,8 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         chat::commands::chat_send,
         chat::cli::commands::agents_list,
         chat::cli::commands::agents_test,
+        chat::cli::commands::agents_prefs,
+        chat::cli::commands::agents_prefs_set,
         chat::cli::commands::chat_agent_answer,
         chat::commands::chat_stop,
         chat::commands::chat_reset,
@@ -400,6 +424,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::projects::list_setups,
         commands::projects::preview_setup,
         commands::projects::apply_setup,
+        commands::projects::setup_skills,
         commands::projects::preview_project_setup,
         commands::projects::save_project_setup,
         commands::projects::rename_setup,
@@ -440,6 +465,8 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::bundles::export_project,
         // --- health (1.2)
         commands::health::vault_health,
+        commands::health::vault_activity,
+        commands::health::vault_rescan,
         // --- rehearsals (1.2)
         rehearsals::rehearsals,
         rehearsals::add_rehearsal,

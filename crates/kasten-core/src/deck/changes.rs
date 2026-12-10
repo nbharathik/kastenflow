@@ -43,6 +43,13 @@ pub struct SlideChanges {
     pub reordered: bool,
     /// Something outside the slides differs: the theme, the size, the title, the sections.
     pub settings: bool,
+    /// Slides the later version put aside in the deck's archive: they left the flow and are kept whole.
+    pub archived: Vec<SlideRef>,
+    /// Slides the later version brought back from the archive.
+    pub restored: Vec<SlideRef>,
+    /// Slides only the earlier version has that a saved script made, where the later version has a slide the same
+    /// script made: the script ran again and put its new slides in their place. Not counted as removed.
+    pub rerun: Vec<SlideRef>,
 }
 
 fn slides_of(deck: &Value) -> &[Value] {
@@ -51,8 +58,26 @@ fn slides_of(deck: &Value) -> &[Value] {
         .map_or(&[], Vec::as_slice)
 }
 
+/// The slides a deck has put aside (`archive`: each entry holds its `slide`).
+fn archived_of(deck: &Value) -> Vec<&Value> {
+    deck.get("archive")
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice)
+        .iter()
+        .filter_map(|entry| entry.get("slide"))
+        .collect()
+}
+
 fn id_of(slide: &Value) -> &str {
     slide.get("id").and_then(Value::as_str).unwrap_or("")
+}
+
+/// The name of the saved script that made a slide, from the mark it carries (`x-script`).
+fn script_of(slide: &Value) -> Option<&str> {
+    slide
+        .pointer("/x-script/name")
+        .and_then(Value::as_str)
+        .filter(|name| !name.is_empty())
 }
 
 /// The plain words of an element's text, paragraph after paragraph.
@@ -119,6 +144,8 @@ fn settings_of(deck: &Value) -> Value {
     let mut rest = deck.clone();
     if let Some(map) = rest.as_object_mut() {
         map.remove("slides");
+        // Slides put aside are told apart from the deck's settings (`archived`, `restored`).
+        map.remove("archive");
     }
     rest
 }
@@ -155,11 +182,36 @@ pub fn slide_changes(before: &str, after: &str) -> SlideChanges {
         settings: settings_of(&a) != settings_of(&b),
         ..SlideChanges::default()
     };
+    let (old_aside, new_aside) = (archived_of(&a), archived_of(&b));
+    let in_new_archive: BTreeSet<&str> = new_aside.iter().map(|s| id_of(s)).collect();
+    let in_old_archive: BTreeSet<&str> = old_aside.iter().map(|s| id_of(s)).collect();
+    // The slides a script's run makes in this change, by the script's name: each takes the place of one slide
+    // the same script made before, so a re-run is a replacement and not a removal.
+    let mut made: HashMap<&str, usize> = HashMap::new();
+    for slide in new
+        .iter()
+        .filter(|s| !old_by_id.contains_key(id_of(s)) && !in_old_archive.contains(id_of(s)))
+    {
+        if let Some(script) = script_of(slide) {
+            *made.entry(script).or_default() += 1;
+        }
+    }
     for slide in old.iter().filter(|s| !new_ids.contains(id_of(s))) {
-        out.removed.push(named(slide));
+        if in_new_archive.contains(id_of(slide)) {
+            out.archived.push(named(slide));
+            continue;
+        }
+        match script_of(slide).and_then(|script| made.get_mut(script)) {
+            Some(left) if *left > 0 => {
+                *left -= 1;
+                out.rerun.push(named(slide));
+            }
+            _ => out.removed.push(named(slide)),
+        }
     }
     for slide in new {
         match old_by_id.get(id_of(slide)) {
+            None if in_old_archive.contains(id_of(slide)) => out.restored.push(named(slide)),
             None => out.added.push(named(slide)),
             Some(&was) if was != slide && holds_nothing(slide) && !holds_nothing(was) => {
                 out.emptied.push(named(was))
@@ -211,6 +263,9 @@ impl SlideChanges {
             && self.removed.is_empty()
             && self.changed.is_empty()
             && self.emptied.is_empty()
+            && self.archived.is_empty()
+            && self.restored.is_empty()
+            && self.rerun.is_empty()
             && !self.reordered
             && !self.settings
     }
@@ -244,6 +299,27 @@ impl SlideChanges {
                 "empties {} ({})",
                 slides(self.emptied.len()),
                 titles(&self.emptied)
+            ));
+        }
+        if !self.rerun.is_empty() {
+            parts.push(format!(
+                "replaces {} a script made ({})",
+                slides(self.rerun.len()),
+                titles(&self.rerun)
+            ));
+        }
+        if !self.archived.is_empty() {
+            parts.push(format!(
+                "archives {} ({})",
+                slides(self.archived.len()),
+                titles(&self.archived)
+            ));
+        }
+        if !self.restored.is_empty() {
+            parts.push(format!(
+                "brings back {} ({})",
+                slides(self.restored.len()),
+                titles(&self.restored)
             ));
         }
         if !self.added.is_empty() {

@@ -15,7 +15,7 @@ impl History {
             return Ok(());
         }
         let repo = self.repo();
-        let mut index = repo.index()?;
+        let mut index = Self::fresh_index(&repo)?;
         for path in paths.iter().filter(|p| !local_only(p)) {
             let rel = Path::new(path);
             if self.root.join(rel).is_file() {

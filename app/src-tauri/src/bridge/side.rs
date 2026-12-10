@@ -218,7 +218,7 @@ impl Side for AppSide {
     }
 
     fn generator_allowed(&self, deck: &str, hash: &str) -> bool {
-        let dir = self.app.path().app_local_data_dir().ok();
+        let dir = crate::smart::settings::dir_for(&self.app);
         crate::smart::settings::generator_allowed(dir.as_deref(), deck, hash)
     }
 

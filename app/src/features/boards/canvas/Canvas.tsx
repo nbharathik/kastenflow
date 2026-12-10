@@ -57,7 +57,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   const nodes = useBoardState((s) => s.nodes);
   const edges = useBoardState((s) => s.edges);
   const empty = useBoardState((s) => s.doc.nodes.length === 0);
-  const edgeColors = useBoardState((s) => s.doc.edges.map((e) => e.color ?? "").join(" "));
+  const docEdges = useBoardState((s) => s.doc.edges);
   const far = useStore(isFar);
   const overview = useStore(isOverview);
   const wrapper = useRef<HTMLDivElement>(null);
@@ -91,6 +91,8 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
     return registerBoard(board);
   }, [board, embedded]);
 
+  // The doc's edge list is the same array until the board changes, so this is worked out then, not at every drag tick.
+  const edgeColors = useMemo(() => docEdges.map((e) => e.color ?? "").join(" "), [docEdges]);
   const colors = useMemo(() => [...new Set(edgeColors.split(" ").filter(Boolean))], [edgeColors]);
 
   // The board takes the keys when it opens, unless something else has them

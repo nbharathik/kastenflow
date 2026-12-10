@@ -40,6 +40,13 @@
     },
     "present": {
       "$ref": "#/$defs/Present"
+    },
+    "archive": {
+      "description": "Slides put aside: kept whole, in no show, export or check. Written only when there are some.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ArchivedSlide"
+      }
     }
   },
   "required": [
@@ -5753,6 +5760,13 @@
           "description": "Stacked under the slide above it: skipped unless the presenter goes down.",
           "type": "boolean"
         },
+        "tags": {
+          "description": "A few words that sort slides by topic, as the person wrote them; one of each, case aside.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "transition": {
           "anyOf": [
             {
@@ -6313,6 +6327,25 @@
       "required": [
         "family",
         "src"
+      ]
+    },
+    "ArchivedSlide": {
+      "description": "A slide kept aside in the deck. It is not in the show, the exports, the checks or the numbering,\nand it is kept whole, so bringing it back loses nothing.",
+      "type": "object",
+      "properties": {
+        "slide": {
+          "$ref": "#/$defs/Slide"
+        },
+        "after": {
+          "description": "The id of the slide it stood after when it was put aside; absent when it was the first.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "slide"
       ]
     }
   }

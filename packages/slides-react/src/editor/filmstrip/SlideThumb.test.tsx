@@ -65,6 +65,34 @@ describe("SlideThumb", () => {
   });
 });
 
+describe("SlideThumb and what the deck adds to a slide", () => {
+  const cite = (id: string, key: string): Slide => ({ id, layout: "blank", elements: [{ type: "citation", id: `c-${id}`, x: 40, y: 40, w: 600, h: 30, keys: [key] } as never] });
+
+  it("is drawn again when the deck's header and footer change, though the slide is the same object", async () => {
+    const { session } = await openDeck({ slides: 1 });
+    const props = { slide: session.deck.slides[0]!, number: 1, count: 1, width: 160, imageUrl: () => undefined };
+    const view = render(<SlideThumb deck={session.deck} {...props} />);
+    expect(drawn).toHaveLength(1);
+    const withFooter = (footer: string) => ({ ...session.deck, present: { ...session.deck.present, headerFooter: { footer } } });
+    view.rerender(<SlideThumb deck={withFooter("Confidential")} {...props} />);
+    expect(drawn).toHaveLength(2);
+    // The same words in a new object are not a change.
+    view.rerender(<SlideThumb deck={withFooter("Confidential")} {...props} />);
+    expect(drawn).toHaveLength(2);
+  });
+
+  it("is drawn again when the numbering of the deck's citations changes, though the slide is the same object", async () => {
+    const { session } = await openDeck({ slides: 1 });
+    const [first, second] = [cite("s1", "alpha2020"), cite("s2", "beta2021")];
+    const props = { slide: second!, number: 2, count: 2, width: 160, imageUrl: () => undefined };
+    const view = render(<SlideThumb deck={{ ...session.deck, slides: [first!, second!] }} {...props} />);
+    expect(drawn).toHaveLength(1);
+    // The two slides change places: the second's work was number 2 and is number 1 now.
+    view.rerender(<SlideThumb deck={{ ...session.deck, slides: [second!, first!] }} {...props} />);
+    expect(drawn).toHaveLength(2);
+  });
+});
+
 describe("the thumbnails of the filmstrip", () => {
   async function setup() {
     const made = await openDeck({ slides: 4 });
@@ -105,6 +133,12 @@ describe("the thumbnails of the filmstrip", () => {
   it("draws every slide again for a new theme", async () => {
     const { session, ids } = await setup();
     act(() => session.slides.applyTheme("Dark"));
+    expect([...drawn].sort()).toEqual([...ids].sort());
+  });
+
+  it("draws every slide again for a new footer or date, which no slide holds itself", async () => {
+    const { session, ids } = await setup();
+    act(() => session.aids.setHeaderFooter({ footer: "Confidential" }));
     expect([...drawn].sort()).toEqual([...ids].sort());
   });
 

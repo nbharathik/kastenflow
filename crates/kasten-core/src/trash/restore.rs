@@ -134,9 +134,29 @@ pub fn restore_board(vault: &Vault, trashed: &str) -> Result<String> {
     restore_file(vault, trashed, ".canvas")
 }
 
-/// Puts a trashed deck back; returns where it went.
-pub fn restore_deck(vault: &Vault, trashed: &str) -> Result<String> {
-    restore_file(vault, trashed, ".deck")
+/// Puts a trashed deck back, with the scripts folder that went to the trash with it, which follows the deck to its new name
+/// when it has one. Returns where the deck went and every (trashed, restored) path, the deck's first.
+pub fn restore_deck(vault: &Vault, trashed: &str) -> Result<(String, Vec<(String, String)>)> {
+    let mut done = Rollback::default();
+    let (to, source) = place_back(vault, trashed, ".deck", &mut done)?;
+    let (when, _) = parts(vault, trashed, ".deck")?;
+    let mut moves = vec![(trashed.to_owned(), to.clone())];
+    let carried = match crate::deck::carry_scripts(vault, trashed, &to, &mut done) {
+        Ok(carried) => carried,
+        Err(err) => {
+            done.put_back();
+            return Err(err);
+        }
+    };
+    let mut emptied = vec![source];
+    emptied.extend(
+        carried
+            .iter()
+            .filter_map(|(f, _)| vault.tracked_file(f).ok()),
+    );
+    moves.extend(carried);
+    tidy(&vault.root().join(".trash").join(when), &emptied);
+    Ok((to, moves))
 }
 
 /// Puts a trashed saved collection back; returns where it went. Only a file
@@ -215,7 +235,8 @@ fn place_back(
     // A page also keeps off the name of a comments or highlights file that is
     // there, so it never takes a stray one for its own.
     let taken = vault.file_of(original, &[ext])?.exists()
-        || (ext == ".md" && crate::companions::name_taken(vault, original));
+        || (ext == ".md" && crate::companions::name_taken(vault, original))
+        || (ext == ".deck" && crate::deck::scripts_dir_taken(vault, original));
     let target = if taken {
         let stem = original
             .rsplit('/')

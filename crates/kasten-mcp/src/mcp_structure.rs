@@ -13,7 +13,7 @@ use crate::tools;
 #[tool_router(router = structure_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "Puts a page inside another page, as a sub-page, or with no parent takes it out of its page. A page that goes inside a page of another project moves there with its own sub-pages, and links keep working. A page cannot go inside itself or one of its own sub-pages. Locked pages are refused."
+        description = "Puts a page inside another as a sub-page, or with no parent takes it out. A page that goes inside a page of another project moves there with its sub-pages; links keep working. A page cannot go inside itself or its own sub-pages. Locked pages are refused."
     )]
     async fn set_parent(
         &self,
@@ -24,7 +24,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Sets the order a page's sub-pages are shown in: list them first to last. Sub-pages you leave out follow alphabetically, and an empty list goes back to alphabetical. Only the parent page's order changes; nothing else in it."
+        description = "Sets the order a page's sub-pages are shown in: list them first to last. Those you leave out follow alphabetically; an empty list goes back to alphabetical."
     )]
     async fn reorder_children(
         &self,
@@ -36,7 +36,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Starts a new project, empty or from a setup (research, writing or presentation) with its pages and whiteboard ready. A project that is there is never touched: the new one takes the next free name. A setup that adds tag schemas waits for the user's review."
+        description = "Starts a new project, empty or from a setup (research, writing or presentation) with its pages and whiteboard. An existing project is never touched: the new one takes the next free name. A setup that adds tag schemas waits for review."
     )]
     async fn create_project(
         &self,
@@ -48,7 +48,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "The ways a new project can start (create_project's setup): the built-in ones and the setups the user saved from their own projects, each with its id, name, a line about it, the pages it makes and the tag databases it brings.",
+        description = "The setups a new project can start from (create_project's setup), built-in and the user's saved ones: id, name, a line about it, the pages it makes and the tag databases it brings.",
         annotations(read_only_hint = true)
     )]
     async fn list_setups(&self) -> CallToolResult {
@@ -56,7 +56,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Saves a project as a setup that new projects can start from: copies of the project's starting pages (their text, with the project's name turned into a placeholder), the schemas and views of the tags the project uses, and its default properties. Nothing of the project is changed. It is written into the user's templates folder, so it always waits for the user's review unless the user lets agents work on their own. A project or page that is locked is refused."
+        description = "Saves a project as a setup new projects can start from (pages, tag schemas and views, default properties). The project is not changed. Always waits for the user's review unless agents work on their own. A locked project or page is refused."
     )]
     async fn save_project_setup(
         &self,
@@ -80,7 +80,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Sets the views a tag's database shows (table, kanban, list, calendar, gallery, timeline: start and optional end date properties, optional group_by, scale week, month or quarter), keeping the tag's colour and properties as they are. A view can sort and filter by a formula property (a column worked out from the others, like days_left) as by any other. The views are checked first. Leaving out a view that is there waits for review; for a tag with no schema yet use update_tag_schema."
+        description = "Sets the views a tag's database shows (table, kanban, list, calendar, gallery, timeline: start and optional end date properties, optional group_by, scale week, month or quarter), keeping the tag's colour and properties as they are. A view can sort and filter by a formula property (like days_left). Views are checked first. Leaving out an existing view waits for review; for a tag with no schema use update_tag_schema."
     )]
     async fn set_tag_views(
         &self,
@@ -92,7 +92,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Puts the rows of one view of a tag's database in the order you give (the order a person would drag them into), first to last. Only the tag's file changes, in that view's line; no note is touched. Rows you leave out follow at the end, an empty list takes the order away, and the order is used only while the view has no sort. The tag needs a schema with that view. An ordinary write."
+        description = "Puts the rows of one view of a tag's database in the order you give, first to last, as a person would drag them. No note is touched. Rows you leave out follow at the end, an empty list takes the order away, and it applies only while the view has no sort. The tag needs a schema with that view. An ordinary write."
     )]
     async fn set_view_order(
         &self,

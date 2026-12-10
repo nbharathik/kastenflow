@@ -1,6 +1,7 @@
 // Fails unless a release tag such as v0.2.0 names the version every package
 // carries: the Cargo workspace (which the app, CLI and MCP server inherit),
-// the app's package.json and, if it ever sets one, tauri.conf.json.
+// the app's package.json, the browser extension's manifest and, if it ever
+// sets one, tauri.conf.json.
 // Usage: node scripts/check-version.mjs v0.2.0
 //        node scripts/check-version.mjs --print   (the workspace's version)
 
@@ -33,6 +34,8 @@ const found = {
 };
 const tauri = JSON.parse(readFileSync("app/src-tauri/tauri.conf.json", "utf8")).version;
 if (tauri !== undefined) found["app/src-tauri/tauri.conf.json"] = tauri;
+// The browser extension ships inside the installers, so its version follows too.
+found["browser-extension/manifest.json"] = JSON.parse(readFileSync("browser-extension/manifest.json", "utf8")).version;
 
 let ok = true;
 for (const [file, version] of Object.entries(found)) {

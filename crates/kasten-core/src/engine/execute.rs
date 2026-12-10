@@ -181,6 +181,10 @@ impl Kasten {
             AgentOp::SmartWrite { .. } | AgentOp::SmartDelete { .. } => {
                 self.smart_execute(actor, op, now)?
             }
+            AgentOp::DeckScript { .. } => self.deck_script_execute(actor, op, now)?,
+            AgentOp::StudioWrite { .. } | AgentOp::StudioCreate { .. } => {
+                self.studio_execute(actor, op, now)?
+            }
             AgentOp::RequestSmartPages { .. } => self.smart_request_execute(actor, op, now)?,
             AgentOp::EditPage { .. } => self.page_execute(actor, op, now)?,
             AgentOp::Batch { ops, .. } => self.execute_batch(actor, ops, now)?,

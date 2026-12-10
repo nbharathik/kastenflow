@@ -4,10 +4,11 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import { dayFrom } from "../dates";
-import type { AppliedSetup, ProjectOps, ProjectSummary, SavedSetup, SetupGone, SetupInfo, SetupPlan, SetupSource } from "./project-types";
+import type { AppliedSetup, ProjectOps, ProjectSummary, SavedSetup, SetupGone, SetupInfo, SetupPlan, SetupSource, SkillsSetup } from "./project-types";
 import type { NoteFile } from "./types";
 
 export const tauriProjects: ProjectOps = {
+  setupSkills: () => invoke<SkillsSetup>("setup_skills"),
   setProjectState: (path, change) => invoke<NoteFile>("set_project_state", { path, change }),
   projectSummaries: (today) => invoke<ProjectSummary[]>("project_summaries", { today: today ?? dayFrom() }),
   listSetups: () => invoke<SetupInfo[]>("list_setups"),

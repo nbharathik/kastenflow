@@ -6,8 +6,8 @@ const download = (format: Format, label: string): Command => ({
   id: `file.export-${format}`,
   label,
   icon: "file-down",
-  // A PDF is made by printing and a picture has a size, so both have choices to make first.
-  run: ({ ui }) => (format === "pdf" ? ui.openDialog("export") : format === "png" ? ui.openDialog("png") : ui.actions.exportAs?.(format)),
+  // A PDF is made by printing, a picture has a size and a web page may carry the notes, so all three have choices to make first.
+  run: ({ ui }) => (format === "pdf" ? ui.openDialog("export") : format === "png" ? ui.openDialog("png") : format === "html" ? ui.openDialog("web") : ui.actions.exportAs?.(format)),
 });
 
 /** File: what leaves the editor. */

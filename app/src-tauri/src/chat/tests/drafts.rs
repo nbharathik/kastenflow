@@ -86,7 +86,7 @@ fn asks_anthropic_with_its_key_and_version() {
         asked.head
     );
     assert_eq!(header(&asked.head, "x-api-key"), Some("sk-test"));
-    assert_eq!(header(&asked.head, "anthropic-version"), Some("2023-06-01"));
+    assert_eq!(header(&asked.head, "anthropic-version"), Some("2026-10-21"));
     // Anthropic always wants a key: none, and nothing is sent.
     let err = block_on(list_models(&client(), &provider("anthropic", &base), None)).unwrap_err();
     assert!(err.contains("API key"), "{err}");

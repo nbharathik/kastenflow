@@ -327,7 +327,13 @@ fn trash_files_and_folders(
     }
     let mut dirs = Vec::with_capacity(folders.len());
     for rel in folders {
-        let dir = vault.file_of(rel, &[crate::companions::FOLDER_SUFFIX])?;
+        let dir = vault.file_of(
+            rel,
+            &[
+                crate::companions::FOLDER_SUFFIX,
+                crate::deck::SCRIPTS_SUFFIX,
+            ],
+        )?;
         if !fs::symlink_metadata(&dir).is_ok_and(|meta| meta.is_dir()) {
             return Err(Error::NotFound(rel.clone()));
         }

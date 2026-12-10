@@ -58,13 +58,13 @@ async function open(list: DeckInfo[] = DECKS) {
 }
 
 describe("starting a presentation", () => {
-  it("offers a blank one and the first of the templates, each a card", async () => {
+  it("offers a blank one and the template gallery's button, with no strip of templates", async () => {
     await open();
     const row = screen.getByRole("region", { name: "Start a new presentation" });
     expect(within(row).getByRole("button", { name: "Blank presentation" })).toBeTruthy();
-    await waitFor(() => expect(within(row).getAllByRole("button", { name: / presentation$/ }).length).toBeGreaterThanOrEqual(5));
-    for (const name of ["Light", "Dark", "Minimal", "Modern", "Pitch"]) expect(within(row).getByRole("button", { name: `${name} presentation` })).toBeTruthy();
     expect(within(row).getByRole("button", { name: /Template gallery/ })).toBeTruthy();
+    expect(within(row).queryByRole("heading", { name: "Templates" })).toBeNull();
+    expect(within(row).queryByRole("button", { name: "Pitch presentation" })).toBeNull();
   });
 
   it("makes a blank presentation, called Untitled, in one press, and opens it", async () => {
@@ -77,17 +77,6 @@ describe("starting a presentation", () => {
     const made = JSON.parse(text) as { slides: unknown[]; theme: { name: string }; size: { w: number; h: number } };
     expect(made.slides).toHaveLength(1);
     expect(made.size).toEqual({ w: 960, h: 540 });
-  });
-
-  it("makes a deck of a template with its example slides, and opens it", async () => {
-    const { client, openPath } = await open();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Pitch presentation" })).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Pitch presentation" }));
-    await waitFor(() => expect(openPath).toHaveBeenCalled());
-    const text = (client.createDeck as ReturnType<typeof vi.fn>).mock.calls[0]![2] as string;
-    const made = JSON.parse(text) as { slides: unknown[]; theme: { name: string } };
-    expect(made.theme.name).toBe("Pitch");
-    expect(made.slides.length).toBeGreaterThan(1);
   });
 
   it("tells the person when the vault refuses, and opens nothing", async () => {

@@ -1,8 +1,8 @@
 import { renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../lib/store";
-import { actionFor, runFor, useGlobalShortcuts } from "./shortcuts";
+import { actionFor, loadCommands, runFor, useGlobalShortcuts } from "./shortcuts";
 import { useWorkspace } from "./store";
 
 const press = (key: string, mods: KeyboardEventInit = {}) => new KeyboardEvent("keydown", { key, ...mods });
@@ -34,7 +34,23 @@ describe("Window keys", () => {
     expect(actionFor(press("n", { ctrlKey: true }))).toBe(runFor("new-card"));
   });
 
-  it("hold a key pressed while the vault opens, and run it once it is open", () => {
+  it("run a key pressed before the commands are loaded as soon as they are", async () => {
+    const open = useShell.getState().sidebarOpen;
+    const hook = renderHook(() => useGlobalShortcuts());
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "\\", ctrlKey: true, cancelable: true }));
+    // The first load transforms the commands' modules, which takes a while in a test.
+    await vi.waitFor(() => expect(useShell.getState().sidebarOpen).toBe(!open), { timeout: 60_000, interval: 100 });
+    hook.unmount();
+    // And a key pressed once they are loaded runs at once.
+    await loadCommands();
+    const again = renderHook(() => useGlobalShortcuts());
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "\\", ctrlKey: true, cancelable: true }));
+    expect(useShell.getState().sidebarOpen).toBe(open);
+    again.unmount();
+  }, 90_000);
+
+  it("hold a key pressed while the vault opens, and run it once it is open", async () => {
+    await loadCommands();
     useWorkspace.setState({ ready: false });
     const hook = renderHook(() => useGlobalShortcuts());
     const open = useShell.getState().sidebarOpen;

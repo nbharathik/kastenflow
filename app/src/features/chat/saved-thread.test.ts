@@ -83,6 +83,24 @@ describe("what is kept of a thread", () => {
   });
 });
 
+describe("messages written while offline", () => {
+  it("are kept with the thread, at most 20, and come back held: nothing sends them by itself", () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({ text: `m${i}`, attachments: [{ id: "a", name: "n.md", kind: "text" as const, label: "n.md", thumb: "blob:x" }] }));
+    const blob = JSON.parse(JSON.stringify(savedOf({ ...finished(), offline: many })));
+    expect(blob.offline).toHaveLength(20);
+    expect(JSON.stringify(blob.offline)).not.toContain("blob:x");
+    const back = restore("c1", loaded({}, blob));
+    expect(back.offline?.map((o) => o.text)).toEqual(many.slice(0, 20).map((o) => o.text));
+    expect(back.offlineHeld).toBe(true);
+  });
+
+  it("are not there when none were written, and a bad list is ignored", () => {
+    expect(restore("c1", loaded({}, JSON.parse(JSON.stringify(savedOf(finished()))))).offline).toBeUndefined();
+    const t = restore("c1", loaded({}, { v: 1, offline: [null, 3, { text: "" }, { text: "ok" }] }));
+    expect(t.offline).toEqual([{ text: "ok" }]);
+  });
+});
+
 describe("a thread that was working", () => {
   const working = () => {
     const t = startTurn({ ...newThread(), id: "c1" }, "Long task", "Claude", "m");

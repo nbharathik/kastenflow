@@ -138,7 +138,8 @@ describe("the preview's chat about a slide", () => {
     expect(tools(events)).toEqual(["get_slide", "delete_slides"]);
     const waiting = results(events)[1]!;
     expect(waiting).toMatchObject({ ok: true, paths: [] });
-    expect(waiting.summary).toBe(`Waiting for review: delete slides from “${TITLE}” (it takes out 5 slides; more than 3 in 10 minutes waits for you)`);
+    // The sample deck has 7 slides; "the other slides" is all but the one asked about.
+    expect(waiting.summary).toBe(`Waiting for review: delete slides from “${TITLE}” (it takes out 6 slides; more than 3 in 10 minutes waits for you)`);
     expect((await vault.deck(path)).text).toBe(text);
     expect(await vault.sessions()).toEqual([]);
   });

@@ -33,6 +33,15 @@ fn words(name: &str) -> String {
 /// What a tool does, in a few words for the history and the review. A batch
 /// names its operations, so the history says what was done.
 fn summary_of(tool: &str, args: &Value) -> String {
+    // A script's run is labelled by the script, so the history says which one made the slides. The name goes into a
+    // commit message, so only a name the scripts folder allows is used.
+    if tool == "deck_script" {
+        let name = args["name"].as_str().unwrap_or_default();
+        if args["kind"] == "run" && agent::is_script_name(name) {
+            return format!("Script: {name}");
+        }
+        return words(tool);
+    }
     if tool != "update_elements" {
         return words(tool);
     }
@@ -110,6 +119,26 @@ fn answered(out: ToolOutput, read_only: bool, session: Option<&Session>, staged:
     }
 }
 
+/// The refusal of an argument the tool's schema does not list, worded as the note tools' is (serde's), or `None` when
+/// every argument is one the tool takes. Most deck tools are made from slides-core's operations, whose schemas list their
+/// fields without closing the list, so a schema that lists fields is held to them unless it says
+/// `additionalProperties: true`; a tool that takes no arguments is left alone.
+fn unknown_argument(schema: &Value, args: &Value) -> Option<String> {
+    if schema["additionalProperties"] == json!(true) {
+        return None;
+    }
+    let known = schema["properties"].as_object().filter(|p| !p.is_empty())?;
+    let unknown = args
+        .as_object()?
+        .keys()
+        .find(|key| !known.contains_key(*key))?;
+    let names: Vec<String> = known.keys().map(|key| format!("`{key}`")).collect();
+    Some(format!(
+        "failed to deserialize parameters: unknown field `{unknown}`, expected one of {}",
+        names.join(", ")
+    ))
+}
+
 /// Runs the deck tool `name` with `args`, blocking until it is done. Looks
 /// need no session; changes are made in `session`, count against its
 /// guardrails and commit as its agent. With `Writes::Staged` (a chat that
@@ -126,6 +155,11 @@ pub(crate) fn call_in(
     mut args: Value,
 ) -> Result<Reply, String> {
     let spec = adapt::find(name).ok_or_else(|| format!("tool not found: {name}"))?;
+    // Before anything is read or written: an argument the tool does not take would be dropped, and the call would do
+    // something other than what was asked.
+    if let Some(message) = unknown_argument(&spec.input_schema, &args) {
+        return Err(message);
+    }
     if !spec.read_only && session.is_none() {
         return Err(format!(
             "`{name}` changes the vault, so it needs a session."
@@ -161,7 +195,11 @@ pub(crate) fn call_in(
     if let Some(review) = store.review.take() {
         return Ok(waiting(review, session));
     }
-    let out = result.map_err(|e| e.message)?;
+    let mut out = result.map_err(|e| e.message)?;
+    if name == "slides_help" {
+        out.text = super::instructions::help(&out.text);
+        out.data = None;
+    }
     let staged = matches!(writes, Writes::Staged(_));
     Ok(answered(out, spec.read_only, session, staged))
 }

@@ -52,10 +52,22 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
   const id = m["id"];
   if (!isText(id, 200)) return null;
   const svg = m["svg"];
+  const steps = m["steps"];
+  // A deck's saved script answers with slide steps as JSON text, not with a picture.
+  if (m["type"] === "result" && isText(steps, MAX_SVG_CHARS)) return { type: "result", id, svg: "", steps, logs: linesOf(m["logs"]), warnings: linesOf(m["warnings"]) };
   if (m["type"] === "result" && isText(svg, MAX_SVG_CHARS)) return { type: "result", id, svg, logs: linesOf(m["logs"]), warnings: linesOf(m["warnings"]) };
   const message = m["message"];
   if (m["type"] === "error" && isText(message, 2000)) return { type: "error", id, message, line: place(m["line"]), column: place(m["column"]) };
   return null;
+}
+
+/** This run's answer when it is a result too large to be read: said at once, not left to wait for the time limit. */
+function oversized(data: unknown, id: string): string | null {
+  if (!data || typeof data !== "object") return null;
+  const m = data as Record<string, unknown>;
+  if (m["type"] !== "result" || m["id"] !== id) return null;
+  const big = [m["svg"], m["steps"]].some((value) => typeof value === "string" && value.length > MAX_SVG_CHARS);
+  return big ? "What the code made is larger than 1 MB, so the run was stopped." : null;
 }
 
 let counter = 0;
@@ -75,7 +87,7 @@ function runOne(request: RunRequest, host: FrameHost, timers: Timers): Promise<R
     const send = () => {
       if (!frame || !ready || sent || settled) return;
       sent = true;
-      frame.post({ type: "run", id, code: request.code, inputs: request.inputs, theme: request.theme });
+      frame.post({ type: "run", id, code: request.code, inputs: request.inputs, theme: request.theme, ...(request.mode ? { mode: request.mode } : {}) });
     };
     const finish = (outcome: RunOutcome) => {
       if (settled) return;
@@ -90,15 +102,20 @@ function runOne(request: RunRequest, host: FrameHost, timers: Timers): Promise<R
 
     host
       .open((data) => {
+        if (settled) return;
         const message = parseFrameMessage(data);
-        if (!message || settled) return;
+        if (!message) {
+          const told = oversized(data, id);
+          if (told) finish({ ok: false, error: { message: told } });
+          return;
+        }
         if (message.type === "ready") {
           ready = true;
           send();
         } else if (message.id !== id) {
           // Not this run's: ignored.
         } else if (message.type === "result") {
-          finish({ ok: true, svg: message.svg, logs: message.logs, warnings: message.warnings });
+          finish({ ok: true, svg: message.svg, ...(message.steps !== undefined ? { steps: message.steps } : {}), logs: message.logs, warnings: message.warnings });
         } else {
           finish({ ok: false, error: { message: message.message, ...(message.line ? { line: message.line } : {}), ...(message.column ? { column: message.column } : {}) } });
         }

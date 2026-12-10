@@ -6,8 +6,9 @@
 //! Where each entry comes from:
 //! - Claude models: Anthropic's documentation of thinking and sampling. The
 //!   newest families think by themselves and refuse a thinking budget and any
-//!   temperature, so they take only a longest answer; the 4.6 and 4.5
-//!   families take a budget, and a temperature while not thinking.
+//!   temperature, so they take only a longest answer (the Claude 5 ones also
+//!   start at an effort, see `claude_effort`); the 4.6 and 4.5 families take a
+//!   budget. No Claude model takes a temperature on the API version in use.
 //! - OpenAI's own API: reasoning models (the o-series and gpt-5) take a
 //!   reasoning effort and no temperature; the others a temperature.
 //! - Any other OpenAI-compatible server: a temperature and a longest answer.
@@ -62,6 +63,10 @@ pub struct Rule {
     pub thinking: Option<Budget>,
     pub temperature: Option<Range<f64>>,
     pub max_output: Option<Range<u32>>,
+    /// Claude 5 models: they think adaptively, and this is the effort each
+    /// request starts at (the family's own default, written out, since a
+    /// request that names none gets the model's, which differs by model).
+    pub claude_effort: Option<&'static str>,
 }
 
 const THREE: &[Effort] = &[Effort::Low, Effort::Medium, Effort::High];
@@ -89,6 +94,7 @@ const NOTHING: Rule = Rule {
     thinking: None,
     temperature: None,
     max_output: None,
+    claude_effort: None,
 };
 
 /// Claude models that think by themselves: no budget, no temperature.
@@ -98,6 +104,15 @@ const fn claude_adaptive(prefix: &'static str, family: &'static str) -> Rule {
         family,
         max_output: up_to(128_000),
         ..NOTHING
+    }
+}
+
+/// The Claude 5 models: adaptive thinking at `effort`, and an answer length
+/// of 64,000 tokens unless the person sets another.
+const fn claude_5(prefix: &'static str, family: &'static str, effort: &'static str) -> Rule {
+    Rule {
+        claude_effort: Some(effort),
+        ..claude_adaptive(prefix, family)
     }
 }
 
@@ -127,19 +142,21 @@ pub const RULES: &[Rule] = &[
     // A local server, or any other that speaks the same API.
     Rule { applies: Applies::OpenAiCompatible, prefix: "", family: "openai-compatible", temperature: UP_TO_TWO, max_output: up_to(131_072), ..NOTHING },
     // Claude models that think by themselves.
-    claude_adaptive("claude-fable-5", "claude-fable-5"),
-    claude_adaptive("claude-mythos-5", "claude-mythos-5"),
-    claude_adaptive("claude-opus-5", "claude-opus-5"),
-    claude_adaptive("claude-sonnet-5", "claude-sonnet-5"),
-    claude_adaptive("claude-haiku-5", "claude-haiku-5"),
+    claude_5("claude-fable-5", "claude-fable-5", "high"),
+    claude_5("claude-mythos-5", "claude-mythos-5", "high"),
+    claude_5("claude-opus-5-5", "claude-opus-5", "medium"),
+    claude_5("claude-opus-5", "claude-opus-5", "high"),
+    claude_5("claude-sonnet-5", "claude-sonnet-5", "high"),
+    claude_5("claude-haiku-5", "claude-haiku-5", "medium"),
     claude_adaptive("claude-opus-4-8", "claude-opus-4.8"),
     claude_adaptive("claude-opus-4-7", "claude-opus-4.7"),
-    // Claude models that take a thinking budget (and a temperature when not thinking).
-    Rule { prefix: "claude-opus-4-6", family: "claude-opus-4.6", thinking: THINKS, temperature: UP_TO_ONE, max_output: up_to(128_000), ..NOTHING },
-    Rule { prefix: "claude-sonnet-4-6", family: "claude-sonnet-4.6", thinking: THINKS, temperature: UP_TO_ONE, max_output: up_to(128_000), ..NOTHING },
-    Rule { prefix: "claude-opus-4-5", family: "claude-opus-4.5", thinking: THINKS, temperature: UP_TO_ONE, max_output: up_to(32_000), ..NOTHING },
-    Rule { prefix: "claude-sonnet-4-5", family: "claude-sonnet-4.5", thinking: THINKS, temperature: UP_TO_ONE, max_output: up_to(32_000), ..NOTHING },
-    Rule { prefix: "claude-haiku-4-5", family: "claude-haiku-4.5", thinking: THINKS, temperature: UP_TO_ONE, max_output: up_to(32_000), ..NOTHING },
+    // Claude models that take a thinking budget. No temperature: the API
+    // version in use turns one down on every Claude model.
+    Rule { prefix: "claude-opus-4-6", family: "claude-opus-4.6", thinking: THINKS, max_output: up_to(128_000), ..NOTHING },
+    Rule { prefix: "claude-sonnet-4-6", family: "claude-sonnet-4.6", thinking: THINKS, max_output: up_to(128_000), ..NOTHING },
+    Rule { prefix: "claude-opus-4-5", family: "claude-opus-4.5", thinking: THINKS, max_output: up_to(32_000), ..NOTHING },
+    Rule { prefix: "claude-sonnet-4-5", family: "claude-sonnet-4.5", thinking: THINKS, max_output: up_to(32_000), ..NOTHING },
+    Rule { prefix: "claude-haiku-4-5", family: "claude-haiku-4.5", thinking: THINKS, max_output: up_to(32_000), ..NOTHING },
 ];
 
 /// What `model` takes on `route`. A model no rule names takes nothing.
@@ -170,6 +187,7 @@ pub fn lookup(route: Route, model: &str) -> ModelCapabilities {
         thinking: rule.and_then(|r| r.thinking),
         temperature: rule.and_then(|r| r.temperature),
         max_output: rule.and_then(|r| r.max_output),
+        claude_effort: rule.and_then(|r| r.claude_effort),
         effort_refused: false,
     }
 }

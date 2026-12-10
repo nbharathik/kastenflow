@@ -100,7 +100,7 @@ export const usePanelTab = (pane: string) => usePanel((s) => s.tabs[pane] ?? s.t
 /** The width `pane`'s panel asks for; its page may show less (PANEL_SHARE). */
 export const usePanelWidth = (pane: string) => usePanel((s) => s.widths[pane] ?? s.width);
 
-/** Ctrl+Shift+H: the panel, open on the page's history. */
+/** Ctrl+Shift+Y: the panel, open on the page's history. */
 export function openHistory(): void {
   const pane = useWorkspace.getState().layout.focus;
   usePanel.getState().setTab(pane, "history");

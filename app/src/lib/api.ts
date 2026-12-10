@@ -101,6 +101,34 @@ export async function mcpToken(): Promise<string | null> {
   return invoke<string>("mcp_token");
 }
 
+/** One quiet sentence when the agent that last connected to this vault was offered an older server than this app
+ * ships (fewer tools, or another router); null when it matches, when none has connected and in the browser preview. */
+export async function mcpBuildWarning(): Promise<string | null> {
+  if (!inTauri()) return null;
+  return invoke<string | null>("mcp_build_warning");
+}
+
+/** An app one-step setup can connect to the open vault, and how it stands. */
+export interface SetupApp {
+  id: string;
+  label: string;
+  /** missing: not on this computer; ready: not connected; connected: to this vault; other: to another vault or another copy of the app. */
+  state: "missing" | "ready" | "connected" | "other";
+  /** The settings file that is changed, or the program that is run. */
+  path: string | null;
+}
+
+/** The apps one-step setup knows, with how each stands; empty in the browser preview. */
+export async function mcpSetupStatus(): Promise<SetupApp[]> {
+  if (!inTauri()) return [];
+  return invoke<SetupApp[]>("mcp_setup_status");
+}
+
+/** Connects one app to the open vault; says what was done. */
+export async function mcpSetupConnect(id: string): Promise<string> {
+  return invoke<string>("mcp_setup_connect", { id });
+}
+
 /** Shows a vault file in the system's file manager, or with no path the
  * vault's folder. Nothing in the browser preview, which has no folder. */
 export async function revealInFolder(path?: string): Promise<void> {

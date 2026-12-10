@@ -15,7 +15,9 @@ export type ViewMode = "edit" | "outline" | "grid";
 /** What a new slide starts from: nothing on it, the layout of the slide shown, or the deck's own default layout. */
 export type NewSlides = "blank" | "same" | "mine";
 const NEW_SLIDES_CHOICES = ["blank", "same", "mine"] as const;
-export type PanelName = "format" | "themes" | "transitions" | "steps" | "ai" | "comments" | "access" | "ideas" | "history";
+export type PanelName = "format" | "themes" | "transitions" | "steps" | "comments" | "access" | "ideas" | "history";
+/** The tall column at the right, beside the panel: the assistant, or the notes the host keeps for the deck. */
+export type DockName = "ai" | "notes";
 /** A menu opened by a right click, where it was pressed. */
 export interface ContextMenuState {
   kind: "element" | "canvas" | "slide" | "cells" | "filmstrip" | "panel";
@@ -38,6 +40,8 @@ export type DialogName =
   | "link"
   | "export"
   | "png"
+  // File → Download → Web page: whether the speaker notes go in the file.
+  | "web"
   | "about"
   | "import"
   | "lint"
@@ -65,6 +69,8 @@ export type DialogName =
   | "master"
   // The deck's saved versions: compare two, restore one as a new version.
   | "deck-history"
+  // File → Scripts…: the scripts saved beside the deck, with their code, Run, and the design and resume notes.
+  | "deck-scripts"
   // Insert → Code picture… and Edit code: the program kept inside a picture, its inputs, Run, and the library.
   | "code-picture"
   | "header-footer"
@@ -123,6 +129,8 @@ export interface PaintFormat {
 export interface UiState {
   readonly view: ViewMode;
   readonly panel: PanelName | null;
+  /** The column at the right edge, from the top of the editor to the bottom; open beside a panel. */
+  readonly dock: DockName | null;
   readonly dialog: DialogName | null;
   /** "fit" follows the size of the window; a number is a fixed zoom (1 is 100%). */
   readonly zoom: "fit" | number;
@@ -158,6 +166,7 @@ export interface UiState {
 const INITIAL: UiState = {
   view: "edit",
   panel: null,
+  dock: null,
   dialog: null,
   zoom: "fit",
   fitZoom: 1,
@@ -192,9 +201,12 @@ export interface ZoomIntent {
 export interface EditorActions {
   /** Presents the deck from its first slide or the one shown; `view: "scroll"` is the whole deck as a page with its notes, `presenter` also opens the presenter's window. */
   present?(from: "start" | "current", options?: { view?: "slides" | "scroll"; presenter?: boolean; rehearse?: boolean; show?: string }): void;
-  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html"): void;
+  /** `notes` is for the web page: whether the speaker notes go in the file (they do not, unless asked). */
+  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean }): void;
   /** Prints the deck (the browser's print dialog, where "Save as PDF" is a destination). */
   print?(options?: PrintOptions): void;
+  /** Saves the deck as a PDF file: one slide to a page, edge to edge. */
+  pdf?(options: { steps: PrintOptions["steps"] }): void;
   /** Saves slides as PNG pictures: one file, or a zip file of them. */
   png?(options: PngOptions): void;
   close?(): void;
@@ -294,6 +306,16 @@ export class EditorUi {
 
   openPanel(panel: PanelName | null): void {
     this.patch({ panel });
+  }
+
+  /** Opens the column at the right on the assistant or the deck notes, or closes it with null. The panel stays as it is. */
+  openDock(dock: DockName | null): void {
+    if (dock !== this.current.dock) this.patch({ dock });
+  }
+
+  /** Opens the column on `dock`, or closes it if that is what it shows. */
+  toggleDock(dock: DockName): void {
+    this.patch({ dock: this.current.dock === dock ? null : dock });
   }
 
   openDialog(dialog: DialogName | null): void {

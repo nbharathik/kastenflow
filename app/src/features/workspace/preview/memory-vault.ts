@@ -5,6 +5,7 @@
 
 import { isoDay } from "../../../lib/dates";
 import { browserDownload } from "../../../lib/download";
+import type { SkillsSetup } from "../../../lib/vault/project-types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey, yamlList } from "../../pages/page/page-meta";
 import type {
@@ -51,6 +52,7 @@ import { deckHead } from "./memory-decks";
 import { MemoryJournals } from "./memory-journals";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
 import { findUnderIn, planReplace } from "./memory-replace";
+import { setUpSkills } from "./memory-skills";
 import { appendUnder, parseSchema, propsBlock, replaceSection } from "./memory-extras";
 import { Directory, placeOf } from "../links";
 import { linkingByNote } from "./keep-links";
@@ -118,6 +120,10 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
     } finally {
       this.verb = null;
     }
+  }
+
+  async nameVersion(): Promise<string> {
+    throw new Error("Naming a version needs the desktop app: the browser preview keeps no named versions.");
   }
 
   async commitEdits(): Promise<string | null> {
@@ -379,6 +385,11 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
     for (const tag of add.map(clean).filter(Boolean)) if (!tags.some((t) => t.toLowerCase() === tag.toLowerCase())) tags.push(tag);
     const { prefix, body } = splitFrontmatter(current.text);
     return this.put(path, setFrontmatterKey(prefix, "tags", tags.length ? yamlList(tags) : null, eolOf(current.text), true) + body);
+  }
+
+  /** The Skills project, the #skill database and three starter pages (what the core's setup_skills does). */
+  setupSkills(): Promise<SkillsSetup> {
+    return setUpSkills(this, isoDay(new Date(this.now())));
   }
 
   async saveDownload(name: string, bytes: Uint8Array, type: string): Promise<string> {

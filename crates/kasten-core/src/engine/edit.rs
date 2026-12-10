@@ -11,6 +11,7 @@ use crate::frontmatter::{join, set_key_raw, split, still_readable, yaml_list};
 use crate::history::Actor;
 use crate::note::NoteFile;
 use crate::ops::{self, ensure_id};
+use crate::rollback::Rollback;
 use crate::tags::{TagSchema, check_props, load_schemas, schema_yaml};
 use crate::time::Instant;
 
@@ -84,6 +85,14 @@ pub(crate) fn tags_text(
     let tags = adjust_tags(&current, add, remove);
     if tags == current {
         return Ok(None);
+    }
+    // Frontmatter that does not parse reads as having no tags, so a tag
+    // written from that would replace the ones the file holds.
+    if !crate::frontmatter::yaml_ok(parts.prefix) {
+        return Err(Error::Invalid(
+            "This note's frontmatter is not valid YAML, so its tags were left as they are. Fix the frontmatter first"
+                .to_owned(),
+        ));
     }
     let eol = eol_of(text);
     let list = (!tags.is_empty()).then(|| yaml_list(&tags));
@@ -180,32 +189,47 @@ impl Kasten {
                 }
                 named.push((key, found));
             }
-            for (key, found) in named {
-                let mut ids = Vec::new();
-                for related in found {
-                    let id = match related {
-                        Related::Id(id) => id,
-                        Related::Note(found) => {
-                            let id = ensure_id(vault, &found, now)?;
-                            paths.push(found);
-                            id
-                        }
-                    };
-                    ids.push(Value::String(id));
+            // A related note given an id is put back as it was if a later
+            // step fails: the op writes other notes, so it must not leave
+            // them changed for a property that was refused.
+            let mut done = Rollback::default();
+            let finished = (|| -> Result<Change<NoteFile>> {
+                for (key, found) in named {
+                    let mut ids = Vec::new();
+                    for related in found {
+                        let id = match related {
+                            Related::Id(id) => id,
+                            Related::Note(found) => {
+                                let file = vault.path_of(&found)?;
+                                let before = std::fs::read(&file)?;
+                                let id = ensure_id(vault, &found, now)?;
+                                if std::fs::read(&file).ok().as_deref() != Some(before.as_slice()) {
+                                    done.replaced(&file, before);
+                                }
+                                paths.push(found);
+                                id
+                            }
+                        };
+                        ids.push(Value::String(id));
+                    }
+                    checked.insert(key, Value::Array(ids));
                 }
-                checked.insert(key, Value::Array(ids));
+                let current = vault.read(path)?;
+                let text = props_text(&current.text, &checked, now)?;
+                write_atomic(&vault.path_of(path)?, text.as_bytes())?;
+                let note = vault.read(path)?;
+                paths.sort();
+                paths.dedup();
+                Ok(Change {
+                    message: format!("props: {}", note.meta.title),
+                    paths,
+                    value: note,
+                })
+            })();
+            if finished.is_err() {
+                done.put_back();
             }
-            let current = vault.read(path)?;
-            let text = props_text(&current.text, &checked, now)?;
-            write_atomic(&vault.path_of(path)?, text.as_bytes())?;
-            let note = vault.read(path)?;
-            paths.sort();
-            paths.dedup();
-            Ok(Change {
-                message: format!("props: {}", note.meta.title),
-                paths,
-                value: note,
-            })
+            finished
         })
     }
 

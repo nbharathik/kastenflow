@@ -129,8 +129,10 @@
     {
       "elements": [
         {
+          "h": 83.36,
           "id": "e-gomj3kaf",
           "placeholder": "title",
+          "rotation": 0,
           "text": {
             "paragraphs": [
               {
@@ -142,7 +144,10 @@
               }
             ]
           },
-          "type": "text"
+          "type": "text",
+          "w": 823.15,
+          "x": 72.85,
+          "y": 48.64
         },
         {
           "h": 90,
@@ -166,7 +171,7 @@
                   {
                     "b": true,
                     "color": "bg1",
-                    "size": 24,
+                    "size": 20,
                     "t": "Model"
                   }
                 ]
@@ -201,7 +206,7 @@
                   {
                     "b": true,
                     "color": "bg1",
-                    "size": 24,
+                    "size": 20,
                     "t": "Host"
                   }
                 ]
@@ -331,6 +336,116 @@
           "w": 60,
           "x": 590,
           "y": 245
+        },
+        {
+          "columns": [
+            160,
+            160,
+            160
+          ],
+          "h": 88,
+          "headerRow": true,
+          "id": "e-7ogmvjex",
+          "rows": [
+            {
+              "cells": [
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "size": 20,
+                            "t": "hi"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "size": 20,
+                            "t": "hi"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "size": 20,
+                            "t": ""
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "height": 44
+            },
+            {
+              "cells": [
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "size": 20,
+                            "t": ""
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "size": 20,
+                            "t": ""
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "text": {
+                    "paragraphs": [
+                      {
+                        "runs": [
+                          {
+                            "size": 20,
+                            "t": ""
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "height": 44
+            }
+          ],
+          "type": "table",
+          "w": 480,
+          "x": 328.89,
+          "y": 31.36
         }
       ],
       "id": "s-9zzm6ti7",
@@ -681,6 +796,11 @@
       ],
       "id": "s-xpny1g0z",
       "layout": "quote"
+    },
+    {
+      "elements": [],
+      "id": "s-cychema4",
+      "layout": "blank"
     }
   ],
   "theme": {

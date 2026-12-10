@@ -35,20 +35,26 @@ pub const MAX_GENERATED_PNG: usize = 2 * 1024 * 1024;
 /// The most pixels a side of a PNG may have.
 pub const MAX_GENERATED_SIDE: u32 = 4_000;
 
-/// What the code makes: an SVG picture, or the same drawing as a PNG.
+/// What the code makes: an SVG picture, the same drawing as a PNG, or (a deck's saved script) typed slide steps as
+/// JSON text.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum GeneratorOutput {
     #[default]
     Svg,
     Png,
+    Steps,
 }
+
+/// The most JSON text a script may return.
+pub const MAX_GENERATED_STEPS: usize = 1024 * 1024;
 
 impl GeneratorOutput {
     pub fn word(self) -> &'static str {
         match self {
             GeneratorOutput::Svg => "svg",
             GeneratorOutput::Png => "png",
+            GeneratorOutput::Steps => "steps",
         }
     }
 }

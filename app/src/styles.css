@@ -41,6 +41,9 @@
   --color-muted: #64615c;
   --color-faint: #6f6c67;
   --color-accent: #0075de;
+  /* A fourth, quietest level for disabled and decorative marks only: not
+     for text that has to be read. */
+  --color-ghost: color-mix(in srgb, var(--color-ink) 38%, transparent);
   /* Derived: hover wash, the accent's soft tint and strong text on it. */
   --color-hover: color-mix(in srgb, var(--color-ink) 6%, transparent);
   --color-soft: color-mix(in srgb, var(--color-accent) 10%, transparent);
@@ -99,6 +102,7 @@
   --radius-2xl: 12px;
   --radius-3xl: 12px;
   --radius-4xl: 12px;
+  --radius-full: 9999px;
 
   /* Shadows: many faint layers (each under 5%) instead of one dark one. */
   --shadow-card: 0 0 0 1px rgb(0 0 0 / 0.02), 0 1px 3px rgb(0 0 0 / 0.03), 0 4px 14px rgb(0 0 0 / 0.03);
@@ -107,6 +111,48 @@
   --shadow-hover: 0 0 0 1px rgb(0 0 0 / 0.015), 0 2px 5px rgb(0 0 0 / 0.035), 0 6px 16px rgb(0 0 0 / 0.045);
   --shadow-pop: 0 0 0 1px rgb(15 15 15 / 0.06), 0 3px 6px rgb(15 15 15 / 0.06), 0 9px 24px rgb(15 15 15 / 0.12);
   --shadow-modal: 0 0 0 1px rgb(15 15 15 / 0.05), 0 12px 32px rgb(15 15 15 / 0.12), 0 32px 80px rgb(15 15 15 / 0.14);
+
+  /* Spacing: a 4-point scale for gaps and padding written in CSS. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  /* The shared content edge: a view's header, toolbars and lists start on
+     this line from the window's side. */
+  --gutter: 24px;
+  /* Control heights: small, usual, large buttons and fields; a list row. */
+  --control-sm: 24px;
+  --control: 28px;
+  --control-lg: 32px;
+  --row: 36px;
+  /* A navigation, menu or palette row. */
+  --row-nav: 28px;
+  /* Frames: a page's text column, a view, a wide view. */
+  --frame-page: 708px;
+  --frame-view: 1120px;
+  --frame-wide: 1480px;
+
+  /* The stacking scale: raw numbers of 10 or more never go in a feature. */
+  --z-sticky: 20;
+  --z-float: 30;
+  --z-surface: 55;
+  --z-overlay: 60;
+  --z-popover: 70;
+  --z-submenu: 80;
+  --z-toast: 90;
+  --z-show: 95;
+  --z-tooltip: 100;
+
+  /* The focus ring, as the app draws it. */
+  --focus-ring: 2px solid color-mix(in srgb, var(--color-accent) 70%, transparent);
+  --focus-offset: 1px;
+  --focus-inset: -2px;
+  /* An accent button under the pointer: a touch lighter. */
+  --color-accent-hover: color-mix(in srgb, var(--color-accent) 92%, white);
 
   --font-sans:
     "Inter Variable", Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Helvetica,
@@ -144,6 +190,9 @@
   --color-muted: #a3a29f;
   --color-faint: #8f8e8b;
   --color-accent: #4b9bf5;
+  /* The dark accents are light colours: dark text on them reads at 4.5:1 or more on every accent below
+     (white would be 2.3 to 3). */
+  --color-on-accent: #141413;
   --color-danger: #ff7369;
   --color-success: #4cc38a;
   --color-warning: #f0b43c;
@@ -173,14 +222,16 @@
 :root[data-theme="dark"][data-accent="violet"] {
   --color-accent: #9486ff;
 }
+/* Green and orange are darker in light mode than they look best at, so that white text on a button of them
+   reads at 4.5:1 or more. */
 :root[data-accent="green"] {
-  --color-accent: #1a9a5f;
+  --color-accent: #15804d;
 }
 :root[data-theme="dark"][data-accent="green"] {
   --color-accent: #3fbf85;
 }
 :root[data-accent="orange"] {
-  --color-accent: #e8590c;
+  --color-accent: #c2410c;
 }
 :root[data-theme="dark"][data-accent="orange"] {
   --color-accent: #ff8a3d;
@@ -197,6 +248,31 @@
 :root[data-theme="dark"][data-accent="graphite"] {
   --color-accent: #d4d4d8;
   --color-on-accent: #18181b;
+}
+
+/* Each accent as a swatch in Settings, whichever accent is on now. */
+:root {
+  --swatch-blue: #0075de;
+  --swatch-violet: #6d5dfc;
+  --swatch-green: #15804d;
+  --swatch-orange: #c2410c;
+  --swatch-pink: #d6336c;
+  --swatch-graphite: #3f3f46;
+  /* The small pictures on the theme cards, the same in both themes. */
+  --preview-light-canvas: #ffffff;
+  --preview-light-panel: #f1f1ef;
+  --preview-light-ink: #37352f;
+  --preview-dark-canvas: #191919;
+  --preview-dark-panel: #252525;
+  --preview-dark-ink: #e6e6e4;
+}
+:root[data-theme="dark"] {
+  --swatch-blue: #4b9bf5;
+  --swatch-violet: #9486ff;
+  --swatch-green: #3fbf85;
+  --swatch-orange: #ff8a3d;
+  --swatch-pink: #f472a8;
+  --swatch-graphite: #d4d4d8;
 }
 
 html,
@@ -221,8 +297,8 @@ body {
 
 /* Keyboard focus is always visible, in the accent colour. */
 :where(button, a, select, input[type="checkbox"], input[type="radio"], [role="option"], [role="tab"], summary):focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-accent) 70%, transparent);
-  outline-offset: 1px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 /* Thin, quiet scrollbars. */

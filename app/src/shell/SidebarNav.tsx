@@ -3,7 +3,6 @@
 // "More views" row that opens the list of all of them in place.
 
 import { useBrowserOn } from "../features/browser/prefs";
-import { isCapturesPlace, useCapturesShown } from "../features/extension/captures";
 import { usePendingCount } from "../features/review/store";
 import { usePluginsVersion } from "../plugins/registry";
 import { usePrefs } from "../features/workspace/prefs";
@@ -17,12 +16,11 @@ import { NavList } from "./NavList";
 
 /** The view in the focused tab, as the list names it: a journal page is the journal. */
 const openView = (s: ReturnType<typeof useWorkspace.getState>): string =>
-  s.place.view === "page" && s.place.path?.startsWith("journal/") ? "journal" : s.place.view === "web" ? "browser" : isCapturesPlace(s.place) ? "captures" : s.place.view;
+  s.place.view === "page" && s.place.path?.startsWith("journal/") ? "journal" : s.place.view === "web" ? "browser" : s.place.view;
 
 export function SidebarNav() {
-  // Lists the Browser once it is turned on, and Captures once there are some or a way to make them is on.
+  // Lists the Browser once it is turned on.
   useBrowserOn();
-  useCapturesShown();
   // And the rows plugins add, while they are on.
   usePluginsVersion();
   const pins = useNavPins();

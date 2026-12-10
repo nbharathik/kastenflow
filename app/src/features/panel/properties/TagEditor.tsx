@@ -4,6 +4,7 @@
 import { useId, useMemo, useState } from "react";
 
 import type { NoteMeta, TagSchema } from "../../../lib/vault/types";
+import { composing } from "../../pages/editor/ui/ime";
 import { useWorkspace } from "../../workspace/store";
 import { chipStyle, schemaOf, swatch } from "./schemas";
 
@@ -112,6 +113,7 @@ function TagInput({ tags, schemas, onAdd, onDone }: { tags: string[]; schemas: T
         }}
         onBlur={onDone}
         onKeyDown={(e) => {
+          if (composing(e.nativeEvent)) return;
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
             const step = e.key === "ArrowDown" ? 1 : -1;

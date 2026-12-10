@@ -30,7 +30,7 @@ export const MAX_QUERY_LIMIT = 10_000;
  * Kept in step with `CSP` of `kasten_core::smart`.
  */
 export const SMART_CSP =
-  "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; webrtc 'block'; base-uri 'none'; form-action 'none'";
 
 /** The policy for a page, with web pictures when the person allowed them. */
 export function smartCsp(webImages: boolean): string {
@@ -174,12 +174,15 @@ export type BridgeCall =
   | { kind: "addTags"; args: { id: string; tags: string[] } }
   | { kind: "createNote"; args: { title: string; tags?: string[]; props?: Props; body?: string; project?: string } }
   | { kind: "append"; args: { id: string; md: string } }
-  | { kind: "toggleTodo"; args: { id: string; index: number } };
+  | { kind: "toggleTodo"; args: { id: string; index: number } }
+  // A Studio's own data (the app answers a smart page that these are not calls it knows).
+  | { kind: "dataGet"; args: { key: string } }
+  | { kind: "dataSet"; args: { key: string; value: unknown } };
 
 export type BridgeKind = BridgeCall["kind"];
 export type BridgeRequest = BridgeCall & { id: number };
 
-export const WRITE_KINDS: readonly BridgeKind[] = ["update", "addTags", "createNote", "append", "toggleTodo"];
+export const WRITE_KINDS: readonly BridgeKind[] = ["update", "addTags", "createNote", "append", "toggleTodo", "dataSet"];
 
 /** Whether the call changes the vault (and so runs as an agent actor). */
 export function isWriteCall(call: { kind: BridgeKind }): boolean {

@@ -164,10 +164,11 @@ describe("the presenter's view", () => {
 
   it("has a Close button only when it can close", async () => {
     await render(view({ h: 0, v: 0, f: -1 }));
-    expect(host.querySelector(".ks-pv-head > .ks-pv-button")).toBeNull();
+    const close = () => [...host.querySelectorAll<HTMLButtonElement>(".ks-pv-head > .ks-pv-button")].find((b) => b.textContent === "Close");
+    expect(close()).toBeUndefined();
     const onClose = vi.fn();
     await render(view({ h: 0, v: 0, f: -1 }, { onClose }));
-    host.querySelector<HTMLButtonElement>(".ks-pv-head > .ks-pv-button")?.click();
+    close()?.click();
     expect(onClose).toHaveBeenCalled();
   });
 });

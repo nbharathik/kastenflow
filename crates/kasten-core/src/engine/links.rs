@@ -6,9 +6,10 @@ use std::collections::HashMap;
 
 use super::Kasten;
 use crate::error::Result;
-use crate::links::keep::{keep_after_moves, keep_in_vault};
+use crate::links::keep::{Kept, keep_after_moves_with, keep_in_vault_with};
 use crate::links::path_key;
 use crate::note::NoteMeta;
+use crate::rollback::Rollback;
 use crate::vault::Vault;
 
 impl Kasten {
@@ -33,23 +34,37 @@ impl Kasten {
 
     /// After `moves`, keeps every link to the moved notes, and in them,
     /// going where it went. `notes` is every note before the moves.
-    pub(crate) fn keep_after(
+    /// Every note it writes is noted in `done`, for the op to put back if a
+    /// later step fails; the notes it could not rewrite are named.
+    pub(crate) fn keep_after_with(
         &self,
         vault: &Vault,
         notes: &[NoteMeta],
         moves: &[(String, String)],
-    ) -> Result<Vec<String>> {
+        done: &mut Rollback,
+    ) -> Result<Kept> {
         let moved: Vec<&NoteMeta> = moves
             .iter()
             .filter_map(|(from, _)| notes.iter().find(|n| &n.path == from))
             .collect();
         let candidates = self.linking_any(&moved, &[])?;
-        keep_after_moves(vault, notes, moves, &candidates)
+        keep_after_moves_with(vault, notes, moves, &candidates, done)
     }
 
     /// After making `note`, whose title other notes may have, keeps the
     /// links to those notes going where they went.
     pub(crate) fn keep_for_new(&self, vault: &Vault, note: &NoteMeta) -> Result<Vec<String>> {
+        self.keep_for_new_with(vault, note, &mut Rollback::default())
+    }
+
+    /// `keep_for_new`, noting every note it writes in `done`, so an op whose
+    /// later step fails puts the links back with the rest.
+    pub(crate) fn keep_for_new_with(
+        &self,
+        vault: &Vault,
+        note: &NoteMeta,
+        done: &mut Rollback,
+    ) -> Result<Vec<String>> {
         let namesakes = self
             .index()
             .by_title(&note.title)?
@@ -66,6 +81,6 @@ impl Kasten {
             .chain(std::iter::once(note.clone()))
             .collect();
         let candidates = self.index().linking(&note.title)?;
-        keep_in_vault(vault, &before, &after, &HashMap::new(), &candidates)
+        keep_in_vault_with(vault, &before, &after, &HashMap::new(), &candidates, done)
     }
 }

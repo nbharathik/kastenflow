@@ -21,7 +21,14 @@ pub struct Applied {
     pub temperature: Option<f64>,
     /// The longest answer. Under a thinking budget it is always set, above it.
     pub max_output: Option<u32>,
+    /// A Claude 5 model's effort: with it the request thinks adaptively (never
+    /// with a budget) and asks for the edited-history option.
+    pub claude_effort: Option<&'static str>,
 }
+
+/// The longest answer of a Claude 5 model: its thinking counts against the
+/// same limit, and these models think at length.
+pub const CLAUDE_5_MAX_TOKENS: u32 = 64_000;
 
 fn in_range<T: PartialOrd + Copy>(range: &Range<T>, value: T) -> bool {
     value >= range.min && value <= range.max
@@ -119,17 +126,36 @@ pub fn apply(
 ) -> Result<HttpModel, String> {
     let mut caps = lookup(route_of(model.kind(), model.url()), model.model_name());
     caps.effort_refused = effort_refused;
-    let mut applied = match settings.filter(|s| !s.is_empty()) {
+    let applied = match settings.filter(|s| !s.is_empty()) {
         Some(settings) => resolve(&caps, settings)?,
         None => Applied::default(),
     };
-    if applied.max_output.is_none() {
-        applied.max_output = roomy_answer(&caps);
-    }
+    let applied = with_defaults(&caps, applied);
     if applied == Applied::default() {
         return Ok(model);
     }
     Ok(model.with_settings(applied))
+}
+
+/// `applied` with what the model's family asks of every request: a longer
+/// answer, and for a Claude 5 model adaptive thinking at its own effort.
+/// What the person set is kept.
+pub(super) fn with_defaults(caps: &ModelCapabilities, mut applied: Applied) -> Applied {
+    if caps.claude_effort.is_some() {
+        applied.claude_effort = caps.claude_effort;
+        applied.max_output.get_or_insert(CLAUDE_5_MAX_TOKENS);
+    }
+    if applied.max_output.is_none() {
+        applied.max_output = roomy_answer(caps);
+    }
+    applied
+}
+
+/// What a request to the Anthropic API for `model` carries when the person
+/// has set nothing.
+#[cfg(test)]
+pub fn defaults_for(model: &str) -> Applied {
+    with_defaults(&lookup(Route::AnthropicMessages, model), Applied::default())
 }
 
 /// The longest answer to ask of OpenAI's own models, which the table knows:

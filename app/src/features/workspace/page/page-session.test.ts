@@ -81,6 +81,22 @@ describe("PageSession", () => {
     expect(session.currentHash).toBe((await vault.read(session.path)).hash);
   });
 
+  it("makes a title and a header change against the page as it was read, so a change made outside is not written over", async () => {
+    const { vault, events, open } = setup();
+    const session = await open();
+    const read = await vault.read("library/notes.md");
+    const rename = vi.spyOn(vault, "rename");
+    const setMeta = vi.spyOn(vault, "setMeta");
+    session.rename("Notes, renamed");
+    session.editHeader("icon", "🚀");
+    await session.flush();
+    expect(rename).toHaveBeenCalledWith("library/notes.md", "Notes, renamed", read.hash);
+    // After the rename the page has a new hash, which the next change is checked against.
+    expect(setMeta).toHaveBeenCalledWith(session.path, "icon", "🚀", expect.any(String));
+    expect(setMeta.mock.calls[0]![3]).not.toBe(read.hash);
+    expect(events.onError).not.toHaveBeenCalled();
+  });
+
   it("keeps the editor's version as a copy when the file changed meanwhile", async () => {
     const { vault, events, open } = setup();
     const session = await open();

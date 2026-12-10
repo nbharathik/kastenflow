@@ -17,12 +17,13 @@ import { PageAids } from "./page-aids.ts";
 import { ReviewCommands } from "./review.ts";
 import { followReferences } from "./references.ts";
 import { SaveQueue } from "./save.ts";
-import { scopeOf, validPath } from "./scope.ts";
+import { followChange, followLoad, same } from "./follow.ts";
+import { scopeOf } from "./scope.ts";
 import { SlideClipboard } from "./slide-clipboard.ts";
 import { SlideCommands } from "./slides.ts";
 import { StepCommands } from "./steps.ts";
 import { StepLog } from "../undo-history/step-log.ts";
-import { type CellSelection, cellsAfter, isTableIn, sameSelection } from "../table/cells.ts";
+import type { CellSelection } from "../table/cells.ts";
 import { TableCommands } from "../table/commands.ts";
 import { TextCommands } from "./text-commands.ts";
 import type { EditStart, EditorState, Tool } from "./types.ts";
@@ -35,8 +36,6 @@ export interface SessionOptions {
 }
 
 type How = "replace" | "add" | "toggle";
-
-const same = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 export class EditorSession {
   readonly host: SlidesHost;
@@ -63,6 +62,10 @@ export class EditorSession {
   private readonly saver: SaveQueue;
   private readonly onError: (message: string) => void;
   private readonly listeners = new Set<() => void>();
+  private readonly disposers: (() => void)[] = [];
+  /** How the text box or table cell that is open puts the words typed so far into the deck: it registers while it is open. */
+  private readonly openWriters = new Set<() => void>();
+  private disposed = false;
   private engine: DeckEngine;
   private stopListening: () => void = () => {};
   private readonly stopReferences: () => void;
@@ -173,39 +176,13 @@ export class EditorSession {
   /** The engine changed: keep the slide, selection and history in step, and save. */
   private follow(deck: Deck, changes: Changes): void {
     const before = this.current;
-    let slideId = before.slideId;
-    if (!deck.slides.some((s) => s.id === slideId)) {
-      const was = before.deck.slides.findIndex((s) => s.id === slideId);
-      slideId = deck.slides[Math.min(Math.max(was, 0), deck.slides.length - 1)]?.id ?? "";
-    } else if (this.replaying && !(slideId in changes.slides)) {
-      // Undo and redo show what they changed.
-      const shown = deck.slides.find((s) => s.id in changes.slides && changes.slides[s.id]);
-      if (shown) slideId = shown.id;
-    }
-    const shown = deck.slides.find((s) => s.id === slideId);
-    // Going into a group holds only while the group is there; on another slide it is gone.
-    const into = slideId === before.slideId ? validPath(shown, before.inside) : [];
-    const inside = same(into, before.inside) ? before.inside : into;
-    const onSlide = new Set(scopeOf(shown, inside).map((e) => e.id));
-    const selection = slideId === before.slideId ? before.selection.filter((id) => onSlide.has(id)) : [];
-    const picked = slideId === before.slideId ? cellsAfter(before.cells, selection, scopeOf(shown, inside)) : null;
-    const cells = sameSelection(picked, before.cells) ? before.cells : picked;
-    // A table is edited a cell at a time: with no cell picked there is nothing open.
-    const editing = slideId === before.slideId && before.editing && onSlide.has(before.editing) && (cells !== null || !isTableIn(shown, before.editing)) ? before.editing : null;
-    const alive = new Set(deck.slides.map((s) => s.id));
-    const kept = before.slideSelection.filter((id) => alive.has(id));
-    const slideSelection = slideId === before.slideId ? (kept.includes(slideId) ? kept : [slideId, ...kept]) : [slideId];
+    const followed = followChange(before, deck, changes, this.replaying);
     this.revision += 1;
     const nothing = Object.keys(changes.slides).length === 0 && !changes.order && !changes.theme && !changes.meta;
     this.stepLog.note(this.replaying, this.engine.undoLabel, nothing);
     this.patch({
       deck,
-      slideId,
-      inside,
-      selection: same(selection, before.selection) ? before.selection : selection,
-      slideSelection: same(slideSelection, before.slideSelection) ? before.slideSelection : slideSelection,
-      editing,
-      cells,
+      ...followed,
       ...this.history(),
       // A change never settles a conflict: only loading their version or keeping the editor's does.
       saving: this.saver.conflicted ? before.saving : { status: "unsaved" },
@@ -356,13 +333,29 @@ export class EditorSession {
 
   // ---- files
 
-  /** Saves now. */
+  /**
+   * Called by an open text box or table cell: `write` puts the words typed so far into the deck, and is run before every save and when the
+   * editor closes, so words not yet handed over (the box has not been left) are in the file. Returns how to forget it.
+   */
+  registerOpenWriter(write: () => void): () => void {
+    this.openWriters.add(write);
+    return () => void this.openWriters.delete(write);
+  }
+
+  /** Puts the words typed in the open text box or cell into the deck. */
+  private commitOpen(): void {
+    for (const write of [...this.openWriters]) write();
+  }
+
+  /** Saves now, the words typed in an open text box or cell too. */
   flush(): Promise<void> {
+    this.commitOpen();
     return this.saver.flush();
   }
 
   /** Puts the editor's version in the file even though the file changed. */
   overwrite(): Promise<void> {
+    this.commitOpen();
     return this.saver.flush({ overwrite: true });
   }
 
@@ -376,6 +369,23 @@ export class EditorSession {
     else this.saver.hold(text);
   }
 
+  /**
+   * The host changed the file for the editor (a script run) and answers with the text it wrote: the deck becomes it as one step of
+   * undo, with the history kept, and the file is known as written so its echo is not a conflict. Only when everything is saved;
+   * answers false (and does nothing) otherwise or when the text is not a deck, so the file watcher's `receive` goes on as before.
+   */
+  adopt(text: string): boolean {
+    if (this.saver.isOwn(text)) return true;
+    if (this.current.saving.status !== "saved") return false;
+    const probe = this.run(() => DeckEngine.open(text));
+    if (!probe) return false;
+    const deck = probe.deck;
+    probe.dispose();
+    this.saver.markClean(text);
+    this.host.synced?.(text);
+    return this.run(() => this.engine.apply("replace_deck", { deck })) !== undefined;
+  }
+
   /** Replaces the deck with the text of a file (theirs after a conflict, or a change made outside). */
   load(text: string): void {
     const next = this.run(() => DeckEngine.open(text));
@@ -384,24 +394,14 @@ export class EditorSession {
     this.engine.dispose();
     this.engine = next;
     this.listen();
-    const slideId = next.deck.slides.some((s) => s.id === this.current.slideId) ? this.current.slideId : (next.deck.slides[0]?.id ?? "");
-    // What is selected stays selected where it is still on the slide: a change made outside (an assistant's) does not lose the person's place.
-    const loaded = next.deck.slides.find((s) => s.id === slideId);
-    const inside = slideId === this.current.slideId ? validPath(loaded, this.current.inside) : [];
-    const onSlide = new Set(scopeOf(loaded, inside).map((e) => e.id));
-    const kept = slideId === this.current.slideId ? this.current.selection.filter((id) => onSlide.has(id)) : [];
+    const followed = followLoad(this.current, next.deck);
     this.saver.markClean(text);
     this.host.synced?.(text);
     this.stepLog.reset();
     this.revision += 1;
     this.patch({
       deck: next.deck,
-      slideId,
-      inside,
-      selection: same(kept, this.current.selection) ? this.current.selection : kept,
-      slideSelection: [slideId],
-      editing: null,
-      cells: slideId === this.current.slideId ? cellsAfter(this.current.cells, kept, scopeOf(loaded, inside)) : null,
+      ...followed,
       ...this.history(),
       saving: { status: "saved" },
       revision: this.revision,
@@ -409,11 +409,26 @@ export class EditorSession {
     });
   }
 
-  /** Stops following the engine and writes what is unsaved. */
+  /** Calls `stop` when the session is disposed: for what follows this session from outside, such as its lint service. */
+  onDispose(stop: () => void): void {
+    this.disposers.push(stop);
+  }
+
+  /** Stops following the engine, writes what is unsaved and frees the engine's WebAssembly memory. */
   async dispose(): Promise<void> {
-    this.stopListening();
-    this.stopReferences();
-    await this.saver.flush();
-    this.listeners.clear();
+    if (this.disposed) return;
+    this.disposed = true;
+    try {
+      // Before the engine is let go: what is typed in an open box is written with the rest.
+      this.commitOpen();
+      this.stopListening();
+      this.stopReferences();
+      await this.saver.flush();
+    } finally {
+      for (const stop of this.disposers.splice(0)) stop();
+      this.listeners.clear();
+      this.openWriters.clear();
+      this.engine.dispose();
+    }
   }
 }

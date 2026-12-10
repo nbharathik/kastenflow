@@ -86,7 +86,7 @@ describe("the commands", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({ task: "shorten", slideId: session.slide.id, elementIds: [id] });
     expect(asked[0]?.prompt).toContain(id as string);
-    expect(context.ui.state.panel).toBe("ai");
+    expect(context.ui.state.dock).toBe("ai");
   });
 
   it("tell the person when the assistant would not take the request", async () => {
@@ -105,6 +105,6 @@ describe("the commands", () => {
     Object.assign(second.host, { pickPage: vi.fn(async () => null) });
     await runCommand("ai.build", second.context);
     expect(second.asked).toHaveLength(0);
-    expect(second.context.ui.state.panel).not.toBe("ai");
+    expect(second.context.ui.state.dock).not.toBe("ai");
   });
 });

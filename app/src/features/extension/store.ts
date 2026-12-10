@@ -1,8 +1,7 @@
 // What the window knows of the extension's door: the app's latest answer, kept
-// here so Settings, the sidebar's Captures entry and the palette agree. Every
+// here so Settings and the palette agree. Every
 // change goes through the app; this only holds what it said last.
 
-import { useEffect } from "react";
 import { create } from "zustand";
 
 import { extensionBackend } from "./backend";
@@ -42,22 +41,8 @@ export const useExtension = create<ExtensionState>()((set) => ({
   },
 }));
 
-let loading = false;
-
-/** Whether the door is switched on, for views that list it; reads the app's answer once. */
-export function useExtensionOn(): boolean {
-  const on = useExtension((s) => s.status?.enabled ?? false);
-  useEffect(() => {
-    if (useExtension.getState().status !== null || loading) return;
-    loading = true;
-    void useExtension.getState().refresh();
-  }, []);
-  return on;
-}
-
-/** For tests: forgets what the app said, and that it was asked. */
+/** For tests: forgets what the app said. */
 export function resetExtension(): void {
-  loading = false;
   useExtension.setState({ status: null, at: 0, problem: null });
 }
 

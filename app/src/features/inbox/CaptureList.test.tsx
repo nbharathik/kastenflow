@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { derive } from "../workspace/store-layout";
@@ -28,8 +28,13 @@ async function start() {
 
 const row = (title: string) => screen.getByRole("button", { name: new RegExp(`^${title}`) });
 
+const realTrash = useWorkspace.getState().trash;
+
 beforeEach(() => localStorage.clear());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  useWorkspace.setState({ trash: realTrash });
+});
 
 describe("the Inbox list from the keyboard", () => {
   it("moves with arrow keys and marks the focused card done", async () => {
@@ -46,6 +51,30 @@ describe("the Inbox list from the keyboard", () => {
     expect((await vault.list()).some((n) => n.path === "inbox/two.md")).toBe(false);
     // The card below takes the focus.
     await waitFor(() => expect(document.activeElement).toBe(row("Third thought")));
+  });
+
+  it("a held D marks one card done, and a key while it runs or a dialog is open does nothing", async () => {
+    await start();
+    const trash = vi.fn(() => new Promise<string | null>(() => {}));
+    useWorkspace.setState({ trash });
+    row("First thought").focus();
+    await act(async () => fireEvent.keyDown(document.activeElement!, { key: "d" }));
+    for (let i = 0; i < 3; i++) await act(async () => fireEvent.keyDown(document.activeElement!, { key: "d", repeat: true }));
+    await act(async () => fireEvent.keyDown(document.activeElement!, { key: "d" }));
+    expect(trash).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing while a dialog is open", async () => {
+    await start();
+    const trash = vi.fn(() => Promise.resolve<string | null>(null));
+    useWorkspace.setState({ trash });
+    const dialog = document.createElement("div");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.append(dialog);
+    row("First thought").focus();
+    await act(async () => fireEvent.keyDown(document.activeElement!, { key: "d" }));
+    dialog.remove();
+    expect(trash).not.toHaveBeenCalled();
   });
 
   it("opens the tag picker with T", async () => {

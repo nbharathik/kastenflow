@@ -51,5 +51,7 @@ describe("task filters", () => {
     ]);
     expect(groupTasks(open, "day", TODAY, title).map((g) => g.label)).toEqual(["Overdue", "Today", "Wednesday, 30 September 2026", "Tuesday, 1 December 2026", "No day"].map((l, i) => (i === 2 || i === 3 ? expect.any(String) : l)));
     expect(placesOf([{ folder: "study", title: "Note-taking study" }, { folder: "trip", title: "Seaside trip" }]).map((p) => p.label)).toEqual(["Everywhere", "Note-taking study", "Seaside trip", "Journal", "Other pages"]);
+    // Names sort naturally: Project 2 before Project 10.
+    expect(placesOf([{ folder: "a", title: "Project 10" }, { folder: "b", title: "Project 2" }]).map((p) => p.label).slice(1, 3)).toEqual(["Project 2", "Project 10"]);
   });
 });

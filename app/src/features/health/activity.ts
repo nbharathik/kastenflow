@@ -3,7 +3,7 @@
 // (index, external-edit copies, proposals, backup). The most urgent state is
 // shown; the others are listed behind it, so nothing is hidden by a calmer word.
 
-import type { Health } from "../../lib/vault/health-types";
+import type { ActivityFacts } from "../../lib/vault/health-types";
 import type { SaveState } from "../workspace/page/page-session";
 
 export type ActivityState = "saved" | "saving" | "indexing" | "external" | "proposed" | "stale" | "failed";
@@ -29,8 +29,8 @@ export interface ActivityInput {
   saves: Readonly<Record<string, SaveState>>;
   /** The last commit or push the core could not finish, if any. */
   commitError: string | null;
-  /** The health report; none yet in the first moments, or when the vault has none. */
-  health: Health | null;
+  /** The light health look (a whole report fits it); none yet in the first moments, or when the vault has none. */
+  health: ActivityFacts | null;
 }
 
 export interface Condition {
@@ -82,7 +82,7 @@ function conditionsOf({ saves, commitError, health }: ActivityInput): Condition[
   return found;
 }
 
-function staleDetail(health: Health | null): string {
+function staleDetail(health: ActivityFacts | null): string {
   if (health?.backup.behind) return "Another computer backed up changes this one does not have. Get latest in Settings.";
   if (health?.backup.state === "unconfirmed") return "The vault names a backup that no one confirmed on this computer, so nothing is pushed yet.";
   if (health?.backup.state === "stale") return "The last backup is over a day old.";

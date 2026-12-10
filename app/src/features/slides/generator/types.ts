@@ -14,6 +14,8 @@ export interface RunRequest {
   theme: Record<string, string>;
   /** How long the code may run before the frame is ended, in milliseconds. */
   timeoutMs: number;
+  /** `steps` runs a deck's saved script: it gets the deck builder and answers with slide steps (`steps`), not a picture. */
+  mode?: "steps";
 }
 
 /** Where in the code something went wrong. */
@@ -23,12 +25,12 @@ export interface CodeError {
   column?: number;
 }
 
-export type RunOutcome = { ok: true; svg: string; logs: string[]; warnings: string[] } | { ok: false; error: CodeError };
+export type RunOutcome = { ok: true; svg: string; steps?: string; logs: string[]; warnings: string[] } | { ok: false; error: CodeError };
 
 /** What a frame says to the window. Anything else it posts is ignored. */
 export type FrameMessage =
   | { type: "ready" }
-  | { type: "result"; id: string; svg: string; logs: string[]; warnings: string[] }
+  | { type: "result"; id: string; svg: string; steps?: string; logs: string[]; warnings: string[] }
   | { type: "error"; id: string; message: string; line: number | null; column: number | null };
 
 /** The longest SVG the window takes from a frame, in characters. */

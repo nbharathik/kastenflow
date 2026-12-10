@@ -5,6 +5,8 @@ import { addDays, dayFrom } from "../../../lib/dates";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
+import { derive } from "../../workspace/store-layout";
+import { initialLayout } from "../../workspace/tabs";
 import { ProjectJournalButton } from "./JournalButton";
 import { TodayStrip } from "./TodayStrip";
 
@@ -34,7 +36,7 @@ beforeEach(async () => {
   localStorage.clear();
   vault = new MemoryVault(SEED);
   project = (await vault.read(PROJECT)).meta;
-  useWorkspace.setState({ place: { view: "home" }, back: [], forward: [], toasts: [] });
+  useWorkspace.setState({ ...derive(initialLayout()), toasts: [] });
   await useWorkspace.getState().connect({ client: vault });
 });
 afterEach(() => {
@@ -103,6 +105,25 @@ describe("the project journal button and peek", () => {
     expect((await vault.read(`projects/trip/journal/${TODAY.slice(0, 4)}/${TODAY}.md`)).text).toMatch(/- \d{2}:\d{2} Fixed the sort\n$/);
   });
 
+  it("keeps the next line typed while a slow first save finishes", async () => {
+    const real = vault.journalAppend.bind(vault);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.spyOn(vault, "journalAppend").mockImplementationOnce(async (...args) => {
+      await gate;
+      return real(...args);
+    });
+    render(<ProjectJournalButton project={project} />);
+    const peek = await openPeek();
+    const box = (await within(peek).findByRole("textbox", { name: "Add an entry" })) as HTMLInputElement;
+    typeLine(box, "First line");
+    fireEvent.change(box, { target: { value: "Second line" } });
+    release();
+    await waitFor(() => expect(vault.journalAppend).toHaveBeenCalledTimes(1));
+    await within(peek).findByText(/First line/);
+    expect(box.value).toBe("Second line");
+  });
+
   it("says so when the entry could not be added, and keeps the words", async () => {
     vi.spyOn(vault, "journalAppend").mockRejectedValue(new Error("The journal is locked"));
     render(<ProjectJournalButton project={project} />);
@@ -152,6 +173,92 @@ describe("the project journal button and peek", () => {
     await act(async () => fireEvent.click(within(peek).getByRole("button", { name: "Open as page" })));
     await waitFor(() => expect(useWorkspace.getState().place.path).toBe("projects/trip/journal/2026/2026-10-02.md"));
     expect(screen.queryByRole("dialog", { name: "Project journal" })).toBeNull();
+    // It is a pane to the right; the page that was open stays in its own pane.
+    expect(useWorkspace.getState().layout.panes).toHaveLength(2);
+  });
+
+  it("opens today as a page to the right only when asked, and makes the day then (never on looking)", async () => {
+    const journal = vi.spyOn(vault, "journal");
+    render(<ProjectJournalButton project={project} />);
+    const peek = await openPeek();
+    await within(peek).findByText("Nothing written today yet.");
+    expect(journal).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(within(peek).getByRole("button", { name: "Open as page" })));
+    await waitFor(() => expect(useWorkspace.getState().place.path).toBe(`projects/trip/journal/${TODAY.slice(0, 4)}/${TODAY}.md`));
+    expect(journal).toHaveBeenCalledTimes(1);
+    expect(useWorkspace.getState().layout.panes).toHaveLength(2);
+  });
+});
+
+describe("the peek while things are going on", () => {
+  it("leaves the day that was clicked while an entry was being added as it is", async () => {
+    const real = vault.journalAppend.bind(vault);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.spyOn(vault, "journalAppend").mockImplementationOnce(async (...args) => {
+      await gate;
+      return real(...args);
+    });
+    render(<ProjectJournalButton project={project} />);
+    const peek = await openPeek();
+    const box = await within(peek).findByRole("textbox", { name: "Add an entry" });
+    typeLine(box, "Added meanwhile");
+    const days = await within(peek).findByRole("region", { name: "Earlier days" });
+    fireEvent.click(await within(days).findByRole("button", { name: /2026-10-02/ }));
+    await within(peek).findByText(/Packed/);
+    release();
+    await waitFor(() => expect(vault.journalAppend).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    await waitFor(() => expect(within(days).getAllByRole("listitem").length).toBeGreaterThan(0));
+    // Still the earlier day's text, not today's.
+    expect(peek.textContent).toContain("Packed");
+    expect(peek.textContent).not.toContain("Added meanwhile");
+    // And today has it when it is looked at again.
+    fireEvent.click(within(peek).getByRole("button", { name: "Back to today" }));
+    expect(await within(peek).findByText(/Added meanwhile/)).toBeTruthy();
+  });
+
+  it("does not read today's day again after the first entry, which it already has", async () => {
+    const read = vi.spyOn(vault, "read");
+    render(<ProjectJournalButton project={project} />);
+    const peek = await openPeek();
+    const box = await within(peek).findByRole("textbox", { name: "Add an entry" });
+    await within(peek).findByText("Nothing written today yet.");
+    read.mockClear();
+    typeLine(box, "First of the day");
+    await within(peek).findByText(/First of the day/);
+    await act(async () => {});
+    const today = `projects/trip/journal/${TODAY.slice(0, 4)}/${TODAY}.md`;
+    expect(read.mock.calls.filter(([path]) => path === today)).toHaveLength(0);
+    expect(peek.textContent).toContain("First of the day");
+  });
+
+  it("shows the other project's days when it is switched to, and nothing of the first", async () => {
+    const other = (await vault.read("projects/other/_project.md")).meta;
+    const { rerender } = render(<ProjectJournalButton project={project} />);
+    const peek = await openPeek();
+    const days = await within(peek).findByRole("region", { name: "Earlier days" });
+    await within(days).findByRole("button", { name: /2026-10-01/ });
+    rerender(<ProjectJournalButton project={other} />);
+    await waitFor(() => expect(peek.textContent).toContain("Other thing"));
+    await waitFor(() => expect(within(days).queryByRole("button", { name: /2026-10-01/ })).toBeNull());
+    fireEvent.click(await within(days).findByRole("button", { name: /2026-10-02/ }));
+    expect(await within(peek).findByText(/Elsewhere/)).toBeTruthy();
+    expect(peek.textContent).not.toContain("Packed");
+  });
+
+  it("makes the day once when Open as page is pressed twice", async () => {
+    const journal = vi.spyOn(vault, "journal");
+    render(<ProjectJournalButton project={project} />);
+    const peek = await openPeek();
+    await within(peek).findByText("Nothing written today yet.");
+    const open = within(peek).getByRole("button", { name: "Open as page" });
+    await act(async () => {
+      fireEvent.click(open);
+      fireEvent.click(open);
+    });
+    await waitFor(() => expect(useWorkspace.getState().place.path).toBe(`projects/trip/journal/${TODAY.slice(0, 4)}/${TODAY}.md`));
+    expect(journal).toHaveBeenCalledTimes(1);
   });
 });
 

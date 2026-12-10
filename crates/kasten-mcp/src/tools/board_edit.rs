@@ -1,5 +1,6 @@
 //! `board_edit`: typed steps on a whiteboard, sent as one batch of changes
-//! the way the app sends a person's edits. Taking more nodes off than the
+//! the way the app sends a person's edits. Nodes are named by id or by their
+//! words, also ones an earlier step made. Taking more nodes off than the
 //! guardrails allow waits for the user's review.
 
 use kasten_core::agent::AgentOp;
@@ -15,7 +16,7 @@ const MAX_STEPS: usize = 200;
 pub(crate) fn board_edit(k: &dyn Lookup, a: BoardEditArgs) -> Result<AgentOp> {
     if a.steps.is_empty() {
         return Err(Error::Invalid(
-            "Give at least one step: add_sticky, add_link, add_section, add_shape, set_text, reshape, move, resize, remove, unlink, restyle, edge_style, card_size or collapse"
+            "Give at least one step: add_sticky, add_link, add_section, add_shape, connect, group, set_text, reshape, move, resize, align, distribute, arrange, fit, lock, remove, unlink, restyle, edge_style, card_size or collapse"
                 .to_owned(),
         ));
     }
@@ -51,13 +52,73 @@ pub(crate) fn board_edit(k: &dyn Lookup, a: BoardEditArgs) -> Result<AgentOp> {
                 height,
             } => {
                 moved += 1;
-                changes.push(BoardChange::Place {
-                    id,
-                    x,
-                    y,
-                    width: Some(width),
-                    height: Some(height),
+                changes.push(match (x, y) {
+                    (Some(x), Some(y)) => BoardChange::Place {
+                        id,
+                        x,
+                        y,
+                        width: Some(width),
+                        height: Some(height),
+                    },
+                    (None, None) => BoardChange::Size { id, width, height },
+                    _ => {
+                        return Err(Error::Invalid(
+                            "Give both x and y, or neither, to resize".to_owned(),
+                        ));
+                    }
                 });
+            }
+            BoardStep::Connect {
+                from,
+                to,
+                label,
+                from_side,
+                to_side,
+            } => {
+                added += 1;
+                changes.push(BoardChange::Connect {
+                    from,
+                    to,
+                    label,
+                    from_side,
+                    to_side,
+                });
+            }
+            BoardStep::Group { ids, label } => {
+                added += 1;
+                changes.push(BoardChange::Wrap { ids, label });
+            }
+            BoardStep::Align { ids, how } => {
+                moved += 1;
+                changes.push(BoardChange::Align { ids, how });
+            }
+            BoardStep::Distribute { ids, axis } => {
+                moved += 1;
+                changes.push(BoardChange::Distribute { ids, axis });
+            }
+            BoardStep::Arrange {
+                ids,
+                mode,
+                columns,
+                gap,
+                direction,
+            } => {
+                moved += 1;
+                changes.push(BoardChange::Arrange {
+                    ids,
+                    mode,
+                    columns,
+                    gap,
+                    direction,
+                });
+            }
+            BoardStep::Fit { ids } => {
+                moved += 1;
+                changes.push(BoardChange::Fit { ids });
+            }
+            BoardStep::Lock { ids, locked } => {
+                edited += 1;
+                changes.push(BoardChange::Lock { ids, locked });
             }
             BoardStep::Remove { ids } => {
                 taken += ids.len();
@@ -76,6 +137,18 @@ pub(crate) fn board_edit(k: &dyn Lookup, a: BoardEditArgs) -> Result<AgentOp> {
                 line,
                 dashed,
             } => {
+                if label.is_none()
+                    && color.is_none()
+                    && from_end.is_none()
+                    && to_end.is_none()
+                    && line.is_none()
+                    && dashed.is_none()
+                {
+                    return Err(Error::Invalid(
+                        "edge_style needs something to change: label, color, from_end, to_end, line or dashed"
+                            .to_owned(),
+                    ));
+                }
                 styled += 1;
                 if label.is_some() || color.is_some() || from_end.is_some() || to_end.is_some() {
                     changes.push(BoardChange::Edge {
@@ -158,7 +231,7 @@ pub(crate) fn board_edit(k: &dyn Lookup, a: BoardEditArgs) -> Result<AgentOp> {
     }
     let parts: Vec<String> = [
         (added, "added"),
-        (moved, "moved or resized"),
+        (moved, "moved, resized or laid out"),
         (taken, "taken off"),
         (styled, "restyled"),
         (edited, "changed"),

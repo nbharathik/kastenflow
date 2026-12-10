@@ -316,8 +316,11 @@ impl Turn<'_> {
                 self.checkpoint(messages, plan);
                 return ending;
             }
-            // A call cut off by the limit may be half written: none run.
-            let cut_call = reply.calls.iter().any(|c| c.input().is_err());
+            // An answer the limit cut short may end in a half-written call, and
+            // one that parses may still lack what the model meant to add: no
+            // call of it runs.
+            let cut_call = reply.calls.iter().any(|c| c.input().is_err())
+                || (reply.stop == Stop::Length && !reply.calls.is_empty());
             if reply.stop == Stop::Length && (cut_call || reply.calls.is_empty()) {
                 keep(messages, reply, false);
                 if cut_call {

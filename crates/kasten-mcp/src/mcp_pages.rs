@@ -13,7 +13,7 @@ use crate::tools;
 #[tool_router(router = page_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "A page as blocks (paragraph, heading, list, todo, table, code, quote, callout, toggle, columns, column, embed, math, divider, html): each with an id such as b3, its depth, the headings above it, a glimpse of its text and a hash of its bytes. Read it before edit_page, which names blocks by id and hash. Long pages are read in parts with from and limit.",
+        description = "A page as blocks (paragraph, heading, list, todo, table, code, quote, callout, toggle, columns, column, embed, math, divider, html): each with an id such as b3, depth, headings above it, a glimpse of its text and a hash. Read it before edit_page, which names blocks by id and hash. Read long pages in parts with from and limit.",
         annotations(read_only_hint = true)
     )]
     async fn read_page_blocks(
@@ -24,7 +24,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Changes a page by its blocks, in one change: insert, replace, move or delete blocks, tick a task, put blocks in columns, a toggle or a callout, change table cells, rows and columns, add an embed. Steps name blocks by the id and hash read_page_blocks gave, and are made on the page as it is now, all or none: a block that changed since you read it refuses the call and nothing is written, so read again. Blocks no step names keep every byte. Taking out over 40% of the page waits for review. Ids change with every edit; read again before the next call."
+        description = "Changes a page by its blocks, in one change: insert, replace, move or delete blocks, tick a task, put blocks in columns, a toggle or a callout, change table cells, rows and columns, add an embed. Steps name blocks by the id and hash read_page_blocks gave and are all made or none: a block that changed since you read it refuses the call, so read again. Blocks no step names keep every byte. Taking out over 40% of the page waits for review. Ids change with every edit; read again before the next call."
     )]
     async fn edit_page(
         &self,

@@ -3,7 +3,7 @@
 // the next body save builds on them instead of merging or conflicting.
 
 import type { NoteFile, VaultClient } from "../../lib/vault/types";
-import { pageView, type PageView } from "../workspace/page/open-page";
+import { pageView, passTyping, type PageView } from "../workspace/page/open-page";
 import type { PageSession } from "../workspace/page/page-session";
 import { useWorkspace } from "../workspace/store";
 
@@ -38,6 +38,8 @@ export function editFrontmatter(page: PanelPage, edit: () => Promise<NoteFile>):
 async function apply(page: PanelPage, edit: () => Promise<NoteFile>): Promise<NoteFile | null> {
   const { client, session, onReload } = page;
   try {
+    // What was typed in the last moments is handed to the session first, so the write below has it.
+    passTyping(session);
     await session.flush();
     const note = await edit();
     useWorkspace.getState().noteChanged(note.meta);

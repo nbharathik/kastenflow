@@ -1,6 +1,6 @@
 import { memo, useMemo, type DragEvent, type KeyboardEvent } from "react";
 
-import { editorKeys } from "../../features/shortcuts/catalog";
+import { editorKeys } from "../../features/shortcuts/editor-keys";
 import { askToExport } from "../../features/projects/export/request";
 import { homeItem, saveSetupItem } from "../../features/projects/home-menu";
 import { statusOfProps } from "../../features/projects/state/status";

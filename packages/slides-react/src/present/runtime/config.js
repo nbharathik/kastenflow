@@ -12,7 +12,8 @@ export function revealConfig(size, extra) {
     height: size.h,
     margin: 0,
     minScale: 0.05,
-    maxScale: 4,
+    // A 960-wide slide on an 8K screen at 100% needs 8; a lower cap stops the slide short of the screen's edge.
+    maxScale: 10,
     center: false,
     // The deck lives in its own box; without this reveal.js takes over the page.
     embedded: true,

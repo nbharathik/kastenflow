@@ -26,7 +26,7 @@
   font: 13px/1.4 var(--ks-font);
   background: var(--ks-raised);
   color: var(--ks-ink);
-  border-radius: var(--ks-radius-md);
+  border-radius: var(--ks-radius-lg);
   box-shadow: var(--ks-shadow-pop);
   max-height: calc(100vh - 16px);
   overflow: auto;
@@ -151,6 +151,4 @@
   padding: 6px 8px 2px 8px;
   color: var(--ks-faint);
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }

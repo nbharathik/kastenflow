@@ -72,7 +72,7 @@ describe("a copy", () => {
   it("is left to a field, to the text box being written and to a dialog", async () => {
     const made = await open();
     act(() => made.session.select([made.a]));
-    const field = made.view.container.querySelector<HTMLElement>(".ks-notes textarea, textarea")!;
+    const field = made.view.container.querySelector<HTMLElement>("[aria-label='Speaker notes for this slide']")!;
     const fieldData = transfer();
     expect(fireEvent.copy(field, { clipboardData: fieldData })).toBe(true);
     expect(fieldData.data.size).toBe(0);
@@ -211,9 +211,10 @@ describe("a paste", () => {
 
   it("leaves the event alone in a field or in the text box being written", async () => {
     const made = await open();
-    const field = made.view.container.querySelector<HTMLElement>("textarea")!;
+    const field = made.view.container.querySelector<HTMLElement>("[aria-label='Speaker notes for this slide']")!;
     const data = transfer({ "text/plain": "typed words" });
-    expect(fireEvent.paste(field, { clipboardData: data })).toBe(true);
+    // The notes take the words themselves, as plain text; the slide is left alone.
+    fireEvent.paste(field, { clipboardData: data });
     expect(made.session.slide.elements).toHaveLength(2);
   });
 });
@@ -240,7 +241,7 @@ describe("what lets the keys make the events", () => {
   it("says nothing in a field, which has its own", async () => {
     const made = await open();
     act(() => made.session.select([made.a]));
-    const field = made.view.container.querySelector<HTMLElement>("textarea")!;
+    const field = made.view.container.querySelector<HTMLElement>("[aria-label='Speaker notes for this slide']")!;
     expect(asked(field, "beforecopy")).toBe(false);
     expect(asked(field, "beforepaste")).toBe(false);
   });

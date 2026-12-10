@@ -14,6 +14,7 @@ import { databaseLabel, databaseSections } from "./database-menu";
 import { markSpot, takeSpot } from "./embed-spot";
 import { boardSections, headingSections, sections, type Trigger } from "./mention-sections";
 import type { Rect } from "../ui/dom";
+import { composing } from "../ui/ime";
 import { Popover } from "../ui/popover";
 
 // A trigger is `[[` (link a page), `@` (a date, person, page, whiteboard,
@@ -281,6 +282,7 @@ export const mentionMenu = $prose((ctx) => {
       },
       handleDOMEvents: {
         keydown: (_view, event) => {
+          if (composing(event)) return false;
           const used = menu?.handleKey(event) ?? false;
           if (used) event.preventDefault();
           return used;
@@ -298,6 +300,8 @@ export const mentionMenu = $prose((ctx) => {
  * by path when its title alone would find another page: the link with
  * `value` nearest to `near`. */
 function nameMade(view: EditorView, near: number, value: string, text: string, title: string): void {
+  // The page may have been closed while the new page was being made.
+  if (view.isDestroyed) return;
   const found: number[] = [];
   view.state.doc.descendants((node, pos) => {
     if (node.type.name === "wiki_link" && node.attrs.value === value) found.push(pos);

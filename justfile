@@ -57,7 +57,7 @@ wasm:
 render-page:
     node scripts/build-render-page.mjs
 
-# Release, in three steps (dev/releasing.md): `just release-ci`, wait for green, `just release-check`, `just release-tag`
+# Release, in three steps: `just release-ci`, wait for green, `just release-check`, `just release-tag`
 release-ci:
     node scripts/release.mjs ci
 

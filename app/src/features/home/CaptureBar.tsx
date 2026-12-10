@@ -8,7 +8,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isAddress } from "../../lib/address";
 import { Icon } from "../../ui/Icon";
 import { Kbd } from "../../ui/Kbd";
-import { editorKeys } from "../shortcuts/catalog";
+import { editorKeys } from "../shortcuts/editor-keys";
 import { captureThought } from "../workspace/capture";
 import { useWorkspace } from "../workspace/store";
 import { clipOrKeep } from "../workspace/views/clip";

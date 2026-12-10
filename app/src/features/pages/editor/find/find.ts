@@ -103,7 +103,7 @@ export function findMatches(doc: Node, query: string, options: Partial<FindOptio
 
 const key = new PluginKey<FindState>("KASTEN_FIND");
 
-type Meta = { query?: string; index?: number; options?: FindOptions };
+type Meta = { query?: string; index?: number; options?: FindOptions; matches?: Match[] };
 
 function decorate(doc: Node, matches: Match[], index: number): DecorationSet {
   if (matches.length === 0) return DecorationSet.empty;
@@ -132,7 +132,8 @@ export const findPlugin = $prose(
           const query = meta?.query ?? old.query;
           const options = meta?.options ?? old.options;
           if (!query) return { ...EMPTY, options };
-          const matches = findMatches(tr.doc, query, options);
+          // The caller that already looked for the matches in this very document hands them on.
+          const matches = meta?.matches ?? findMatches(tr.doc, query, options);
           const wanted = meta?.index ?? (meta?.query !== undefined ? 0 : old.index);
           const index = matches.length === 0 ? 0 : Math.min(Math.max(wanted, 0), matches.length - 1);
           return { query, options, index, matches, decorations: decorate(tr.doc, matches, index) };
@@ -190,16 +191,18 @@ function show(view: EditorView, tr: Transaction): void {
 /** Looks for `query`, from the match nearest the caret. */
 export function setQuery(view: EditorView, query: string): void {
   const from = view.state.selection.from;
-  const index = Math.max(0, findMatches(view.state.doc, query, findState(view.state).options).findIndex((m) => m.to >= from));
-  show(view, view.state.tr.setMeta(key, { query, index }));
+  const matches = findMatches(view.state.doc, query, findState(view.state).options);
+  const index = Math.max(0, matches.findIndex((m) => m.to >= from));
+  show(view, view.state.tr.setMeta(key, { query, index, matches }));
 }
 
 /** Changes what counts as a match (case, whole words), keeping the query. */
 export function setOptions(view: EditorView, options: FindOptions): void {
   const { query } = findState(view.state);
   const from = view.state.selection.from;
-  const index = Math.max(0, findMatches(view.state.doc, query, options).findIndex((m) => m.to >= from));
-  show(view, view.state.tr.setMeta(key, { options, index }));
+  const matches = findMatches(view.state.doc, query, options);
+  const index = Math.max(0, matches.findIndex((m) => m.to >= from));
+  show(view, view.state.tr.setMeta(key, { options, index, matches }));
 }
 
 /** Moves to the next match, or back with -1, going round at the ends. */
@@ -237,11 +240,12 @@ export function replaceCurrent(view: EditorView, text: string): void {
   const tr = view.state.tr;
   replaceIn(tr, match, text);
   // The next match after the new text, which may itself hold the query.
-  const after = findMatches(tr.doc, query, options).findIndex((m) => {
+  const found = findMatches(tr.doc, query, options);
+  const after = found.findIndex((m) => {
     if (!match.field) return m.from >= match.from + text.length;
     return m.from > match.from || (m.field !== undefined && m.from === match.from && m.field.start >= match.field.start + text.length);
   });
-  show(view, tr.setMeta(key, { index: Math.max(after, 0) }));
+  show(view, tr.setMeta(key, { index: Math.max(after, 0), matches: found }));
 }
 
 /** Replaces every match, in one step Mod+Z undoes. Returns how many. */

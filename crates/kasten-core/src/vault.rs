@@ -10,6 +10,10 @@ use std::time::UNIX_EPOCH;
 use crate::error::{Error, Result};
 use crate::note::{NoteFile, NoteMeta, content_hash, meta_for};
 
+/// The largest Markdown file the bulk scans (the list of notes, the search index) read: a file over it is left out of them,
+/// and is not touched. A note is text a person wrote; this is far past any, and the scans read every note into memory.
+pub const MOST_NOTE_BYTES: u64 = 16 * 1024 * 1024;
+
 /// A file's place, time and size, without reading it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileStat {
@@ -196,6 +200,46 @@ impl Vault {
         Ok(out)
     }
 
+    /// Whether any file ending in `ext` outside private folders is `wanted` (given its vault path). It stops at the
+    /// first, and reads no file and no size: a look that is cheap when there is one, and a walk when there is none.
+    pub fn any_file(&self, ext: &str, wanted: &dyn Fn(&str) -> bool) -> Result<bool> {
+        self.any_in(&self.root, "", ext, wanted)
+    }
+
+    fn any_in(
+        &self,
+        dir: &Path,
+        prefix: &str,
+        ext: &str,
+        wanted: &dyn Fn(&str) -> bool,
+    ) -> Result<bool> {
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let file_name = entry.file_name();
+            let name = file_name.to_string_lossy();
+            let kind = entry.file_type()?;
+            let rel = || {
+                if prefix.is_empty() {
+                    name.to_string()
+                } else {
+                    format!("{prefix}/{name}")
+                }
+            };
+            if kind.is_dir() && !private(&name) {
+                if self.any_in(&entry.path(), &rel(), ext, wanted)? {
+                    return Ok(true);
+                }
+            } else if kind.is_file()
+                && !name.starts_with('.')
+                && name.ends_with(ext)
+                && wanted(&rel())
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// `files` in one folder of the vault, for a folder that appeared or
     /// was renamed as a whole. A path that is not plain, is private or goes
     /// through a link is refused; one that is not a folder has none.
@@ -271,6 +315,10 @@ impl Vault {
             if kind.is_dir() && !private(&name) {
                 self.walk(&entry.path(), &rel, out)?;
             } else if kind.is_file() && name.ends_with(".md") && !name.starts_with('.') {
+                // A file far past any note is not read into memory here.
+                if entry.metadata().is_ok_and(|m| m.len() > MOST_NOTE_BYTES) {
+                    continue;
+                }
                 let Ok(text) = fs::read_to_string(entry.path()) else {
                     continue;
                 };

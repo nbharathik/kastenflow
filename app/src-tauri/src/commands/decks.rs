@@ -27,15 +27,24 @@ pub fn references(state: State<'_, OpenVault>) -> Result<String, String> {
 }
 
 /// Creates a deck holding `text` (made by the editor's engine) in `project`
-/// or the library; returns its path.
+/// or the library; returns its path. A duplicate names the deck it is a copy of (`copy_scripts_from`): the
+/// scripts saved beside that deck are copied beside the new one, so the slides' script marks still lead somewhere.
 #[tauri::command(async)]
 pub fn create_deck(
     state: State<'_, OpenVault>,
     title: String,
     project: Option<String>,
     text: String,
+    copy_scripts_from: Option<String>,
 ) -> Result<String, String> {
-    state.run(|k| k.create_deck(&HUMAN, &title, project.as_deref(), &text, Instant::now()))
+    state.run(|k| {
+        let now = Instant::now();
+        let path = k.create_deck(&HUMAN, &title, project.as_deref(), &text, now)?;
+        if let Some(from) = copy_scripts_from.as_deref() {
+            k.copy_deck_scripts(&HUMAN, from, &path, now)?;
+        }
+        Ok(path)
+    })
 }
 
 /// Saves the editor's deck if the file is still the one it read; if not,

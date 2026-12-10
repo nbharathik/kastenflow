@@ -1,5 +1,5 @@
-// The address last pasted as a link, kept where it is as the page is edited,
-// so the menu that opened under it can still find it.
+// The addresses pasted as links, kept where they are as the page is edited, so the menu that opened under each can still find it.
+// Each paste has its own place, so a second address pasted while the title of the first is still being read does not lose the first.
 
 import { PluginKey } from "@milkdown/kit/prose/state";
 
@@ -12,4 +12,10 @@ export interface PastedLink {
   url: string;
 }
 
-export const pastedKey = new PluginKey<PastedLink | null>("KASTEN_PASTED_LINK");
+/** Every pasted address that is still there as it was pasted, by id. */
+export type PastedLinks = ReadonlyMap<number, PastedLink>;
+
+/** What a transaction says about them: one more (its place is in the document the transaction makes), or one done with. */
+export type PastedMeta = { add: PastedLink } | { forget: number };
+
+export const pastedKey = new PluginKey<PastedLinks>("KASTEN_PASTED_LINK");

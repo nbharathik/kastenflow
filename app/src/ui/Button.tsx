@@ -1,6 +1,8 @@
 // Buttons from the kit (ui.css): text buttons in four tones and three
 // sizes, and square icon buttons that name themselves for screen readers.
 
+import "./kit.css";
+
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { Icon, type IconName } from "./Icon";
@@ -39,9 +41,13 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   iconClass?: string;
   /** A small mark in its corner; say what it means in `aria-description`. */
   badge?: IconBadge | null;
+  /** Round, for the chat send button; the only round button. */
+  round?: boolean;
+  /** The accent fill, for the one primary icon action. */
+  primary?: boolean;
 }
 
-export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({ icon, label, size = "md", active, iconClass, badge, className = "", type = "button", title, ...rest }, ref) {
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({ icon, label, size = "md", active, iconClass, badge, round, primary, className = "", type = "button", title, ...rest }, ref) {
   return (
     <button
       ref={ref}
@@ -49,7 +55,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       aria-label={label}
       title={title ?? label}
       aria-pressed={active}
-      className={`ui-icon-btn${size === "sm" ? " is-sm" : ""} ${className}`}
+      className={`ui-icon-btn${size === "sm" ? " is-sm" : ""}${round ? " is-round" : ""}${primary ? " is-primary" : ""} ${className}`}
       {...rest}
     >
       <Icon name={icon} className={iconClass ?? (size === "sm" ? "size-[15px]" : "size-[17px]")} />

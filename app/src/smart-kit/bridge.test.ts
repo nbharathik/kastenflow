@@ -83,7 +83,7 @@ describe("bridge client", () => {
   it("has a call for every contract kind", () => {
     const host = fakeHost();
     const b = bridgeWith(host);
-    const kinds: BridgeKind[] = ["query", "list", "read", "search", "journal", "project", "tasks", "board", "watch", "unwatch", "open", "theme", "resize", "log", "report", "update", "addTags", "createNote", "append", "toggleTodo"];
+    const kinds: BridgeKind[] = ["query", "list", "read", "search", "journal", "project", "tasks", "board", "watch", "unwatch", "open", "theme", "resize", "log", "report", "update", "addTags", "createNote", "append", "toggleTodo", "dataGet", "dataSet"];
     expect([...kit.bridgeKinds].sort()).toEqual([...kinds].sort());
     for (const k of WRITE_KINDS) expect(typeof b[k]).toBe("function");
   });

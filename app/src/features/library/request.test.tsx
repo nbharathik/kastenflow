@@ -31,10 +31,11 @@ describe("searching everything", () => {
     expect(options[0]!.textContent).toContain("#idea");
     await act(async () => fireEvent.keyDown(within(dialog).getByRole("textbox", { name: "Search" }), { key: "Enter" }));
     // The database's code loads when first opened; give it time on a busy machine.
-    const notes = await screen.findByRole("grid", { name: "Notes tagged #idea" }, { timeout: 10_000 });
+    // (The old view stays until the new one's code is there; the first time, the test's compiler builds it.)
+    const notes = await screen.findByRole("grid", { name: "Notes tagged #idea" }, { timeout: 40_000 });
     expect(within(notes).getByText("Spark")).toBeTruthy();
     expect(within(notes).queryByText("Plain")).toBeNull();
-  });
+  }, 60_000);
 
   it("finds a tag's cards in the Card Library with tag:", async () => {
     render(<AppShell connect={async () => ({ client: new MemoryVault(SEED) })} />);

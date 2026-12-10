@@ -45,7 +45,7 @@ describe("table columns", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Show a property" }));
     const plus = screen.getByRole("menu", { name: "Show a property" });
-    expect(within(plus).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["due", "urgent", "summary", "link", "labels", "blocks", "Created", "Updated", "Edited"]);
+    expect(within(plus).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["New property…", "due", "urgent", "summary", "link", "labels", "blocks", "Created", "Updated", "Edited"]);
     await act(async () => fireEvent.click(within(plus).getByRole("menuitem", { name: "due" })));
     await expect.poll(async () => (await savedView(vault)).columns).toEqual(["points", "status", "due"]);
     expect(headers(grid)).toEqual(["Title", "points", "status", "due"]);

@@ -101,6 +101,16 @@ const RULES: &[Rule] = &[
                 "the benchmark's own generated vault under the system temp folder",
             ),
             (
+                "crates/kasten-core/benches/core/saves.rs",
+                1,
+                "the benchmark's own history-enabled copy of its generated vault under the system temp folder",
+            ),
+            (
+                "app/src-tauri/src/studio/tests_serving.rs",
+                1,
+                "a test's own data folder under the system temp folder (the file is a test module, declared under #[cfg(test)])",
+            ),
+            (
                 "app/src-tauri/src/drops.rs",
                 1,
                 "copies of files an earlier drop staged in the app's own cache for Import, never the files they came from",
@@ -162,6 +172,11 @@ const RULES: &[Rule] = &[
                 "a file the undone commit made and nothing changed since; its text stays in that commit",
             ),
             (
+                "crates/kasten-core/src/hard_links.rs",
+                2,
+                "the two empty files the hard-link probe itself just made in .kasten/ (create_new, so never a file that was there), removed at once",
+            ),
+            (
                 "crates/kasten-core/src/history/locks.rs",
                 3,
                 "lock files Kasten made",
@@ -180,6 +195,11 @@ const RULES: &[Rule] = &[
                 "app/src-tauri/src/plugins/clean.rs",
                 1,
                 "a download of a plugin's payload that did not check out: a file the installer wrote in the app's own data folder, never anything in the vault",
+            ),
+            (
+                "app/src-tauri/src/mcp_setup/mod.rs",
+                1,
+                "Connect an app's own `.kastenflow-new` file beside another app's settings, after a write that failed; the settings file itself is never removed, and a backup was made first",
             ),
             (
                 "app/src-tauri/src/plugins/latex/cache.rs",

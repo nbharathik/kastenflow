@@ -16,6 +16,7 @@ import { valueOf } from "../../model";
 import { MultiCell, SelectCell } from "./cells/ChoiceCell";
 import { CheckCell, DateCell } from "./cells/DateCell";
 import { RelationCell } from "./cells/RelationCell";
+import { TagsCell } from "./cells/TagsCell";
 import { TextCell } from "./cells/TextCell";
 import type { TypeCellProps } from "./cells/types";
 import type { Column } from "./columns";
@@ -52,7 +53,7 @@ export function Cell(props: CellProps) {
     case "title":
       return <TitleCell {...props} />;
     case "builtin":
-      return <FieldCell {...props} />;
+      return props.column.key === "tags" ? <TagsCell {...props} /> : <FieldCell {...props} />;
     default:
       return props.column.def?.type === "formula" ? <FormulaCell {...props} /> : <PropCell {...props} />;
   }

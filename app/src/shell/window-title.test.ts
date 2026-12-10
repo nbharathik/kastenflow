@@ -16,4 +16,17 @@ describe("window title", () => {
     expect(titleFor({ view: "home" }, notes, boards)).toBe("Home · KastenFlow");
     expect(titleFor({ view: "page", path: "library/gone.md" }, notes, boards)).toBe("KastenFlow");
   });
+
+  it("names an open deck or diagram by its own title, and the other views by their names", () => {
+    const files = [
+      { path: "library/talk.deck", title: "Q3 talk" },
+      { path: "library/flow.drawio", title: "Login flow" },
+    ];
+    expect(titleFor({ view: "slides", path: "library/talk.deck" }, notes, boards, files)).toBe("Q3 talk · KastenFlow");
+    expect(titleFor({ view: "plugin:diagrams", path: "library/flow.drawio" }, notes, boards, files)).toBe("Login flow · KastenFlow");
+    expect(titleFor({ view: "slides" }, notes, boards, files)).toBe("Slides · KastenFlow");
+    for (const [view, name] of [["highlights", "Highlights"], ["tags", "Tag Database"], ["graph", "Graph"]] as const) {
+      expect(titleFor({ view }, notes, boards, files)).toBe(`${name} · KastenFlow`);
+    }
+  });
 });

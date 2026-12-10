@@ -72,6 +72,8 @@ pub fn template_of(deck: &Deck, title: &str, keep_slides: bool, seed: u64) -> De
         title: title.to_owned(),
         slides,
         sections,
+        // Slides put aside are the deck's own work, not part of a look.
+        archive: Vec::new(),
         ..deck.clone()
     }
 }
@@ -106,6 +108,7 @@ impl Engine {
             title: title.to_owned(),
             slides,
             sections,
+            archive: Vec::new(),
             ..template.clone()
         };
         check_structure(&deck)?;

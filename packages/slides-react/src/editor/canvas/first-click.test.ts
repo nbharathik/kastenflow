@@ -42,13 +42,13 @@ describe("an empty layout slot", () => {
 });
 
 describe("a table", () => {
-  it("is selected whole by the first click, so Delete removes the table and no cells are picked", async () => {
+  it("is selected by the first click, which picks the cell under the pointer at once", async () => {
     const { session, click } = await setup();
     const [id] = session.elements.insert([table(2, 2, { x: 100, y: 400, w: 300, h: 100 })]) as [string];
     session.select([]);
     click(150, 420);
     expect(session.state.selection).toEqual([id]);
-    expect(session.state.cells).toBeNull();
+    expect(session.state.cells).toEqual({ table: id, anchor: { row: 0, col: 0 }, focus: { row: 0, col: 0 } });
     expect(session.state.editing).toBeNull();
   });
 

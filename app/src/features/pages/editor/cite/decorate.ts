@@ -15,7 +15,8 @@ import { openReference } from "../../../references/requests";
 import { el } from "../ui/dom";
 import { bookReady, ensureBook, lookup, onBook } from "./book";
 import { cardOwner, hideCard, scheduleCard, scheduleHide } from "./card";
-import { groupAt, scanDoc, type DocGroup } from "./doc-groups";
+import { changedBlocks } from "../changed-span";
+import { groupAt, rescanGroups, scanDoc, type DocGroup } from "./doc-groups";
 import { groupLabel } from "./label";
 import { registerCiter } from "./registry";
 import { startCitePick } from "./cite-pick";
@@ -24,7 +25,17 @@ import "./cite.css";
 
 interface CiteState {
   groups: DocGroup[];
+  /** Which groups the selection touches (their words show), so a move that changes none draws nothing. */
+  editing: string;
   decorations: DecorationSet;
+}
+
+function editingOf(groups: readonly DocGroup[], selection: EditorState["selection"]): string {
+  let out = "";
+  groups.forEach((g, i) => {
+    if (selection.from <= g.to && selection.to >= g.from) out += `${i},`;
+  });
+  return out;
 }
 
 const key = new PluginKey<CiteState>("KASTEN_CITE");
@@ -114,12 +125,18 @@ export const citePlugin = $prose(
       state: {
         init: (_config, state) => {
           const groups = scanDoc(state.doc);
-          return { groups, decorations: decorate(state, groups) };
+          return { groups, editing: editingOf(groups, state.selection), decorations: decorate(state, groups) };
         },
         apply: (tr, old, _before, state) => {
-          if (!tr.docChanged && !tr.selectionSet && tr.getMeta(key) === undefined) return old;
-          const groups = tr.docChanged ? scanDoc(tr.doc) : old.groups;
-          return { groups, decorations: decorate(state, groups) };
+          const asked = tr.getMeta(key) !== undefined;
+          if (!tr.docChanged && !tr.selectionSet && !asked) return old;
+          // Only the blocks the change touched are read again; the other groups are moved along.
+          const span = changedBlocks(tr);
+          const groups = span ? rescanGroups(old.groups, tr, span) : old.groups;
+          const editing = editingOf(groups, state.selection);
+          // A caret that moves between words, outside every citation, draws nothing new.
+          if (!span && !asked && editing === old.editing) return old;
+          return { groups, editing, decorations: decorate(state, groups) };
         },
       },
       props: {

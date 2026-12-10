@@ -6,6 +6,7 @@
 //     as the downloads have), not this.
 // Screen readers hear the words at once; only the picture waits.
 
+import "./kit.css";
 import "./wait.css";
 
 import { useEffect, useState } from "react";
@@ -22,6 +23,24 @@ export function useAfter(ms: number): boolean {
     return () => clearTimeout(timer);
   }, [ms]);
   return late;
+}
+
+export type SkeletonShape = "page" | "deck" | "board" | "cards" | "list" | "thread";
+
+const BLOCKS: Record<SkeletonShape, number> = { page: 6, deck: 2, board: 6, cards: 8, list: 8, thread: 4 };
+
+/** Still blocks in the shape of what is loading; they never animate, so reduced motion needs nothing. */
+export function Skeleton({ shape, label = "Loading" }: { shape: SkeletonShape; label?: string }) {
+  return (
+    <div role="status" aria-busy="true">
+      <span className="sr-only">{label}…</span>
+      <div className={`ui-shape is-${shape}`} aria-hidden="true" data-shape={shape}>
+        {Array.from({ length: BLOCKS[shape] }, (_, i) => (
+          <span key={i} />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 interface WaitProps {

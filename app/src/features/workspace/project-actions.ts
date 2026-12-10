@@ -8,6 +8,7 @@ import { useMemo } from "react";
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { writeProps } from "../calendar/write";
+import { useStudios } from "../studio/studios";
 import { titleOf } from "./names";
 import { usePrefs } from "./prefs";
 import { arrangeProjects, partitionArchived, reorder } from "./project-order";
@@ -19,14 +20,17 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 
 /** Projects in use, arranged as the person set them, and archived ones by
  * title. Only a change to a project or to the arrangement redraws. */
-export function useProjectLists(): { active: NoteMeta[]; archived: NoteMeta[] } {
-  const all = useWorkspace((s) => projects(s.notes));
+export function useProjectLists(kind: "all" | "studio" | "ordinary" = "all"): { active: NoteMeta[]; archived: NoteMeta[] } {
+  const every = useWorkspace((s) => projects(s.notes));
+  const studios = useStudios((s) => s.folders);
   const projectOrder = usePrefs((s) => s.projectOrder);
   const pinnedProjects = usePrefs((s) => s.pinnedProjects);
   return useMemo(() => {
+    // Studios are a kind of project of their own, listed apart from the ordinary ones.
+    const all = kind === "all" ? every : every.filter((n) => studios.has(n.project ?? "") === (kind === "studio"));
     const { active, archived } = partitionArchived(all);
     return { active: arrangeProjects(active, { projectOrder, pinnedProjects }), archived };
-  }, [all, projectOrder, pinnedProjects]);
+  }, [every, studios, kind, projectOrder, pinnedProjects]);
 }
 
 /** Moves the shown project at `from` to `to` (within its group) and saves

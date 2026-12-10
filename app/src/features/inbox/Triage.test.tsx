@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { derive } from "../workspace/store-layout";
@@ -25,8 +25,13 @@ async function start() {
   return render(<Triage cards={cards} onExit={() => {}} />);
 }
 
+const realTrash = useWorkspace.getState().trash;
+
 beforeEach(() => localStorage.clear());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  useWorkspace.setState({ trash: realTrash });
+});
 
 describe("triage's suggested home", () => {
   it("offers the project and tags its similar notes share, and S moves it there", async () => {
@@ -50,6 +55,38 @@ describe("triage's suggested home", () => {
     // Give the similar notes time to come back.
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByLabelText("Suggested home")).toBeNull();
+  });
+});
+
+describe("triage's held and busy keys", () => {
+  it("a held D trashes one card, not the list", async () => {
+    await start();
+    const trash = vi.fn(() => Promise.resolve<string | null>(null));
+    useWorkspace.setState({ trash });
+    await act(async () => fireEvent.keyDown(window, { key: "d" }));
+    for (let i = 0; i < 3; i++) await act(async () => fireEvent.keyDown(window, { key: "d", repeat: true }));
+    expect(trash).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores action keys while an action is still running", async () => {
+    await start();
+    const trash = vi.fn(() => new Promise<string | null>(() => {}));
+    useWorkspace.setState({ trash });
+    await act(async () => fireEvent.keyDown(window, { key: "d" }));
+    await act(async () => fireEvent.keyDown(window, { key: "d" }));
+    expect(trash).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing while a dialog is open", async () => {
+    await start();
+    const trash = vi.fn(() => Promise.resolve<string | null>(null));
+    useWorkspace.setState({ trash });
+    const dialog = document.createElement("div");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.append(dialog);
+    await act(async () => fireEvent.keyDown(window, { key: "d" }));
+    dialog.remove();
+    expect(trash).not.toHaveBeenCalled();
   });
 });
 

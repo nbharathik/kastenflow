@@ -82,10 +82,12 @@ describe("tabs", () => {
     l = split(l, page("c.md"));
     expect(l.panes).toHaveLength(3);
     expect(currentTab(l).place.path).toBe("c.md");
-    // A fourth split opens a tab in the pane to the right (here the last).
+    // A fourth split opens a tab in the pane to the right; from the last pane, in the one before it,
+    // so the page being read (c.md) is not covered.
     l = split(l, page("d.md"));
     expect(l.panes).toHaveLength(3);
-    expect(places(l)).toEqual(["c.md", "d.md"]);
+    expect(places(l)).toEqual(["b.md", "d.md"]);
+    expect(l.panes[2]!.tabs.map((t) => t.place.path)).toEqual(["c.md"]);
     const [first] = l.panes;
     l = selectTab(l, first!.id, activeTab(first!).id);
     expect(l.focus).toBe(first!.id);

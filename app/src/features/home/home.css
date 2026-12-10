@@ -9,9 +9,9 @@
   font-family: var(--font-sans);
 }
 .kasten-home-page {
-  max-width: 1120px;
+  max-width: calc(var(--frame-wide) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: 24px 32px 32px;
+  padding: var(--space-6) var(--gutter) var(--space-8);
 }
 
 /* The top: the greeting, the capture field, + New. */
@@ -105,7 +105,7 @@
 }
 .kasten-home-slash {
   position: absolute;
-  z-index: 40;
+  z-index: var(--z-popover);
   top: calc(100% + 4px);
   right: 0;
   left: 0;

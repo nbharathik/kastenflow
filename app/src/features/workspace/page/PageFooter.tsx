@@ -15,7 +15,9 @@ import { childrenOf } from "../tree";
 /** Below the page, folded away until asked: its sub-pages, the pages that
  * link to it, what else happened that day (on a journal day) and the page's
  * details. Each toggle remembers whether it was left open. */
-export function PageFooter({ note, notes, client }: { note: NoteMeta; notes: NoteMeta[]; client: VaultClient }) {
+export function PageFooter({ note, client }: { note: NoteMeta; client: VaultClient }) {
+  // The footer reads the list itself, so a save elsewhere draws the footer and not the whole page around it.
+  const notes = useWorkspace((s) => s.notes);
   const children = note.kind === "journal" ? [] : childrenOf(notes, note);
   const [backlinks, setBacklinks] = useState<Backlink[]>([]);
   // Saving this page cannot change what links to it; other notes can.

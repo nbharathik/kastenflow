@@ -12,7 +12,7 @@ use kasten_core::smart::CSP;
 use tauri::http::{Method, Request, Response, StatusCode};
 
 use super::protocol::{assert_safe_headers, text};
-use super::trust::{approved, data, made_by};
+use super::trust::{approved, data, fresh, made_by};
 use super::{set_mode, smart};
 use crate::smart::commands::bound;
 use crate::smart::protocol::{Serving, live_frame, respond};
@@ -31,6 +31,7 @@ fn serve(s: &super::Smart, frame: &str, path: &str) -> Response<Vec<u8>> {
             kasten: Some(s.k()),
             frame_page: &|nonce| live_frame(Some(s.k()), Some(&s.rt), nonce),
             web_images: &|_| false,
+            studio_code: &|_| None,
         },
         &request,
     )
@@ -152,7 +153,7 @@ fn the_permission_file_is_tolerant_of_garbage_locks_and_a_missing_folder() {
     let blocked = dir.join("smart-pages.json");
     assert!(settings::set_allowed(&blocked, "01CCC").is_err());
     // A directory where the file should be reads as "no", never as a permission.
-    let in_the_way = data("in-the-way");
+    let in_the_way = fresh("in-the-way");
     fs::create_dir_all(in_the_way.join("smart-pages.json")).unwrap();
     assert!(!settings::allowed(Some(&in_the_way), "01AAA"));
 }

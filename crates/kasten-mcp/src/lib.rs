@@ -4,9 +4,12 @@
 //! through [`tools`].
 
 mod agent_guide;
+mod board_help;
 pub mod bridge;
+pub mod build;
 mod config_watch;
 pub mod decks;
+mod diagram_guide;
 pub mod diagram_words;
 mod http;
 mod latex_instructions;
@@ -24,8 +27,10 @@ mod mcp_pages;
 mod mcp_parity;
 mod mcp_read;
 mod mcp_resources;
+mod mcp_skills;
 mod mcp_smart;
 mod mcp_structure;
+mod mcp_studio;
 mod mcp_write;
 mod page_instructions;
 mod params;
@@ -36,16 +41,20 @@ mod params_latex_files;
 mod params_latex_more;
 mod params_pages;
 mod params_parity;
+mod params_skills;
 mod params_smart;
 mod params_structure;
+mod params_studio;
 pub mod parity_words;
 mod plugins;
+mod schema;
 mod server;
 mod setup;
 mod slides_group;
 mod smart_instructions;
 pub mod smart_kit;
 pub mod smart_words;
+pub mod studio_words;
 mod token;
 pub mod tools;
 
@@ -194,7 +203,7 @@ fn print_setup(target: Target, options: &Options, app: bool) -> ExitCode {
 
 /// `--check`: how the server is doing, as JSON; exit 1 when something is wrong.
 fn print_check(kasten: &Kasten) -> ExitCode {
-    let (status, problems) = tools::health(kasten, None);
+    let (status, problems) = tools::health(kasten, None, "check");
     out(&format!(
         "{}\n",
         serde_json::to_string_pretty(&status).unwrap_or_default()

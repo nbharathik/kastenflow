@@ -10,6 +10,7 @@ use crate::frontmatter::{join, set_key_raw, split, still_readable, yaml_list};
 use crate::history::Actor;
 use crate::note::NoteFile;
 use crate::ops::{self, NewNote};
+use crate::rollback::Rollback;
 use crate::slug::slugify;
 use crate::tags::TagSchema;
 use crate::time::Instant;
@@ -92,23 +93,50 @@ pub(crate) fn finished_text(
     Ok(join(&prefix, &body, eol))
 }
 
+/// `ops::create_note`, noting in `done` how to take the note back: a new
+/// note is removed, and a journal day that was already there (it is written
+/// into, not made) gets its own bytes back.
+fn make_noted(vault: &Vault, new: &NewNote, now: Instant, done: &mut Rollback) -> Result<NoteFile> {
+    let there = match ops::plan_note(vault, new, now, &std::collections::HashSet::new(), None) {
+        Ok(ops::NotePlan::Existing(path)) => vault.path_of(&path).ok().zip(vault.read(&path).ok()),
+        _ => None,
+    };
+    let created = ops::create_note(vault, new, now)?;
+    match there {
+        Some((file, before)) => done.replaced(&file, before.text.into_bytes()),
+        None => {
+            if let Ok(file) = vault.path_of(&created.meta.path) {
+                done.made(&file);
+            }
+        }
+    }
+    Ok(created)
+}
+
 impl Kasten {
     pub fn create(&self, actor: &Actor, new: &NewNote, now: Instant) -> Result<NoteFile> {
         self.apply(actor, "create_note", false, now.millis, |vault| {
-            let note = ops::create_note(vault, new, now)?;
-            let mut paths = vec![note.meta.path.clone()];
-            paths.extend(new.parent.clone());
-            paths.extend(self.keep_for_new(vault, &note.meta)?);
-            let verb = if note.meta.kind == "journal" {
-                "journal"
-            } else {
-                "create"
-            };
-            Ok(Change {
-                message: format!("{verb}: {}", note.meta.title),
-                paths,
-                value: note,
-            })
+            let mut done = Rollback::default();
+            let finished = (|| -> Result<Change<NoteFile>> {
+                let note = make_noted(vault, new, now, &mut done)?;
+                let mut paths = vec![note.meta.path.clone()];
+                paths.extend(new.parent.clone());
+                paths.extend(self.keep_for_new_with(vault, &note.meta, &mut done)?);
+                let verb = if note.meta.kind == "journal" {
+                    "journal"
+                } else {
+                    "create"
+                };
+                Ok(Change {
+                    message: format!("{verb}: {}", note.meta.title),
+                    paths,
+                    value: note,
+                })
+            })();
+            if finished.is_err() {
+                done.put_back();
+            }
+            finished
         })
     }
 
@@ -138,19 +166,29 @@ impl Kasten {
             // tags the note will have (its template's and the given ones),
             // so a refusal leaves no file behind.
             let checked = new_props(vault, &schemas, new, tags, props)?;
-            let created = ops::create_note(vault, new, now)?;
-            let text = finished_text(&created.text, body, tags, checked.as_ref())?;
+            // Every step after the file is made: if one fails the file (and
+            // the links rewritten for its title) go, so a refusal leaves no
+            // note with its template's text and none of what was asked.
+            let mut done = Rollback::default();
+            let created = make_noted(vault, new, now, &mut done)?;
             let path = created.meta.path.clone();
-            write_atomic(&vault.path_of(&path)?, text.as_bytes())?;
-            let note = vault.read(&path)?;
-            let mut paths = vec![path];
-            paths.extend(new.parent.clone());
-            paths.extend(self.keep_for_new(vault, &note.meta)?);
-            Ok(Change {
-                message: format!("{verb}: {}", note.meta.title),
-                paths,
-                value: note,
-            })
+            let finished = (|| -> Result<Change<NoteFile>> {
+                let text = finished_text(&created.text, body, tags, checked.as_ref())?;
+                write_atomic(&vault.path_of(&path)?, text.as_bytes())?;
+                let note = vault.read(&path)?;
+                let mut paths = vec![path.clone()];
+                paths.extend(new.parent.clone());
+                paths.extend(self.keep_for_new_with(vault, &note.meta, &mut done)?);
+                Ok(Change {
+                    message: format!("{verb}: {}", note.meta.title),
+                    paths,
+                    value: note,
+                })
+            })();
+            if finished.is_err() {
+                done.put_back();
+            }
+            finished
         })
     }
 

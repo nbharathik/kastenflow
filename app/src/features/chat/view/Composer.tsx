@@ -11,6 +11,7 @@ import { memo, useEffect, useImperativeHandle, useRef, useState, type Ref } from
 import { useShallow } from "zustand/react/shallow";
 
 import type { NoteMeta } from "../../../lib/vault/types";
+import { IconButton } from "../../../ui/Button";
 import { Picker } from "../../library/Picker";
 import { useWorkspace } from "../../workspace/store";
 import { sentOf, useAttachments } from "../attach-store";
@@ -226,23 +227,27 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
         <span className="kasten-chat-grow" />
         {showFollow && <FollowToggle thread={thread} />}
         {thread.streaming && (
-          <button
-            type="button"
+          <IconButton
+            icon="stop"
+            iconClass="size-3"
+            round
+            primary
             className="kasten-chat-stop"
             disabled={thread.stopping}
-            aria-label={thread.stopping ? "Stopping…" : "Stop"}
-            title={thread.stopping ? "Stopping…" : "Stop"}
+            label={thread.stopping ? "Stopping…" : "Stop"}
             onClick={() => void useChat.getState().stop(thread.id)}
-          >
-            <span className="kasten-chat-stop-mark" aria-hidden="true" />
-            <span className="kasten-chat-stop-label">{thread.stopping ? "Stopping…" : "Stop"}</span>
-          </button>
+          />
         )}
-        <button type="submit" className="kasten-chat-send" disabled={!ready} aria-label="Send" title={thread.streaming ? "Send: it is read at the next step (Enter)" : "Send (Enter)"}>
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 19V5M6 11l6-6 6 6" />
-          </svg>
-        </button>
+        <IconButton
+          type="submit"
+          icon="send"
+          round
+          primary
+          className="kasten-chat-send"
+          disabled={!ready}
+          label="Send"
+          title={thread.streaming ? "Send: it is read at the next step (Enter)" : "Send (Enter)"}
+        />
       </div>
     </form>
   );

@@ -110,6 +110,85 @@ fn the_leave_for_pictures_from_the_web_ends_when_the_pages_files_change() {
 }
 
 #[test]
+fn the_stamp_of_a_pages_files_follows_their_bytes_not_their_size_and_time() {
+    let s = smart();
+    let k = s.k();
+    k.smart_write_file(
+        &Actor::Human,
+        &s.path,
+        "stamp.js",
+        b"window.app = 1;",
+        None,
+        Instant::now(),
+    )
+    .unwrap();
+    let file = k
+        .root()
+        .join(k.smart_read(&s.path).unwrap().dir)
+        .join("stamp.js");
+    let kept = std::fs::metadata(&file).unwrap().modified().unwrap();
+    let before = page::fingerprint(k, &s.path);
+    assert_eq!(
+        page::fingerprint(k, &s.path),
+        before,
+        "the same files, the same stamp"
+    );
+    // Other code of the same size, with the time the old code had.
+    std::fs::write(&file, b"window.app = 2;").unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&file)
+        .unwrap()
+        .set_modified(kept)
+        .unwrap();
+    assert_ne!(
+        page::fingerprint(k, &s.path),
+        before,
+        "the leave does not carry over to it"
+    );
+    // A page that cannot be read never has a stamp a leave was kept for.
+    assert_ne!(
+        page::fingerprint(k, "library/not-a-page.md"),
+        page::fingerprint(k, "library/not-a-page.md")
+    );
+}
+
+#[test]
+fn what_a_person_allowed_is_kept_for_the_vault_it_was_allowed_in() {
+    let base = data("per-vault");
+    let (a, b) = (base.join("vault-a"), base.join("vault-b"));
+    std::fs::create_dir_all(a.join("sub")).unwrap();
+    std::fs::create_dir_all(&b).unwrap();
+    let (in_a, in_b) = (settings::scope(&base, &a), settings::scope(&base, &b));
+    assert_ne!(in_a, in_b);
+    // One folder spelled two ways is one vault.
+    assert_eq!(in_a, settings::scope(&base, &a.join("sub").join("..")));
+
+    // The same page id, deck path and Studio folder in a copy of the vault, or in another person's.
+    let code = settings::code_hash("return kit.svg(1, 1, '');");
+    settings::set_allowed(&in_a, "01PAGE").unwrap();
+    settings::set_generator_allowed(&in_a, "library/talk.deck", &code).unwrap();
+    settings::set_studio_allowed(&in_a, "lens", &code).unwrap();
+    settings::set_web_images(&in_a, "01PAGE", true, "same").unwrap();
+    assert!(settings::allowed(Some(&in_a), "01PAGE"));
+    assert!(settings::generator_allowed(
+        Some(&in_a),
+        "library/talk.deck",
+        &code
+    ));
+    assert!(settings::studio_allowed(Some(&in_a), "lens", &code));
+    assert!(settings::web_images(Some(&in_a), "01PAGE", &|| "same".to_owned()));
+    assert!(!settings::allowed(Some(&in_b), "01PAGE"));
+    assert!(!settings::generator_allowed(
+        Some(&in_b),
+        "library/talk.deck",
+        &code
+    ));
+    assert!(!settings::studio_allowed(Some(&in_b), "lens", &code));
+    assert!(!settings::web_images(Some(&in_b), "01PAGE", &|| "same".to_owned()));
+}
+
+#[test]
 fn two_notes_with_one_id_run_neither_page() {
     let s = smart();
     let k = s.k();

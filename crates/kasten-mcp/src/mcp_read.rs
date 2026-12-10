@@ -13,7 +13,7 @@ use crate::tools;
 #[tool_router(router = read_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "Ranked full-text search with snippets. Filters narrow by tag, project, type and date. The query may also hold on:2026-10-06 (made or changed that day), created:2026-10 or updated:2026-09-01..2026-09-30 (a day, a month or a range) and under:<note id or path> (that page and its sub-pages).",
+        description = "Ranked full-text search with snippets, narrowed by tag, project, type and date. The query may hold on:2026-10-06, created:2026-10, updated:2026-09-01..2026-09-30 and under:<note id or path> (that page and its sub-pages).",
         annotations(read_only_hint = true)
     )]
     async fn search(&self, Parameters(args): Parameters<SearchArgs>) -> CallToolResult {
@@ -37,7 +37,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Rows of a tag's database: the notes with that tag and their properties, filtered and sorted. Each row also says which page it is a sub-page of (parent, an id) and how many sub-pages it has (children). Formula properties are worked out for today and show in props; a cell that cannot be worked out is empty and the row's problems says why.",
+        description = "Rows of a tag's database: the notes with that tag and their properties, filtered and sorted. Each row says its parent page (an id) and how many sub-pages it has (children). Formula properties are worked out for today and show in props; one that cannot be is empty and the row's problems says why.",
         annotations(read_only_hint = true)
     )]
     async fn query_tag(&self, Parameters(args): Parameters<QueryTagArgs>) -> CallToolResult {
@@ -77,12 +77,13 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "How this server is doing: its version, the vault, whether the vault keeps history (so every change you make can be undone), your session, and whether slides can be drawn here (a browser, the page it draws with, the sandbox). Read it when something does not work. It changes nothing.",
+        description = "How this server is doing: version, vault, whether the vault keeps history (so your changes can be undone), your session, the mode, and whether slides can be drawn here. Read it when something does not work.",
         annotations(read_only_hint = true)
     )]
     async fn server_status(&self, context: RequestContext<RoleServer>) -> CallToolResult {
         let session = self.peek_session(&context);
-        self.run(move |k| tools::server_status(k, session.as_ref()))
+        let transport = self.transport();
+        self.run(move |k| tools::server_status_over(k, session.as_ref(), transport))
             .await
     }
 }

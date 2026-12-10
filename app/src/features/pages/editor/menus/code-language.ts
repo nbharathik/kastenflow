@@ -11,6 +11,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
 import { el } from "../ui/dom";
+import { composing } from "../ui/ime";
 
 export interface Language {
   name: string;
@@ -91,6 +92,7 @@ class LanguagePicker {
   };
 
   private readonly onKey = (event: KeyboardEvent) => {
+    if (composing(event)) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       this.at = (this.at + (event.key === "ArrowDown" ? 1 : -1) + this.shown.length) % Math.max(1, this.shown.length);

@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use kasten_core::Kasten;
-use kasten_core::agent::Session;
+use kasten_core::agent::{ChangeSet, Session};
 use kasten_core::bridge::{
     Answer, Call, DEFAULT_RUN_MS, GeneratorInputText, GeneratorOutput as Wire, GeneratorPayload,
     MAX_INPUT_BYTES,
@@ -19,11 +19,13 @@ use kasten_core::frontmatter::split;
 use kasten_core::latex::base64_decode;
 use serde_json::Value;
 use slides_core::agent::{
-    GeneratorDrawn, GeneratorJob, ImageKind, StoreError, StoreResult, hash_of, sniff,
+    GeneratorDrawn, GeneratorJob, ImageKind, ScriptJob, ScriptRan, StoreError, StoreResult,
+    hash_of, sniff,
 };
-use slides_core::{GeneratorInputKind, GeneratorOutput};
+use slides_core::{GeneratorInput, GeneratorInputKind, GeneratorOutput};
 
 use crate::decks::store::failed;
+use crate::tools::locked;
 
 /// How long a person is waited for when the code is an agent's and the deck is not yet allowed.
 const PERMISSION_WAIT: Duration = Duration::from_secs(100);
@@ -44,14 +46,26 @@ fn unavailable(message: impl Into<String>) -> StoreError {
     StoreError::Unavailable(message.into())
 }
 
-/// What a picture's declared inputs hold now, as text.
-fn read_inputs(kasten: &Kasten, job: &GeneratorJob) -> StoreResult<Vec<GeneratorInputText>> {
+/// A text file of `assets/` a chat has staged and not yet applied, when it has one at `path`.
+fn staged_text(stage: Option<&Mutex<ChangeSet>>, kasten: &Kasten, path: &str) -> Option<String> {
+    let bytes = kasten.staged_asset_bytes(&locked(stage?), path).ok()??;
+    String::from_utf8(bytes).ok()
+}
+
+/// What declared inputs (a picture's, or a script's `@input` lines) hold now, as text: as a chat that previews its changes
+/// (`stage`) sees them, its staged notes and files on top of the vault's, as the deck tools read them.
+fn read_inputs(
+    kasten: &Kasten,
+    stage: Option<&Mutex<ChangeSet>>,
+    declared: &[GeneratorInput],
+) -> StoreResult<Vec<GeneratorInputText>> {
     let mut out = Vec::new();
-    for input in &job.generator.inputs {
+    for input in declared {
         let text = match input.kind {
             GeneratorInputKind::Data => input.value.clone(),
-            GeneratorInputKind::Asset => {
-                kasten
+            GeneratorInputKind::Asset => match staged_text(stage, kasten, &input.value) {
+                Some(text) => text,
+                None => kasten
                     .read_text_asset(&input.value)
                     .map_err(|error| match error {
                         kasten_core::Error::NotFound(_) => StoreError::NotFound(format!(
@@ -59,10 +73,20 @@ fn read_inputs(kasten: &Kasten, job: &GeneratorJob) -> StoreResult<Vec<Generator
                             input.value
                         )),
                         other => failed(other),
-                    })?
-            }
+                    })?,
+            },
             GeneratorInputKind::Note => {
-                let note = kasten.read(&input.value).map_err(failed)?;
+                let note = match stage {
+                    Some(set) => {
+                        let set = locked(set).clone();
+                        let path = kasten
+                            .resolve_staged(&set, &input.value)
+                            .unwrap_or_else(|_| input.value.clone());
+                        kasten.read_in(&set, &path)
+                    }
+                    None => kasten.read(&input.value),
+                }
+                .map_err(failed)?;
                 split(&note.text).body.to_string()
             }
         };
@@ -150,6 +174,7 @@ fn drawn(result: &Value, output: GeneratorOutput, hash: String) -> StoreResult<G
 /// the agent's, which is how the window knows the code is not the person's.
 pub(super) fn run(
     kasten: &Kasten,
+    stage: Option<&Mutex<ChangeSet>>,
     session: Option<&Session>,
     cancel: Option<&AtomicBool>,
     job: &GeneratorJob,
@@ -160,18 +185,31 @@ pub(super) fn run(
     let payload = GeneratorPayload {
         language: job.generator.language.clone(),
         code: job.generator.code.clone(),
-        inputs: read_inputs(kasten, job)?,
+        inputs: read_inputs(kasten, stage, &job.generator.inputs)?,
         theme: job.theme.clone(),
     };
-    payload.check().map_err(failed)?;
     let hash = inputs_hash(&payload);
-    let bytes = serde_json::to_vec(&payload).map_err(|e| StoreError::Io(e.to_string()))?;
+    let output = match job.generator.output {
+        GeneratorOutput::Svg => Wire::Svg,
+        GeneratorOutput::Png => Wire::Png,
+    };
+    let result = ask_window(kasten, session, &payload, &job.deck, output)?;
+    drawn(&result, job.generator.output, hash)
+}
+
+/// Hands the window the code and what it may read, and waits for its answer: the reply's `result`, or a sentence for why not.
+fn ask_window(
+    kasten: &Kasten,
+    session: Option<&Session>,
+    payload: &GeneratorPayload,
+    deck: &str,
+    output: Wire,
+) -> StoreResult<Value> {
+    payload.check().map_err(failed)?;
+    let bytes = serde_json::to_vec(payload).map_err(|e| StoreError::Io(e.to_string()))?;
     let call = Call::RunGenerator {
-        deck: Some(job.deck.clone()),
-        output: match job.generator.output {
-            GeneratorOutput::Svg => Wire::Svg,
-            GeneratorOutput::Png => Wire::Png,
-        },
+        deck: Some(deck.to_owned()),
+        output,
         timeout_ms: DEFAULT_RUN_MS,
     };
     call.check().map_err(failed)?;
@@ -179,7 +217,7 @@ pub(super) fn run(
     let wait = Duration::from_millis(DEFAULT_RUN_MS) + PERMISSION_WAIT + SLACK;
     let _alone = ONE.lock().unwrap_or_else(|p| p.into_inner());
     match mailbox.ask_with(&call, session, wait, Some(&bytes)) {
-        Ok(Answer::Reply(reply)) if reply.ok => drawn(&reply.result, job.generator.output, hash),
+        Ok(Answer::Reply(reply)) if reply.ok => Ok(reply.result),
         Ok(Answer::Reply(reply)) => {
             Err(StoreError::Invalid(reply.error.unwrap_or_else(|| {
                 "The KastenFlow window gave no reason".to_owned()
@@ -189,4 +227,37 @@ pub(super) fn run(
         Ok(Answer::TimedOut) => Err(unavailable(TIMED_OUT)),
         Err(error) => Err(failed(error)),
     }
+}
+
+/// Runs a deck's saved script in the window and waits: the slide steps it returned, or a sentence for why not. The
+/// script reads only what its `@input` lines named (read here, from the vault); `session` is the agent's, which is how
+/// the window knows to ask the person to allow a script they did not write.
+pub(super) fn run_script(
+    kasten: &Kasten,
+    stage: Option<&Mutex<ChangeSet>>,
+    session: Option<&Session>,
+    cancel: Option<&AtomicBool>,
+    job: &ScriptJob,
+) -> StoreResult<ScriptRan> {
+    if cancel.is_some_and(|c| c.load(Ordering::SeqCst)) {
+        return Err(unavailable(CANCELLED));
+    }
+    let payload = GeneratorPayload {
+        language: kasten_core::bridge::LANGUAGE_JS.to_owned(),
+        code: job.code.clone(),
+        inputs: read_inputs(kasten, stage, &job.inputs)?,
+        theme: job.theme.clone(),
+    };
+    let result = ask_window(kasten, session, &payload, &job.deck, Wire::Steps)?;
+    if !result["steps"]["slides"].is_array() {
+        return Err(unavailable(
+            "The KastenFlow window sent no slides: the script did not return {slides: [...]}",
+        ));
+    }
+    Ok(ScriptRan {
+        steps: result["steps"].clone(),
+        at: kasten_core::Instant::now().millis,
+        warnings: lines(&result["warnings"]),
+        logs: lines(&result["logs"]),
+    })
 }

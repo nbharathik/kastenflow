@@ -6,11 +6,11 @@
 
 use std::fs;
 
-use crate::atomic::write_atomic;
 use crate::error::Result;
 use crate::frontmatter::{join, split};
 use crate::links::scan::link_spans;
 use crate::ops::eol_of;
+use crate::rollback::Rollback;
 use crate::vault::Vault;
 
 fn name_of(path: &str) -> &str {
@@ -53,12 +53,15 @@ pub(crate) fn retarget(body: &str, old: &str, new: &str, bare_follows: bool) -> 
 }
 
 /// Rewrites the links in every page that named the diagram at `old`, which
-/// is now at `new`. Returns the pages written.
+/// is now at `new`. Returns the pages written; each is noted in `done` with
+/// the bytes it held, so that the caller can put them back if a later step of
+/// its op fails.
 pub(crate) fn relink_pages(
     vault: &Vault,
     old: &str,
     new: &str,
     bare_follows: bool,
+    done: &mut Rollback,
 ) -> Result<Vec<String>> {
     let needle = name_of(old).to_ascii_lowercase();
     let mut written = Vec::new();
@@ -76,7 +79,8 @@ pub(crate) fn relink_pages(
         let Some(body) = retarget(parts.body, old, new, bare_follows) else {
             continue;
         };
-        write_atomic(&file, join(parts.prefix, &body, eol_of(&text)).as_bytes())?;
+        let after = join(parts.prefix, &body, eol_of(&text));
+        done.write(&file, after.as_bytes(), Some(text.into_bytes()))?;
         written.push(note.path);
     }
     Ok(written)

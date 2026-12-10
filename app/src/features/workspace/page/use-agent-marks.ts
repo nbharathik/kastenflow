@@ -15,6 +15,8 @@ import { reloadOpenPage } from "./open-page";
 import type { PageSession } from "./page-session";
 
 const NONE: AgentMark[] = [];
+/** How long a page is open before its marks are looked up. */
+const MARKS_AFTER_MS = 250;
 
 function undoneWords({ reverted, conflict }: Undone): string {
   if (!conflict) return `Undid the session: ${count(reverted.length, "change")} reverted`;
@@ -31,13 +33,17 @@ export function useAgentMarks(client: VaultClient, session: PageSession, exact: 
   useEffect(() => {
     if (!exact) return;
     let live = true;
-    Promise.resolve(session.path).then((path) => client.agentMarks(path)).then(
-      (found) => live && setMarks(found),
-      // Marks are a guide only: without them the page works as ever.
-      () => {},
-    );
+    // Walks the note's history in the core: asked only once the page has stayed a moment, not for pages clicked past.
+    const timer = setTimeout(() => {
+      client.agentMarks(session.path).then(
+        (found) => live && setMarks(found),
+        // Marks are a guide only: without them the page works as ever.
+        () => {},
+      );
+    }, MARKS_AFTER_MS);
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, [client, session, exact]);
 

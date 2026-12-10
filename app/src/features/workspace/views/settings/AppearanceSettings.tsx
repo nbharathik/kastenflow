@@ -5,18 +5,12 @@ import type { MotionPref } from "../../../../lib/motion";
 import { said } from "../../../../lib/said";
 import { CHOICES, chooseZoom, stepZoom, useZoom, zoomBy, type ZoomChoice } from "../../../../lib/zoom";
 import { Button, IconButton } from "../../../../ui/Button";
-import type { IconName } from "../../../../ui/Icon";
 import { usePrefs } from "../../prefs";
-import { ACCENTS, type Accent, type ThemePref } from "../../theme";
+import { ACCENTS } from "../../theme";
 import { useKeyLabel } from "../../../shortcuts/store";
 import { Group, Row, resetOf, Segmented } from "./parts";
 import { TextSizeRow } from "./PageSettings";
-
-const THEMES: { id: ThemePref; label: string; icon: IconName }[] = [
-  { id: "system", label: "System", icon: "monitor" },
-  { id: "light", label: "Light", icon: "sun" },
-  { id: "dark", label: "Dark", icon: "moon" },
-];
+import { ThemeCards } from "./ThemeCards";
 
 const MOTIONS: { id: MotionPref; label: string }[] = [
   { id: "system", label: "System" },
@@ -53,16 +47,6 @@ function InterfaceSize() {
   );
 }
 
-/** The swatch shown for each accent, as its light-theme colour. */
-const SWATCH: Record<Accent, string> = {
-  blue: "#2383e2",
-  violet: "#6d5dfc",
-  green: "#1a9a5f",
-  orange: "#e8590c",
-  pink: "#d6336c",
-  graphite: "#3f3f46",
-};
-
 /** The header's way back: theme, accent, sizes and motion to how they start. */
 export function ResetAppearance() {
   const prefs = usePrefs();
@@ -91,7 +75,7 @@ export function AppearanceSettings() {
     <>
       <Group title="Frequently used" sub>
         <Row id="appearance.theme" icon="palette" help={themeKey ? `Light, dark, or follow your computer. ${themeKey} switches between light and dark.` : undefined} {...resetOf(prefs.theme, "system", (theme) => prefs.setTheme(theme))}>
-          <Segmented label="Theme" value={prefs.theme} options={THEMES} onChange={(theme) => prefs.setTheme(theme)} />
+          <ThemeCards value={prefs.theme} onChange={(theme) => prefs.setTheme(theme)} />
         </Row>
         <Row id="appearance.accent" icon="highlight" {...resetOf(prefs.accent, "blue", (accent) => prefs.set({ accent }))}>
           <div role="radiogroup" aria-label="Accent colour" className="flex gap-1.5">
@@ -105,7 +89,7 @@ export function AppearanceSettings() {
                 title={accent.charAt(0).toUpperCase() + accent.slice(1)}
                 onClick={() => prefs.set({ accent })}
                 className={`size-6 rounded-full ring-offset-2 ring-offset-canvas transition ${prefs.accent === accent ? "ring-2 ring-ink/70" : "hover:scale-110"}`}
-                style={{ background: SWATCH[accent] }}
+                style={{ background: `var(--swatch-${accent})` }}
               />
             ))}
           </div>

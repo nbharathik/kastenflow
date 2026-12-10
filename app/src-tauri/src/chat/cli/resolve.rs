@@ -52,6 +52,23 @@ pub fn is_shim(file: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat"))
 }
 
+/// What the command interpreter reads as more than text in the argument of a batch file: it joins commands, redirects,
+/// expands variables and ends the quoting. An argument with one of them cannot be handed to a `.cmd` safely.
+const CMD_SPECIAL: &[char] = &[
+    '&', '|', '<', '>', '^', '%', '!', '"', '`', '\r', '\n', '\0',
+];
+
+/// Why `args` cannot be given to a `.cmd`/`.bat` program (an npm shim), if one of them cannot: Windows runs it through
+/// `cmd.exe`, so what an argument says could be taken as a command of its own.
+pub fn shim_refuses(program: &Path, args: &[String]) -> Option<String> {
+    let bad = args.iter().find(|a| a.contains(CMD_SPECIAL))?;
+    let shown: String = bad.chars().take(40).collect();
+    Some(format!(
+        "{} is a batch file, which Windows runs through its command interpreter, and an argument for it (“{shown}”) has a character that interpreter reads as a command. Set the program's own file (the .exe) in Settings, Agents, or remove that argument.",
+        program.display()
+    ))
+}
+
 /// The folders to look in, in order: `PATH`'s absolute entries, then where
 /// each CLI's own installer and the usual package managers put it.
 fn folders(places: &Places) -> Vec<PathBuf> {
@@ -107,6 +124,20 @@ pub fn resolve_with(
             shim: places.windows && is_shim(&path),
             path,
         })
+}
+
+/// The program at the person's own whole path, when they set one (and it is a
+/// file there); else as `resolve` finds it.
+pub fn resolve_with_command(agent: Agent, command: &str) -> Option<Found> {
+    let command = command.trim();
+    if command.is_empty() {
+        return resolve(agent);
+    }
+    let path = PathBuf::from(command);
+    (path.is_absolute() && path.is_file()).then(|| Found {
+        shim: cfg!(windows) && is_shim(&path),
+        path,
+    })
 }
 
 /// `resolve_with` on this computer's files.

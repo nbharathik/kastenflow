@@ -15,6 +15,7 @@ mod chatgpt_http;
 mod chatgpt_keys;
 mod check;
 mod check_stages;
+mod claude5;
 mod compact;
 mod concurrency;
 mod connection;
@@ -43,6 +44,7 @@ mod retries;
 mod rounds;
 mod script;
 mod selection;
+mod send_unloaded;
 mod settings;
 mod steering;
 mod stops;
@@ -144,6 +146,16 @@ pub fn block_on<F: Future>(future: F) -> F::Output {
         .build()
         .unwrap()
         .block_on(future)
+}
+
+/// The address of a local port with nothing listening, so a request to it is
+/// refused at once. (A fixed low port is not safe: some machines run a
+/// service on it and the request is answered or left hanging.)
+pub fn nothing_listening() -> String {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    format!("http://127.0.0.1:{port}")
 }
 
 /// What the fake model does for one request.

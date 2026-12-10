@@ -29,6 +29,7 @@ import { PageDialog } from "./PageDialog.tsx";
 import { PageSetupDialog } from "./PageSetupDialog.tsx";
 import { PresentingDialog } from "./PresentingDialog.tsx";
 import { PngDialog } from "./PngDialog.tsx";
+import { WebDialog } from "./WebDialog.tsx";
 import { RehearsalsDialog } from "./RehearsalsDialog.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { TableDialog } from "./TableDialog.tsx";
@@ -46,6 +47,8 @@ import { ReviewSourcesDialog } from "../sources/ReviewSourcesDialog.tsx";
 
 /** The layout designer is a whole editor of its own and is opened rarely: it is loaded when first asked for (it also holds these dialogs again). */
 const LayoutDesigner = lazy(() => import("../layouts/LayoutDesigner.tsx").then((module) => ({ default: module.LayoutDesigner })));
+/** The scripts panel (code area, Run, the design and resume notes) is loaded when first asked for. */
+const ScriptsDialog = lazy(() => import("../scripts/ScriptsDialog.tsx").then((module) => ({ default: module.ScriptsDialog })));
 
 export interface DialogSwitchProps {
   session: EditorSession;
@@ -98,6 +101,8 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <ExportDialog {...props} />;
     case "png":
       return <PngDialog {...props} />;
+    case "web":
+      return <WebDialog {...props} />;
     case "import":
       return <ImportDialog {...props} />;
     case "import-markdown":
@@ -108,6 +113,12 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <CodePictureDialog {...props} />;
     case "deck-history":
       return <DeckHistoryDialog {...props} />;
+    case "deck-scripts":
+      return (
+        <Suspense fallback={null}>
+          <ScriptsDialog {...props} />
+        </Suspense>
+      );
     case "header-footer":
       return <HeaderFooterDialog {...props} />;
     case "guides":

@@ -66,13 +66,15 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
   }, [session, id]);
 
   // Whatever ends the edit, by any route, writes what was typed. A box made just now and left empty stays on the slide.
-  useEffect(
-    () => () => {
+  // While it is open the session can ask for the words too (a save, the editor closing), without the box being left first.
+  useEffect(() => {
+    const forget = session.registerOpenWriter(write);
+    return () => {
+      forget();
       write();
       spendFresh(session, id);
-    },
-    [write, session, id],
-  );
+    };
+  }, [write, session, id]);
 
   // The commands (bold, size, colour, link) reach the box through the window's state.
   useEffect(() => {

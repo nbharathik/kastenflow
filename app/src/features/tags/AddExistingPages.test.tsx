@@ -74,6 +74,17 @@ describe("Add existing pages", () => {
     expect(onAdd).toHaveBeenCalledWith(["projects/trip/pages/delta.md", "library/beta.md"]);
   });
 
+  it("ticks with Cmd+Space too, while a search is typed (the Mac's key), and says Ctrl+Space in the key's own spelling", () => {
+    const onAdd = vi.fn();
+    render(<AddExistingPages tag="reading" onAdd={onAdd} onClose={vi.fn()} />);
+    fireEvent.change(box(), { target: { value: "bet" } });
+    fireEvent.keyDown(box(), { key: " ", metaKey: true });
+    expect(screen.getAllByRole("option").filter((o) => o.getAttribute("aria-selected") === "true")).toHaveLength(1);
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(onAdd).toHaveBeenCalledWith(["library/beta.md"]);
+    expect(screen.getByText(/Ctrl\+Space ticks|⌘Space ticks/)).toBeTruthy();
+  });
+
   it("types a search, and a click on a row adds that page; Escape closes", () => {
     const onAdd = vi.fn();
     const onClose = vi.fn();

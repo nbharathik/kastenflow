@@ -6,7 +6,6 @@
 //! anywhere until the check clears it; the answer is in the backup status.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -131,8 +130,6 @@ pub async fn check_open_vault(app: &AppHandle, kasten: &Kasten) -> Option<Visibi
 /// that cannot be reached fails by itself.
 const FIRST_TRIES: u64 = 3;
 
-static ANSWERED: AtomicBool = AtomicBool::new(false);
-
 /// Whether pushing to `remote` waits at open for the first look at who can
 /// see the repository: a GitHub address the person did not say may be public.
 pub fn hold_at_open(settings: &AppSettings, remote: Option<&str>) -> bool {
@@ -154,10 +151,16 @@ fn release(app: &AppHandle, kasten: &Kasten) {
 /// How long after a look the first answer is tried again.
 const RETRY: Duration = Duration::from_secs(5);
 
-/// What the backup thread remembers of its looks: how many were made and
-/// when the thread started or last looked.
+/// What the backup thread remembers of its looks: the backup address they are
+/// for, how many were made, whether one was answered, and when the thread
+/// started or last looked. The looks belong to one address: when the address
+/// changes (a backup linked or changed in Settings, another vault opened) they
+/// start again, so a new GitHub address is looked at at once and not a day
+/// after an answer about the last one.
 pub struct Looks {
+    remote: Option<String>,
     made: u64,
+    answered: bool,
     since: Instant,
 }
 
@@ -169,17 +172,32 @@ impl Default for Looks {
 
 impl Looks {
     pub fn new() -> Looks {
+        Looks::for_remote(None)
+    }
+
+    fn for_remote(remote: Option<String>) -> Looks {
         Looks {
+            remote,
             made: 0,
+            answered: false,
             since: Instant::now(),
         }
     }
 
-    /// How long until the next look is due: at once at the start while no
-    /// answer is known, soon after while the first answer is awaited, then a
-    /// day after the last look.
-    pub fn next_in(&self) -> Duration {
-        let gap = if self.made >= FIRST_TRIES || ANSWERED.load(Ordering::Relaxed) {
+    /// Whether these looks are for `remote`.
+    fn follows(&self, remote: Option<&str>) -> bool {
+        self.remote.as_deref() == remote
+    }
+
+    /// How long until the next look is due when the backup address is
+    /// `remote`: at once when the address is not the one looked at, at the
+    /// start while no answer is known, soon after while the first answer is
+    /// awaited, then a day after the last look.
+    pub fn next_in(&self, remote: Option<&str>) -> Duration {
+        if !self.follows(remote) {
+            return Duration::ZERO;
+        }
+        let gap = if self.made >= FIRST_TRIES || self.answered {
             DAY
         } else if self.made == 0 {
             Duration::ZERO
@@ -190,18 +208,22 @@ impl Looks {
     }
 
     /// Whether a look is due now.
-    pub fn due(&self) -> bool {
-        self.next_in().is_zero()
+    pub fn due(&self, remote: Option<&str>) -> bool {
+        self.next_in(remote).is_zero()
     }
 }
 
 /// Called by the backup thread when `looks` says a look is due: checks at the
 /// start (tried again for a few tries until GitHub answers) and then daily.
 pub fn tick(app: &AppHandle, kasten: &Arc<Kasten>, looks: &mut Looks) {
+    let remote = kasten.config().git.remote;
+    if !looks.follows(remote.as_deref()) {
+        *looks = Looks::for_remote(remote.clone());
+    }
     looks.made += 1;
     looks.since = Instant::now();
     let tick = looks.made;
-    let waiting = tick <= FIRST_TRIES && !ANSWERED.load(Ordering::Relaxed);
+    let waiting = tick <= FIRST_TRIES && !looks.answered;
     let answer = crate::crash::caught(|| {
         Ok(tauri::async_runtime::block_on(check_open_vault(
             app, kasten,
@@ -209,10 +231,56 @@ pub fn tick(app: &AppHandle, kasten: &Arc<Kasten>, looks: &mut Looks) {
     })
     .ok()
     .flatten();
-    if answer.is_some() || repo_of(&kasten.config().git.remote.unwrap_or_default()).is_none() {
-        ANSWERED.store(true, Ordering::Relaxed);
+    if answer.is_some() || repo_of(&remote.unwrap_or_default()).is_none() {
+        looks.answered = true;
     } else if waiting && tick == FIRST_TRIES {
         release(app, kasten);
+    }
+}
+
+/// The sentence for a backup repository that is public and nobody wants public.
+fn public_sentence(full: &str) -> String {
+    format!(
+        "{full} is a public repository, so nothing is pushed to it. Make it private in Settings, Backup, or say you want a public backup there"
+    )
+}
+
+/// What an explicit "Back up now" may do for a repository found to be `found`:
+/// not push to a public one nobody said they want public.
+fn push_verdict(found: Visibility, allowed: bool, full: &str) -> Result<(), String> {
+    if should_pause(found, allowed) {
+        return Err(public_sentence(full));
+    }
+    Ok(())
+}
+
+/// Before an explicit backup to `remote`: when it is a GitHub repository not
+/// said to be public on purpose, looks at who can see it first, and refuses
+/// when it is public. When GitHub cannot be asked, what was last seen of the
+/// repository decides, and the address confirmed on this computer is used as
+/// it is (as at start, after the tries).
+pub fn require_cleared(app: &AppHandle, kasten: &Kasten, remote: &str) -> Result<(), String> {
+    let Some(full) = repo_of(remote) else {
+        return Ok(());
+    };
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    if allowed(&AppSettings::load(&dir), &full) {
+        return Ok(());
+    }
+    let asked = crate::crash::caught(|| {
+        Ok(tauri::async_runtime::block_on(check_open_vault(
+            app, kasten,
+        )))
+    })
+    .ok()
+    .flatten();
+    match asked {
+        Some(found) => push_verdict(found, false, &full),
+        None => {
+            push_verdict(last_visibility(&full), false, &full)?;
+            release(app, kasten);
+            Ok(())
+        }
     }
 }
 
@@ -262,12 +330,39 @@ mod tests {
     fn after_the_first_tries_the_next_look_is_a_day_after_the_last() {
         let mut looks = Looks::new();
         looks.made = FIRST_TRIES;
-        let wait = looks.next_in();
+        let wait = looks.next_in(None);
         assert!(
             wait > DAY - Duration::from_secs(60) && wait <= DAY,
             "{wait:?}"
         );
-        assert!(!looks.due());
+        assert!(!looks.due(None));
+    }
+
+    #[test]
+    fn a_new_backup_address_is_looked_at_at_once_even_a_day_after_an_answer() {
+        // Answered for a vault with no backup (or another repository): the next look is a day away...
+        let mut looks = Looks::new();
+        looks.made = 1;
+        looks.answered = true;
+        assert!(!looks.due(None));
+        // ...but a GitHub address linked since is not that address, and is looked at now.
+        let linked = Some("https://github.com/ada/notes.git");
+        assert!(looks.due(linked));
+        assert!(!looks.follows(linked));
+        // Looks made for it stand for it alone: a change to another address starts them again.
+        let mut for_it = Looks::for_remote(linked.map(str::to_owned));
+        for_it.made = FIRST_TRIES;
+        assert!(!for_it.due(linked));
+        assert!(for_it.due(Some("https://github.com/ada/other.git")));
+    }
+
+    #[test]
+    fn a_backup_now_is_refused_for_a_public_repository_nobody_wanted_public() {
+        let why = push_verdict(Visibility::Public, false, "ada/notes").unwrap_err();
+        assert!(why.contains("ada/notes") && why.contains("public"), "{why}");
+        assert!(push_verdict(Visibility::Private, false, "ada/notes").is_ok());
+        assert!(push_verdict(Visibility::Unknown, false, "ada/notes").is_ok());
+        assert!(push_verdict(Visibility::Public, true, "ada/notes").is_ok());
     }
 
     #[test]

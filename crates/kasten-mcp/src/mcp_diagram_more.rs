@@ -13,7 +13,7 @@ use crate::tools;
 #[tool_router(router = diagram_more_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "Gives a diagram a new title. Its picture takes the name, and the links, embeds and whiteboard cards that name it follow. Refused when a locked note names it."
+        description = "Gives a diagram a new title; its picture, links, embeds and whiteboard cards follow. Refused when a locked note names it."
     )]
     async fn rename_diagram(
         &self,
@@ -36,9 +36,7 @@ impl KastenServer {
             .await
     }
 
-    #[tool(
-        description = "Makes a copy of a diagram next to it, with its picture. Use it to try a change without losing the original."
-    )]
+    #[tool(description = "Copies a diagram next to it, with its picture.")]
     async fn duplicate_diagram(
         &self,
         context: RequestContext<RoleServer>,

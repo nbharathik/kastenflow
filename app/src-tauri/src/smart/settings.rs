@@ -32,14 +32,44 @@ struct Stored {
     web_images_code: BTreeMap<String, String>,
     /// Ids of the pages a person allowed to run after an agent made them.
     allowed: BTreeSet<String>,
+    /// A person allowed this vault's smart pages to run on this computer. The switch that turns them on
+    /// is in the vault and travels with it; this is not.
+    vault_allowed: bool,
     /// What a person allowed to run of the code pictures an agent wrote: a deck's vault path and the
     /// hash of the code they saw, as `<path>\n<hash>`. An allow given before it named the code (a
     /// deck's path alone) is not read: it let any later code run unseen.
     generator_code: BTreeSet<String>,
+    /// What a person allowed to run of a Studio's code: the project's folder and the hash of all the
+    /// code they saw, as `<folder>\n<hash>`. Code that changed is a new hash and asks again.
+    studio_code: BTreeSet<String>,
+    /// Studios whose frame began to load and has neither finished nor been closed, as `<folder>\n<hash>`, with
+    /// the run of the app that began it. One left from an earlier run means the app was ended while the code
+    /// loaded (a loop that never returns freezes the window): it is not started again unasked.
+    studio_starting: BTreeMap<String, String>,
 }
 
 fn file(dir: &Path) -> PathBuf {
     dir.join(FILE)
+}
+
+/// The folder a vault's permissions are kept in: a folder of its own under the app's data folder, named
+/// by the vault's own folder (its real path, so two spellings of one folder are one vault). A person's
+/// "Allow to run" is for the pages, decks and Studios of the vault they were given in: the ids and paths
+/// they are kept by (`library/talk.deck`, a project's folder name, a page's id) are the same in a copy of
+/// that vault and in another person's, and must not allow code there.
+pub fn scope(base: &Path, vault_root: &Path) -> PathBuf {
+    let root = fs::canonicalize(vault_root).unwrap_or_else(|_| vault_root.to_path_buf());
+    let named = Sha256::digest(root.to_string_lossy().as_bytes());
+    let name: String = named.iter().take(8).map(|b| format!("{b:02x}")).collect();
+    base.join("permissions").join(name)
+}
+
+/// Where the open vault's permissions are kept; none while no vault is open (nothing is then allowed).
+pub fn dir_for<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<PathBuf> {
+    use tauri::Manager;
+    let base = app.path().app_local_data_dir().ok()?;
+    let kasten = app.try_state::<crate::open_vault::OpenVault>()?.kasten()?;
+    Some(scope(&base, kasten.root()))
 }
 
 fn load(dir: &Path) -> Stored {
@@ -122,6 +152,77 @@ pub fn set_allowed(dir: &Path, id: &str) -> Result<(), String> {
     update(dir, |stored| stored.allowed.insert(id.to_owned()))
 }
 
+/// Whether a person allowed the smart pages of the vault this folder is for to run on this computer.
+/// Missing or unread says no, and so does no folder at all (no vault is open).
+pub fn vault_allowed(dir: Option<&Path>) -> bool {
+    read(dir, false, |stored| stored.vault_allowed)
+}
+
+/// A person's "Allow them on this computer" for the vault this folder is for: once, for all its pages.
+pub fn set_vault_allowed(dir: &Path) -> Result<(), String> {
+    update(dir, |stored| {
+        !std::mem::replace(&mut stored.vault_allowed, true)
+    })
+}
+
+/// Written under the permissions folder once the vaults that were open when this rule began have been
+/// counted; its presence is "that is done".
+const SWITCH_MARKER: &str = "smart-vault-switch.done";
+
+/// Run at each start with the vault just opened (`smart_on`: its own switch, or a project's, is on).
+/// The first time this runs on this computer, a vault that is open and has the switch on counts as
+/// allowed here, so nothing a person already uses stops. Never again: a vault that is opened later and
+/// arrives with the switch on (copied, cloned, synced in) waits for the person's say. Says whether it
+/// allowed the vault.
+pub fn migrate_open_vault(base: &Path, vault_root: &Path, smart_on: bool) -> Result<bool, String> {
+    if base.join("permissions").join(SWITCH_MARKER).exists() {
+        return Ok(false);
+    }
+    if smart_on {
+        set_vault_allowed(&scope(base, vault_root))?;
+    }
+    close_migration(base)?;
+    Ok(smart_on)
+}
+
+/// Ends the counting without allowing anything: a start with no vault to open (a new install) has none
+/// that was open, so the first vault a person opens afterwards is not counted either.
+pub fn close_migration(base: &Path) -> Result<(), String> {
+    let folder = base.join("permissions");
+    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    fs::write(
+        folder.join(SWITCH_MARKER),
+        b"The vault that was open when this began was counted.\n",
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// At setup, before any vault opens: with none chosen (a new install) the counting ends here.
+pub fn begin<R: tauri::Runtime>(app: &tauri::AppHandle<R>, settings_dir: Option<&Path>) {
+    use tauri::Manager;
+    if crate::vault_path::chosen(settings_dir).is_some() {
+        return;
+    }
+    if let Ok(base) = app.path().app_local_data_dir() {
+        let _ = close_migration(&base);
+    }
+}
+
+/// When the vault has opened: counts it, once, if it was open before this rule began and has the switch on
+/// (the vault's own, or a project's). A failure only means one more click for the person.
+pub fn vault_opened<R: tauri::Runtime>(app: &tauri::AppHandle<R>, kasten: &kasten_core::Kasten) {
+    use tauri::Manager;
+    let Ok(base) = app.path().app_local_data_dir() else {
+        return;
+    };
+    let on = kasten.config().plugin_enabled(kasten_core::SMART_PLUGIN)
+        || kasten
+            .project_smart_settings()
+            .values()
+            .any(|setting| *setting == kasten_core::ProjectSmart::On);
+    let _ = migrate_open_vault(&base, kasten.root(), on);
+}
+
 /// The hash of a code picture's code (SHA-256, in hex): what a person's "Allow to run" is kept for,
 /// and what they are shown beside the code.
 pub fn code_hash(code: &str) -> String {
@@ -141,6 +242,72 @@ fn code_key(deck: &str, hash: &str) -> Result<String, String> {
         return Err("The code could not be identified, so this choice cannot be kept.".to_owned());
     }
     Ok(format!("{deck}\n{}", hash.to_ascii_lowercase()))
+}
+
+/// The key a Studio's allow is kept under; why not when the folder or the hash is not one.
+fn studio_key(folder: &str, hash: &str) -> Result<String, String> {
+    if folder.is_empty() || folder.contains(['/', '\\', '\n']) {
+        return Err("That is not a Studio.".to_owned());
+    }
+    if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("The code could not be identified, so this choice cannot be kept.".to_owned());
+    }
+    Ok(format!("{folder}\n{}", hash.to_ascii_lowercase()))
+}
+
+/// Whether a person allowed this code (by its hash) to run in the Studio in this project folder.
+/// Missing or unread says no.
+pub fn studio_allowed(dir: Option<&Path>, folder: &str, hash: &str) -> bool {
+    let Ok(key) = studio_key(folder, hash) else {
+        return false;
+    };
+    read(dir, false, |stored| stored.studio_code.contains(&key))
+}
+
+/// A person's "Allow to run" for this code (by its hash) in the Studio in this project folder.
+pub fn set_studio_allowed(dir: &Path, folder: &str, hash: &str) -> Result<(), String> {
+    let key = studio_key(folder, hash)?;
+    update(dir, |stored| stored.studio_code.insert(key))
+}
+
+/// Notes, before its frame is made, that the Studio's code (by its hash) began to load in the run of the
+/// app called `boot`. The file is flushed first: a frame that never returns freezes the window, and the
+/// note is how the next start knows.
+pub fn set_studio_starting(dir: &Path, folder: &str, hash: &str, boot: &str) -> Result<(), String> {
+    let key = studio_key(folder, hash)?;
+    update(dir, |stored| {
+        stored
+            .studio_starting
+            .insert(key, boot.to_owned())
+            .as_deref()
+            != Some(boot)
+    })
+}
+
+/// The Studio's frame loaded or was closed: nothing is left unfinished for it, whatever code it was.
+pub fn clear_studio_starting(dir: &Path, folder: &str) -> Result<(), String> {
+    let prefix = format!("{folder}\n");
+    update(dir, |stored| {
+        let before = stored.studio_starting.len();
+        stored
+            .studio_starting
+            .retain(|key, _| !key.starts_with(&prefix));
+        stored.studio_starting.len() != before
+    })
+}
+
+/// Whether this code of the Studio began to load in an earlier run of the app (not `boot`) and never
+/// finished. Missing or unread says no.
+pub fn studio_left_unfinished(dir: Option<&Path>, folder: &str, hash: &str, boot: &str) -> bool {
+    let Ok(key) = studio_key(folder, hash) else {
+        return false;
+    };
+    read(dir, false, |stored| {
+        stored
+            .studio_starting
+            .get(&key)
+            .is_some_and(|began| began != boot)
+    })
 }
 
 /// Whether a person allowed this code (by its hash) to run in the deck at this vault path. Missing

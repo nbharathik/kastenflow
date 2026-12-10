@@ -141,6 +141,16 @@ fn a_path_below_a_base_is_cut_from_it_and_only_then() {
             Some("Sub/A.tex")
         );
     }
+    // A letter that lower-cases to a longer one (İ) does not shift where the rest begins.
+    let dotted = Path::new("C:/Users/İvan/vault/tree");
+    assert_eq!(
+        below(dotted, "C:\\Users\\İvan\\vault\\tree\\Sub\\A.tex").as_deref(),
+        Some("Sub/A.tex")
+    );
+    assert_eq!(
+        below(dotted, "c:/users/İVAN/vault/tree/Ünder/a.tex").is_some(),
+        cfg!(windows)
+    );
     // Climbing out afterwards is still caught by clean_rel.
     let up = below(base, "/vault/.kasten/cache/latex/abc/tree/../../../x.tex").unwrap();
     assert_eq!(clean_rel(&up), None);

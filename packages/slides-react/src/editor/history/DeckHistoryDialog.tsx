@@ -7,8 +7,11 @@ import { SlideThumb, useImageUrl } from "../filmstrip/SlideThumb.tsx";
 import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { useEditorValue } from "../useEditor.ts";
-import { DIFFERENCE_WORDS, changedCount, compareDecks } from "./compare.ts";
+import { DIFFERENCE_WORDS, type SlideDifference, changedCount, compareDecks } from "./compare.ts";
+import { type StepSize, versionWords } from "./describe.ts";
 import type { DeckVersion } from "./history-host.ts";
+import { NameVersion } from "./NameVersion.tsx";
+import { useStepSizes } from "./step-sizes.ts";
 import "./history.css";
 
 /** The thumbnails' width in pixels. */
@@ -22,15 +25,16 @@ export function savedText(time: number): string {
   return new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-const labelOf = (version: DeckVersion): string => `${savedText(version.time)} · ${version.author} · ${version.summary}`;
+/** A version in a list: when, who, and the few words for it (with how many slides it changed, once that is worked out). */
+const labelOf = (version: DeckVersion, step?: StepSize): string => `${savedText(version.time)} · ${version.author} · ${versionWords(version, step)}`;
 
 /** The deck at a version (read through the engine, so an older file is brought up to date), or the deck as it is now. */
-function useVersion(session: DialogProps["session"], id: string | null, versions: readonly DeckVersion[] | null): Loaded {
+function useVersion(session: DialogProps["session"], id: string | null, listed: boolean): Loaded {
   const now = useEditorValue(session, (state) => state.deck);
   const [loaded, setLoaded] = useState<{ id: string; result: Loaded } | null>(null);
   useEffect(() => {
     const history = session.host.history;
-    if (id === null || id === CURRENT || !history || !versions) return;
+    if (id === null || id === CURRENT || !history || !listed) return;
     let live = true;
     history.read(id).then(
       (text) => {
@@ -47,7 +51,9 @@ function useVersion(session: DialogProps["session"], id: string | null, versions
     return () => {
       live = false;
     };
-  }, [session, id, versions]);
+    // Whether the versions are listed, not the list itself: a version never changes once saved, so naming one (which lists them again)
+    // does not read this one again.
+  }, [session, id, listed]);
   if (id === CURRENT) return { state: "ready", deck: now };
   if (id === null || loaded?.id !== id) return { state: "loading" };
   return loaded.result;
@@ -67,6 +73,10 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
   const [right, setRight] = useState<string>(CURRENT);
   const [onlyChanged, setOnlyChanged] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
+  // A version is being brought back and written: one at a time.
+  const [working, setWorking] = useState(false);
+  // Counted up when a version is named, so the list is read again.
+  const [named, setNamed] = useState(0);
   const leftId = useId();
   const rightId = useId();
 
@@ -88,23 +98,64 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
     return () => {
       live = false;
     };
-  }, [history]);
+  }, [history, named]);
 
-  const before = useVersion(session, left, versions);
-  const after = useVersion(session, right, versions);
+  const sizes = useStepSizes(history, versions);
+  const before = useVersion(session, left, versions !== null);
+  const after = useVersion(session, right, versions !== null);
   const rows = useMemo(() => (before.state === "ready" && after.state === "ready" ? compareDecks(before.deck, after.deck) : null), [before, after]);
   const shown = rows ? (onlyChanged ? rows.filter((row) => row.how !== "same") : rows) : [];
   const changed = rows ? changedCount(rows) : 0;
 
-  const restore = (): void => {
-    if (before.state !== "ready") return;
+  /** Writes the deck, and says whether it is saved: only then is it said to be saved as a new version. */
+  const saved = async (what: string): Promise<boolean> => {
+    await session.flush();
+    if (session.state.saving.status === "saved") return true;
+    setProblem(`${what} is brought back on the screen, but the deck could not be saved yet. Settle the save in the editor; it is not a new version until then.`);
+    return false;
+  };
+
+  const restore = async (): Promise<void> => {
+    if (before.state !== "ready" || working) return;
     setProblem(null);
     const done = session.run(() => session.core.apply("replace_deck", { deck: before.deck }));
     if (!done) return setProblem("That version could not be brought back.");
-    void session.flush();
+    setWorking(true);
+    try {
+      if (!(await saved("That version"))) return;
+    } finally {
+      setWorking(false);
+    }
     const version = versions?.find((v) => v.id === left);
     session.host.notify?.(version ? `Brought back the version of ${savedText(version.time)}. It is saved as a new version.` : "Brought back that version. It is saved as a new version.");
     onClose();
+  };
+
+  /** One slide of the version on the left put in the deck as it was there: in place of the slide with its id, or where it stood. One step of undo, saved as a new version. */
+  const restoreSlide = async (slide: Deck["slides"][number]): Promise<void> => {
+    if (before.state !== "ready" || working) return;
+    setProblem(null);
+    const at = before.deck.slides.findIndex((s) => s.id === slide.id);
+    const follows = at > 0 ? before.deck.slides[at - 1]?.id : undefined;
+    const done = session.run(() => session.core.apply("put_slide", { slide, ...(follows ? { after: follows } : {}) }));
+    if (!done) return setProblem("That slide could not be brought back.");
+    setWorking(true);
+    try {
+      if (!(await saved("That slide"))) return;
+    } finally {
+      setWorking(false);
+    }
+    session.host.notify?.("Brought back that slide. It is saved as a new version.");
+  };
+
+  const restoreButton = (row: SlideDifference): JSX.Element | null => {
+    const slide = row.before;
+    if (!slide || row.how === "same") return null;
+    return (
+      <TextButton className="ks-hs-slide" disabled={working} onClick={() => void restoreSlide(slide)} title="Puts this slide from the version on the left in the deck, as one step you can undo; it is saved as a new version">
+        Restore this slide
+      </TextButton>
+    );
   };
 
   const thumbs = (deck: Deck | undefined, slide: Deck["slides"][number] | null): JSX.Element =>
@@ -122,7 +173,7 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
       footer={
         <>
           <TextButton onClick={onClose}>Close</TextButton>
-          <TextButton primary disabled={before.state !== "ready" || left === null} onClick={restore} title="Puts the version on the left in as the deck, as one step you can undo; it is saved as a new version">
+          <TextButton primary disabled={before.state !== "ready" || left === null || working} onClick={() => void restore()} title="Puts the version on the left in as the deck, as one step you can undo; it is saved as a new version">
             Restore as new version
           </TextButton>
         </>
@@ -135,6 +186,16 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
         </p>
       ) : null}
       {versions !== null && versions.length === 0 && !failed ? <p className="ks-hs-note">This deck has no saved versions yet. They appear as it is saved.</p> : null}
+      {history ? (
+        <NameVersion
+          history={history}
+          beforeNaming={() => session.flush()}
+          onNamed={(label) => {
+            setNamed((n) => n + 1);
+            session.host.notify?.(`Named this version “${label}”.`);
+          }}
+        />
+      ) : null}
       {versions !== null && versions.length > 0 ? (
         <>
           <div className="ks-hs-pick">
@@ -143,7 +204,7 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
               <select id={leftId} className="ks-select" value={left ?? ""} data-autofocus="" onChange={(event) => setLeft(event.target.value)}>
                 {versions.map((version) => (
                   <option key={version.id} value={version.id}>
-                    {labelOf(version)}
+                    {labelOf(version, sizes.get(version.id))}
                   </option>
                 ))}
               </select>
@@ -154,7 +215,7 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
                 <option value={CURRENT}>The deck as it is now</option>
                 {versions.map((version) => (
                   <option key={version.id} value={version.id}>
-                    {labelOf(version)}
+                    {labelOf(version, sizes.get(version.id))}
                   </option>
                 ))}
               </select>
@@ -184,6 +245,7 @@ export function DeckHistoryDialog({ session, onClose }: DialogProps): JSX.Elemen
                     <div className="ks-hs-cell">{thumbs(before.state === "ready" ? before.deck : undefined, row.before)}</div>
                     <div className="ks-hs-cell">{thumbs(after.state === "ready" ? after.deck : undefined, row.after)}</div>
                     <span className="ks-hs-mark">{DIFFERENCE_WORDS[row.how]}</span>
+                    {restoreButton(row)}
                   </li>
                 ))}
               </ul>

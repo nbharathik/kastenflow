@@ -340,6 +340,7 @@ pub fn import(bytes: &[u8], options: &ImportOptions) -> Result<Imported, ImportE
         theme,
         slides,
         sections,
+        archive: Vec::new(),
         present: Present::default(),
         extra: Extra::new(),
     };

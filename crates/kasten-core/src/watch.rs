@@ -45,11 +45,23 @@ pub fn relevant(root: &Path, path: &Path) -> Option<String> {
     (!skip).then_some(rel)
 }
 
-/// Calls `on_change` with the paths that changed, after each quiet spell.
-pub fn watch(
-    root: &Path,
-    on_change: impl Fn(Vec<String>) + Send + 'static,
-) -> Result<VaultWatcher> {
+mod pending;
+#[doc(hidden)]
+pub use pending::Pending;
+
+/// What one quiet spell brings: the paths that changed, and whether the
+/// watcher lost track of something (an error, an overflowed burst, an event
+/// that names nothing), so every list has to be looked at again.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Changes {
+    pub paths: Vec<String>,
+    pub rescan: bool,
+}
+
+/// Calls `on_change` with what changed, after each quiet spell. A burst the
+/// watcher could not follow is reported once, with `rescan` set, so the
+/// caller reads the vault again instead of trusting an incomplete list.
+pub fn watch(root: &Path, on_change: impl Fn(Changes) + Send + 'static) -> Result<VaultWatcher> {
     let root: PathBuf = root.canonicalize().unwrap_or_else(|_| root.to_owned());
     let (tx, rx) = mpsc::channel::<notify::Result<notify::Event>>();
     let mut watcher = notify::recommended_watcher(tx)
@@ -59,56 +71,62 @@ pub fn watch(
         .map_err(|e| Error::Invalid(format!("Cannot watch the vault: {e}")))?;
     let started = std::thread::Builder::new()
         .name("kasten-watch".into())
-        .spawn(move || {
-            let mut pending: Vec<String> = Vec::new();
-            loop {
-                let received = if pending.is_empty() {
-                    match rx.recv() {
-                        Ok(event) => Some(event),
-                        // The watcher was dropped.
-                        Err(_) => return,
-                    }
-                } else {
-                    match rx.recv_timeout(SETTLE) {
-                        Ok(event) => Some(event),
-                        Err(mpsc::RecvTimeoutError::Timeout) => None,
-                        Err(mpsc::RecvTimeoutError::Disconnected) => {
-                            on_change(std::mem::take(&mut pending));
-                            return;
-                        }
-                    }
-                };
-                match received {
-                    Some(Ok(event)) => {
-                        // A folder changes whenever a file in it does, and the
-                        // file is what matters; but one that appears or is
-                        // renamed comes without its files, so it is reported
-                        // for the index to read what is in it.
-                        let whole = matches!(
-                            event.kind,
-                            EventKind::Create(_) | EventKind::Modify(ModifyKind::Name(_))
-                        );
-                        for path in event.paths {
-                            if path.is_dir() && !whole {
-                                continue;
-                            }
-                            let path = path.canonicalize().unwrap_or(path);
-                            if let Some(rel) = relevant(&root, &path)
-                                && !pending.contains(&rel)
-                            {
-                                pending.push(rel);
-                            }
-                        }
-                    }
-                    Some(Err(_)) => {}
-                    // Quiet for a moment: report what changed.
-                    None => on_change(std::mem::take(&mut pending)),
-                }
-            }
-        });
+        .spawn(move || pump(&rx, &root, &on_change));
     started.map_err(|e| Error::Invalid(format!("Cannot watch the vault: {e}")))?;
     Ok(VaultWatcher { _watcher: watcher })
 }
+
+/// Gathers events until the folder is quiet and reports them, until the
+/// sender is gone (the watcher was dropped).
+fn pump(
+    rx: &mpsc::Receiver<notify::Result<notify::Event>>,
+    root: &Path,
+    on_change: &impl Fn(Changes),
+) {
+    let mut pending = Pending::default();
+    loop {
+        let received = if pending.is_empty() {
+            match rx.recv() {
+                Ok(event) => Some(event),
+                // The watcher was dropped.
+                Err(_) => return,
+            }
+        } else {
+            match rx.recv_timeout(SETTLE) {
+                Ok(event) => Some(event),
+                Err(mpsc::RecvTimeoutError::Timeout) => None,
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    on_change(pending.take_changes());
+                    return;
+                }
+            }
+        };
+        match received {
+            Some(Ok(event)) => {
+                // An overflow is flagged by the system; an event that names no
+                // file (other than a file being read) says something changed
+                // that this report cannot name.
+                if event.need_rescan()
+                    || (event.paths.is_empty() && !matches!(event.kind, EventKind::Access(_)))
+                {
+                    pending.need_rescan();
+                }
+                let whole = matches!(
+                    event.kind,
+                    EventKind::Create(_) | EventKind::Modify(ModifyKind::Name(_))
+                );
+                pending.add(root, event.paths, whole);
+            }
+            // The watcher failed to follow a burst: what changed is not known.
+            Some(Err(_)) => pending.need_rescan(),
+            // Quiet for a moment: report what changed.
+            None => on_change(pending.take_changes()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod rescan_tests;
 
 #[cfg(test)]
 mod tests {
@@ -145,8 +163,8 @@ mod tests {
         std::fs::create_dir_all(dir.join("inbox")).unwrap();
         std::fs::create_dir_all(dir.join(".git")).unwrap();
         let (tx, rx) = mpsc::channel();
-        let watcher = watch(&dir, move |paths| {
-            let _ = tx.send(paths);
+        let watcher = watch(&dir, move |changes| {
+            let _ = tx.send(changes.paths);
         })
         .unwrap();
         std::thread::sleep(Duration::from_millis(100));
@@ -179,8 +197,8 @@ mod tests {
         std::fs::create_dir_all(dir.join("library/trips")).unwrap();
         std::fs::write(dir.join("library/trips/a.md"), "hello").unwrap();
         let (tx, rx) = mpsc::channel();
-        let watcher = watch(&dir, move |paths| {
-            let _ = tx.send(paths);
+        let watcher = watch(&dir, move |changes| {
+            let _ = tx.send(changes.paths);
         })
         .unwrap();
         std::thread::sleep(Duration::from_millis(100));
@@ -197,5 +215,102 @@ mod tests {
         assert!(seen.iter().any(|p| p == "library/travel"), "{seen:?}");
         drop(watcher);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A folder with real files, and its name as the watcher holds it (made
+    /// absolute and resolved, as `watch` does before it gathers paths).
+    fn made(files: &[&str]) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "kasten-pending-{}",
+            crate::ulid_at(crate::Instant::now().millis)
+        ));
+        for file in files {
+            let path = dir.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "x").unwrap();
+        }
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.canonicalize().unwrap()
+    }
+
+    #[test]
+    fn pending_keeps_first_seen_order_and_drops_duplicates() {
+        let root = made(&["inbox/b.md", "inbox/a.md", "inbox/c.md"]);
+        let mut pending = Pending::default();
+        assert!(pending.is_empty());
+        pending.add(
+            &root,
+            ["inbox/b.md", "inbox/a.md", "inbox/b.md"].map(|p| root.join(p)),
+            false,
+        );
+        pending.add(
+            &root,
+            ["inbox/a.md", "inbox/c.md"].map(|p| root.join(p)),
+            false,
+        );
+        assert!(!pending.is_empty());
+        assert_eq!(pending.take(), ["inbox/b.md", "inbox/a.md", "inbox/c.md"]);
+        assert!(pending.is_empty());
+        assert!(pending.take().is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn pending_skips_a_folder_unless_it_came_whole() {
+        let root = made(&["inbox/a.md"]);
+        let mut pending = Pending::default();
+        pending.add(&root, [root.join("inbox")], false);
+        assert!(pending.is_empty());
+        pending.add(&root, [root.join("inbox"), root.join("inbox/a.md")], true);
+        assert_eq!(pending.take(), ["inbox", "inbox/a.md"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn pending_drops_the_cache_git_and_temporary_files() {
+        let root = made(&[
+            "inbox/a.md",
+            ".git/index",
+            ".kasten/cache/index.sqlite",
+            ".kasten/write.lock",
+            "inbox/.a.md.tmp123",
+            "inbox/a.md~",
+        ]);
+        let mut pending = Pending::default();
+        pending.add(
+            &root,
+            [
+                ".git/index",
+                ".kasten/cache/index.sqlite",
+                ".kasten/write.lock",
+                "inbox/.a.md.tmp123",
+                "inbox/a.md~",
+                "inbox/a.md",
+            ]
+            .map(|p| root.join(p)),
+            false,
+        );
+        assert_eq!(pending.take(), ["inbox/a.md"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn pending_drops_a_path_outside_the_root_and_keeps_one_that_is_gone() {
+        let root = made(&["inbox/a.md"]);
+        let elsewhere = made(&["inbox/b.md"]);
+        let mut pending = Pending::default();
+        pending.add(
+            &root,
+            [
+                elsewhere.join("inbox/b.md"),
+                // Deleted since the event: it cannot be resolved, and is still reported.
+                root.join("inbox/gone.md"),
+                root.join("inbox/a.md"),
+            ],
+            false,
+        );
+        assert_eq!(pending.take(), ["inbox/gone.md", "inbox/a.md"]);
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&elsewhere);
     }
 }

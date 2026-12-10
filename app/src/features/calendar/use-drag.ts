@@ -4,7 +4,7 @@
 // month. A bar moves as a whole, by as many days as it is carried; its right
 // edge moves only its end.
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { DATE_DRAG, type CalendarActions, type Dragged } from "./actions";
 import { carriesEvent, droppedEvent } from "./external/event-drag";
@@ -74,19 +74,29 @@ export function useDrag(callbacks: DragCallbacks): Drag {
   });
   const current = useRef<Dragged | null>(null);
   const turning = useRef<{ step: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  /** The wait before a drag's picture is taken, and what lets go of everything a drag holds without drawing again (for unmounting). */
+  const starting = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const release = useRef<() => void>(() => {});
+  // A view that goes away mid-drag leaves no listener on the window and no timer running.
+  useEffect(() => () => release.current(), []);
 
   const actions = useMemo<DragActions>(() => {
     const stopTurning = () => {
       clearTimeout(turning.current?.timer);
       turning.current = null;
     };
-    const end = () => {
+    function letGo() {
       current.current = null;
+      clearTimeout(starting.current);
       window.removeEventListener("mousemove", end);
       stopTurning();
+    }
+    function end() {
+      letGo();
       setDragged(null);
       setOver(null);
-    };
+    }
+    release.current = letGo;
     return {
       dragStart: (what, event) => {
         current.current = what;
@@ -94,7 +104,8 @@ export function useDrag(callbacks: DragCallbacks): Drag {
         const id = what.kind === "item" ? itemId(what.item) : rangeId(what.range);
         event.dataTransfer.setData(DATE_DRAG, JSON.stringify({ kind: what.kind, id, from: what.kind === "range" ? what.from : undefined } satisfies Carried));
         // After the browser has taken its picture of the chip.
-        setTimeout(() => {
+        clearTimeout(starting.current);
+        starting.current = setTimeout(() => {
           if (current.current !== what) return;
           setDragged(what);
           // No mouse moves reach the page during a drag: the first one means

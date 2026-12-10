@@ -3,6 +3,7 @@
 
 import { copyHere } from "../clipboard/commands.ts";
 import { ungroupable } from "../commands/composites.ts";
+import { croppable } from "../commands/crop.ts";
 import { type CommandContext, commandOf } from "../commands/index.ts";
 import { selectedCodePicture } from "../code-picture/model.ts";
 import { selectedDiagram } from "../diagrams.ts";
@@ -64,6 +65,7 @@ function elementItems(ctx: CommandContext): MenuItem[] {
       ...(canSelectBehind(session) ? [plainItem("select-behind", "Select behind", () => selectBehind(session), { icon: "layers" })] : []),
     ],
     [
+      ...(croppable(session.state) ? [commandItem("edit.crop", ctx)] : []),
       // A picture that came from a diagram is edited in the host's diagram editor.
       ...(session.host.editDiagram && selectedDiagram(session.state) ? [commandItem("edit.diagram", ctx)] : []),
       // A picture a program draws: its code opens in the code panel.
@@ -106,7 +108,7 @@ const slideItems = (ctx: CommandContext): MenuItem[] =>
       commandItem("edit.copy", ctx, { run: () => void copyHere(ctx, false, "slides") }),
       commandItem("edit.paste", ctx),
     ],
-    [commandItem("slide.new", ctx), commandItem("slide.duplicate", ctx), commandItem("slide.delete", ctx)],
+    [commandItem("slide.new", ctx), commandItem("slide.duplicate", ctx), commandItem("slide.delete", ctx), commandItem("slide.archive", ctx), commandItem("slide.archive-copy", ctx)],
     [commandItem("edit.select-all", ctx, { label: "Select all slides" })],
     [commandItem("slide.skip", ctx), commandItem("slide.backup", ctx)],
     [submenu("move", "Move slide", moveSlideItems(ctx), "arrow-up"), commandItem("slide.layout", ctx), commandItem("slide.background", ctx)],

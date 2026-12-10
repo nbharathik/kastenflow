@@ -265,6 +265,55 @@ describe("Card Library", () => {
     expect(screen.queryByText(/Show \d+ more/)).toBeNull();
   });
 
+  it("leaves Ctrl+F alone behind an open dialog and in a pane that is not in front", async () => {
+    await useWorkspace.getState().connect({ client: new MemoryVault(SEED) });
+    await act(async () => {
+      render(
+        <>
+          <div className="kasten-pane">
+            <LibraryView />
+          </div>
+          <div className="kasten-pane is-focused" />
+        </>,
+      );
+    });
+    const search = screen.getByRole("searchbox", { name: "Find a card" });
+    search.blur();
+    expect(fireEvent.keyDown(window, { key: "f", ctrlKey: true })).toBe(true);
+    expect(document.activeElement).not.toBe(search);
+    // In front, it finds a card; behind a dialog, it does not.
+    document.querySelectorAll(".kasten-pane")[0]!.classList.add("is-focused");
+    document.querySelectorAll(".kasten-pane")[1]!.classList.remove("is-focused");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.append(dialog);
+    expect(fireEvent.keyDown(window, { key: "f", ctrlKey: true })).toBe(true);
+    expect(document.activeElement).not.toBe(search);
+    dialog.remove();
+    expect(fireEvent.keyDown(window, { key: "f", ctrlKey: true })).toBe(false);
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("asks for the agent marks of the cards on show only, not of the whole vault", async () => {
+    const seed: Record<string, string> = {};
+    for (let i = 0; i < 450; i++) seed[`library/note-${i}.md`] = `---\ntitle: Note ${i}\n---\nBody ${i}.\n`;
+    const vault = new MemoryVault(seed);
+    const asked: string[][] = [];
+    vault.agentMarked = async (paths) => {
+      asked.push(paths);
+      return [];
+    };
+    await useWorkspace.getState().connect({ client: vault });
+    await act(async () => {
+      render(<LibraryView />);
+    });
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    expect(Math.max(...asked.map((p) => p.length))).toBeLessThanOrEqual(200);
+    // Showing more cards asks for the marks of the cards then on show.
+    fireEvent.click(screen.getByText("Show 200 more"));
+    await expect.poll(() => asked.at(-1)!.length, { timeout: 3000 }).toBe(400);
+  });
+
   it("stars the cards with agent writing to review, asking once for all of them", async () => {
     const asked: string[][] = [];
     await openLibrary(SEED, (v) => {

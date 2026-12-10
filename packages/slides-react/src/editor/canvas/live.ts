@@ -18,7 +18,7 @@ import { type Base, type Look, cssOf, lookOf, sizingOf } from "./live-math.ts";
 
 /** What the live layer needs to know of the page and the deck. */
 export interface LiveHost {
-  /** The slide page: the slide, and the overlay and badges over it. */
+  /** The slide page: the slide, and the overlay over it. */
   page(): HTMLElement | null;
   /** Pixels on screen per slide unit. */
   zoom(): number;
@@ -49,7 +49,6 @@ export class LiveLayer {
   private readonly written = new Map<HTMLElement, Map<string, string>>();
   private nodes: Map<string, HTMLElement[]> | null = null;
   private found = new Map<string, { base: Base; element: Element } | null>();
-  private marks: HTMLElement[] | null = null;
   private readonly ghosts = new Map<string, HTMLElement>();
 
   constructor(
@@ -177,7 +176,7 @@ export class LiveLayer {
     }
   }
 
-  /** The selection's frame, handles and chip, and the badges, go where the drag has taken what they belong to. */
+  /** The selection's frame, handles and chip go where the drag has taken what they belong to. */
   private chrome(page: HTMLElement, looks: { id: string; look: Look; to: Placement }[], overrides: ReadonlyMap<string, Placement>, gesture: Preview["gesture"], zoom: number): void {
     const overlay = page.querySelector<HTMLElement>(".ks-overlay");
     if (gesture === "move" || gesture === "grab") {
@@ -185,7 +184,6 @@ export class LiveLayer {
       const first = looks.map(({ look }) => look).find((look) => look.kind === "move");
       const shift = first?.kind === "move" ? `${first.dx * zoom}px ${first.dy * zoom}px` : "0px 0px";
       if (overlay) for (const node of overlay.querySelectorAll<HTMLElement>("[data-chrome]")) this.write(node, "translate", shift);
-      this.badges(page, looks, zoom);
       return;
     }
     if (!overlay) return;
@@ -212,16 +210,6 @@ export class LiveLayer {
     }
   }
 
-  private badges(page: HTMLElement, looks: { id: string; look: Look }[], zoom: number): void {
-    this.marks ??= [...page.querySelectorAll<HTMLElement>("[data-agent-badge]")];
-    if (this.marks.length === 0) return;
-    const by = new Map(looks.map(({ id, look }) => [id, look]));
-    for (const node of this.marks) {
-      const look = by.get(node.dataset.agentBadge ?? "");
-      if (look?.kind === "move") this.write(node, "translate", `${look.dx * zoom}px ${look.dy * zoom}px`);
-    }
-  }
-
   /** Takes everything this layer wrote away. With `cancelled` what was slid glides back to where it was. */
   release(cancelled = false): void {
     if (this.saved.size === 0 && !this.nodes) {
@@ -240,7 +228,6 @@ export class LiveLayer {
     this.saved.clear();
     this.written.clear();
     this.nodes = null;
-    this.marks = null;
     this.found = new Map();
     this.boxes.clear();
     for (const { node, from } of back) {

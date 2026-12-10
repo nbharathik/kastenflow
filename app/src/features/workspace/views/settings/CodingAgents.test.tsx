@@ -8,9 +8,13 @@ vi.mock("../../../chat/agents/client", () => ({
   listAgents: vi.fn(),
   testAgent: vi.fn(),
   answerApproval: vi.fn(),
+  agentPrefs: vi.fn(),
+  saveAgentPrefs: vi.fn(),
 }));
+const loadProviders = vi.hoisted(() => vi.fn());
+vi.mock("../../../chat/store", () => ({ useChat: { getState: () => ({ loadProviders }) } }));
 
-import { listAgents, testAgent } from "../../../chat/agents/client";
+import { agentPrefs, listAgents, saveAgentPrefs, testAgent } from "../../../chat/agents/client";
 import type { AgentInfo } from "../../../chat/agents/types";
 import { CodingAgents } from "./CodingAgents";
 import { Group } from "./parts";
@@ -81,6 +85,24 @@ describe("Coding agents in Settings", () => {
     await show();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Test Claude Code" })));
     expect((await screen.findByRole("status")).textContent).toBe("It did not answer in time");
+  });
+
+  it("looks for the agents again, and for the chat's model picker, after a program path is saved", async () => {
+    const empty = { command: "", model: "", extraArgs: [] };
+    vi.mocked(agentPrefs).mockResolvedValue({ "claude-code": empty, opencode: empty });
+    vi.mocked(saveAgentPrefs).mockResolvedValue({ "claude-code": empty, opencode: { ...empty, command: "C:\\Tools\\opencode.exe" } });
+    loadProviders.mockClear();
+    await show();
+    // The program was not found, so "Test connection" is off until the saved path is looked at.
+    expect((screen.getByRole("button", { name: "Test OpenCode" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Settings for OpenCode" })));
+    const path = await screen.findByLabelText("OpenCode program path");
+    await vi.waitFor(() => expect((path as HTMLInputElement).disabled).toBe(false));
+    await act(async () => fireEvent.change(path, { target: { value: "C:\\Tools\\opencode.exe" } }));
+    vi.mocked(listAgents).mockResolvedValue([CODE, { ...OPEN, found: true, path: "C:\\Tools\\opencode.exe", version: "1.4.0" }]);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save OpenCode settings" })));
+    await vi.waitFor(() => expect((screen.getByRole("button", { name: "Test OpenCode" }) as HTMLButtonElement).disabled).toBe(false));
+    expect(loadProviders).toHaveBeenCalledTimes(1);
   });
 
   it("says so when the look failed, and while it looks", async () => {

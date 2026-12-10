@@ -6,6 +6,9 @@
 
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
+import { Button } from "./Button";
+import { ErrorState } from "./States";
+
 interface Props {
   /** Where the view is; a new one starts afresh. */
   place: string;
@@ -60,19 +63,11 @@ export class ViewBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
     const components = componentsOf(stack);
     return (
-      <div role="alert" className="mx-auto mt-24 flex max-w-md flex-col items-center gap-3 px-6 text-center">
-        <p className="text-16 font-semibold">This view ran into a problem</p>
-        <p className="text-13 leading-relaxed text-muted">{error.message}</p>
-        <div className="flex items-center gap-2">
-          <button type="button" className="h-8 rounded-lg bg-accent px-3.5 text-13 font-semibold text-on-accent" onClick={() => this.setState({ error: null })}>
-            Try again
-          </button>
-          {this.props.reset && (
-            <button type="button" className="h-8 rounded-lg border border-line px-3.5 text-13 font-medium text-ink hover:bg-hover" onClick={this.props.reset.run}>
-              {this.props.reset.label}
-            </button>
-          )}
-        </div>
+      <div className="mx-auto mt-16 flex max-w-md flex-col items-center gap-3 px-6 text-center">
+        <ErrorState title="This view ran into a problem" message={error.message} onRetry={() => this.setState({ error: null })} />
+        {this.props.reset && (
+          <Button onClick={this.props.reset.run}>{this.props.reset.label}</Button>
+        )}
         <details className="mt-2 w-full text-left text-13 text-muted">
           <summary className="cursor-pointer text-center">Details</summary>
           {components.length > 0 && <p className="mt-2 break-words font-mono text-12">In {components.join(" ‹ ")}</p>}

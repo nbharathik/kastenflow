@@ -127,6 +127,25 @@ pub fn check_structure(deck: &Deck) -> Result<()> {
             )));
         }
     }
+    // A slide put aside has an id of its own too: none repeats one in the flow or in the archive.
+    for entry in &deck.archive {
+        let id = entry.slide.id.as_str();
+        if id.is_empty() || !seen.insert(id) {
+            return Err(Error::invalid(format!(
+                "the archive has {} slide id `{id}`",
+                if id.is_empty() {
+                    "an empty"
+                } else {
+                    "a repeated"
+                }
+            )));
+        }
+        check_elements(
+            &entry.slide.elements,
+            &format!("archived slide `{id}`"),
+            &mut HashSet::new(),
+        )?;
+    }
     let mut layouts = HashSet::new();
     for layout in &deck.theme.layouts {
         if !layouts.insert(layout.name.as_str()) {

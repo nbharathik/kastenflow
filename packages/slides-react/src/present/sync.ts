@@ -9,6 +9,7 @@ import type { DeckPatch } from "./deck-patch.ts";
 import { type InkEvent, type LaserAt, readInk, readPointer } from "./ink/model.ts";
 import { type MediaEvent, readMedia } from "./media.ts";
 import type { RevealState } from "./plan.ts";
+import { type ShowLook, readLook } from "./show-look.ts";
 
 export type PresentMessage =
   /** The deck was edited while the show runs: what changed since the deck the presenter's window has (`since` names the talk). */
@@ -17,6 +18,12 @@ export type PresentMessage =
   | { type: "media"; media: MediaEvent }
   /** Where the laser is on the slide (fractions of its width and height), or null when it is off. */
   | { type: "pointer"; at: LaserAt | null }
+  /** The presenter's mouse is here on the slide, or has left it: the show draws a pointer there. */
+  | { type: "cursor"; at: LaserAt | null }
+  /** The presenter clicked the slide: the show clicks the same place. */
+  | { type: "click"; at: LaserAt }
+  /** A picture of the slide is shown large (its element's id), or was put away (null): the other window does the same. */
+  | { type: "zoom"; element: string | null }
   /** Something was drawn, taken back or cleared. */
   | { type: "ink"; ink: InkEvent }
   /** The presenter's window has opened and wants the deck. */
@@ -32,6 +39,8 @@ export type PresentMessage =
   | { type: "end" }
   /** The presenter's window asks for the show to change screens: `swap`, or the label of the display to go to. */
   | { type: "screen"; target: string }
+  /** The presenter's toolbar asks for a setting of the show, for this showing only (never saved into the deck). */
+  | { type: "look"; look: ShowLook }
   | { type: "bye" };
 
 export interface PresentSync {
@@ -56,6 +65,10 @@ export function readMessage(data: unknown): PresentMessage | null {
       return { type: message.type };
     case "screen":
       return typeof message.target === "string" && message.target !== "" ? { type: "screen", target: message.target } : null;
+    case "look": {
+      const look = readLook(message.look);
+      return look ? { type: "look", look } : null;
+    }
     case "state": {
       const state = readState(message.state);
       return state ? { type: "state", state } : null;
@@ -68,9 +81,16 @@ export function readMessage(data: unknown): PresentMessage | null {
       const ink = readInk(message.ink);
       return ink ? { type: "ink", ink } : null;
     }
-    case "pointer": {
+    case "pointer":
+    case "cursor": {
       const at = readPointer(message.at);
-      return at === undefined ? null : { type: "pointer", at };
+      return at === undefined ? null : { type: message.type, at };
+    }
+    case "zoom":
+      return message.element === null || (typeof message.element === "string" && message.element !== "") ? { type: "zoom", element: message.element } : null;
+    case "click": {
+      const at = readPointer(message.at);
+      return at ? { type: "click", at } : null;
     }
     case "edit": {
       const patch = readPatch(message.patch);

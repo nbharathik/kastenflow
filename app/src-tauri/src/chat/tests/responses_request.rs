@@ -332,6 +332,7 @@ fn only_the_reasoning_effort_is_read_from_the_settings_and_only_while_allowed() 
         thinking_budget: Some(2000),
         temperature: Some(0.2),
         max_output: Some(1000),
+        ..Applied::default()
     };
     let body = responses::body("m", &call, Shape::default(), &everything);
     assert_eq!(body["reasoning"], json!({"effort": "high"}));

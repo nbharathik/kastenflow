@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct SearchArgs {
     /// Words to find. The last word also matches as a prefix. Filters may
     /// stand among them: `on:2026-10-06`, `created:2026-10`,
@@ -28,6 +29,7 @@ pub struct SearchArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ReadNoteArgs {
     /// The note's id, title or vault path.
     pub note: String,
@@ -38,6 +40,7 @@ pub struct ReadNoteArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ListNotesArgs {
     /// Only notes in this project (its folder name under projects/).
     pub project: Option<String>,
@@ -54,6 +57,7 @@ pub struct ListNotesArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct QueryTagArgs {
     /// The tag whose notes to list, with their properties.
     pub tag: String,
@@ -71,6 +75,7 @@ pub struct QueryTagArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct JournalArgs {
     /// The day, YYYY-MM-DD. Defaults to today (UTC).
     pub date: Option<String>,
@@ -80,6 +85,7 @@ pub struct JournalArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct HistoryArgs {
     /// The note's id, title or vault path.
     pub note: String,
@@ -89,6 +95,7 @@ pub struct HistoryArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct CaptureArgs {
     /// The card's Markdown. Its first line becomes the title.
     pub markdown: String,
@@ -99,6 +106,7 @@ pub struct CaptureArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct CreateNoteArgs {
     /// `card` (a short note) or `page` (a long one).
     #[serde(rename = "type")]
@@ -123,6 +131,7 @@ pub struct CreateNoteArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct CreateTemplateArgs {
     /// The template's name, as the gallery shows it, such as "Weekly review".
     pub name: String,
@@ -149,6 +158,7 @@ pub struct CreateTemplateArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct UpdateTemplateArgs {
     /// The template's name (list_templates gives them).
     pub name: String,
@@ -160,6 +170,7 @@ pub struct UpdateTemplateArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct AppendArgs {
     /// The note's id, title or vault path.
     pub note: String,
@@ -171,6 +182,7 @@ pub struct AppendArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ReplaceSectionArgs {
     /// The note's id, title or vault path.
     pub note: String,
@@ -182,6 +194,7 @@ pub struct ReplaceSectionArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct UpdatePropsArgs {
     /// The note's id, title or vault path.
     pub note: String,
@@ -192,6 +205,7 @@ pub struct UpdatePropsArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct TagsArgs {
     /// The note's id, title or vault path.
     pub note: String,
@@ -201,6 +215,7 @@ pub struct TagsArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct RenameArgs {
     /// The note's id, title or vault path.
     pub note: String,
@@ -210,6 +225,7 @@ pub struct RenameArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct MoveArgs {
     /// The note's id, title or vault path.
     pub note: String,
@@ -219,6 +235,7 @@ pub struct MoveArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct JournalAppendArgs {
     pub markdown: String,
     /// The day, YYYY-MM-DD. Defaults to today (UTC).
@@ -231,6 +248,7 @@ pub struct JournalAppendArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct TrashArgs {
     /// The note's id, title or vault path.
     pub note: String,
@@ -240,6 +258,7 @@ pub struct TrashArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ProposeEditArgs {
     /// The note's id, title or vault path.
     pub note: String,
@@ -251,21 +270,29 @@ pub struct ProposeEditArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct TagSchemaArgs {
     pub tag: String,
-    /// {color, properties: [{key, type, options}], views: [{name, type, ...}]}. Types: text, number, select, multi_select, date, checkbox, url, relation, formula. A formula property is `{key, type: "formula", formula: "..."}` and is read-only: it is worked out from the other properties each time rows are read. Functions: days_until(date), days_since(date), count(property), count_backlinks(), sum(relation.key), min(relation.key), max(relation.key), if_empty(value, "text").
+    /// {color, properties: [{key, type, options}], views: [{name, type, ...}]}. Types: text, number, select, multi_select, date, checkbox, url, relation, formula. A formula property is `{key, type: "formula", formula: "..."}`, read-only, worked out when rows are read. Functions: days_until(date), days_since(date), count(property), count_backlinks(), sum(relation.key), min(relation.key), max(relation.key), if_empty(value, "text").
     pub schema: Value,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct BoardArgs {
-    /// The board's title or vault path (`.canvas`).
+    /// The board's title or vault path (`.canvas`). Not needed for `help`.
+    #[serde(default)]
     pub board: String,
+    /// What to read: `nodes` (default: every node and arrow with ids), `outline` (sections and
+    /// contents in reading order, then arrows), `lint` (overlaps, cut-off words, empty or
+    /// crossing sections), `preview` (SVG text) or `help` (layout rules; no board needed).
+    pub kind: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct CreateBoardArgs {
     pub title: String,
     /// A project's folder name under projects/; without it the board goes to the library.
@@ -274,6 +301,7 @@ pub struct CreateBoardArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct AddToBoardArgs {
     /// The board's title or vault path.
     pub board: String,
@@ -287,6 +315,7 @@ pub struct AddToBoardArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct ConnectArgs {
     /// The board's title or vault path.
     pub board: String,
@@ -299,6 +328,7 @@ pub struct ConnectArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct DiagramArgs {
     /// The diagram's title or vault path (`.drawio`).
     pub diagram: String,
@@ -306,6 +336,7 @@ pub struct DiagramArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct CreateDiagramArgs {
     pub title: String,
     /// The diagram's source: draw.io's uncompressed `mxfile` XML. Left out, the diagram starts blank.
@@ -316,6 +347,7 @@ pub struct CreateDiagramArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct UpdateDiagramArgs {
     /// The diagram's title or vault path (`.drawio`).
     pub diagram: String,
@@ -327,6 +359,7 @@ pub struct UpdateDiagramArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct TrashDiagramArgs {
     /// The diagram's title or vault path (`.drawio`).
     pub diagram: String,
@@ -336,6 +369,7 @@ pub struct TrashDiagramArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct GroupArgs {
     /// The board's title or vault path.
     pub board: String,
@@ -347,18 +381,18 @@ pub struct GroupArgs {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct BatchArgs {
     /// The changes, in order. Each is `{"tool": "append", "args": {...}}`: the
     /// tool's name and that tool's own arguments. Up to 100, at most 1 MB in
     /// all. The tools: capture, create_note, append, replace_section,
     /// update_props, add_tags, remove_tags, rename_note, move_note,
     /// journal_append, create_board, add_to_board, connect, group_on_board,
-    /// edit_page (at most one per page: its block ids are those of the page
-    /// as it is before the batch), set_parent, reorder_children, set_tag_views,
-    /// set_view_order, update_tag_schema (only for a tag that has no schema yet;
-    /// it makes the batch wait for review).
-    /// Name notes that exist already; a note the batch makes cannot be named
-    /// by a later change in it.
+    /// edit_page (at most one per page; its block ids are those before the
+    /// batch), set_parent, reorder_children, set_tag_views, set_view_order,
+    /// update_tag_schema (only for a tag with no schema yet; the batch waits
+    /// for review). Name notes that exist already; a later change cannot name
+    /// a note the batch makes.
     pub ops: Vec<BatchItem>,
     /// Why, in a few words, for the person reviewing the batch.
     pub reason: Option<String>,
@@ -366,6 +400,7 @@ pub struct BatchArgs {
 
 #[derive(Debug, serde::Serialize, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub struct BatchItem {
     /// A write tool's name, such as `append`.
     pub tool: String,

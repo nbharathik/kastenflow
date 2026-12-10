@@ -258,10 +258,10 @@ describe("Slideshow and the assistant", () => {
     const { ui } = await setup();
     expect(button("Assistant").getAttribute("aria-pressed")).toBe("false");
     click(button("Assistant"));
-    expect(ui.state.panel).toBe("ai");
+    expect(ui.state.dock).toBe("ai");
     expect(button("Assistant").getAttribute("aria-pressed")).toBe("true");
     click(button("Assistant"));
-    expect(ui.state.panel).toBeNull();
+    expect(ui.state.dock).toBeNull();
   });
 });
 

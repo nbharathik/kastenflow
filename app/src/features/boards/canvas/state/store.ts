@@ -111,7 +111,8 @@ export function startDrag(store: BoardStore, ids: readonly string[]): Drag {
   const dragged = new Set(ids);
   const along = carried(doc.nodes, dragged);
   const starts = new Map<string, XYPosition>();
-  for (const node of nodes) if (dragged.has(node.id) || along.includes(node.id)) starts.set(node.id, node.position);
+  const alongSet = new Set(along);
+  for (const node of nodes) if (dragged.has(node.id) || alongSet.has(node.id)) starts.set(node.id, node.position);
   store.setState({ moving: true, menu: null });
   return { starts, carried: along };
 }
@@ -119,14 +120,18 @@ export function startDrag(store: BoardStore, ids: readonly string[]): Drag {
 /** React Flow's node changes: selection, drags and resizes. */
 export function nodesChanged(store: BoardStore, changes: NodeChange<FlowNode>[], drag: Drag | null): void {
   let nodes = applyNodeChanges(changes, store.getState().nodes);
+  // One lookup for the whole call: a board of 500 nodes sends a change for
+  // each one at once (the first measure, a select all, a carried section).
+  let byId: Map<string, FlowNode> | null = null;
+  const lookup = (id: string) => (byId ??= new Map(nodes.map((n) => [n.id, n]))).get(id);
   const touched = new Map<string, FlowNode>();
   for (const change of changes) {
     if (change.type === "dimensions" && change.dimensions) {
-      const at = nodes.findIndex((n) => n.id === change.id);
-      if (at >= 0) touched.set(change.id, resized(nodes[at]!, change.dimensions.width, change.dimensions.height));
+      const node = lookup(change.id);
+      if (node) touched.set(change.id, resized(node, change.dimensions.width, change.dimensions.height));
     }
     if (change.type === "select") {
-      const node = nodes.find((n) => n.id === change.id);
+      const node = lookup(change.id);
       if (node && node.type !== "section") touched.set(node.id, { ...(touched.get(node.id) ?? node), zIndex: change.selected ? Z.lifted : Z.node });
     }
   }
@@ -138,7 +143,7 @@ export function nodesChanged(store: BoardStore, changes: NodeChange<FlowNode>[],
       const dy = lead.position.y - start.y;
       for (const id of drag.carried) {
         const from = drag.starts.get(id);
-        const node = nodes.find((n) => n.id === id);
+        const node = from && lookup(id);
         if (from && node) touched.set(id, { ...node, position: { x: from.x + dx, y: from.y + dy } });
       }
     }

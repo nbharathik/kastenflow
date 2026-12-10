@@ -5,7 +5,6 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 
 import { useBrowserOn } from "../features/browser/prefs";
-import { useCapturesShown } from "../features/extension/captures";
 import { useReview } from "../features/review/store";
 import { howFrom } from "../features/workspace/store";
 import { usePluginsVersion } from "../plugins/registry";
@@ -66,9 +65,8 @@ export function NavList({ arrange = false, className = "" }: { arrange?: boolean
   const list = useRef<HTMLDivElement>(null);
   // A view that arrives (Review, when proposals wait) joins the list.
   useReview((s) => s.proposals.length);
-  // So does the Browser, once it is turned on, and Captures.
+  // So does the Browser, once it is turned on.
   useBrowserOn();
-  useCapturesShown();
   usePluginsVersion();
   const groups = groupedNav(availableNav(), query);
 

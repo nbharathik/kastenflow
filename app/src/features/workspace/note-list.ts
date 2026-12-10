@@ -61,7 +61,13 @@ export function settled(notes: NoteMeta[], meta: NoteMeta): NoteMeta[] {
   return put(notes, meta, sameMeta);
 }
 
-function put(notes: NoteMeta[], meta: NoteMeta, same: (a: NoteMeta, b: NoteMeta) => boolean): NoteMeta[] {
+/** Like `settled`, but a note that is not in the list is not added: waiting counts
+ * of a note trashed or moved in the meantime must not bring it back. */
+export function settledPresent(notes: NoteMeta[], meta: NoteMeta): NoteMeta[] {
+  return put(notes, meta, sameMeta, false);
+}
+
+function put(notes: NoteMeta[], meta: NoteMeta, same: (a: NoteMeta, b: NoteMeta) => boolean, add = true): NoteMeta[] {
   const at = insertAt(notes, meta.path);
   const found = notes[at]?.path === meta.path ? at : notes.findIndex((n) => n.path === meta.path);
   if (found >= 0) {
@@ -70,6 +76,7 @@ function put(notes: NoteMeta[], meta: NoteMeta, same: (a: NoteMeta, b: NoteMeta)
     next[found] = meta;
     return next;
   }
+  if (!add) return notes;
   const next = notes.slice();
   next.splice(at, 0, meta);
   return next;

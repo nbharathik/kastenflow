@@ -186,6 +186,20 @@ describe("the bar over other things", () => {
     expect(names(screen.getByRole("toolbar", { name: "Selection" }))).toEqual(["Colour: mixed", "Align and arrange", "Wrap in a section", "Remove from board", "More"]);
   });
 
+  it("locks a node against assistants from the board's menu, shows the lock, and unlocks it again", async () => {
+    const { choose, node } = await open();
+    await choose("s1");
+    fireEvent.click(within(await bar()).getByRole("button", { name: "More" }));
+    fireEvent.click(within(await screen.findByRole("menu", { name: "Board menu" })).getByRole("menuitem", { name: "Lock against assistants" }));
+    await waitFor(async () => expect((await vault.board(MAIN)).nodes.find((n) => n.id === "s1")?.locked).toBe(true));
+    await waitFor(() => expect(node("s1").classList.contains("is-locked")).toBe(true));
+    // The owner is not held to it: the node still moves, and the menu now says how to unlock.
+    fireEvent.click(within(await bar()).getByRole("button", { name: "More" }));
+    fireEvent.click(within(await screen.findByRole("menu", { name: "Board menu" })).getByRole("menuitem", { name: "Unlock from assistants" }));
+    await waitFor(async () => expect((await vault.board(MAIN)).nodes.find((n) => n.id === "s1")?.locked).toBeUndefined());
+    await waitFor(() => expect(node("s1").classList.contains("is-locked")).toBe(false));
+  });
+
   it("opens the board's menu from More", async () => {
     const { choose } = await open();
     await choose("s1");

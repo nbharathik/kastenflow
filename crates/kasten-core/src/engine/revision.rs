@@ -109,12 +109,35 @@ impl Kasten {
             return self.revision();
         }
         self.forget_files(paths);
+        self.count_walk_changes(paths);
         let mut areas: Vec<RevisionArea> = paths.iter().filter_map(|p| area_of(p)).collect();
         areas.sort_unstable_by_key(|a| *a as u8);
         areas.dedup();
         let mut revision = self.revisions.lock().unwrap_or_else(|p| p.into_inner());
         revision.all += 1;
         for area in areas {
+            revision.add(area);
+        }
+        revision.clone()
+    }
+
+    /// Counts a change to every kind of file, for a rescan that cannot say
+    /// what changed: what the file cache and the kept lists of files knew is
+    /// forgotten too. The listener is not called (see `bump`).
+    pub(super) fn bump_everything(&self) -> Revision {
+        self.forget_file_cache();
+        self.forget_walks();
+        let mut revision = self.revisions.lock().unwrap_or_else(|p| p.into_inner());
+        revision.all += 1;
+        for area in [
+            RevisionArea::Notes,
+            RevisionArea::Boards,
+            RevisionArea::Decks,
+            RevisionArea::Tags,
+            RevisionArea::References,
+            RevisionArea::Collections,
+            RevisionArea::Annotations,
+        ] {
             revision.add(area);
         }
         revision.clone()

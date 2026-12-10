@@ -3,9 +3,11 @@
 // the core; the filters are remembered in this window.
 
 import "../dashboard/dashboard.css";
+import "./tasks.css";
 
 import { useMemo, useState } from "react";
 
+import { formatCount } from "../../lib/format-count";
 import { useToday } from "../../lib/use-today";
 import { Segmented } from "../../ui/Segmented";
 import { projectTitle } from "../boards/store";
@@ -17,6 +19,7 @@ import { ALL_TASKS, filterTasks, groupTasks, placesOf, type DueFilter, type Grou
 import { TaskBoard } from "./TaskBoard";
 import { TaskGroups } from "./TaskGroups";
 import { Icon } from "../../ui/Icon";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { AddTodo, type AddTarget } from "../dashboard/TodoList";
 
 type Mode = "list" | "board";
@@ -75,7 +78,7 @@ export function Tasks() {
   const late = (rows ?? []).filter((r) => !r.done && r.due && r.due < today).length;
 
   return (
-    <div className="mx-auto w-full max-w-[900px] px-6 pb-24 pt-10 sm:px-12">
+    <ViewFrame width="view" className="pb-24">
       <header className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-28 font-bold tracking-tight">
@@ -83,23 +86,19 @@ export function Tasks() {
             Tasks
           </h1>
           <p className="mt-1 text-14 text-muted">
-            {rows ? `${open} open ${open === 1 ? "to-do" : "to-dos"}` : "Gathering to-dos…"}
+            {rows ? `${formatCount(open)} open ${open === 1 ? "to-do" : "to-dos"}` : "Gathering to-dos…"}
             {late > 0 && <span className="text-danger"> · {late} overdue</span>}
           </p>
         </div>
         <Segmented label="Show tasks as" value={mode} onChange={(m) => change({ mode: m })} choices={[{ value: "list", label: "To-dos", icon: "tasks" }, { value: "board", label: "Board", icon: "kanban" }]} />
       </header>
 
-      <div className="mt-5 flex flex-wrap items-center gap-2 text-13" role="toolbar" aria-label="Filters">
-        <input
-          type="search"
-          value={filter.text}
-          onChange={(e) => change({ filter: { ...filter, text: e.target.value } })}
-          placeholder="Find a to-do…"
-          aria-label="Find a to-do"
-          className="h-7 w-48 rounded-[4px] bg-well px-2 outline-none placeholder:text-faint focus:ring-1 focus:ring-accent/60"
-        />
-        <select aria-label="Where" value={filter.where} onChange={(e) => change({ filter: { ...filter, where: e.target.value } })} className="h-7 rounded-[4px] bg-well px-1.5">
+      <div className="kasten-tasks-bar" role="toolbar" aria-label="Filters">
+        <label className="ui-search">
+          <Icon name="search" className="size-[15px]" />
+          <input type="search" value={filter.text} onChange={(e) => change({ filter: { ...filter, text: e.target.value } })} placeholder="Find a to-do…" aria-label="Find a to-do" />
+        </label>
+        <select aria-label="Where" value={filter.where} onChange={(e) => change({ filter: { ...filter, where: e.target.value } })} className="kasten-tasks-select">
           {(mode === "board" ? places.filter((p) => p.value !== "journal") : places).map((p) => (
             <option key={p.value} value={p.value}>
               {p.label}
@@ -109,7 +108,7 @@ export function Tasks() {
         {mode === "list" && (
           <>
             <Segmented label="Status" value={filter.status} onChange={(status) => change({ filter: { ...filter, status } })} choices={[{ value: "open", label: "Open" }, { value: "done", label: "Done" }, { value: "all", label: "All" }]} />
-            <select aria-label="Day" value={filter.due} onChange={(e) => change({ filter: { ...filter, due: e.target.value as DueFilter } })} className="h-7 rounded-[4px] bg-well px-1.5">
+            <select aria-label="Day" value={filter.due} onChange={(e) => change({ filter: { ...filter, due: e.target.value as DueFilter } })} className="kasten-tasks-select">
               {DUE.map((d) => (
                 <option key={d.value} value={d.value}>
                   {d.label}
@@ -135,6 +134,6 @@ export function Tasks() {
           <TaskBoard where={filter.where === "journal" ? "all" : filter.where} text={filter.text} />
         </div>
       )}
-    </div>
+    </ViewFrame>
   );
 }

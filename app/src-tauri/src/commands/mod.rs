@@ -10,6 +10,7 @@ pub mod boards;
 pub mod brand;
 pub mod bundles;
 pub mod collections;
+pub mod deck_scripts;
 pub mod decks;
 pub mod diagrams;
 pub mod folders;

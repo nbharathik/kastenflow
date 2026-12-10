@@ -25,6 +25,8 @@ pub const FILES: &[(&str, &str)] = &[
     kit_file!("kit.css"),
     kit_file!("kit-visual.css"),
     kit_file!("kit.js"),
+    // Not loaded by a page: the app adds it, first, to every page it serves (`closing`).
+    kit_file!("lib/closed.js"),
     kit_file!("lib/dom.js"),
     kit_file!("lib/dates.js"),
     kit_file!("lib/format.js"),

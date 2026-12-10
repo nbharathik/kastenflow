@@ -8,6 +8,8 @@ import { keymap } from "@milkdown/kit/prose/keymap";
 import { TextSelection, type Command } from "@milkdown/kit/prose/state";
 import { $inputRule, $nodeSchema, $prose } from "@milkdown/kit/utils";
 
+import { clampDollars, pastedMath } from "./math-remark";
+
 export const mathInlineSchema = $nodeSchema("math_inline", () => ({
   group: "inline",
   inline: true,
@@ -17,20 +19,25 @@ export const mathInlineSchema = $nodeSchema("math_inline", () => ({
   parseDOM: [
     {
       tag: "span[data-math]",
-      getAttrs: (dom) => ({ value: (dom as HTMLElement).dataset.math ?? "", dollars: Number((dom as HTMLElement).dataset.dollars ?? 1) }),
+      // Pasted HTML can hold anything here: the dollars are 1 or 2, and TeX that cannot be written between dollars is left to paste as text.
+      getAttrs: (dom) => {
+        const span = dom as HTMLElement;
+        const value = pastedMath(span.dataset.math ?? "");
+        return value === null ? false : { value, dollars: clampDollars(span.dataset.dollars) };
+      },
     },
   ],
-  toDOM: (node) => ["span", { "data-math": node.attrs.value, "data-dollars": String(node.attrs.dollars), class: "kasten-math" }],
+  toDOM: (node) => ["span", { "data-math": node.attrs.value, "data-dollars": String(clampDollars(node.attrs.dollars)), class: "kasten-math" }],
   parseMarkdown: {
     match: (node) => node.type === "inlineMath",
     runner: (state, node, type) => {
-      state.addNode(type, { value: String(node.value ?? ""), dollars: Number(node.dollars ?? 1) });
+      state.addNode(type, { value: String(node.value ?? ""), dollars: clampDollars(node.dollars ?? 1) });
     },
   },
   toMarkdown: {
     match: (node) => node.type.name === "math_inline",
     runner: (state, node) => {
-      state.addNode("inlineMath", undefined, String(node.attrs.value), { dollars: node.attrs.dollars });
+      state.addNode("inlineMath", undefined, String(node.attrs.value), { dollars: clampDollars(node.attrs.dollars) });
     },
   },
 }));

@@ -76,6 +76,8 @@ function flowNode(node: BoardNode, old: FlowNode | undefined, hidden: boolean): 
     r.height,
   );
   if (hidden) out.hidden = true;
+  // A locked node wears a small lock: an assistant leaves it alone, and the person sees which ones.
+  if (node.locked) out.className = "is-locked";
   if (node.kind === "group") {
     out.dragHandle = ".kasten-section-bar";
     out.style = PASS_THROUGH;

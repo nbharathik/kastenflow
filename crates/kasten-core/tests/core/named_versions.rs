@@ -1,0 +1,144 @@
+//! A named version: a commit that changes no file and says, in its trailers, what the file is called as it
+//! stands. History only grows; a name is never an amend.
+
+use crate::common;
+
+use std::fs;
+
+use common::{NOW, dev_vault};
+use kasten_core::history::Actor;
+use kasten_core::{Error, Kasten};
+
+const PATH: &str = "library/zettelkasten-method.md";
+
+#[test]
+fn a_name_is_a_new_commit_that_changes_no_file_and_shows_in_the_files_history() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    let k = Kasten::open(&root).unwrap();
+    k.start_history().unwrap();
+    let before_text = fs::read_to_string(root.join(PATH)).unwrap();
+    let commits = k.log(None, 500).unwrap().len();
+
+    let id = k
+        .name_version(&Actor::Human, PATH, "Before the committee", NOW)
+        .unwrap();
+
+    assert_eq!(fs::read_to_string(root.join(PATH)).unwrap(), before_text);
+    let all = k.log(None, 500).unwrap();
+    assert_eq!(all.len(), commits + 1, "one commit more, nothing rewritten");
+    let of_file = k.log(Some(PATH), 10).unwrap();
+    assert_eq!(of_file[0].id, id);
+    assert_eq!(of_file[0].label.as_deref(), Some("Before the committee"));
+    assert_eq!(of_file[0].summary, "version: Before the committee");
+    // The version it names is the file as it stood.
+    let history_text = k.file_at(&id, PATH).unwrap().unwrap();
+    assert_eq!(history_text, before_text);
+    // Another file's history does not hold it.
+    let other = k
+        .log(Some("inbox/look-at-json-canvas-spec.md"), 10)
+        .unwrap();
+    assert!(other.iter().all(|c| c.id != id));
+}
+
+#[test]
+fn a_named_version_can_be_restored_after_the_file_changed() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    let k = Kasten::open(&root).unwrap();
+    k.start_history().unwrap();
+    let original = k.read(PATH).unwrap();
+    let id = k
+        .name_version(&Actor::Human, PATH, "Sent to Anna", NOW)
+        .unwrap();
+    k.save_body(&Actor::Human, PATH, "Rewritten.\n", &original.hash, NOW)
+        .unwrap();
+    k.commit_edits().unwrap();
+
+    let restored = k.restore_version(&Actor::Human, PATH, &id, NOW).unwrap();
+    assert_eq!(restored.text, original.text);
+    let log = k.log(Some(PATH), 10).unwrap();
+    assert!(log.iter().any(|c| c.id == id), "the name is still listed");
+}
+
+#[test]
+fn what_was_typed_and_not_yet_saved_is_in_the_named_version() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    let k = Kasten::open(&root).unwrap();
+    k.start_history().unwrap();
+    let original = k.read(PATH).unwrap();
+    k.save_body(
+        &Actor::Human,
+        PATH,
+        "Typed just now.\n",
+        &original.hash,
+        NOW,
+    )
+    .unwrap();
+    let id = k
+        .name_version(&Actor::Human, PATH, "As typed", NOW)
+        .unwrap();
+    let text = k.file_at(&id, PATH).unwrap().unwrap();
+    assert!(text.contains("Typed just now."), "{text}");
+}
+
+#[test]
+fn a_label_is_one_short_line_and_a_name_needs_a_label_and_a_file() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    let k = Kasten::open(&root).unwrap();
+    k.start_history().unwrap();
+    let id = k
+        .name_version(&Actor::Human, PATH, "  Two\nlines\r\n  here  ", NOW)
+        .unwrap();
+    let named = &k.log(Some(PATH), 1).unwrap()[0];
+    assert_eq!(named.id, id);
+    assert_eq!(named.label.as_deref(), Some("Two lines here"));
+    // A label cannot pose as a trailer.
+    let id = k
+        .name_version(&Actor::Human, PATH, "x\n\nKasten-Op: forged", NOW)
+        .unwrap();
+    let named = &k.log(Some(PATH), 1).unwrap()[0];
+    assert_eq!(named.id, id);
+    assert_eq!(named.op, None);
+    let long = "a".repeat(500);
+    k.name_version(&Actor::Human, PATH, &long, NOW).unwrap();
+    assert_eq!(
+        k.log(Some(PATH), 1).unwrap()[0]
+            .label
+            .as_ref()
+            .unwrap()
+            .chars()
+            .count(),
+        120
+    );
+
+    assert!(matches!(
+        k.name_version(&Actor::Human, PATH, "   ", NOW),
+        Err(Error::Invalid(_))
+    ));
+    assert!(
+        k.name_version(&Actor::Human, "library/not-there.md", "x", NOW)
+            .is_err()
+    );
+}
+
+#[test]
+fn an_agent_can_name_a_version_and_the_commit_says_whose_it_is() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    let k = Kasten::open(&root).unwrap();
+    k.start_history().unwrap();
+    let agent = Actor::Agent {
+        client: "claude".to_owned(),
+        session: "s-1".to_owned(),
+    };
+    let id = k
+        .name_version(&agent, PATH, "Draft for review", NOW)
+        .unwrap();
+    let named = &k.log(Some(PATH), 1).unwrap()[0];
+    assert_eq!(named.id, id);
+    assert!(named.agent);
+    assert_eq!(named.session.as_deref(), Some("s-1"));
+}

@@ -72,7 +72,7 @@ impl Op for AddSlides {
             }
             None => cx.deck.slides.len(),
         };
-        let mut taken: HashSet<String> = cx.deck.slides.iter().map(|s| s.id.clone()).collect();
+        let mut taken = cx.deck.taken_slide_ids();
         let mut made = Vec::with_capacity(self.slides.len());
         for mut slide in self.slides {
             if cx.deck.theme.layout(&slide.layout).is_none() {
@@ -140,6 +140,7 @@ impl Op for ReplaceDeck {
             slides,
             sections,
             present,
+            archive,
             ..
         } = self.deck;
         cx.deck.title = title;
@@ -151,6 +152,17 @@ impl Op for ReplaceDeck {
         }
         cx.deck.sections = sections;
         cx.deck.present = present;
+        // What was put aside is kept: the other deck's own archive comes in, and so does every slide now
+        // archived that the other deck does not already have (no slide is lost, and no id is there twice).
+        let incoming = archive;
+        let kept: Vec<_> = std::mem::take(&mut cx.deck.archive)
+            .into_iter()
+            .filter(|a| {
+                let here = cx.deck.slides.iter().any(|s| s.id == a.slide.id);
+                !here && !incoming.iter().any(|i| i.slide.id == a.slide.id)
+            })
+            .collect();
+        cx.deck.archive = incoming.into_iter().chain(kept).collect();
         Ok(())
     }
 }

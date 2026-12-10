@@ -13,6 +13,7 @@ use crate::frontmatter::{join, set_key, split, still_readable};
 use crate::id::ulid_at;
 use crate::note::{NoteFile, NoteMeta};
 use crate::ops::{folder_of, free_path, free_path_besides};
+use crate::rollback::Rollback;
 use crate::slug::slugify;
 use crate::time::Instant;
 use crate::vault::Vault;
@@ -71,8 +72,30 @@ pub fn move_note_tracked(
     let notes = vault.notes()?;
     let (note, moves) = move_note_among(vault, rel, project, &notes)?;
     let everyone: Vec<String> = notes.iter().map(|n| n.path.clone()).collect();
-    crate::links::keep::keep_after_moves(vault, &notes, &moves, &everyone)?;
-    Ok((vault.read(&note.meta.path)?, moves))
+    keep_or_undo(vault, &notes, moves, &everyone, &note.meta.path)
+}
+
+/// Keeps the links going where the notes in `moves` went, then reads the note at `at`. All or nothing: if
+/// a step fails the links written so far go back and so do the notes, so a failure moves nothing.
+fn keep_or_undo(
+    vault: &Vault,
+    notes: &[NoteMeta],
+    moves: Vec<(String, String)>,
+    candidates: &[String],
+    at: &str,
+) -> Result<(NoteFile, Vec<(String, String)>)> {
+    let mut done = Rollback::default();
+    let finished =
+        crate::links::keep::keep_after_moves_with(vault, notes, &moves, candidates, &mut done)
+            .and_then(|_| vault.read(at));
+    match finished {
+        Ok(note) => Ok((note, moves)),
+        Err(err) => {
+            done.put_back();
+            undo_moves(vault, &moves);
+            Err(err)
+        }
+    }
 }
 
 /// `move_note_tracked` with every note's metadata given (say from the
@@ -86,10 +109,34 @@ pub fn move_note_among(
     let before = vault.read(rel)?.meta;
     let (note, moves) = file_note_among(vault, rel, project, notes)?;
     if note.meta.path != rel && parted(notes, &before, &note.meta.path) {
-        leave_parent(vault, &note.meta.path)?;
-        return Ok((vault.read(&note.meta.path)?, moves));
+        return leave_after_moves(vault, &note.meta.path, moves);
     }
     Ok((note, moves))
+}
+
+/// Takes the note now at `rel` out of its parent after its move. All or
+/// nothing: if the key cannot be taken out, the files in `moves` go back
+/// where they were and the error is returned, so a refusal moves nothing.
+fn leave_after_moves(
+    vault: &Vault,
+    rel: &str,
+    moves: Vec<(String, String)>,
+) -> Result<(NoteFile, Vec<(String, String)>)> {
+    if let Err(err) = leave_parent(vault, rel) {
+        undo_moves(vault, &moves);
+        return Err(err);
+    }
+    Ok((vault.read(rel)?, moves))
+}
+
+/// Puts the files in `moves` back where they were, the last move first. A
+/// move that cannot be undone is left, and the rest still are.
+pub(crate) fn undo_moves(vault: &Vault, moves: &[(String, String)]) {
+    for (from, to) in moves.iter().rev() {
+        if let (Ok(now), Ok(was)) = (vault.path_of(to), vault.path_of(from)) {
+            let _ = fs::rename(now, was);
+        }
+    }
 }
 
 /// Moves the note at `rel`, and its sub-pages, into the inbox: what Undo
@@ -103,8 +150,7 @@ pub fn move_to_inbox_among(
     let before = vault.read(rel)?.meta;
     let (note, moves) = file_into(vault, rel, notes, &|_| Ok("inbox".to_owned()))?;
     if note.meta.path != rel && parted(notes, &before, &note.meta.path) {
-        leave_parent(vault, &note.meta.path)?;
-        return Ok((vault.read(&note.meta.path)?, moves));
+        return leave_after_moves(vault, &note.meta.path, moves);
     }
     Ok((note, moves))
 }
@@ -159,6 +205,7 @@ fn file_into(
     }
     // Then the moves: one that fails puts back those made before it.
     for (done, (_, _, (from, to))) in plan.iter().enumerate() {
+        crate::preimage::note_move(from, to);
         let moved = to
             .parent()
             .map_or(Ok(()), fs::create_dir_all)
@@ -253,8 +300,7 @@ pub fn nest_note(vault: &Vault, rel: &str, parent: Option<&str>, now: Instant) -
     let notes = vault.notes()?;
     let Nested { note, moves, .. } = nest_note_among(vault, rel, parent, &notes, now)?;
     let everyone: Vec<String> = notes.iter().map(|n| n.path.clone()).collect();
-    crate::links::keep::keep_after_moves(vault, &notes, &moves, &everyone)?;
-    vault.read(&note.meta.path)
+    keep_or_undo(vault, &notes, moves, &everyone, &note.meta.path).map(|(note, _)| note)
 }
 
 /// What `nest_note_among` did: the note, the moves it made, and the
@@ -303,7 +349,11 @@ pub fn nest_note_among(
     let gave_id = holder.meta.id.is_none().then(|| parent.to_owned());
     let id = crate::ops::ensure_id(vault, parent, now)?;
     let (moved, moves) = file_note_among(vault, rel, holder.meta.project.as_deref(), notes)?;
-    set_parent(vault, &moved.meta.path, Some(&id))?;
+    // If the parent key cannot be set the move goes back: not half nested.
+    if let Err(err) = set_parent(vault, &moved.meta.path, Some(&id)) {
+        undo_moves(vault, &moves);
+        return Err(err);
+    }
     Ok(Nested {
         note: vault.read(&moved.meta.path)?,
         moves,

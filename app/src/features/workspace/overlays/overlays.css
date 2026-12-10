@@ -43,6 +43,21 @@
   font-size: var(--text-14);
 }
 
+.kasten-palette-list {
+  transition: opacity var(--motion-fast) var(--ease-standard);
+
+  &[data-stale="true"] {
+    opacity: 0.6;
+  }
+}
+
+.kasten-palette-heading {
+  padding: 6px 10px 2px;
+  color: var(--notion-text-3);
+  font-size: var(--text-12);
+  font-weight: 500;
+}
+
 .kasten-palette-row {
   display: flex;
   align-items: center;
@@ -59,7 +74,7 @@
   cursor: pointer;
 
   &[aria-selected="true"] {
-    background: color-mix(in srgb, var(--notion-accent) 10%, transparent);
+    background: var(--color-selected);
   }
 
   & kbd {
@@ -198,10 +213,10 @@
 
 .kasten-toasts {
   position: fixed;
-  /* Below a pane's tabs and top bar, clear of the page's actions. */
-  top: 84px;
+  /* Bottom right, just above the status bar (24px tall). */
+  bottom: 38px;
   right: 14px;
-  z-index: 70;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -212,9 +227,7 @@
 
 /* While a browser tab's page is on show: the page is drawn above this, so it keeps to the sidebar's corner. */
 .kasten-toasts.is-left {
-  top: auto;
   right: auto;
-  bottom: 14px;
   left: 14px;
   align-items: flex-start;
 }
@@ -283,8 +296,8 @@
   }
 
   & button:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: -1px;
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
   }
 }
 

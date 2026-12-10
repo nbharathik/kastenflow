@@ -1,5 +1,5 @@
 // What a person can do to columns: make them, set their widths, and move a
-// block from one to the next (Alt+Left and Alt+Right, the keyboard way of
+// block from one to the next (Alt+Shift+Left and Alt+Shift+Right, the keyboard way of
 // dragging a block across).
 
 import type { Node } from "@milkdown/kit/prose/model";

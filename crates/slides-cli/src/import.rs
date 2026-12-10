@@ -35,7 +35,22 @@ fn paths(args: &Args) -> Result<(PathBuf, PathBuf), Failure> {
     }
     let file =
         file.ok_or_else(|| Failure::Usage("missing the PowerPoint file to import".to_owned()))?;
-    let out = out.unwrap_or_else(|| file.with_extension("deck"));
+    // A name the person chose is theirs to overwrite (importing again changes
+    // nothing). One made from the file's name is not: a deck that is already
+    // there may hold their work, as `slides new` also refuses to touch it.
+    let out = match out {
+        Some(out) => out,
+        None => {
+            let made = file.with_extension("deck");
+            if made.exists() {
+                return Err(Failure::Error(format!(
+                    "{} already exists; pass -o to choose another name",
+                    made.display()
+                )));
+            }
+            made
+        }
+    };
     Ok((file, out))
 }
 

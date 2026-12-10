@@ -92,6 +92,34 @@ export class SlideCommands {
     this.s.run(() => this.s.core.apply("set_slide_flags", { ids, ...flags }));
   }
 
+  /** Puts slides aside in the deck's archive: kept whole, out of the show, the exports and the checks. One step of undo; nothing is deleted. */
+  archive(ids: string[] = this.chosen): void {
+    if (ids.length === 0) return;
+    this.s.run(() => this.s.core.apply("set_slide_flags", { ids, archived: true }));
+  }
+
+  /** Puts a copy of the slides in the archive for reference, and leaves the slides themselves where they are. */
+  archiveCopy(ids: string[] = this.chosen): void {
+    if (ids.length === 0) return;
+    const keep = this.s.state.slideId;
+    const copies = this.duplicate(ids);
+    if (copies.length === 0) return;
+    this.archive(copies);
+    if (keep) this.s.selectSlides([keep]);
+  }
+
+  /** Gives tags to the slides and takes others from them: words that sort slides by topic. */
+  retag(add: readonly string[], remove: readonly string[] = [], ids: string[] = this.chosen): void {
+    if (ids.length === 0 || (add.length === 0 && remove.length === 0)) return;
+    this.s.run(() => this.s.core.apply("set_slide_flags", { ids, addTags: [...add], removeTags: [...remove] }));
+  }
+
+  /** Brings archived slides back, to where each stood or, with `toEnd`, to the end of the deck. */
+  restore(ids: string[], toEnd = false): void {
+    if (ids.length === 0) return;
+    this.s.run(() => this.s.core.apply("set_slide_flags", { ids, archived: false, ...(toEnd ? { toEnd: true } : {}) }));
+  }
+
   /** How the slides arrive; null takes the transition away. The slides shown in the filmstrip, unless others are named. */
   setTransition(transition: Transition | null, ids: string[] = this.chosen): void {
     this.s.run(() => this.s.core.apply("set_transition", { ids, transition }));

@@ -6,10 +6,10 @@
 
 use serde_json::json;
 
-use super::block_on;
 use super::chatgpt::{account, kept, legacy, signed_in, token_with};
 use super::http::client;
 use super::script::{Seen, Step, always, serve_script};
+use super::{block_on, nothing_listening};
 use crate::chat::chatgpt::idtoken::Rejected;
 use crate::chat::chatgpt::jwks::{Cache, Failed, MAX_BODY};
 use crate::chat::chatgpt::oauth;
@@ -136,7 +136,8 @@ fn keys_that_cannot_be_had_are_said_so_and_nothing_is_believed() {
         server.join().unwrap();
     }
     // Nothing listening at all.
-    let err = block_on(check(&Cache::default(), "http://127.0.0.1:9/jwks", &by_a())).unwrap_err();
+    let gone = format!("{}/jwks", nothing_listening());
+    let err = block_on(check(&Cache::default(), &gone, &by_a())).unwrap_err();
     assert!(
         matches!(&err, Failed::Keys(m) if m.contains("Could not reach ChatGPT")),
         "{err:?}"

@@ -23,6 +23,8 @@ pub struct ToolSpec {
 /// the editor. They still work inside `update_elements`.
 const HIDDEN: &[&str] = &[
     "accept_marks",
+    // Marks the slides a saved script made: a script run's own (`deck_script`) and the editor's.
+    "mark_script",
     "set_layout",
     "duplicate_slides",
     "set_step_states",
@@ -32,6 +34,8 @@ const HIDDEN: &[&str] = &[
     "collapse_slides",
     "add_slides",
     "replace_deck",
+    // Puts one slide back as an older version of the deck had it: the editor's History dialog.
+    "put_slide",
     // The layouts a person keeps are the editor's: an assistant reads them with `list_layouts` and
     // uses them with `add_slide`. A template is put on a deck with `apply_deck_template`, which names a
     // deck to take the look from; the operation takes a theme as data, which an assistant has no way to write.
@@ -410,6 +414,7 @@ fn described(name: &str, about: &str) -> String {
 pub fn tools() -> Vec<ToolSpec> {
     let mut all = catalog::custom();
     all.extend(super::code_pictures::specs());
+    all.extend(super::scripts::specs());
     for spec in ops::specs() {
         if HIDDEN.contains(&spec.name.as_str()) || all.iter().any(|t| t.name == spec.name) {
             continue;

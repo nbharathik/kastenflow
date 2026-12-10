@@ -13,11 +13,9 @@ import type { EditorUi } from "../ui-state.ts";
 import { useEditor } from "../useEditor.ts";
 import { useElementSize } from "../useElementSize.ts";
 import { useUiState } from "../useUi.ts";
-import { AgentBadges } from "../agent/AgentBadges.tsx";
 import { CropLayer } from "../aids/CropLayer.tsx";
 import { GuideLayer } from "../aids/GuideLayer.tsx";
 import { TableEdges } from "../aids/TableEdges.tsx";
-import { markedOn } from "../agent/marks.ts";
 import { useImageDrops } from "../gallery/drops.ts";
 import { StepChip } from "../panels/steps/StepChip.tsx";
 import { gridOf, originOf, selectionAt } from "../table/cells.ts";
@@ -35,12 +33,14 @@ import { GestureLayer } from "./GestureLayer.tsx";
 import { useGlide } from "./glide.ts";
 import { hitAt, itemsOf } from "./geometry.ts";
 import { useGripCursor } from "./grip-cursor.ts";
+import { selectionLine } from "./announce.ts";
 import { BIG_NUDGE, NUDGE } from "./nudge.ts";
 import { boundsOfAll, withOverrides } from "./overrides.ts";
 import { usePan } from "./pan.ts";
 import { usePinch } from "./pinch.ts";
 import { pointerOf } from "./pointer.ts";
 import { Overlay } from "./Overlay.tsx";
+import { PictureBar } from "./PictureBar.tsx";
 import { SelectionBar } from "./SelectionBar.tsx";
 import { type Keys, keysOf, useStagePointer } from "./stage-pointer.ts";
 import { useStageZoom } from "./stage-zoom.ts";
@@ -51,7 +51,6 @@ import { useLive } from "./useLive.ts";
 
 export { withOverrides };
 
-const NO_BOXES: ReadonlyMap<string, { x: number; y: number; w: number; h: number }> = new Map();
 const PADDING = 48;
 
 const targetOf = (element: EventTarget | null): Target => {
@@ -95,6 +94,8 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const glide = useStageZoom({ stage, page, ui, zoom, request: view.zoom, room: size });
   useGlide({ session, state, scaled, page, zoom });
   const [hover, setHover] = useState<string | null>(null);
+  // What Tab says about the object it reached, for a screen reader (the live region at the foot of the stage).
+  const [said, setSaid] = useState("");
   // Alt held over another block shows how far the selection is from it.
   const alt = useAltHeld();
   // Where the pointer is over the slide, for the keys that add something at it. Written on every move, so it holds no state.
@@ -247,6 +248,11 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
       // Inside a group, Escape goes up one level (and selects the group left); at the top it clears the selection.
       if (state.inside.length > 0) return took(() => session.leaveGroup());
       if (state.selection.length > 0) return took(() => session.select([]));
+      // Nothing left to cancel: the way out of the slide for the keyboard is the filmstrip, at its current slide. In full screen the key is
+      // what leaves it, and with no filmstrip shown there is nowhere to go, so it goes on. Moving the focus cancels nothing, so the key is
+      // not claimed: a host that listens for an Escape the editor did not need still hears it.
+      const strip = view.fullScreen ? null : stage.current?.closest(".ks-editor")?.querySelector<HTMLElement>(".ks-fs-list");
+      strip?.focus({ preventScroll: true });
       return;
     }
     if (editing) {
@@ -281,9 +287,15 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
       else if (only?.type === "table" && !only.locked) session.startEditingCell(selectionAt(only.id, { row: 0, col: 0 }));
     } else if (event.key === "Tab") {
       event.preventDefault();
-      const order = session.scope.filter((e) => !e.locked).map((e) => e.id);
-      const next = cycle(order, state.selection[0] ?? null, event.shiftKey);
-      if (next) session.select([next]);
+      const objects = session.scope.filter((e) => !e.locked);
+      const next = cycle(objects.map((e) => e.id), state.selection[0] ?? null, event.shiftKey);
+      if (next) {
+        session.select([next]);
+        const at = objects.findIndex((e) => e.id === next);
+        const reached = objects[at];
+        // Said aloud: the selection is only drawn, and Tab keeps the focus on the slide.
+        if (reached) setSaid(selectionLine(reached, at + 1, objects.length));
+      }
     }
   };
 
@@ -295,8 +307,6 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
     return box ? [box] : [];
   });
   const group = selected.length > 1 ? boundsOfAll(selected.map((s) => s.item)) : null;
-  // Where an assistant's work is badged: on its element; a drag slides the badge with it.
-  const badgeBoxes = markedOn(slide) === 0 ? NO_BOXES : new Map(itemsOf(session).map((item) => [item.id, item]));
   const hovered = hover && state.tool === "select" ? (itemsOf(session).find((i) => i.id === hover) ?? null) : null;
   // A text box under the pointer says it can be written in (a click does); a block that is selected, that it can be moved.
   const overText = hovered && !hovered.locked && findElement(slide.elements, hovered.id)?.type === "text";
@@ -373,12 +383,17 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
           {group && state.tool === "select" && state.editing === null && gesture === null && !selected.every(({ item }) => item.locked) ? (
             <SelectionBar session={session} ui={ui} bounds={group} zoom={zoom} width={slideW * zoom} />
           ) : null}
+          {selected.length === 1 && selected[0] && state.tool === "select" && gesture === null ? (
+            <PictureBar session={session} ui={ui} bounds={boundsOf(selected[0].item)} zoom={zoom} width={slideW * zoom} />
+          ) : null}
           {state.tool === "select" && state.editing === null && gesture === null ? <EmbedControls session={session} zoom={zoom} page={page} /> : null}
-          <AgentBadges slide={slide} boxes={badgeBoxes} zoom={zoom} />
           <DiagramBadges session={session} zoom={zoom} hidden={gesture !== null} />
           <CommentMarkers session={session} ui={ui} zoom={zoom} hidden={gesture !== null} />
           {previewed !== undefined ? <StepChip step={previewed} steps={slide.steps ?? 0} /> : null}
         </div>
+      </div>
+      <div className="ks-canvas-live" role="status" aria-live="polite">
+        {said}
       </div>
     </div>
   );

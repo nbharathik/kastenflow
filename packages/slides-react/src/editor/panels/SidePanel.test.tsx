@@ -10,17 +10,24 @@ afterEach(cleanup);
 const tab = (name: string) => screen.getByRole("tab", { name });
 
 describe("SidePanel", () => {
-  it("has a tab for format options, themes, transitions, steps, comments, accessibility, design ideas, the undo history and the assistant, and shows the one that is open", async () => {
+  it("has a tab for format options, themes, transitions, steps, comments, accessibility, design ideas and the undo history, and shows the one that is open", async () => {
     const kit = await mount({ panel: "format" });
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Format options", "Themes", "Transitions", "Steps", "Comments", "Accessibility", "Design ideas", "Undo history", "Assistant"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Format options", "Themes", "Transitions", "Steps", "Comments", "Accessibility", "Design ideas", "Undo history"]);
     expect(tab("Format options").getAttribute("aria-selected")).toBe("true");
     fireEvent.click(tab("Steps"));
     expect(kit.ui.state.panel).toBe("steps");
     expect(tab("Steps").getAttribute("aria-selected")).toBe("true");
     expect(tab("Format options").getAttribute("aria-selected")).toBe("false");
-    fireEvent.click(tab("Assistant"));
-    expect(kit.ui.state.panel).toBe("ai");
     fireEvent.click(tab("Format options"));
+    expect(kit.ui.state.panel).toBe("format");
+  });
+
+  it("stays open beside the assistant in the column at the right", async () => {
+    const kit = await mount({ panel: "format", dock: "ai" });
+    expect(screen.getByRole("complementary", { name: "Side panel" })).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: "Assistant" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(kit.ui.state.dock).toBeNull();
     expect(kit.ui.state.panel).toBe("format");
   });
 
@@ -47,11 +54,9 @@ describe("SidePanel", () => {
     fireEvent.keyDown(tab("Design ideas"), { key: "ArrowRight" });
     expect(kit.ui.state.panel).toBe("history");
     fireEvent.keyDown(tab("Undo history"), { key: "ArrowRight" });
-    expect(kit.ui.state.panel).toBe("ai");
-    fireEvent.keyDown(tab("Assistant"), { key: "ArrowRight" });
     expect(kit.ui.state.panel).toBe("format");
     fireEvent.keyDown(tab("Format options"), { key: "ArrowLeft" });
-    expect(kit.ui.state.panel).toBe("ai");
+    expect(kit.ui.state.panel).toBe("history");
   });
 
   it("shows the steps tab: the builds on top and the grid of the slide's elements under them", async () => {
@@ -60,14 +65,6 @@ describe("SidePanel", () => {
     for (const name of ["Reveal one by one", "Walk through", "Spotlight", "Clear steps"]) expect(within(panel).getByRole("button", { name })).toBeTruthy();
     expect(within(panel).getByRole("grid", { name: "Steps of this slide" })).toBeTruthy();
     expect(sections(), "the folding sections belong to Format options").toEqual([]);
-  });
-
-  it("says the assistant is available in KastenFlow where the host has none of its own", async () => {
-    await mount({ panel: "ai" });
-    const panel = screen.getByRole("tabpanel");
-    expect(within(panel).getByRole("heading", { name: "Assistant" })).toBeTruthy();
-    expect(panel.textContent).toContain("Available in KastenFlow");
-    expect(panel.querySelector("input, textarea, button")).toBeNull();
   });
 
   it("shows the comments tab: a place to write one, and a quiet word when the deck has none", async () => {

@@ -10,7 +10,7 @@ use kasten_core::{Kasten, Result};
 use serde_json::{Value, json};
 
 use super::as_json;
-use super::board::board_json;
+use super::board::{board_as, board_help};
 use super::diagram::diagram_json;
 use super::diagram_ai::{describe_json, lint_report};
 use super::lookup::locked;
@@ -92,8 +92,11 @@ fn read_page_blocks(k: &Kasten, set: &ChangeSet, a: ReadPageBlocksArgs) -> Resul
 }
 
 fn read_board(k: &Kasten, set: &ChangeSet, a: BoardArgs) -> Result<Value> {
+    if let Some(help) = board_help(&a) {
+        return Ok(help);
+    }
     let path = k.resolve_board_staged(set, &a.board)?;
-    board_json(&k.board_in(set, &path)?)
+    board_as(a.kind.as_deref(), &k.board_in(set, &path)?)
 }
 
 fn get_diagram(k: &Kasten, set: &ChangeSet, a: DiagramArgs) -> Result<Value> {

@@ -2,6 +2,8 @@
 // page itself, and what holds blocks on it: toggles and callouts; never the
 // text of a list item or a quote, where a link is part of a sentence):
 //
+// (Columns hold blocks too: a column is one of those holders.)
+//
 // - a `[[page link]]` is marked, so its view draws a page block or an embed;
 // - a web link whose text is not its address (`[Title](https://…)`) makes
 //   its paragraph a bookmark card: title and domain, with no network request.
@@ -11,14 +13,15 @@
 // an unchanged node without asking it, even when text joins it on its line.
 
 import type { Node } from "@milkdown/kit/prose/model";
-import { Plugin, PluginKey, type EditorState } from "@milkdown/kit/prose/state";
+import { Plugin, PluginKey, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
+import { changedBlocks } from "../changed-span";
 import { bookmarkDecoration, isBookmark } from "./bookmark-view";
 
 /** What holds blocks of a page's own, besides the page. */
-const HOLDERS = new Set(["toggle", "callout"]);
+const HOLDERS = new Set(["toggle", "callout", "columns", "column"]);
 
 /** What a page link's mark says about the node it is on: it is alone in its paragraph. */
 interface AloneSpec {
@@ -52,6 +55,23 @@ export function aloneMarks(doc: Node): DecorationSet {
   return DecorationSet.create(doc, marks);
 }
 
+/** `prev` after `tr`: the old marks moved along, and only the blocks the change touched read again. */
+function remark(prev: DecorationSet, tr: Transaction): DecorationSet {
+  const span = changedBlocks(tr);
+  if (!span) return prev;
+  const moved = prev.map(tr.mapping, tr.doc);
+  const stale = moved.find(span.from, span.to).filter((d) => d.from >= span.from && d.to <= span.to);
+  const fresh: Decoration[] = [];
+  tr.doc.nodesBetween(span.from, span.to, (node, pos, parent) => {
+    if (node.type.name === "paragraph") {
+      if (parent && (parent === tr.doc || HOLDERS.has(parent.type.name))) markParagraph(node, pos, fresh);
+      return false;
+    }
+    return HOLDERS.has(node.type.name);
+  });
+  return moved.remove(stale).add(tr.doc, fresh);
+}
+
 interface AloneState {
   marks: DecorationSet;
   /** Whether the editor has the keys: a card shows its link as written only where the caret really is. */
@@ -59,6 +79,9 @@ interface AloneState {
 }
 
 const key = new PluginKey<AloneState>("KASTEN_ALONE");
+
+/** The marks the plugin holds for `state`'s page. */
+export const aloneMarksOf = (state: EditorState): DecorationSet | undefined => key.getState(state)?.marks;
 
 /** `marks` without the card the caret is in. */
 function withoutCaretCard({ marks, focused }: AloneState, state: EditorState): DecorationSet {
@@ -78,7 +101,7 @@ export const aloneLinks = $prose(
         apply(tr, prev) {
           const focus = tr.getMeta(key) as boolean | undefined;
           if (!tr.docChanged && focus === undefined) return prev;
-          return { marks: tr.docChanged ? aloneMarks(tr.doc) : prev.marks, focused: focus ?? prev.focused };
+          return { marks: tr.docChanged ? remark(prev.marks, tr) : prev.marks, focused: focus ?? prev.focused };
         },
       },
       props: {

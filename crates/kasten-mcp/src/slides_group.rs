@@ -46,10 +46,8 @@ pub(crate) fn forget(kasten: &Kasten) {
 
 /// Whether the vault has a deck, looking now.
 pub(crate) fn has_decks_now(kasten: &Kasten) -> bool {
-    let any = match kasten.decks() {
-        Ok(decks) => !decks.is_empty(),
-        Err(_) => true,
-    };
+    // Stops at the first deck and reads none, as listing them would.
+    let any = kasten.has_any_deck().unwrap_or(true);
     seen()
         .lock()
         .unwrap_or_else(|p| p.into_inner())

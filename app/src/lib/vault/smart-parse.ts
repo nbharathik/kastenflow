@@ -211,6 +211,11 @@ function parse(raw: unknown): BridgeRequest {
       return { id, kind, args: { id: str(a, "id"), md: str(a, "md", TEXT, true) } };
     case "toggleTodo":
       return { id, kind, args: { id: str(a, "id"), index: int(a, "index", 0, MAX_ID) } };
+    case "dataGet":
+      return { id, kind, args: { key: str(a, "key", 64) } };
+    case "dataSet":
+      // The value is plain data within the budget of one message; the app checks the key and the size again.
+      return plain(a.value) ? { id, kind, args: { key: str(a, "key", 64), value: a.value } } : bad("value may hold only plain data, and not much of it.");
     default:
       return bad(`"${kind.slice(0, 40)}" is not a call the bridge knows.`);
   }

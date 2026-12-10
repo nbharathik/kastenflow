@@ -13,16 +13,20 @@
 
 pub mod approvals;
 pub mod args;
+mod asks;
 pub mod claude;
 pub mod commands;
 pub mod detect;
 pub mod drive;
 pub mod env;
+pub mod explain;
 pub mod items;
 pub mod mcp;
 pub mod opencode;
+pub mod prefs;
 pub mod process;
 pub mod resolve;
+pub mod resume;
 pub mod sessions;
 pub mod tools;
 

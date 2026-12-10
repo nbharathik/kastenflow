@@ -1,5 +1,5 @@
 // What a presentation has besides its slides: the keys, the laser pointer, the box that takes a slide number,
-// the list of keys, and the picture shown large. It is written against reveal.js and the DOM alone, without
+// and the list of keys. It is written against reveal.js and the DOM alone, without
 // imports, so the presentation in the app and the exported web page (which pastes it in) behave alike.
 
 /**
@@ -36,46 +36,18 @@ export const TIMER_KEYS = [
   ["R", "Start the timer again"],
 ];
 
-const DIGITS = [48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105];
+// How near the bottom edge the mouse must come to bring up the toolbar: 96 pixels, or 8% of the screen's height where that is
+// more (on a screen 2160 pixels high the toolbar is drawn larger, and the way to it is longer).
+const EDGE = 96;
+const EDGE_SHARE = 0.08;
+
+const DIGITS =[48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105];
 
 function make(doc, tag, className, text) {
   const node = doc.createElement(tag);
   node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
-}
-
-/** The slide's picture, shown as large as the window allows, until it is clicked or Esc is pressed. */
-function openLightbox(doc, host, image, onClosed) {
-  const box = make(doc, "div", "ks-show-lightbox");
-  box.setAttribute("role", "dialog");
-  box.setAttribute("aria-modal", "true");
-  box.setAttribute("aria-label", image.alt || "Picture");
-  const large = doc.createElement("img");
-  large.src = image.currentSrc || image.src;
-  large.alt = image.alt || "";
-  box.append(large);
-  if (image.alt) box.append(make(doc, "p", "ks-show-lightbox-caption", image.alt));
-  const win = doc.defaultView;
-  const close = () => {
-    win.removeEventListener("keydown", onKey, true);
-    box.remove();
-    onClosed();
-  };
-  // While a picture is up no key reaches the deck, and Esc, Enter and Space put it away.
-  function onKey(event) {
-    event.stopImmediatePropagation();
-    if (event.key === "Escape" || event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      close();
-    }
-  }
-  box.addEventListener("click", close);
-  win.addEventListener("keydown", onKey, true);
-  host.append(box);
-  box.tabIndex = -1;
-  box.focus({ preventScroll: true });
-  return close;
 }
 
 /**
@@ -92,7 +64,8 @@ function openLightbox(doc, host, image, onClosed) {
  * @param {boolean} [options.toolbar] show the mouse toolbar at the bottom left while the pointer moves; off when left out (the exported page has none)
  * @param {{ list(): Promise<{label: string, primary?: boolean, current?: boolean}[]>, swap(): void, moveTo(label: string): void, identify?(): void }} [options.screens] the displays the show may be on; the toolbar offers a menu of them
  * @param {{ keys?: [number[], (event: KeyboardEvent) => void][], tools?: [string, string, string, string, () => void][], escape?: () => boolean }} [options.extras] more keys and toolbar buttons (the app's pen and highlighter); `escape` returns true when it used the Esc
- * @returns {{ destroy(): void, laser(on?: boolean): boolean, white(on?: boolean): boolean, hints(on?: boolean): boolean, lightboxOpen(): boolean, setPressed(id: string, on: boolean): void }}
+ * @param {boolean} [options.zoomPictures] a click on a picture shows it large; on when left out
+ * @returns {{ destroy(): void, laser(on?: boolean): boolean, white(on?: boolean): boolean, hints(on?: boolean): boolean, setPressed(id: string, on: boolean): void }}
  */
 export function attachChrome(reveal, host, options = {}) {
   const doc = host.ownerDocument;
@@ -102,7 +75,6 @@ export function attachChrome(reveal, host, options = {}) {
   let typed = "";
   let typedTimer = 0;
   let hintsBox = null;
-  let closeLightbox = null;
   let screenMenu = null;
   let laserButton = null;
   let toolbar = null;
@@ -140,8 +112,50 @@ export function attachChrome(reveal, host, options = {}) {
     return laserOn;
   };
 
+  // A picture of the slide shown large. It keeps the slide's crop: what was cut away stays out of sight.
+  // Opening and closing are told to the page (`ks-show-zoom`, with the picture's element id or null), so the presenter's view can follow.
+  let zoomed = null;
+  const told = (id) => host.dispatchEvent(new CustomEvent("ks-show-zoom", { detail: id, bubbles: true }));
+  const closeZoom = () => {
+    if (!zoomed) return;
+    zoomed.remove();
+    zoomed = null;
+    told(null);
+  };
+  const zoom = (event) => {
+    const image = event.target?.closest?.("img.ks-image-pic");
+    // A linked picture follows its link; in the overview a click picks the slide.
+    if (!image || reveal.isOverview() || image.closest("[data-href], [data-link], a[href]")) return;
+    closeZoom();
+    const frame = image.closest(".ks-image") ?? image;
+    const { offsetWidth: w, offsetHeight: h } = frame;
+    const box = make(doc, "div", "ks-show-lightbox-box");
+    if (w > 0 && h > 0) {
+      box.style.width = `min(94vw, ${(94 * w) / h}vh)`;
+      box.style.aspectRatio = `${w} / ${h}`;
+    }
+    box.append(image.cloneNode());
+    zoomed = make(doc, "div", "ks-show-lightbox");
+    zoomed.setAttribute("role", "dialog");
+    zoomed.setAttribute("aria-label", image.alt || "Picture");
+    zoomed.append(box);
+    zoomed.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeZoom();
+    });
+    host.append(zoomed);
+    told(image.closest("[data-el]")?.getAttribute("data-el") ?? null);
+  };
+  const pictures = options.zoomPictures === false ? null : reveal.getSlidesElement?.();
+  pictures?.addEventListener("click", zoom);
+  pictures?.classList.add("ks-show-zoomable");
+  // Moving on puts the picture away.
+  const MOVED = ["slidechanged", "fragmentshown", "fragmenthidden", "overviewshown", "paused"];
+  for (const type of MOVED) reveal.on?.(type, closeZoom);
+
   // One screen at a time: the white one goes when the black one comes, and the black one when the white one comes.
   const white = (on = whiteBox.hidden) => {
+    if (on) closeZoom();
     whiteBox.hidden = !on;
     if (on && reveal.isPaused?.()) reveal.togglePause();
     toolbar?.querySelector('[data-tool="white"]')?.setAttribute("aria-pressed", String(on));
@@ -236,6 +250,7 @@ export function attachChrome(reveal, host, options = {}) {
   });
   bind([27], () => {
     if (screenMenu !== null) closeScreenMenu();
+    else if (zoomed !== null) closeZoom();
     else if (!whiteBox.hidden) white(false);
     else if (extras.escape?.()) return;
     else if (hintsBox !== null) hints(false);
@@ -244,18 +259,6 @@ export function attachChrome(reveal, host, options = {}) {
     else options.onExit?.();
   });
 
-  // A click on a picture shows it large (a click in the overview chooses the slide instead).
-  const slides = reveal.getSlidesElement();
-  const onClick = (event) => {
-    const target = event.target;
-    const image = target instanceof win.Element ? target.closest("img.ks-image-pic") : null;
-    if (!image || reveal.isOverview() || closeLightbox) return;
-    closeLightbox = openLightbox(doc, host, image, () => {
-      closeLightbox = null;
-    });
-  };
-  slides?.addEventListener("click", onClick);
-
   // The arrows show while the pointer moves, and go when it rests.
   const stage = host.parentElement;
   let restTimer = 0;
@@ -263,11 +266,15 @@ export function attachChrome(reveal, host, options = {}) {
   const wake = (event) => {
     // A pointer moves many times a frame; the timer is set again a few times a second, not for each step.
     const now = win.performance.now();
-    if (now - wokeAt < 200 && stage?.classList.contains("is-active")) return;
+    // The toolbar is for a mouse, and comes up only when it nears the bottom edge: a finger or a clicker's keys never bring it up,
+    // and a mouse over the slide leaves the slide bare.
+    const atEdge = Boolean(toolbar) && event.pointerType !== "touch" && event.clientY >= win.innerHeight - Math.max(EDGE, win.innerHeight * EDGE_SHARE);
+    const pointing = stage?.classList.contains("is-pointing");
+    // A move inside the throttle still counts when it reaches the edge: a smooth glide down must bring the toolbar up.
+    if (now - wokeAt < 200 && stage?.classList.contains("is-active") && !(atEdge && !pointing)) return;
     wokeAt = now;
     stage?.classList.add("is-active");
-    // The toolbar is for a mouse: a finger or a clicker's keys never bring it up.
-    if (toolbar && event.pointerType !== "touch") stage?.classList.add("is-pointing");
+    if (atEdge) stage?.classList.add("is-pointing");
     win.clearTimeout(restTimer);
     restTimer = win.setTimeout(() => stage?.classList.remove("is-active", "is-pointing"), 2500);
   };
@@ -360,21 +367,26 @@ export function attachChrome(reveal, host, options = {}) {
     laser,
     white,
     hints,
-    lightboxOpen: () => closeLightbox !== null,
+    fullscreen: fill,
     setPressed: (id, on) => void toolbar?.querySelector(`[data-tool="${id}"]`)?.setAttribute("aria-pressed", String(on)),
     destroy() {
       reveal.off?.("paused", dropWhite);
+      for (const type of MOVED) reveal.off?.(type, closeZoom);
+      pictures?.removeEventListener("click", zoom);
+      pictures?.classList.remove("ks-show-zoomable");
+      closeZoom();
       whiteBox.remove();
       for (const code of bound) reveal.removeKeyBinding(code);
       win.removeEventListener("pointermove", move);
       win.removeEventListener("pointermove", wake);
       win.clearTimeout(restTimer);
       win.clearTimeout(typedTimer);
-      slides?.removeEventListener("click", onClick);
-      closeLightbox?.();
       hintsBox?.remove();
       win.removeEventListener("pointerdown", outside, true);
+      // A screen list still on its way must not land on a toolbar that is gone: openScreenMenu looks at `toolbar` when it arrives.
+      screenMenu = null;
       toolbar?.remove();
+      toolbar = null;
       stage?.classList.remove("is-pointing");
       dot.remove();
       jumpBox.remove();

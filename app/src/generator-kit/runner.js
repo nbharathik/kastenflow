@@ -10,6 +10,7 @@
   // The lines the wrapper adds before the code, so a line number is the code's own.
   var OFFSET = 2;
   var MAX_SVG = 1024 * 1024;
+  var MAX_STEPS = 1024 * 1024;
   var MOST_LOGS = 50;
   var LOG_CHARS = 300;
 
@@ -108,12 +109,32 @@
     return null;
   }
 
+  // What a deck's saved script returns, as JSON text: `{slides: [...]}`. A script may return `deck.done()`, the deck builder
+  // itself, a list of slides, or nothing (then what it built is taken).
+  function stepsOf(result, deck) {
+    var value = result === undefined || result === null ? deck : result;
+    if (value && typeof value.done === "function") value = value.done();
+    if (Array.isArray(value)) value = { slides: value };
+    if (!value || !Array.isArray(value.slides)) throw new Error("The script must return deck.done(): the slides it made.");
+    var text = JSON.stringify(value);
+    if (text.length > MAX_STEPS) throw new Error("The slides the script made are larger than 1 MB.");
+    return text;
+  }
+
   function run(job) {
     current = job.id;
     var kit = window.createKit(job.theme || {});
     var inputs = job.inputs && typeof job.inputs === "object" ? job.inputs : {};
+    // A saved script of a deck builds slides: it is also given the deck builder, and answers with steps and not a picture.
+    var wantsSteps = job.mode === "steps";
+    var deck = wantsSteps && window.createDeckKit ? window.createDeckKit(kit.theme) : undefined;
+    // Without the builder a script of a deck cannot run: it is told so, and not asked for a picture it was never to make.
+    if (wantsSteps && !deck) {
+      fail(job.id, "The deck builder did not load, so the script was not run.");
+      return;
+    }
     var script = document.createElement("script");
-    script.textContent = '"use strict";\nasync function __generator(kit, inputs, theme) {\n' + job.code + "\n}\n//# sourceURL=generator.js";
+    script.textContent = '"use strict";\nasync function __generator(kit, inputs, theme, deck) {\n' + job.code + "\n}\n//# sourceURL=generator.js";
     document.head.appendChild(script);
     // A syntax error has already been told by the error event above.
     if (finished) return;
@@ -123,9 +144,16 @@
     }
     Promise.resolve()
       .then(function () {
-        return window.__generator(kit, inputs, kit.theme);
+        return window.__generator(kit, inputs, kit.theme, deck);
       })
       .then(function (result) {
+        if (deck) {
+          var steps = stepsOf(result, deck);
+          if (finished) return;
+          finished = true;
+          post({ type: "result", id: job.id, steps: steps, logs: logs, warnings: kit.warnings });
+          return;
+        }
         var svg = svgOf(result);
         if (svg === null) throw new Error("The code must return the SVG text, for example: return kit.svg(400, 300, body).");
         if (svg.length > MAX_SVG) throw new Error("The picture is larger than 1 MB.");

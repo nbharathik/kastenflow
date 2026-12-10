@@ -1,16 +1,15 @@
-import { type JSX, type KeyboardEvent, type PointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type JSX, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
-import { undoKey } from "../filmstrip/keys.ts";
 import { useUiValue } from "../chrome/useUiValue.ts";
 import { Icon } from "../ui/Icon.tsx";
 import { useEditorValue } from "../useEditor.ts";
 import { MAX_HEIGHT, MIN_HEIGHT, clampHeight, readHeight, saveHeight } from "./height.ts";
+import { NotesEditor } from "./NotesEditor.tsx";
 import "./notes.css";
 
-/** How long after the last key the words are written to the slide. */
-export const WRITE_DELAY = 600;
+export { WRITE_DELAY } from "./NotesEditor.tsx";
 
 /**
  * The speaker notes under the slide, with a strip above them that folds them away (and a bar to bring them back): the slide gets the
@@ -98,56 +97,3 @@ export function NotesPane({ session, ui }: { session: EditorSession; ui: EditorU
   );
 }
 
-/**
- * The notes of one slide. What is typed stays here until it is written to the
- * slide: a moment after the last key, when the focus leaves, and when this
- * editor goes away because another slide is shown.
- */
-function NotesEditor({ session, slideId }: { session: EditorSession; slideId: string }): JSX.Element {
-  const stored = useEditorValue(session, (state) => state.deck.slides.find((slide) => slide.id === slideId)?.notes ?? "");
-  // Null while nothing is being typed: the slide's own notes are shown, so a change from outside (undo, another window) appears at once.
-  const [draft, setDraft] = useState<string | null>(null);
-  const pending = useRef<string | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-
-  const write = useCallback(() => {
-    window.clearTimeout(timer.current);
-    timer.current = undefined;
-    const text = pending.current;
-    if (text === null) return;
-    pending.current = null;
-    // A slide that has gone has no notes to write.
-    if (!session.state.deck.slides.some((slide) => slide.id === slideId)) return;
-    session.slides.setNotes(text, slideId);
-    const written = session.state.deck.slides.find((slide) => slide.id === slideId)?.notes ?? "";
-    if (written === text) setDraft(null);
-    else pending.current = text;
-  }, [session, slideId]);
-
-  // Goes before the editor leaves, and before the session ends.
-  useLayoutEffect(() => write, [write]);
-
-  return (
-    <textarea
-      className="ks-notes-text"
-      aria-label="Speaker notes for this slide"
-      placeholder="Click to add speaker notes"
-      value={draft ?? stored}
-      onChange={(event) => {
-        pending.current = event.target.value;
-        setDraft(event.target.value);
-        window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(write, WRITE_DELAY);
-      }}
-      onBlur={write}
-      onKeyDown={(event) => {
-        if (undoKey(event, session, pending.current !== null)) return;
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        write();
-        const root = event.currentTarget.closest(".ks-editor") ?? document;
-        root.querySelector<HTMLElement>(".ks-stage")?.focus();
-      }}
-    />
-  );
-}

@@ -14,6 +14,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { mark, painted } from "../../../lib/trace";
 import type { AgentMark } from "../../../lib/vault/types";
 import { closeAi, onAiOpen, type AiOpen } from "./ai/ai";
 import { AiPanel } from "./ai/AiPanel";
@@ -22,7 +23,8 @@ import { createKastenCrepe } from "./crepe";
 import type { FileProvider } from "./files";
 import { FindBar, useFindKeys, type FindOpen } from "./find/FindBar";
 import type { SubPageFind } from "./find/sub-pages";
-import { findLink, type LinkProvider } from "./links";
+import { forwardLinks } from "./forward-links";
+import type { LinkProvider } from "./links";
 import { handleFor, type PageEditorHandle } from "./page-handle";
 import { setSmart } from "./sections/api";
 import { foldKeyCtx } from "./sections/key";
@@ -36,6 +38,9 @@ export interface PageEditorProps {
   /** Receives the body to write after every change. Blocks the user did not
    * touch keep their exact bytes. */
   onChange?: (body: string) => void;
+  /** Called instead of `onChange` when the editor cannot turn the page into Markdown: the words typed as plain text, and why. The next
+   * change is tried again. */
+  onSaveFailed?: (words: string, message: string) => void;
   /** Receives a handle once the editor is ready, and null when it goes. */
   onReady?: (handle: PageEditorHandle | null) => void;
   /** The pages `[[links]]` point at. Read when a link is drawn or typed. */
@@ -69,9 +74,10 @@ export interface PageEditorProps {
 }
 
 /** The Milkdown page editor. Reloads when `body` changes identity. */
-export function PageEditor({ body, onChange, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
+export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
+  const onSaveFailedRef = useRef(onSaveFailed);
   const onReadyRef = useRef(onReady);
   const linksRef = useRef(links);
   const filesRef = useRef(files);
@@ -88,6 +94,7 @@ export function PageEditor({ body, onChange, onReady, links, files, marks, agent
   const [ai, setAi] = useState<AiOpen | null>(null);
   useEffect(() => {
     onChangeRef.current = onChange;
+    onSaveFailedRef.current = onSaveFailed;
     onReadyRef.current = onReady;
     linksRef.current = links;
     filesRef.current = files;
@@ -96,7 +103,7 @@ export function PageEditor({ body, onChange, onReady, links, files, marks, agent
     pageKeyRef.current = pageKey;
     smartRef.current = smart;
     smartPageRef.current = onSmartPage;
-  }, [onChange, onReady, links, files, agent, onTemplate, pageKey, smart, onSmartPage]);
+  }, [onChange, onSaveFailed, onReady, links, files, agent, onTemplate, pageKey, smart, onSmartPage]);
 
   // The sections layout follows the page's `layout` key without rebuilding the editor.
   useEffect(() => {
@@ -127,48 +134,27 @@ export function PageEditor({ body, onChange, onReady, links, files, marks, agent
     let sent: ProseNode | null = null;
     const send = (doc: ProseNode) => {
       if (!note || doc === sent) return;
+      let body: string;
+      try {
+        body = note.save();
+      } catch (err) {
+        // A page the editor cannot turn into Markdown must not throw out of the editor, nor look saved: the page is told, with the
+        // words as plain text for a crash copy. `sent` stays, so the next change is tried again.
+        const words = doc.textBetween(0, doc.content.size, "\n\n", " ");
+        onSaveFailedRef.current?.(words, `This page could not be turned into text to save${err instanceof Error && err.message ? ` (${err.message})` : ""}`);
+        return;
+      }
       sent = doc;
-      onChangeRef.current?.(note.save());
+      onChangeRef.current?.(body);
     };
     const flush = () => {
       if (crepe && !disposed) send(crepe.editor.ctx.get(editorViewCtx).state.doc);
     };
+    mark("open:editor");
     void createKastenCrepe(root, {
       onUpdate: (_ctx, doc) => send(doc),
       // Always the latest pages and handlers, without rebuilding the editor.
-      links: {
-        pages: () => linksRef.current?.pages() ?? [],
-        find: (target) => (linksRef.current ? findLink(linksRef.current, target) : null),
-        linkText: (page) => linksRef.current?.linkText?.(page) ?? page.title,
-        open: (title, how, heading) => (heading === undefined ? linksRef.current?.open(title, how) : linksRef.current?.open(title, how, heading)),
-        headings: (page, then) => linksRef.current?.headings?.(page, then) ?? [],
-        create: (title, open) => linksRef.current?.create?.(title, open),
-        preview: (title) => linksRef.current?.preview?.(title) ?? Promise.resolve(null),
-        openFile: (href, how) => linksRef.current?.openFile?.(href, how) ?? false,
-        embed: (title) => linksRef.current?.embed?.(title) ?? null,
-        boards: () => linksRef.current?.boards?.() ?? [],
-        createBoard: (title) => linksRef.current?.createBoard?.(title) ?? Promise.resolve(null),
-        mountBoard: (host, path, options) => (options ? linksRef.current?.mountBoard?.(host, path, options) : linksRef.current?.mountBoard?.(host, path)) ?? (() => {}),
-        openBoard: (path, how) => linksRef.current?.openBoard?.(path, how),
-        decks: () => linksRef.current?.decks?.() ?? [],
-        createDeck: (title) => linksRef.current?.createDeck?.(title) ?? Promise.resolve(null),
-        mountDeck: (host, path) => linksRef.current?.mountDeck?.(host, path) ?? (() => {}),
-        openDeck: (path, how) => linksRef.current?.openDeck?.(path, how),
-        diagrams: () => linksRef.current?.diagrams?.() ?? [],
-        createDiagram: (title) => linksRef.current?.createDiagram?.(title) ?? Promise.resolve(null),
-        mountDiagram: (host, path) => linksRef.current?.mountDiagram?.(host, path) ?? (() => {}),
-        openDiagram: (path, how) => linksRef.current?.openDiagram?.(path, how),
-        mountSmart: (host, spec) => linksRef.current?.mountSmart?.(host, spec) ?? (() => {}),
-        webTitle: (url) => linksRef.current?.webTitle?.(url) ?? Promise.resolve(null),
-        people: () => linksRef.current?.people?.() ?? [],
-        weekStart: () => linksRef.current?.weekStart?.() ?? 1,
-        openMenu: (event, path) => linksRef.current?.openMenu?.(event, path) ?? false,
-        databases: () => linksRef.current?.databases?.() ?? [],
-        mountDatabase: (host, tag, view) => linksRef.current?.mountDatabase?.(host, tag, view) ?? (() => {}),
-        openDatabase: (tag, how) => linksRef.current?.openDatabase?.(tag, how),
-        createDatabase: (name, view) => linksRef.current?.createDatabase?.(name, view) ?? Promise.resolve(null),
-        viewOf: (tag, view) => linksRef.current?.viewOf?.(tag, view) ?? Promise.resolve(null),
-      },
+      links: forwardLinks(() => linksRef.current),
       files: filesRef.current && {
         save: (file) => filesRef.current?.save(file) ?? Promise.reject(new Error("This page keeps no files")),
         url: (src) => filesRef.current?.url(src) ?? src,
@@ -189,14 +175,19 @@ export function PageEditor({ body, onChange, onReady, links, files, marks, agent
       }
       crepe = created;
       note = openNote(created, body);
+      mark("open:parsed");
       setAgentMarks(created.editor.ctx.get(editorViewCtx), { blocks: note.blocks, marks: marksRef.current ?? [] });
       crepeRef.current = created;
       // Heard from the moment the editor is there, so no opening is missed.
       stopAi = onAiOpen(created.editor.ctx.get(editorViewCtx), setAi);
       setView(created.editor.ctx.get(editorViewCtx));
-      send(created.editor.ctx.get(editorViewCtx).state.doc);
+      // Opening a page is not a change: the document as loaded is the one the page already has, so it is not
+      // written back (a pass over the whole page) and the editor's own "loaded" notice is not answered either.
+      sent = created.editor.ctx.get(editorViewCtx).state.doc;
       const openFind = (seed: string) => setFind((was) => ({ replace: false, seed, opened: (was?.opened ?? 0) + 1 }));
       onReadyRef.current?.(handleFor(created, flush, openFind));
+      mark("open:ready");
+      painted();
     });
     return () => {
       // Typing still inside the 200 ms pause is handed on, not dropped.

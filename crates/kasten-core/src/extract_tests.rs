@@ -191,3 +191,27 @@ fn a_fence_closes_on_a_plain_line_as_long_as_it_or_longer() {
         .collect();
     assert_eq!(spans, ["After"]);
 }
+
+#[test]
+fn a_backtick_run_with_a_backtick_in_its_info_string_is_not_a_fence() {
+    // CommonMark: the info string of a backtick fence holds no backtick, so
+    // this line is inline code, and the note below it is not swallowed.
+    let body = "```js` x```\n\nSee [[Link]].\n\n## Heading\n";
+    let e = extract(body);
+    let targets: Vec<&str> = e.links.iter().map(|l| l.target.as_str()).collect();
+    assert_eq!(targets, ["Link"]);
+    assert_eq!(e.headings.len(), 1);
+    // The scanners that rewrite links read fences the same way.
+    let spans: Vec<&str> = crate::links::scan::link_spans(body)
+        .into_iter()
+        .map(|r| &body[r])
+        .collect();
+    assert_eq!(spans, ["Link"]);
+}
+
+#[test]
+fn a_tilde_fence_may_have_backticks_in_its_info_string() {
+    let body = "~~~ a`b\n[[In code]]\n~~~\n[[After]]\n";
+    let targets: Vec<String> = extract(body).links.into_iter().map(|l| l.target).collect();
+    assert_eq!(targets, ["After"]);
+}

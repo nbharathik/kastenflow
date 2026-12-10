@@ -52,6 +52,8 @@
     createNote: (a) => isStr(a.title) || "createNote needs a title",
     append: (a) => (isStr(a.id) && typeof a.md === "string") || "append needs an id and text",
     toggleTodo: (a) => (isStr(a.id) && Number.isInteger(a.index) && a.index >= 0) || "toggleTodo needs an id and a task number",
+    dataGet: (a) => isStr(a.key) || "dataGet needs a key",
+    dataSet: (a) => (isStr(a.key) && a.value !== undefined) || "dataSet needs a key and a value",
   };
   kit.bridgeKinds = Object.keys(CHECKS);
 
@@ -144,7 +146,7 @@
     }
 
     const api = { call };
-    ["query", "list", "read", "search", "journal", "tasks", "board", "open", "resize", "update", "addTags", "createNote", "append", "toggleTodo"].forEach((k) => {
+    ["query", "list", "read", "search", "journal", "tasks", "board", "open", "resize", "update", "addTags", "createNote", "append", "toggleTodo", "dataGet", "dataSet"].forEach((k) => {
       api[k] = shorthand(k);
     });
     api.project = (opts) => call("project", null, opts);
@@ -164,6 +166,11 @@
       return call("report", msg).catch(() => {});
     };
     api.toggle = (id, index) => call("toggleTodo", { id, index });
+    /** A Studio's own data: `kasten.data.get(key)` gives the value kept (or nothing), `kasten.data.set(key, value)` keeps one. */
+    api.data = {
+      get: (key, opts) => call("dataGet", { key }, opts),
+      set: (key, value, opts) => call("dataSet", { key, value }, opts),
+    };
 
     /**
      * Keep a query live. `cb(value)` runs with the first result and again after

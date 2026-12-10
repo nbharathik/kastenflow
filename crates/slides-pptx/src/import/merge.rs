@@ -186,7 +186,8 @@ pub fn merge_with_report(existing: &Deck, incoming: Deck) -> Merged {
     }
     let found = match_slides(existing, &file_slides);
     let mut ids = IdGen::new(0x6d65_7267_6531);
-    let mut taken: HashSet<String> = existing.slides.iter().map(|s| s.id.clone()).collect();
+    // A slide put aside in the deck keeps its id too: no new slide takes it.
+    let mut taken: HashSet<String> = existing.taken_slide_ids();
 
     // The slides of the new version, in its order; slides of the deck it lacks follow the slide before them.
     let mut result: Vec<(Option<usize>, Slide)> = Vec::new();

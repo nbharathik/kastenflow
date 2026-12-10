@@ -6,6 +6,7 @@
 import { localStamp } from "../../templates/template-vars";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import type { NoteFile, Renamed, VaultClient } from "../../../lib/vault/types";
+import { mark } from "../../../lib/trace";
 import { merge3 } from "../preview/merge";
 
 export type HeaderKey = "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout";
@@ -43,6 +44,9 @@ const missing = (err: unknown) => (err instanceof Error ? err.message : String(e
 /** How long to wait before trying a failed save again, one per failure in a row. */
 export const RETRY_MS: readonly number[] = [2_000, 5_000, 15_000, 30_000];
 
+/** How long after the last key a page is written. A save itself takes about 20 ms, so this wait is what the reader feels. */
+export const SAVE_DELAY_MS = 300;
+
 export class PageSession {
   private hash: string;
   private savedBody: string;
@@ -60,21 +64,35 @@ export class PageSession {
   private chain: Promise<void> = Promise.resolve();
   private running = false;
   private stopped = false;
+  /** The words typed that the editor could not turn into Markdown, while they are not in the file. */
+  private lost: string | null = null;
 
   constructor(
     private readonly client: VaultClient,
     private notePath: string,
     loaded: NoteFile,
     private readonly events: SessionEvents,
-    private readonly delay = 600,
+    private readonly delay = SAVE_DELAY_MS,
   ) {
     this.hash = loaded.hash;
     this.savedBody = splitFrontmatter(loaded.text).body;
     this.name = loaded.meta.title;
+    this.noteId = loaded.meta.id;
   }
 
   /** The note's title, for a page that keeps typing its file lost. */
   private name: string;
+  private noteId: string | null;
+
+  /** The note's id as the vault last said it: a page given an id while it is open has it from then on. */
+  get id(): string | null {
+    return this.noteId;
+  }
+
+  /** The typing that waits to be written, if any. */
+  get pendingBody(): string | null {
+    return this.body;
+  }
 
   /** Where the note is now; a rename can move it. */
   get path(): string {
@@ -108,12 +126,36 @@ export class PageSession {
 
   editBody(body: string): void {
     if (this.stopped) return;
+    // The editor handed over a page it can write again: what it could not write before is not what it shows now.
+    const lost = this.lost;
+    this.lost = null;
     // Nothing to write only when the editor already matches what is on disk,
     // or what is about to be there.
-    if (this.body === null && body === (this.inflight ?? this.savedBody)) return;
+    if (this.body === null && body === (this.inflight ?? this.savedBody)) {
+      if (lost !== null) {
+        this.events.onUnsaved?.(null, this.hash);
+        this.events.onState("saved");
+      }
+      return;
+    }
     this.body = body;
     this.events.onUnsaved?.(body, this.hash);
     this.schedule();
+  }
+
+  /** The editor could not turn the page into Markdown (so there is nothing to write): the page says it is not saved, and `words`, what
+   * is typed in it as plain text, is kept on this computer. It stays so until the editor hands over a page that can be written. */
+  failEdit(words: string, message: string): void {
+    if (this.stopped) return;
+    this.lost = words;
+    this.events.onUnsaved?.(words, this.hash);
+    this.events.onState("failed");
+    this.events.onError(message);
+  }
+
+  /** Whether a change to this header field still waits to be written: a write that failed keeps it for the next try. */
+  holds(key: HeaderKey): boolean {
+    return this.header.has(key);
   }
 
   editHeader(key: HeaderKey, value: string | null): void {
@@ -138,6 +180,7 @@ export class PageSession {
 
   /** Writes everything waiting now. */
   flush(): Promise<void> {
+    if (this.waiting) mark("save:asked", this.notePath);
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.chain = this.chain.then(() => this.write());
@@ -182,7 +225,8 @@ export class PageSession {
         title = this.title;
         this.title = null;
         const from = this.notePath;
-        const renamed = await this.client.rename(from, title);
+        // Against the page as this one last read it: a change made outside since is not renamed over.
+        const renamed = await this.client.rename(from, title, this.hash);
         title = null;
         this.notePath = renamed.note.meta.path;
         this.take(renamed.note);
@@ -192,7 +236,7 @@ export class PageSession {
       for (const [key, value] of [...this.header]) {
         this.header.delete(key);
         header.set(key, value);
-        const note = await this.client.setMeta(this.notePath, key, value);
+        const note = await this.client.setMeta(this.notePath, key, value, this.hash);
         header.delete(key);
         this.take(note);
         this.follow(note);
@@ -203,6 +247,7 @@ export class PageSession {
         this.body = null;
         this.inflight = body;
         const saved = await this.client.saveBody(this.notePath, body, this.hash);
+        mark("save:written", this.notePath);
         const written = body;
         body = null;
         if (saved.status === "merged") {
@@ -222,9 +267,15 @@ export class PageSession {
           return;
         }
         if (saved.status === "conflict") {
-          // Typing done during the save builds on the old version: it keeps
-          // the old base, so its write merges or makes a copy in turn and
-          // never overwrites the change made outside.
+          // Typing done during the save builds on the version that was just
+          // copied, so the copy takes it in: one copy holds everything typed,
+          // and nothing is left to write over the change made outside (a
+          // second write on the old base would only make a second copy, and
+          // leave typing kept for a "crash" that never happened).
+          await this.keepInCopy(saved.copy);
+          // If it could not be put in the copy, it keeps the old base, so its
+          // write merges or makes a copy in turn and never overwrites the
+          // change made outside.
           if (this.body === null) {
             this.hash = saved.note.hash;
             this.events.onUnsaved?.(null, this.hash);
@@ -240,8 +291,9 @@ export class PageSession {
         this.events.onNote(saved.note);
       }
       this.failures = 0;
-      if (!this.waiting) this.events.onUnsaved?.(null, this.hash);
-      this.events.onState(this.waiting ? "edited" : "saved");
+      if (!this.waiting && this.lost === null) this.events.onUnsaved?.(null, this.hash);
+      // Never "Saved" while words the editor could not write are still only in the crash copy.
+      this.events.onState(this.waiting ? "edited" : this.lost !== null ? "failed" : "saved");
     } catch (err) {
       // Nothing typed is dropped: it is written with the next try, unless
       // newer edits have taken its place.
@@ -262,11 +314,29 @@ export class PageSession {
     }
   }
 
+  /** Puts the typing done while a conflicting save was on its way into the copy that save made, the latest of it too: the copy is
+   * a note of its own, so this cannot touch the change made outside. What is not written stays waiting. */
+  private async keepInCopy(copy: string): Promise<void> {
+    // Typing can go on while the copy is written: look again until none is left, a few times at most.
+    for (let again = 0; again < 3 && this.body !== null; again++) {
+      const typed = this.body;
+      try {
+        const note = await this.client.read(copy);
+        const done = await this.client.saveBody(note.meta.path, typed, note.hash);
+        if (done.status !== "written" && done.status !== "unchanged") return;
+      } catch {
+        return;
+      }
+      if (this.body === typed) this.body = null;
+    }
+  }
+
   /** Takes the hash of a note a header or rename write answered with, only
    * when its body is the one this page last saw. Otherwise the file changed
    * outside meanwhile: keep the old base so the next body save merges (or
    * keeps a copy) instead of overwriting it, and have the page look again. */
   private take(note: NoteFile): void {
+    if (note.meta.id) this.noteId = note.meta.id;
     if (splitFrontmatter(note.text).body === this.savedBody) this.hash = note.hash;
     else this.recheck = true;
   }
@@ -274,6 +344,7 @@ export class PageSession {
   /** Goes on at the note's path when a write answered from another one: a
    * new page's draft (workspace/drafts.ts) became its page. */
   private follow(note: NoteFile): void {
+    if (note.meta.id) this.noteId = note.meta.id;
     if (note.meta.path !== this.notePath) this.notePath = note.meta.path;
   }
 
@@ -289,26 +360,49 @@ export class PageSession {
     );
     if (!gone) return false;
     const body = this.body;
+    if (body === null) {
+      // Only a header or title change waited: there is no text to keep and
+      // nowhere to put the change, so say so instead of showing "Saved".
+      this.header.clear();
+      this.title = null;
+      this.stopped = true;
+      this.failures = 0;
+      if (this.retry) clearTimeout(this.retry);
+      this.retry = null;
+      this.events.onState("failed");
+      this.events.onError("This page was moved or deleted outside KastenFlow, so that change was not saved");
+      return true;
+    }
+    let saved: { note: NoteFile };
     try {
-      if (body !== null) {
-        const title = `${this.name} (recovered)`;
-        const made = await this.client.create({ kind: "page", title, date: localStamp() });
-        const saved = await this.client.saveBody(made.meta.path, body, made.hash);
-        this.events.onRecovered?.(saved.note, this.name);
-      }
+      const title = `${this.name} (recovered)`;
+      const made = await this.client.create({ kind: "page", title, date: localStamp() });
+      saved = await this.client.saveBody(made.meta.path, body, made.hash);
     } catch {
       return false;
     }
-    // Header and title changes had nowhere to go: the note is not there.
-    this.body = null;
+    // Told while the session is still at the old path, so the page can move its tab and drop what it kept under it.
+    this.events.onRecovered?.(saved.note, this.name);
+    // The session goes on at the recovered page: what is typed from here on is written there, never dropped.
+    this.notePath = saved.note.meta.path;
+    this.hash = saved.note.hash;
+    this.savedBody = splitFrontmatter(saved.note.text).body;
+    this.name = saved.note.meta.title;
+    if (saved.note.meta.id) this.noteId = saved.note.meta.id;
+    // A header or title change had nowhere to go (the note it belonged to is not there), but typing done meanwhile has.
     this.header.clear();
     this.title = null;
-    this.stopped = true;
+    if (this.body === body) this.body = null;
     this.failures = 0;
     if (this.retry) clearTimeout(this.retry);
     this.retry = null;
-    this.events.onUnsaved?.(null, this.hash);
-    this.events.onState("saved");
+    if (this.body === null) {
+      this.events.onUnsaved?.(null, this.hash);
+      this.events.onState("saved");
+    } else {
+      this.events.onUnsaved?.(this.body, this.hash);
+      this.schedule();
+    }
     return true;
   }
 }

@@ -38,11 +38,12 @@ import { gutter } from "./menus/gutter";
 import { blockHandle } from "./menus/handle";
 import { notionKeymap } from "./menus/keymap";
 import { embedSpots } from "./menus/embed-spot";
+import { setBlockAsker } from "./menus/block-ask";
 import { setLocationCopier } from "./menus/location-link";
 import { mentionMenu } from "./menus/mention";
 import { placeholder } from "./menus/placeholder";
 import { fileLinks } from "./file-links";
-import { pasteBig } from "./paste-big";
+import { bigPasteBusy, onBigPasteSettled, pasteBig } from "./paste-big";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
 import { templatePickerCtx } from "./template-pick";
@@ -163,10 +164,30 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use([todoInputRule, toggleInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
   const { onUpdate } = options;
-  if (onUpdate) crepe.on((api) => api.updated((ctx, doc) => onUpdate(ctx, doc)));
+  // While a big paste goes in, piece by piece, the page is not written after each piece (each write is a pass
+  // over the whole page): it is written once, when the last piece is in.
+  let heldByPaste = false;
+  if (onUpdate) {
+    crepe.on((api) =>
+      api.updated((ctx, doc) => {
+        if (bigPasteBusy(ctx.get(editorViewCtx))) heldByPaste = true;
+        else onUpdate(ctx, doc);
+      }),
+    );
+  }
   await crepe.create();
+  if (onUpdate) {
+    const view = crepe.editor.ctx.get(editorViewCtx);
+    onBigPasteSettled(view, () => {
+      if (!heldByPaste) return;
+      heldByPaste = false;
+      onUpdate(crepe.editor.ctx, view.state.doc);
+    });
+  }
   // The block menu's "Copy link to this location" asks the page, which knows what it is.
   setLocationCopier(crepe.editor.ctx.get(editorViewCtx), options.links?.copyLocation);
+  // So does "Ask AI": it opens the page's AI panel with the block as context.
+  setBlockAsker(crepe.editor.ctx.get(editorViewCtx), options.links?.askAbout);
   setTableLinks(crepe.editor.ctx.get(editorViewCtx), options.links);
   return crepe;
 }

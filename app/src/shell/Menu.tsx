@@ -2,6 +2,7 @@ import "../features/pages/editor/styles/tokens.css";
 import "../features/pages/page/popups.css";
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { boxOf } from "../features/browser/bounds";
 import { useOccludes } from "../features/browser/occlusion";
@@ -57,7 +58,8 @@ export function Menu({ label, items, children, buttonClass = "", wrapClass = "",
   const button = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLSpanElement>(null);
-  const menu = () => wrap.current?.querySelector<HTMLElement>('[role="menu"]') ?? null;
+  // A floating menu is drawn at the top of the page (see below), so it is looked for there too.
+  const menu = () => wrap.current?.querySelector<HTMLElement>('[role="menu"]') ?? box.current?.querySelector<HTMLElement>('[role="menu"]') ?? null;
   // Over a browser tab's page it would be hidden behind it.
   useOccludes(Boolean(open), () => {
     const list = menu();
@@ -139,9 +141,14 @@ export function Menu({ label, items, children, buttonClass = "", wrapClass = "",
       </button>
       {open &&
         (float ? (
-          <div ref={box} className="fixed z-50" style={at ?? { left: 0, top: 0, visibility: "hidden" }}>
-            {list}
-          </div>
+          // Drawn at the top of the page: a row that contains its own paint (as the sidebar's long lists do, to draw only what is
+          // in view) would otherwise clip the menu to the row and place it from there. React still passes its keys to this button's box.
+          createPortal(
+            <div ref={box} className="fixed z-50" style={at ?? { left: 0, top: 0, visibility: "hidden" }}>
+              {list}
+            </div>,
+            document.body,
+          )
         ) : (
           list
         ))}

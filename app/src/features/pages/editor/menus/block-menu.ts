@@ -14,6 +14,7 @@ import { blocksIn, type BlocksAt } from "./block-range";
 import { BLOCK_CHOICES, TURN_INTO, type BlockKind } from "./catalog";
 import { headingNumber } from "../page-handle";
 import { tableMenuItems } from "../tables";
+import { blockAskerFor, spotOf } from "./block-ask";
 import { locationCopierFor } from "./location-link";
 import { canGroup, colorBlockRange, deleteBlocks, duplicateBlocks, groupIntoToggle } from "./range-ops";
 import { chain, turnInto, unwrapContainer } from "./transform";
@@ -126,6 +127,19 @@ export function blockMenuSections(view: EditorView, pos: number, range?: BlocksA
       label: "Colour",
       icon: "icon:palette",
       submenu: () => colorSections((mark, color) => colorBlock(view, pos, mark, color)),
+    });
+  }
+  // The page's AI panel, with this block as its context (the page hands over how; the Markdown is not touched).
+  const ask = blockAskerFor(view);
+  if (ask && spotOf(view.state.doc, pos)) {
+    first.push({
+      key: "ask-ai",
+      label: "Ask AI",
+      icon: "icon:sparkle",
+      onPick: () => {
+        const spot = spotOf(view.state.doc, pos);
+        if (spot) ask(spot);
+      },
     });
   }
   return [

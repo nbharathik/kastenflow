@@ -143,7 +143,7 @@
 
 .kasten-agent-card {
   position: fixed;
-  z-index: 1000;
+  z-index: var(--z-popover);
   width: 330px;
   max-width: calc(100vw - 16px);
   padding: 10px 12px 12px;

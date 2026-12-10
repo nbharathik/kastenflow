@@ -233,12 +233,20 @@ impl HttpModel {
     ) -> reqwest::RequestBuilder {
         let key = self.key.as_deref().unwrap_or_default();
         let (request, body) = match self.kind {
-            Kind::Anthropic => (
-                http.post(&self.url)
+            Kind::Anthropic => {
+                let request = http
+                    .post(&self.url)
                     .header("x-api-key", key)
-                    .header("anthropic-version", anthropic::VERSION),
-                anthropic::body(&self.model, ANTHROPIC_MAX_TOKENS, call, &self.applied),
-            ),
+                    .header("anthropic-version", anthropic::VERSION);
+                let request = match anthropic::beta(&self.applied) {
+                    Some(beta) => request.header("anthropic-beta", beta),
+                    None => request,
+                };
+                (
+                    request,
+                    anthropic::body(&self.model, ANTHROPIC_MAX_TOKENS, call, &self.applied),
+                )
+            }
             Kind::OpenAi if key.is_empty() => (
                 http.post(&self.url),
                 openai::body(&self.url, &self.model, MAX_TOKENS, call, &self.applied),

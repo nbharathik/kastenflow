@@ -7,7 +7,6 @@ import { Icon, type IconName } from "../ui/Icon.tsx";
 import { useUiState } from "../useUi.ts";
 import { FormatPanel } from "./format/FormatPanel.tsx";
 import { FoldsProvider, useFolds } from "./format/PanelSection.tsx";
-import { AiPanel } from "./ai/AiPanel.tsx";
 import { AccessPanel } from "../access/AccessPanel.tsx";
 import { CommentsPanel } from "../comments/CommentsPanel.tsx";
 import { StepsPanel } from "./steps/StepsPanel.tsx";
@@ -26,7 +25,6 @@ const TABS: { name: PanelName; label: string; icon: IconName }[] = [
   { name: "access", label: "Accessibility", icon: "eye" },
   { name: "ideas", label: "Design ideas", icon: "layout-template" },
   { name: "history", label: "Undo history", icon: "clock" },
-  { name: "ai", label: "Assistant", icon: "sparkles" },
 ];
 
 /**
@@ -52,7 +50,7 @@ function handBack(event: KeyboardEvent<HTMLElement>): void {
 }
 
 /**
- * The panel on the right: format options, themes, transitions, steps, the assistant. Each tab is an icon, and the one that is open also
+ * The panel on the right: format options, themes, transitions, steps, comments and the rest; the assistant and the deck notes have their own column (`RightDock`). Each tab is an icon, and the one that is open also
  * says its name. `shown` is the panel to draw while it slides away (the window state already says there is none).
  */
 export function SidePanel({ session, ui, shown }: { session: EditorSession; ui: EditorUi; shown?: PanelName | null }): JSX.Element {
@@ -64,12 +62,14 @@ export function SidePanel({ session, ui, shown }: { session: EditorSession; ui: 
   // The sections a person folded stay folded, whichever tab is shown, and the next time the editor opens.
   const folds = useFolds(ui, ["access"]);
 
+  const tabs = TABS;
+
   const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (step === 0) return;
     event.preventDefault();
-    const at = TABS.findIndex((tab) => tab.name === panel);
-    const next = TABS[(Math.max(at, 0) + step + TABS.length) % TABS.length];
+    const at = tabs.findIndex((tab) => tab.name === panel);
+    const next = tabs[(Math.max(at, 0) + step + tabs.length) % tabs.length];
     if (next) {
       ui.openPanel(next.name);
       // The tab that comes up takes the focus once it is drawn.
@@ -90,7 +90,7 @@ export function SidePanel({ session, ui, shown }: { session: EditorSession; ui: 
       }}
     >
       <div className="ks-sp-tabs" role="tablist" aria-label="Panels" onKeyDown={onTabKey}>
-        {TABS.map((tab) => (
+        {tabs.map((tab) => (
           <button
             key={tab.name}
             id={tabId(tab.name)}
@@ -117,7 +117,6 @@ export function SidePanel({ session, ui, shown }: { session: EditorSession; ui: 
           {panel === "transitions" ? <TransitionsPanel session={session} ui={ui} /> : null}
         </FoldsProvider>
         {panel === "steps" ? <StepsPanel session={session} ui={ui} /> : null}
-        {panel === "ai" ? <AiPanel session={session} ui={ui} /> : null}
         {panel === "comments" ? <CommentsPanel session={session} ui={ui} /> : null}
         {panel === "access" ? <AccessPanel session={session} ui={ui} /> : null}
         {panel === "ideas" ? <IdeasPanel session={session} ui={ui} /> : null}

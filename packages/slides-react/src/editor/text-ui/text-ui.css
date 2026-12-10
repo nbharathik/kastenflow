@@ -12,8 +12,6 @@
 .ks-tui-heading {
   color: var(--ks-faint);
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   padding-bottom: 4px;
 }
 .ks-tui-section {
@@ -120,7 +118,6 @@
 /* A text box that resizes to fit its words grows as they are typed, drawn with the outline a selected box has until it is written. */
 .ks-text-layer.is-resizing {
   outline: 1px solid var(--ks-accent);
-  transition: height var(--ks-fast) var(--ks-ease);
 }
 
 /* The card that opens beside a link: its address, and what can be done with it. */

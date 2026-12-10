@@ -41,7 +41,7 @@ export function svgDocument(html: string, css: string, width: number, height: nu
 }
 
 /** Loads a picture from an address; null when the browser cannot draw it or takes too long. */
-function load(url: string): Promise<HTMLImageElement | null> {
+export function loadImage(url: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const image = new Image();
     const timer = setTimeout(() => resolve(null), PATIENCE);
@@ -57,7 +57,7 @@ function load(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-function toPng(canvas: HTMLCanvasElement): Promise<Blob | null> {
+export function toPng(canvas: HTMLCanvasElement): Promise<Blob | null> {
   return new Promise((resolve) => {
     try {
       canvas.toBlob(resolve, "image/png");
@@ -81,7 +81,7 @@ export async function rasterize(html: string, css: string, width: number, height
   if (!size) return null;
   try {
     const svg = svgDocument(html, css, width, height, scale);
-    const image = await load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+    const image = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
     if (!image) return null;
     const canvas = document.createElement("canvas");
     canvas.width = size.w;

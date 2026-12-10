@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useShell } from "../../../lib/store";
+import { mark } from "../../../lib/trace";
 import type { NoteFile, VaultClient } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { isDraft, nowAt } from "../drafts";
@@ -15,7 +16,7 @@ import { settleStats } from "../note-stats";
 import { useWorkspace } from "../store";
 import { flushOpenPage, pageView, passTyping, registerPage, type PageView } from "./open-page";
 import { PageSession } from "./page-session";
-import { keepUnsaved, toRestore, unsavedFor, writeUnsavedNow } from "./unsaved";
+import { forgetLegacy, keepUnsaved, legacyUnsavedFor, toRestore, unsavedFor, writeUnsavedNow } from "./unsaved";
 
 export interface LoadedNote {
   note: NoteFile;
@@ -34,6 +35,34 @@ export { flushOpenPage };
  * again meanwhile reads the note only after the write has landed. */
 const closing = new Map<string, Promise<void>>();
 
+/** How long to wait for a frame before going on without it: a window that is hidden draws none. */
+const FRAME_FALLBACK_MS = 50;
+
+/** Runs `run` in the next frame (or after the fallback); returns what takes it back. */
+function onNextFrame(run: () => void): () => void {
+  let done = false;
+  const once = () => {
+    if (done) return;
+    done = true;
+    cancel();
+    run();
+  };
+  const frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(once) : null;
+  const timer = setTimeout(once, frame === null ? 0 : FRAME_FALLBACK_MS);
+  const cancel = () => {
+    done = true;
+    if (frame !== null) cancelAnimationFrame(frame);
+    clearTimeout(timer);
+  };
+  return cancel;
+}
+
+/** Sessions that were closed (their page was left or put away): whatever their last writes find, the page that is open now is not theirs. */
+const retired = new WeakSet<PageSession>();
+
+/** Whether `one` is the session of the page that is open: it is the hook's current one and has not been closed. */
+const isOpen = (current: { current: PageSession | null }, one: PageSession): boolean => current.current === one && !retired.has(one);
+
 export function useNoteSession(client: VaultClient, path: string) {
   const [loaded, setLoaded] = useState<LoadedNote | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +75,7 @@ export function useNoteSession(client: VaultClient, path: string) {
   const finish = useCallback(
     (last: PageSession | null, leaving: boolean) => {
       if (!last) return;
+      retired.add(last);
       const path = last.path;
       const done = last.close().then(() => {
         // The lists (dashboard, calendar, cards) take in the new counts now, not up to 2 s after.
@@ -71,43 +101,84 @@ export function useNoteSession(client: VaultClient, path: string) {
       let base = note;
       let restored = false;
       if (pending === null && !kept) {
-        const unsaved = unsavedFor(note.meta.path);
+        let unsaved = unsavedFor(note.meta.path);
+        // Typing kept before 1.2.5 names no vault: it is offered once, and only to the note whose id it carries.
+        let legacy = false;
+        if (!unsaved) {
+          const old = legacyUnsavedFor(note.meta.path);
+          if (old && old.id !== null && old.id === note.meta.id) {
+            unsaved = old;
+            legacy = true;
+          }
+        }
         const what = toRestore(unsaved, note, splitFrontmatter(note.text).body);
-        if (what === "forget") keepUnsaved(note.meta.path, null);
+        if (what === "forget") {
+          keepUnsaved(note.meta.path, null);
+          if (legacy) forgetLegacy(note.meta.path);
+        }
         if (what === "restore" && unsaved) {
           base = { ...note, hash: unsaved.base };
           pending = unsaved.body;
           restored = true;
+          if (legacy) {
+            // Under its new key first, then the old one goes: it is never in neither.
+            keepUnsaved(note.meta.path, unsaved);
+            writeUnsavedNow();
+            forgetLegacy(note.meta.path);
+          }
         }
       }
       const next = new PageSession(client, note.meta.path, base, {
         onState: (state) => useShell.getState().setSaveState(next.path, state),
         onNote: (saved) => workspace.noteChanged(saved.meta),
         onRenamed: (from, renamed) => {
-          if (!kept) keepUnsaved(from, null);
+          if (!kept) {
+            keepUnsaved(from, null);
+            // Typing that still waits to be written follows the note to its new path (it is written next, and
+            // forgotten then), so a crash between the rename and that write loses nothing.
+            const waitingBody = next.pendingBody;
+            if (waitingBody !== null) keepUnsaved(renamed.note.meta.path, { body: waitingBody, base: next.currentHash, id: next.id, at: Date.now() });
+          }
           void useWorkspace.getState().renamed(from, renamed);
         },
         onUnsaved: (body, hash) => {
           // A draft's typing makes its page within moments; it has no path to keep it under.
-          if (!kept && !isDraft(next.path)) keepUnsaved(next.path, body === null ? null : { body, base: hash, id: note.meta.id, at: Date.now() });
+          if (!kept && !isDraft(next.path)) keepUnsaved(next.path, body === null ? null : { body, base: hash, id: next.id, at: Date.now() });
         },
         onConflict: (copy, current) => {
+          const ws = useWorkspace.getState();
+          void ws.refresh();
+          if (!isOpen(session, next)) {
+            // The page was left while its last edits were being written: what is open now is not this page, so only say where the edits went.
+            ws.toast(`“${current.meta.title}” changed outside KastenFlow as you left it, so your last edits were kept in a copy`, { label: "Open the copy", run: () => useWorkspace.getState().openPath(copy) });
+            return;
+          }
           setConflict(copy);
-          void useWorkspace.getState().refresh();
           start(current);
         },
         onMerged: (merged, waiting) => {
+          const ws = useWorkspace.getState();
+          if (!isOpen(session, next)) {
+            ws.toast(`“${merged.meta.title}” also changed outside KastenFlow as you left it; both edits were kept`);
+            // Typing that still waited goes on top of the merged page, as the page would have written it.
+            if (waiting !== null) void client.saveBody(merged.meta.path, waiting, merged.hash).catch((err: unknown) => useWorkspace.getState().toast(`Could not save: ${err instanceof Error ? err.message : String(err)}`));
+            return;
+          }
           start(merged, pageView(next), waiting);
-          useWorkspace.getState().toast("This page also changed outside KastenFlow; both edits were kept");
+          ws.toast("This page also changed outside KastenFlow; both edits were kept");
         },
         onError: (message) => useWorkspace.getState().toast(`Could not save: ${message}`),
         onRecheck: () => check(),
-        onRecovered: (kept, title) => {
+        onRecovered: (made, title) => {
           const ws = useWorkspace.getState();
-          ws.noteChanged(kept.meta);
-          ws.toast(`“${title}” was moved or deleted outside KastenFlow while you typed; your text is in “${kept.meta.title}”`, {
+          // The session goes on at the recovered page (it is still at the old path now): the tab follows it,
+          // and typing kept under the old path goes, as it does for a rename.
+          if (!kept) keepUnsaved(next.path, null);
+          if (isOpen(session, next)) ws.followMoves(new Map([[next.path, made.meta.path]]));
+          ws.noteChanged(made.meta);
+          ws.toast(`“${title}” was moved or deleted outside KastenFlow while you typed; your text is in “${made.meta.title}”, and what you type next goes there`, {
             label: "Open",
-            run: () => useWorkspace.getState().openPath(kept.meta.path),
+            run: () => useWorkspace.getState().openPath(made.meta.path),
           });
         },
       });
@@ -140,25 +211,45 @@ export function useNoteSession(client: VaultClient, path: string) {
       const { prefix, body } = splitFrontmatter(note.text);
       if (pending !== null) next.editBody(pending);
       setLoaded({ note, prefix, body: pending ?? body, version: ++version.current, keep });
+      mark("open:loaded", note.meta.path);
       setError(null);
       if (restored) useWorkspace.getState().toast("Typing that wasn't saved when KastenFlow last closed was put back");
     },
     [client, finish],
   );
 
+  /** Counts the pages asked for: a read that comes back for a page no longer wanted is dropped. */
+  const wanted = useRef(0);
   useEffect(() => {
+    const mine = ++wanted.current;
     // A rename moved the open note, or its draft became it: the session
     // already follows it.
     if (session.current && nowAt(session.current.path) === nowAt(path)) return;
     setConflict(null);
     let cancelled = false;
-    const closed = closing.get(path);
-    (closed ? closed.then(() => client.read(path)) : client.read(path)).then(
-      (note) => !cancelled && start(note),
-      (err: unknown) => !cancelled && setError(err instanceof Error ? err.message : String(err)),
-    );
+    const stale = () => cancelled || wanted.current !== mine;
+    // The page is read in the next frame, not at once: clicks inside one frame are one open of the last, so pages
+    // clicked past are neither read nor built. The page that is open stays as it is (and keeps its own writes) until
+    // the new one is there, and nothing older than the latest click is ever shown.
+    const first = session.current === null;
+    const openNow = () => {
+      if (stale()) return;
+      mark("open:read", path);
+      const closed = closing.get(path);
+      (closed ? closed.then(() => client.read(path)) : client.read(path)).then(
+        (note) => {
+          mark("open:read-done", path);
+          if (!stale()) start(note);
+        },
+        (err: unknown) => !stale() && setError(err instanceof Error ? err.message : String(err)),
+      );
+    };
+    // The first page of a hook has no click before it to merge with: it opens at once.
+    if (first) openNow();
+    const cancelFrame = first ? null : onNextFrame(openNow);
     return () => {
       cancelled = true;
+      cancelFrame?.();
     };
   }, [client, path, start]);
 
@@ -173,14 +264,17 @@ export function useNoteSession(client: VaultClient, path: string) {
     if (back && session.current === back.session) {
       const { session: old, view } = back;
       setLoaded(null);
+      // The tab may have been renamed or moved while it was hidden: read where it is now, not where the session was.
+      const where = nowAt(old.path) === nowAt(path) ? old.path : path;
       void old
         .flush()
-        .then(() => client.read(old.path))
+        .then(() => client.read(where))
         .then(
           (fresh) => {
             if (session.current === old) start(fresh, view);
           },
-          (err: unknown) => setError(err instanceof Error ? err.message : String(err)),
+          // A read that was overtaken (the page opened at its new path meanwhile) has nothing to say.
+          (err: unknown) => session.current === old && setError(err instanceof Error ? err.message : String(err)),
         );
     }
     return () => {
@@ -192,16 +286,21 @@ export function useNoteSession(client: VaultClient, path: string) {
       forget.current = null;
       finish(session.current, true);
     };
+    // `path` is read when the tab is shown again: it is the tab's path then, and a change of it alone does not redo this.
   }, [client, finish, start]);
 
   // Save when the window goes to the background; pick up changes made on
   // disk while it was there.
   useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState !== "hidden") return;
+    const writeNow = () => {
       passTyping(session.current);
       void session.current?.flush().then(() => settleStats());
       writeUnsavedNow();
+    };
+    // Another window taking the focus (Alt+Tab, a click on a second monitor) leaves the page visible: its typing is written all the same.
+    const onBlur = writeNow;
+    const onHide = () => {
+      if (document.visibilityState === "hidden") writeNow();
     };
     const onFocus = () => {
       const current = session.current;
@@ -214,14 +313,28 @@ export function useNoteSession(client: VaultClient, path: string) {
       );
     };
     document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("blur", onHide);
+    window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("blur", onHide);
+      window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);
     };
   }, [client, start]);
 
-  return { loaded, error, conflict, dismissConflict: () => setConflict(null), session, reload: start };
+  /**
+   * Starts the page again on a note, for what changed the note outside the editor (the panel, a restored version, a template).
+   * `from` is the session of the page that asked: when its answer comes late, after the reader went to another page, it must not
+   * put its note in place of the page that is open now, and a page that was put away takes no reload.
+   */
+  const reload = useCallback(
+    (note: NoteFile, keep: PageView | null = null, from?: PageSession) => {
+      const now = session.current;
+      if (from && now && (nowAt(from.path) !== nowAt(now.path) || (now === from && retired.has(from)))) return;
+      start(note, keep);
+    },
+    [start],
+  );
+
+  return { loaded, error, conflict, dismissConflict: () => setConflict(null), session, reload };
 }

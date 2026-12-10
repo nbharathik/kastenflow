@@ -9,6 +9,7 @@ import type { DeckHistoryHost } from "./history/history-host.ts";
 import type { LayoutLibraryHost } from "./layouts/library-host.ts";
 import type { RecoveryJournal } from "./recovery/journal.ts";
 import type { TemplatesHost } from "./layouts/templates-host.ts";
+import type { ScriptsHost } from "./scripts/types.ts";
 import type { WebPreviewHost } from "./web-preview-host.ts";
 
 /**
@@ -41,6 +42,8 @@ export class MemoryHost implements SlidesHost {
   ai?: EditorAiHost;
   /** The host's web preview, for a test to give: none unless it does. */
   webPreview?: WebPreviewHost;
+  /** The scripts saved beside the deck, for a test to give: none unless it does. */
+  scripts?: ScriptsHost;
   /** Where rehearsals are kept, for a test to give: the page's local storage unless it does. */
   rehearsals?: RehearsalStore;
   /** Where the deck is kept, for a test to give. */

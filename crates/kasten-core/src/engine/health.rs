@@ -9,6 +9,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::file_cache::Walked;
 use super::{BackupFileStatus, Kasten, Report, Revision};
 use crate::atomic::write_atomic;
 use crate::history::{BackupState, BackupStatus};
@@ -136,13 +137,9 @@ fn weigh(dir: &Path) -> (usize, u64) {
 }
 
 impl Kasten {
-    /// How the vault stands. Reads only: whatever cannot be read shows as
-    /// empty or off rather than failing the report.
-    pub fn health(&self, now: u64) -> Health {
-        let walked = self
-            .walk_facts(&[".canvas", ".deck", ".drawio"])
-            .unwrap_or_default();
-        let (indexed, notes) = self.index().note_counts().unwrap_or_default();
+    /// The `(conflict …)` copies of notes, boards and decks, by path. `walked`
+    /// is the boards and decks a walk found (the one `health` and `activity` make).
+    pub(super) fn conflict_copies(&self, walked: &Walked) -> Vec<String> {
         let mut conflicts: Vec<String> = self
             .index()
             .conflict_candidates()
@@ -160,6 +157,17 @@ impl Kasten {
                 .cloned(),
         );
         conflicts.sort();
+        conflicts
+    }
+
+    /// How the vault stands. Reads only: whatever cannot be read shows as
+    /// empty or off rather than failing the report.
+    pub fn health(&self, now: u64) -> Health {
+        let walked = self
+            .walk_facts(&[".canvas", ".deck", ".drawio"])
+            .unwrap_or_default();
+        let (indexed, notes) = self.index().note_counts().unwrap_or_default();
+        let conflicts = self.conflict_copies(&walked);
         let assets = super::asset_files::walk(&self.vault)
             .iter()
             .filter(|f| slides_assets::is_picture_name(f.rel.rsplit('/').next().unwrap_or(&f.rel)))

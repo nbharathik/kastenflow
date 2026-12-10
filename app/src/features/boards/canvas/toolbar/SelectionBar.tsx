@@ -28,6 +28,14 @@ function shared<T>(nodes: BoardNode[], pick: (n: BoardNode) => T): T | null {
   return nodes.every((n) => pick(n) === first) ? first : null;
 }
 
+/** The ids of the shown, selected nodes, joined: one string, so a store tick
+ * that changes no selection gives the same value and nothing draws again. */
+function selectedKey(nodes: readonly { id: string; selected?: boolean; hidden?: boolean }[]): string {
+  const ids: string[] = [];
+  for (const n of nodes) if (n.selected && !n.hidden) ids.push(n.id);
+  return ids.join(" ");
+}
+
 /** Whether the selection's top is too near the top of the view for the
  * bar and its panels to fit above it. */
 function useNearTop(ids: readonly string[]): boolean {
@@ -78,11 +86,13 @@ function WithPanel({ open, close, children }: { open: boolean; close: () => void
 
 export function SelectionBar() {
   const board = useBoard();
-  const key = useBoardState((s) => s.nodes.reduce((ids, n) => (n.selected && !n.hidden ? `${ids}${ids ? " " : ""}${n.id}` : ids), ""));
+  // While something moves the bar is away: the list is not read at every drag tick.
+  const key = useBoardState((s) => (s.moving ? "" : selectedKey(s.nodes)));
   const busy = useBoardState((s) => s.moving || s.menu !== null || s.editing !== null);
   const doc = useBoardState((s) => s.doc);
   const [panel, setPanel] = useState<"size" | "align" | null>(null);
   const ids = useMemo(() => (key ? key.split(" ") : []), [key]);
+  const byId = useMemo(() => new Map(doc.nodes.map((n) => [n.id, n])), [doc]);
   const nearTop = useNearTop(ids);
   const close = useCallback(() => setPanel(null), []);
   /** A choice in a panel closes it and hands the keys back to the board. */
@@ -91,7 +101,7 @@ export function SelectionBar() {
     setPanel(null);
   }, []);
   if (!key || busy) return null;
-  const nodes = ids.map((id) => doc.nodes.find((n) => n.id === id)).filter((n): n is BoardNode => Boolean(n));
+  const nodes = ids.map((id) => byId.get(id)).filter((n): n is BoardNode => Boolean(n));
   const actions = barActions(nodes);
   if (actions.length === 0) return null;
   const cards = nodes.filter(isNoteCard);

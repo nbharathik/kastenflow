@@ -9,6 +9,7 @@ import type { MarkdownCodec } from "../markdown/lossless";
 import { htmlBlockValue, type MdNode } from "./blocks/mdast";
 import { findToggles } from "./blocks/toggle";
 import { columnsEnabled, findColumns } from "./columns/remark";
+import { withoutTaskSpace } from "./task-space";
 import { refineTable } from "./tables/refine";
 
 /** Top-level nodes of a document, in order. */
@@ -51,8 +52,10 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
       }
       return ranges;
     },
-    parse: (markdown) => topLevel(parser(markdown)),
-    serialize: (nodes) => serializer(schema.topNodeType.create(null, nodes)),
+    // A to-do's text never starts with a space on the page, as on the file (see task-space.ts), so what is
+    // shown is what a save and a reopen give back.
+    parse: (markdown) => topLevel(parser(markdown)).map(withoutTaskSpace),
+    serialize: (nodes) => serializer(schema.topNodeType.create(null, nodes.map(withoutTaskSpace))),
     eq: (a, b) => a.eq(b),
     typeOf: (n) => n.type.name,
     isBlank: (n) => n.type.name === "paragraph" && n.childCount === 0,

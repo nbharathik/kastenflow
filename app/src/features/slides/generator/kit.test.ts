@@ -183,9 +183,9 @@ describe("the runner", () => {
     holdWaysOut();
     const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (...args: string[]) => unknown;
     document.head.appendChild = function <T extends Node>(this: HTMLHeadElement, node: T): T {
-      const body = /async function __generator\(kit, inputs, theme\) \{\n([\s\S]*)\n\}\n\/\/# sourceURL/.exec(node.textContent ?? "")?.[1];
+      const body = /async function __generator\(kit, inputs, theme, deck\) \{\n([\s\S]*)\n\}\n\/\/# sourceURL/.exec(node.textContent ?? "")?.[1];
       if (node instanceof HTMLScriptElement && body !== undefined) {
-        (window as unknown as { __generator: unknown }).__generator = new AsyncFunction("kit", "inputs", "theme", body);
+        (window as unknown as { __generator: unknown }).__generator = new AsyncFunction("kit", "inputs", "theme", "deck", body);
       }
       return append.call(this, node) as T;
     };
@@ -227,6 +227,25 @@ describe("the runner", () => {
       expect(results).toHaveLength(1);
       expect(results[0]).toMatchObject({ type: "result", id: "r1", logs: ["rows 3"], warnings: [] });
       expect(String(results[0]!["svg"])).toContain("<svg");
+    } finally {
+      restore();
+    }
+  });
+
+  it("tells a deck's script that the deck builder did not load, and does not ask it for a picture", async () => {
+    const frameWindow = window as unknown as { createKit?: unknown; createDeckKit?: unknown };
+    new Function("window", source("kit.js"))(frameWindow);
+    Reflect.deleteProperty(frameWindow, "createDeckKit");
+    const { heard, restore } = runner();
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      window.dispatchEvent(new MessageEvent("message", { data: { type: "run", id: "s1", code: "return deck.done();", inputs: {}, theme: {}, mode: "steps" }, source: window }));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const results = heard.filter((m) => m["type"] === "result" || m["type"] === "error");
+      expect(results).toHaveLength(1);
+      expect(results[0]).toMatchObject({ type: "error", id: "s1" });
+      expect(String(results[0]!["message"])).toContain("deck builder");
+      expect(String(results[0]!["message"])).not.toContain("SVG");
     } finally {
       restore();
     }

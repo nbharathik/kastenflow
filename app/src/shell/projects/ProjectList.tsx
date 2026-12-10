@@ -26,8 +26,8 @@ interface Drag {
 
 /** The project rows; `children` (the new-project field) sit between the
  * list and the archived group. */
-export function ProjectList({ children }: { children?: ReactNode }) {
-  const { active, archived } = useProjectLists();
+export function ProjectList({ children, studios = false }: { children?: ReactNode; studios?: boolean }) {
+  const { active, archived } = useProjectLists(studios ? "studio" : "ordinary");
   const pinnedProjects = usePrefs((s) => s.pinnedProjects);
   const shown = useMemo(() => active.map(projectKey), [active]);
   const [drag, setDrag] = useState<Drag | null>(null);

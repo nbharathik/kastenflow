@@ -1,11 +1,12 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
+import { inFocusedPane, modKey, modalOpen } from "../../lib/keys";
 import { Icon } from "../../ui/Icon";
 import { savedSearch } from "../collections/from-search";
 import { SaveCollectionDialog } from "../collections/SaveDialog";
 import { useAgentMarked } from "../review/agent-marked";
 import { titleOf } from "../workspace/names";
-import { captureCard } from "../workspace/overlays/commands";
+import { captureCard } from "../workspace/capture-card";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
@@ -61,9 +62,6 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const tagColors = useTagColors(client);
 
   const rows = useMemo(() => buildRows(notes), [notes]);
-  // One question for every card's agent marks, asked again as notes change.
-  const paths = useMemo(() => rows.map((r) => r.path), [rows]);
-  const marked = useAgentMarked(client, paths);
   // Counts change the order only when sorting by them, and the list only
   // with the board toggles on.
   const sortStats = sort.key === "boards" || sort.key === "backlinks" ? stats : null;
@@ -83,6 +81,10 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const limit = paging.view === view ? paging.limit : PAGE;
   const drawn = useMemo(() => limitGroups(groups, limit), [groups, limit]);
   const visible = useMemo(() => shownRows(drawn), [drawn]);
+  // One question for the agent marks of the cards drawn (at most a page or
+  // two), asked again as notes change: not one carrying every path of the vault.
+  const paths = useMemo(() => visible.map((r) => r.path), [visible]);
+  const marked = useAgentMarked(client, paths);
   const onFold = useCallback((key: string) => setFolded((current) => toggle(current, key)), []);
 
   // Only shown cards count as selected, so an action never touches a hidden one.
@@ -139,7 +141,8 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   // Ctrl+F (Cmd+F) finds a card instead of searching the window's text.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== "f") return;
+      // Only the Library in front answers: not one in another pane, nor one behind a dialog.
+      if (!modKey(event, "f") || event.defaultPrevented || modalOpen() || !inFocusedPane(search.current)) return;
       event.preventDefault();
       search.current?.focus();
       search.current?.select();
@@ -165,7 +168,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   return (
     <div className="flex min-h-full flex-col bg-panel">
       {/* In a narrow pane the controls go to a line of their own. */}
-      <header className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center gap-x-3 gap-y-2 px-6 pt-10 sm:px-10">
+      <header className="ui-frame is-wide flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="text-28 font-bold tracking-tight">
           <Icon name="library" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
           Card Library
@@ -185,8 +188,8 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
 
       <div ref={edge} aria-hidden="true" className="h-px" />
       <div className={`sticky top-0 z-20 border-b bg-panel transition-[border-color,box-shadow] ${stuck ? "border-line shadow-hover" : "border-transparent"}`}>
-        <div className="mx-auto w-full max-w-[1400px] space-y-3 px-6 pb-4 pt-5 sm:px-10">
-          <label className="flex h-12 items-center gap-3 rounded-xl border border-line bg-raised px-4 shadow-card transition focus-within:border-accent/60 focus-within:ring-[3px] focus-within:ring-accent/15">
+        <div className="ui-frame is-wide space-y-3 pb-4 pt-5">
+          <label className="flex h-12 items-center gap-3 rounded-xl border border-line bg-raised px-4 shadow-card transition has-[:focus-visible]:[outline-offset:var(--focus-offset)] has-[:focus-visible]:[outline:var(--focus-ring)]">
             <Icon name="search" className="size-5 text-muted" />
             <input
               ref={search}
@@ -221,7 +224,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
         </div>
       </div>
 
-      <section ref={content} aria-label="Results" className="mx-auto w-full max-w-[1400px] flex-1 px-6 pb-12 pt-1 sm:px-10">
+      <section ref={content} aria-label="Results" className="ui-frame is-wide flex-1 pb-12 pt-1">
         {filtering && (
           <div className="mb-3 flex flex-wrap items-center gap-3">
             {matched.length > 0 && (

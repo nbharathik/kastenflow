@@ -153,7 +153,7 @@ fn is_hex(colour: &str) -> bool {
 }
 
 /// The deck's colours by token, for the drawing kit; a colour that is not a plain `#hex` is left out.
-fn theme_of(deck: &Deck) -> BTreeMap<String, String> {
+pub(super) fn theme_of(deck: &Deck) -> BTreeMap<String, String> {
     let c = &deck.theme.colors;
     [
         ("text1", &c.text1),

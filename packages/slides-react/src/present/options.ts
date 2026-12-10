@@ -41,6 +41,26 @@ export function writeKeepInk(on: boolean): void {
   }
 }
 
+/** Where the choice to zoom pictures is kept in this browser. */
+export const PICTURE_ZOOM_KEY = "ks-present-picture-zoom";
+
+/** Whether a click on a picture shows it large while presenting; on until the person turns it off. */
+export function readPictureZoom(): boolean {
+  try {
+    return localStorage.getItem(PICTURE_ZOOM_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function writePictureZoom(on: boolean): void {
+  try {
+    localStorage.setItem(PICTURE_ZOOM_KEY, on ? "on" : "off");
+  } catch {
+    // Nothing is remembered; the choice still holds for the presentation that is open.
+  }
+}
+
 /** Where the choice of the mouse toolbar is kept in this browser. */
 export const TOOLBAR_KEY = "ks-present-toolbar";
 

@@ -26,6 +26,11 @@ fn the_runner_and_the_kit_are_served_to_a_generator_frame_with_the_pages_policy(
         ("runner.html", "text/html; charset=utf-8", "runner.js"),
         ("runner.js", "text/javascript; charset=utf-8", "__generator"),
         ("kit.js", "text/javascript; charset=utf-8", "createKit"),
+        (
+            "deck-kit.js",
+            "text/javascript; charset=utf-8",
+            "createDeckKit",
+        ),
     ] {
         let response = get_in(&s, &frame, &format!("/{ID}/{file}"));
         assert_eq!(response.status(), StatusCode::OK, "{file}");

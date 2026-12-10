@@ -6,7 +6,8 @@ import { type RenderResult, act, fireEvent, render, screen, within } from "@test
 import { newDeck } from "../../../test/engine.ts";
 import { MemoryHost } from "../../memory-host.ts";
 import { EditorSession } from "../../session/session.ts";
-import { EditorUi, type PanelName } from "../../ui-state.ts";
+import { type DockName, EditorUi, type PanelName } from "../../ui-state.ts";
+import { RightDock } from "../../dock/RightDock.tsx";
 import { SidePanel } from "../SidePanel.tsx";
 
 export interface Kit {
@@ -28,10 +29,12 @@ interface Options {
   /** Which of them stay selected (by place in `elements`); all by default, none for []. */
   select?: number[];
   panel?: PanelName | null;
+  /** The tall column at the right, drawn beside the panel. */
+  dock?: DockName | null;
 }
 
 /** An editor on a blank slide holding `elements`, with the panel open. */
-export async function mount({ theme = "Light", elements = [], select, panel = "format" }: Options = {}): Promise<Kit> {
+export async function mount({ theme = "Light", elements = [], select, panel = "format", dock = null }: Options = {}): Promise<Kit> {
   // What the chrome keeps in the browser (folded sections, the fonts and colours used lately) starts empty in every test.
   localStorage.clear();
   const engine = await newDeck("Panels", theme);
@@ -45,8 +48,14 @@ export async function mount({ theme = "Light", elements = [], select, panel = "f
     if (elements.length > 0) ids = session.elements.insert(elements);
     if (select) session.select(select.map((i) => ids[i] as string));
     ui.openPanel(panel);
+    ui.openDock(dock);
   });
-  const view = render(<SidePanel session={session} ui={ui} />);
+  const view = render(
+    <>
+      <SidePanel session={session} ui={ui} />
+      <RightDock session={session} ui={ui} />
+    </>,
+  );
   return { engine, session, ui, host, errors, view, ids };
 }
 

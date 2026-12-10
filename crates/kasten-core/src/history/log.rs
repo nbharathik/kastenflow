@@ -33,6 +33,8 @@ pub struct CommitInfo {
     pub undoes: Option<String>,
     /// It joins two lines of history, as getting the latest does.
     pub merge: bool,
+    /// The name a person or an agent gave a version, from `Kasten-Version`: set on the commit that names it.
+    pub label: Option<String>,
 }
 
 /// A commit message's trailer lines: its last paragraph, when it has more
@@ -71,6 +73,7 @@ pub(super) fn info(commit: &git2::Commit) -> CommitInfo {
         mode: trailer(&message, "Kasten-Mode:"),
         undoes: trailer(&message, "Kasten-Undo:"),
         merge: commit.parent_count() > 1,
+        label: trailer(&message, "Kasten-Version:").filter(|label| !label.is_empty()),
         message,
         author,
         time: u64::try_from(commit.time().seconds())
@@ -91,6 +94,13 @@ impl CommitInfo {
 
 /// The most commits (and changes to the file) `first_change` walks back.
 const MAKING_WALK: usize = 50_000;
+
+/// Whether the commit names a version of `path` (an empty commit with the `Kasten-Version-Of` trailer).
+fn names_version_of(commit: &git2::Commit, path: &str) -> bool {
+    let message = commit.message().unwrap_or_default();
+    message.contains("Kasten-Version-Of:")
+        && trailer(message, "Kasten-Version-Of:").as_deref() == Some(path)
+}
 
 fn entry_id(tree: &git2::Tree, path: &str) -> Option<Oid> {
     tree.get_path(Path::new(path)).ok().map(|e| e.id())
@@ -118,7 +128,8 @@ impl History {
                     Ok(parent) => entry_id(&parent.tree()?, path),
                     Err(_) => None,
                 };
-                if now == before {
+                // A commit that only names the file's version changes nothing in it, and is listed all the same.
+                if now == before && !names_version_of(&commit, path) {
                     continue;
                 }
             }

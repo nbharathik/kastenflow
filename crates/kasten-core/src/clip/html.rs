@@ -244,7 +244,9 @@ pub(crate) fn parse(html: &str) -> Element {
     };
     let close_to = |stack: &mut Vec<Element>, at: usize| {
         while stack.len() > at {
-            let done = stack.pop().expect("more than the root");
+            let Some(done) = stack.pop() else {
+                break;
+            };
             if let Some(parent) = stack.last_mut() {
                 parent.children.push(Node::Element(done));
             }
@@ -319,5 +321,6 @@ pub(crate) fn parse(html: &str) -> Element {
         }
     }
     close_to(&mut stack, 1);
-    stack.pop().expect("the root")
+    // Only the root is left (an empty one if the stack was somehow emptied).
+    stack.pop().unwrap_or_default()
 }

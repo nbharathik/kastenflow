@@ -3,7 +3,6 @@
 // then Ask AI and Move to Trash. The style controls (font, size, width) sit
 // between the icon rows and Page. Every row has a palette command (PALETTE_IDS).
 
-import { findOrMakeMap } from "../features/boards/page-map";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
@@ -116,6 +115,8 @@ export async function mapPage(note: NoteMeta): Promise<void> {
   const { client, openPath, toast } = useWorkspace.getState();
   if (!client) return;
   try {
+    // The mind map's code loads when a map is asked for, not with the first window.
+    const { findOrMakeMap } = await import("../features/boards/page-map");
     const { path, created } = await findOrMakeMap(client, note);
     await reloadLists();
     openPath(path);

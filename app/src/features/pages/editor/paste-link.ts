@@ -12,7 +12,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
 import { linksOf } from "./links";
-import { pastedKey, type PastedLink } from "./paste-link-key";
+import { pastedKey, type PastedLink, type PastedLinks, type PastedMeta } from "./paste-link-key";
 import { openPasteMenu } from "./paste-link-menu";
 
 /** A single http(s) or mailto address and nothing else. */
@@ -35,7 +35,7 @@ let counter = 0;
 /** Whether a line of its own is where the link went: an empty paragraph among the page's blocks, which a bookmark can fill. */
 function onEmptyLine(view: EditorView): boolean {
   const { $from } = view.state.selection;
-  const container = $from.depth === 1 || ["toggle", "callout"].includes($from.node($from.depth - 1).type.name);
+  const container = $from.depth === 1 || ["toggle", "callout", "column"].includes($from.node($from.depth - 1).type.name);
   return $from.parent.type.name === "paragraph" && $from.parent.content.size === 0 && container;
 }
 
@@ -50,25 +50,33 @@ export function pasteAddress(view: EditorView, ctx: Ctx, text: string): boolean 
   const bookmark = onEmptyLine(view);
   const from = $from.pos;
   const pasted: PastedLink = { id: ++counter, from, to: from + url.length, url };
-  view.dispatch(state.tr.insert(from, state.schema.text(url, [link.create({ href: url })])).setMeta(pastedKey, pasted).scrollIntoView());
+  view.dispatch(state.tr.insert(from, state.schema.text(url, [link.create({ href: url })])).setMeta(pastedKey, { add: pasted } satisfies PastedMeta).scrollIntoView());
   openPasteMenu(view, linksOf(ctx), pasted.id, bookmark ? "bookmark" : "mention");
   return true;
 }
 
 export const pasteLink = $prose(
   (ctx) =>
-    new Plugin<PastedLink | null>({
+    new Plugin<PastedLinks>({
       key: pastedKey,
       state: {
-        init: () => null,
+        init: (): PastedLinks => new Map(),
         apply(tr, pasted) {
-          const meta = tr.getMeta(pastedKey) as PastedLink | null | undefined;
-          if (meta !== undefined) return meta;
-          if (!pasted || !tr.docChanged) return pasted;
-          // It follows the edits around it, and is forgotten when its text is touched.
-          const from = tr.mapping.mapResult(pasted.from, 1);
-          const to = tr.mapping.mapResult(pasted.to, -1);
-          return from.deleted || to.deleted || to.pos - from.pos !== pasted.to - pasted.from ? null : { ...pasted, from: from.pos, to: to.pos };
+          const meta = tr.getMeta(pastedKey) as PastedMeta | undefined;
+          let next: Map<number, PastedLink> | null = null;
+          const change = () => (next ??= new Map(pasted));
+          if (tr.docChanged) {
+            // Each follows the edits around it, and is forgotten when its text is touched.
+            for (const [id, one] of pasted) {
+              const from = tr.mapping.mapResult(one.from, 1);
+              const to = tr.mapping.mapResult(one.to, -1);
+              if (from.deleted || to.deleted || to.pos - from.pos !== one.to - one.from) change().delete(id);
+              else if (from.pos !== one.from || to.pos !== one.to) change().set(id, { ...one, from: from.pos, to: to.pos });
+            }
+          }
+          if (meta && "add" in meta) change().set(meta.add.id, meta.add);
+          else if (meta) change().delete(meta.forget);
+          return next ?? pasted;
         },
       },
       props: {

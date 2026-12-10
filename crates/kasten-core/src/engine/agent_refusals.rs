@@ -206,6 +206,10 @@ impl Kasten {
             | AgentOp::SendPageToLatex { .. } => self.latex_more_refusals(op)?,
             AgentOp::ExportLatexPdf { .. } => self.latex_export_refusals(op)?,
             AgentOp::SmartWrite { .. } | AgentOp::SmartDelete { .. } => self.smart_refusals(op)?,
+            AgentOp::DeckScript { .. } => self.deck_script_refusals(op)?,
+            AgentOp::StudioWrite { .. } | AgentOp::StudioCreate { .. } => {
+                self.studio_refusals(op)?
+            }
             AgentOp::SmartCreate { title, parent, .. } => {
                 if let Some(parent) = parent {
                     writable(parent)?;

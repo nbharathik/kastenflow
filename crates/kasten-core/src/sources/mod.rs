@@ -323,7 +323,9 @@ impl Sidecar {
         }
         item.insert("created".to_owned(), created.into());
         let item = Value::Object(item);
-        let added = highlight_of(&item).expect("made with an id and a page");
+        // Made just above with an id and a page, so it reads back; if it somehow does not, that is told.
+        let added = highlight_of(&item)
+            .ok_or_else(|| Error::Invalid("The highlight could not be read back".into()))?;
         self.items_mut().push(item);
         Ok(added)
     }

@@ -13,8 +13,7 @@ use crate::latex::{
 };
 use crate::search::Hit;
 
-/// The documents, and every `.tex` file the walk found (path and size).
-type Listing = (Vec<LatexDoc>, Vec<(String, u64)>);
+use super::walk_memo::Listing;
 
 impl Kasten {
     /// Every LaTeX document in the vault, by folder.
@@ -24,6 +23,19 @@ impl Kasten {
 
     /// `latex_docs` with the `.tex` files it walked.
     pub(super) fn latex_listing(&self) -> Result<Listing> {
+        // Kept while no change is counted: every `.tex` and settings file is
+        // looked at to find the documents, and a lookup for one file's
+        // document (a search hit, a figure) must not do that each time.
+        if let Some(kept) = self.memo_latex() {
+            return Ok(kept);
+        }
+        let at = self.walk_changes();
+        let listing = self.latex_listing_fresh()?;
+        self.keep_latex(at, &listing);
+        Ok(listing)
+    }
+
+    fn latex_listing_fresh(&self) -> Result<Listing> {
         // The settings files ride along in the one walk (they are neither boards nor decks).
         let walked = self.walk_facts(&[".tex", CONFIG_FILE])?;
         let texs: Vec<(String, LatexFacts)> = walked

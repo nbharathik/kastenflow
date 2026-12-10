@@ -3,7 +3,7 @@
 
 use kasten_core::{
     AppliedSetup, Instant, NoteFile, ProjectState, ProjectSummary, SavedSetup, SetupGone,
-    SetupInfo, SetupPlan, SetupSource, SetupTarget,
+    SetupInfo, SetupPlan, SetupSource, SetupTarget, SkillsSetup,
 };
 use tauri::State;
 
@@ -80,6 +80,13 @@ pub fn preview_setup(
     target: SetupTarget,
 ) -> Result<SetupPlan, String> {
     state.run(|k| k.preview_setup(&id, &target))
+}
+
+/// Sets up Skills: the Skills project, the #skill tag database and three starter
+/// pages. Only what is missing is added, so it is safe to run again.
+#[tauri::command(async)]
+pub fn setup_skills(state: State<'_, OpenVault>) -> Result<SkillsSetup, String> {
+    state.run(|k| k.setup_skills(&HUMAN, Instant::now()))
 }
 
 /// Adds a setup's files in one commit that undo takes back.

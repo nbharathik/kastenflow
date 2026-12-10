@@ -50,8 +50,8 @@ pub use client::Answer;
 pub use files::Mailbox;
 pub use generator::{
     DEFAULT_RUN_MS, GeneratorInputText, GeneratorOutput, GeneratorPayload, LANGUAGE_JS,
-    MAX_CODE_BYTES, MAX_GENERATED_PNG, MAX_GENERATED_SIDE, MAX_GENERATED_SVG, MAX_INPUT_BYTES,
-    MAX_INPUTS, MAX_INPUTS_TOTAL, MAX_RUN_MS, clamp_run_ms, is_input_name,
+    MAX_CODE_BYTES, MAX_GENERATED_PNG, MAX_GENERATED_SIDE, MAX_GENERATED_STEPS, MAX_GENERATED_SVG,
+    MAX_INPUT_BYTES, MAX_INPUTS, MAX_INPUTS_TOTAL, MAX_RUN_MS, clamp_run_ms, is_input_name,
 };
 pub use selection::{Published, SOURCES, Seen, Snippet, Span};
 pub use server::{Handler, Server, serve};

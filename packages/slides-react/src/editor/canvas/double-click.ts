@@ -1,5 +1,7 @@
 // What a double click on the slide does, by what is under the pointer.
 
+import { cropMode } from "../aids/crop-mode.ts";
+import { croppable } from "../commands/crop.ts";
 import { isCompositeType } from "../composite-kinds.ts";
 import { requestFieldFocus } from "../field-focus.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -30,6 +32,12 @@ export function doubleClickAt(session: EditorSession, ui: EditorUi, zoom: number
   if (element?.type === "group" && !element.locked) {
     const child = hitAt(itemsOfList(session, element.children), { x: p.x, y: p.y }, zoom);
     session.enterGroup(id, child ?? undefined);
+    return;
+  }
+  // A double click on a picture crops it.
+  if (element?.type === "image") {
+    session.select([id]);
+    cropMode.set(croppable(session.state));
     return;
   }
   if (element && !element.locked && isCompositeType(element.type)) {

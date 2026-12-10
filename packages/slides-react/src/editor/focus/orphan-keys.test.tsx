@@ -28,7 +28,7 @@ async function open(props: { routeOrphanKeys?: () => boolean; autoFocus?: boolea
   const [a] = made.session.elements.insert([shape("rect", { x: 10, y: 10, w: 100, h: 100 })]) as [string];
   const view = render(<Workspace session={made.session} ui={made.ui} {...props} />);
   const stage = () => view.container.querySelector<HTMLElement>(".ks-stage")!;
-  const notes = () => view.container.querySelector<HTMLElement>(".ks-notes textarea, textarea")!;
+  const notes = () => view.container.querySelector<HTMLElement>("[aria-label='Speaker notes for this slide']")!;
   const has = (id: string) => made.session.slide.elements.some((element) => element.id === id);
   return { ...made, ...view, a, stage, notes, has };
 }

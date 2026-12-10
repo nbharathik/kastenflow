@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::error::{Error, Result};
 use crate::frontmatter::{join, set_key, split, still_readable};
-use crate::links::keep::keep_in_vault_with;
+use crate::links::keep::keep_in_vault_report;
 use crate::note::{NoteFile, NoteMeta};
 use crate::ops::{folder_of, free_path};
 use crate::rollback::Rollback;
@@ -24,6 +24,9 @@ pub struct Renamed {
     pub note: NoteFile,
     /// Other notes whose links now name the new title.
     pub relinked: Vec<String>,
+    /// Notes whose links needed the new title and could not be rewritten (a
+    /// note held open, a read-only file): they still name the old one.
+    pub not_relinked: Vec<String>,
 }
 
 fn eol_of(text: &str) -> &'static str {
@@ -101,6 +104,7 @@ pub(crate) fn rename_note_with(
         return Ok(Renamed {
             note: current,
             relinked: Vec::new(),
+            not_relinked: Vec::new(),
         });
     }
 
@@ -147,13 +151,12 @@ pub(crate) fn rename_note_with(
         .map(|p| if p == rel { path.clone() } else { p.clone() })
         .chain(std::iter::once(path.clone()))
         .collect();
-    let relinked = keep_in_vault_with(vault, before, &after, &moved, &paths, done)?
-        .into_iter()
-        .filter(|p| *p != path)
-        .collect();
+    let kept = keep_in_vault_report(vault, before, &after, &moved, &paths, done)?;
+    let relinked = kept.written.into_iter().filter(|p| *p != path).collect();
     Ok(Renamed {
         note: vault.read(&path)?,
         relinked,
+        not_relinked: kept.skipped.into_iter().filter(|p| *p != path).collect(),
     })
 }
 

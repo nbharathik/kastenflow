@@ -153,6 +153,13 @@ pub struct Process {
 
 impl Process {
     pub fn start(spec: &Spec) -> Result<Process, String> {
+        // An npm shim runs through cmd.exe: arguments it could read as commands are not handed to it.
+        if cfg!(windows)
+            && super::resolve::is_shim(&spec.program)
+            && let Some(why) = super::resolve::shim_refuses(&spec.program, &spec.args)
+        {
+            return Err(why);
+        }
         let mut command = Command::new(&spec.program);
         command
             .args(&spec.args)

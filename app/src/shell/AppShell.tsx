@@ -5,6 +5,8 @@ import { usePlugins } from "../plugins/registry";
 import { forgetProjectSmart } from "../features/smart/availability";
 import { forgetRunSwitch } from "../features/smart/run-switch";
 import { usePeek } from "../features/peek/store";
+import { usePanels } from "../features/chat/panels/state";
+import { useChat } from "../features/chat/store";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useKeyLabel, withKey } from "../features/shortcuts/store";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
@@ -50,6 +52,8 @@ import { Panes } from "./Panes";
 // The chat's code loads when it is first opened, and What's new when a
 // release is shown.
 const ChatDock = lazy(() => import("../features/chat/ChatDock").then((m) => ({ default: m.ChatDock })));
+// The AI panels beside the pages load when the first one is opened (the list of open panels is all that stays here).
+const AiPanels = lazy(() => import("../features/chat/panels/AiPanels"));
 const WhatsNew = lazy(() => import("../features/updates/WhatsNew"));
 // The diagram host (the editor in a modal, pictures drawn again off screen) loads only once a diagram asks for it.
 const DiagramHost = lazy(() => import("../features/diagrams/DiagramHost"));
@@ -105,6 +109,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const stackOpen = useWorkspace((s) => s.stackOpen);
   const peeking = usePeek((s) => s.peek !== null);
   const chatOpen = useShell((s) => s.chatOpen);
+  const panelsOpen = usePanels((s) => s.list.length > 0);
   const ready = useWorkspace((s) => s.ready);
   const problem = useWorkspace((s) => s.problem);
   const choosing = useWorkspace((s) => s.choosing);
@@ -158,6 +163,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           // Smart pages are on or off for each vault, so what was heard before this connection is forgotten.
           forgetRunSwitch();
           forgetProjectSmart();
+          // The AI panels and chats belong to the vault they were opened in (a page of the same path in this one is another page).
+          usePanels.getState().clear();
+          useChat.getState().forgetThreads();
           void usePlugins.getState().sync();
         }
       },
@@ -193,6 +201,13 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
                 <Suspense fallback={null}>
                   <SideStack />
                 </Suspense>
+              )}
+              {panelsOpen && !focusMode && (
+                <ViewBoundary place="ai-panels">
+                  <Suspense fallback={null}>
+                    <AiPanels />
+                  </Suspense>
+                </ViewBoundary>
               )}
               {chatOpen && !focusMode && (
                 <ViewBoundary place="chat">

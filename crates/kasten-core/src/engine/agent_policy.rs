@@ -36,6 +36,27 @@ pub(super) fn projects_of(op: &AgentOp) -> Vec<Option<String>> {
             path,
             parent: Some(parent),
         } => vec![project_of(path), project_of(parent)],
+        // A new page under a parent is filed in the parent's folder whatever
+        // `project` says (that only words a template), so the parent's project
+        // holds as well as the one named: the stricter of the two decides.
+        AgentOp::CreateNote {
+            project,
+            parent: Some(parent),
+            ..
+        }
+        | AgentOp::SmartCreate {
+            project,
+            parent: Some(parent),
+            ..
+        } => {
+            let mut both = vec![project_of(parent)];
+            both.extend(
+                project
+                    .as_deref()
+                    .map(|name| Some(crate::slug::slugify(name.trim()))),
+            );
+            both
+        }
         // A new note, board, deck or diagram is filed under the project's
         // folder name, however the agent spells it ("Photo Organiser" is
         // `photo-organiser`), and that is the project whose mode holds.
@@ -72,14 +93,6 @@ pub(super) fn projects_of(op: &AgentOp) -> Vec<Option<String>> {
             project: Some(project),
             ..
         } => vec![Some(crate::slug::slugify(project.trim()))],
-        AgentOp::CreateNote {
-            parent: Some(parent),
-            ..
-        }
-        | AgentOp::SmartCreate {
-            parent: Some(parent),
-            ..
-        } => vec![project_of(parent)],
         // A new source file has no existing path (`path()`), but its place says the project.
         AgentOp::SaveSource { path, .. } => vec![project_of(path)],
         // A picture or a page goes into a document's folder, or a page makes a document in `project`.

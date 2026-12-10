@@ -55,6 +55,8 @@ pub struct Client {
     next: u64,
     /// What the server told the client about the vault when it connected.
     pub instructions: String,
+    /// The version the server announced.
+    pub server_version: String,
     /// The methods of the notifications the server sent, in order.
     pub notices: Vec<String>,
 }
@@ -94,6 +96,7 @@ impl Client {
             stdout,
             next: 1,
             instructions: String::new(),
+            server_version: String::new(),
             notices: Vec::new(),
         };
         let init = c.request(
@@ -107,6 +110,10 @@ impl Client {
         assert_eq!(init["serverInfo"]["name"], json!("kasten"), "{init}");
         assert_eq!(init["serverInfo"]["title"], json!("KastenFlow"), "{init}");
         c.instructions = init["instructions"].as_str().unwrap_or_default().to_owned();
+        c.server_version = init["serverInfo"]["version"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
         c.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
         c
     }

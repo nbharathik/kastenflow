@@ -12,7 +12,7 @@ use tauri::{
 
 use crate::closing::MAIN;
 use crate::presenter::{PRESENTER, Rect, centred, in_address};
-use crate::presenter_screen::{Display, Plan, Restore, display_of};
+use crate::presenter_choice::{Display, Plan, Restore, display_of};
 
 /// How long the number shows on each display.
 const IDENTIFY_FOR: Duration = Duration::from_millis(1500);

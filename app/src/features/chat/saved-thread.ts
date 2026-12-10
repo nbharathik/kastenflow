@@ -7,7 +7,7 @@
 
 import type { LoadedThread, Paused, PlanItem, RunStatus } from "./agent-types";
 import { readSettings } from "./settings";
-import { newId, newThread, type Answer, type AnswerStatus, type Chip, type Message, type Part, type SentAttachment, type Thread } from "./thread";
+import { newId, newThread, type Answer, type AnswerStatus, type Chip, type Message, type OfflineMessage, type Part, type SentAttachment, type Thread } from "./thread";
 import { pauseDetail, planOf } from "./thread-events";
 import { readForks, type Branch, type Fork } from "./thread-versions";
 import type { ChipKind, ContextChip, FailKind, SelectionPayload, SelectionSource } from "./types";
@@ -38,6 +38,8 @@ export interface SavedThread {
   changes?: Thread["changes"];
   plan?: PlanItem[];
   queued?: string[];
+  /** Messages written while offline (at most `OFFLINE_KEPT`). */
+  offline?: OfflineMessage[];
   pause?: Paused;
   /** Earlier versions of the conversation (thread-versions.ts). */
   forks?: Fork[];
@@ -55,7 +57,12 @@ const clean = (message: Message): Message => {
   return { ...message, attachments: message.attachments.map(({ thumb: _thumb, ...rest }) => rest) };
 };
 
-const cleanBranch = (branch: Branch): Branch => ({ messages: branch.messages.map(clean), forks: branch.forks.map(cleanFork) });
+/** The most messages written offline that are kept with a thread. */
+export const OFFLINE_KEPT = 20;
+
+const cleanOffline = (one: OfflineMessage): OfflineMessage => (one.attachments ? { ...one, attachments: one.attachments.map(({ thumb: _thumb, ...rest }) => rest) } : one);
+
+const cleanBranch =(branch: Branch): Branch => ({ messages: branch.messages.map(clean), forks: branch.forks.map(cleanFork) });
 const cleanFork = (fork: Fork): Fork => ({ ...fork, versions: fork.versions.map((v) => (v ? cleanBranch(v) : v)) });
 
 /** What of `thread` is kept: everything but what is only of this moment (it works, it is stopping, the step it is on). */
@@ -80,6 +87,7 @@ export function savedOf(thread: Thread): SavedThread {
     ...(thread.changes ? { changes: thread.changes } : {}),
     ...(thread.plan ? { plan: thread.plan } : {}),
     ...(thread.queued ? { queued: thread.queued } : {}),
+    ...(thread.offline?.length ? { offline: thread.offline.slice(0, OFFLINE_KEPT).map(cleanOffline) } : {}),
     ...(thread.pause ? { pause: thread.pause } : {}),
     ...(thread.forks?.length ? { forks: thread.forks.map(cleanFork) } : {}),
     ...(thread.seq !== undefined ? { seq: thread.seq } : {}),
@@ -263,6 +271,17 @@ export function restore(id: string, loaded: LoadedThread): Thread {
   const forks = readForks(saved["forks"], readMessage);
   if (forks.length) thread.forks = forks;
   if (waiting.length) thread.queued = waiting;
+  // Held after a restart: shown with Send now / Remove, never sent by itself.
+  const offline = list(saved["offline"]).flatMap((raw): OfflineMessage[] => {
+    const { text: words, attachments } = object(raw);
+    if (typeof words !== "string" || !words.trim()) return [];
+    const kept = readAttachments(attachments);
+    return [{ text: words, ...(kept.length ? { attachments: kept } : {}) }];
+  });
+  if (offline.length) {
+    thread.offline = offline.slice(0, OFFLINE_KEPT);
+    thread.offlineHeld = true;
+  }
   if (pause && !running) thread.pause = pause;
   return thread;
 }

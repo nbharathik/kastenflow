@@ -7,13 +7,14 @@ import { create } from "zustand";
 import { reportStartup } from "../../lib/api";
 import { isDay, isoDay } from "../../lib/dates";
 import { useShell } from "../../lib/store";
+import { mark } from "../../lib/trace";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
 import { isDraft } from "./drafts";
 import { wayToOpen } from "./go-how";
 import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
 import { loadRecent, MAX_RECENT, saveRecent } from "./recent";
-import { merged, patched, sameMeta, settled, upserted } from "./note-list";
+import { merged, patched, sameMeta, settledPresent, upserted } from "./note-list";
 import { dropStats, holdStats } from "./note-stats";
 import { usePeek } from "../peek/store";
 import { usePrefs } from "./prefs";
@@ -56,7 +57,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
   /** The waiting counts of typed pages, taken into the list. */
   function takeStats(metas: NoteMeta[]) {
     let notes = get().notes;
-    for (const meta of metas) notes = settled(notes, meta);
+    for (const meta of metas) notes = settledPresent(notes, meta);
     if (notes === get().notes) return;
     edits++;
     set({ notes });
@@ -215,6 +216,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     },
 
     openPath(path, how) {
+      mark("open:wanted", path);
       // A journal day opens in the journal, beside the other days.
       const kind = openKind(path);
       get().go({ view: kind === "page" && JOURNAL_DAY.test(path) ? "journal" : kind, path }, how);

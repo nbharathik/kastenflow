@@ -173,7 +173,17 @@
   max-width: 560px;
   margin-top: 20px;
 
-  & button {
+  /* The kit's chip, allowed to wrap its sentence. */
+  & .ui-chip {
+    height: auto;
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--text-13);
+    font-weight: 400;
+    line-height: 1.35;
+    text-align: left;
+  }
+
+  & button:not(.ui-chip) {
     padding: 6px 12px;
     border-radius: var(--radius-2xl);
     box-shadow: inset 0 0 0 1px var(--notion-line);
@@ -257,7 +267,7 @@
     flex-direction: column;
     align-items: stretch;
 
-    & button {
+    & button:not(.ui-chip) {
       border-radius: var(--radius-xl);
       font-size: var(--text-13);
     }

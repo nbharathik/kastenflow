@@ -101,6 +101,22 @@ describe("a show fills the screen", () => {
     expect(presenting()).toBe(true);
   });
 
+  it("flips only the window's full screen with the F key when the host can, and keeps the show on its display", async () => {
+    const give = vi.fn();
+    const fillScreen = vi.fn(async () => give);
+    const toggleFullScreen = vi.fn(async () => {});
+    await presentDeck(session(), host({ fillScreen, toggleFullScreen }), "start");
+    await until(ready);
+    await press("f", 70);
+    await press("f", 70);
+    expect(toggleFullScreen).toHaveBeenCalledTimes(2);
+    expect(give).not.toHaveBeenCalled();
+    expect(fillScreen).toHaveBeenCalledTimes(1);
+    expect(presenting()).toBe(true);
+    await leave();
+    expect(give).toHaveBeenCalledTimes(1);
+  });
+
   it("closes the layers one at a time, then the show and the full screen with one press", async () => {
     const give = vi.fn();
     await presentDeck(session(), host({ fillScreen: async () => give }), "start");

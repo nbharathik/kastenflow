@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 import { wasmGuard } from "../scripts/vite-wasm-guard.mjs";
+import { benchResults } from "./dev-bench.ts";
 import { devCsp } from "./dev-csp.ts";
 import { drawioDev } from "./dev-drawio.ts";
 
@@ -12,7 +13,7 @@ const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
   // drawioDev serves the real diagram editor to the preview, when it was unpacked into public/drawio, and keeps it out of builds.
-  plugins: [wasmGuard(), react(), tailwindcss(), drawioDev()],
+  plugins: [wasmGuard(), react(), tailwindcss(), drawioDev(), benchResults()],
   clearScreen: false,
   server: {
     port: 1420,

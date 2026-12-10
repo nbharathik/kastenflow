@@ -139,6 +139,28 @@ describe("Undo this chat's changes", () => {
   });
 });
 
+describe("switching chats", () => {
+  it("never starts an undo for the chat switched to", async () => {
+    vault = new SessionVault({});
+    vault.fill(1);
+    await useWorkspace.getState().connect({ client: vault });
+    const base = newThread();
+    useChat.setState({ threads: { t1: { ...base, id: "t1", session: "S1", changed: true }, t2: { ...base, id: "t2", session: "S1", changed: true } }, active: "t1" });
+    function Active() {
+      const thread = useChat((s) => s.threads[s.active!]!);
+      return <SessionBar thread={thread} />;
+    }
+    render(<Active />);
+    // Chat A is undone from its menu.
+    await act(async () => useSessionUi.getState().askUndo("t1"));
+    expect(vault.undoneSession).toBe(1);
+    // Switching to chat B (one change) asks for nothing.
+    await act(async () => useChat.setState({ active: "t2" }));
+    expect(vault.undoneSession).toBe(1);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+});
+
 /** An answer whose tool wrote to these paths. */
 const wrote = (id: string, ...paths: string[]): Message => ({
   id,

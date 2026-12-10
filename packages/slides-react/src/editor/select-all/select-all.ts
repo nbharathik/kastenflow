@@ -8,10 +8,10 @@
 //   the slide, or nothing in particular  the elements of the slide
 
 import type { CommandContext } from "../commands/types.ts";
-import { isTextField, selectFieldText, selectRegionText } from "./dom.ts";
+import { editableBox, isTextField, selectFieldText, selectRegionText } from "./dom.ts";
 
 /** The regions whose text is selected, all of it, when select all is asked for while the focus is in them. A dialog does its own. */
-export const TEXT_REGIONS = ".ks-side-panel, .ks-gallery";
+export const TEXT_REGIONS = ".ks-side-panel, .ks-gallery, .ks-dock";
 
 /** Select all, where the person is. */
 export function selectAllHere({ session, ui }: CommandContext): void {
@@ -29,6 +29,12 @@ export function selectAllHere({ session, ui }: CommandContext): void {
     // A field first: the name of a section in the filmstrip is a field, and select all in it is its text.
     if (isTextField(focus)) {
       selectFieldText(focus);
+      return;
+    }
+    // An editable box (the speaker notes): its own text.
+    const box = editableBox(focus);
+    if (box) {
+      selectRegionText(box);
       return;
     }
     if (focus.closest(".ks-filmstrip") && ui.areas.run("slides")) return;

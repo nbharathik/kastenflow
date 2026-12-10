@@ -78,8 +78,19 @@ pub fn set_note_meta(
     path: String,
     key: String,
     value: Option<String>,
+    base_hash: Option<String>,
 ) -> Result<NoteFile, String> {
-    state.run(|k| k.set_meta(&HUMAN, &path, &key, value.as_deref(), Instant::now()))
+    // With the hash of the page as the window last read it, a file that changed since is not written over.
+    state.run(|k| {
+        k.set_meta_checked(
+            &HUMAN,
+            &path,
+            &key,
+            value.as_deref(),
+            base_hash.as_deref(),
+            Instant::now(),
+        )
+    })
 }
 
 #[tauri::command(async)]
@@ -185,8 +196,9 @@ pub fn rename_note(
     state: State<'_, OpenVault>,
     path: String,
     title: String,
+    base_hash: Option<String>,
 ) -> Result<Renamed, String> {
-    state.run(|k| k.rename(&HUMAN, &path, &title, Instant::now()))
+    state.run(|k| k.rename_checked(&HUMAN, &path, &title, base_hash.as_deref(), Instant::now()))
 }
 
 /// The note turned into a card or page, with every file it moved.

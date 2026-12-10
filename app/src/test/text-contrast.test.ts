@@ -11,6 +11,7 @@ const CSS = readFileSync(join(SRC, "styles.css"), "utf8");
 /** The `--color-*` hex values set in the first block that opens with `selector`. */
 function tokens(selector: string): Record<string, string> {
   const start = CSS.indexOf(`${selector} {`);
+  if (start < 0) return {};
   const block = CSS.slice(start, CSS.indexOf("\n}", start));
   return Object.fromEntries([...block.matchAll(/--color-([a-z-]+):\s*(#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]));
 }
@@ -28,8 +29,37 @@ const ratio = (a: string, b: string) => {
   return (hi! + 0.05) / (lo! + 0.05);
 };
 
+/** `colour` with a tenth of black mixed in (`color-mix(in srgb, colour, #000 10%)`). */
+const darker = (colour: string) => `#${[1, 3, 5].map((i) => Math.round(parseInt(colour.slice(i, i + 2), 16) * 0.9).toString(16).padStart(2, "0")).join("")}`;
+
 const LIGHT = tokens("@theme static");
 const THEMES = { light: LIGHT, dark: { ...LIGHT, ...tokens(':root[data-theme="dark"]') } };
+
+describe("text on an accent button", () => {
+  const ACCENTS = ["blue", "violet", "green", "orange", "pink", "graphite"];
+  // The cascade of styles.css: the theme's block, then the accent's, then the accent's own dark block.
+  const colours = (theme: "light" | "dark", accent: string) => ({
+    ...LIGHT,
+    ...(theme === "dark" ? tokens(':root[data-theme="dark"]') : {}),
+    ...tokens(`:root[data-accent="${accent}"]`),
+    ...(theme === "dark" ? tokens(`:root[data-theme="dark"][data-accent="${accent}"]`) : {}),
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    it(`reads at 4.5:1 or more on a solid button of every accent in the ${theme} theme`, () => {
+      const short: string[] = [];
+      for (const accent of ACCENTS) {
+        const set = colours(theme, accent);
+        // Resting, and hovered (a tenth of black mixed into the button, as ui.css does).
+        for (const [state, fill] of [["resting", set.accent!], ["hover", darker(set.accent!)]] as const) {
+          const r = ratio(set["on-accent"]!, fill);
+          if (r < 4.5) short.push(`${accent} ${state}: ${r.toFixed(2)}`);
+        }
+      }
+      expect(short).toEqual([]);
+    });
+  }
+});
 
 describe("text contrast", () => {
   for (const [theme, colours] of Object.entries(THEMES)) {

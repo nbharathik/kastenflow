@@ -2,7 +2,8 @@ import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { textBox } from "../factory.ts";
+import { table, textBox } from "../factory.ts";
+import { selectionAt } from "../table/cells.ts";
 import { button, click, fakeTextBox, isDisabled, openEditor, row } from "../menus/testing.ts";
 import { Toolbar } from "./Toolbar.tsx";
 
@@ -45,6 +46,23 @@ describe("the text controls", () => {
     });
     for (const name of names) expect(isDisabled(button(name)), name).toBe(false);
     expect((screen.getByRole("textbox", { name: "Font size" }) as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it("show the font size for a table, and set it on the cells picked", async () => {
+    const { session } = await setup();
+    let grid = "";
+    act(() => {
+      [grid] = session.elements.insert([table(2, 2, { x: 40, y: 40, w: 300, h: 100 })]) as [string];
+      session.select([grid]);
+      session.selectCells(selectionAt(grid, { row: 1, col: 1 }));
+    });
+    const box = screen.getByRole("textbox", { name: "Font size" }) as HTMLInputElement;
+    expect(box.disabled).toBe(false);
+    fireEvent.change(box, { target: { value: "30" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    const cell = (r: number, c: number) => (session.slide.elements.find((e) => e.id === grid) as Extract<Element, { type: "table" }>).rows[r]?.cells[c]?.text.paragraphs[0]?.runs[0]?.size;
+    expect(cell(1, 1)).toBe(30);
+    expect(cell(0, 0)).toBeUndefined();
   });
 
   it("are not in the bar for a picture or a line, which have no words", async () => {

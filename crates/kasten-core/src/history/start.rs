@@ -59,7 +59,7 @@ impl History {
         let _writing = Writing::start(&self.root);
         {
             let repo = self.repo();
-            let mut index = repo.index()?;
+            let mut index = Self::fresh_index(&repo)?;
             let tracked: Vec<String> = index
                 .iter()
                 .filter_map(|e| String::from_utf8(e.path).ok())

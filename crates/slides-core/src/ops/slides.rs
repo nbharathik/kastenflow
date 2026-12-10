@@ -7,6 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::archive::{archive, pass_sections_on, restore};
 use super::layout::placeholder_element;
 use super::util::slide_mut;
 use super::{Cx, Op, Scope, op_types};
@@ -18,7 +19,7 @@ use crate::model::{Background, Deck, Section, Slide, Transition};
 pub const DEFAULT_LAYOUT: &str = "title-body";
 
 /// The index just after the slide at `index` and the backup slides stacked under it.
-fn after_stack(deck: &Deck, index: usize) -> usize {
+pub(super) fn after_stack(deck: &Deck, index: usize) -> usize {
     let mut i = index + 1;
     while deck.slides.get(i).is_some_and(|s| s.backup) {
         i += 1;
@@ -154,7 +155,7 @@ impl Op for AddSlide {
                 "A backup slide stacks under the slide above it; there is none.",
             ));
         }
-        let taken: HashSet<String> = cx.deck.slides.iter().map(|s| s.id.clone()).collect();
+        let taken = cx.deck.taken_slide_ids();
         let id = cx.ids.fresh(SLIDE, |c| taken.contains(c));
         let mut slide = Slide::new(id.clone(), layout.name.clone());
         slide.backup = self.backup;
@@ -204,7 +205,7 @@ impl Op for DuplicateSlides {
             cx.deck.slide(id).ok_or_else(|| Error::no_slide(id))?;
         }
         let wanted: HashSet<&String> = self.ids.iter().collect();
-        let mut taken: HashSet<String> = cx.deck.slides.iter().map(|s| s.id.clone()).collect();
+        let mut taken = cx.deck.taken_slide_ids();
         let mut made = Vec::new();
         let mut i = 0;
         while i < cx.deck.slides.len() {
@@ -263,40 +264,7 @@ impl Op for DeleteSlides {
             return Err(Error::refused("A deck keeps at least one slide."));
         }
         // A section that began at a deleted slide begins at the next slide left, unless another section already does.
-        let starts: HashSet<String> = cx
-            .deck
-            .sections
-            .iter()
-            .map(|s| s.starts_at.clone())
-            .collect();
-        let mut moved = Vec::new();
-        for section in &cx.deck.sections {
-            if !gone.contains(&section.starts_at) {
-                continue;
-            }
-            let from = cx.deck.index_of(&section.starts_at).unwrap_or(0);
-            let next = cx
-                .deck
-                .slides
-                .iter()
-                .skip(from)
-                .find(|s| !gone.contains(&s.id))
-                .map(|s| s.id.clone());
-            moved.push((
-                section.starts_at.clone(),
-                next.filter(|n| !starts.contains(n)),
-            ));
-        }
-        for (from, to) in moved {
-            match to {
-                Some(id) => {
-                    if let Some(s) = cx.deck.sections.iter_mut().find(|s| s.starts_at == from) {
-                        s.starts_at = id;
-                    }
-                }
-                None => cx.deck.sections.retain(|s| s.starts_at != from),
-            }
-        }
+        pass_sections_on(cx.deck, &gone);
         cx.deck.slides.retain(|s| !gone.contains(&s.id));
         fix_first(cx.deck);
         Ok(())
@@ -353,19 +321,87 @@ op_types! {
         /// Stacked under the slide above.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub backup: Option<bool>,
+        /// true puts the slides aside in the deck's archive (out of the show, exports and checks, kept whole); false brings archived slides back. Not combined with the other flags.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub archived: Option<bool>,
+        /// With `archived: false`: put them at the end instead of where they stood.
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        pub to_end: bool,
+        /// Tags to give the slides (words that sort them by topic); one of each, case aside.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub add_tags: Vec<String>,
+        /// Tags to take from the slides, case aside.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub remove_tags: Vec<String>,
     }
+}
+
+/// The longest a slide's tag may be, and the most tags a slide may have.
+const LONGEST_TAG: usize = 40;
+const MOST_TAGS: usize = 20;
+
+/// Gives and takes tags: trimmed, empty ones dropped, one of each (case aside), in the order they came.
+fn retag(tags: &mut Vec<String>, add: &[String], remove: &[String]) -> Result<()> {
+    let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
+    tags.retain(|tag| !remove.iter().any(|r| same(r.trim(), tag)));
+    for tag in add.iter().map(|t| t.trim()).filter(|t| !t.is_empty()) {
+        if tag.chars().count() > LONGEST_TAG {
+            return Err(Error::bad_input(
+                SetSlideFlags::NAME,
+                format!("a tag is at most {LONGEST_TAG} characters"),
+            ));
+        }
+        if !tags.iter().any(|t| same(t, tag)) {
+            tags.push(tag.to_owned());
+        }
+    }
+    if tags.len() > MOST_TAGS {
+        return Err(Error::bad_input(
+            SetSlideFlags::NAME,
+            format!("a slide has at most {MOST_TAGS} tags"),
+        ));
+    }
+    Ok(())
 }
 
 impl Op for SetSlideFlags {
     type Output = ();
     const NAME: &'static str = "set_slide_flags";
-    const ABOUT: &'static str = "Hide slides (they are skipped when presenting) or make them backup slides stacked under the slide above, reached only by going down.";
+    const ABOUT: &'static str = "Hide slides (skipped when presenting), make them backup slides stacked under the slide above (reached only by going down), tag them by topic (`addTags`, `removeTags`), or archive them (`archived`: kept whole in the deck, out of the show, exports and checks; false brings them back). Nothing is deleted.";
 
-    fn scope(&self, _: &Deck) -> Scope {
-        Scope::slides(self.ids.iter())
+    fn scope(&self, deck: &Deck) -> Scope {
+        if self.archived.is_none() {
+            return Scope::slides(self.ids.iter());
+        }
+        // The slide that ends up first may lose its backup flag, the list and the archive change.
+        let first = deck
+            .slides
+            .iter()
+            .find(|s| !self.ids.contains(&s.id))
+            .map(|s| s.id.clone());
+        Scope::slides(self.ids.iter().chain(first.as_ref()))
+            .with_order()
+            .with_meta()
     }
 
     fn run(self, cx: &mut Cx) -> Result<()> {
+        if let Some(archived) = self.archived {
+            if self.hidden.is_some()
+                || self.backup.is_some()
+                || !self.add_tags.is_empty()
+                || !self.remove_tags.is_empty()
+            {
+                return Err(Error::bad_input(
+                    Self::NAME,
+                    "`archived` is not combined with `hidden`, `backup` or tags; set them in separate calls",
+                ));
+            }
+            return if archived {
+                archive(cx, &self.ids)
+            } else {
+                restore(cx, &self.ids, self.to_end)
+            };
+        }
         for id in &self.ids {
             let index = cx.deck.index_of(id).ok_or_else(|| Error::no_slide(id))?;
             if index == 0 && self.backup == Some(true) {
@@ -380,6 +416,7 @@ impl Op for SetSlideFlags {
             if let Some(b) = self.backup {
                 slide.backup = b;
             }
+            retag(&mut slide.tags, &self.add_tags, &self.remove_tags)?;
         }
         Ok(())
     }

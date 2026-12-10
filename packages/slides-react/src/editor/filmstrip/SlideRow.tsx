@@ -2,7 +2,6 @@ import type { Deck, Slide } from "@kasten-slides/wasm";
 import { type JSX, type MouseEvent, type PointerEvent, memo, useLayoutEffect, useRef, useState } from "react";
 
 import type { ImageUrl } from "../../render/index.ts";
-import { SlideMark } from "../agent/SlideMark.tsx";
 import { sectionField, useFieldFocus } from "../field-focus.ts";
 import { LintBadge } from "../lint/LintBadge.tsx";
 import type { LintService } from "../lint/service.ts";
@@ -68,7 +67,6 @@ export const SlideRow = memo(function SlideRow({ slide, index, count, backup, de
       {thumb ? <SlideThumb deck={deck} slide={slide} number={index + 1} count={count} width={backup ? backupWidth(width) : width} imageUrl={imageUrl} /> : null}
       {backup ? <span className="ks-fs-tag">Backup</span> : null}
       {lint ? <LintBadge lint={lint} slideId={slide.id} /> : null}
-      <SlideMark slide={slide} />
       {slide.hidden ? (
         <span className="ks-fs-skipped" title="Skipped when presenting">
           <Icon name="eye-off" size={12} />

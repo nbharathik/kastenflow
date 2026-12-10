@@ -14,7 +14,8 @@ import { type PrintPage, pagesOf } from "./print.tsx";
 import { rasterize } from "./raster.ts";
 import { slideStyles } from "./slide-css.ts";
 
-export type PngScale = 1 | 2 | 4;
+/** 3 is what a PDF page uses: sharp on a big screen without the weight of 4. */
+export type PngScale = 1 | 2 | 3 | 4;
 
 export interface PngOptions {
   /** `current`: the slide being edited, even if it is hidden. `all`: every slide that is shown. */

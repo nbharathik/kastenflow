@@ -25,6 +25,21 @@ describe("the tab strip", () => {
     expect(screen.getByRole("button", { name: "New tab" })).toBeTruthy();
   });
 
+  it("opens a tab's menu where it was asked for, and its items act on that tab", () => {
+    const view = render(strip());
+    act(() => useWorkspace.getState().openTab({ view: "inbox" }));
+    view.rerender(strip());
+    const tab = screen.getByRole("tab", { name: /Inbox/ });
+    act(() => {
+      tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: window.innerWidth - 2, clientY: window.innerHeight - 2 }));
+    });
+    const menu = screen.getByRole("menu", { name: "Tab options" });
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(expect.arrayContaining(["Pin tab", "Open in split view", "Close tab"]));
+    act(() => within(menu).getByRole("menuitem", { name: "Pin tab" }).click());
+    expect(pane().tabs.find((t) => t.place.view === "inbox")?.pinned).toBe(true);
+    expect(screen.queryByRole("menu", { name: "Tab options" })).toBeNull();
+  });
+
   it("brings the tab shown into view, and fades an edge with more beyond it", () => {
     const shown = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
     const view = render(strip());

@@ -111,13 +111,13 @@ fn a_wrong_project_or_day_is_refused_and_writes_nothing() {
         ("journal_append", "a/b", "Not a project folder"),
         ("journal_append", "..", "Not a project folder"),
     ] {
-        let err = call(
-            &k,
-            &s,
-            tool,
-            json!({"date": "2026-11-03", "markdown": "x", "project": project}),
-        )
-        .unwrap_err();
+        // Each tool gets only the arguments it takes (`journal_day` has no `markdown`).
+        let args = if tool == "journal_day" {
+            json!({"date": "2026-11-03", "project": project})
+        } else {
+            json!({"date": "2026-11-03", "markdown": "x", "project": project})
+        };
+        let err = call(&k, &s, tool, args).unwrap_err();
         assert!(err.contains(want), "{tool} {project}: {err}");
     }
     let err = call(

@@ -34,7 +34,7 @@ const type = (text: string) => fireEvent.change(screen.getByRole("textbox", { na
 const client = () => useWorkspace.getState().client!;
 
 describe("the palette's text hits", () => {
-  it("drops the hits of the earlier query while the newer one is searched", async () => {
+  it("keeps the last hits on screen while the newer query is searched, then swaps them", async () => {
     const later = deferred<Hit[]>();
     const search = vi.spyOn(client(), "search").mockImplementation((q) => (q === "ab" ? Promise.resolve([hit("library/old.md", "snippet of ab")]) : later.promise));
     render(<Palette />);
@@ -42,7 +42,7 @@ describe("the palette's text hits", () => {
     await screen.findByText("snippet of ab");
     type("abc");
     await waitFor(() => expect(search).toHaveBeenCalledWith("abc", 12));
-    expect(screen.queryByText("snippet of ab")).toBeNull();
+    expect(screen.getByText("snippet of ab")).toBeTruthy();
     later.resolve([hit("library/new.md", "snippet of abc")]);
     await screen.findByText("snippet of abc");
     expect(screen.queryByText("snippet of ab")).toBeNull();
@@ -56,5 +56,12 @@ describe("the palette's text hits", () => {
     type("abc");
     await waitFor(() => expect(search).toHaveBeenCalledWith("abc", 12));
     await waitFor(() => expect(screen.queryByText("snippet of ab")).toBeNull());
+  });
+
+  it("lists recent pages under a Recent heading when the box is empty", () => {
+    useWorkspace.setState({ recent: ["library/kiln.md"] });
+    render(<Palette />);
+    expect(screen.getByText("Recent")).toBeTruthy();
+    expect(screen.getByRole("option", { name: /Kiln firing/ })).toBeTruthy();
   });
 });

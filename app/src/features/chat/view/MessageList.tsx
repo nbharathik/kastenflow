@@ -6,8 +6,10 @@
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { scrollMotion } from "../../../lib/motion";
+import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { ChatProposals } from "../review/ChatProposals";
+import { useChat } from "../store";
 import { chipKey, lastQuestion, type Message, type Thread } from "../thread";
 import { MessageRow } from "./Message";
 import { PlanList } from "./PlanList";
@@ -172,6 +174,17 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
                   <p className="kasten-chat-pending">Will be sent at the next step</p>
                 </div>
               ))}
+              {thread.offlineHeld && thread.offline && thread.offline.length > 0 && (
+                <div className="kasten-chat-held" role="status">
+                  <span>{thread.offline.length === 1 ? "1 message waiting" : `${thread.offline.length} messages waiting`}</span>
+                  <Button size="sm" tone="primary" onClick={() => void useChat.getState().flushOffline(thread.id)}>
+                    Send now
+                  </Button>
+                  <Button size="sm" onClick={() => useChat.getState().dropOffline(thread.id)}>
+                    Remove
+                  </Button>
+                </div>
+              )}
               {thread.offline?.map((one, i) => (
                 <div key={`offline:${i}:${one.text}`} className="kasten-chat-question is-pending is-entering" aria-label="Waiting for the connection">
                   <p className="kasten-chat-bubble">{one.text}</p>

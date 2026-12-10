@@ -33,23 +33,24 @@ pub(crate) fn facts_of(text: &str) -> LatexFacts {
             facts.documentclass = true;
         } else if facts.tex_root.is_none()
             && let Some(comment) = line.strip_prefix('%')
+            && let Some(rest) = after_word(comment.trim_start(), "!tex")
+            && let Some(rest) = after_word(rest.trim_start(), "root")
+            && let Some(value) = rest.trim_start().strip_prefix('=')
         {
-            let comment = comment.trim_start();
-            if comment.len() > 4 && comment[..4].eq_ignore_ascii_case("!tex") {
-                let rest = comment[4..].trim_start();
-                if rest.len() > 4
-                    && rest[..4].eq_ignore_ascii_case("root")
-                    && let Some(value) = rest[4..].trim_start().strip_prefix('=')
-                {
-                    let value = value.trim();
-                    if !value.is_empty() {
-                        facts.tex_root = Some(value.to_owned());
-                    }
-                }
+            let value = value.trim();
+            if !value.is_empty() {
+                facts.tex_root = Some(value.to_owned());
             }
         }
     }
     facts
+}
+
+/// What follows `word` (ASCII, any case) at the start of `text`. A comment
+/// may start with any letter, so the cut is checked to fall between letters.
+fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
+    let head = text.get(..word.len())?;
+    head.eq_ignore_ascii_case(word).then(|| &text[word.len()..])
 }
 
 /// The facts of the file at `path`; none for one that cannot be read.
@@ -230,6 +231,25 @@ mod tests {
             Some("main.tex")
         );
         assert_eq!(facts_of("% !TEX program = xelatex\n").tex_root, None);
+    }
+
+    #[test]
+    fn a_comment_that_starts_with_other_letters_is_read_without_a_panic() {
+        // Byte 4 falls inside a letter in each of these.
+        for text in [
+            "% é à la\n",
+            "% 日本語のメモ\n",
+            "% !TEX rooté = a.tex\n",
+            "%!tex ro日\n",
+        ] {
+            assert_eq!(facts_of(text), LatexFacts::default(), "{text}");
+        }
+        assert_eq!(
+            facts_of("% é\n% !TEX root = main.tex\n")
+                .tex_root
+                .as_deref(),
+            Some("main.tex")
+        );
     }
 
     #[test]

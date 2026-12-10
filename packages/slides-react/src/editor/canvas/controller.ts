@@ -388,9 +388,9 @@ export class CanvasController {
       // A press that did not move: on one of several selected, it picks that one. A Ctrl press on one that was selected takes it out.
       if (g.wasSelected && !g.extend && !g.grab && g.ids.length > 1) this.session.select([g.clicked]);
       else if (g.ctrl && g.wasSelected) this.session.select([g.clicked], "toggle");
-      // The first click on a box only selects it. A click on one that was selected already picks the cell of a table under it, or is a
-      // click to write in a text box.
-      else if (g.wasSelected && !g.extend && !g.grab && g.ids.length === 1 && !pickCell(this.session, g.clicked, at)) this.writeIn(g.clicked, p);
+      // A click on a table picks the cell under it at once (the frame is reached from its move handle). The first click on any other box
+      // only selects it; a click on one that was selected already is a click to write in a text box.
+      else if (!g.extend && !g.grab && g.ids.length === 1 && !pickCell(this.session, g.clicked, at) && g.wasSelected) this.writeIn(g.clicked, p);
     } else if (g.kind === "resize") {
       const result = g.session.end(at, { shift: p.shift, alt: p.alt, noSnap: !this.ui.state.snap });
       this.show(NONE);

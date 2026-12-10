@@ -29,11 +29,17 @@ use ts_rs::TS;
 
 use crate::model::{Element, Slide};
 
+mod script;
+#[cfg(test)]
+mod script_tests;
 mod settle;
 mod stamp;
 #[cfg(test)]
 mod tests;
 
+pub use script::{
+    SCRIPT_KEY, ScriptMark, is_made_by, is_untouched, mark_of, signature, stamp as stamp_script,
+};
 pub(crate) use settle::settle;
 pub use stamp::{Author, stamp, stamp_new};
 

@@ -1,6 +1,6 @@
 // The deck as one web page that shows it offline: the slides drawn as they are in the app, on reveal.js with the same runtime
 // (steps that come in, morphs, backup slides, the overview, the laser, the black screen), and the deck as one page that scrolls with
-// its notes under `?view=scroll`. Nothing is fetched: reveal.js, the styles, the fonts and the pictures are all in the file.
+// its notes under `?view=scroll` when the export is asked to carry them (it does not by default). Nothing is fetched: reveal.js, the styles, the fonts and the pictures are all in the file.
 
 import type { Deck, ExportWarning } from "@kasten-slides/wasm";
 import { createElement } from "react";
@@ -25,6 +25,8 @@ import { katexStyles } from "./katex-css.ts";
 export interface HtmlOptions {
   /** The file's name; from the deck's title when left out. */
   name?: string;
+  /** Whether the speaker notes go in the file (for the page that scrolls). Off when left out: a page that is handed on is for an audience. */
+  notes?: boolean;
   /** For tests: the style sheets to read the renderer's rules and fonts from, instead of the page's. */
   sheets?: ArrayLike<CSSStyleSheet>;
 }
@@ -90,7 +92,7 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
 
   const { renderToStaticMarkup } = await import("react-dom/server");
   // React hints the browser to fetch the first pictures (a `<link rel="preload">` for each); here they are stand-ins, filled in by the script.
-  const slides = renderToStaticMarkup(createElement(ExportTree, { plan, imageUrl })).replaceAll(/<link\b[^>]*\bks-img:[^>]*>/g, "")
+  const slides = renderToStaticMarkup(createElement(ExportTree, { plan, imageUrl, notes: options.notes === true })).replaceAll(/<link\b[^>]*\bks-img:[^>]*>/g, "")
     .replaceAll(/\ssrc="ks-img:(\d+)"/g, ' data-ks-img="$1"');
 
   const { css: slideCss, missing: fonts } = await pageStyles(slides, deck, options.sheets ? { sheets: options.sheets } : {});

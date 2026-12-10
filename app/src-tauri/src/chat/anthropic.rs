@@ -13,8 +13,21 @@ use super::errors::StreamError;
 use super::model::{Call, Message, Reply, Stop, ToolCall, ToolOutput, tool_schema};
 use super::sse::SseEvent;
 
+mod refusal;
+
 pub const DEFAULT_BASE: &str = "https://api.anthropic.com";
-pub const VERSION: &str = "2023-06-01";
+/// The API version every request names. From it on, the API refuses a
+/// request that carries `temperature`, `top_p` or `top_k`: none is ever sent.
+pub const VERSION: &str = "2026-10-21";
+
+/// The beta that lets a request say what to do with a thinking block that no
+/// longer fits an edited history (see `body`).
+pub const BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
+
+/// The `anthropic-beta` header a request with `applied` needs, if any.
+pub fn beta(applied: &Applied) -> Option<&'static str> {
+    applied.claude_effort.map(|_| BINDING_BETA)
+}
 
 /// `/v1/messages` under `base`, which may be given with or without `/v1`.
 pub fn url(base: &str) -> String {
@@ -37,8 +50,11 @@ fn cached() -> Value {
 ///
 /// `applied` is what the person's settings come to for this model (none,
 /// unless they set some): its longest answer replaces `max_tokens`, and a
-/// thinking budget or a temperature is added (never both: a model takes no
-/// temperature while it thinks).
+/// thinking budget is added. No temperature is ever sent: the API turns one
+/// down. A Claude 5 model thinks adaptively at its
+/// effort, with no budget, and drops a thinking block an edited history
+/// (a result left out, an earlier reply summarised) no longer fits, rather
+/// than failing the request. Never a `tool_choice`: those models refuse one.
 pub fn body(model: &str, max_tokens: u32, call: &Call<'_>, applied: &Applied) -> Value {
     let mut body = json!({
         "model": model,
@@ -46,10 +62,14 @@ pub fn body(model: &str, max_tokens: u32, call: &Call<'_>, applied: &Applied) ->
         "messages": messages(call.messages),
         "stream": true,
     });
-    if let Some(budget) = applied.thinking_budget {
+    if let Some(effort) = applied.claude_effort {
+        body["thinking"] = json!({
+            "type": "adaptive",
+            "block_binding": {"prefix_mismatch_behavior": "drop_block"},
+        });
+        body["output_config"] = json!({"effort": effort});
+    } else if let Some(budget) = applied.thinking_budget {
         body["thinking"] = json!({"type": "enabled", "budget_tokens": budget});
-    } else if let Some(temperature) = applied.temperature {
-        body["temperature"] = json!(temperature);
     }
     if !call.system.is_empty() {
         body["system"] = json!([{"type": "text", "text": call.system, "cache_control": cached()}]);
@@ -114,6 +134,9 @@ pub fn messages(thread: &[Message]) -> Vec<Value> {
                     user(&mut out, tool_result(result, latest == Some(at)));
                 }
             }
+            // A refused reply stays in the thread for the person to read, but
+            // the provider never sees it again.
+            Message::Assistant(reply) if reply.stop == Stop::Refusal => {}
             Message::Assistant(reply) => {
                 let content = reply.blocks.clone().unwrap_or_else(|| blocks_of(reply));
                 out.push(json!({"role": "assistant", "content": content}));
@@ -254,6 +277,9 @@ impl Stream {
             "message_delta" => {
                 if let Some(reason) = data["delta"]["stop_reason"].as_str() {
                     self.stop = Some(reason.to_owned());
+                    if reason == "refusal" {
+                        return Ok(self.refused(&data["delta"]["stop_details"]));
+                    }
                 }
             }
             "message_stop" => self.done = true,
@@ -279,6 +305,26 @@ impl Stream {
             _ => {}
         }
         Ok(None)
+    }
+
+    /// The answer was refused: when it said nothing of its own, it says why
+    /// in plain words (given back like text, so the window shows it and the
+    /// thread keeps it).
+    fn refused(&mut self, details: &Value) -> Option<String> {
+        let said = self
+            .blocks
+            .values()
+            .any(|b| matches!(b, Block::Text(t) if !t.trim().is_empty()));
+        if said {
+            return None;
+        }
+        let words = refusal::words(
+            details["category"].as_str(),
+            details["explanation"].as_str(),
+        );
+        let next = self.blocks.keys().next_back().map_or(0, |last| last + 1);
+        self.blocks.insert(next, Block::Text(words.clone()));
+        Some(words)
     }
 
     /// What the error event that ended the stream meant.

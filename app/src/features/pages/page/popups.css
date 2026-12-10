@@ -1,7 +1,7 @@
 /* The page header's popups: icon picker, cover gallery and page options. */
 .kasten-popup {
   position: absolute;
-  z-index: 40;
+  z-index: var(--z-popover);
   /* Grows out of its button (Popup.tsx sets the origin); fades out when taken away. */
   transform-origin: top left;
   animation: kasten-pop-in var(--motion-base) var(--ease-standard);

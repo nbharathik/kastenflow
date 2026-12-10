@@ -28,7 +28,7 @@ async function open(slides = 3) {
 
 const list = () => screen.getByRole("listbox", { name: "Slides" });
 const stage = () => screen.getByRole("application", { name: "Slide" });
-const notes = () => screen.getByRole("textbox", { name: "Speaker notes for this slide" }) as HTMLTextAreaElement;
+const notes = () => screen.getByRole("textbox", { name: "Speaker notes for this slide" });
 const selected = () => window.getSelection()?.toString().replace(/\s+/g, " ").trim() ?? "";
 
 /** Edit, Select all, from the menu bar. */
@@ -91,8 +91,7 @@ describe("Edit, Select all", () => {
     act(() => session.slides.setNotes("Speak slowly, then pause", session.state.slideId));
     notes().focus();
     fromEditMenu();
-    expect(notes().selectionStart).toBe(0);
-    expect(notes().selectionEnd).toBe("Speak slowly, then pause".length);
+    expect(selected()).toBe("Speak slowly, then pause");
     expect(session.state.selection).toEqual([]);
   });
 
@@ -140,6 +139,18 @@ describe("Ctrl+A in a panel", () => {
     expect(document.activeElement).toBe(panel);
     expect(fireEvent.keyDown(panel, ctrlA)).toBe(false);
     expect(selected()).toBe(panel.textContent?.replace(/\s+/g, " ").trim());
+    expect(session.state.selection).toEqual([]);
+  });
+
+  it("selects the text of the right dock when the focus is in it", async () => {
+    const { ui, session } = await open();
+    act(() => ui.openDock("ai"));
+    const dock = document.querySelector<HTMLElement>(".ks-dock")!;
+    dock.tabIndex = -1;
+    dock.focus();
+    expect(document.activeElement).toBe(dock);
+    expect(fireEvent.keyDown(dock, ctrlA)).toBe(false);
+    expect(selected()).toBe(dock.textContent?.replace(/\s+/g, " ").trim());
     expect(session.state.selection).toEqual([]);
   });
 

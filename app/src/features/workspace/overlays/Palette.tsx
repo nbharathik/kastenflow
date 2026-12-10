@@ -1,9 +1,10 @@
 import "./overlays.css";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isDay } from "../../../lib/dates";
 import { useShell } from "../../../lib/store";
+import { mark } from "../../../lib/trace";
 import type { BoardInfo, Hit, NoteMeta, SourceInfo } from "../../../lib/vault/types";
 import { projectTitle, useBoards } from "../../boards/store";
 import { iconOf, readable, titleOf } from "../names";
@@ -24,7 +25,7 @@ import { usePluginsVersion } from "../../../plugins/registry";
 import { allCommands } from "./commands";
 import { keepSearch, pdfRows, recentSearches, settingsRows, type Row } from "./palette-rows";
 import { byModified, matchTitles, score, searchKeys } from "./match";
-import { editorKeys } from "../../shortcuts/catalog";
+import { editorKeys } from "../../shortcuts/editor-keys";
 import { keyLabel, useKeys } from "../../shortcuts/store";
 import { meaningApi, type MeaningApi, type NearNote } from "../../meaning/client";
 
@@ -48,9 +49,22 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
   const recent = useWorkspace((s) => s.recent);
   const client = useWorkspace((s) => s.client);
   const [query, setQuery] = useState(() => useShell.getState().paletteQuery);
-  // The hits are kept with the query they answer, and shown only for it.
+  // The hits are kept with the query they answer. The last ones stay on screen
+  // while the next query is searched (no blank flash on each key); they dim
+  // only if the answer takes longer than 200 ms.
   const [found, setFound] = useState<{ query: string; hits: Hit[] }>({ query: "", hits: [] });
-  const hits = found.query === query.trim() ? found.hits : NO_HITS;
+  const typed = query.trim();
+  const pending = typed.length >= 2 && found.query !== typed;
+  const hits = found.query === typed || (pending && found.hits.length > 0) ? found.hits : NO_HITS;
+  const [dim, setDim] = useState(false);
+  useEffect(() => {
+    if (!pending) {
+      setDim(false);
+      return;
+    }
+    const timer = setTimeout(() => setDim(true), 200);
+    return () => clearTimeout(timer);
+  }, [pending, typed]);
   const [selected, setSelected] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const close = () => setPalette(false);
@@ -121,6 +135,10 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
   const current = Math.min(selected, Math.max(0, rows.length - 1));
 
   useEffect(() => {
+    mark("palette:drawn");
+  }, [rows]);
+
+  useEffect(() => {
     list.current?.querySelector(`[data-index="${current}"]`)?.scrollIntoView({ block: "nearest" });
   }, [current]);
 
@@ -144,6 +162,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
         aria-activedescendant={rows.length > 0 ? `kasten-palette-row-${current}` : undefined}
         value={query}
         onChange={(e) => {
+          mark("palette:key");
           setQuery(e.target.value);
           setByMeaning(null);
           setSelected(0);
@@ -157,11 +176,16 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
           e.preventDefault();
         }}
       />
-      <div ref={list} id="kasten-palette-results" className="kasten-palette-list" role="listbox" aria-label="Results">
+      <div ref={list} id="kasten-palette-results" className="kasten-palette-list" role="listbox" aria-label="Results" data-stale={dim ? "true" : undefined}>
         {rows.length === 0 && <p className="kasten-palette-empty">{byMeaning ? "Nothing near that yet" : "Nothing found"}</p>}
         {rows.map((row, i) => (
+          <Fragment key={row.key}>
+            {!typed && !byMeaning && heading(rows, i) && (
+              <div role="presentation" className="kasten-palette-heading">
+                {heading(rows, i)}
+              </div>
+            )}
           <button
-            key={row.key}
             type="button"
             role="option"
             id={`kasten-palette-row-${i}`}
@@ -181,6 +205,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
             </span>
             {row.hint && <kbd>{row.hint}</kbd>}
           </button>
+          </Fragment>
         ))}
       </div>
       <div className="kasten-palette-foot">
@@ -191,6 +216,13 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
       </div>
     </Modal>
   );
+}
+
+/** The heading above row `i` while the box is empty: "Recent" over the pages, "Commands" over the commands. */
+function heading(rows: Row[], i: number): string | null {
+  const command = (r: Row | undefined) => !!r && r.key.startsWith("cmd:");
+  if (i === 0) return command(rows[0]) ? "Commands" : "Recent";
+  return command(rows[i]) && !command(rows[i - 1]) ? "Commands" : null;
 }
 
 /** What a search by meaning shows in the palette. */

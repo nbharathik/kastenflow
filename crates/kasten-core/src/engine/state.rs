@@ -26,8 +26,12 @@ pub(super) struct State {
     pub(super) last_commit: Option<u64>,
     pub(super) backup: BackupRecord,
     /// What the backup status counted for the newest commit and the commit
-    /// last sent (engine/backup_extra.rs).
-    pub(super) backup_extras: Option<(super::backup_extra::ExtrasKey, crate::backup::BackupExtras)>,
+    /// last sent, and when the size of the history was last walked (engine/backup_extra.rs).
+    pub(super) backup_extras: Option<(
+        super::backup_extra::ExtrasKey,
+        crate::backup::BackupExtras,
+        u64,
+    )>,
     /// The remote the person confirmed on this computer, the only one
     /// scheduled pushes go to.
     pub(super) confirmed_remote: Option<String>,

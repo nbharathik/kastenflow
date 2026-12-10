@@ -106,7 +106,7 @@ impl Canvas {
                 by_id.retain(|id, _| !gone.contains(id.as_str()));
             }
         }
-        for key in [COLLAPSED, DASH] {
+        for key in [COLLAPSED, DASH, super::arrange::LOCKED] {
             if let Some(Value::Array(ids)) = extras.get_mut(key) {
                 ids.retain(|v| v.as_str().is_none_or(|id| !gone.contains(id)));
             }

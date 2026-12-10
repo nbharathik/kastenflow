@@ -4,6 +4,7 @@
 import { viewTransition } from "../../lib/view-transition";
 import { rekeyBoard } from "../boards/canvas/state/registry";
 import { usePeek } from "../peek/store";
+import { settleStats } from "./note-stats";
 import { openKind, opensBesideStack } from "./open-kind";
 import { usePrefs } from "./prefs";
 import * as tabs from "./tabs";
@@ -125,6 +126,8 @@ type Get = () => LayoutState & { recentVisit(place: Place): void };
 /** The layout actions, for the workspace store. */
 export function layoutSlice(set: Set, get: Get) {
   const apply = (next: Layout) => {
+    // Going to another place, tab or pane: what a save just counted reaches the lists now, not up to 2 s after.
+    settleStats();
     set(derive(next));
     const { stack, stackOpen } = get();
     saveLayout({ layout: next, stack, stackOpen });

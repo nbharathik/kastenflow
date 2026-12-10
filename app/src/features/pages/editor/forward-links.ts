@@ -1,0 +1,58 @@
+// The editor is made once, while the page's link provider changes with every render: this is the provider the editor holds,
+// which passes each call on to the latest one. The calls a page may leave out (a heading's "Copy link to this location",
+// the block menu's "Ask AI", "Copy as CSV", "Turn into database") are offered by the editor only when the provider has
+// them, so they are forwarded only when it has them when the editor is made.
+
+import { findLink, type LinkProvider } from "./links";
+
+/** The provider the editor holds: `current()` is asked at every call, so it is always the page's latest. */
+export function forwardLinks(current: () => LinkProvider | undefined): LinkProvider {
+  const now = current();
+  const forwarded: LinkProvider = {
+    pages: () => current()?.pages() ?? [],
+    find: (target) => {
+      const links = current();
+      return links ? findLink(links, target) : null;
+    },
+    linkText: (page) => current()?.linkText?.(page) ?? page.title,
+    open: (title, how, heading) => (heading === undefined ? current()?.open(title, how) : current()?.open(title, how, heading)),
+    headings: (page, then) => current()?.headings?.(page, then) ?? [],
+    create: (title, open) => current()?.create?.(title, open),
+    preview: (title) => current()?.preview?.(title) ?? Promise.resolve(null),
+    openFile: (href, how) => current()?.openFile?.(href, how) ?? false,
+    embed: (title) => current()?.embed?.(title) ?? null,
+    boards: () => current()?.boards?.() ?? [],
+    createBoard: (title) => current()?.createBoard?.(title) ?? Promise.resolve(null),
+    mountBoard: (host, path, options) => (options ? current()?.mountBoard?.(host, path, options) : current()?.mountBoard?.(host, path)) ?? (() => {}),
+    openBoard: (path, how) => current()?.openBoard?.(path, how),
+    decks: () => current()?.decks?.() ?? [],
+    createDeck: (title) => current()?.createDeck?.(title) ?? Promise.resolve(null),
+    mountDeck: (host, path) => current()?.mountDeck?.(host, path) ?? (() => {}),
+    openDeck: (path, how) => current()?.openDeck?.(path, how),
+    diagrams: () => current()?.diagrams?.() ?? [],
+    createDiagram: (title) => current()?.createDiagram?.(title) ?? Promise.resolve(null),
+    mountDiagram: (host, path) => current()?.mountDiagram?.(host, path) ?? (() => {}),
+    openDiagram: (path, how) => current()?.openDiagram?.(path, how),
+    mountSmart: (host, spec) => current()?.mountSmart?.(host, spec) ?? (() => {}),
+    webTitle: (url) => current()?.webTitle?.(url) ?? Promise.resolve(null),
+    people: () => current()?.people?.() ?? [],
+    weekStart: () => current()?.weekStart?.() ?? 1,
+    openMenu: (event, path) => current()?.openMenu?.(event, path) ?? false,
+    databases: () => current()?.databases?.() ?? [],
+    mountDatabase: (host, tag, view) => current()?.mountDatabase?.(host, tag, view) ?? (() => {}),
+    openDatabase: (tag, how) => current()?.openDatabase?.(tag, how),
+    createDatabase: (name, view) => current()?.createDatabase?.(name, view) ?? Promise.resolve(null),
+    viewOf: (tag, view) => current()?.viewOf?.(tag, view) ?? Promise.resolve(null),
+    // Offered only when the page has them: without one the menu shows no such item.
+    ...(now?.copyLocation ? { copyLocation: (heading: { text: string; nth: number }) => current()?.copyLocation?.(heading) } : {}),
+    ...(now?.askAbout ? { askAbout: (block: { text: string; heading?: string }) => current()?.askAbout?.(block) } : {}),
+    ...(now?.copyText ? { copyText: (text: string, done: string) => current()?.copyText?.(text, done) } : {}),
+    ...(now?.turnTableIntoDatabase
+      ? {
+          turnTableIntoDatabase: (...args: Parameters<NonNullable<LinkProvider["turnTableIntoDatabase"]>>) =>
+            current()?.turnTableIntoDatabase?.(...args) ?? Promise.resolve({ error: "Databases can be made from a table once the page is saved in a vault." }),
+        }
+      : {}),
+  };
+  return forwarded;
+}

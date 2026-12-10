@@ -42,7 +42,8 @@ export function useTrust(pagePath: string, backend: SmartBackend, active = true)
     setProblem(null);
     try {
       await backend.allowRun(pagePath);
-      setTrust((was) => (was ? { ...was, needsAllow: false, allowed: true } : was));
+      // The click is also this computer's word for the vault's pages, so nothing of the vault waits for it again.
+      setTrust((was) => (was ? { ...was, needsAllow: false, allowed: true, vaultBlocked: false } : was));
     } catch (err) {
       setProblem(message(err));
     }

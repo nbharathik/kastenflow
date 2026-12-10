@@ -14,6 +14,7 @@ import type { DecksHost } from "./decks-host.ts";
 import type { DeckHistoryHost } from "./history/history-host.ts";
 import type { LayoutLibraryHost } from "./layouts/library-host.ts";
 import type { RecoveryJournal } from "./recovery/journal.ts";
+import type { ScriptsHost } from "./scripts/types.ts";
 import type { TemplatesHost } from "./layouts/templates-host.ts";
 import type { WebPreviewHost } from "./web-preview-host.ts";
 
@@ -252,6 +253,8 @@ export interface SlidesHost {
   generatorTrust?: GeneratorTrust;
   /** The code pictures kept for every deck ("Save to library", and the library among the templates). Left out, the editor offers no library. */
   generatorLibrary?: GeneratorLibraryHost;
+  /** The scripts saved beside the deck (File, Scripts…): read, saved, run in the host's sandbox, and applied to the deck. Left out, the editor offers no scripts. */
+  scripts?: ScriptsHost;
   /**
    * The editor now holds `text` as what is saved: it took a version from
    * outside (a change made elsewhere, or the file's version after a conflict).
@@ -338,6 +341,11 @@ export interface SlidesHost {
    */
   fillScreen?(onLeft: () => void): Promise<() => void>;
   /**
+   * What the F key does while a presentation holds the screen from `fillScreen`: flips the window's own full screen on or off and
+   * nothing else (the show stays on its display). Left out, the F key gives the screen back and takes it again with `fillScreen`.
+   */
+  toggleFullScreen?(): Promise<void>;
+  /**
    * Which display a presentation fills, where the host has more than one to choose from. The slideshow options offer the choice
    * ("Present on"); the host keeps it for this computer and uses it in `fillScreen`. Left out, the menu has no such row.
    */
@@ -348,6 +356,11 @@ export interface SlidesHost {
    * available here.
    */
   aiPanel?: ComponentType<AiPanelProps>;
+  /**
+   * The deck notes tab of the side panel, drawn by the host: a place for the research, ideas and drafts behind the deck (Kasten draws a
+   * page of the vault, made the first time). Given the deck's title. Left out, the side panel has no Deck notes tab.
+   */
+  notesPanel?: ComponentType<{ deckTitle: string }>;
   /** What the assistant is doing for this deck: shown as a dot on the Assistant button (pulsing while it works), and given to the panel as `status`. */
   aiStatus?: AiStatusSource;
   /**

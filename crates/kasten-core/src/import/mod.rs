@@ -306,7 +306,7 @@ impl Kasten {
         let free = |slug: &str| {
             !root.join("projects").join(slug).exists() && !root.join("assets").join(slug).exists()
         };
-        (1..)
+        (1..=100_000u32)
             .map(|n| {
                 if n == 1 {
                     base.to_owned()
@@ -315,6 +315,8 @@ impl Kasten {
                 }
             })
             .find(|slug| free(slug))
-            .expect("some name is free")
+            // A hundred thousand projects of one name are taken: the next number, which the caller's own check of the folder
+            // will refuse if it is somehow taken too.
+            .unwrap_or_else(|| format!("{base}-100001"))
     }
 }

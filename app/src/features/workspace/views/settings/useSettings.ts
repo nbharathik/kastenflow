@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import { inTauri } from "../../../../lib/api";
 import { commandOfRow, withCommands } from "./command-search";
-import { entryById, GROUPS, HEADINGS, rowDomId, searchSettings, type Found, type GroupId, type NavHeading, type SettingsTarget } from "./index";
+import { entryById, GROUPS, HEADINGS, rowDomId, searchSettings, settingsTarget, type Found, type GroupId, type NavHeading, type SettingsTarget } from "./index";
 import { useSettingsJump } from "./jump";
 import { wordsOf } from "./search";
 
@@ -186,7 +186,9 @@ export function useSettings(): SettingsState {
   useEffect(() => {
     if (!target) return;
     useSettingsJump.setState({ target: null });
-    apply(target);
+    // A name (from a link, a toast or a menu) is understood here, where the settings are loaded.
+    const to = typeof target === "string" ? settingsTarget(target) : target;
+    if (to) apply(to);
   }, [target, apply]);
 
   const fold = useCallback((heading: NavHeading) => {
