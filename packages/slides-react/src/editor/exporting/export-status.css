@@ -1,0 +1,109 @@
+/* The file that is being made, in the top bar: a ring that fills round the cross that stops it, and the words for it in the room the
+   bar has to spare (`.ks-title-spacer`, whose width decides which of them are shown). */
+.ks-export-words {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  color: var(--ks-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ks-export-count {
+  /* The numbers change with every slide, and what stands before them does not move. */
+  min-width: 7ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@container ks-spare (max-width: 200px) {
+  .ks-export-doing {
+    display: none;
+  }
+}
+@container ks-spare (max-width: 64px) {
+  .ks-export-words {
+    display: none;
+  }
+}
+/* A full bar has no room for the button. The search gives it exactly as much as it takes (its width and the gap before it), so that nothing
+   moves under the pointer: the word beside its magnifier, or in a narrow editor, where that is all there is of it, its whole place. */
+@container ks-titlebar (max-width: 1440px) {
+  .ks-menu-search:has(~ .ks-export) > span {
+    margin-right: calc(-6px - var(--ks-control));
+    visibility: hidden;
+  }
+}
+@container ks-titlebar (max-width: 700px) {
+  .ks-menu-search:has(~ .ks-export) {
+    display: none;
+  }
+}
+
+.ks-export {
+  position: relative;
+  flex: none;
+}
+.ks-export .ks-icon {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.5;
+}
+.ks-export-ring {
+  position: absolute;
+  inset: 0;
+  width: 22px;
+  height: 22px;
+  margin: auto;
+  pointer-events: none;
+}
+.ks-export-ring svg {
+  display: block;
+  fill: none;
+  stroke: var(--ks-line-strong);
+  stroke-width: 2.5;
+  /* It fills from the top. */
+  transform: rotate(-90deg);
+}
+.ks-export-ring .ks-export-done {
+  stroke: var(--ks-accent);
+}
+/* How far it is cannot be told: a part of the ring goes round. The box round the drawing is what turns, which goes on while the window is busy. */
+.ks-export-ring.is-turning {
+  animation: ks-export-turn 1s linear infinite;
+}
+@keyframes ks-export-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* It comes at once and goes softly. */
+.ks-export,
+.ks-export-words {
+  animation: ks-export-in var(--ks-fast) var(--ks-ease);
+  transition: opacity var(--ks-base) var(--ks-ease);
+}
+.ks-export.is-leaving,
+.ks-export-words.is-leaving {
+  opacity: 0;
+}
+@keyframes ks-export-in {
+  from {
+    opacity: 0;
+  }
+}
+:root[data-motion="off"] .ks-export-ring.is-turning {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="on"]) .ks-export-ring.is-turning {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .ks-export-ring svg {
+    stroke: GrayText;
+  }
+  .ks-export-ring .ks-export-done {
+    stroke: Highlight;
+  }
+}

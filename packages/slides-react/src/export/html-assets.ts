@@ -5,6 +5,7 @@ import type { Deck } from "@kasten-slides/wasm";
 import { picturePaths } from "@kasten-slides/wasm";
 
 import type { SlidesHost } from "../editor/host.ts";
+import { type ExportJob, eachOf } from "./job.ts";
 import { type FontReader, readFont } from "./katex-css.ts";
 import { posterPaths } from "./posters.ts";
 import { fontFamiliesIn, fontStacksIn, readSlideSheet } from "./slide-css.ts";
@@ -35,33 +36,42 @@ export const dataUrl = (bytes: Uint8Array, mime: string): string => `data:${mime
 /** The files of videos, which the deck names with `src` as it names pictures, and which are not put in the page. */
 export const VIDEO_FILE = /\.(mp4|webm|mov|m4v|ogv|mkv)$/i;
 
-/** Every picture the deck names that the host can give, as data URLs by the path the deck names it with. */
-export async function readPictures(host: Pick<SlidesHost, "imageUrl" | "readImage">, deck: Deck): Promise<{ found: Map<string, string>; missing: string[] }> {
-  const found = new Map<string, string>();
+/**
+ * Every picture the deck names that the host can give, by the path the deck names it with: a data URL, written as the JSON the page
+ * holds it as. Each is a Blob, which a browser can keep outside the memory of the window, so that the pictures of a large deck are never
+ * all in it as text. `weigh` is told how long each is, so that it can say when they are too many for a file.
+ */
+export async function readPictures(host: Pick<SlidesHost, "imageUrl" | "readImage">, deck: Deck, job: ExportJob = {}, weigh?: (bytes: number) => void): Promise<{ found: Map<string, Blob>; missing: string[] }> {
+  const found = new Map<string, Blob>();
   const missing: string[] = [];
-  await Promise.all(
-    [...new Set([...picturePaths(deck), ...posterPaths(deck)])]
-      .filter((path) => !VIDEO_FILE.test(path))
-      .map(async (path) => {
-        try {
-          let bytes: Uint8Array | undefined;
-          if (host.readImage) {
-            bytes = await host.readImage(path);
-          } else {
-            const url = host.imageUrl(path);
-            if (url) {
-              const response = await fetch(url);
-              if (response.ok) bytes = new Uint8Array(await response.arrayBuffer());
-            }
-          }
-          const mime = bytes ? mimeOf(path, bytes) : null;
-          if (bytes && mime) found.set(path, dataUrl(bytes, mime));
-          else missing.push(path);
-        } catch {
-          missing.push(path);
-        }
-      }),
-  );
+  const read = async (path: string): Promise<string | null> => {
+    try {
+      let bytes: Uint8Array | undefined;
+      if (host.readImage) {
+        bytes = await host.readImage(path);
+      } else {
+        const url = host.imageUrl(path);
+        const response = url ? await fetch(url) : null;
+        if (response?.ok) bytes = new Uint8Array(await response.arrayBuffer());
+      }
+      const mime = bytes ? mimeOf(path, bytes) : null;
+      return bytes && mime ? dataUrl(bytes, mime) : null;
+    } catch {
+      return null;
+    }
+  };
+  const paths = [...new Set([...picturePaths(deck), ...posterPaths(deck)])].filter((path) => !VIDEO_FILE.test(path));
+  const take = async (path: string): Promise<void> => {
+    const url = await read(path);
+    if (url === null) {
+      missing.push(path);
+      return;
+    }
+    weigh?.(url.length);
+    // A data URL has nothing in it that JSON or a script would take for something else.
+    found.set(path, new Blob([`"${url}"`]));
+  };
+  await eachOf(paths, "Reading the pictures", take, job);
   return { found, missing };
 }
 

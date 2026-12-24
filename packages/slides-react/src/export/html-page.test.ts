@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { assemblePage, jsonForScript } from "./html-page.ts";
+import { type PageParts, jsonForScript, pagePieces } from "./html-page.ts";
+
+const pageOf = (parts: PageParts): string => pagePieces(parts).join("");
 
 describe("the page as text", () => {
-  const page = assemblePage({ title: 'A "talk" <on> tools & more', css: ".a{b:c}", slides: '<div class="reveal"></div>', data: { text: "</script><b>" }, script: "var a = 1;" });
+  const page = pageOf({ title: 'A "talk" <on> tools & more', css: ".a{b:c}", slides: '<div class="reveal"></div>', data: { text: "</script><b>" }, script: "var a = 1;" });
 
   it("is a page with its title, styles, stage, data and script all inline", () => {
     expect(page.startsWith("<!doctype html>")).toBe(true);
@@ -31,11 +33,22 @@ describe("the page as text", () => {
     expect(json).not.toContain("<");
   });
 
+  it("has its pictures at the end of its facts, each a piece of its own", () => {
+    const pictures = ["data:image/png;base64,AA==", "data:image/png;base64,BB=="];
+    const parts = { title: "t", css: "", slides: "", data: { count: 2 }, pictures: pictures.map((picture) => JSON.stringify(picture)), script: "" };
+    const pieces = pagePieces(parts);
+    expect(pieces).toEqual(expect.arrayContaining(parts.pictures));
+    const dom = new DOMParser().parseFromString(pieces.join(""), "text/html");
+    expect(JSON.parse(dom.getElementById("ks-data")?.textContent ?? "")).toEqual({ count: 2, images: pictures });
+    const none = new DOMParser().parseFromString(pageOf({ ...parts, pictures: [] }), "text/html");
+    expect(JSON.parse(none.getElementById("ks-data")?.textContent ?? "")).toEqual({ count: 2, images: [] });
+  });
+
   it("writes json without the characters a script cannot hold", () => {
     expect(jsonForScript({ a: "<!--", b: "  " })).toBe('{"a":"\\u003c!--","b":"\\u2028\\u2029"}');
   });
 
   it("keeps styles from ending their element", () => {
-    expect(assemblePage({ title: "t", css: "a{}</style><script>x</script>", slides: "", data: {}, script: "" })).not.toMatch(/<\/style><script>x/);
+    expect(pageOf({ title: "t", css: "a{}</style><script>x</script>", slides: "", data: {}, script: "" })).not.toMatch(/<\/style><script>x/);
   });
 });

@@ -16,10 +16,11 @@ import scrollCss from "../present/scroll.css?raw";
 // Formulas are drawn as the markup is made, so KaTeX is loaded with this file.
 import "../render/math.ts";
 import { pageStyles, readPictures } from "./html-assets.ts";
-import { assemblePage } from "./html-page.ts";
+import { pagePieces } from "./html-page.ts";
 import { pageScript, revealSource } from "./html-runtime.ts";
 import { ExportTree } from "./html-tree.tsx";
 import { fontsForPage } from "./html-fonts.ts";
+import { type ExportJob, drawn, roomFor } from "./job.ts";
 import { katexStyles } from "./katex-css.ts";
 
 export interface HtmlOptions {
@@ -69,17 +70,19 @@ function embedAddresses(value: unknown): string[] {
   return [...own, ...Object.values(record).flatMap((inner) => (inner !== null && typeof inner === "object" ? embedAddresses(inner) : []))];
 }
 
-/** The deck as a web page. `host` gives the pictures the deck names. */
-export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" | "readImage">, options: HtmlOptions = {}): Promise<HtmlExport> {
+const TOO_LARGE = "The pictures in this deck are too large for one web page: it would be over 512 MB. Make the largest ones smaller and try again.";
+
+/** The deck as a web page. `host` gives the pictures the deck names; `job` hears how far it is, and can stop it. */
+export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" | "readImage">, options: HtmlOptions = {}, job: ExportJob = {}): Promise<HtmlExport> {
   const nothing = nothingToShow(deck);
   if (nothing !== null) throw new Error(nothing);
   const plan = planOf(deck);
   const warnings: ExportWarning[] = [];
-  const { found, missing } = await readPictures(host, deck);
+  const { found, missing } = await readPictures(host, deck, job, roomFor(TOO_LARGE));
   for (const path of missing) warnings.push(told(`The picture ${path} could not be read, so its place is grey.`));
 
   // Each picture goes in the page once, however many slides show it.
-  const pictures: string[] = [];
+  const pictures: Blob[] = [];
   const place = new Map<string, number>();
   const imageUrl = (path: string): string | undefined => {
     const data = found.get(path);
@@ -92,6 +95,8 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
     return `ks-img:${at}`;
   };
 
+  job.progress?.({ doing: "Drawing the slides", done: 0, total: 0 });
+  await drawn();
   const { renderToStaticMarkup } = await import("react-dom/server");
   // React hints the browser to fetch the first pictures (a `<link rel="preload">` for each); here they are stand-ins, filled in by the script.
   const slides = renderToStaticMarkup(createElement(ExportTree, { plan, imageUrl, notes: options.notes === true })).replaceAll(/<link\b[^>]*\bks-img:[^>]*>/g, "")
@@ -109,7 +114,8 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
   if (embedAddresses(deck.slides).some((address) => toEmbedUrl(address)?.provider === "youtube")) warnings.push(told(YOUTUBE_FROM_DISK));
 
   const script = pageScript(await revealSource());
-  const html = assemblePage({
+  job.signal?.throwIfAborted();
+  const pieces = pagePieces({
     title: deck.title,
     css: [REVEAL_CSS, presentCss, scrollCss, notesCss, slideCss, carried.css, math ?? ""].join("\n"),
     slides,
@@ -122,7 +128,6 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
       loop: deck.present.loop === true,
       autoAdvance: deck.present.autoAdvance ?? 0,
       count: plan.count,
-      images: pictures,
       slides: plan.columns.flatMap((column, h) =>
         column.slides.map((slide, v) => {
           // The effects a slide names for its steps; a slide with none says nothing.
@@ -131,6 +136,9 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
         }),
       ),
     },
+    pictures,
   });
-  return { file: { name: options.name ?? fileName(deck.title), bytes: new TextEncoder().encode(html), type: "text/html" }, warnings };
+  // Put together as a Blob too, piece by piece: the page is never in memory as one long string.
+  const bytes = new Uint8Array(await new Blob(pieces).arrayBuffer());
+  return { file: { name: options.name ?? fileName(deck.title), bytes, type: "text/html" }, warnings };
 }
