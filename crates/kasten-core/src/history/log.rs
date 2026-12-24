@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use super::History;
 use crate::error::Result;
+use crate::note::content_hash;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -94,6 +95,9 @@ impl CommitInfo {
 
 /// The most commits (and changes to the file) `first_change` walks back.
 const MAKING_WALK: usize = 50_000;
+
+/// The most commits `version_with` looks through, the newest first.
+const VERSION_WALK: usize = 5_000;
 
 /// Whether the commit names a version of `path` (an empty commit with the `Kasten-Version-Of` trailer).
 fn names_version_of(commit: &git2::Commit, path: &str) -> bool {
@@ -182,6 +186,34 @@ impl History {
             };
             if Some(now) != before {
                 return Ok(Some(info(&commit)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The version of the note at `path` whose text has the content hash
+    /// `hash`, among the newest commits.
+    pub(crate) fn version_with(&self, path: &str, hash: &str) -> Result<Option<String>> {
+        let repo = self.repo();
+        let mut walk = repo.revwalk()?;
+        if walk.push_head().is_err() {
+            return Ok(None);
+        }
+        walk.set_sorting(Sort::TIME)?;
+        let mut last = None;
+        for id in walk.take(VERSION_WALK) {
+            let version = entry_id(&repo.find_commit(id?)?.tree()?, path);
+            if version == last {
+                continue;
+            }
+            last = version;
+            // A commit from before the file, or from while it was gone.
+            let Some(blob) = version else { continue };
+            let blob = repo.find_blob(blob)?;
+            if let Ok(text) = std::str::from_utf8(blob.content())
+                && content_hash(text) == hash
+            {
+                return Ok(Some(text.to_owned()));
             }
         }
         Ok(None)
