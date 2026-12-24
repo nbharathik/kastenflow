@@ -4,7 +4,7 @@
 
 import { type AnimationFile, inputValues } from "./file";
 import { fontAddress, fontsFor } from "./fonts";
-import { guardLoops, withoutAwait } from "./guard";
+import { guardedProgram } from "./guard";
 import { type PictureOptions, withPlayer } from "./pictures";
 import { runnerPage } from "./runner-source";
 import { familiesOf, LIGHT } from "./theme";
@@ -27,11 +27,13 @@ export async function standalonePage(file: AnimationFile, options: StandaloneOpt
     return player.formulas;
   });
   const fonts = (await fontsFor(familiesOf(options.theme ?? LIGHT), `aé0${file.code}${JSON.stringify(inputs)}`)).map((f) => ({ ...f, data: fontAddress(f.data) }));
+  const { code, unread } = guardedProgram(file.code);
   return runnerPage({
     words: options.words ?? { play: "Play", next: "Next", again: "Play again" },
     load: {
       type: "load",
-      code: guardLoops(withoutAwait(file.code).code).code,
+      code,
+      unread,
       width: file.width,
       height: file.height,
       inputs,

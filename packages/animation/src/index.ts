@@ -3,7 +3,7 @@
 export { AnimationView, type AnimationViewProps, stillUrl } from "./AnimationView";
 export { type CheckResult, checkAnimation, type Remark, sayCheck } from "./check";
 export * from "./file";
-export { guardLoops } from "./guard";
+export { guardCode } from "./guard";
 export {
   bestMoment,
   type FilmKind,

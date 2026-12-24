@@ -5,6 +5,18 @@
   const api = A.api;
   const MARGIN = 40;
 
+  /** Where the room begins at the top or the foot of the picture: under a title, over a line of words and the controls. */
+  const clear = (thing, x, w, top) => {
+    let edge = top ? MARGIN : A.H - MARGIN;
+    for (const other of top ? [A.heading] : [A.footing, ...A.tray]) {
+      if (!other || other === thing) continue;
+      const b = other.stageBox();
+      if (b[0] >= x + w / 2 || b[2] <= x - w / 2) continue;
+      edge = top ? Math.max(edge, b[3] + 14) : Math.min(edge, b[1] - 14);
+    }
+    return edge;
+  };
+
   /** Where the middle of `thing` comes to stand for a place: a point, a thing, `{ side, of, gap }`, or words such as `top left`. */
   A.placeOf = (where, thing) => {
     const b = thing.stageBox ? thing.stageBox() : thing.box();
@@ -13,8 +25,7 @@
     if (typeof where === "function") where = where();
     if (typeof where === "string") {
       const x = /left/.test(where) ? MARGIN + w / 2 : /right/.test(where) ? A.W - MARGIN - w / 2 : A.W / 2;
-      const y = /top/.test(where) ? MARGIN + h / 2 : /bottom/.test(where) ? A.H - MARGIN - h / 2 : A.H / 2;
-      return [x, y];
+      return [x, /top/.test(where) ? clear(thing, x, w, true) + h / 2 : /bottom/.test(where) ? clear(thing, x, w, false) - h / 2 : A.H / 2];
     }
     if (A.isPlain(where) && where.side) {
       const of = where.of instanceof A.Thing ? where.of.stageBox() : [...A.pair(where.of), ...A.pair(where.of)];

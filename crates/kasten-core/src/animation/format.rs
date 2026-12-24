@@ -87,10 +87,19 @@ pub(super) fn parts(text: &str) -> Result<Parts> {
         let to = node.close.as_ref().map_or(node.open.end, |c| c.start);
         Ok::<_, Error>(node.open.end..to)
     };
+    let settings = inside("kasten:settings")?;
+    // A drawing program may keep a `<metadata>` of its own in the same file.
+    let metadata = tree
+        .nodes
+        .iter()
+        .filter(|n| n.name == "metadata")
+        .map(|n| n.span())
+        .find(|at| at.start < settings.start && at.end > settings.end)
+        .ok_or_else(missing)?;
     Ok(Parts {
-        settings: inside("kasten:settings")?,
+        settings,
         code: inside("kasten:code")?,
-        metadata: find("metadata")?.span(),
+        metadata,
         end: root.close.as_ref().ok_or_else(missing)?.start,
     })
 }

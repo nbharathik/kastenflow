@@ -1,12 +1,14 @@
 //! Writing an animation: a new file, or a change that rewrites only the part
 //! it is about and leaves every other byte alone.
 
+use std::ops::Range;
+
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::format::{cdata, invalid, length, parts, read};
 use super::{limits, settings};
-use crate::diagrams::sanitize::sanitize;
+use crate::diagrams::{markup, model::scan::Node, sanitize::sanitize};
 use crate::error::Result;
 
 const NAMESPACE: &str = "https://nbharathik.github.io/kastenflow/animation";
@@ -97,6 +99,80 @@ fn check_code(code: &str) -> Result<()> {
     Ok(())
 }
 
+/// What stands at the top of a file as the settings say it.
+struct Head {
+    size: (u32, u32),
+    title: String,
+    about: String,
+}
+
+impl Head {
+    fn of(settings: &Map<String, Value>) -> Result<Self> {
+        Ok(Self {
+            size: settings::size(settings)?,
+            title: escape(settings::title_of(settings)),
+            about: escape(settings::text(settings, "description").unwrap_or("").trim()),
+        })
+    }
+}
+
+/// The top of a file with what changed in the settings: the name, the words
+/// about it and the size stand there as well, where every other program reads
+/// them. Whatever else another program keeps there stays as it is.
+fn edit_head(text: &str, was: &Head, now: &Head) -> Result<String> {
+    let tree = markup(text).map_err(invalid)?;
+    let root = &tree.nodes[tree.root];
+    let child = |name: &str| tree.child(tree.root, name).map(|at| &tree.nodes[at]);
+    // Other words in an element, its own tag as it is.
+    let say = |node: &Node, words: &str| match &node.close {
+        Some(close) => (node.open.end..close.start, words.to_owned()),
+        None => (node.span(), format!("<{0}>{words}</{0}>", node.name)),
+    };
+    let mut puts: Vec<(Range<usize>, String)> = Vec::new();
+    let (w, h) = now.size;
+    let mut missing = String::new();
+    for (name, value, changed) in [
+        ("width", w.to_string(), w != was.size.0),
+        ("height", h.to_string(), h != was.size.1),
+        ("viewBox", format!("0 0 {w} {h}"), now.size != was.size),
+    ] {
+        match root.attr(name) {
+            _ if !changed => {}
+            Some(attr) => puts.push((attr.inner.clone(), value)),
+            None => missing.push_str(&format!(" {name}=\"{value}\"")),
+        }
+    }
+    puts.push((root.attr_end..root.attr_end, missing));
+    let title = child("title");
+    let mut below = String::new();
+    if now.title != was.title {
+        match title {
+            Some(node) => puts.push(say(node, &now.title)),
+            None => below = format!("\n<title>{}</title>", now.title),
+        }
+    }
+    if now.about != was.about {
+        match child("desc") {
+            Some(node) if !now.about.is_empty() => puts.push(say(node, &now.about)),
+            Some(node) => {
+                let at = node.span();
+                let line = usize::from(text[at.end..].starts_with('\n'));
+                puts.push((at.start..at.end + line, String::new()));
+            }
+            None => below = format!("{below}\n<desc>{}</desc>", now.about),
+        }
+    }
+    let after = title.map_or(root.open.end, |node| node.span().end);
+    puts.push((after..after, below));
+    // From the end to the start, so the places before stay true.
+    puts.sort_by_key(|(at, _)| std::cmp::Reverse((at.start, at.end)));
+    let mut out = text.to_owned();
+    for (at, words) in puts {
+        out.replace_range(at, &words);
+    }
+    Ok(out)
+}
+
 fn checked(text: String) -> Result<String> {
     if length(&text) > limits::FILE {
         return Err(invalid("This animation is too large"));
@@ -136,6 +212,7 @@ pub fn edit(text: &str, change: &AnimationEdit) -> Result<String> {
         out.replace_range(parts(&out)?.code, &cdata(code));
     }
     if let Some(changes) = &change.settings {
+        let was = Head::of(&before.settings)?;
         let mut next = before.settings;
         for (key, value) in changes {
             if value.is_null() {
@@ -147,7 +224,7 @@ pub fn edit(text: &str, change: &AnimationEdit) -> Result<String> {
         settings::check(&next)?;
         let at = parts(&out)?;
         out.replace_range(at.settings, &cdata(&settings::to_text(&next)?));
-        out.replace_range(..at.metadata.start, &head(&next)?);
+        out = edit_head(&out, &was, &Head::of(&next)?)?;
     }
     checked(out)
 }

@@ -50,6 +50,31 @@ fn the_runner_and_the_kit_are_served_to_a_generator_frame_with_the_pages_policy(
     );
 }
 
+/// A page a program writes into a frame inside its own has a new peer
+/// connection to send words out with, and no engine's policy stops one: only
+/// that no script runs there, because it lacks the word of this one answer.
+#[test]
+fn every_script_of_a_runner_page_has_a_word_of_its_own_answer() {
+    let s = smart();
+    let frame = s.rt.open_frame(ID).unwrap();
+    for file in ["runner.html", "animation.html"] {
+        let word = || {
+            let page = text(&get_in(&s, &frame, &format!("/{ID}/{file}")));
+            let (_, rest) = page.split_once("script-src 'nonce-").unwrap();
+            let word = rest.split_once('\'').unwrap().0.to_owned();
+            assert!(!page.contains(generator::NONCE), "{file}");
+            assert!(
+                page.contains(&format!("<script nonce=\"{word}\"")),
+                "{file}"
+            );
+            word
+        };
+        let (one, two) = (word(), word());
+        assert_ne!(one, two, "{file}");
+        assert!(one.len() >= 32 && one.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+}
+
 #[test]
 fn a_generator_frame_gets_its_runner_and_nothing_else() {
     let s = smart();

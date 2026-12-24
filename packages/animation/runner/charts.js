@@ -198,15 +198,22 @@
   };
 
   // --- Bars --------------------------------------------------------------------------------------------------------------------------------------
-  /** Bars from numbers, or from rows with a name and a number. `b.bars` are the bars; `b.to(values)` changes them over time. */
+  /** Bars from numbers, or from rows with a name and a number (`x` and `y` can name the columns). `b.bars` are the bars; `b.to(values)` changes them over time. */
   api.bars = (data, options = {}) => {
+    const { at, x: across, y: up, left, right, top, bottom, name: said } = options;
+    // Data often comes as rows, and other libraries are told the columns by `x` and `y`: a word there is the name of one.
+    const column = (word) => typeof word === "string" && word;
+    const [nameKey, valueKey] = [column(across) || column(options.labels), column(up) || column(options.values)];
+    const place = { at, x: column(across) ? undefined : across, y: column(up) ? undefined : up, left, right, top, bottom, name: said };
+    const first = (data ?? [])[0];
+    if (A.isPlain(first)) for (const key of [nameKey, valueKey]) if (key && !(key in first)) A.warn(`bars: the rows have no column “${key}”. They have: ${Object.keys(first).join(", ")}.`);
     known("bars", options, ["labels", "values", "w", "h", "width", "height", "gap", "max", "min", "color", "colors", "size", "round", "format", "at", "x", "y", "left", "right", "top", "bottom", "name"]);
     const rows = (data ?? []).map((row, i) => {
-      if (typeof row === "number") return { name: options.labels?.[i], value: row };
+      if (typeof row === "number") return { name: Array.isArray(options.labels) ? options.labels[i] : undefined, value: row };
       if (Array.isArray(row)) return { name: row[0], value: Number(row[1]) };
       const keys = Object.keys(row);
-      const number = keys.find((k) => typeof row[k] === "number") ?? keys[1];
-      return { name: row[keys.find((k) => k !== number)], value: Number(row[number]) };
+      const number = valueKey in row ? valueKey : (keys.find((k) => typeof row[k] === "number" && k !== nameKey) ?? keys[1]);
+      return { name: row[nameKey in row ? nameKey : keys.find((k) => k !== number)], value: Number(row[number]) || 0 };
     });
     const w = options.w ?? options.width ?? 640;
     const h = options.h ?? options.height ?? 280;
@@ -234,9 +241,7 @@
     });
     const base = A.make("line", { from: [x0, y0], to: [x0 + w, y0], color: "line", thickness: 2 }, {});
     const group = api.group(...bars, base, ...names, ...values);
-    const settle = {};
-    for (const key of ["at", "x", "y", "left", "right", "top", "bottom", "name"]) if (options[key] !== undefined) settle[key] = options[key];
-    A.settle(group, A.apply(group, settle));
+    A.settle(group, A.apply(group, place));
     Object.assign(group, { bars, labels: names, values });
     group.change = (next, seconds = 0.9) =>
       api.together(
@@ -283,10 +288,13 @@
   };
 
   /** A curly brace along one side of a thing, with words at its tip. */
-  api.brace = (thing, options = {}) => {
+  api.brace = (thing, options = {}, more = {}) => {
+    // The side may stand by itself, as in `brace(c, "right", { text: "h" })`.
+    if (typeof options === "string") options = { ...more, side: options };
     if (!isThing(thing) && !Array.isArray(thing)) return A.warn("brace needs a thing to stand along."), api.group();
     known("brace", options, ["side", "text", "label", "gap", "color", "size", "name"]);
-    const { side = "below", gap = 8, color = "muted", size = 20 } = options;
+    const { gap = 8, color = "muted", size = 20 } = options;
+    const side = ["below", "bottom", "above", "top", "left", "right"].includes(options.side ?? "below") ? (options.side ?? "below") : (A.warn(`brace has no side “${options.side}”. The sides are below, above, left and right.`), "below");
     const b = Array.isArray(thing) ? [...A.pair(thing[0]), ...A.pair(thing[1])] : thing.stageBox();
     const flat = side === "below" || side === "above" || side === "top" || side === "bottom";
     const out = side === "above" || side === "top" || side === "left" ? -1 : 1;

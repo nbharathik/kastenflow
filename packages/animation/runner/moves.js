@@ -145,6 +145,44 @@
     return [thing.now[px], thing.now[py]];
   };
 
+  /** The signs two formulas share, in their order: the place of each in the one and in the other. */
+  const shared = (a, b) => {
+    const table = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+    const same = (i, k) => a[i].d === b[k].d && !a[i].window && !b[k].window;
+    for (let i = a.length - 1; i >= 0; i--) for (let k = b.length - 1; k >= 0; k--) table[i][k] = same(i, k) ? table[i + 1][k + 1] + 1 : Math.max(table[i + 1][k], table[i][k + 1]);
+    const pairs = [];
+    for (let i = 0, k = 0; i < a.length && k < b.length; ) {
+      if (same(i, k)) pairs.push([i++, k++]);
+      else if (table[i + 1][k] >= table[i][k + 1]) i++;
+      else k++;
+    }
+    return pairs;
+  };
+  /** One formula into another, sign by sign. */
+  const rewrite = (a, b, t0, t1, ease) => {
+    const [f, g] = [A.tex.get(a.now.tex), A.tex.get(b.now.tex)];
+    const [ka, kb] = [a.now.size / 1000, b.now.size / 1000];
+    const place = ([x, y]) => {
+      const m = a.matrix(false);
+      let p = [x * ka - (f.w * a.now.size) / 2, y * ka - (f.h * a.now.size) / 2];
+      p = [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]];
+      for (let up = a.parent; up; up = up.parent) {
+        const n = up.matrix(false);
+        p = [n[0] * p[0] + n[2] * p[1] + n[4], n[1] * p[0] + n[3] * p[1] + n[5]];
+      }
+      const q = A.within(b, p);
+      return [(q[0] + (g.w * b.now.size) / 2) / kb, (q[1] + (g.h * b.now.size) / 2) / kb];
+    };
+    const pairs = shared(f.parts, g.parts);
+    b.cameFrom = {};
+    for (const [i, k] of pairs) b.cameFrom[k] = { at: place(f.parts[i].at ?? [0, 0]), scale: ((f.parts[i].scale ?? 1) * ka * a.now.scale) / (kb * b.now.scale) };
+    a.wentTo = new Set(pairs.map(([i]) => i));
+    A.track(a, "went", { t0, t1, from: 0, to: 1, ease });
+    A.track(b, "came", { t0, t1, from: 0, to: 1, ease });
+    const from = a.now.color;
+    if (from !== b.now.color) A.track(b, "color", { t0, t1, from, to: b.now.color, ease, mix: ((to) => (p) => (p >= 1 ? to : A.mixColour(from, to, p)))(b.now.color) });
+  };
+
   /** One thing becomes another: its outline changes into the other's, or it fades over while it moves. The other is there afterwards. */
   api.transform = (a, b, options) => {
     if (!need(a, "transform") || !need(b, "transform")) return NOTHING;
@@ -172,6 +210,7 @@
         if (b.labelText) A.track(b.labelText, "fade", { t0: (t0 + t1) / 2, t1, from: 0, to: 1, ease });
         return;
       }
+      if (a.kind === "formula" && b.kind === "formula" && A.tex.get(a.now.tex) && A.tex.get(b.now.tex)) return rewrite(a, b, t0, t1, ease);
       const shift = [(boxB[0] + boxB[2] - boxA[0] - boxA[2]) / 2, (boxB[1] + boxB[3] - boxA[1] - boxA[3]) / 2];
       const [ax, ay] = own(a);
       const [bx, by] = own(b);
@@ -179,8 +218,9 @@
       A.track(a, ay, { t0, t1, to: a.now[ay] + shift[1], ease });
       A.track(b, bx, { t0, t1, from: b.now[bx] - shift[0], to: b.now[bx], ease });
       A.track(b, by, { t0, t1, from: b.now[by] - shift[1], to: b.now[by], ease });
-      A.track(a, "fade", { t0, t1: t0 + (t1 - t0) * 0.7, to: 0, ease });
-      A.track(b, "fade", { t0: t0 + (t1 - t0) * 0.3, t1, from: 0, to: 1, ease });
+      // The one has nearly left before the other comes: two of them over each other cannot be read.
+      A.track(a, "fade", { t0, t1: A.lerp(t0, t1, 0.5), to: 0, ease });
+      A.track(b, "fade", { t0: A.lerp(t0, t1, 0.4), t1, from: 0, to: 1, ease });
     });
   };
 

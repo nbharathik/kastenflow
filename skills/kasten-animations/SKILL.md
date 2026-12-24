@@ -11,6 +11,7 @@ One idea, few things at a time. Write plain JavaScript: no imports, no `async`. 
 
 ```js
 title("Every step doubles");
+description("One circle, then two more each time: 1, 2, 4 and 8.");
 const row1 = row(Array.from({ length: 4 }, (_, i) => circle({ r: 34, label: 2 ** i })), { gap: 40, y: 250 });
 step("Start with one");
 play(create(row1.children[0]));
@@ -67,12 +68,12 @@ drag(disc, (x, y) => { place.value = Math.min(430, y); }, { name: "Ball" });
 - **Places:** `at: above(a)`, `below(a, 20)`, `leftOf`, `rightOf`, `"top left"`, `center`; `row([...], { gap })`, `column`, `grid([...], { columns: 3 })`
 - **Motion:** create write typeOut fadeIn fadeOut grow growUp growFrom to transform moveAlong indicate countTo swap; together chain stagger rest call; `play(…, { seconds: 1, ease: "out" })`, `wait(1)`
 - **People:** slider toggle choice button drag onClick hover
-- **Data:** `rows("sales")` is the table input called sales, a list of `{ month, amount }`; `inputs.name` is one as text; `picture("photo")`
+- **Data:** `rows("sales")` is the table input called sales, a list of `{ month, amount }`; `inputs.name` is one as text; `picture("photo")`. `bars(rows("sales"), { x: "month", y: "amount" })` draws two of its columns
 - **Colours:** text muted accent accent2 … accent6 good bad line surface background, `"accent/20"` for a tint. Never your own hex: these follow the slide and the dark theme.
 
-`arrow(a, b)` and `line(a, b)` join things and follow them. `box.labelText` is the label. `chart.bars`, `list.cell(row, column)`, `lines.focus(2, 3)` are the parts of bars, cells and code. `formula("a^2 + b^2")` takes TeX. `drag(thing, { x: [100, 800], y: 270 })` drags along a line.
+`arrow(a, b)` and `line(a, b)` join things and follow them. `box.labelText` is the label. `chart.bars`, `list.cell(row, column)`, `lines.focus(2, 3)` are the parts of bars, cells and code. `brace(box, "right", { text: "h" })` marks a side. `formula("a^2 + b^2")` takes TeX; `transform(a, b)` of two moves the signs both have. `drag(thing, { x: [100, 800], y: 270 })`: along a line.
 
-Need something else? `draw((t, s) => { s.ctx … })` draws on a canvas for the moment `t`, from `t` alone. Ordinary HTML, CSS and canvas code works too; its clock is stopped and stepped by the app.
+Need something else? `draw((t, s) => { s.ctx … })` draws on a canvas for the moment `t`. Ordinary HTML, CSS and canvas code works too, on a clock the app steps; write handlers in the program (`el.onclick = …`), not in the HTML. What goes on by itself is filmed for 8 seconds: set `seconds` in the settings to one whole turn.
 
 ## What makes a good one
 
@@ -82,8 +83,8 @@ Need something else? `draw((t, s) => { s.ctx … })` draws on a canvas for the m
 4. Move what matters, dim the rest (`opacity: 0.3`). Keep the usual speed.
 5. Give people one thing to change or drag when it teaches something.
 6. True facts and numbers only.
-7. Fill in `title`, and `description`: what the picture shows, for people who cannot see it.
+7. Begin with `title("…")` and `description("…")`: what it shows, for people who cannot see it (not drawn).
 
-After writing, look at the sheet of small pictures and read every warning: each names its line and what to do. Fix them and check again before you say it is done.
+After writing, look at the sheet of small pictures and every warning. Fix them and check again.
 
 The file is `assets/<name>.animation.svg`, a picture with the program in it. A page shows it with `![What it shows](assets/<name>.animation.svg)`, a slide as a picture element with that `src`.

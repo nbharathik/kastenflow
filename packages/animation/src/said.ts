@@ -9,6 +9,9 @@ export const list = (v: unknown, most: number): unknown[] => (Array.isArray(v) ?
 export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 export const lineOf = (v: unknown): number | null => (typeof v === "number" && v > 0 && v < 1e6 ? Math.floor(v) : null);
 
+export const warningsOf = (v: unknown): { message: string; line: number | null }[] => list(v, 40).filter(isObject).map((w) => ({ message: words(w.message, 600), line: lineOf(w.line) }));
+export const logsOf = (v: unknown): string[] => list(v, 50).map((l) => words(l, 300));
+
 /** An event as another window may be given it: small, and only of plain values. */
 export function cleanEvent(v: unknown): AnimationEvent | null {
   if (!isObject(v) || typeof v.on !== "string" || !/^t\d{1,5}$/.test(v.on) || !["set", "click", "hover"].includes(String(v.kind))) return null;
@@ -33,7 +36,7 @@ export function cleanAnswer(data: Record<string, unknown>): Answer {
       seen: num(data.report.seen),
       cost: num(data.report.cost),
       out: list(data.report.out, 20).filter(isObject).map((o) => ({ name: words(o.name, 60), line: lineOf(o.line) })),
-      words: list(data.report.words, 400).filter(isObject).map((w) => ({ text: words(w.text, 60), box: box(w.box), size: num(w.size), solid: num(w.solid, 1), lines: num(w.lines, 1), line: lineOf(w.line), weight: num(w.weight, 400), contrast: num(w.contrast, 21) })),
+      words: list(data.report.words, 400).filter(isObject).map((w) => ({ text: words(w.text, 60), box: box(w.box), size: num(w.size), solid: num(w.solid, 1), lines: num(w.lines, 1), line: lineOf(w.line), weight: num(w.weight, 400), contrast: num(w.contrast, 21), ...(isObject(w.under) && { under: { by: words(w.under.by, 80), line: lineOf(w.under.line), struck: w.under.struck === true } }) })),
     };
   }
   return answer;

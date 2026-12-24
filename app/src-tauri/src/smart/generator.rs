@@ -31,6 +31,11 @@ const RUNNER_JS: &str = include_str!("../../../src/generator-kit/runner.js");
 const KIT_JS: &str = include_str!("../../../src/generator-kit/kit.js");
 const DECK_KIT_JS: &str = include_str!("../../../src/generator-kit/deck-kit.js");
 
+/// Where a page's policy and its scripts name the word that lets a script run.
+/// It is a new one for each answer, so no program can have it written into
+/// itself, and the pages take it out of a program's reach.
+pub const NONCE: &str = "{nonce}";
+
 /// The file a request names, when `rest` (the parts of the address after the frame's secret) is
 /// `generator/<file>` and the file is one of the four the runner is made of.
 pub fn file(rest: &[String]) -> Option<(String, Vec<u8>)> {
@@ -41,8 +46,15 @@ pub fn file(rest: &[String]) -> Option<(String, Vec<u8>)> {
         return None;
     }
     let text = match name.as_str() {
-        "animation.html" => super::animation::page(),
-        "runner.html" => RUNNER_HTML,
+        "animation.html" | "runner.html" => {
+            let page = match name.as_str() {
+                "runner.html" => RUNNER_HTML,
+                _ => super::animation::page(),
+            };
+            // Without a random word nothing is served: a known one would open the frame.
+            let word = super::runtime::new_nonce().ok()?;
+            return Some((name.clone(), page.replace(NONCE, &word).into_bytes()));
+        }
         "runner.js" => RUNNER_JS,
         "kit.js" => KIT_JS,
         "deck-kit.js" => DECK_KIT_JS,
