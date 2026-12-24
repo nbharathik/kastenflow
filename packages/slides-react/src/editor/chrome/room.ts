@@ -27,7 +27,7 @@ export function roomFor(width: number, panel: number, filmstrip: number, gallery
 /** The usual width of the filmstrip, until it was made another. */
 const FILMSTRIP = 208;
 
-/** Keeps the window state's `room` in step with the size of the element, the panel and the filmstrip. */
+/** Keeps the window state's `room` in step with the size of the element, the panel and the filmstrip, and tells the styles how wide the panel is (`--ks-panel-width`), so a slide under it can be moved clear of it. */
 export function useRoom(body: RefObject<HTMLElement | null>, ui: EditorUi): void {
   useLayoutEffect(() => {
     const node = body.current;
@@ -36,6 +36,7 @@ export function useRoom(body: RefObject<HTMLElement | null>, ui: EditorUi): void
     const measure = (): void => {
       const { panel, view, filmstripOpen, galleryOpen } = ui.state;
       const editing = view === "edit";
+      node.style.setProperty("--ks-panel-width", `${panel ? Math.min(chrome.state.panelWidth, Math.max(node.clientWidth - 48, 0)) : 0}px`);
       const drawer = node.querySelector<HTMLElement>(".ks-gallery");
       ui.setRoom(roomFor(node.clientWidth, panel ? chrome.state.panelWidth : 0, editing && filmstripOpen ? (ui.memory.filmstripWidth ?? FILMSTRIP) : 0, editing && galleryOpen ? (drawer?.offsetWidth ?? 0) : 0));
     };
