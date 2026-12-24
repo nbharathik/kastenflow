@@ -188,7 +188,7 @@ function Loaded({ path }: { path: string }) {
         </button>
       </div>
 
-      <section id="overview-panel" role="tabpanel" aria-labelledby={`overview-tab-${tabs.findIndex((t) => t.id === current)}`} className="kasten-overview-body">
+      <section id="overview-panel" role="tabpanel" aria-labelledby={`overview-tab-${tabs.findIndex((t) => t.id === current)}`} className="kasten-overview-body" data-keep-scroll="overview">
         {current === "all" && <PinnedSlot scope={{ kind: "project", folder }} />}
         {current === "all" && <AllTab folder={folder} notes={notes} boards={boards} decks={decks} />}
         {current === "captures" && <CapturesTab folder={folder} projectTitle={title} notes={notes} />}

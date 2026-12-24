@@ -14,6 +14,7 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { isDraft, nowAt } from "../drafts";
 import { settleStats } from "../note-stats";
 import { useWorkspace } from "../store";
+import { leftAt, leftIn } from "./left-at";
 import { flushOpenPage, pageView, passTyping, registerPage, type PageView } from "./open-page";
 import { PageSession } from "./page-session";
 import { forgetLegacy, keepUnsaved, legacyUnsavedFor, toRestore, unsavedFor, writeUnsavedNow } from "./unsaved";
@@ -25,7 +26,7 @@ export interface LoadedNote {
   body: string;
   /** Changes on every (re)load, so the editor starts again. */
   version: number;
-  /** Where the reader was, when this is a reload. */
+  /** Where the reader was, when this is a reload or the page comes back. */
   keep: PageView | null;
 }
 
@@ -63,7 +64,8 @@ const retired = new WeakSet<PageSession>();
 /** Whether `one` is the session of the page that is open: it is the hook's current one and has not been closed. */
 const isOpen = (current: { current: PageSession | null }, one: PageSession): boolean => current.current === one && !retired.has(one);
 
-export function useNoteSession(client: VaultClient, path: string) {
+/** `tab` is the tab whose page this is: going back to a page in it goes on where that page was left. */
+export function useNoteSession(client: VaultClient, path: string, tab: string | null = null) {
   const [loaded, setLoaded] = useState<LoadedNote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
@@ -239,7 +241,7 @@ export function useNoteSession(client: VaultClient, path: string) {
       (closed ? closed.then(() => client.read(path)) : client.read(path)).then(
         (note) => {
           mark("open:read-done", path);
-          if (!stale()) start(note);
+          if (!stale()) start(note, leftAt(tab, path));
         },
         (err: unknown) => !stale() && setError(err instanceof Error ? err.message : String(err)),
       );
@@ -251,18 +253,17 @@ export function useNoteSession(client: VaultClient, path: string) {
       cancelled = true;
       cancelFrame?.();
     };
-  }, [client, path, start]);
+  }, [client, path, start, tab]);
 
   /** Set when the page is put away while kept ready (hidden): its editor is gone and its session closed. */
-  const away = useRef<{ session: PageSession; view: PageView | null } | null>(null);
+  const away = useRef<PageSession | null>(null);
   useEffect(() => {
     // Shown again after being kept ready: the session was closed and the
     // editor rebuilt from the text the page was opened with, so read the note
     // back (what was typed was written first) and start again where the reader was.
-    const back = away.current;
+    const old = away.current;
     away.current = null;
-    if (back && session.current === back.session) {
-      const { session: old, view } = back;
+    if (old && session.current === old) {
       setLoaded(null);
       // The tab may have been renamed or moved while it was hidden: read where it is now, not where the session was.
       const where = nowAt(old.path) === nowAt(path) ? old.path : path;
@@ -271,7 +272,7 @@ export function useNoteSession(client: VaultClient, path: string) {
         .then(() => client.read(where))
         .then(
           (fresh) => {
-            if (session.current === old) start(fresh, view);
+            if (session.current === old) start(fresh, leftIn(old));
           },
           // A read that was overtaken (the page opened at its new path meanwhile) has nothing to say.
           (err: unknown) => session.current === old && setError(err instanceof Error ? err.message : String(err)),
@@ -281,7 +282,7 @@ export function useNoteSession(client: VaultClient, path: string) {
       // The page's own cleanups run after this one: its editor is still
       // there to hand over what was typed in its last moments.
       passTyping(session.current);
-      away.current =session.current ? { session: session.current, view: pageView(session.current) } : null;
+      away.current = session.current;
       forget.current?.();
       forget.current = null;
       finish(session.current, true);

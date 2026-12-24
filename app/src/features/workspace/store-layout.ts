@@ -6,6 +6,8 @@ import { rekeyBoard } from "../boards/canvas/state/registry";
 import { usePeek } from "../peek/store";
 import { settleStats } from "./note-stats";
 import { openKind, opensBesideStack } from "./open-kind";
+import { followLeft, startAnew } from "./page/left-at";
+import { forgetPlaceState, placeIn } from "./place-state";
 import { usePrefs } from "./prefs";
 import { moveTabTo, splitOff } from "./tab-moves";
 import * as tabs from "./tabs";
@@ -125,6 +127,17 @@ export function layoutSlice(set: Set, get: Get) {
     const { stack, stackOpen } = get();
     keep({ layout: next, stack, stackOpen });
   };
+  /** Shows a layout in which `place` was opened: a tab that went on to it starts it afresh (a page at its top), also when it showed it before. A tab that shows it already is shown as it was left. */
+  const opened = (next: Layout, place: Place) => {
+    const { id } = tabs.currentTab(next);
+    const was = get().layout.panes.flatMap((p) => p.tabs).find((t) => t.id === id);
+    if (was && !tabs.samePlace(was.place, place)) {
+      forgetPlaceState(placeIn(id, place));
+      if (place.path) startAnew(id, place.path);
+    }
+    apply(next);
+    get().recentVisit(place);
+  };
   const stackChange = (stack: string[], stackOpen: boolean) => {
     set({ stack, stackOpen });
     keep({ layout: get().layout, stack, stackOpen });
@@ -137,6 +150,7 @@ export function layoutSlice(set: Set, get: Get) {
   };
   return {
     apply,
+    opened,
     actions: {
       goBack(steps?: number) {
         step(tabs.goBack, steps);
@@ -145,8 +159,7 @@ export function layoutSlice(set: Set, get: Get) {
         step(tabs.goForward, steps);
       },
       openTab(place: Place) {
-        apply(tabs.openTab(get().layout, place));
-        get().recentVisit(place);
+        opened(tabs.openTab(get().layout, place), place);
       },
       openTabs(places: readonly Place[], pinned: readonly Place[] = []) {
         apply(tabs.openTabs(get().layout, places, pinned));
@@ -173,12 +186,10 @@ export function layoutSlice(set: Set, get: Get) {
       },
       splitRight(place?: Place) {
         const target = place ?? get().place;
-        apply(tabs.split(get().layout, target));
-        get().recentVisit(target);
+        opened(tabs.split(get().layout, target), target);
       },
       openRight(place: Place) {
-        apply(tabs.openRight(get().layout, place, usePrefs.getState().rightReplaces));
-        get().recentVisit(place);
+        opened(tabs.openRight(get().layout, place, usePrefs.getState().rightReplaces), place);
       },
       closePane(paneId: string) {
         apply(tabs.closePane(get().layout, paneId));
@@ -237,6 +248,7 @@ export function layoutSlice(set: Set, get: Get) {
           rekeyBoard(from);
         }
         if (layout !== get().layout) apply(layout);
+        followLeft(moves);
         const stack = get().stack.map((p) => moves.get(p) ?? p);
         if (stack.some((p, i) => p !== get().stack[i])) stackChange(stack, get().stackOpen);
         const peek = usePeek.getState().peek;
