@@ -29,6 +29,7 @@ import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
 import { flushOpenPage } from "../page/open-page";
 import { moveStep } from "../reorder";
+import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
 import { useWorkspace } from "../store";
 import type { Place } from "../tabs";
 import { movable, noteAt } from "../tree";
@@ -37,6 +38,7 @@ import { exportCurrentProject } from "../../projects/export/request";
 import { openCurrentOverview } from "../../projects/overview/open";
 import { setUpSkills } from "../../projects/skills/setup-skills";
 import { saveCurrentProjectAsSetup } from "../../projects/setups/request";
+import { trashCurrentProject } from "../../projects/trash/request";
 import { openSettingsAt } from "../views/settings/jump";
 import { openBackupWizard } from "../../backup/wizard";
 import { useVaultStatus } from "../status";
@@ -61,6 +63,8 @@ const shell = () => useShell.getState();
 
 export const COMMANDS: Command[] = [
   { id: "new-page", label: "New page", words: "create add", run: () => newPageHere() },
+  { id: "back", label: "Back", words: "go to previous page before return history", when: canStepBack, run: stepBack },
+  { id: "forward", label: "Forward", words: "go to next page again history", when: canStepForward, run: stepForward },
   { id: "templates", label: "New page from a template…", words: "template gallery travel trip meeting recipe budget plan spec", run: () => shell().openGallery({}) },
   { id: "kits", label: "Add a starter kit…", words: "kit daily planner second brain para zettelkasten gtd getting things done", run: () => shell().openGallery({ kits: true }) },
   { id: "new-card", label: "Quick note in the Inbox", words: "capture card create", run: () => captureCard() },
@@ -145,6 +149,8 @@ export const COMMANDS: Command[] = [
   { id: "stack-page", label: "Open this page in the side stack", words: "beside heptabase", run: () => onOpenPage((path) => workspace().openInStack(path)) },
   { id: "shortcuts", label: "Keyboard shortcuts", words: "help keys", run: () => shell().setShortcuts(true) },
   ...PAGE_COMMANDS,
+  // After "Go to Trash" and the page's own: what matches a search equally well keeps this order.
+  { id: "trash-project", label: "Move a project to the trash…", words: "delete remove bin project whole everything", run: () => trashCurrentProject() },
   ...SMART_AUTHOR_COMMANDS,
   ...BOARD_COMMANDS,
   ...AGENT_MODE_COMMANDS,

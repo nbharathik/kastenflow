@@ -2,9 +2,10 @@
 // every move it makes, while following the moves the audience's window makes. It keeps in touch: the show says it is there every
 // couple of seconds, and when the show says goodbye or goes quiet the window goes back to waiting for one and asks again.
 
-import type { Deck } from "@kasten-slides/wasm";
+import { type Deck, loadSlides, slidesLoaded } from "@kasten-slides/wasm";
 import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { Boundary } from "../render/Boundary.tsx";
 import { applyPatch } from "./deck-patch.ts";
 import { InkStore } from "./ink/store.ts";
 import { createMediaLink } from "./media.ts";
@@ -13,6 +14,7 @@ import { type Position, type RevealState, fromState, planOf, toState } from "./p
 import { Presenter } from "./Presenter.tsx";
 import { type RehearsalStore, localRehearsals } from "./rehearsal-store.ts";
 import type { ShowLook } from "./show-look.ts";
+import { CloseButton, PresenterStopped, Stopped, Waiting } from "./Stopped.tsx";
 import type { PresentSync } from "./sync.ts";
 import "./presenter.css";
 
@@ -47,7 +49,44 @@ export interface PresenterWindowProps {
   rehearsals?: RehearsalStore;
 }
 
-export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: PresenterWindowProps): JSX.Element {
+/** The presenter's window. Whatever throws in it leaves a window that says so and can be tried again or closed, and the show goes on. */
+export function PresenterWindow(props: PresenterWindowProps): JSX.Element {
+  return (
+    <Boundary
+      fallback={(error, again) => (
+        <Stopped title="The presenter view ran into a problem. The show goes on." error={error}>
+          <button type="button" className="ks-pv-button is-primary" onClick={again}>
+            Try again
+          </button>
+          <CloseButton onClose={props.onClose} />
+        </Stopped>
+      )}
+    >
+      <PresenterPage {...props} />
+    </Boundary>
+  );
+}
+
+/** Whether slides can be drawn as they are meant to be. This window is a page of its own, so it loads the deck engine itself: without it
+ * code, charts, chats and the like are grey boxes. Should it not load, the talk is drawn with those rather than not at all. */
+function useEngine(): boolean {
+  const [settled, setSettled] = useState(slidesLoaded);
+  useEffect(() => {
+    if (settled) return;
+    let live = true;
+    const settle = () => {
+      if (live) setSettled(true);
+    };
+    loadSlides().then(settle, settle);
+    return () => {
+      live = false;
+    };
+  }, [settled]);
+  return settled;
+}
+
+function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWindowProps): JSX.Element {
+  const engine = useEngine();
   const [talk, setTalk] = useState<Talk | null>(null);
   // The talk as it is now, for an edit that arrives before the window has drawn the last one.
   const held = useRef<Talk | null>(null);
@@ -63,6 +102,14 @@ export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: Pres
   const [media] = useState(() => createMediaLink((event) => link.current.post({ type: "media", media: event }), true));
   const [state, setState] = useState<RevealState>({ indexh: 0, indexv: 0 });
   const [ended, setEnded] = useState(false);
+  // The show's deck is too large for what joins the two windows, so it will not come. It is not asked for again (the show would send
+  // all of it each time) until there is another show.
+  const [tooLarge, setTooLarge] = useState(false);
+  const refused = useRef(false);
+  const refuse = useCallback((on: boolean) => {
+    refused.current = on;
+    setTooLarge(on);
+  }, []);
   // The picture the show has up large (its element's id).
   const [zoomed, setZoomed] = useState<string | null>(null);
   const [rehearse, setRehearse] = useState(false);
@@ -79,6 +126,8 @@ export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: Pres
   const lost = useCallback(() => {
     if (alive.current) clearTimeout(alive.current);
     alive.current = null;
+    setZoomed(null);
+    refuse(false);
     if (rehearsing.current) {
       setEnded(true);
     } else {
@@ -87,7 +136,7 @@ export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: Pres
       setEnded(false);
     }
     sync.post({ type: "hello" });
-  }, [sync, put]);
+  }, [sync, put, refuse]);
 
   // The show was heard from: it is there for another while.
   const heard = useCallback(() => {
@@ -101,12 +150,14 @@ export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: Pres
       if (message.type === "deck") {
         heard();
         setEnded(false);
+        refuse(false);
         // The same talk given again (it was asked for twice) is not drawn again, and does not move the window to where the show was.
         if (having.current !== message.since) {
           having.current = message.since;
           // A new talk is no rehearsal until the show says so (it does, right after its deck).
           rehearsing.current = false;
           setRehearse(false);
+          setZoomed(null);
           setState(message.state);
           put({ deck: message.deck, images: message.images, since: message.since });
         }
@@ -140,7 +191,11 @@ export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: Pres
         heard();
         setEnded(false);
         // A show that is there and has not given its deck (the window was reloaded, or the deck went astray): ask for it.
-        if (having.current === null) sync.post({ type: "hello" });
+        if (having.current === null && !refused.current) sync.post({ type: "hello" });
+      } else if (message.type === "toolarge") {
+        // A window that has a talk goes on with the one it has.
+        heard();
+        refuse(true);
       } else if (message.type === "rehearse") {
         heard();
         rehearsing.current = true;
@@ -156,9 +211,9 @@ export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: Pres
       alive.current = null;
       sync.post({ type: "bye" });
     };
-  }, [sync, heard, lost, put, media, ink]);
+  }, [sync, heard, lost, put, refuse, media, ink]);
 
-  const waiting = talk === null || ended;
+  const waiting = (talk === null || ended) && !tooLarge;
   useEffect(() => {
     if (!waiting) return;
     const ask = setInterval(() => sync.post({ type: "hello" }), ASK_MS);
@@ -169,18 +224,24 @@ export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: Pres
   const images = talk?.images;
   const imageUrl = useCallback((path: string) => images?.[path], [images]);
 
+  // `paused` puts the black screen up, or brings the slide back from under a black or a white one; left out, either stays as it is.
   const go = useCallback(
     (position: Position, paused?: boolean) => {
       if (!plan) return;
-      const next: RevealState = { ...toState(plan, position), paused: paused ?? state.paused ?? false, overview: state.overview ?? false };
+      const next: RevealState = { ...toState(plan, position), paused: paused ?? state.paused ?? false, white: paused === undefined ? (state.white ?? false) : false, overview: state.overview ?? false };
       setState(next);
       sync.post({ type: "state", state: next });
     },
-    [plan, state.paused, state.overview, sync],
+    [plan, state.paused, state.white, state.overview, sync],
   );
   const end = useCallback(() => sync.post({ type: "end" }), [sync]);
   const swap = useCallback(() => sync.post({ type: "screen", target: "swap" }), [sync]);
-  const look = useCallback((asked: ShowLook) => sync.post({ type: "look", look: asked }), [sync]);
+  const look = useCallback((asked: ShowLook) => {
+    // The show says where it is once the white screen is up or down there; here it is known at once.
+    const { white } = asked;
+    if (white !== undefined) setState((now) => ({ ...now, white, paused: white ? false : now.paused }));
+    sync.post({ type: "look", look: asked });
+  }, [sync]);
   const zoom = useCallback((element: string | null) => {
     setZoomed(element);
     sync.post({ type: "zoom", element });
@@ -199,21 +260,15 @@ export function PresenterWindow({ sync, onClose, swapScreens, rehearsals }: Pres
     [sync],
   );
 
-  if (!talk || !plan) {
-    return (
-      <div className="ks-presenter is-waiting" role="status">
-        <p>Waiting for the show…</p>
-        {onClose ? (
-          <button type="button" className="ks-pv-button" onClick={onClose}>
-            Close
-          </button>
-        ) : null}
-      </div>
-    );
-  }
+  if (!talk || !plan || !engine) return <Waiting tooLarge={tooLarge} onClose={onClose} />;
+  const position = fromState(plan, state);
+  const paused = state.paused ?? false;
+  const white = state.white ?? false;
   return (
     <>
-      <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={fromState(plan, state)} paused={state.paused ?? false} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} rehearsal={rehearsal} ink={ink} media={media.channel}{...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
+      <Boundary on={[talk.deck, position.h, position.v, position.f]} fallback={(error, again) => <PresenterStopped error={error} again={again} plan={plan} position={position} paused={paused} white={white} onGo={go} onEnd={end} onClose={onClose} />}>
+        <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={position} paused={paused} white={white} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} rehearsal={rehearsal} ink={ink} media={media.channel} {...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
+      </Boundary>
       {ended ? (
         <p className="ks-pv-ended" role="status">
           The presentation has ended.

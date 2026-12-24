@@ -9,7 +9,8 @@ import { iconOf, titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import { MAX_STACK } from "../workspace/store-layout";
 import { projects } from "../workspace/tree";
-import { addTag, addToBoard, announce, cleanTag, moveTo, removeTag, sharedProject, trashAll, type BulkDeps, type Done } from "./bulk";
+import { ProjectsTake } from "../projects/trash/ProjectsTake";
+import { addTag, addToBoard, announce, asksBeforeTrash, cleanTag, moveTo, removeTag, sharedProject, trashAll, type BulkDeps, type Done } from "./bulk";
 import { PAGES, type Row, type TagCount } from "./filters";
 import { Glyph, cards, tagSwatch } from "./parts";
 import { Picker } from "./Picker";
@@ -31,8 +32,6 @@ export interface BulkBarProps {
   onDone(): void;
 }
 
-/** Trashing more than this many asks first. */
-const ASK_OVER = 5;
 /** Room for each toast under the bar, so neither hides the other. */
 const TOAST_ROOM = 44;
 
@@ -246,7 +245,7 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
           icon={<Icon name="trash" className="size-4" />}
           danger
           disabled={Boolean(busy)}
-          onClick={() => (rows.length > ASK_OVER ? setAsking(true) : void run("Trashing", (d) => trashAll(d, paths)))}
+          onClick={() => (asksBeforeTrash(paths) ? setAsking(true) : void run("Trashing", (d) => trashAll(d, paths)))}
         >
           Trash
         </BarButton>
@@ -261,7 +260,7 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
           <Glyph name="close" className="size-4" />
         </button>
       </div>
-      {asking && <ConfirmTrash count={rows.length} onCancel={() => setAsking(false)} onConfirm={() => void run("Trashing", (d) => trashAll(d, paths))} />}
+      {asking && <ConfirmTrash paths={paths} onCancel={() => setAsking(false)} onConfirm={() => void run("Trashing", (d) => trashAll(d, paths))} />}
     </div>
   );
 }
@@ -288,11 +287,12 @@ function BarButton({ icon, open, danger, disabled, onClick, children }: { icon: 
   );
 }
 
-/** "Move 12 cards to the trash?" before trashing more than five. */
-function ConfirmTrash({ count, onCancel, onConfirm }: { count: number; onCancel(): void; onConfirm(): void }) {
+/** "Move 12 cards to the trash?" before trashing more than five, or a project. */
+function ConfirmTrash({ paths, onCancel, onConfirm }: { paths: readonly string[]; onCancel(): void; onConfirm(): void }) {
   return (
-    <ConfirmDialog title={`Move ${cards(count)} to the trash?`} confirm="Move to trash" danger alert onConfirm={onConfirm} onClose={onCancel}>
-      They go to the vault's .trash folder with their paths kept, and each one can come back from Trash.
+    <ConfirmDialog title={`Move ${cards(paths.length)} to the trash?`} confirm="Move to trash" danger alert onConfirm={onConfirm} onClose={onCancel}>
+      <ProjectsTake paths={paths} />
+      <p>They go to the vault's .trash folder with their paths kept, and each one can come back from Trash.</p>
     </ConfirmDialog>
   );
 }

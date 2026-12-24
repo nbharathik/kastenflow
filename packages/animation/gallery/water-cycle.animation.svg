@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>The water cycle</title>
+<desc>Water rises from the sea as vapour, forms a cloud, falls as rain on the hills and flows back to the sea.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "The water cycle",
+  "description": "Water rises from the sea as vapour, forms a cloud, falls as rain on the hills and flows back to the sea.",
+  "width": 960,
+  "height": 540,
+  "start": "auto"
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("Water goes round and round");
+rect({ x: 200, y: 460, w: 400, h: 160, fill: "accent/45" });
+polygon([[400, 540], [400, 440], [560, 330], [680, 390], [800, 250], [960, 400], [960, 540]], { fill: "good/40" });
+const sun = icon("sun", { x: 120, y: 130, size: 90, color: "accent6" });
+const says = (words) => text(words, { x: 480, y: 500, size: 24, weight: 600 });
+const label = says("");
+
+step("The sun warms the sea");
+label.text = "Water rises as vapour";
+const rise = [90, 160, 230, 300].map((x, i) => arrow([x, 360], [x + 30, 220], { color: "accent", curve: i % 2 ? 0.15 : -0.15 }));
+play(indicate(sun), fadeIn(label));
+play(stagger(rise.map((a) => create(a)), 0.15));
+
+step("High up it cools and forms a cloud");
+label.text = "Vapour turns into drops: a cloud";
+const cloud = icon("cloud", { x: 330, y: 150, size: 170, color: "muted" });
+play(fadeIn(cloud), ...rise.map((a) => fadeOut(a)));
+play(cloud.to({ x: 760 }, 1.4));
+
+step("It rains on the hills");
+label.text = "The drops grow heavy and fall";
+const rain = Array.from({ length: 7 }, (_, i) => line([700 + i * 20, 225], [692 + i * 20, 262], { color: "accent", thickness: 4 }));
+play(stagger(rain.map((d) => fadeIn(d, { from: "top" })), 0.08));
+
+step("Rivers carry it back to the sea");
+label.text = "And it begins again";
+play(create(path([[800, 262], [742, 330], [688, 398], [560, 412], [470, 436], [392, 452]], { smooth: true, color: "accent", thickness: 7 })), { seconds: 1.6 });
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="468.75" x="-234.38" y="12.07">Water goes round and round</tspan></text></g><g transform="translate(200 460)"><path d="M-192 -80H192A8 8 0 0 1 200 -72V72A8 8 0 0 1 192 80H-192A8 8 0 0 1 -200 72V-72A8 8 0 0 1 -192 -80Z" fill="#0075de" fill-opacity="0.45" stroke="none"/></g><path d="M400 540L400 440L560 330L680 390L800 250L960 400L960 540Z" fill="#1a7f52" fill-opacity="0.4" stroke="none"/><g transform="translate(120 130)"><g transform="translate(-45 -45) scale(3.75)"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" fill="none" stroke="#8a6508" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></g></g><g transform="translate(480 500)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="24" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="221.88" x="-110.94" y="8.52">And it begins again</tspan></text></g><g transform="translate(760 150)"><g transform="translate(-85 -85) scale(7.0833)"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 10a4 4 0 0 1 0 8z" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></g></g><path d="M700 225L692 262" fill="none" stroke="#0075de" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/><path d="M720 225L712 262" fill="none" stroke="#0075de" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/><path d="M740 225L732 262" fill="none" stroke="#0075de" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/><path d="M760 225L752 262" fill="none" stroke="#0075de" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/><path d="M780 225L772 262" fill="none" stroke="#0075de" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/><path d="M800 225L792 262" fill="none" stroke="#0075de" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/><path d="M820 225L812 262" fill="none" stroke="#0075de" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/><path d="M800 262C790.33 273.33 760.67 307.33 742 330C723.33 352.67 718.33 384.33 688 398C657.67 411.67 596.33 405.67 560 412C523.67 418.33 498 429.33 470 436C442 442.67 405 449.33 392 452" fill="none" stroke="#0075de" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/>
+</svg>

@@ -4,7 +4,7 @@
 
 use tauri::Url;
 
-use crate::guard::{Embeds, may_call, may_navigate};
+use crate::guard::{Embeds, may_call, may_navigate, serves};
 
 const COMMANDS: &[&str] = &[
     "browser_open",
@@ -149,6 +149,52 @@ fn the_main_capability_names_its_webview_and_no_capability_reaches_a_browser_web
         tauri["app"]["security"].get("capabilities").is_none(),
         "capabilities are every file in the folder: a new one is checked above"
     );
+}
+
+#[test]
+fn no_scheme_the_app_serves_files_by_answers_a_browser_webview() {
+    // Every web view can send a request to each of these, so each one asks who sent it. Tauri would
+    // answer for the vault's files itself, to any web view, if the app did not.
+    let app = include_str!("../lib.rs");
+    for (scheme, registered, presenter) in [
+        ("asset", "(vault_files::SCHEME, vault_files::handler)", true),
+        ("smart", "smart::protocol::handler", false),
+        (
+            "diagrams",
+            "serves(ctx.webview_label(), diagrams::protocol::SCHEME)",
+            false,
+        ),
+    ] {
+        for window in WEBVIEWS {
+            assert!(!serves(window, scheme), "{window} {scheme}");
+        }
+        assert!(!serves("capture", scheme) && !serves("identify-0", scheme));
+        assert!(serves("main", scheme), "{scheme}");
+        assert_eq!(serves("presenter", scheme), presenter, "{scheme}");
+        assert!(app.contains(registered), "{scheme} is left to Tauri");
+    }
+    assert_eq!(
+        app.matches("uri_scheme_protocol(").count(),
+        3,
+        "a new scheme says who it answers, and is checked above"
+    );
+}
+
+#[test]
+fn a_page_is_given_no_camera_microphone_place_or_clipboard() {
+    // Linux refuses what nobody answers and Windows asks the person, unless the app says otherwise.
+    let view = include_str!("view.rs");
+    assert!(!view.contains("enable_clipboard_access"));
+    // macOS: the web view library allows the camera and the microphone to every page, and what stops
+    // them is that the app states no use for them.
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let stated = std::fs::read_to_string(folder.join("Info.plist")).unwrap_or_default();
+    assert!(!stated.contains("UsageDescription"), "{stated}");
+    let tauri: serde_json::Value =
+        serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+    for key in ["infoPlist", "entitlements"] {
+        assert!(tauri["bundle"]["macOS"].get(key).is_none(), "{key}");
+    }
 }
 
 #[test]

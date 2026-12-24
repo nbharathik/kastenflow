@@ -21,6 +21,7 @@ import { currentBlock, editSelectedBlock, extendBlockSelection, moveBlock, selec
 import { pickedBlocks } from "./block-range";
 import type { BlockKind } from "./catalog";
 import { deleteRange, duplicateSelected, groupSelected, leaveRange, turnSelected } from "./range-keys";
+import { enterInTodo } from "./structure-keys";
 import { composing } from "../ui/ime";
 
 /** Ctrl+Alt+digit turns the block into Notion's kind for that digit. */
@@ -99,7 +100,7 @@ function bindings(ctx: Ctx): Record<string, Command> {
     "Shift-ArrowDown": extendBlockSelection(1),
     Escape: (state, dispatch, view) => leaveRange(state, dispatch, view) || selectCurrentBlock(state, dispatch, view),
     "Mod-Enter": flip,
-    Enter: enterInToggle,
+    Enter: (state, dispatch, view) => enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
     Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInToggle(state, dispatch, view),
     Delete: deleteRange,
   };

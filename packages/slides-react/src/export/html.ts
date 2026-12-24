@@ -9,7 +9,7 @@ import { toEmbedUrl } from "../embed/embed-url.ts";
 import type { DeliveredFile, SlidesHost } from "../editor/host.ts";
 import notesCss from "../present/notes.css?raw";
 import { fxPlanOf, hasFx } from "../present/fx-plan.ts";
-import { planOf } from "../present/plan.ts";
+import { nothingToShow, planOf } from "../present/plan.ts";
 import presentCss from "../present/present.css?raw";
 import { REVEAL_CSS } from "../present/reveal-css.ts";
 import scrollCss from "../present/scroll.css?raw";
@@ -71,6 +71,8 @@ function embedAddresses(value: unknown): string[] {
 
 /** The deck as a web page. `host` gives the pictures the deck names. */
 export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" | "readImage">, options: HtmlOptions = {}): Promise<HtmlExport> {
+  const nothing = nothingToShow(deck);
+  if (nothing !== null) throw new Error(nothing);
   const plan = planOf(deck);
   const warnings: ExportWarning[] = [];
   const { found, missing } = await readPictures(host, deck);

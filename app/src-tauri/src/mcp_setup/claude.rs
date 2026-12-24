@@ -19,7 +19,8 @@ const LABEL: &str = "Claude Code (also the Code tab in Claude Desktop)";
 const WAIT: Duration = Duration::from_secs(30);
 
 fn run(found: &Found, args: &[String]) -> Result<(Option<i32>, String), String> {
-    ask(&spec(found, args.to_vec(), &home_folder()), WAIT)
+    let at_home = spec(Agent::ClaudeCode, found, args.to_vec(), &home_folder());
+    ask(&at_home, WAIT)
 }
 
 /// What `claude mcp get kasten` printed, read for this program and this vault.

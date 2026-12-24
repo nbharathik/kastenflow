@@ -72,6 +72,17 @@ pub fn may_visit(url: &Url) -> bool {
     host != crate::browser::capture::SENTINEL_HOST
 }
 
+/// The address of the page a tab shows. `arrived` is where the tab was last
+/// seen to arrive, `said` what its web view names now. On macOS and Linux
+/// (`early`) a web view already names a page that is only on its way, and
+/// that may never come, while the page before it is on the screen and answers.
+/// What it says then counts only on the site the tab arrived at: a page that
+/// moves without loading, as a single-page app does.
+pub fn shown(arrived: Url, said: Option<Url>, early: bool) -> Url {
+    said.filter(|said| may_visit(said) && (!early || said.origin() == arrived.origin()))
+        .unwrap_or(arrived)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,6 +151,29 @@ mod tests {
             "https://example.com/{}",
             "a".repeat(5000)
         )));
+    }
+
+    #[test]
+    fn a_page_on_its_way_does_not_lend_its_address_to_the_one_on_the_screen() {
+        let url = |text: &str| Url::parse(text).unwrap();
+        let evil = url("https://evil.example/a");
+        let bank = url("https://bank.example/");
+        assert_eq!(shown(evil.clone(), Some(bank.clone()), true), evil);
+        // Another port or scheme is another site.
+        for other in ["https://evil.example:8443/a", "http://evil.example/a"] {
+            assert_eq!(shown(evil.clone(), Some(url(other)), true), evil, "{other}");
+        }
+        // A page that moves without loading, and a web view that says nothing.
+        let moved = url("https://evil.example/b?c#d");
+        assert_eq!(shown(evil.clone(), Some(moved.clone()), true), moved);
+        assert_eq!(shown(evil.clone(), None, true), evil);
+        let blank = url("about:blank");
+        assert_eq!(shown(blank.clone(), Some(bank.clone()), true), blank);
+        // Where a web view names only the page it shows, it is believed, but never
+        // with an address the tab cannot be at.
+        assert_eq!(shown(evil.clone(), Some(bank.clone()), false), bank);
+        let file = url("file:///etc/passwd");
+        assert_eq!(shown(evil.clone(), Some(file), false), evil);
     }
 
     #[test]

@@ -421,6 +421,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         // --- projects (1.2)
         commands::projects::set_project_state,
         commands::projects::project_summaries,
+        commands::projects::project_contents,
         commands::projects::list_setups,
         commands::projects::preview_setup,
         commands::projects::apply_setup,

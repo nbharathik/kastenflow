@@ -4,8 +4,6 @@
 //! lifts these. The note an op names has been checked for a lock already
 //! (`refusals_with`).
 
-use std::collections::HashSet;
-
 use serde_json::{Map, Value};
 
 use super::Kasten;
@@ -27,9 +25,6 @@ const META_VALUE_BYTES: usize = 2_000;
 
 /// The keys of a saved search.
 const COLLECTION_KEYS: [&str; 6] = ["icon", "query", "when", "filter", "sort", "display"];
-
-/// How far back history is looked at for a session's changes.
-const LOOK_BACK: usize = 20_000;
 
 fn bad(message: impl Into<String>) -> Error {
     Error::Invalid(message.into())
@@ -299,50 +294,5 @@ impl Kasten {
             ))),
             None => Ok(()),
         }
-    }
-
-    /// The commits of an agent session that are not taken back yet. Only a
-    /// commit that carries the session's trailer is one of its: a person's
-    /// commit never is, whatever its words say.
-    pub(super) fn session_commits_left(&self, session: &str) -> Result<Vec<String>> {
-        let log = self.log(None, LOOK_BACK)?;
-        let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
-        Ok(log
-            .iter()
-            .filter(|c| c.session.as_deref() == Some(session) && !undone.contains(c.id.as_str()))
-            .map(|c| c.id.clone())
-            .collect())
-    }
-
-    /// The session has changes left to take back, and none of them is in a
-    /// note that is locked now.
-    fn undo_refusals(&self, session: &str) -> Result<()> {
-        if !self.has_history() {
-            return Err(bad(
-                "This vault keeps no history, so there is nothing to undo",
-            ));
-        }
-        let left = self.session_commits_left(session)?;
-        if left.is_empty() {
-            return Err(bad(
-                "That session has nothing left to undo. list_sessions names the sessions",
-            ));
-        }
-        for commit in left {
-            for changed in self.commit_changes(&commit)? {
-                if changed.path.ends_with(".md")
-                    && self
-                        .vault
-                        .read(&changed.path)
-                        .is_ok_and(|note| super::agent_refusals::locked_for_agents(&note))
-                {
-                    return Err(bad(format!(
-                        "{} is locked now, so an agent cannot take back the changes made to it",
-                        changed.path
-                    )));
-                }
-            }
-        }
-        Ok(())
     }
 }

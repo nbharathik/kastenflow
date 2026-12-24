@@ -49,7 +49,7 @@ type Names<Name extends MethodName> = Name;
 
 /** Reads, new things that touch no file here, and what takes long (the network, a whole vault): left as they are. */
 type Left = Names<
-  | "list" | "notesAt" | "read" | "search" | "backlinks" | "listTrash" | "readTrashed" | "emptyTrash" | "mentions" | "dayMentions" | "related" | "tasks"
+  | "list" | "notesAt" | "read" | "search" | "backlinks" | "projectContents" | "listTrash" | "readTrashed" | "emptyTrash" | "mentions" | "dayMentions" | "related" | "tasks"
   | "history" | "version" | "missingTemplates" | "addStarterTemplates" | "kits" | "addKit" | "addTour" | "commitEdits" | "status" | "startHistory"
   | "pushNow" | "getConfig" | "verify" | "noteStats" | "tagSchemas" | "tagFormulas" | "checkFormula" | "boards" | "board" | "boardsWith" | "decks" | "deck"
   | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"

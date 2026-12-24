@@ -1,0 +1,8 @@
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; -webkit-font-smoothing: antialiased; }
+#stage { position: absolute; inset: 0; }
+#things { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#things text { white-space: pre; pointer-events: none; }
+canvas.layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+[data-target] { outline: none; }
+[data-target]:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; border-radius: 4px; }
+[role="slider"][data-target]:active { cursor: grabbing !important; }

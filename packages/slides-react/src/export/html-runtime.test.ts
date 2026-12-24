@@ -12,6 +12,12 @@ describe("a runtime file in the page", () => {
     expect(made.HIDDEN).toBeUndefined();
   });
 
+  it("takes what it needs from a file beside it, which the page made before it", () => {
+    const keys = wrapModule("export const NEXT = 'n';\nexport const last = () => 'e';\n");
+    const user = wrapModule('// Uses the keys.\nimport { NEXT, last } from "./keys.js";\nexport const both = () => NEXT + last();\n');
+    expect(new Function(`var keys = ${keys}; var user = ${user}; return user.both();`)()).toBe("ne");
+  });
+
   it("does not meet another file's names", () => {
     const a = wrapModule("function calm() { return 'a'; }\nexport const a = () => calm();");
     const b = wrapModule("function calm() { return 'b'; }\nexport const b = () => calm();");

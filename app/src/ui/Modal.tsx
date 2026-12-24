@@ -83,7 +83,8 @@ export function Modal({ label, labelledBy, describedBy, role = "dialog", onClose
       ref={overlay}
       className={`ui-overlay${plain ? " is-high" : ""}`}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && performance.now() - opened.current > DOUBLE_CLICK_MS) close.current();
+        // The mouse's side buttons (3 and 4) go back and forward; they are not a press outside.
+        if (event.button < 3 && event.target === event.currentTarget && performance.now() - opened.current > DOUBLE_CLICK_MS) close.current();
       }}
     >
       <div

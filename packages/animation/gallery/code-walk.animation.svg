@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>Code, line by line</title>
+<desc>A small function that adds the numbers of a list is followed line by line. Beside it, the total grows from 0 to 9.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "Code, line by line",
+  "description": "A small function that adds the numbers of a list is followed line by line. Beside it, the total grows from 0 to 9.",
+  "width": 960,
+  "height": 540,
+  "start": "auto"
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("What does this function do?");
+const lines = code(`function sum(list) {
+  let total = 0;
+  for (const n of list) {
+    total = total + n;
+  }
+  return total;
+}`, { left: 70, y: 270, size: 24 });
+const list = cells([4, 3, 2], { x: 760, y: 180, size: 62 });
+text("list", { at: leftOf(list, 18), size: 22, color: "muted" });
+const box = rect({ w: 120, h: 70, x: 760, y: 340, label: "", labelSize: 34 });
+const name = text("total", { at: leftOf(box, 18), size: 22, color: "muted" });
+box.hide();
+name.hide();
+
+step("It is given a list");
+play(lines.focus(1), indicate(list));
+step("The total begins at 0");
+box.labelText.text = "0";
+play(lines.focus(2), fadeIn(box), fadeIn(name));
+let total = 0;
+[4, 3, 2].forEach((n, i) => {
+  step(`Add ${n}`);
+  play(lines.focus(3, 4), list.cell(i).to({ fill: "accent2/40" }));
+  total += n;
+  play(countTo(box.labelText, total, 0.5), indicate(box));
+});
+step("And gives the total back");
+play(lines.focus(6), box.to({ color: "good" }), indicate(box));
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="462.59" x="-231.3" y="12.07">What does this function do?</tspan></text></g><g transform="translate(70 162)"><g opacity="0.28"><text font-family="ui-monospace, Menlo, Consolas, monospace" font-size="24" y="8.16"><tspan fill="#0075de" x="0">function</tspan><tspan fill="#31302e" x="115.59"> </tspan><tspan fill="#31302e" x="130.04">sum</tspan><tspan fill="#31302e" x="173.39">(</tspan><tspan fill="#31302e" x="187.84">list</tspan><tspan fill="#31302e" x="245.64">)</tspan><tspan fill="#31302e" x="260.09"> </tspan><tspan fill="#31302e" x="274.54">{</tspan></text></g><g opacity="0.28" transform="translate(0 36)"><text font-family="ui-monospace, Menlo, Consolas, monospace" font-size="24" y="8.16" xml:space="preserve"><tspan fill="#31302e" x="0">  </tspan><tspan fill="#0075de" x="28.9">let</tspan><tspan fill="#31302e" x="72.25"> </tspan><tspan fill="#31302e" x="86.7">total</tspan><tspan fill="#31302e" x="158.94"> </tspan><tspan fill="#31302e" x="173.39">=</tspan><tspan fill="#31302e" x="187.84"> </tspan><tspan fill="#c2500a" x="202.29">0</tspan><tspan fill="#31302e" x="216.74">;</tspan></text></g><g opacity="0.28" transform="translate(0 72)"><text font-family="ui-monospace, Menlo, Consolas, monospace" font-size="24" y="8.16" xml:space="preserve"><tspan fill="#31302e" x="0">  </tspan><tspan fill="#0075de" x="28.9">for</tspan><tspan fill="#31302e" x="72.25"> </tspan><tspan fill="#31302e" x="86.7">(</tspan><tspan fill="#0075de" x="101.14">const</tspan><tspan fill="#31302e" x="173.39"> </tspan><tspan fill="#31302e" x="187.84">n</tspan><tspan fill="#31302e" x="202.29"> </tspan><tspan fill="#0075de" x="216.74">of</tspan><tspan fill="#31302e" x="245.64"> </tspan><tspan fill="#31302e" x="260.09">list</tspan><tspan fill="#31302e" x="317.88">)</tspan><tspan fill="#31302e" x="332.33"> </tspan><tspan fill="#31302e" x="346.78">{</tspan></text></g><g opacity="0.28" transform="translate(0 108)"><text font-family="ui-monospace, Menlo, Consolas, monospace" font-size="24" y="8.16" xml:space="preserve"><tspan fill="#31302e" x="0">    </tspan><tspan fill="#31302e" x="57.8">total</tspan><tspan fill="#31302e" x="130.04"> </tspan><tspan fill="#31302e" x="144.49">=</tspan><tspan fill="#31302e" x="158.94"> </tspan><tspan fill="#31302e" x="173.39">total</tspan><tspan fill="#31302e" x="245.64"> </tspan><tspan fill="#31302e" x="260.09">+</tspan><tspan fill="#31302e" x="274.54"> </tspan><tspan fill="#31302e" x="288.98">n</tspan><tspan fill="#31302e" x="303.43">;</tspan></text></g><g opacity="0.28" transform="translate(0 144)"><text font-family="ui-monospace, Menlo, Consolas, monospace" font-size="24" y="8.16" xml:space="preserve"><tspan fill="#31302e" x="0">  </tspan><tspan fill="#31302e" x="28.9">}</tspan></text></g><g transform="translate(0 180)"><text font-family="ui-monospace, Menlo, Consolas, monospace" font-size="24" y="8.16" xml:space="preserve"><tspan fill="#31302e" x="0">  </tspan><tspan fill="#0075de" x="28.9">return</tspan><tspan fill="#31302e" x="115.59"> </tspan><tspan fill="#31302e" x="130.04">total</tspan><tspan fill="#31302e" x="202.29">;</tspan></text></g><g opacity="0.28" transform="translate(0 216)"><text font-family="ui-monospace, Menlo, Consolas, monospace" font-size="24" y="8.16"><tspan fill="#31302e" x="0">}</tspan></text></g></g><g transform="translate(280 -90)"><g transform="translate(414 270)"><path d="M-25 -31H25A6 6 0 0 1 31 -25V25A6 6 0 0 1 25 31H-25A6 6 0 0 1 -31 25V-25A6 6 0 0 1 -25 -31Z" fill="#c2500a" fill-opacity="0.4" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="14.54" x="-7.27" y="7.81">4</tspan></text></g><g transform="translate(480 270)"><path d="M-25 -31H25A6 6 0 0 1 31 -25V25A6 6 0 0 1 25 31H-25A6 6 0 0 1 -31 25V-25A6 6 0 0 1 -25 -31Z" fill="#c2500a" fill-opacity="0.4" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="13.89" x="-6.94" y="7.81">3</tspan></text></g><g transform="translate(546 270)"><path d="M-25 -31H25A6 6 0 0 1 31 -25V25A6 6 0 0 1 25 31H-25A6 6 0 0 1 -31 25V-25A6 6 0 0 1 -25 -31Z" fill="#c2500a" fill-opacity="0.4" stroke="#d6d4d0" stroke-linejoin="round" stroke-width="1.5"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="13.63" x="-6.82" y="7.81">2</tspan></text></g></g><g transform="translate(630.03 180)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="29.94" x="-14.97" y="7.81">list</tspan></text></g><g transform="translate(760 340)"><path d="M-52 -35H52A8 8 0 0 1 60 -27V27A8 8 0 0 1 52 35H-52A8 8 0 0 1 -60 27V-27A8 8 0 0 1 -52 -35Z" fill="#1a7f52" fill-opacity="0.16" stroke="#1a7f52" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="21.58" x="-10.79" y="12.07">9</tspan></text></g><g transform="translate(659.17 340)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="45.67" x="-22.83" y="7.81">total</tspan></text></g>
+</svg>

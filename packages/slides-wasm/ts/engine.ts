@@ -10,16 +10,30 @@ import { type LintOptions, lintArguments } from "./lint.ts";
 import { referencesVersion } from "./references.ts";
 
 let ready: Promise<void> | null = null;
+let loaded = false;
 
 /**
  * Loads the WebAssembly module once. In a browser, call it with no argument:
  * the bundler finds the .wasm file beside the glue code. Where there is no
  * fetch to it (tests, a worker with the bytes at hand), pass the bytes or a
- * compiled module.
+ * compiled module. A load that failed is not kept: the next call tries again.
  */
 export function loadSlides(source?: InitInput | Promise<InitInput>): Promise<void> {
-  ready ??= init(source === undefined ? undefined : { module_or_path: source }).then(() => undefined);
+  ready ??= init(source === undefined ? undefined : { module_or_path: source }).then(
+    () => {
+      loaded = true;
+    },
+    (error: unknown) => {
+      ready = null;
+      throw error;
+    },
+  );
   return ready;
+}
+
+/** Whether the module is loaded, so that a page can draw a deck at once instead of waiting a turn for `loadSlides`. */
+export function slidesLoaded(): boolean {
+  return loaded;
 }
 
 /** What an operation does: what it returned, and what changed. */
@@ -36,7 +50,8 @@ export interface OpSpec {
   output: unknown;
 }
 
-export type Listener = (deck: Deck, changes: Changes) => void;
+/** `joined` says that the change is part of the last step of undo rather than one of its own (`applyIntoLast`). */
+export type Listener = (deck: Deck, changes: Changes, joined: boolean) => void;
 
 /** What a new deck is made of besides its title and theme. */
 export interface NewDeckOptions {
@@ -124,9 +139,9 @@ export class DeckEngine {
     return () => this.listeners.delete(listener);
   }
 
-  private take(changes: Changes): void {
+  private take(changes: Changes, joined = false): void {
     this.current = applyChanges(this.current, changes);
-    for (const listener of this.listeners) listener(this.current, changes);
+    for (const listener of this.listeners) listener(this.current, changes, joined);
   }
 
   /** Applies an operation by name. Throws a `SlidesError` and changes nothing if it cannot be done. */
@@ -142,8 +157,10 @@ export class DeckEngine {
    * it is a step of its own, as `apply` makes it.
    */
   applyIntoLast<K extends OpName>(op: K, input: OpMap[K]["input"]): Applied<K> {
+    const step = this.undoLabel;
     const applied = JSON.parse(guard(() => this.raw.applyIntoLast(op, JSON.stringify(input)))) as Applied<K>;
-    this.take(applied.changes);
+    // A step of its own has its own name, or is the first there is.
+    this.take(applied.changes, step !== undefined && step === this.undoLabel);
     return applied;
   }
 

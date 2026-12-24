@@ -1,6 +1,7 @@
 export { PresentMode, imagesOf } from "./PresentMode.tsx";
 export type { PresentModeProps } from "./PresentMode.tsx";
-export { openPresentation, presenting } from "./open.tsx";
+export { claimShow, openPresentation, presenting } from "./open.tsx";
+export { nothingToShow } from "./plan.ts";
 export { readControls, readKeepInk, readToolbar, writeControls, writeKeepInk } from "./options.ts";
 export { readMatte } from "./matte.ts";
 export { showScreens } from "./start.ts";

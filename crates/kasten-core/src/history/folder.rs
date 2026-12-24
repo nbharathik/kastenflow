@@ -68,21 +68,23 @@ pub(super) fn stays_inside(repo: &Repository, root: &Path) -> Result<()> {
 /// Adds the local files to the vault's `.gitignore`, in a repository
 /// Kasten starts.
 pub(super) fn ignore_local(root: &Path) -> std::io::Result<()> {
-    add_lines(&root.join(".gitignore"))
+    add_lines(&root.join(".gitignore"), LOCAL_FILES.lines())
 }
 
 /// Adds the local files to the repository's own ignore list, which stays
 /// on this computer, for a repository another tool made: its `.gitignore`
 /// is the vault's, and left alone.
 pub(super) fn exclude_local(root: &Path) -> std::io::Result<()> {
-    add_lines(&root.join(".git/info/exclude"))
+    add_lines(&root.join(".git/info/exclude"), LOCAL_FILES.lines())
 }
 
 /// Adds the ignore lines `file` lacks, keeping what it holds.
-fn add_lines(file: &Path) -> std::io::Result<()> {
+pub(super) fn add_lines<'a>(
+    file: &Path,
+    lines: impl Iterator<Item = &'a str>,
+) -> std::io::Result<()> {
     let existing = std::fs::read_to_string(file).unwrap_or_default();
-    let missing: String = LOCAL_FILES
-        .lines()
+    let missing: String = lines
         .filter(|l| !existing.lines().any(|e| e.trim() == *l))
         .map(|l| format!("{l}\n"))
         .collect();

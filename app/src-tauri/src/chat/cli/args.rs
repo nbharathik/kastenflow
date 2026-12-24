@@ -113,13 +113,20 @@ pub fn opencode_config(server: &McpServer) -> Value {
     })
 }
 
-/// What the app sets in OpenCode's environment.
+/// What the app sets in OpenCode's environment for a turn.
 pub fn opencode_env(server: &McpServer) -> Vec<(String, String)> {
+    let mut env = vec![(
+        "OPENCODE_CONFIG_CONTENT".to_owned(),
+        opencode_config(server).to_string(),
+    )];
+    env.extend(opencode_limits());
+    env
+}
+
+/// The part of it that only limits OpenCode, set whatever it is started for: a
+/// turn, or a question about its version or its accounts.
+pub fn opencode_limits() -> Vec<(String, String)> {
     vec![
-        (
-            "OPENCODE_CONFIG_CONTENT".to_owned(),
-            opencode_config(server).to_string(),
-        ),
         (
             "OPENCODE_PERMISSION".to_owned(),
             opencode_permission().to_string(),

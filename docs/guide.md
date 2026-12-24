@@ -24,6 +24,7 @@ change is saved in the vault's history.
 Longer guides, one for each bigger feature:
 
 - [Back up to GitHub](backup.md): the setup, sign-in choices, status, other computers
+- [Your notes on your phone](on-your-phone.md): read and capture from a phone's browser
 - [Plugins](plugins.md): draw.io, LaTeX and Browser
 - [LaTeX documents](latex.md)
 - [The chat panel](chat.md): selected text, chat history, switching pages
@@ -119,6 +120,7 @@ again on the new computer. More ways to back up are under
 - Present a board: each section is a slide, shown full screen.
 - Keys make things, the right button pans, and a mind-map mode grows ideas as a tree.
 - A board keeps quiet while you work: choosing something shows one small colour dot (press it for the colours, or use the keys 1 to 9), the tools are a slim strip on the left that rests faintly until the pointer comes, and `\` hides every bar. A double-click on empty space makes a card or a sticky, as you chose; **More** at the top right holds layout, brainstorm, find and the rest.
+- **Ctrl+Z** takes back your own steps on a board. What an agent or another app changed since stays as it is, and a notice names it.
 - A card on two boards is the same note on both.
 - Diagrams are flowcharts, architecture and sketches drawn in an editor of their own, shown as pictures in pages, slides and whiteboards. See [Diagrams](#diagrams).
 
@@ -159,7 +161,7 @@ A project is a folder with its own page; see [Your vault](#your-vault). The **Pr
 **The hub.**
 - Open it with the grid button beside the sidebar's Projects heading, **Projects** in the sidebar's list of views, or **Go to Projects** in the palette. Every project is a card (or a row, with the **gallery or list** switch, which is remembered) with its icon, title and summary, a status chip, a health dot, a progress bar ("5 of 8 done"), open and overdue to-dos, the next action, when it was last touched, and how many pages, boards and decks it holds. The to-do counts add the project's `#task` notes and its `- [ ]` lines.
 - The strip above the cards counts **active** projects, **overdue** to-dos, **reviews due** and **stale** projects (active and untouched for 30 days); press one to narrow the list to it. Below it, status chips with counts (Active, Paused, Done), an **Archived** toggle that shows only archived projects, a search over titles and summaries, and a sort: pinned first and in your order, recently active, name, or overdue first.
-- Click a card to open the project's overview; **Project page** opens the page itself. The ••• button (or a right-click, or the menu key) opens it in a tab or to the right, **Resume workspace** (when a [tab set](#a-tour-of-the-app) is linked to the project), sets the status or health, pins or unpins, moves it earlier or later (in your own order), starts a **New update**, offers the **Review** items below, and archives. Changing a status, a health or the archive shows a notice with **Undo**.
+- Click a card to open the project's overview; **Project page** opens the page itself. The ••• button (or a right-click, or the menu key) opens it in a tab or to the right, **Resume workspace** (when a [tab set](#a-tour-of-the-app) is linked to the project), sets the status or health, pins or unpins, moves it earlier or later (in your own order), starts a **New update**, offers the **Review** items below, archives, and moves the project to the trash. Changing a status, a health or the archive shows a notice with **Undo**.
 - By keyboard: one tab stop for the list, then the arrows, Home and End; Enter opens the overview and Shift+Enter the page; **P** pins; Alt with the arrows moves a project in your own order; `/` goes to the search.
 - **New project** asks for a name and a setup (below), shows **What it makes** before anything is written, and makes it all as one change that **Undo** takes back. Home's optional Projects row shows pinned projects first, then the one changed most recently, with their status.
 
@@ -171,6 +173,8 @@ A project is a folder with its own page; see [Your vault](#your-vault). The **Pr
 - **Daily review** and **Weekly review** gather these along with captures to triage and what is overdue; see [A tour of the app](#a-tour-of-the-app).
 
 **Setups.** When you start a project you can choose **Research** (research questions, a literature review with a reading list, a literature map, and `reading` and `experiment` tags), **Writing** (an outline, a draft, a style sheet and a structure board), **Presentation** (talk notes, a starter deck and a storyboard board), or **Blank**. A setup adds its pages, whiteboard and sometimes a deck inside the new project's folder, as one change, and never replaces a file. The preview lists every file it will make. Agents cannot apply a setup.
+
+**A project to the trash, and back.** **Move to Trash** is at the foot of a project card's menu, of its row's menu in the sidebar and of the project page's own menu, and **Move a project to the trash…** is in the palette. A project goes whole: its page takes everything in the project's folder along (pages, whiteboards, decks, diagrams and every other file), and the sub-pages of its pages wherever they are filed. You are told what goes before it does ("ToolBIM, 5 pages, 1 board and 1 deck go to the trash"). **Undo** in the notice brings all of it back; so does **Restore** in the Trash view, where the project is one row with its counts. If another project has taken its folder meanwhile, it comes back beside that one, and its own links and whiteboards follow.
 
 **Export and import a project.**
 - **Export a project…** (the palette, a project card's menu, a project's row in the sidebar, or Settings → History and backup) shows what will be written before it writes anything: the project's pages, boards and decks, the pictures and PDFs they use with their highlights, the tag schemas their notes use, and the works they cite as a `references.bib`. The history, `.kasten/`, the trash, chats and settings are never included. It writes into a new or empty folder outside the vault, with a manifest that records every file's size and checksum, so a damaged or edited bundle is refused on the way in.
@@ -281,7 +285,7 @@ Diagrams are flowcharts, architecture drawings and sketches. Choose **Diagrams**
 **The editor is an optional download.** It is draw.io (diagrams.net), an open source editor by JGraph Ltd, and it is not part of KastenFlow. **Install diagram editor** in Diagrams (or in Settings, Diagrams) downloads one pinned version, about 48 MB, from GitHub once, checks its size and checksum, and keeps it in KastenFlow's data folder, never your vault; **Remove** deletes it again. Until it is installed you can still look at diagrams, move them, export their SVG picture and show them in pages and whiteboards; drawing and changing them, and their PNG pictures (for a slide, or **Export as PNG** and **Copy as image**), need it. It runs in a sandboxed frame that cannot reach your notes or the web. See [Third-party software](third-party.md) for its licence and credit.
 
 **Draw.**
-- A diagram opens in a tab of its own, and its changes are saved as you draw: the source after a short pause and the picture when you stop for a moment, when you leave the tab and when you close KastenFlow. The editor has its own undo while the diagram is open; **History** is how you go back afterwards. If the file changed somewhere else while it was open (an agent, another app), what you draw is kept in a copy beside it, `name (conflict …).drawio`, and the tab follows the copy.
+- A diagram opens in a tab of its own, and its changes are saved as you draw: the source after a short pause and the picture when you stop for a moment, when you leave the tab and when you close KastenFlow. The editor has its own undo while the diagram is open; **History** is how you go back afterwards. If the file changed somewhere else while it was open (an agent, another app), what you draw is kept in a copy beside it, `name (conflict …).drawio`, and the tab follows the copy. If it was moved or deleted outside KastenFlow, what you draw goes on as a diagram of its own. A change that cannot be saved (a full disk, a locked file) is tried again until it is, also after you close the diagram.
 - **New diagram → From a draw.io template…** starts from the editor's template gallery.
 - A link in a diagram opens a web address in your browser, and `[[Page]]` opens that page.
 - **Export as SVG** and **Export as PNG** (or **Copy as image**) are in the menu beside the title; **Copy embed for a page** copies `![[name.drawio]]`.
@@ -640,9 +644,13 @@ web links in**; Shift+click uses the other way).
   closes the one you used least recently, never the page beside a slide.
 - Some sites, Google among them, may refuse to sign you in inside an embedded
   browser. The arrow beside the address opens the page in your system browser.
+- **What a page may use.** KastenFlow gives a page no camera, microphone,
+  location, clipboard or notifications. On Windows the system asks you, naming
+  the site; on macOS and Linux the answer is always no.
 - Menus and dialogs that open over a page hide it for a moment, as a web page
   is drawn above everything else in the window. **Clear browsing data** is in
-  Settings → Browser.
+  Settings → Browser. On a Mac it needs macOS 14 or later: before that the
+  browser's data is kept together with KastenFlow's own settings.
 
 ## Captures and the browser extension
 
@@ -687,7 +695,7 @@ extension, and it only works while KastenFlow is running.
 KastenFlow serves its vault over [MCP](https://modelcontextprotocol.io). Agents read, search and write through the same core and guardrails as the app:
 
 - locked notes and oversized writes are refused (lock a page from its menu with **Lock for agents**);
-- templates, big removals (a diagram that loses a lot of its drawing, a deck that loses slides) and bursts of changes wait for your review, and so does anything sent to the trash that is a whiteboard, a deck or a diagram;
+- templates, big removals (a diagram that loses a lot of its drawing, a deck that loses slides) and bursts of changes wait for your review, and so does anything sent to the trash that is a whiteboard, a deck or a diagram; a whole project waits in every mode, and the review says all that would go with it;
 - every agent session can be undone;
 - how much agents may do without asking is yours to set, for the whole vault or per project: Review everything, Balanced or Autonomous. See [Agent modes](agents.md), and [MCP tools](mcp-tools.md) for what agents can do.
 

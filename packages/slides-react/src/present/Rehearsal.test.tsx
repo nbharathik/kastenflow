@@ -4,9 +4,10 @@
 import type { Deck, Slide } from "@kasten-slides/wasm";
 import { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { plainDeck } from "../render/testing/decks.ts";
+import { loadEngine } from "../test/engine.ts";
 import type { RehearsalRecord } from "./rehearsal.ts";
 import { recordOf, revisionOf } from "./rehearsal.ts";
 import { type RehearsalStore } from "./rehearsal-store.ts";
@@ -22,6 +23,8 @@ const deck: Deck = { ...plainDeck([]).deck, title: "The talk", slides: [slide("a
 
 let host: HTMLDivElement;
 let root: Root;
+
+beforeAll(loadEngine);
 
 beforeEach(() => {
   vi.useFakeTimers();

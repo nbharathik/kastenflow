@@ -78,7 +78,7 @@
   min-width: 0;
   padding: var(--space-2);
   border-radius: var(--radius-md);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  box-shadow: var(--shadow-ring);
 }
 
 .design-cell > div {
@@ -105,7 +105,7 @@
   width: 32px;
   height: 32px;
   border-radius: var(--radius-sm);
-  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  box-shadow: var(--shadow-ring-strong);
 }
 
 .design-sample {
@@ -148,7 +148,7 @@
   height: 100%;
   border-radius: var(--radius-md);
   background: var(--color-panel);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  box-shadow: var(--shadow-ring);
 }
 
 .design-icon {
@@ -159,7 +159,7 @@
   padding: var(--space-2);
   border-radius: var(--radius-md);
   color: var(--color-ink);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  box-shadow: var(--shadow-ring);
 }
 
 .design-icon .design-name {
@@ -177,11 +177,27 @@
   width: 56px;
   height: 56px;
   background: var(--color-well);
-  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  box-shadow: var(--shadow-ring-strong);
 }
 
 .design-space {
   height: 12px;
   background: var(--color-ink);
   border-radius: var(--radius-xs);
+}
+
+/* A box a list scrolls in, as a pane would hold it. */
+.design-frame {
+  position: relative;
+  overflow: auto;
+  max-width: 100%;
+  border-radius: var(--radius-xl);
+  box-shadow: 0 0 0 1px var(--color-line-strong);
+}
+
+/* The states of a row, held as the keys and the pointer would show them. */
+.design-held .design-current {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
+  border-radius: var(--radius-md);
 }

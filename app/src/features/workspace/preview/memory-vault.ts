@@ -49,8 +49,8 @@ import { dayMentionsIn } from "./day-mentions";
 import { dueAt } from "./day-times";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
-import { MemoryJournals } from "./memory-journals";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
+import { MemoryProjectTrash } from "./memory-project-trash";
 import { findUnderIn, planReplace } from "./memory-replace";
 import { setUpSkills } from "./memory-skills";
 import { appendUnder, parseSchema, propsBlock, replaceSection } from "./memory-extras";
@@ -82,7 +82,7 @@ const PREVIEW_BATCH = "Making many changes as one needs the desktop app; the bro
 
 const PREVIEW_IMPORT = "Importing reads a folder on your computer, so it needs the desktop app. The browser preview keeps its notes in the browser.";
 
-export class MemoryVault extends MemoryJournals implements VaultClient {
+export class MemoryVault extends MemoryProjectTrash implements VaultClient {
   /** Each note's to-dos, with the text they were read from. */
   private taskCache = new Map<string, { text: string; found: Omit<TaskRow, "path" | "title" | "icon">[] }>();
 

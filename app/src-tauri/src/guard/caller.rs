@@ -36,6 +36,6 @@ pub(super) fn caller_allowed(window: &str, origin: Option<&str>, command: &str) 
 }
 
 /// Whether `origin` (`scheme://host[:port]`, or `null`) is the app's own page's.
-fn own_origin(origin: &str) -> bool {
+pub(crate) fn own_origin(origin: &str) -> bool {
     Url::parse(origin).is_ok_and(|url| url.scheme() != "about" && own_page(&url))
 }

@@ -2,9 +2,9 @@
 // Slides home draws a thumbnail but at the width of the page, with arrows and
 // a count to look through it, and two icons: Present and Open. Nothing here edits the deck.
 
-import { SlideView } from "@kasten-slides/react";
+import { ScaledSlide, SlideBoundary, SlideView } from "@kasten-slides/react";
 import type { Deck } from "@kasten-slides/wasm";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { fileUrl } from "../../lib/vault/file-url";
 import { IconButton } from "../../ui/Button";
@@ -45,25 +45,16 @@ function useDeck(path: string): Loaded {
 
 /** The slide, scaled to the width it is given. */
 function Slide({ deck, at }: { deck: Deck; at: number }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element) return;
-    const read = () => setWidth(element.clientWidth);
-    read();
-    const watcher = new ResizeObserver(read);
-    watcher.observe(element);
-    return () => watcher.disconnect();
-  }, []);
   const slide = deck.slides[at];
   return (
-    <div ref={box} className="relative w-full overflow-hidden bg-canvas" style={{ aspectRatio: `${deck.size.w} / ${deck.size.h}` }} aria-hidden="true">
-      {slide && width > 0 && (
-        <div style={{ width: deck.size.w, height: deck.size.h, transform: `scale(${width / deck.size.w})`, transformOrigin: "0 0" }}>
-          <SlideView deck={deck} slide={slide} number={at + 1} count={deck.slides.length} mode="thumbnail" imageUrl={imageUrl} />
-        </div>
-      )}
+    <div aria-hidden="true">
+      <ScaledSlide size={deck.size} className="w-full bg-canvas">
+        {slide && (
+          <SlideBoundary size={deck.size} on={[slide]}>
+            <SlideView deck={deck} slide={slide} number={at + 1} count={deck.slides.length} mode="thumbnail" imageUrl={imageUrl} />
+          </SlideBoundary>
+        )}
+      </ScaledSlide>
     </div>
   );
 }
@@ -80,6 +71,9 @@ export function DeckEmbedView({ path }: { path: string }) {
   const at = Math.min(index, count - 1);
   const go = (to: number) => setIndex(Math.max(0, Math.min(count - 1, to)));
   const { client, openPath, toast } = useWorkspace.getState();
+  const present = () => {
+    if (client) void presentFrom(client, path, deck, at, toast).catch((err: unknown) => toast(`Presenting failed: ${err instanceof Error ? err.message : String(err)}`));
+  };
   return (
     <div
       className="kasten-deck-view"
@@ -97,7 +91,7 @@ export function DeckEmbedView({ path }: { path: string }) {
         </span>
         <IconButton icon="chevron" label="Next slide" size="sm" disabled={at === count - 1} onClick={() => go(at + 1)} />
         <span className="flex-1" />
-        <IconButton icon="present" label="Present from this slide" size="sm" onClick={() => client && void presentFrom(client, path, deck, at, toast)} />
+        <IconButton icon="present" label="Present from this slide" size="sm" onClick={present} />
         <IconButton icon="arrow-up-right" label="Open the deck" size="sm" onClick={() => openPath(path)} />
       </div>
     </div>

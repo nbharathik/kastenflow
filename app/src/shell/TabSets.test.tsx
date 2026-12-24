@@ -6,6 +6,7 @@ import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { derive } from "../features/workspace/store-layout";
 import { focusedPane, initialLayout } from "../features/workspace/tabs";
+import { openVaultWindow } from "../features/workspace/vault-window";
 import { TabSets } from "./TabSets";
 
 const page = (path: string) => ({ view: "page" as const, path });
@@ -14,8 +15,9 @@ const openPaths = () => pane().tabs.map((t) => t.place.path ?? t.place.view);
 
 beforeEach(() => {
   localStorage.clear();
+  openVaultWindow("/notes");
   usePrefs.setState({ tabSets: [] });
-  useWorkspace.setState({ ...derive(initialLayout()), recent: [] });
+  useWorkspace.setState({ ...derive(initialLayout()), recent: [], toasts: [] });
 });
 afterEach(cleanup);
 
@@ -38,7 +40,7 @@ describe("tab sets", () => {
         ],
       },
     ]);
-    expect(JSON.parse(localStorage.getItem("kasten.prefs")!).tabSets[0].name).toBe("Reading");
+    expect(JSON.parse(localStorage.getItem("kasten.window:/notes")!).tabSets[0].name).toBe("Reading");
 
     // Close them all, then bring the set back.
     act(() => useWorkspace.setState({ ...derive(initialLayout()) }));
@@ -90,6 +92,41 @@ describe("tab sets", () => {
     expect((menu.getByRole("checkbox", { name: /Save layout too/ }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(menu.getByRole("button", { name: "Save" }));
     expect(usePrefs.getState().tabSets[0]).toMatchObject({ name: "Presentation prep", layout: { panes: [{ tabs: [0] }] } });
+  });
+
+  it("says when a set takes the place of one with the same name, or is forgotten, and can undo both", () => {
+    const names = () => usePrefs.getState().tabSets.map((s) => [s.name, ...s.tabs.map((t) => t.place.path)]);
+    const undo = () => act(() => useWorkspace.getState().toasts.at(-1)!.action!.run());
+    act(() => useWorkspace.getState().openTabs([page("library/a.md")], []));
+    const { rerender } = render(<TabSets pane={pane()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Tab sets" }));
+    const menu = within(screen.getByRole("dialog", { name: "Tab sets" }));
+    const save = (name: string) => {
+      const field = menu.getByRole("textbox", { name: "Name for the tabs open here" });
+      fireEvent.change(field, { target: { value: name } });
+      fireEvent.submit(field.closest("form")!);
+    };
+    save("Reading");
+    save("Trip");
+    expect(useWorkspace.getState().toasts).toEqual([]);
+    act(() => useWorkspace.getState().openTab(page("library/b.md")));
+    rerender(<TabSets pane={pane()} />);
+    save("reading");
+    expect(names()).toEqual([["reading", "library/a.md", "library/b.md"], ["Trip", "library/a.md"]]);
+    expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("Replaced the tab set “Reading”");
+    const early = useWorkspace.getState().toasts.at(-1)!.action!;
+    undo();
+    expect(names()).toEqual([["Reading", "library/a.md"], ["Trip", "library/a.md"]]);
+
+    fireEvent.click(menu.getByRole("button", { name: "Forget the set Reading" }));
+    expect(names()).toEqual([["Trip", "library/a.md"]]);
+    expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("Forgot the tab set “Reading”");
+    undo();
+    expect(names()).toEqual([["Reading", "library/a.md"], ["Trip", "library/a.md"]]);
+    // An Undo that is too late says so, and changes nothing.
+    act(() => early.run());
+    expect(names()).toHaveLength(2);
+    expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("The set was changed again since, so nothing was undone");
   });
 
   it("links a set to a project, and says so in the list", async () => {

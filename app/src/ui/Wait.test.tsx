@@ -4,13 +4,14 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Wait, WAIT_MS } from "./Wait";
+import { LEAST_MS } from "./useDelayed";
+import { Loading, Wait, WAIT_MS } from "./Wait";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("Wait", () => {
-  it("draws nothing for the first second, but announces the words", () => {
+  it("draws nothing at first, but announces the words", () => {
     const { container } = render(<Wait label="Opening the board" view />);
     expect(screen.getByRole("status").textContent).toBe("Opening the board…");
     expect(container.querySelector(".ui-bones")).toBeNull();
@@ -42,5 +43,35 @@ describe("Wait", () => {
   it("can be told not to wait", () => {
     const { container } = render(<Wait label="x" delay={0} />);
     expect(container.querySelector(".ui-spinner")).not.toBeNull();
+  });
+});
+
+describe("Loading", () => {
+  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+  const at = (when: boolean) => (
+    <Loading when={when} label="Opening the list" shape="list">
+      Here
+    </Loading>
+  );
+
+  it("never shows a placeholder for a quick read", () => {
+    const { container, rerender } = render(at(true));
+    wait(WAIT_MS - 1);
+    rerender(at(false));
+    expect(container.textContent).toBe("Here");
+    wait(1000);
+    expect(container.querySelector(".ui-shape")).toBeNull();
+  });
+
+  it("keeps a placeholder that has come for a moment", () => {
+    const { container, rerender } = render(at(true));
+    wait(WAIT_MS);
+    expect(container.querySelector(".ui-shape")).not.toBeNull();
+    wait(10);
+    rerender(at(false));
+    wait(LEAST_MS - 20);
+    expect(container.querySelector(".ui-shape")).not.toBeNull();
+    wait(20);
+    expect(container.textContent).toBe("Here");
   });
 });

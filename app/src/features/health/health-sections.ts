@@ -60,7 +60,7 @@ const plural = (n: number, one: string, other: string) => `${n} ${n === 1 ? one 
 function saving({ health, saves, commitError }: HealthInput): Section {
   const failed = Object.keys(saves).find((path) => saves[path] === "failed");
   const writing = Object.values(saves).some((s) => s === "edited" || s === "saving");
-  const { unindexed } = health.index;
+  const { unindexed, notice } = health.index;
   const { pending } = health.history;
   let level: Level = "ok";
   let summary = "All changes are saved.";
@@ -80,6 +80,9 @@ function saving({ health, saves, commitError }: HealthInput): Section {
   } else if (unindexed > 0) {
     level = "info";
     summary = `${plural(unindexed, "file is", "files are")} not in the search index yet.`;
+  } else if (notice) {
+    level = "info";
+    summary = `${notice}.`;
   } else if (pending > 0) {
     level = "info";
     summary = `${plural(pending, "edit is", "edits are")} saved and waiting for ${pending === 1 ? "its" : "their"} history entry.`;

@@ -5,6 +5,7 @@
 import { type ComponentType, type JSX, useEffect, useRef } from "react";
 
 import type { PagePanelProps } from "../editor/host.ts";
+import { Boundary } from "../render/Boundary.tsx";
 import "./panel.css";
 
 export interface PagePanelFrameProps {
@@ -39,7 +40,9 @@ export function PagePanel({ Panel, path, section, onClose }: PagePanelFrameProps
         Esc
       </button>
       <div className="ks-show-panel-body">
-        <Panel path={path} section={section} onClose={onClose} />
+        <Boundary on={[path, section]} fallback={() => <p style={{ margin: 0, padding: "56px 24px" }}>This page could not be shown.</p>}>
+          <Panel path={path} section={section} onClose={onClose} />
+        </Boundary>
       </div>
     </aside>
   );

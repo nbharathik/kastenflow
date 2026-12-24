@@ -1,0 +1,146 @@
+# Your notes on your phone
+
+A small web page that shows your KastenFlow notes on your phone and catches new ones. It
+reads them from your own private repository on GitHub. There is no other service in between,
+and once your notes are on the phone they open without a connection too.
+
+- [What you need](#what-you-need)
+- [Make a token](#make-a-token)
+- [Connect](#connect)
+- [Put it on your Home Screen](#put-it-on-your-home-screen)
+- [Catch a thought](#catch-a-thought)
+- [Read](#read)
+- [What opens only on your computer](#what-opens-only-on-your-computer)
+- [Your privacy](#your-privacy)
+- [Sign out](#sign-out)
+- [When something does not work](#when-something-does-not-work)
+
+To see it first, open the page and choose **Look around with sample notes**. That needs no
+account.
+
+## What you need
+
+On your computer, turn on GitHub sync in KastenFlow's Settings. It keeps a copy of your notes
+in a private repository of your own and brings in what you write on your phone.
+
+A repository is a folder on GitHub. A private one is seen only by you and by people you invite.
+
+## Make a token
+
+The page needs a key to your notes. GitHub calls it a **token**: a long password that opens
+only what you choose, and that you can take back at any time. You make it once.
+
+1. Open the page on your phone and choose **Connect to GitHub**, then **Open GitHub's token
+   page**. Sign in to GitHub if it asks. You can also find it by hand: your picture →
+   **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate
+   new token**.
+2. **Token name:** any name you will know again, such as "Notes on my phone".
+3. **Expiration:** how long it works. Three months to a year is sensible. After that you make a
+   new one; your notes stay as they are.
+4. **Repository access:** choose **Only select repositories** and pick the one with your notes.
+   Nothing else on your account is opened by this token.
+5. **Permissions:** under **Repository permissions**, set **Contents** to **Read and write**.
+   Read shows your notes, and write adds new ones. GitHub adds **Metadata: Read-only** by
+   itself. Leave the rest alone.
+6. Choose **Generate token** at the bottom and copy the token. It starts with `github_pat_`.
+   GitHub shows it only this once. If you lose it, make another.
+
+If the repository belongs to an organisation, choose the organisation under **Resource owner**
+first. It may have to allow the token.
+
+## Connect
+
+Go back to the page, paste the token and choose **Connect**. The page finds the repository
+from the token and checks that it may read and write there. If the token opens several, it asks
+which one holds your notes.
+
+Your notes then arrive, the newest and most used first. You can read and write from the first
+moment on. A few thousand notes take a minute or two, once; later visits fetch only what
+changed.
+
+Your notes are read from a branch named `kasten-sync`. If yours has another name, open
+**Repository and branch** before you connect, or change it later in the page's Settings.
+
+## Put it on your Home Screen
+
+It then opens like an app, full screen and without a connection.
+
+- **iPhone and iPad:** in Safari, tap Share, then **Add to Home Screen**. Do this before you
+  connect: an iPhone keeps the notes of the Home Screen app and those of Safari apart.
+- **Android:** in Chrome, open the menu, then **Add to Home screen** or **Install app**.
+
+On Android you can then share a link or a text from any app: tap Share and choose
+KastenFlow. It waits in the capture box until you save it.
+
+When there is a new version, the page says so at the top and waits for your tap.
+
+## Catch a thought
+
+The page opens on **Capture** with the cursor in the box. Write, and tap **Save**.
+
+- **Inbox** keeps it as a new note in your inbox. The first line becomes its title.
+- **Journal today** keeps it as a line for today's journal.
+
+Without a connection it says **Waiting to send**. The note is safe on your phone, also when you
+close the page, and is sent once as soon as you open the page with a connection.
+
+The page only ever adds new notes. It never changes or deletes one that is there: you edit on
+your computer.
+
+## Read
+
+- **Notes** has your inbox, recent notes, projects, library, folders and tags. Archived projects
+  are at the bottom, out of the way.
+- **Journal** has every day that has something on it.
+- **Tasks** has your open to-dos: overdue, today, the next seven days, later, and without a day.
+- **Search** looks through all your notes as you type. `#tag` finds notes with a tag.
+
+Pull a list down to look for what is new. Swipe back or use your phone's Back to return: lists
+stay where they were. Make the text larger under Settings (the gear). In a wide window the list
+stands beside the note.
+
+Pages look as they do in KastenFlow: headings, lists, to-dos, tables, callouts, toggles, code,
+formulas, footnotes, pictures from your vault, and pages shown inside others. Columns stand one
+under the other when there is no room beside. A picture is fetched when you first see it, and
+is then there without a connection.
+
+## What opens only on your computer
+
+- Slides are shown by the titles of their slides. Whiteboards, diagrams, LaTeX documents and
+  smart pages are shown by name.
+- A table, board or calendar of a tag is shown as a list of its notes.
+- PDFs and other files can be saved to your phone and opened there.
+- Pictures from other websites are not loaded, because that would tell those websites what you
+  read. You see their name instead.
+- The trash, templates, the history of a note and your settings are not shown and not fetched.
+
+## Your privacy
+
+- Your notes go from GitHub straight to your phone. The page has no server, no accounts and no
+  statistics.
+- The token stays on your phone, in the browser's storage for this page. It is sent to GitHub
+  and to nobody else.
+- Your notes are kept on the phone too, so that they open at once. Whoever can unlock your phone
+  can read them, so use a screen lock, and do not connect on a device you share.
+- Lost your phone? Open GitHub on any computer → **Settings → Developer settings → Personal
+  access tokens**, and delete the token. The phone can then fetch and send nothing more.
+
+## Sign out
+
+Open Settings (the gear) → **Sign out and forget this device**. It deletes the token, the notes,
+the pictures and the search index from the device. Notes on GitHub and on your computer stay.
+
+If something is still waiting to be sent, it says so first: signing out would lose it. Connect to
+the internet and let it be sent, then sign out.
+
+If you do not need the token any more, delete it on GitHub as well.
+
+## When something does not work
+
+| What it says | What to do |
+| --- | --- |
+| GitHub no longer accepts your token | It ran out or was deleted. Make a new one and paste it under Settings → **Connection**. Your notes and what waits stay. |
+| Your token may only read | On GitHub, open the token and set **Contents** to **Read and write**. |
+| GitHub does not find the branch | Check that GitHub sync is on, on your computer, and look at the branch under Settings → **Connection**. |
+| GitHub's hourly limit is used up | GitHub allows a number of requests in an hour. It goes on by itself at the time shown; you can read what is there meanwhile. |
+| This browser does not let the page keep anything | You are in a private window, or the phone is full. Open the page in a normal window. |

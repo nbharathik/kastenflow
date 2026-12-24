@@ -42,8 +42,8 @@ export function registerPage(session: PageSession, reload: () => void, check: ()
 
 const entryOf = (session: PageSession) => [...open].find((e) => e.session === session);
 
-/** Whether `path` is one of `paths` (a draft goes by the page it became). */
-const among = (path: string, paths: readonly string[]) => paths.some((p) => nowAt(p) === nowAt(path));
+/** Whether `path` is one of `paths`, or in one that is a folder (it ends in "/"). A draft goes by the page it became. */
+const among = (path: string, paths: readonly string[]) => paths.some((p) => nowAt(p) === nowAt(path) || (p.endsWith("/") && nowAt(path).startsWith(p)));
 
 /** The open page's session showing `path`, if any. */
 export function pageFor(path: string): PageSession | undefined {
@@ -161,9 +161,9 @@ export const flushOpenPage = (): Promise<NotSaved[]> => save(null);
 
 /**
  * Saves everything open, for a change that can reach any of it (links that
- * follow a rename, a batch, an undo). Throws when one of `needed`, the files the
- * change is about, could not be saved; any other page keeps its words, and joins
- * them with the change when it can be saved again.
+ * follow a rename, a batch, an undo). Throws when one of `needed`, the files (or
+ * folders) the change is about, could not be saved; any other page keeps its
+ * words, and joins them with the change when it can be saved again.
  */
 export async function flushAllFor(...needed: string[]): Promise<void> {
   const left = (await save(null)).filter((file) => among(file.path, needed));

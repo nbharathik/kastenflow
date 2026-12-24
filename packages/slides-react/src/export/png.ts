@@ -6,6 +6,7 @@
 import type { Deck } from "@kasten-slides/wasm";
 import { createElement } from "react";
 
+import { nothingToShow } from "../present/plan.ts";
 import { SlideView } from "../render/index.ts";
 // Formulas are drawn as the markup is made, so KaTeX is loaded with this file.
 import "../render/math.ts";
@@ -101,6 +102,8 @@ export interface PngResult {
 export async function slidePictures(deck: Deck, options: PngOptions, tools: PngTools = {}): Promise<PngResult> {
   const { images = new Map<string, Uint8Array>(), current, raster = rasterize, styles = slideStyles, katex = katexStyles, progress } = tools;
   const pages = pngPages(deck, options, current);
+  const nothing = nothingToShow(deck, pages.length);
+  if (nothing !== null) throw new Error(nothing);
   // The server renderer is large and only this export needs it, so it is loaded when the first picture is asked for.
   const { renderToStaticMarkup } = await import("react-dom/server");
   const shown = deck.slides.filter((slide) => !slide.hidden).length;
@@ -125,6 +128,6 @@ export async function slidePictures(deck: Deck, options: PngOptions, tools: PngT
     else warnings.push(`The picture of slide ${page.number}${page.step !== undefined && withStep ? ` (step ${page.step})` : ""} could not be drawn.`);
     progress?.(++done, pages.length);
   }
-  if (pages.length > 0 && pictures.length === 0) throw new Error("This browser cannot draw slides into pictures. Save as PDF from the print dialog instead.");
+  if (pictures.length === 0) throw new Error("This browser cannot draw slides into pictures. Save as PDF from the print dialog instead.");
   return { pictures, warnings };
 }

@@ -4,6 +4,7 @@
 import { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
+import { indentConfig } from "@milkdown/kit/plugin/indent";
 import type { Node } from "@milkdown/kit/prose/model";
 
 import { annotationPaint } from "../../annotations/paint";
@@ -25,6 +26,8 @@ import { toggleView } from "./blocks/toggle-view";
 import { remarkUnderline, underlineSchema } from "./blocks/underline";
 import { aloneLinks } from "./blocks/alone";
 import { dividerView } from "./blocks/divider-view";
+import { listItemSpacing } from "./blocks/list-item";
+import { listItemView } from "./blocks/list-item-view";
 import { wikiLinkView } from "./blocks/wikilink-view";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
 import { sectionsPlugin, smartDecorations } from "./sections/sections";
@@ -47,10 +50,12 @@ import { bigPasteBusy, onBigPasteSettled, pasteBig } from "./paste-big";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
 import { templatePickerCtx } from "./template-pick";
-import { arrowRules, configureInputRules, quoteInputRule, todoInputRule, toggleInputRule, wikiLinkInputRule } from "./menus/shortcuts";
+import { arrowRules, codeInputRule, configureInputRules, dividerInputRule, headingInputRule, markRules, numberedInputRule, quoteInputRule, todoInputRule, toggleInputRule, wikiLinkInputRule } from "./menus/shortcuts";
+import { tabKeys } from "./menus/structure-keys";
 import { slashMenu } from "./menus/slash";
 import { buildToolbar } from "./menus/toolbar";
 import { menusCloseWithEditor } from "./ui/close-with-editor";
+import { configureUndoSteps } from "./undo-steps";
 import { remarkWikiLink, wikiLinkSchema } from "./wikilink";
 
 export interface KastenCrepeOptions {
@@ -104,6 +109,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
       [Crepe.Feature.Placeholder]: false,
       // Kasten has its own math, which keeps `$5 and $10` plain text.
       [Crepe.Feature.Latex]: false,
+      // Kasten draws its own list rows: Crepe's start a small program each.
+      [Crepe.Feature.ListItem]: false,
     },
     featureConfigs: {
       [Crepe.Feature.Toolbar]: { buildToolbar },
@@ -126,6 +133,9 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .config(configureTextEscaping)
     .config(configureMarkdownStyle)
     .config(configureInputRules)
+    .config(configureUndoSteps)
+    // Tab types no spaces: what it does is in menus/structure-keys.ts.
+    .config((ctx) => ctx.update(indentConfig.key, (prev) => ({ ...prev, size: 0 })))
     .config((ctx) => {
       if (options.links) ctx.set(linkProviderCtx.key, options.links);
       if (files) ctx.set(fileProviderCtx.key, files);
@@ -152,6 +162,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pasteLink)
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
+    .use([listItemSpacing, listItemView].flat())
     .use([dividerView, sectionsPlugin, smartDecorations].flat())
     .use([remarkCallout, calloutSchema, calloutView, wrapInCalloutCommand].flat())
     .use([remarkToggle, toggleSchema, toggleView, wrapInToggleCommand].flat())
@@ -162,7 +173,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkMathSyntax, remarkKastenMath, mathInlineSchema, mathBlockSchema, mathInlineView, mathBlockView, mathEditing, mathKeymap].flat())
     // The slash menu sees keys before the Notion keymap, so Esc closes it first.
     .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, notionKeymap, placeholder, menusCloseWithEditor].flat())
-    .use([todoInputRule, toggleInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
+    .use(tabKeys)
+    .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
   const { onUpdate } = options;
   // While a big paste goes in, piece by piece, the page is not written after each piece (each write is a pass
   // over the whole page): it is written once, when the last piece is in.

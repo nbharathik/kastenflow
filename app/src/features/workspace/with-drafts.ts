@@ -48,6 +48,7 @@ const RULES = {
   convert: "own",
   duplicate: "make",
   trash: "own",
+  projectContents: "pass",
   journal: "pass",
   applyTemplate: "own",
   search: "pass",

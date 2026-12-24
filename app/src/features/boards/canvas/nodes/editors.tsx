@@ -56,9 +56,10 @@ function backToBoard(el: HTMLElement | null) {
  * given, saves and grows the mind map: Tab adds a child. */
 export function StickyEditor({ text, onDone, onPut, onTab }: { text: string; onDone: (text: string) => void; onPut: (text: string) => void; onTab?: () => void }) {
   const [value, setValue] = useState(text);
+  const [opened] = useState(text);
   const field = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
-  const { typed } = useTyped(text, done, onDone, onPut);
+  const { typed, before } = useTyped(text, done, onDone, onPut);
   useEffect(() => {
     const el = field.current;
     if (!el) return;
@@ -68,7 +69,8 @@ export function StickyEditor({ text, onDone, onPut, onTab }: { text: string; onD
   const finish = () => {
     if (done.current) return;
     done.current = true;
-    onDone(value);
+    // Nothing typed: what the board has by now stays, as somebody may have written there meanwhile.
+    onDone(value === opened && before() === null ? text : value);
   };
   return (
     <textarea
@@ -112,6 +114,7 @@ interface LineEditorProps {
  * nothing should change. */
 export function LineEditor({ text, label, placeholder, className = "", onDone, onPut }: LineEditorProps) {
   const [value, setValue] = useState(text);
+  const [opened] = useState(text);
   const field = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   const { typed, before } = useTyped(text, done, onDone, onPut);
@@ -135,12 +138,12 @@ export function LineEditor({ text, label, placeholder, className = "", onDone, o
         setValue(e.target.value);
         typed.current = e.target.value;
       }}
-      onBlur={() => finish(true)}
+      onBlur={() => finish(value !== opened)}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === "Enter") {
           e.preventDefault();
-          finish(true);
+          finish(value !== opened);
           backToBoard(field.current);
         } else if (e.key === "Escape") {
           e.preventDefault();

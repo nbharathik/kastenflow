@@ -3,6 +3,7 @@
 
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { SlidesEditorProps } from "@kasten-slides/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { flushOpenPage } from "../workspace/page/open-page";
@@ -52,6 +53,25 @@ describe("the open deck when the open pages are written", () => {
     release();
     await all;
     expect(done).toBe(true);
+  });
+
+  it("is still written while its tab is hidden, until that tab is closed", async () => {
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <DeckView path={DECK} />
+      </Activity>
+    );
+    const shown = render(tab("visible"));
+    await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
+    const flush = vi.fn(async () => {});
+    act(() => (seen.at(-1)!.onSession as (s: unknown, u: unknown) => void)({ flush }, {}));
+    shown.rerender(tab("hidden"));
+    await flushOpenPage();
+    expect(flush).toHaveBeenCalledTimes(1);
+    shown.unmount();
+    await Promise.resolve();
+    await flushOpenPage();
+    expect(flush).toHaveBeenCalledTimes(1);
   });
 
   it("is no longer written once the editor is gone", async () => {

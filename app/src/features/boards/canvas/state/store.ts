@@ -6,6 +6,7 @@
 import { applyEdgeChanges, applyNodeChanges, type EdgeChange, type NodeChange, type XYPosition } from "@xyflow/react";
 import { createStore, type StoreApi } from "zustand/vanilla";
 
+import type { BoardNode } from "../../../../lib/vault/types";
 import type { BoardDoc } from "../model/apply";
 import { Z, resized, toFlowEdges, toFlowNodes, type FlowEdge, type FlowNode } from "../model/flow";
 import { carried, hiddenIds } from "../model/sections";
@@ -29,6 +30,8 @@ export interface BoardState {
   hidden: ReadonlySet<string>;
   /** The sticky, section, link or edge whose text is being written. */
   editing: string | null;
+  /** What was being written on when somebody else took it off the board. */
+  lost: BoardNode | null;
   /** An expanded card whose editor takes the focus once it shows: in its
    * title (a new card) or at the end of its text. */
   focusCard: { id: string; at: "title" | "end" } | null;
@@ -66,6 +69,7 @@ export function createBoardStore(doc: BoardDoc): BoardStore {
     edges: toFlowEdges(doc, [], hidden),
     hidden,
     editing: null,
+    lost: null,
     focusCard: null,
     multi: false,
     menu: null,
@@ -95,7 +99,8 @@ export function showDoc(store: BoardStore, doc: BoardDoc): void {
     return old?.dragging && old !== node ? { ...node, position: old.position, dragging: true } : node;
   });
   const editing = state.editing && (doc.nodes.some((n) => n.id === state.editing) || doc.edges.some((e) => e.id === state.editing)) ? state.editing : null;
-  store.setState({ doc, hidden, nodes, edges: toFlowEdges(doc, state.edges, hidden), editing });
+  const lost = state.editing && !editing ? (state.doc.nodes.find((n) => n.id === state.editing) ?? null) : state.lost;
+  store.setState({ doc, hidden, nodes, edges: toFlowEdges(doc, state.edges, hidden), editing, lost });
 }
 
 /** A drag in progress: where each moving node started, and the nodes the

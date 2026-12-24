@@ -9,6 +9,10 @@ use std::thread::ThreadId;
 use crate::error::Result;
 
 pub const LOCK_PATH: &str = ".kasten/write.lock";
+/// Where agents' ops take their turn, whatever program they come through: an
+/// op is weighed against the limits and then made, and no other agent's may
+/// come between. Taken before the write lock, never while holding it.
+pub const AGENTS_LOCK_PATH: &str = ".kasten/cache/agents.lock";
 
 #[derive(Debug)]
 pub struct WriteLock {
@@ -32,8 +36,17 @@ impl Drop for Claim<'_> {
 
 impl WriteLock {
     pub fn new(root: &Path) -> WriteLock {
+        WriteLock::at(root.join(LOCK_PATH))
+    }
+
+    /// The same kind of lock for agents' ops (`AGENTS_LOCK_PATH`).
+    pub fn for_agents(root: &Path) -> WriteLock {
+        WriteLock::at(root.join(AGENTS_LOCK_PATH))
+    }
+
+    fn at(path: PathBuf) -> WriteLock {
         WriteLock {
-            path: root.join(LOCK_PATH),
+            path,
             local: Mutex::new(()),
             owner: Mutex::new(None),
         }

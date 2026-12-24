@@ -8,6 +8,7 @@ mod activity;
 mod agent;
 mod agent_assets;
 mod agent_checkpoints;
+mod agent_counts;
 mod agent_policy;
 mod agent_refusals;
 mod agent_review;
@@ -31,6 +32,7 @@ mod batch_decide;
 mod batch_person;
 mod batch_rollback;
 mod bibliography;
+mod board_refusals;
 mod board_stats;
 mod boards;
 mod brainstorm;
@@ -130,7 +132,12 @@ mod structure;
 mod structure_agent;
 mod tag_lists;
 mod tag_many;
+mod trash_agent;
+mod trashing;
 mod undo;
+mod undo_projects;
+mod undo_refusals;
+mod unnamed;
 mod verify;
 mod verify_names;
 mod versions;
@@ -139,15 +146,16 @@ mod wake;
 mod walk_memo;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, OnceLock, RwLock};
+use std::sync::{Mutex, OnceLock, RwLock};
 
+use agent_counts::Did;
 use file_cache::FileCache;
 use state::State;
 
 use crate::config::{Config, FORMAT};
 use crate::error::{Error, Result};
 use crate::history::{Actor, History};
-use crate::index::Index;
+use crate::index::{InUse, Index};
 use crate::lock::WriteLock;
 use crate::vault::Vault;
 
@@ -217,6 +225,8 @@ pub struct Kasten {
     /// Held while an agent op is weighed against the soft limits and run,
     /// so ops sent together each count against what the ones before left.
     agent_turn: Mutex<()>,
+    /// The same between programs: each agent has a `kasten-mcp` of its own.
+    agents_lock: WriteLock,
     /// Held while a backup file is written and older ones are removed, so
     /// two writes never remove each other's files.
     backup_turn: Mutex<()>,
@@ -274,20 +284,7 @@ impl Kasten {
                 config.format
             )));
         }
-        let index_path = vault.root().join(INDEX_PATH);
-        let mut index = match Index::open(&index_path) {
-            Ok(index) => index,
-            Err(_) => {
-                // A broken cache is only a cache: start it again.
-                let _ = std::fs::remove_file(&index_path);
-                Index::open(&index_path)?
-            }
-        };
-        if index.is_empty()? {
-            index.rebuild(&vault)?;
-        } else {
-            index.reconcile(&vault)?;
-        }
+        let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
         let history = OnceLock::new();
         if let Some(found) = History::open(vault.root())? {
             let _ = history.set(found);
@@ -296,6 +293,7 @@ impl Kasten {
         let watch = live_config::ConfigWatch::new(vault.root());
         let kasten = Kasten {
             lock: WriteLock::new(vault.root()),
+            agents_lock: WriteLock::for_agents(vault.root()),
             vault,
             config: RwLock::new(config),
             config_watch: Mutex::new(watch),
@@ -376,8 +374,29 @@ impl Kasten {
         Ok(())
     }
 
-    pub(crate) fn index(&self) -> MutexGuard<'_, Index> {
-        self.index.lock().unwrap_or_else(|p| p.into_inner())
+    /// The index, for one call. When the call before met damage in its file,
+    /// it is made again from the notes first (index/usable.rs).
+    pub(crate) fn index(&self) -> InUse<'_> {
+        let index = self.index.lock().unwrap_or_else(|p| p.into_inner());
+        InUse::new(index, &self.vault)
+    }
+
+    /// Runs `run` on the index, and once more when it fails: damage it met is
+    /// mended by then, so a person sees their notes and not an error.
+    pub(crate) fn with_index<T>(&self, run: impl Fn(&mut Index) -> Result<T>) -> Result<T> {
+        // On a line of its own, which lets go of the index.
+        let first = run(&mut self.index());
+        match first {
+            Err(Error::Index(_)) => run(&mut self.index()),
+            done => done,
+        }
+    }
+
+    /// What to tell the person about the search index: that it was damaged
+    /// and made again, or why it is not kept on the disk. None when all is as
+    /// it should be.
+    pub fn index_notice(&self) -> Option<String> {
+        self.index().notice()
     }
 
     /// Runs one op under the write lock, indexes what it touched, and
@@ -450,19 +469,16 @@ impl Kasten {
             if !change.paths.is_empty() {
                 counted = Some(self.bump(&change.paths));
             }
-            if let Actor::Agent { session, .. } = actor {
-                let mut state = self.state();
-                let tally = state.tallies.entry(session.clone()).or_default();
-                tally.record(&change.paths, now);
-                if op == "trash_note" {
-                    // Every note that went, sub-pages too; not the comments and
-                    // highlights files that went with them.
-                    tally.trashed += change
-                        .paths
-                        .iter()
-                        .filter(|p| p.starts_with(".trash/") && !crate::companions::is_companion(p))
-                        .count();
-                }
+            self.count(actor, &Did::Changed(&change.paths), now);
+            if op == "trash_note" {
+                // Every note that went, sub-pages too; not the comments and
+                // highlights files that went with them.
+                let gone = change
+                    .paths
+                    .iter()
+                    .filter(|p| p.starts_with(".trash/") && !crate::companions::is_companion(p))
+                    .count();
+                self.count(actor, &Did::Trashed(gone), now);
             }
             if in_batch {
                 self.joins_batch(&change.paths);

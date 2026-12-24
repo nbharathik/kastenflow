@@ -7,7 +7,8 @@
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
 import { titleOf } from "../workspace/names";
 import { putBack, spotOf, type Spot } from "../workspace/placing";
-import { ancestors, movable } from "../workspace/tree";
+import { reloadLists } from "../workspace/reload";
+import { ancestors, movable, projectFolder } from "../workspace/tree";
 
 /** What a bulk action did: the notice, and how to take it all back. */
 export interface Done {
@@ -143,6 +144,12 @@ export async function addToBoard(deps: BulkDeps, paths: string[], board: { path:
   return { text: `Added ${plural(added.created.length, deps.noun ?? "card")} to “${board.title}”${tail([already > 0 && `${already} ${already === 1 ? "was" : "were"} on it already`])}` };
 }
 
+/** Trashing more notes than this at once asks first. */
+const ASK_OVER = 5;
+
+/** Whether a question comes before `paths` go to the trash: for many, and for a project, which takes everything in it along. */
+export const asksBeforeTrash = (paths: readonly string[]): boolean => paths.length > ASK_OVER || paths.some((p) => projectFolder(p) !== null);
+
 /** Moves each note to the trash; Undo brings them all back. */
 export async function trashAll(deps: BulkDeps, paths: string[]): Promise<Done> {
   const titles = new Map(deps.notes().map((n) => [n.path, titleOf(n)]));
@@ -160,12 +167,16 @@ export async function trashAll(deps: BulkDeps, paths: string[]): Promise<Done> {
     deps.progress?.(i + 1, paths.length);
   }
   const what = trashed.length === 1 && failed === 0 && paths.length === 1 ? `“${titles.get(paths[0]!) ?? paths[0]}”` : plural(trashed.length, deps.noun ?? "card");
+  // A project takes everything in it along.
+  const whole = trashed.filter((t) => t.endsWith("/_project.md")).length;
+  const along = whole === 0 ? "" : `, with everything in ${whole < trashed.length ? plural(whole, "project") : whole === 1 ? "it" : "them"},`;
   return {
-    text: `Moved ${what} to the trash${tail([failed > 0 && `${failed} failed`])}`,
+    text: `Moved ${what}${along} to the trash${tail([failed > 0 && `${failed} failed`])}`,
     undo: trashed.length
       ? async () => {
           for (const t of trashed) await (t.endsWith(".canvas") ? deps.client.restoreBoard(t) : t.endsWith(".deck") ? deps.client.restoreDeck(t) : deps.client.restore(t));
-          await deps.refresh();
+          // A project brings its boards, decks and diagrams back too.
+          await (whole > 0 ? reloadLists() : deps.refresh());
         }
       : undefined,
   };

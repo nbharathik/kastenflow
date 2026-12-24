@@ -113,33 +113,32 @@ function emphasisClose(src: string, from: number, delim: string): number {
   return -1;
 }
 
-/** `]` matching the `[` at `open`, or -1. */
-function bracketClose(src: string, open: number): number {
-  let depth = 0;
-  for (let at = open; at < src.length; at++) {
-    if (src[at] === "\\") at++;
-    else if (src[at] === "[") depth++;
-    else if (src[at] === "]" && --depth === 0) return at;
-    else if (src[at] === "\n" && src[at + 1] === "\n") return -1;
-  }
-  return -1;
-}
-
-/** The `(address "title")` after a link's text: the address and where it ends. */
-function destination(src: string, from: number): { url: string; end: number } | null {
-  if (src[from] !== "(") return null;
-  let depth = 0;
-  for (let at = from; at < src.length; at++) {
+/** Where each `open` mark's own `close` is, read in one pass so that a flood of marks that never close stays cheap. An escaped mark does not count, and nothing closes past `ends`. */
+function pairsOf(src: string, open: string, close: string, ends: (at: number) => boolean): Map<number, number> {
+  const pairs = new Map<number, number>();
+  let waiting: number[] = [];
+  for (let at = 0; at < src.length; at++) {
     const c = src[at];
     if (c === "\\") at++;
-    else if (c === "(") depth++;
-    else if (c === ")" && --depth === 0) {
-      const inner = src.slice(from + 1, at).trim();
-      const url = /^(<[^>]*>|\S+)/.exec(inner)?.[1] ?? "";
-      return { url, end: at + 1 };
-    } else if (c === "\n") return null;
+    else if (c === open) waiting.push(at);
+    else if (c === close) {
+      const from = waiting.pop();
+      if (from !== undefined) pairs.set(from, at);
+    } else if (c === "\n" && ends(at)) waiting = [];
   }
-  return null;
+  return pairs;
+}
+
+/** The address in the `(address "title")` between `from` and `to`. */
+function addressIn(src: string, from: number, to: number): string {
+  return /^(<[^>]*>|\S+)/.exec(src.slice(from + 1, to).trim())?.[1] ?? "";
+}
+
+/** Where the `]]` of a wiki link whose words start at `from` is, or -1: its words hold no bracket and no line end. */
+function wikiClose(src: string, from: number): number {
+  let at = from;
+  while (at < src.length && src[at] !== "[" && src[at] !== "]" && src[at] !== "\n") at++;
+  return src.startsWith("]]", at) ? at : -1;
 }
 
 /** Math opened by the `$` at `from`: `$$…$$`, or `$…$` as Pandoc reads it (no space inside the marks, and no digit straight after the closing one, so "$5 and $10" stays two prices). */
@@ -173,6 +172,18 @@ export function parseInline(src: string, depth = 0): Inline[] {
     const close = emphasisClose(src, from, delim);
     if (close < 0) unclosed.set(delim, Math.min(from, none ?? from));
     return close;
+  };
+  // Read when the first `[` is met: most text has none.
+  let brackets: Map<number, number> | null = null;
+  let parens: Map<number, number> | null = null;
+  /** Where the words of the link opened by the `[` at `open` end, and its address; null when it is no link. */
+  const linkAt = (open: number): { close: number; url: string; end: number } | null => {
+    brackets ??= pairsOf(src, "[", "]", (at) => src[at + 1] === "\n");
+    const close = brackets.get(open);
+    if (close === undefined || src[close + 1] !== "(") return null;
+    parens ??= pairsOf(src, "(", ")", () => true);
+    const end = parens.get(close + 1);
+    return end === undefined ? null : { close, url: addressIn(src, close + 1, end), end: end + 1 };
   };
   const out: Inline[] = [];
   let text = "";
@@ -221,9 +232,9 @@ export function parseInline(src: string, depth = 0): Inline[] {
     }
     const wikiAt = src.startsWith("[[", i) ? i : c === "!" && src.startsWith("[[", i + 1) ? i + 1 : -1;
     if (wikiAt >= 0) {
-      const close = src.indexOf("]]", wikiAt + 2);
+      const close = wikiClose(src, wikiAt + 2);
       const inner = close < 0 ? "" : src.slice(wikiAt + 2, close);
-      if (inner.trim() && !/[[\]\n]/.test(inner)) {
+      if (inner.trim()) {
         const [target = "", alias] = inner.split("|");
         const [title = "", heading] = target.split("#");
         const label = alias?.trim() || (heading?.trim() ? `${title.trim()} › ${heading.trim()}` : title.trim());
@@ -236,11 +247,10 @@ export function parseInline(src: string, depth = 0): Inline[] {
     }
     if (c === "[" || (c === "!" && src[i + 1] === "[")) {
       const open = c === "!" ? i + 1 : i;
-      const close = bracketClose(src, open);
-      const dest = close < 0 ? null : destination(src, close + 1);
-      if (dest) {
-        const label = src.slice(open + 1, close);
-        const href = safeHref(dest.url);
+      const link = linkAt(open);
+      if (link) {
+        const label = src.slice(open + 1, link.close);
+        const href = safeHref(link.url);
         // A picture shows as a link to it: answers load nothing by themselves.
         const children = c === "!" ? [{ type: "text" as const, text: label.trim() || "picture" }] : parseInline(label, depth + 1);
         if (href) push({ type: "link", href, children });
@@ -248,7 +258,7 @@ export function parseInline(src: string, depth = 0): Inline[] {
           flush();
           out.push(...children);
         }
-        i = dest.end;
+        i = link.end;
         continue;
       }
     }

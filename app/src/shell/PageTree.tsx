@@ -3,6 +3,7 @@ import { memo, useMemo, useState, type DragEvent, type KeyboardEvent, type LiHTM
 import { startNewBoard, useBoards } from "../features/boards/store";
 import { useDiagrams } from "../features/diagrams/store";
 import { openOverview } from "../features/projects/overview/open";
+import { movePageToTrash } from "../features/projects/trash/request";
 import { startNewDeck, useDecks } from "../features/slides/store";
 import { dragNotes } from "../features/workspace/drag";
 import { HOLDS_PAGES } from "../features/workspace/page/new-page-home";
@@ -14,7 +15,6 @@ import { useWorkspace, type WorkspaceState } from "../features/workspace/store";
 import { nestNote } from "../features/workspace/placing";
 import { holders, movable, treeOf } from "../features/workspace/tree";
 import { useShell } from "../lib/store";
-import { viewTransition } from "../lib/view-transition";
 import type { NoteMeta } from "../lib/vault/types";
 import { ProjectBoards } from "./BoardRows";
 import { ProjectDecks } from "./DeckRows";
@@ -156,7 +156,7 @@ export const TreeRow = memo(function TreeRow({ note, depth = 0, extras }: { note
     return found && found.list.length > 1 ? (at > 0 ? 1 : 0) + (at < found.list.length - 1 ? 2 : 0) : 0;
   });
   const nestDrop = useNestDrop(note);
-  const { openPath, newPage, trash } = useWorkspace.getState();
+  const { openPath, newPage } = useWorkspace.getState();
   // While pages are picked (selection.ts), a click picks or unpicks.
   const picking = useSidebarSelection((s) => s.picked.length > 0);
   const picked = useSidebarSelection((s) => s.picked.includes(note.path));
@@ -240,11 +240,7 @@ export const TreeRow = memo(function TreeRow({ note, depth = 0, extras }: { note
             type="button"
             className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
             onClick={(e) => {
-              if (!picking) {
-                // Opening in this pane fades from the old view to the new.
-                const how = howFromPage(e);
-                return how === "here" ? viewTransition(() => openPath(note.path, how)) : openPath(note.path, how);
-              }
+              if (!picking) return openPath(note.path, howFromPage(e));
               const pick = useSidebarSelection.getState();
               if (e.shiftKey) pick.range(note.path, rowOrder());
               else pick.toggle(note.path);
@@ -295,8 +291,7 @@ export const TreeRow = memo(function TreeRow({ note, depth = 0, extras }: { note
                 ? [{ label: `Take out of “${titleOf(holder)}”`, icon: <Icon name="move-to" className="size-4" />, onSelect: () => void nestNote(note.path, null) }]
                 : []),
               ...(extras?.menu ?? []),
-              "divider",
-              { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => void trash(note.path) },
+              { foot: [{ label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => movePageToTrash(note) }] },
             ]}
           >
             <Icon name="more" className="size-4" />

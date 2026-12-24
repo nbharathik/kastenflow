@@ -52,6 +52,7 @@ export const webAddress = (text: string) => (/^[a-z][a-z0-9+.-]*:/i.test(text.tr
 /** A sticky's text, a section's label or a link's address, as its field is left. */
 export function setText(board: BoardController, id: string, typed: string): void {
   board.store.setState({ editing: null });
+  if (!board.node(id)) return void keepWords(board, id, typed);
   putText(board, id, typed);
 }
 
@@ -64,6 +65,19 @@ export function putText(board: BoardController, id: string, typed: string): void
   const old = node.kind === "text" ? (node.text ?? "") : node.kind === "group" ? (node.label ?? "") : (node.url ?? "");
   if (text === old || (node.kind !== "text" && text.trim() === old.trim())) return;
   void board.commit([{ kind: "text", id, text }]);
+}
+
+/** Words typed on a thing that somebody took off the board meanwhile: they go on a new sticky in its place, to write on in. */
+async function keepWords(board: BoardController, id: string, typed: string): Promise<void> {
+  const { lost } = board.store.getState();
+  if (lost?.id !== id || !typed.trim()) return;
+  board.store.setState({ lost: null });
+  const applied = await board.commit([{ kind: "sticky", text: typed, x: lost.x, y: lost.y }]);
+  const made = applied?.made[0];
+  if (!made) return;
+  board.deps.toast("What you were writing on was deleted. Your words are on a new sticky");
+  select(board.store, [made]);
+  board.store.setState({ editing: made });
 }
 
 /** Colours nodes and edges; null goes back to the default. */

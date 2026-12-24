@@ -1,0 +1,297 @@
+/* What only one screen has. */
+
+/* Capture */
+.capture form {
+  padding: 4px var(--edge) 0;
+}
+.capture textarea {
+  display: block;
+  width: 100%;
+  min-height: 7.5rem;
+  margin-top: 12px;
+  padding: 12px 14px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--canvas);
+  font-size: max(16px, 1.0625rem);
+  line-height: 1.5;
+  resize: none;
+}
+.capture textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+.capture textarea::placeholder,
+input::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+.capture-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  background: var(--canvas);
+}
+.capture-foot .button {
+  min-width: 104px;
+}
+.capture-said {
+  min-width: 0;
+  color: var(--ok);
+  font-size: 0.875rem;
+}
+.capture-said.bad {
+  color: var(--bad);
+}
+
+/* Search */
+.search-field {
+  display: flex;
+  min-height: 46px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 2px var(--edge) 8px;
+  padding-left: 12px;
+  border-radius: 10px;
+  background: var(--well);
+  color: var(--faint);
+}
+.search-field:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.search-field input {
+  min-width: 0;
+  height: 46px;
+  flex: 1;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: max(16px, 1rem);
+  outline: none;
+}
+.search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* Settings and signing in */
+.setting-text {
+  padding: 4px var(--edge);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.setting-text.bad {
+  color: var(--bad);
+}
+.setting-text a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--accent-ink);
+}
+.setting-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px var(--edge);
+}
+.settings .field-error {
+  padding: 0 var(--edge);
+}
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px var(--edge);
+  font-size: 0.9375rem;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.size {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px var(--edge);
+  font-variant-numeric: tabular-nums;
+}
+.size .button {
+  width: 56px;
+}
+.small-a {
+  font-size: 14px;
+}
+.large-a {
+  font-size: 21px;
+}
+.connection > summary,
+.more-fields > summary {
+  min-height: 44px;
+  align-items: center;
+  cursor: pointer;
+}
+.connection > summary {
+  display: list-item;
+  list-style-position: inside;
+  line-height: 32px;
+}
+.connection form {
+  padding: 0 var(--edge) 14px;
+}
+.connection .setting-text {
+  padding: 8px 0;
+}
+.connection .field-error {
+  padding: 0;
+}
+.connection form > .button {
+  margin-top: 10px;
+}
+
+.sign-in {
+  position: fixed;
+  inset: 0;
+  top: var(--top, 0);
+  height: var(--height, 100dvh);
+  padding: max(12vh, env(safe-area-inset-top)) max(24px, calc((100vw - 460px) / 2)) calc(32px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+.sign-in img {
+  display: block;
+  border-radius: 13px;
+}
+.sign-in h1 {
+  margin-top: 20px;
+  font-size: 1.625rem;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.sign-in > p {
+  margin-top: 10px;
+  color: var(--muted);
+}
+.sign-in > .button {
+  display: flex;
+  width: 100%;
+  margin-top: 12px;
+}
+.sign-in > p + .button {
+  margin-top: 28px;
+}
+.sign-in .whisper {
+  padding: 0;
+  margin-top: 20px;
+  color: var(--faint);
+}
+.steps {
+  margin-top: 20px;
+  counter-reset: step;
+}
+.steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  counter-increment: step;
+}
+.steps li::before {
+  width: 1.5rem;
+  flex-shrink: 0;
+  color: var(--faint);
+  content: counter(step) ".";
+  font-variant-numeric: tabular-nums;
+}
+.sign-in form {
+  margin-top: 8px;
+}
+.sign-in form > .button {
+  display: flex;
+  width: 100%;
+  margin-top: 14px;
+}
+.more-fields {
+  margin-top: 10px;
+}
+.more-fields > summary {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 44px;
+}
+.more-fields .field {
+  margin-top: 4px;
+  margin-bottom: 12px;
+}
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--tone-yellow);
+}
+.notice legend {
+  float: left;
+  font-weight: 500;
+}
+
+/* A file that is no note */
+.file-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 32px 28px;
+  text-align: center;
+}
+.file-card > .icon {
+  width: 36px;
+  height: 36px;
+  color: var(--faint);
+}
+.file-card h2 {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.file-card p {
+  color: var(--muted);
+}
+.file-card .button {
+  margin-top: 12px;
+}
+.outline {
+  counter-reset: slide;
+}
+.outline li {
+  display: flex;
+  gap: 14px;
+  padding: 8px var(--edge);
+  counter-increment: slide;
+}
+.outline li::before {
+  min-width: 1.25rem;
+  color: var(--faint);
+  content: counter(slide);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.picture-page {
+  padding: 8px;
+  text-align: center;
+}
+.picture-page img {
+  max-width: 100%;
+}

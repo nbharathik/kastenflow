@@ -5,17 +5,27 @@
 // batch drops the ones queued after it, which were made on top of it, and
 // the board is read again from disk.
 
-import type { BoardChange, VaultClient } from "../../../../lib/vault/types";
+import type { BoardApplied, BoardChange, RawItems, VaultClient } from "../../../../lib/vault/types";
 import { applyChanges, type BoardDoc } from "../model/apply";
 import { reconcile } from "../model/reconcile";
 
 export interface Applied {
+  /** What was sent. */
   changes: BoardChange[];
   /** What each change that makes something made, in order. */
   made: string[];
-  /** The board as shown just before this batch. */
+  /** What it took off the board, as the file had it. */
+  taken?: RawItems;
+  /** The board right before this batch and right after it. */
   before: BoardDoc;
+  after: BoardDoc;
 }
+
+/** What a batch comes to on the board as it is when its turn comes. */
+export type Settle = (now: BoardDoc) => BoardChange[];
+
+/** Whether a change takes something off the board or writes over words. */
+const replaces = ({ kind }: BoardChange) => kind === "remove" || kind === "unlink" || kind === "text" || kind === "edge";
 
 /** A batch that was queued behind one the core refused. */
 export class Dropped extends Error {
@@ -52,9 +62,14 @@ export class BoardQueue {
     return this.pending.length > 0;
   }
 
-  /** Sends `changes` after every batch before it; the board shows them at once. */
-  send(changes: BoardChange[]): Promise<Applied> {
-    const before = this.doc;
+  /** How many batches were refused so far. */
+  get refused(): number {
+    return this.round;
+  }
+
+  /** Sends `changes` after every batch before it; the board shows them at once. With `settle` (an undo), what is sent is decided when
+   * its turn comes, on the board as the file has it then. */
+  send(changes: BoardChange[], settle?: Settle): Promise<Applied> {
     const round = this.round;
     this.sent++;
     this.pending.push(changes);
@@ -62,11 +77,17 @@ export class BoardQueue {
     const run = this.chain.then(async () => {
       if (round !== this.round) throw new Dropped();
       try {
-        const result = await this.client.boardApply(this.path, changes);
+        // Somebody may have changed the board a moment ago. What they did is what an undo must leave alone, and what undoing this batch
+        // must bring back. When it cannot be read, the board as last seen is used.
+        if (settle || changes.some(replaces)) await this.reload().catch(() => {});
+        const before = this.server;
+        const now = settle ? settle(before) : changes;
+        this.pending[0] = now;
+        const result: BoardApplied = now.length > 0 ? await this.client.boardApply(this.path, now) : { made: [], board: before };
         this.pending.shift();
         this.server = reconcile(this.server, result.board);
         this.show();
-        return { changes, made: result.made, before };
+        return { changes: now, made: result.made, taken: result.taken, before, after: this.server };
       } catch (err) {
         this.round++;
         this.pending = [];

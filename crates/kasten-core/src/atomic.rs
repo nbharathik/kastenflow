@@ -96,26 +96,6 @@ fn write_temp(target: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
     Ok(temp)
 }
 
-/// Windows readers may briefly deny delete sharing (including file scanners).
-/// Retry only the atomic rename; never remove the destination to make it work.
-/// Allow up to two seconds: a reader can retain its handle for over a second.
-fn replace_temp(temp: &Path, target: &Path) -> io::Result<()> {
-    let mut retries = 0;
-    loop {
-        match fs::rename(temp, target) {
-            Err(error)
-                if cfg!(windows)
-                    && matches!(error.raw_os_error(), Some(5 | 32 | 33))
-                    && retries < 80 =>
-            {
-                retries += 1;
-                std::thread::sleep(Duration::from_millis(25));
-            }
-            result => return result,
-        }
-    }
-}
-
 /// Replaces `target` with `bytes` atomically, creating folders as needed.
 /// On Unix the file keeps its mode; Windows keeps only a read-only flag,
 /// which would stop the new file from replacing it anyway.
@@ -128,7 +108,7 @@ pub fn write_atomic(target: &Path, bytes: &[u8]) -> io::Result<()> {
     {
         let _ = fs::set_permissions(&temp, meta.permissions());
     }
-    if let Err(err) = replace_temp(&temp, target) {
+    if let Err(err) = crate::in_use::rename(&temp, target) {
         let _ = fs::remove_file(&temp);
         return Err(err);
     }

@@ -7,6 +7,7 @@ import { blocksOfSelection, BlockRangeSelection, type BlocksAt } from "./block-r
 import { currentBlock, editSelectedBlock } from "./block-nav";
 import { duplicateBlock } from "./block-ops";
 import type { BlockKind } from "./catalog";
+import { tableDepth } from "./places";
 import { deleteBlocks, duplicateBlocks, groupIntoToggle } from "./range-ops";
 import { turnInto } from "./transform";
 import { turnBlocksInto } from "./turn-blocks";
@@ -47,7 +48,8 @@ export const turnSelected =
   (kind: BlockKind): Command =>
   (state, dispatch, view) => {
     const range = blocksOfSelection(state);
-    if (!range) return turnInto(kind)(state, dispatch, view);
+    // A table is no kind of text: with the caret in a cell nothing changes.
+    if (!range) return tableDepth(state.selection.$from) > 0 || turnInto(kind)(state, dispatch, view);
     const tr = turnBlocksInto(state, range, kind);
     if (tr) dispatch?.(tr.scrollIntoView());
     return tr !== null;

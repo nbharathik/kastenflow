@@ -27,7 +27,7 @@ describe("pinned pages", () => {
     prefs().togglePinnedPage("projects/demo/pages/alpha.md");
     prefs().togglePinnedPage("projects/demo/pages/beta.md");
     expect(prefs().pinnedPages).toEqual(["projects/demo/pages/alpha.md", "projects/demo/pages/beta.md"]);
-    expect(JSON.parse(localStorage.getItem("kasten.prefs")!).pinnedPages).toHaveLength(2);
+    expect(JSON.parse(localStorage.getItem("kasten.window:Browser preview")!).pinnedPages).toHaveLength(2);
     prefs().togglePinnedPage("projects/demo/pages/alpha.md");
     expect(prefs().pinnedPages).toEqual(["projects/demo/pages/beta.md"]);
   });

@@ -4,17 +4,9 @@
 
 import "katex/dist/katex.min.css";
 
-import katex from "katex";
-
-import { KATEX } from "../../pages/editor/blocks/katex-limits";
+import { drawTex } from "../../pages/editor/blocks/katex-draw";
 
 /** Draws `tex` into `host` with the same limits as the page editor; says so, gently, when it does not parse. */
 export function drawMath(host: HTMLElement, tex: string, display: boolean): void {
-  try {
-    katex.render(tex, host, { ...KATEX, displayMode: display, throwOnError: true });
-    host.classList.remove("is-error");
-  } catch {
-    katex.render(tex, host, { ...KATEX, displayMode: display, throwOnError: false });
-    host.classList.add("is-error");
-  }
+  host.classList.toggle("is-error", !drawTex(host, tex, display));
 }

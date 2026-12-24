@@ -1,7 +1,8 @@
 // The link between the audience's window and the presenter's. Each window says where it is whenever that changes,
 // and moves to where the other says; so either can drive, and nothing decides which is in charge. What travels
 // is reveal.js's own state (`getState()` and `setState()`), the deck once when the presenter's window asks for it,
-// and a word when a window closes.
+// and a word when a window closes. The desktop app passes on only the kinds it knows (`KINDS` in app/src-tauri/src/presenter.rs): a kind
+// added here is added there too, and a test there fails until it is.
 
 import type { Deck, Slide } from "@kasten-slides/wasm";
 
@@ -41,6 +42,8 @@ export type PresentMessage =
   | { type: "screen"; target: string }
   /** The presenter's toolbar asks for a setting of the show, for this showing only (never saved into the deck). */
   | { type: "look"; look: ShowLook }
+  /** What joins the windows (the desktop app's core) says that a message for this one was too large to pass on: the deck will not come. */
+  | { type: "toolarge" }
   | { type: "bye" };
 
 export interface PresentSync {
@@ -61,6 +64,7 @@ export function readMessage(data: unknown): PresentMessage | null {
     case "rehearse":
     case "beat":
     case "end":
+    case "toolarge":
     case "bye":
       return { type: message.type };
     case "screen":
@@ -133,6 +137,7 @@ function readState(value: unknown): RevealState | null {
     indexv: state.indexv,
     ...(isNumber(state.indexf) ? { indexf: state.indexf } : {}),
     ...(typeof state.paused === "boolean" ? { paused: state.paused } : {}),
+    ...(typeof state.white === "boolean" ? { white: state.white } : {}),
     ...(typeof state.overview === "boolean" ? { overview: state.overview } : {}),
   };
 }

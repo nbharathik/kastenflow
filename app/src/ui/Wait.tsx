@@ -1,18 +1,22 @@
 // What a wait looks like, by how long it is (the rule the app follows):
-//   - under about a second: nothing, so a quick read never flashes;
+//   - under a fifth of a second: nothing, so a quick read never flashes;
 //   - a whole view: a skeleton of its shape (`view`);
-//   - one to ten seconds, for a part of a view: a spinner with its words;
+//   - up to ten seconds, for a part of a view: a spinner with its words;
 //   - longer, and known: a progress bar with a time estimate (a <progress>,
 //     as the downloads have), not this.
-// Screen readers hear the words at once; only the picture waits.
+// Screen readers hear the words at once; only the picture waits. A
+// placeholder that has come stays for a moment, so it never flashes either:
+// `Loading` sees to that, as it knows when the wait ends.
 
 import "./kit.css";
 import "./wait.css";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { DELAY_MS, useDelayed } from "./useDelayed";
 
 /** How long a wait shows nothing. */
-export const WAIT_MS = 1000;
+export const WAIT_MS = DELAY_MS;
 
 /** Whether `ms` have passed since this mounted. */
 export function useAfter(ms: number): boolean {
@@ -54,7 +58,7 @@ interface WaitProps {
 }
 
 export function Wait({ label, view = false, delay = WAIT_MS, className = "" }: WaitProps) {
-  const late = useAfter(delay);
+  const late = useDelayed(true, delay);
   return (
     <div role="status" aria-busy="true" className={`ui-wait${view ? " is-view" : ""} ${className}`}>
       <span className="sr-only">{label}…</span>
@@ -74,4 +78,29 @@ export function Wait({ label, view = false, delay = WAIT_MS, className = "" }: W
         ))}
     </div>
   );
+}
+
+interface LoadingProps {
+  /** Whether it is still being waited for. */
+  when: boolean;
+  /** What is being waited for, in words. */
+  label: string;
+  /** The placeholder has the shape of what follows. */
+  shape: SkeletonShape;
+  /** What was waited for. Give a function where it cannot be drawn before it is there. */
+  children: ReactNode | (() => ReactNode);
+}
+
+/** A part that loads: nothing at first, then its shape, then the thing itself, without a flash on the way. */
+export function Loading({ when, label, shape, children }: LoadingProps) {
+  const late = useDelayed(when);
+  if (late) return <Skeleton shape={shape} label={label} />;
+  if (when) {
+    return (
+      <span role="status" aria-busy="true" className="sr-only">
+        {label}…
+      </span>
+    );
+  }
+  return <>{typeof children === "function" ? children() : children}</>;
 }

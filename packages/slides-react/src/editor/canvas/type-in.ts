@@ -3,7 +3,7 @@
 
 import type { Text } from "@kasten-slides/wasm";
 
-import { isUntouched } from "../quick-add/fresh.ts";
+import { isUntouched, markFresh } from "../quick-add/fresh.ts";
 import type { EditorSession } from "../session/session.ts";
 
 /** The keys of a key press that matter here (a `KeyboardEvent` has them all). */
@@ -41,6 +41,8 @@ export function typeIntoSelection(session: EditorSession, event: TypedKey): bool
   const element = session.scope.find((e) => e.id === selection[0]);
   if (element?.type !== "text" || element.locked) return false;
   session.elements.setText(element.id, withCharacter(element.text, event.key), slideId, isUntouched(session, element.id, slideId));
+  // The words typed next go on from the letter, in the same step of undo.
+  markFresh(session, element.id);
   session.startEditing(element.id);
   return true;
 }
