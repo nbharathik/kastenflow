@@ -14,6 +14,10 @@ describe("tasks", () => {
     ]);
   });
 
+  it("leaves out a to-do that is still empty", () => {
+    expect(tasksIn("- [ ] \n- [ ]\n- [ ] <br />\n- [ ] `code`\n").map((task) => task.line)).toEqual([3]);
+  });
+
   it("changes the words of one line and keeps every other byte", () => {
     const [first, second, third] = tasksIn(BODY);
     expect(setTaskText(BODY, first!, "Draft @2026-10-02")).toBe(BODY.replace("Draft intro", "Draft @2026-10-02"));
