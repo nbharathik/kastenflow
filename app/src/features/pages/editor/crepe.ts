@@ -6,6 +6,7 @@ import { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { indentConfig } from "@milkdown/kit/plugin/indent";
+import { syncHeadingIdPlugin } from "@milkdown/kit/preset/commonmark";
 import type { Node } from "@milkdown/kit/prose/model";
 
 import { annotationPaint } from "../../annotations/paint";
@@ -135,6 +136,9 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
       },
     },
   });
+  // A heading's id is set when it is drawn. Nothing reads ids kept in step with every letter typed, and
+  // keeping them so takes a second pass over the whole page each time.
+  void crepe.editor.remove(syncHeadingIdPlugin);
   crepe.editor
     .config(configureTextEscaping)
     .config(configureMarkdownStyle)

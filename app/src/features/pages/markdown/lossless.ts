@@ -14,6 +14,7 @@ import {
   parseVisible,
   type BlockRange,
   type MarkdownCodec,
+  type ReadBlock,
   type Snapshot,
   type Unit,
 } from "./codec";
@@ -26,7 +27,7 @@ export interface Loaded<N> {
   snapshot: Snapshot<N>;
 }
 
-/** Parses `body` block by block, remembering each block's source. */
+/** Parses `body`, remembering each block's source. */
 export function loadMarkdown<N>(codec: MarkdownCodec<N>, body: string): Loaded<N> {
   const eol = detectEol(body);
   const ranges = checkedRanges(codec, body);
@@ -37,12 +38,16 @@ export function loadMarkdown<N>(codec: MarkdownCodec<N>, body: string): Loaded<N
     .map((r) => body.slice(r.start, r.end))
     .join("\n\n");
   const parseBlock = contextualParser(codec, context);
+  const nodesOf = (r: BlockRange | ReadBlock<N>, src: string): N[] => {
+    if ("nodes" in r) return r.nodes.filter((n) => !isBlank(codec, n));
+    return r.context ? parseVisible(codec, src) : parseBlock(src);
+  };
 
   const units: Unit<N>[] = [];
   let pos = 0;
   for (const r of ranges) {
     const src = body.slice(r.start, r.end);
-    units.push({ gap: body.slice(pos, r.start), src, nodes: r.context ? parseVisible(codec, src) : parseBlock(src) });
+    units.push({ gap: body.slice(pos, r.start), src, nodes: nodesOf(r, src) });
     pos = r.end;
   }
   return { nodes: units.flatMap((u) => u.nodes), snapshot: { units, tail: body.slice(pos), eol, context } };
@@ -71,10 +76,10 @@ export function rebaseSnapshot<N>(codec: MarkdownCodec<N>, snapshot: Snapshot<N>
 }
 
 /** Ranges must be ordered, disjoint and separated only by whitespace. */
-function checkedRanges<N>(codec: MarkdownCodec<N>, body: string): BlockRange[] | null {
-  let ranges: BlockRange[];
+function checkedRanges<N>(codec: MarkdownCodec<N>, body: string): BlockRange[] | ReadBlock<N>[] | null {
+  let ranges: BlockRange[] | ReadBlock<N>[];
   try {
-    ranges = codec.blockRanges(body);
+    ranges = codec.read ? codec.read(body) : codec.blockRanges(body);
   } catch {
     return null;
   }

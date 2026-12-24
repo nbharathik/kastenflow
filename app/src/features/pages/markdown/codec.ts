@@ -8,9 +8,17 @@ export interface BlockRange {
   context?: boolean;
 }
 
+/** A block of a page read in one go, with what the editor shows for it. */
+export interface ReadBlock<N> extends BlockRange {
+  nodes: N[];
+}
+
 /** What the lossless layer needs from an editor. `N` is its top-level node type. */
 export interface MarkdownCodec<N> {
   blockRanges(markdown: string): BlockRange[];
+  /** The blocks of a whole page and their nodes, read together: the text is taken apart once. Without it, `blockRanges`
+   * and `parse` do the same in two goes. Optional. */
+  read?(markdown: string): ReadBlock<N>[];
   parse(markdown: string): N[];
   serialize(nodes: N[]): string;
   eq(a: N, b: N): boolean;
