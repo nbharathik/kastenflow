@@ -66,7 +66,7 @@ describe("GitHub", () => {
 describe("what a person pastes", () => {
   it("takes only a token for one repository", () => {
     expect(checkToken(" github_pat_11ABCDEFG0123456789_abc\n")).toEqual({ ok: true, token: "github_pat_11ABCDEFG0123456789_abc" });
-    for (const bad of ["", "ghp_0123456789012345678901234567890123456", "gho_x", "0123456789012345678901234567890123456789", "hello"]) expect(checkToken(bad).ok, bad).toBe(false);
+    for (const bad of ["", `ghp_${"0".repeat(36)}`, "gho_x", "0123456789012345678901234567890123456789", "hello"]) expect(checkToken(bad).ok, bad).toBe(false);
   });
 
   it("reads a repository from its name or its address", () => {
