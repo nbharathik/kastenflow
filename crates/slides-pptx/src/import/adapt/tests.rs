@@ -164,3 +164,40 @@ fn a_narrower_slide_is_centred_on_a_wider_one_and_a_wider_one_is_shrunk_to_fit()
         Some(6.0)
     );
 }
+
+#[test]
+fn words_outside_a_slot_keep_the_size_their_box_was_drawn_for() {
+    let mut from = theme();
+    let mut other = from.text_styles["body"].clone();
+    other.size = 18.0;
+    from.text_styles.insert("other".to_owned(), other);
+    let to = theme();
+    let mut slide = slide_with("title-body", &["title", "body"]);
+    let mut text = Text::plain("In a box");
+    text.paragraphs[0].style = Some("other".to_owned());
+    slide
+        .elements
+        .push(Element::text_el(Base::new("e-free"), text));
+    let out = adapt_slide(
+        slide.clone(),
+        Frame {
+            theme: &from,
+            size: &SIZE,
+        },
+        Frame {
+            theme: &to,
+            size: &SIZE,
+        },
+    );
+    assert_eq!(
+        out.elements[..2],
+        slide.elements[..2],
+        "slots follow the deck"
+    );
+    let Element::Text(free) = &out.elements[2] else {
+        panic!("the text box");
+    };
+    let paragraph = &free.text.paragraphs[0];
+    assert_eq!(paragraph.style, None, "the other deck has no such style");
+    assert_eq!(paragraph.runs[0].size, Some(18.0));
+}
