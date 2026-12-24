@@ -4,7 +4,7 @@
 
 import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardView, NoteFile, Trashed } from "../../../lib/vault/types";
 import { applyChanges, connect } from "./board-changes";
-import { sourceOf } from "./board-extras";
+import { sourceOf, takenOff } from "./board-extras";
 import { addFiles, addSticky, boardTitle, findNode, group, readCanvas, viewBoard, writeCanvas } from "./memory-extras";
 import { MemoryNesting } from "./memory-nesting";
 import { slugify } from "./vault-text";
@@ -108,10 +108,12 @@ export class MemoryBoards extends MemoryNesting {
     for (const change of changes) {
       if (change.kind === "card" && !notes.has(change.path.trim()) && !this.fileTitle(change.path.trim())) throw new Error(`No file ${change.path.trim()} in this vault`);
     }
+    const before = this.canvas(board);
     const canvas = this.canvas(board);
     const made = applyChanges(canvas, changes);
     this.saveCanvas(board, canvas);
-    return { made, board: await this.board(board) };
+    const taken = takenOff(before, canvas);
+    return { made, ...(taken ? { taken } : {}), board: await this.board(board) };
   }
 
   async createBoard(title: string, project: string | null): Promise<string> {

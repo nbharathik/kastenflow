@@ -6,6 +6,7 @@ mod common;
 
 use common::{TempDir, vault};
 use kasten_core::agent::Session;
+use kasten_core::board::BoardChange;
 use kasten_core::history::Actor;
 use kasten_core::{Instant, Kasten};
 use kasten_mcp::tools::call;
@@ -124,7 +125,7 @@ fn help_needs_no_board_and_a_bad_kind_is_refused() {
 }
 
 #[test]
-fn a_locked_node_is_left_alone_until_unlocked_and_a_bad_step_changes_nothing() {
+fn a_locked_node_is_left_alone_until_the_person_unlocks_it_and_a_bad_step_changes_nothing() {
     let (_v, k, s) = open();
     edit(
         &k,
@@ -138,20 +139,21 @@ fn a_locked_node_is_left_alone_until_unlocked_and_a_bad_step_changes_nothing() {
     let nodes = read(&k, &s, "nodes");
     let node = &nodes["nodes"][0];
     assert_eq!(node["locked"], true);
-    let moved = edit(
-        &k,
-        &s,
-        json!([{ "step": "move", "id": "Final", "x": 0, "y": 0 }]),
-    )
-    .unwrap_err();
-    assert!(moved.contains("locked"), "{moved}");
-    assert_eq!(read(&k, &s, "nodes"), nodes);
-    edit(
-        &k,
-        &s,
-        json!([{ "step": "lock", "ids": ["Final"], "locked": false }]),
-    )
-    .unwrap();
+    for step in [
+        json!({ "step": "move", "id": "Final", "x": 0, "y": 0 }),
+        json!({ "step": "lock", "ids": ["Final"], "locked": false }),
+    ] {
+        let why = edit(&k, &s, json!([step])).unwrap_err();
+        assert!(why.contains("locked"), "{why}");
+        assert_eq!(read(&k, &s, "nodes"), nodes);
+    }
+    let unlock = BoardChange::Lock {
+        ids: vec!["Final".to_owned()],
+        locked: false,
+    };
+    let board = k.resolve_board("Layout").unwrap();
+    k.board_apply(&Actor::Human, &board, &[unlock], Instant::now())
+        .unwrap();
     edit(
         &k,
         &s,

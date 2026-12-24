@@ -31,7 +31,7 @@ export function MenusSection() {
   return (
     <Section id="menus" title="Menus" note="The shared menu rows, as every menu draws them: plain, checked, hint keys, a submenu, danger and dividers.">
       <div className="design-row" style={{ alignItems: "flex-start" }}>
-        <div role="menu" aria-label="Sample menu" className="design-menu kasten-popup kasten-shell-menu p-1">
+        <div role="menu" aria-label="Sample menu" className="design-menu kasten-popup kasten-menu-box">
           <MenuItems items={items} onPick={none} />
         </div>
         <p className="design-value" style={{ maxWidth: 280 }}>

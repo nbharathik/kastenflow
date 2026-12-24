@@ -36,6 +36,7 @@ pub(super) fn saved(id: &str, updated: u64) -> Record {
         system: "system".to_owned(),
         day: "2026-09-24".to_owned(),
         messages: vec![Message::User(format!("Question of {id}"))],
+        queue: vec![],
         plan: vec![],
         seq: 1,
         change_set: None,

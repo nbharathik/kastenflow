@@ -12,7 +12,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./render-host": "./src/render-host.ts",
-    "./presenter-entry": "./src/presenter-entry.ts"
+    "./presenter-entry": "./src/presenter-entry.ts",
+    "./use-kept": "./src/use-kept.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -32,6 +33,7 @@
     "@fontsource/roboto": "^5.3.0",
     "@fontsource/roboto-mono": "^5.3.0",
     "@fontsource/tinos": "^5.3.0",
+    "@kasten-slides/animation": "workspace:*",
     "@kasten-slides/canvas": "workspace:*",
     "@kasten-slides/wasm": "workspace:*",
     "@revealjs/react": "0.2.2",

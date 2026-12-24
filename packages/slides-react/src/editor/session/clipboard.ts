@@ -8,6 +8,7 @@ import { type ElementsClip, legacy, newStamp } from "../clipboard/format.ts";
 import { countPaste, latest, recall, remember } from "../clipboard/store.ts";
 import { wordsOf } from "../clipboard/words.ts";
 import { clickBox } from "../factory.ts";
+import { freeBox } from "../insert-composite.ts";
 import type { EditorSession } from "./session.ts";
 import type { Box } from "./types.ts";
 
@@ -75,12 +76,12 @@ export class Clipboard {
     return done.output.ids;
   }
 
-  /** A text box with these words, its middle at `at` (the middle of the slide without it) and kept on the slide. Resolves to its id. */
+  /** A text box with these words, its middle at `at` and kept on the slide, or in the free place without it. Resolves to its id. */
   pasteText(words: string, at?: { x: number; y: number }): string[] {
     const lines = words.replace(/\r\n?/g, "\n").split("\n");
     const room = this.s.deck.size;
     const size = sizeFor(lines, room);
-    const box = clickBox(at ?? { x: room.w / 2, y: room.h / 2 }, size);
+    const box = at ? clickBox(at, size) : freeBox(this.s, size);
     const kept: Box = { ...box, x: Math.min(Math.max(box.x, 0), Math.max(room.w - box.w, 0)), y: Math.min(Math.max(box.y, 0), Math.max(room.h - box.h, 0)) };
     const text = { paragraphs: lines.map((line) => ({ runs: [{ t: line }] })), fit: "resize" as const };
     return this.s.elements.insert([{ type: "text", id: "", ...kept, text } as Element]);

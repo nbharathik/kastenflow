@@ -14,6 +14,7 @@ use crate::config_keys::AgentMode;
 use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::policy::{self, AUTONOMOUS_APPROVER, AgentPolicy, Commit, Decision};
+use crate::rollback::Rollback;
 use crate::time::Instant;
 
 /// How strict a mode is: the lowest wins where an op touches two projects.
@@ -161,6 +162,10 @@ impl Kasten {
         if let Err(err) = self.refusals(op) {
             return Ok(Decision::Refuse(err));
         }
+        // A whole project goes to the trash only when the person says so.
+        if let Some(reason) = self.project_trash_reason(op)? {
+            return Ok(Decision::Propose(reason));
+        }
         // A picture for a document adds a file and changes none: no mode holds it.
         if matches!(op, AgentOp::AddLatexAsset { .. }) {
             return self.decide_figure(session, op, now);
@@ -306,8 +311,8 @@ impl Kasten {
         // (or the app next to an MCP server) may have changed it, say a plugin
         // switched on, since this engine last looked; writing back an older
         // copy would undo that.
-        let config = self.apply(actor, "set_agent_policy", false, now.millis, |vault| {
-            let mut config = Config::load(vault.root())?;
+        let config = self.apply(actor, "set_agent_policy", false, now.millis, |_| {
+            let mut config = self.config_to_change()?;
             let mut agents = config.agents.take().unwrap_or_default();
             let mut kept = std::mem::take(&mut agents.projects);
             agents.mode = Some(mode);
@@ -322,15 +327,67 @@ impl Kasten {
                 })
                 .collect();
             config.agents = Some(agents);
-            config.save(vault.root())?;
             Ok(Change {
                 message: format!("settings: agents {mode:?}").to_lowercase(),
-                paths: vec![CONFIG_PATH.to_owned()],
+                paths: self.write_config(&config)?,
                 value: config,
             })
         })?;
+        self.config_now(config);
+        Ok(())
+    }
+
+    /// The settings just written by an op are the ones in force.
+    pub(super) fn config_now(&self, config: Config) {
         *self.config.write().unwrap_or_else(|p| p.into_inner()) = config;
         self.config_saved();
-        Ok(())
+    }
+
+    /// The project whose folder was `old` came back from the trash as `new`,
+    /// another project having its name. A mode that holds agents back in it
+    /// goes along; one that lets them work alone does not, and neither does
+    /// one the new name still has from another project: coming back never
+    /// lets agents do more than before. Gives the settings when they changed,
+    /// written, and noted in `done`.
+    pub(super) fn agent_mode_goes_along(
+        &self,
+        old: &str,
+        new: &str,
+        done: &mut Rollback,
+    ) -> Result<Option<Config>> {
+        let changed = |mut config: Config| -> Option<Config> {
+            let agents = config.agents.as_mut()?;
+            let mode = |name: &str| agents.projects.get(name).and_then(|p| p.mode);
+            let wanted = [mode(old), mode(new)]
+                .into_iter()
+                .flatten()
+                .min_by_key(|mode| rank(*mode))
+                .filter(|mode| *mode != AgentMode::Autonomous);
+            if mode(new) == wanted {
+                return None;
+            }
+            match wanted {
+                Some(_) => agents.projects.entry(new.to_owned()).or_default().mode = wanted,
+                None => {
+                    agents.projects.remove(new);
+                }
+            }
+            Some(config)
+        };
+        if changed(self.config()).is_none() {
+            return Ok(None);
+        }
+        let root = self.vault.root();
+        let file = root.join(CONFIG_PATH);
+        let before = crate::atomic::read_if_there(&file)?;
+        let Some(config) = changed(self.config_to_change()?) else {
+            return Ok(None);
+        };
+        self.write_config(&config)?;
+        match before {
+            Some(before) => done.replaced(&file, before),
+            None => done.made(&file),
+        }
+        Ok(Some(config))
     }
 }

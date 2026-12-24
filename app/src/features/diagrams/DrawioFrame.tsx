@@ -3,10 +3,12 @@ import "./diagrams.css";
 import { useEffect, useRef } from "react";
 
 import { openUrl } from "../../lib/api";
-import { registerFlusher } from "../workspace/page/open-page";
+import { useKept } from "../../lib/use-kept";
+import { registerWriter } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { editorPage, originOf, useDiagramEditor } from "./editor";
 import { useDiagramHost } from "./host-store";
+import { titleOfPath } from "./names";
 import { encode, frameUrl, fromFrame, outsideLink, pageLink, parseEvent, type EditorUi } from "./protocol";
 import { DrawioSession, type EditorStatus } from "./session";
 import { useAppDark } from "./useAppDark";
@@ -32,6 +34,13 @@ export interface FrameProps {
   onDone?(ok: boolean): void;
 }
 
+/** What goes on as long as the frame does: the session, how to stop hearing the frame, and how to stop being asked to write. */
+interface Conversation {
+  session: DrawioSession;
+  deafen(): void;
+  forget(): void;
+}
+
 /** A link in a diagram: a web or mail address opens in the system's browser, a `[[Page]]` opens that page; anything else does nothing. */
 export function followLink(href: string): void {
   const outside = outsideLink(href);
@@ -55,47 +64,70 @@ export function DrawioFrame({ file, mode = "edit", scale, ui, hidden, title, onS
   const start = useRef(file);
   start.current = file;
 
-  useEffect(() => {
-    if (!page || !client) return;
-    const origin = originOf(page);
-    // A custom scheme's origin may read as "null": the frame's own window is the check there.
-    const target = /^https?:/.test(origin) ? origin : "*";
-    const opened = start.current;
-    const session = new DrawioSession({
-      path: opened.path,
-      xml: opened.xml,
-      hash: opened.hash,
-      dark: theme.current,
-      client,
-      mode,
-      ...(scale === undefined ? {} : { scale }),
-      post: (action) => frame.current?.contentWindow?.postMessage(encode(action), target),
-      onStatus: (status) => callbacks.current.onStatus?.(status),
-      onMoved: (path) => callbacks.current.onMoved?.(path),
-      onLink: followLink,
-      onDone: (ok) => callbacks.current.onDone?.(ok),
-      onPng: (bytes) => callbacks.current.onPng?.(bytes),
-    });
-    callbacks.current.onSession?.(session);
-    // While an editor has it open, its pictures are the editor's to keep: nothing draws them again meanwhile.
-    if (mode === "edit") useDiagramHost.getState().setEditing(opened.path, true);
-    const onMessage = (event: MessageEvent) => {
-      if (!fromFrame(event, frame.current?.contentWindow, origin)) return;
-      session.handle(parseEvent(event.data));
-    };
-    window.addEventListener("message", onMessage);
-    const forget = mode === "edit" ? registerFlusher(() => session.flush()) : () => {};
-    return () => {
-      window.removeEventListener("message", onMessage);
-      forget();
+  // The conversation lasts as long as the frame does, and the frame stays as it is while the tab is hidden: its editor does not begin again,
+  // so a new session would never hear that it is ready, and would save over a file that has changed since it read it. Closing the tab ends both.
+  // Only a different file (or the editor arriving) starts another conversation; saving the same one does not.
+  const talk = useKept<Conversation | null>(
+    () => {
+      // The frame itself: React empties the ref while the tab is hidden, when the editor is still heard.
+      const element = frame.current;
+      if (!page || !client || !element) return null;
+      const origin = originOf(page);
+      // A custom scheme's origin may read as "null": the frame's own window is the check there.
+      const target = /^https?:/.test(origin) ? origin : "*";
+      const opened = start.current;
+      const session = new DrawioSession({
+        path: opened.path,
+        xml: opened.xml,
+        hash: opened.hash,
+        dark: theme.current,
+        client,
+        mode,
+        ...(scale === undefined ? {} : { scale }),
+        post: (action) => element.contentWindow?.postMessage(encode(action), target),
+        onStatus: (status) => callbacks.current.onStatus?.(status),
+        onMoved: (path) => callbacks.current.onMoved?.(path),
+        onLink: followLink,
+        onDone: (ok) => callbacks.current.onDone?.(ok),
+        onPng: (bytes) => callbacks.current.onPng?.(bytes),
+      });
+      callbacks.current.onSession?.(session);
+      const onMessage = (event: MessageEvent) => {
+        if (!fromFrame(event, element.contentWindow, origin)) return;
+        session.handle(parseEvent(event.data));
+      };
+      window.addEventListener("message", onMessage);
+      const writer = { file: () => ({ path: session.path, title: titleOfPath(session.path) }), flush: () => session.flush(), unsaved: () => session.unsaved };
+      const forget = mode === "edit" ? registerWriter(writer) : () => {};
+      return { session, deafen: () => window.removeEventListener("message", onMessage), forget };
+    },
+    (last) => {
+      if (!last) return;
+      last.deafen();
       callbacks.current.onSession?.(null);
-      if (mode === "edit") useDiagramHost.getState().setEditing(opened.path, false);
       // What is waiting is written; there is no frame left to draw the picture.
-      session.closing();
-      void session.flush().finally(() => session.dispose());
+      last.session.closing();
+      // It is waited for until then: what could not be written goes on as a change that was left (left-unsaved.ts).
+      void last.session.flush().finally(() => {
+        last.session.dispose();
+        last.forget();
+      });
+    },
+    [page, client, mode, file.path],
+  );
+  const session = talk?.session ?? null;
+
+  // While an editor has it open, its pictures are the editor's to keep: nothing draws them again meanwhile. Out of sight it draws none.
+  useEffect(() => {
+    if (!session || mode !== "edit") return;
+    const { path } = session;
+    useDiagramHost.getState().setEditing(path, true);
+    session.shown();
+    return () => {
+      useDiagramHost.getState().setEditing(path, false);
+      void session.hidden();
     };
-    // Only a different file (or the editor arriving) starts another conversation; saving the same one does not.
-  }, [page, client, mode, file.path]);
+  }, [session, mode]);
 
   if (!page) return null;
   return (

@@ -22,7 +22,7 @@ export function ShowMenu() {
     useFeeds
       .getState()
       .edit(id, { shown })
-      .catch((error: unknown) => useWorkspace.getState().toast(error instanceof Error ? error.message : String(error)));
+      .catch((error: unknown) => useWorkspace.getState().toast(error instanceof Error ? error.message : String(error), "failed"));
   return (
     <span className="relative inline-flex">
       <button

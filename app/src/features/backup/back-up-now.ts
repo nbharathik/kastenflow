@@ -52,7 +52,7 @@ export async function runBackUpNow(): Promise<BackUpNow | null> {
     toast(sayBackUpNow(answer), set ? { label: "Set up backup", run: () => void import("./open-wizard").then((m) => m.openWizard()) } : undefined);
     return answer;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return null;
   } finally {
     void useVaultStatus.getState().refresh();

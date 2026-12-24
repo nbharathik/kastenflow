@@ -8,8 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flipMoves, useFlip } from "./flip";
 
 const animate = vi.fn(() => ({ cancel() {} }));
-/** Where each row is, by key, as the next layout will say. */
-let tops: Record<string, number> = {};
+/** Every row is 30 pixels tall, and stands where the page has it. */
+const ROW = 30;
+/** How far a row is through a slide, on top of that. */
+let sliding: Record<string, number> = {};
 
 function List({ keys }: { keys: string[] }) {
   const box = useRef<HTMLUListElement>(null);
@@ -25,11 +27,11 @@ function List({ keys }: { keys: string[] }) {
 
 beforeEach(() => {
   animate.mockClear();
-  tops = {};
+  sliding = {};
   (HTMLElement.prototype as unknown as { animate: typeof animate }).animate = animate;
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-    const top = this.dataset.flip ? (tops[this.dataset.flip] ?? 0) : 0;
-    return { left: 0, top, right: 0, bottom: top, width: 0, height: 0, x: 0, y: top, toJSON() {} } as DOMRect;
+    const top = this.dataset.flip ? [...this.parentElement!.children].indexOf(this) * ROW + (sliding[this.dataset.flip] ?? 0) : 0;
+    return { left: 0, top, right: 0, bottom: top + ROW, width: 0, height: ROW, x: 0, y: top, toJSON() {} } as DOMRect;
   });
   document.documentElement.dataset.motion = "on";
 });
@@ -59,27 +61,59 @@ describe("useFlip", () => {
   });
 
   it("slides the rows below a removed row up from where they were", () => {
-    tops = { a: 0, b: 30, c: 60 };
     const view = render(<List keys={["a", "b", "c"]} />);
-    tops = { a: 0, c: 30 };
     view.rerender(<List keys={["a", "c"]} />);
     expect(animate).toHaveBeenCalledTimes(1);
     expect(animate).toHaveBeenCalledWith([{ translate: "0px 30px" }, { translate: "0 0" }], expect.objectContaining({ duration: 140 }));
   });
 
   it("fades a new row in", () => {
-    tops = { a: 0 };
     const view = render(<List keys={["a"]} />);
-    tops = { a: 0, b: 30 };
     view.rerender(<List keys={["a", "b"]} />);
     expect(animate).toHaveBeenCalledWith([{ opacity: 0, translate: "0 4px" }, { opacity: 1, translate: "0 0" }], expect.anything());
   });
 
+  it("turns a row round from where it stands when a second change comes mid-slide", () => {
+    const view = render(<List keys={["a", "b", "c"]} />);
+    animate.mockImplementation(() => ({ cancel: () => void (sliding = {}) }));
+    view.rerender(<List keys={["a", "c"]} />);
+    // Half-way up from 60 to 30, a new row takes the place above it.
+    sliding = { c: 15 };
+    animate.mockClear();
+    view.rerender(<List keys={["a", "d", "c"]} />);
+    expect(animate).toHaveBeenCalledWith([{ translate: "0px -15px" }, { translate: "0 0" }], expect.anything());
+  });
+
+  it("moves only the rows near the view in a list of thousands", () => {
+    const many = Array.from({ length: 5000 }, (_, i) => `r${i}`);
+    const view = render(<List keys={many} />);
+    const measured = vi.mocked(HTMLElement.prototype.getBoundingClientRect);
+    measured.mockClear();
+    view.rerender(<List keys={many.slice(1)} />);
+    expect(animate.mock.calls.length).toBeLessThan(80);
+    expect(measured.mock.calls.length).toBeLessThan(200);
+  });
+
+  it("leaves the rows still while it is told to", () => {
+    function Still({ keys }: { keys: string[] }) {
+      const box = useRef<HTMLUListElement>(null);
+      useFlip(box, keys.join(","), true);
+      return (
+        <ul ref={box}>
+          {keys.map((key) => (
+            <li key={key} data-flip={key} />
+          ))}
+        </ul>
+      );
+    }
+    const view = render(<Still keys={["a", "b"]} />);
+    view.rerender(<Still keys={["b"]} />);
+    expect(animate).not.toHaveBeenCalled();
+  });
+
   it("does nothing while motion is off", () => {
     document.documentElement.dataset.motion = "off";
-    tops = { a: 0, b: 30 };
     const view = render(<List keys={["a", "b"]} />);
-    tops = { b: 0 };
     view.rerender(<List keys={["b"]} />);
     expect(animate).not.toHaveBeenCalled();
   });

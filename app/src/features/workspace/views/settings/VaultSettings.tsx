@@ -21,7 +21,7 @@ export function VaultSettings({ onSwitch }: { onSwitch: () => void }) {
       await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
       toast("Copied the vault's settings");
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
 

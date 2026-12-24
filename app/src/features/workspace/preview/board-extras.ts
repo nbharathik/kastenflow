@@ -136,6 +136,16 @@ export function relinkBoards(boards: Record<string, string> | undefined, moves: 
   return changed.sort();
 }
 
+/** What a batch took off the board, as the file had it (the core's `Taken`); null when that is nothing. */
+export function takenOff(before: Canvas, after: Canvas): { nodes: Item[]; edges: Item[] } | null {
+  const gone = (was: Item[], is: Item[]) => {
+    const left = new Set(is.map((item) => item.id));
+    return was.filter((item) => !left.has(item.id));
+  };
+  const taken = { nodes: gone(before.nodes, after.nodes), edges: gone(before.edges, after.edges) };
+  return taken.nodes.length + taken.edges.length > 0 ? taken : null;
+}
+
 /** Puts back nodes and edges as they were; sections go to the back. What
  * `x-kasten` said about each may come with it under its own `x-kasten`. */
 export function restore(canvas: Canvas, givenNodes: Item[], givenEdges: Item[]) {

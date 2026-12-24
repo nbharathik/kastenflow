@@ -170,18 +170,13 @@ pub fn clone_backup(url: &str, token: Option<&GitToken>, target: &Path) -> Resul
             branch: short,
         })
     })();
-    let header = match built {
-        Ok(header) => header,
-        Err(err) => {
-            // Only the hidden folder this restore made.
-            let _ = fs::remove_dir_all(&work);
-            return Err(err);
-        }
-    };
-    if target.exists() {
-        // Checked empty above; remove_dir removes only an empty folder.
-        fs::remove_dir(target)?;
+    let placed = built.and_then(|header| {
+        super::bundle::into_place(&work, target)?;
+        Ok(header)
+    });
+    if placed.is_err() {
+        // Only the hidden folder this restore made.
+        let _ = fs::remove_dir_all(&work);
     }
-    fs::rename(&work, target)?;
-    Ok(header)
+    placed
 }

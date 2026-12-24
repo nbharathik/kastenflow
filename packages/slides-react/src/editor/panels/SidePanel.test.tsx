@@ -37,6 +37,13 @@ describe("SidePanel", () => {
     expect(kit.ui.state.panel).toBeNull();
   });
 
+  it("keeps its close button outside the row of tabs, which scrolls when it is too narrow for them all", async () => {
+    await mount({ panel: "history" });
+    const row = screen.getByRole("tablist");
+    expect(within(row).getAllByRole("tab")).toHaveLength(8);
+    expect(row.contains(screen.getByRole("button", { name: "Close panel" }))).toBe(false);
+  });
+
   it("moves between the tabs with the arrow keys", async () => {
     const kit = await mount({ panel: "format" });
     fireEvent.keyDown(tab("Format options"), { key: "ArrowRight" });

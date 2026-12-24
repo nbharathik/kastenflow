@@ -253,8 +253,8 @@ pub enum BoardStep {
         #[serde(default)]
         ids: Vec<String>,
     },
-    /// Locks nodes so later steps leave them alone (or unlocks them). Unlock
-    /// only if the person asks.
+    /// Locks nodes so later steps leave them alone. Only the person unlocks
+    /// one.
     Lock { ids: Vec<String>, locked: bool },
     /// Takes nodes off the board with their arrows; their notes stay. Many at
     /// once waits for the user.

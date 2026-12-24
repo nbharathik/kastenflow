@@ -2,7 +2,8 @@
 //! history. Everything waiting is committed first; then each file in the
 //! trash whose bytes are exactly what history holds leaves the folder, in
 //! one commit that `undo_commit` takes back. A file history does not hold
-//! as it is stays, and a link is never followed.
+//! as it is stays, so does one another program has open, and a link is never
+//! followed.
 
 use std::fs;
 use std::path::Path;
@@ -12,6 +13,7 @@ use serde::Serialize;
 use super::{Change, Kasten};
 use crate::error::{Error, Result};
 use crate::history::{Actor, History};
+use crate::in_use::Patience;
 use crate::time::Instant;
 
 /// What emptying the trash did.
@@ -20,8 +22,8 @@ use crate::time::Instant;
 pub struct Emptied {
     /// How many files left the trash.
     pub removed: usize,
-    /// Files left in the trash because history does not hold them as they
-    /// are, so removing them would lose them.
+    /// Files left in the trash: history does not hold them as they are, so
+    /// removing them would lose them, or another program has them open.
     pub kept: Vec<String>,
     /// The commit, which undo takes back.
     pub commit: Option<String>,
@@ -85,12 +87,15 @@ impl Kasten {
                     files(&trash, ".trash", &mut found, &mut kept)?;
                 }
                 let mut removed = Vec::new();
+                let mut patience = Patience::for_many();
                 for path in found {
                     let file = vault.root().join(&path);
+                    // History holds these very bytes; undo writes them back.
                     let held = history.blob_at("HEAD", &path)?;
-                    if held.is_some() && held == fs::read(&file).ok() {
-                        // History holds these very bytes; undo writes them back.
-                        fs::remove_file(&file)?;
+                    if held.is_some()
+                        && held == fs::read(&file).ok()
+                        && patience.remove_file(&file).is_ok()
+                    {
                         removed.push(path);
                     } else {
                         kept.push(path);

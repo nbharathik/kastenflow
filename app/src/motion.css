@@ -128,20 +128,6 @@
   }
 }
 
-/* View transitions (lib/view-transition.ts): a tab switch cross-fades. With
-   motion off none is started; this keeps one that is already running quiet. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: var(--motion-base);
-  animation-timing-function: var(--ease-standard);
-}
-
-:root[data-motion="off"]:not([data-motion-reduced])::view-transition-group(root),
-:root[data-motion="off"]:not([data-motion-reduced])::view-transition-old(root),
-:root[data-motion="off"]:not([data-motion-reduced])::view-transition-new(root) {
-  animation: none;
-}
-
 /* A window nobody sees (lib/motion.ts watchHidden): spinners, progress and
    every loop hold still until it is shown again. */
 :root[data-window="hidden"] *,

@@ -52,9 +52,12 @@ function HourBody({ week, today, items, tasks, mentions, made, events, colors, d
     latest.current = { columns, current };
   });
   const first = week[0];
+  const opened = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (!el) return;
+    // The same week, shown again with its tab, stays at the hour it was left at.
+    if (!el || opened.current === first) return;
+    opened.current = first;
     const { columns: placed, current: thisWeek } = latest.current;
     el.scrollTop = startHour(placed.flat(), thisWeek ? new Date() : null) * HOUR_PX;
   }, [first]);

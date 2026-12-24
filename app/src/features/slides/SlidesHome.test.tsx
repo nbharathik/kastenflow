@@ -74,9 +74,12 @@ describe("starting a presentation", () => {
     const [title, project, text] = (client.createDeck as ReturnType<typeof vi.fn>).mock.calls[0]! as [string, string | null, string];
     expect(title).toBe("Untitled presentation");
     expect(project).toBeNull();
-    const made = JSON.parse(text) as { slides: unknown[]; theme: { name: string }; size: { w: number; h: number } };
+    const made = JSON.parse(text) as { slides: { elements: { placeholder?: string }[] }[]; theme: { name: string }; size: { w: number; h: number } };
     expect(made.slides).toHaveLength(1);
     expect(made.size).toEqual({ w: 960, h: 540 });
+    // The name is not put on the slide as words: its title is empty and says what to do.
+    expect(made.slides[0]?.elements.some((element) => element.placeholder === "title")).toBe(true);
+    expect(JSON.stringify(made.slides)).not.toContain("Untitled");
   });
 
   it("tells the person when the vault refuses, and opens nothing", async () => {

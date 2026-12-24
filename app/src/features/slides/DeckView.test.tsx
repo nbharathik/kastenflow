@@ -74,7 +74,7 @@ describe("the deck's window state", () => {
     render(shown());
     await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
     const openDock = vi.fn();
-    act(() => (last().onSession as (s: unknown, u: unknown) => void)({}, { openDock }));
+    act(() => (last().onSession as (s: unknown, u: unknown) => void)({ state: { saving: { status: "saved" }, deck: { title: "Talk" } }, subscribe: () => () => {} }, { openDock }));
     wantAssistant(DECK);
     expect(openDock).toHaveBeenCalledWith("ai");
   });

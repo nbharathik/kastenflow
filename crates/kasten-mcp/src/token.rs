@@ -101,7 +101,7 @@ pub(crate) fn write_private_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
     file.write_all(bytes)?;
     file.sync_all()?;
     drop(file);
-    fs::rename(&temp, path)
+    kasten_core::in_use::rename(&temp, path)
 }
 
 fn issued(record: &Path) -> BTreeMap<String, String> {

@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 const note = (extra: Partial<NoteMeta> = {}) => ({ path: "library/a.md", id: "a", title: "A", kind: "page", locked: false, tags: [], props: {}, ...extra }) as NoteMeta;
-const labels = (list: MenuEntry[]): string[] => list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? [e.label, ...labels(e.submenu)] : [e.label]));
+const labels = (list: MenuEntry[]): string[] => list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? [e.label, ...labels(e.submenu)] : "foot" in e ? labels(e.foot) : [e.label]));
 
 describe("the starters", () => {
   it("are the five the app ships, by the names the app has", () => {
@@ -113,7 +113,7 @@ describe("the page menu", () => {
 
   it("gives each a palette command that exists", () => {
     const ids = new Set(allCommands().map((c) => c.id));
-    const doing = (list: MenuEntry[]): string[] => list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? doing(e.submenu) : [e.label]));
+    const doing = (list: MenuEntry[]): string[] => list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? doing(e.submenu) : "foot" in e ? doing(e.foot) : [e.label]));
     for (const row of [...doing(entries(true)), ...doing(entries(false))]) {
       if (row === "Open links from this page in…") continue;
       expect(PALETTE_IDS[row], row).toBeTruthy();
@@ -125,7 +125,7 @@ describe("the page menu", () => {
     const rows = entries(true);
     const find = (list: MenuEntry[], label: string): MenuEntry | undefined => {
       for (const e of list) {
-        if (e === "divider" || "heading" in e || "custom" in e) continue;
+        if (e === "divider" || "heading" in e || "custom" in e || "foot" in e) continue;
         if ("submenu" in e) {
           const hit = find(e.submenu, label);
           if (hit) return hit;

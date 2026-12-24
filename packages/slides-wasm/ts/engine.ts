@@ -50,7 +50,8 @@ export interface OpSpec {
   output: unknown;
 }
 
-export type Listener = (deck: Deck, changes: Changes) => void;
+/** `joined` says that the change is part of the last step of undo rather than one of its own (`applyIntoLast`). */
+export type Listener = (deck: Deck, changes: Changes, joined: boolean) => void;
 
 /** What a new deck is made of besides its title and theme. */
 export interface NewDeckOptions {
@@ -78,6 +79,8 @@ export class DeckEngine {
   private readonly raw: SlidesEngine;
   private current: Deck;
   private readonly listeners = new Set<Listener>();
+  /** A slide whose changes make steps of undo that anything may join with `applyIntoLast`, not only more of the same slide (the deck's name follows its first title so). */
+  openSlide: string | null = null;
 
   private constructor(raw: SlidesEngine) {
     this.raw = raw;
@@ -138,13 +141,15 @@ export class DeckEngine {
     return () => this.listeners.delete(listener);
   }
 
-  private take(changes: Changes): void {
+  private take(changes: Changes, joined = false): void {
     this.current = applyChanges(this.current, changes);
-    for (const listener of this.listeners) listener(this.current, changes);
+    for (const listener of this.listeners) listener(this.current, changes, joined);
   }
 
   /** Applies an operation by name. Throws a `SlidesError` and changes nothing if it cannot be done. */
   apply<K extends OpName>(op: K, input: OpMap[K]["input"]): Applied<K> {
+    // A step made of a batch holds the whole deck, so whatever comes next is covered by it.
+    if (this.openSlide !== null && (input as { slide?: unknown }).slide === this.openSlide) return this.applyBatch([[op, input]] as Parameters<DeckEngine["applyBatch"]>[0])[0] as Applied<K>;
     const applied = JSON.parse(guard(() => this.raw.apply(op, JSON.stringify(input)))) as Applied<K>;
     this.take(applied.changes);
     return applied;
@@ -156,8 +161,10 @@ export class DeckEngine {
    * it is a step of its own, as `apply` makes it.
    */
   applyIntoLast<K extends OpName>(op: K, input: OpMap[K]["input"]): Applied<K> {
+    const step = this.undoLabel;
     const applied = JSON.parse(guard(() => this.raw.applyIntoLast(op, JSON.stringify(input)))) as Applied<K>;
-    this.take(applied.changes);
+    // A step of its own has its own name, or is the first there is.
+    this.take(applied.changes, step !== undefined && step === this.undoLabel);
     return applied;
   }
 

@@ -1,6 +1,6 @@
 //! What makes a deck op wait for review whoever is trusted: a deck sent to the
 //! trash, and taking too many slides out of decks. The second is added up over
-//! the session's last ten minutes (`Tally`), so a limit of three cannot be
+//! the last ten minutes (agent_counts.rs), so a limit of three cannot be
 //! kept a call at a time, and it counts what a change does to the deck as it
 //! is now: the slides it removes, the slides it leaves with nothing on them
 //! (their ids are still there), and for an edit that replaces the whole deck
@@ -9,6 +9,7 @@
 
 use super::Kasten;
 use super::agent::WINDOW_MS;
+use super::agent_counts::Did;
 use super::deck_agent::{applied, slides};
 use crate::agent::{AgentOp, Session};
 use crate::deck::{self, REPLACES_DECK, slide_changes};
@@ -32,13 +33,7 @@ impl Kasten {
     /// Notes that a write took `count` slides out of decks. Only what an
     /// agent wrote by itself counts against its session.
     pub(super) fn count_slides_taken_out(&self, actor: &Actor, count: usize, now: Instant) {
-        if let Actor::Agent { session, .. } = actor {
-            self.state()
-                .tallies
-                .entry(session.clone())
-                .or_default()
-                .took_out_slides(count, now.millis);
-        }
+        self.count(actor, &Did::TookOutSlides(count), now.millis);
     }
 
     /// Why a deck op must wait for review whoever is trusted, if it must: a
@@ -75,27 +70,23 @@ impl Kasten {
                 } else {
                     ("Removes or empties", changes.taken_out())
                 };
-                let limit = self.config().guardrails.max_slides_removed as usize;
-                let earlier = self
-                    .state()
-                    .tallies
-                    .get(&session.id)
-                    .map_or(0, |tally| tally.slides_taken_out(now.millis, WINDOW_MS));
-                if gone > 0 && earlier + gone > limit {
-                    OpClass::Soft(if earlier == 0 {
-                        format!(
-                            "{does} {} in one change (the limit is {limit})",
-                            slides(gone)
-                        )
-                    } else {
-                        format!(
-                            "This session already took {} out of decks in the last 10 minutes; this would make {} (the limit is {limit})",
-                            slides(earlier),
-                            earlier + gone
-                        )
-                    })
-                } else {
-                    OpClass::Ordinary
+                let limit = self.config().guardrails.max_slides_removed;
+                let over = self.over(session, limit, now, |_, tally| {
+                    (tally.slides_taken_out(now.millis, WINDOW_MS), gone)
+                });
+                match over {
+                    Some(over) if over.earlier == 0 => OpClass::Soft(format!(
+                        "{does} {} in one change (the limit is {limit})",
+                        slides(gone)
+                    )),
+                    Some(over) => OpClass::Soft(format!(
+                        "{} already took {} out of decks in the last 10 minutes; this would make {} (the limit is {})",
+                        over.whose.who(),
+                        slides(over.earlier),
+                        over.total(),
+                        over.limit
+                    )),
+                    None => OpClass::Ordinary,
                 }
             }
             _ => OpClass::Ordinary,

@@ -1,17 +1,25 @@
 // Undo and redo for one board: each gesture's batch, once the core has it,
 // leaves its inverse on the undo stack (model/invert.ts). Undoing sends that
-// inverse as a new batch and keeps its own inverse for redo. Nothing is
-// ever taken from git's history; undo is just more edits.
+// inverse as a new batch and keeps its own inverse for redo. What somebody
+// else changed since is left out of it (model/still-mine.ts), and a step the
+// core refuses goes back on its stack. Nothing is ever taken from git's
+// history; undo is just more edits.
 
 import type { BoardChange } from "../../../../lib/vault/types";
+import type { BoardDoc } from "../model/apply";
 import { invert } from "../model/invert";
+import { asLeft, leftBoth, leftOn, settable, stillMine, type Kept, type Left } from "../model/still-mine";
 import type { Applied, BoardQueue } from "./queue";
 
 interface Entry {
   changes: BoardChange[];
+  /** What the batch left of the things its undo touches. */
+  left: Left;
   /** Batches with the same group, one right after the other, undo as one. */
   group?: string;
   at: number;
+  /** Counts up: the stacks are in this order. */
+  n: number;
 }
 
 export interface CommitOptions {
@@ -23,11 +31,20 @@ export interface CommitOptions {
   record?: boolean;
 }
 
+/** What came of an undo or a redo. */
+export interface Stepped {
+  /** Whether it changed the board. */
+  did: boolean;
+  /** What it left alone, because somebody changed it since. */
+  kept: Kept[];
+}
+
 const MAX = 200;
+const NOTHING: Stepped = { did: false, kept: [] };
 
 export class BoardHistory {
-  private undos: Entry[] = [];
-  private redos: Entry[] = [];
+  private readonly stacks: { undo: Entry[]; redo: Entry[] } = { undo: [], redo: [] };
+  private pushed = 0;
 
   constructor(
     private readonly queue: BoardQueue,
@@ -36,56 +53,90 @@ export class BoardHistory {
   ) {}
 
   get canUndo(): boolean {
-    return this.undos.length > 0;
+    return this.stacks.undo.length > 0;
   }
 
   get canRedo(): boolean {
-    return this.redos.length > 0;
+    return this.stacks.redo.length > 0;
   }
 
   /** Sends a gesture's changes; resolves with what the core made. */
   async commit(changes: BoardChange[], options: CommitOptions = {}): Promise<Applied> {
     const applied = await this.queue.send(changes);
     if (options.record === false) return applied;
-    const back = invert(applied.before, applied.changes, applied.made);
-    this.redos = [];
-    this.push(this.undos, back, options);
+    this.stacks.redo = [];
+    this.push(this.stacks.undo, applied, options);
     return applied;
   }
 
-  async undo(): Promise<void> {
-    await this.step(this.undos, this.redos);
+  undo(): Promise<Stepped> {
+    return this.step("undo", "redo");
   }
 
-  async redo(): Promise<void> {
-    await this.step(this.redos, this.undos);
+  redo(): Promise<Stepped> {
+    return this.step("redo", "undo");
   }
 
   /** Forgets both stacks, after the board was read again from disk. */
   clear(): void {
-    this.undos = [];
-    this.redos = [];
+    this.stacks.undo = [];
+    this.stacks.redo = [];
     this.changed();
   }
 
-  private async step(from: Entry[], to: Entry[]): Promise<void> {
+  private async step(from: "undo" | "redo", to: "undo" | "redo"): Promise<Stepped> {
+    const refused = this.queue.refused;
     // What is on its way lands on the stacks first.
     await this.queue.idle();
-    const entry = from.pop();
-    if (!entry) return;
+    // The gesture it was meant for was refused: there is nothing of it to take back.
+    if (refused !== this.queue.refused) return NOTHING;
+    const entry = this.stacks[from].pop();
+    if (!entry) return NOTHING;
     this.changed();
-    const applied = await this.queue.send(entry.changes);
-    this.push(to, invert(applied.before, applied.changes, applied.made), {});
+    let kept: Kept[] = [];
+    const settle = (now: BoardDoc) => {
+      const mine = stillMine(now, entry.changes, entry.left);
+      kept = mine.kept;
+      return mine.changes;
+    };
+    try {
+      const applied = await this.queue.send(settle(this.queue.doc), settle);
+      this.push(this.stacks[to], applied, {});
+      return { did: applied.changes.length > 0, kept };
+    } catch (err) {
+      // It did not happen, so it is there to try again, unless it can never work: then it would only bar the steps before it.
+      if (entry.changes.every((change) => settable(change, entry.left))) this.putBack(from, entry);
+      throw err;
+    }
   }
 
-  private push(stack: Entry[], changes: BoardChange[], { group, within }: CommitOptions): void {
+  /** Puts a step back at its place among the others. */
+  private putBack(from: "undo" | "redo", entry: Entry): void {
+    const stack = this.stacks[from];
+    const after = stack.findIndex((other) => other.n > entry.n);
+    stack.splice(after < 0 ? stack.length : after, 0, entry);
+    this.changed();
+  }
+
+  private push(stack: Entry[], applied: Applied, { group, within }: CommitOptions): void {
+    const changes = invert(applied.before, applied.changes, applied.made, applied.taken);
     if (changes.length === 0) return this.changed();
+    const left = leftOn(applied.after, changes);
     const top = stack[stack.length - 1];
-    const now = this.now();
-    if (group && top?.group === group && (within === undefined || now - top.at <= within)) {
-      stack[stack.length - 1] = { changes: [...changes, ...top.changes], group, at: now };
+    const at = this.now();
+    const joins =
+      group !== undefined &&
+      top?.group === group &&
+      (within === undefined || at - top.at <= within) &&
+      // Had somebody changed the thing in between, undoing both as one would take that back too.
+      asLeft(applied.before, top.left);
+    if (joins) {
+      // A thing nudged along goes back to where it was first: the stops on the way are left out.
+      const placed = new Set(top.changes.map((change) => (change.kind === "place" ? change.id : null)));
+      const needed = changes.filter((change) => change.kind !== "place" || change.width !== undefined || !placed.has(change.id));
+      stack[stack.length - 1] = { changes: [...needed, ...top.changes], left: leftBoth(top.left, left), group, at, n: top.n };
     } else {
-      stack.push({ changes, group, at: now });
+      stack.push({ changes, left, group, at, n: ++this.pushed });
       if (stack.length > MAX) stack.shift();
     }
     this.changed();

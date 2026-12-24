@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { collect, formatTime, judge, table } from "./compare-bench.mjs";
+import { collect, formatTime, judge, pace, table, unsaved } from "./compare-bench.mjs";
 
 function bench(root, name, run, median) {
   const dir = join(root, ...name.split("/"), run);
@@ -55,8 +55,34 @@ test("only keeps benches whose name has a word", () => {
 
 test("the table names each bench and marks failures", () => {
   const text = table(judge(collect(fixture(), "main", "new"), 20), 20);
-  assert.match(text, /files\/note stats \| 2\.00 µs \| 2\.60 µs \| \+30\.0% \| FAIL/);
+  assert.match(text, /files\/note stats \| 2\.00 µs \| 2\.60 µs \| \+30\.0% \| \+30\.0% \| FAIL/);
   assert.match(text, /read a note .* ok/);
+});
+
+test("a bench without saved numbers is named, and saved only when asked", () => {
+  const root = fixture();
+  bench(root, "files/added since", "new", 700);
+  assert.deepEqual(unsaved(root, "main", "new"), ["files/added since"]);
+  assert.deepEqual(unsaved(root, "main", "new", true), ["files/added since"]);
+  assert.deepEqual(unsaved(root, "main", "new"), []);
+  assert.deepEqual(
+    collect(root, "main", "new").find((r) => r.name === "files/added since"),
+    { name: "files/added since", base: 700, current: 700 },
+  );
+});
+
+test("a runner that is slower or faster as a whole is not a slower bench", () => {
+  const run = (ratio, odd) => Array.from({ length: 9 }, (_, i) => ({ name: `b${i}`, base: 100, current: 100 * (i === 4 ? odd : ratio) }));
+  assert.equal(Math.round(pace(run(1.3, 1.3))), 30);
+  assert.equal(judge(run(1.3, 1.3)).some((r) => r.failed), false);
+  assert.deepEqual(
+    judge(run(0.8, 1.05)).filter((r) => r.failed).map((r) => r.name),
+    ["b4"],
+  );
+});
+
+test("a few benches say nothing about the runner", () => {
+  assert.equal(pace([{ name: "a", base: 100, current: 200 }]), 0);
 });
 
 test("times read in the unit that fits", () => {

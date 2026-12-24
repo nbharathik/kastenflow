@@ -1,4 +1,4 @@
-import { type JSX, type KeyboardEvent, useEffect, useMemo, useState } from "react";
+import { type JSX, type KeyboardEvent, useMemo, useState } from "react";
 
 import { SlideCanvas } from "../canvas/SlideCanvas.tsx";
 import { dispatchKey } from "../commands/index.ts";
@@ -11,6 +11,7 @@ import { Toolbar } from "../toolbar/Toolbar.tsx";
 import { TextButton } from "../ui/Button.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { Popover, usePopover } from "../ui/Popover.tsx";
+import { useKept } from "../../use-kept.ts";
 import { useEditor } from "../useEditor.ts";
 import { useUiState } from "../useUi.ts";
 import { type Design, openDesign } from "./design-session.ts";
@@ -185,18 +186,21 @@ function Designing({ session, design, name, onClose }: { session: DialogProps["s
  */
 export function LayoutDesigner({ session, ui }: DialogProps): JSX.Element {
   const { layoutDesign: name } = useUiState(ui);
-  const [made, setMade] = useState<{ design: Design; name: string } | { failed: string } | null>(null);
-  useEffect(() => {
-    if (!name) return;
-    let design: Design | null = null;
-    try {
-      design = openDesign(session, name);
-      setMade({ design, name });
-    } catch (error) {
-      setMade({ failed: error instanceof Error ? error.message : String(error) });
-    }
-    return () => void design?.session.dispose();
-  }, [session, name]);
+  // What was drawn on the layout is in this session alone until "Done", so it stays while the tab is hidden.
+  const made = useKept<{ design: Design } | { failed: string } | null>(
+    () => {
+      if (!name) return null;
+      try {
+        return { design: openDesign(session, name) };
+      } catch (error) {
+        return { failed: error instanceof Error ? error.message : String(error) };
+      }
+    },
+    (last) => {
+      if (last && "design" in last) void last.design.session.dispose();
+    },
+    [session, name],
+  );
 
   const close = useMemo(() => () => ui.openLayoutDesign(null), [ui]);
   if (!name) return <></>;
@@ -208,6 +212,6 @@ export function LayoutDesigner({ session, ui }: DialogProps): JSX.Element {
       </div>
     );
   }
-  if (!made || made.name !== name) return <div className="ks-ld" aria-busy="true" />;
+  if (!made) return <div className="ks-ld" aria-busy="true" />;
   return <Designing session={session} design={made.design} name={name} onClose={close} />;
 }

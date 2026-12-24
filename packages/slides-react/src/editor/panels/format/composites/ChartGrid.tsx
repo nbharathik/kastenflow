@@ -7,6 +7,8 @@ import { type ChartTable, MOST_CATEGORIES, MOST_SERIES, addCategory, addSeries, 
 
 interface ChartGridProps {
   table: ChartTable;
+  /** Whether the first column is where points are along the bottom, and not the names of the rows. */
+  points?: boolean;
   /** Writes the whole table back: one change is one step of undo. */
   onChange(table: ChartTable): void;
 }
@@ -15,7 +17,7 @@ interface ChartGridProps {
  * The numbers of a chart as a grid: a column for each series, a row for each category. Rows and columns can be added and taken away,
  * and cells copied from a spreadsheet (or the text of a CSV file) can be pasted into any box or into the box below, to replace the table.
  */
-export function ChartGrid({ table, onChange }: ChartGridProps) {
+export function ChartGrid({ table, points = false, onChange }: ChartGridProps) {
   const [pasting, setPasting] = useState(false);
   const [typed, setTyped] = useState("");
   const [bad, setBad] = useState(false);
@@ -60,7 +62,7 @@ export function ChartGrid({ table, onChange }: ChartGridProps) {
             {table.categories.map((name, i) => (
               <tr key={i}>
                 <th scope="row">
-                  <TextField label={`Name of category ${i + 1}`} value={name} placeholder={`Category ${i + 1}`} onCommit={(next) => onChange(setCategory(table, i, next))} />
+                  <TextField label={points ? `Place of point ${i + 1}` : `Name of category ${i + 1}`} value={name} placeholder={`Category ${i + 1}`} onCommit={(next) => onChange(setCategory(table, i, next))} />
                 </th>
                 {table.series.map((s, j) => (
                   <td key={j}>
@@ -76,7 +78,7 @@ export function ChartGrid({ table, onChange }: ChartGridProps) {
         </table>
       </div>
       <div className="ks-sp-inline">
-        <TextButton disabled={table.categories.length >= MOST_CATEGORIES} onClick={() => onChange(addCategory(table))}>
+        <TextButton disabled={table.categories.length >= MOST_CATEGORIES} onClick={() => onChange(addCategory(table, points))}>
           Add row
         </TextButton>
         <TextButton disabled={table.series.length >= MOST_SERIES} onClick={() => onChange(addSeries(table))}>

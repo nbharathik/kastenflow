@@ -106,9 +106,11 @@ sub-page list follows it.
 
 ## The page menu
 
-The ••• menu groups the actions: the most used ones (copy link, duplicate, lock for
-agents, ask AI, trash) first, then Style (font, size and width), then submenus:
-**View** (fold sections, the sections layout, folding properties, turning a page into
-a smart page) and **Present & export** (present, turn sections into a deck, Send to
-LaTeX, export a smart page as HTML, and so on). Every action is also in the command
-palette.
+The ••• menu groups the actions. First **Copy link** and **Open in** (a new tab, a split
+view, the side peek, and where the page's own links open), then the style (font, size and
+width), then what you do with the page (duplicate, move, save as a template, lock for
+agents), then submenus: **View** (fold sections, the sections layout, folding properties,
+turning a page into a smart page) and **Present & export** (present, turn sections into a
+deck, Send to LaTeX, export a smart page as HTML, and so on), and **Ask AI about this
+page**. **Move to Trash** stays in view at the foot of the menu while the rest scrolls.
+Every action is also in the command palette.

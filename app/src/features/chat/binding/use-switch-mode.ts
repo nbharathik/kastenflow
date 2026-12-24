@@ -9,6 +9,7 @@ import { useWorkspace } from "../../workspace/store";
 import type { ActiveTarget } from "../open-pages";
 import { usePanelPrefs } from "../panel-prefs";
 import { useChat } from "../store";
+import { isEmptyThread } from "../thread";
 import { bindingOf } from "./target";
 
 /** Acts on the page in front changing, as the setting says. The first page seen is not a switch, except that a tied chat is found for it. */
@@ -29,7 +30,7 @@ export function useSwitchMode(target: ActiveTarget | null): void {
 
     if (mode === "new") {
       // The first page is where the chat began; an empty chat is new enough.
-      if (before === undefined || (current && current.messages.length === 0)) return;
+      if (before === undefined || (current && isEmptyThread(current))) return;
       chat.start({ open: true });
       return;
     }
@@ -48,7 +49,7 @@ export function useSwitchMode(target: ActiveTarget | null): void {
       }
       // No chat for this page yet: an empty one is used, else a new one; it is tied with its first message.
       const open = store.active ? store.threads[store.active] : undefined;
-      const id = open && open.messages.length === 0 ? open.id : store.start({ open: true });
+      const id = open && isEmptyThread(open) ? open.id : store.start({ open: true });
       store.bindWhenSent(id, binding);
     })();
   }, [mode, kind, path]);

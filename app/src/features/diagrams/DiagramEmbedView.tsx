@@ -36,7 +36,7 @@ export function DiagramEmbedView({ path }: { path: string }) {
     if (installed && info && info.preview !== "fresh" && !info.problem) useDiagramHost.getState().redraw(path);
   }, [installed, info, path]);
 
-  const tell = (err: unknown) => useWorkspace.getState().toast(message(err));
+  const tell = (err: unknown) => useWorkspace.getState().toast(message(err), "failed");
   const said = (what: string) => (where: string) => useWorkspace.getState().toast(`${what} ${where}`);
   const waiting = installed && info && info.preview !== "fresh" && !info.problem;
 

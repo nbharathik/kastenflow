@@ -4,7 +4,7 @@
 // The workspace calls this once and uses what it returns.
 
 import { EditorSelection } from "@codemirror/state";
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { useWorkspace } from "../../features/workspace/store";
 import { MANAGED_BIB } from "../../lib/vault/reference-types";
@@ -28,8 +28,13 @@ async function vaultCites() {
   return mergeCites(citesFromEntries(bib.managed.entries, MANAGED_BIB), ...bib.external.map((f) => citesFromEntries(f.entries, f.path)));
 }
 
+/** What completion and the outline know of a document. It is made with the document's session and lasts as long. */
+export const indexOf = (session: Session, backend: LatexBackend): AssistIndex =>
+  new AssistIndex({ folder: session.doc.folder, files: () => session.snapshot().files, read: async (path) => (await backend.source(path)).text, vaultCites });
+
 interface Inputs {
   session: Session;
+  index: AssistIndex;
   backend: LatexBackend;
   editor: RefObject<EditorHandle | null>;
   preview: RefObject<PreviewHandle | null>;
@@ -39,14 +44,9 @@ interface Inputs {
   source: RefObject<HTMLElement | null>;
 }
 
-export function useAssist({ session, backend, editor, preview, open, side, source }: Inputs) {
+export function useAssist({ session, index, backend, editor, preview, open, side, source }: Inputs) {
   const say = useWorkspace.getState().toast;
   const folder = session.doc.folder;
-  const index = useMemo(
-    () => new AssistIndex({ folder, files: () => session.snapshot().files, read: async (path) => (await backend.source(path)).text, vaultCites }),
-    [session, backend, folder],
-  );
-  useEffect(() => () => index.dispose(), [index]);
   // A file just opened is scanned at once; typing is told through `edited`.
   useEffect(() => {
     if (open) index.setText(open, session.textOf(open), true);

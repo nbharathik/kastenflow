@@ -3,11 +3,13 @@ import { useEffect, useState } from "react";
 import { Button } from "../../ui/Button";
 import { Modal } from "../../ui/Modal";
 import { saveDecksWasStale } from "../../lib/vault/types";
+import { flushOpenPage } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { deckFilesChanged } from "./events";
 import { type NumberedDecks, decksWithNumbers, numbersMessage } from "./slide-numbers";
 import { useSlideNumbers } from "./slide-numbers-state";
 import { useDecks } from "./store";
+import { undoCommitted } from "../workspace/undo";
 
 const decks = (n: number) => `${n} deck${n === 1 ? "" : "s"}`;
 
@@ -28,7 +30,8 @@ export function SlideNumbersDialog() {
     if (!client) return;
     setFound(null);
     if (!keepSaid) setError(null);
-    decksWithNumbers(client).then(setFound, (err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+    // The decks are looked at as their files have them, so what is open is saved first.
+    void flushOpenPage().then(() => decksWithNumbers(client)).then(setFound, (err: unknown) => setError(err instanceof Error ? err.message : String(err)));
   };
   useEffect(() => {
     look();
@@ -45,25 +48,15 @@ export function SlideNumbersDialog() {
       deckFilesChanged(saved.paths);
       void useDecks.getState().load();
       close();
-      const commit = saved.commit;
       toast(
         `Turned slide numbers off in ${decks(saved.paths.length)}.`,
-        commit
-          ? {
-              label: "Undo",
-              run: () => {
-                void client.undoCommit(commit).then(
-                  (undone) => {
-                    if (undone.conflict) return toast(`Not undone: ${undone.conflict.path} changed since (${undone.conflict.detail.toLowerCase()}).`);
-                    deckFilesChanged(saved.paths);
-                    void useDecks.getState().load();
-                    toast("Slide numbers are back.");
-                  },
-                  (err: unknown) => toast(err instanceof Error ? err.message : String(err)),
-                );
-              },
-            }
-          : undefined,
+        undoCommitted(saved.commit, {
+          said: "Slide numbers are back.",
+          then: () => {
+            deckFilesChanged(saved.paths);
+            void useDecks.getState().load();
+          },
+        }),
       );
     } catch (err) {
       // A deck that changed since it was looked at: nothing was written, and the list is made again.

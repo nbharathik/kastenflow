@@ -15,7 +15,7 @@ use crate::chat::attach::Attachments;
 use crate::chat::binding::Binding;
 use crate::chat::event::Log;
 use crate::chat::plan::PlanItem;
-use crate::chat::store::{MAX_UI_BYTES, Record, Status, Store, VERSION, title_from};
+use crate::chat::store::{MAX_UI_BYTES, Record, Status, Store, Unloaded, VERSION, title_from};
 use crate::chat::{CLIENT, ChatRequest, WriteMode};
 
 /// The longest title kept.
@@ -92,6 +92,7 @@ impl Inner {
             system: thread.system.clone(),
             day: thread.day.clone(),
             messages: thread.messages.clone(),
+            queue: thread.queue.iter().cloned().collect(),
             plan: thread.plan.clone(),
             seq,
             change_set: Some(set),
@@ -109,9 +110,12 @@ impl Inner {
 /// vault's cache when they are there.
 fn rebuilt(record: Record, kasten: &Kasten, files: Option<&Arc<Attachments>>) -> Thread {
     let now = Instant::now();
-    let mut messages = record.messages;
+    let (mut messages, mut queue) = (record.messages, record.queue);
     if let Some(files) = files {
         files.restore_pictures(&mut messages);
+        for waiting in &mut queue {
+            files.restore_pictures(std::slice::from_mut(&mut waiting.message));
+        }
     }
     let set = record
         .change_set
@@ -127,6 +131,7 @@ fn rebuilt(record: Record, kasten: &Kasten, files: Option<&Arc<Attachments>>) ->
     let mut thread = new_thread(now, &record.day, record.system);
     thread.session = record.session;
     thread.messages = messages;
+    thread.queue = queue.into();
     thread.changes = Arc::new(std::sync::Mutex::new(set));
     thread.plan = record.plan;
     // Found working (or waiting) with nothing working: the app closed on it.
@@ -167,6 +172,7 @@ pub(super) fn stub(chat: &str) -> Record {
         system: String::new(),
         day: String::new(),
         messages: Vec::new(),
+        queue: Vec::new(),
         plan: Vec::new(),
         seq: 0,
         change_set: None,
@@ -201,12 +207,17 @@ impl Chats {
         self.lock().files.clone()
     }
 
-    /// Writes the thread to the store, if there is one.
+    /// Writes the thread to the store, if there is one. A turn does not stop
+    /// for a copy that could not be written: the next step writes the whole
+    /// thread again, and the window hears of it from `save_ui`.
     pub(super) fn persist(&self, chat: &str) {
+        let _ = self.try_persist(chat);
+    }
+
+    /// `persist`, saying why the thread could not be written.
+    fn try_persist(&self, chat: &str) -> Result<(), String> {
         let job = self.lock().snapshot(chat);
-        if let Some((store, record)) = job {
-            let _ = store.save(&record);
-        }
+        job.map_or(Ok(()), |(store, record)| store.save(&record))
     }
 
     /// What a new message tells about the thread: the model it is asked of,
@@ -301,7 +312,8 @@ impl Chats {
     }
 
     /// Keeps the window's own picture of the thread. A chat that has not been
-    /// sent anything yet is kept too, with only that.
+    /// sent anything yet is kept too, with only that. A chat whose file cannot
+    /// be used (a newer version wrote it) is never replaced by a picture.
     pub fn save_ui(&self, chat: &str, ui: Value) -> Result<(), String> {
         let size = serde_json::to_vec(&ui).map_or(0, |bytes| bytes.len());
         if size > MAX_UI_BYTES {
@@ -328,17 +340,24 @@ impl Chats {
             }
         };
         if in_memory {
-            self.persist(chat);
-            return Ok(());
+            return self.try_persist(chat);
         }
         let Some(store) = self.store() else {
             return Ok(());
         };
-        let mut record = store.load(chat).unwrap_or_else(|| stub(chat));
-        record.ui = Some(ui);
+        let mut record = match store.load_checked(chat) {
+            Ok(record) => record,
+            Err(Unloaded::Missing) => stub(chat),
+            Err(why) => return Err(AdoptFailed::from(why).to_string()),
+        };
         if let Some(title) = title {
             record.title = title;
+        } else if record.title.is_empty() {
+            // Nothing was sent yet: it is known by what was written without a connection.
+            let waiting = ui["offline"][0]["text"].as_str().unwrap_or_default();
+            record.title = titled(&title_from(waiting));
         }
+        record.ui = Some(ui);
         record.rev = {
             let mut inner = self.lock();
             inner.rev += 1;

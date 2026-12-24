@@ -5,7 +5,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { describe, expect, it } from "vitest";
 
 import { useTestEditor } from "../../../../test/editor";
-import { flipToggleAt } from "./toggle-view";
+import { flipToggleAt } from "./folds";
 
 const editor = useTestEditor();
 const folded = () => editor.view.dom.querySelector(".kasten-toggle")?.classList.contains("is-open") ?? false;

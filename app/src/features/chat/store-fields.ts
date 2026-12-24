@@ -52,7 +52,8 @@ export function fieldActions(update: Update): Fields {
     },
 
     rename(id, title) {
-      const name = title.trim().slice(0, 120);
+      // By whole characters, so the last one is never half an emoji.
+      const name = [...title.trim()].slice(0, 120).join("");
       update(id, (t) => (name ? { ...t, title: name } : { ...t, title: undefined }));
     },
 

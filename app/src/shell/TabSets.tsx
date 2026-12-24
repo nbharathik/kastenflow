@@ -10,10 +10,10 @@ import { Popup } from "../features/pages/page/Popup";
 import { usePrefs } from "../features/workspace/prefs";
 import { titleOf } from "../features/workspace/names";
 import { useWorkspace } from "../features/workspace/store";
-import { setOf, setOfWindow, withSet, withoutSet, type TabSet } from "../features/workspace/tab-sets";
+import { setOf, setOfWindow, type TabSet } from "../features/workspace/tab-sets";
 import type { Pane } from "../features/workspace/tabs";
 import { projects } from "../features/workspace/tree";
-import { currentArrangement, resumeSet } from "../features/workspace/workspaces";
+import { currentArrangement, forgetSet, resumeSet, saveSet } from "../features/workspace/workspaces";
 import { IconButton } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 
@@ -62,7 +62,7 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
   const save = () => {
     const set = make(name);
     if (!set) return;
-    usePrefs.getState().set({ tabSets: withSet(usePrefs.getState().tabSets, set) });
+    saveSet(set);
     setName("");
   };
   const openSet = (set: TabSet) => {
@@ -147,7 +147,7 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
                 label={`Forget the set ${set.name}`}
                 size="sm"
                 className="mr-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                onClick={() => usePrefs.getState().set({ tabSets: withoutSet(usePrefs.getState().tabSets, set.name) })}
+                onClick={() => forgetSet(set)}
               />
             </li>
           ))}

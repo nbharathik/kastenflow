@@ -18,13 +18,7 @@ use crate::journal_path::journal_path_in;
 use crate::note::NoteFile;
 use crate::policy::OpClass;
 use crate::time::Instant;
-
-/// Where a path in the trash was before: `.trash/<stamp>/<path>` is `<path>`.
-fn original_of(path: &str) -> &str {
-    path.strip_prefix(".trash/")
-        .and_then(|rest| rest.split_once('/'))
-        .map_or(path, |(_, original)| original)
-}
+use crate::trash::original_of;
 
 fn to_json(value: impl serde::Serialize) -> Result<Value> {
     serde_json::to_value(value).map_err(|e| Error::Invalid(e.to_string()))
@@ -176,6 +170,9 @@ impl Kasten {
                     (vec![], 1)
                 }
             }
+            // The sub-pages that come back with it are new files too, and so is
+            // all of a project.
+            AgentOp::RestoreNote { path } => (vec![], self.restored_with(path)?),
             _ => (vec![], 1),
         })
     }

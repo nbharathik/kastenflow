@@ -22,7 +22,7 @@ import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { DRAFT_HASH, draftFile, draftSpec, dropDraft, isDraft, madeOf, markMade, nowAt } from "./drafts";
 
 type Fn = (...args: never[]) => unknown;
-type MethodName = { [K in keyof VaultClient]-?: NonNullable<VaultClient[K]> extends Fn ? K : never }[keyof VaultClient];
+export type MethodName = { [K in keyof VaultClient]-?: NonNullable<VaultClient[K]> extends Fn ? K : never }[keyof VaultClient];
 
 // What each rule means: lib/vault/draft-rule.ts.
 const none = { empty: () => [] };
@@ -48,6 +48,7 @@ const RULES = {
   convert: "own",
   duplicate: "make",
   trash: "own",
+  projectContents: "pass",
   journal: "pass",
   applyTemplate: "own",
   search: "pass",

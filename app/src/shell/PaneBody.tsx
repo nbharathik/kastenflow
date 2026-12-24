@@ -85,7 +85,6 @@ interface PaneBodyProps {
 
 /** One tab's scroller and view. A tab kept ready is this, hidden, with its state. */
 export function PaneBody({ pane, tab, fadeOnMount, setDropping }: PaneBodyProps) {
-  const ws = useWorkspace.getState();
   // A new page's draft and the page it becomes are one place.
   const at = tab.place.path ? placeKey(tab.place.path) : "";
   const scroller = useScrollMemory(`${tab.id}|${tab.place.view}|${at}`);
@@ -113,12 +112,7 @@ export function PaneBody({ pane, tab, fadeOnMount, setDropping }: PaneBodyProps)
         if (!data) return;
         e.preventDefault();
         const { paneId, tabId } = JSON.parse(data) as { paneId: string; tabId: string };
-        const moving = useWorkspace.getState().layout.panes.find((p) => p.id === paneId)?.tabs.find((t) => t.id === tabId);
-        if (!moving) return;
-        ws.focusPane(pane.id);
-        ws.splitRight(moving.place);
-        const from = useWorkspace.getState().layout.panes.find((p) => p.id === paneId);
-        if (from && from.tabs.length > 1) ws.closeTab(paneId, tabId);
+        useWorkspace.getState().splitTab(paneId, tabId, pane.id);
       }}
     >
       <ViewOutlet place={tab.place} />

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use kasten_core::agent::Session;
+use serde::{Deserialize, Serialize};
 
 use super::{Chats, now_ms};
 use crate::chat::errors::FailKind;
@@ -17,7 +18,7 @@ use crate::chat::turn::{Ending, Link};
 
 /// A message sent while a turn works: what the person typed, for the window,
 /// and the message the model gets (its context already read).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Queued {
     pub text: String,
     pub message: Message,
@@ -30,6 +31,15 @@ pub struct Waiting {
     pub turn: String,
 }
 
+/// The conversation a turn leaves.
+pub struct Kept<'a> {
+    pub session: &'a Session,
+    pub messages: Vec<Message>,
+    pub plan: Vec<PlanItem>,
+    /// Its last message is the one the turn began with, and got no answer.
+    pub unanswered: bool,
+}
+
 /// What ending a turn comes to.
 #[derive(Debug)]
 pub enum Settled {
@@ -40,21 +50,26 @@ pub enum Settled {
 }
 
 impl Chats {
-    /// Queues `queued` for the running turn of `chat`. When no turn is
-    /// running (it ended a moment ago), the message comes back.
+    /// Queues `queued` for the running turn of `chat`, and saves it with the
+    /// thread: it still waits if the app closes. When no turn is running (it
+    /// ended a moment ago), the message comes back.
     pub fn enqueue(&self, chat: &str, queued: Queued) -> Result<Waiting, Box<Queued>> {
-        let mut inner = self.lock();
-        let Some(turn) = inner.running.get(chat).map(|r| r.turn.clone()) else {
-            return Err(Box::new(queued));
+        let waiting = {
+            let mut inner = self.lock();
+            let Some(turn) = inner.running.get(chat).map(|r| r.turn.clone()) else {
+                return Err(Box::new(queued));
+            };
+            let Some(thread) = inner.threads.get_mut(chat) else {
+                return Err(Box::new(queued));
+            };
+            thread.queue.push_back(queued);
+            Waiting {
+                session: thread.session.id.clone(),
+                turn,
+            }
         };
-        let Some(thread) = inner.threads.get_mut(chat) else {
-            return Err(Box::new(queued));
-        };
-        thread.queue.push_back(queued);
-        Ok(Waiting {
-            session: thread.session.id.clone(),
-            turn,
-        })
+        self.persist(chat);
+        Ok(waiting)
     }
 
     /// What waits for the turn `turn` of `chat`, taken out of the queue.
@@ -106,32 +121,38 @@ impl Chats {
     /// reset while it ran. A turn that ended well while messages waited is
     /// not over: they are returned for it to go on with. Stopped, it
     /// drops what waited (Stop stops); paused or failed, what waits stays
-    /// for the next step.
+    /// for the next step. A message that got no answer leaves no trace, so it
+    /// can be sent again. The app closing is no Stop: what waits, and what was
+    /// asked, stay to be gone on with.
     pub fn settle(
         &self,
         chat: &str,
         turn: &str,
-        kept: Option<(&Session, Vec<Message>, Vec<PlanItem>)>,
+        kept: Option<Kept<'_>>,
         ending: &Ending,
     ) -> Settled {
         let mut inner = self.lock();
         let ours = inner.running.get(chat).is_some_and(|r| r.turn == turn);
         let closing = inner.closing;
         if let Some(thread) = inner.threads.get_mut(chat) {
-            if let Some((session, messages, plan)) = kept
-                && thread.session.id == session.id
+            let goes_on = ours
+                && !closing
+                && !thread.queue.is_empty()
+                && matches!(ending, Ending::Done { stopped: false });
+            if let Some(kept) = kept
+                && thread.session.id == kept.session.id
             {
-                thread.messages = messages;
-                thread.plan = plan;
+                thread.messages = kept.messages;
+                thread.plan = kept.plan;
+                if kept.unanswered && !closing && !goes_on {
+                    thread.messages.pop();
+                }
+            }
+            if goes_on {
+                return Settled::More(thread.queue.drain(..).collect());
             }
             if ours {
-                if matches!(ending, Ending::Done { stopped: false })
-                    && !thread.queue.is_empty()
-                    && !closing
-                {
-                    return Settled::More(thread.queue.drain(..).collect());
-                }
-                if matches!(ending, Ending::Done { stopped: true }) {
+                if !closing && matches!(ending, Ending::Done { stopped: true }) {
                     thread.queue.clear();
                 }
                 thread.status = match (closing, ending) {
@@ -151,8 +172,22 @@ impl Chats {
         Settled::Over
     }
 
-    /// Frees a thread whose turn was dropped half way.
-    pub fn abort(&self, chat: &str, turn: &str) {
+    /// Frees a thread whose turn was dropped half way. `before` is how long
+    /// its conversation was before the turn's own message: one that no step
+    /// followed leaves no trace.
+    pub fn abort(&self, chat: &str, turn: &str, before: Option<usize>) {
+        {
+            let mut inner = self.lock();
+            let ours = inner.running.get(chat).is_some_and(|r| r.turn == turn);
+            if ours
+                && !inner.closing
+                && let Some(thread) = inner.threads.get_mut(chat)
+                && before.is_some_and(|n| thread.messages.len() == n + 1)
+                && thread.messages.last().is_some_and(Message::is_user)
+            {
+                thread.messages.pop();
+            }
+        }
         let ending = Ending::Error {
             message: String::new(),
             kind: FailKind::Other,
