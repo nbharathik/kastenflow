@@ -26,6 +26,11 @@ export const DEFAULT_KEYS: Keymap = {
   "toggle-properties": ["Mod+Alt+P"],
   theme: ["Mod+Shift+L"],
   save: ["Mod+S"],
+  // Text, a whiteboard and a deck have an undo of their own, which sees the key first.
+  undo: ["Mod+Z"],
+  redo: ["Mod+Shift+Z", "Mod+Y"],
+  "next-part": ["F6"],
+  "prev-part": ["Shift+F6"],
   shortcuts: ["Mod+Shift+/"],
   "new-tab": ["Mod+T"],
   "close-tab": ["Mod+W"],

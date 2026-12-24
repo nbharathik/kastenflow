@@ -60,7 +60,7 @@ export function GitHubRow({ Row }: { Row: RowComponent }) {
     try {
       setCode(await githubSignInStart());
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     }
   };
   const create = async () => {
@@ -69,7 +69,7 @@ export function GitHubRow({ Row }: { Row: RowComponent }) {
       const repo = await githubCreateBackup(name.trim());
       toast(`Backed up to ${repo.fullName} on GitHub`, { label: "Open", run: () => void openUrl(repo.htmlUrl) });
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       setBusy(false);
       void useVaultStatus.getState().refresh();
@@ -81,7 +81,7 @@ export function GitHubRow({ Row }: { Row: RowComponent }) {
       toast("Signed out of GitHub on this computer", revoke ? { label: "Revoke access", run: () => void openUrl(revoke) } : undefined);
       void load();
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     }
   };
 

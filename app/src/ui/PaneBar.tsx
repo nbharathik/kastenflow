@@ -146,7 +146,6 @@ export function PaneBar({ start, back, forward, crumbs, middle, aside, actions =
                 <Menu
                   label="Show the parents left out"
                   align="left"
-                  float
                   buttonClass="ui-icon-btn is-sm"
                   items={crumbs.slice(from, to).map((c) => ({ label: c.label, icon: c.icon, onSelect: () => c.onOpen?.(PLAIN) }))}
                 >

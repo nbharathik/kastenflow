@@ -32,6 +32,6 @@ export async function turnSectionsIntoDeck(note: NoteMeta): Promise<void> {
     }
     useStoryboard.getState().show({ note, entries });
   } catch (err) {
-    toast(err instanceof Error ? err.message : String(err));
+    toast(err instanceof Error ? err.message : String(err), "failed");
   }
 }

@@ -7,6 +7,9 @@ export interface MenuItem {
   /** The whole name, for a label that may be too long for the menu, which then cuts it: the row's tooltip. */
   title?: string;
   icon?: ReactNode;
+  /** The command that does the same, whose shortcut is shown at the right. */
+  command?: string;
+  /** Other words at the right, in place of a shortcut. */
   hint?: string;
   danger?: boolean;
   /** A switch: shown ticked or not, read out as on or off. */

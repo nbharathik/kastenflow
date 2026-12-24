@@ -7,6 +7,7 @@ import type { NoteFile, TaskRow } from "../../lib/vault/types";
 import { pageFor, reloadOpenPage } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { setTask, tasksIn } from "../workspace/tasks";
+import { remember } from "../workspace/undo";
 import { useTaskRows } from "./task-rows";
 
 /** The heading a project page keeps its own to-dos under. */
@@ -22,23 +23,37 @@ function landed(path: string, note: NoteFile): void {
   void useTaskRows.getState().load();
 }
 
-/** Ticks a to-do, or unticks it. */
+/** Ticks a to-do, or unticks it. No notice says so, as the box does; Ctrl+Z takes it back all the same. */
 export async function tickTask(row: TaskRow): Promise<void> {
+  const words = await flip(row);
+  if (words === null) return;
+  const ticked = { ...row, done: !row.done };
+  remember(`${row.done ? "Unticked" : "Ticked"} “${row.text}”`, { run: () => flip(ticked, words), again: () => flip(row, words) });
+}
+
+/** Writes the other state of a to-do where it still stands as `row` has it, and gives back its words as they are in the
+ * text; null when it changed meanwhile, or no longer says `words`. */
+async function flip(row: TaskRow, words?: string): Promise<string | null> {
   const { client, toast } = useWorkspace.getState();
-  if (!client) return;
+  if (!client) return null;
   try {
     await pageFor(row.path)?.flush();
     const fresh = await client.read(row.path);
     const body = splitFrontmatter(fresh.text).body;
-    const task = tasksIn(body).find((t) => t.line === row.line && t.done === row.done);
+    const task = tasksIn(body).find((t) => t.line === row.line && t.done === row.done && (words === undefined || t.text === words));
     const next = task ? setTask(body, task, !row.done) : null;
-    if (next === null) return toast("That to-do changed meanwhile; open the page to tick it");
+    if (!task || next === null) {
+      toast("That to-do changed meanwhile; open the page to tick it", "failed");
+      return null;
+    }
     useTaskRows.getState().patch(row, !row.done);
     const saved = await client.saveBody(fresh.meta.path, next, fresh.hash);
     landed(row.path, saved.note);
+    return task.text;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     void useTaskRows.getState().load();
+    return null;
   }
 }
 
@@ -68,7 +83,7 @@ export async function addTodo(path: string, text: string): Promise<boolean> {
     landed(path, saved);
     return true;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return false;
   }
 }

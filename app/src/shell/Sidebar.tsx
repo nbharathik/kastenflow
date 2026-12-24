@@ -233,10 +233,9 @@ function HelpMenu() {
     <Menu
       label="Help"
       align="left"
-      float
       buttonClass="rounded-md p-1.5 text-muted transition-colors hover:bg-hover hover:text-ink"
       items={[
-        { label: "Keyboard shortcuts", hint: "?", onSelect: () => useShell.getState().setShortcuts(true) },
+        { label: "Keyboard shortcuts", command: "shortcuts", onSelect: () => useShell.getState().setShortcuts(true) },
         { label: "Take the tour", onSelect: () => void useWorkspace.getState().takeTour() },
       ]}
     >
@@ -297,5 +296,5 @@ function BackupDot() {
   const shown = status ? describeBackup(status) : null;
   const tone = error ? "failing" : (shown?.tone ?? "off");
   const label = client?.kind === "preview" ? `Browser preview: notes are kept ${client.kept === "memory" ? "until you reload" : "in this browser"}` : error ? `Problem saving history: ${error}` : shown ? `${shown.label}. ${shown.detail}` : "Backup status";
-  return <span className={`ml-auto mr-1.5 size-2 rounded-full ring-4 ring-hover ${DOT[tone]}`} role="status" aria-label={label} title={label} />;
+  return <span className={`ml-auto mr-1.5 size-2 rounded-full ring-4 ring-hover ${DOT[tone]}`} role="img" aria-label={label} title={label} />;
 }

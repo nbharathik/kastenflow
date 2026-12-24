@@ -99,7 +99,6 @@ export function AddMenu({ day, scopeTag, className = "kasten-cal-add", wide = fa
       buttonClass={className}
       wrapClass={wide ? "flex w-full" : undefined}
       align="left"
-      float
       items={[
         ...ADD_KINDS.map((k) => ({ label: k.label, hint: k.hint, icon: <Icon name={k.icon} className="size-4" />, onSelect: () => actions.addOn(day, k.kind) })),
         "divider" as const,

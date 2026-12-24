@@ -7,6 +7,7 @@ import { titleOf } from "./names";
 import { flushOpenPage } from "./page/open-page";
 import { useWorkspace } from "./store";
 import { isWithin, noteAt, treeOf } from "./tree";
+import { still } from "./undo";
 
 export interface Spot {
   project: string | null;
@@ -46,14 +47,20 @@ export async function nestNote(path: string, parent: string | null, undo = true)
   try {
     note = await ws.client.nest(path, parent);
   } catch (err) {
-    ws.toast(message(err));
+    ws.toast(message(err), "failed");
     return null;
   }
   await useWorkspace.getState().renamed(path, { note, relinked: note.relinked }, note.moves);
   if (undo) {
     const into = parent ? noteAt(useWorkspace.getState().notes, parent) : undefined;
     const text = into ? `Put “${titleOf(note.meta)}” in “${titleOf(into)}”` : `“${titleOf(note.meta)}” is a page of its own`;
-    ws.toast(text, spot ? { label: "Undo", run: () => void putBack(note.meta.path, spot) } : undefined);
+    ws.toast(text, spot ? {
+      label: "Undo",
+      run: () => putBack(note.meta.path, spot),
+      fits: () => still(note.meta, (n) => [n.project, n.parent]),
+      again: () => nestNote(path, parent),
+      fitsAgain: () => JSON.stringify(spotOf(useWorkspace.getState().notes, path)) === JSON.stringify(spot),
+    } : undefined);
   }
   return note;
 }
@@ -67,7 +74,7 @@ export async function putBack(path: string, spot: Spot): Promise<void> {
       const note = await ws.client!.moveToInbox(path);
       await useWorkspace.getState().renamed(path, { note, relinked: note.relinked }, note.moves);
     } catch (err) {
-      ws.toast(message(err));
+      ws.toast(message(err), "failed");
     }
     return;
   }

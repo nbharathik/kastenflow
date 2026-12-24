@@ -31,6 +31,7 @@ import { useRunGeneratorsForAgents } from "../features/slides/generator/listener
 import { useSelectionShare } from "../features/chat/selection/sharing";
 import { useShowWhenDrawn } from "./window-ready";
 import { useFirstPage } from "../features/vaults/first-page";
+import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
@@ -48,7 +49,9 @@ import { useUpdatesAtStart } from "../features/updates/start";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { preloadViews } from "./lazy-views";
+import { Announcer } from "./Announcer";
 import { Panes } from "./Panes";
+import { goToPage, watchParts } from "./parts";
 
 // The chat's code loads when it is first opened, and What's new when a
 // release is shown.
@@ -148,6 +151,8 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useDesktopEvents();
   useFirstPage();
   useKeepSafeStep();
+  useEffect(() => keepPlaceInLists(), []);
+  useEffect(() => watchParts(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -184,6 +189,12 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
 
   return (
     <div className="flex h-full flex-col">
+      {/* The first Tab stop: past the sidebar and the tabs in one press. Out of sight until it has the focus. */}
+      {ready && !choosing && !problem && (
+        <button type="button" className="kasten-skip" onClick={goToPage}>
+          Go to the page
+        </button>
+      )}
       <div className="flex min-h-0 flex-1">
         {sidebarOpen && !focusMode && !choosing && <Sidebar />}
         <main className="flex min-w-0 flex-1 flex-col">
@@ -297,6 +308,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         </Suspense>
       )}
       <Toasts />
+      <Announcer />
       <Tooltips />
     </div>
   );

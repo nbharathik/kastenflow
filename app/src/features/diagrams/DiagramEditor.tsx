@@ -109,7 +109,7 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
     session.current?.showTemplates();
   }, [status, wantsTemplates]);
 
-  const tell = (err: unknown) => useWorkspace.getState().toast(message(err));
+  const tell = (err: unknown) => useWorkspace.getState().toast(message(err), "failed");
   const shown = current.current || file?.path || path;
   const title = titleOfPath(shown);
   const installed = info?.installed ?? false;

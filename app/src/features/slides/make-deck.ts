@@ -42,7 +42,7 @@ export async function startDeck(options: NewDeckOptions, how: OpenHow = "here"):
     openPath(path, how);
     return path;
   } catch (error) {
-    toast(error instanceof Error ? error.message : String(error));
+    toast(error instanceof Error ? error.message : String(error), "failed");
     return null;
   }
 }

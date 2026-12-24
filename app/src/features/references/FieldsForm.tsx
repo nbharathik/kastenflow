@@ -13,6 +13,7 @@ import { missingOf } from "./draft";
 import { extraFields, fieldsFor, typeLabel } from "./field-specs";
 import { FieldRow } from "./PaperForm";
 import type { RefRow } from "./rows";
+import { undoCommitted } from "../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -51,8 +52,7 @@ export function FieldsForm({ row, bib, onSaved }: Props) {
     setError(null);
     try {
       const saved = await client.updateReference(entry.key, changes, bib.managed.hash);
-      const commit = saved.commit;
-      toast(`Saved “${entry.key}”`, commit ? { label: "Undo", run: () => void client.undoCommit(commit).then(() => onSaved(), (err: unknown) => toast(message(err))) } : undefined);
+      toast(`Saved “${entry.key}”`, undoCommitted(saved.commit, { then: onSaved }));
       onSaved();
     } catch (err) {
       setError(message(err));

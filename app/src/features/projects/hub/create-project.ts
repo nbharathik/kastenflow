@@ -7,6 +7,7 @@ import type { SetupInfo } from "../../../lib/vault/project-types";
 import { flushOpenPage } from "../../workspace/page/open-page";
 import { reloadLists } from "../../workspace/reload";
 import { useWorkspace } from "../../workspace/store";
+import { undoCommitted, untouched } from "../../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -22,32 +23,24 @@ export async function createProject(choice: "blank" | SetupInfo, title: string):
       // A project starts blank; "/" then "Template…" in its empty page fills it from one.
       const made = await useWorkspace.getState().create({ kind: "project", title: name, template: null });
       if (!made) return false;
-      toast(`Created “${name}”`, { label: "Undo", run: () => void useWorkspace.getState().trash(made.meta.path) });
+      toast(`Created “${name}”`, {
+        label: "Undo",
+        run: () => useWorkspace.getState().trash(made.meta.path),
+        // Its folder goes with it: only while nothing was made in it.
+        fits: () => useWorkspace.getState().notes.every((n) => n.path === made.meta.path || n.project !== made.meta.project) && untouched(made),
+      });
       return true;
     }
     const applied = await client.applySetup(choice.id, { kind: "new", title: name });
     await reloadLists();
     useWorkspace.getState().openPath(applied.home);
-    const commit = applied.commit;
     toast(
       `Created “${name}” from ${choice.name}`,
-      commit
-        ? {
-            label: "Undo",
-            run: () =>
-              void client
-                .undoCommit(commit)
-                .then(reloadLists)
-                .then(
-                  () => useWorkspace.getState().toast(`Took “${name}” back out`),
-                  (err: unknown) => useWorkspace.getState().toast(message(err)),
-                ),
-          }
-        : undefined,
+      undoCommitted(applied.commit, { said: `Took “${name}” back out`, then: reloadLists }),
     );
     return true;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return false;
   }
 }

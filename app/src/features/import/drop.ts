@@ -69,7 +69,7 @@ export function importDrop(data: DataTransfer): void {
       useImportRequest.setState({ source });
       go({ view: "import" });
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
   })();
 }

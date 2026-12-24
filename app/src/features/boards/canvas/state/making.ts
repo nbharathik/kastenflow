@@ -140,7 +140,7 @@ export async function addNewBoard(board: BoardController, title: string, at: Poi
     const [id] = await addNotes(board, [path], at);
     return id ?? null;
   } catch (err) {
-    board.deps.toast(err instanceof Error ? err.message : String(err));
+    board.deps.toast(err instanceof Error ? err.message : String(err), "failed");
     return null;
   }
 }

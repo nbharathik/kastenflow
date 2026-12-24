@@ -27,7 +27,7 @@ export async function paperFromPdf(path: string): Promise<void> {
       void doc.loadingTask.destroy();
     }
   } catch (err) {
-    toast(`The PDF could not be read for its details: ${message(err)}. Add the paper by hand from References.`);
+    toast(`The PDF could not be read for its details: ${message(err)}. Add the paper by hand from References.`, "failed");
   }
 }
 

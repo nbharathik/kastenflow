@@ -28,7 +28,7 @@ export function boardDeps(client: VaultClient, path: string): BoardDeps {
   return {
     client,
     notes: () => workspace().notes,
-    toast: (text) => workspace().toast(text),
+    toast: (text, how) => workspace().toast(text, how),
     open: (file, how) => workspace().openPath(file, how),
     create: (draft) => workspace().create(draft, false),
     trash: async (file) => void (await workspace().trash(file)),

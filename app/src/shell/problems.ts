@@ -9,7 +9,7 @@ import { useWorkspace } from "../features/workspace/store";
 export const QUIET_MS = 10_000;
 
 /** Browsers report these, but nothing is wrong. */
-const HARMLESS = [/ResizeObserver loop/i, /^Script error\.?$/];
+const HARMLESS = [/ResizeObserver loop/i, /^Script error\.?$/, /^Transition was skipped/];
 
 /** What went wrong, in words: an Error's message, or the value itself. */
 export function describeProblem(reason: unknown): string {
@@ -34,7 +34,8 @@ export function watchProblems(target: Window = window, now: () => number = Date.
     if (last !== undefined && at - last < QUIET_MS) return;
     said.set(text, at);
     if (said.size > 50) said.delete(said.keys().next().value!);
-    useWorkspace.getState().toast(`Something went wrong: ${text.length > 160 ? `${text.slice(0, 157)}…` : text}`);
+    const long = text.length > 160;
+    useWorkspace.getState().toast(`Something went wrong: ${long ? `${text.slice(0, 157)}…` : text}`, { failed: true, details: long ? text : undefined });
   };
   const onError = (event: ErrorEvent) => tell(event.error ?? event.message);
   const onRejection = (event: PromiseRejectionEvent) => tell(event.reason);

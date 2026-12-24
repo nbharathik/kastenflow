@@ -48,7 +48,7 @@ export function ConnectApps() {
     try {
       toast(await mcpSetupConnect(app.id));
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     } finally {
       setBusy(null);
       load();

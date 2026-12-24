@@ -5,10 +5,10 @@
 // told in one plain sentence.
 
 import type { BatchChange, BatchRun } from "../../../../lib/vault/batch-types";
-import type { VaultClient } from "../../../../lib/vault/types";
 import { pageFor, reloadOpenPage } from "../../../workspace/page/open-page";
 import { useWorkspace } from "../../../workspace/store";
 import { useTags } from "../../store";
+import { undoCommitted } from "../../../workspace/undo";
 
 const sentence = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -42,37 +42,25 @@ export async function runBatchChanges(changes: BatchChange[], reason: string, pa
     await catchUp(paths);
     return run;
   } catch (err) {
-    toast(plainRefusal(sentence(err)));
+    toast(plainRefusal(sentence(err)), "failed");
     return null;
   }
 }
 
 /** The notice's Undo for a batch: the one commit goes back whole. Undefined when the batch left no commit (the browser preview). */
-export function undoOf(client: VaultClient, run: BatchRun, paths: readonly string[], said: string, after?: () => void): { label: string; run: () => void } | undefined {
-  const commit = run.commit;
-  if (!commit) return undefined;
-  const { toast } = useWorkspace.getState();
-  return {
-    label: "Undo",
-    run: () => {
-      void client.undoCommit(commit).then(
-        async (undone) => {
-          if (undone.conflict) return toast(`Not undone: ${undone.conflict.path} changed since (${undone.conflict.detail.toLowerCase()}).`);
-          await catchUp(paths);
-          after?.();
-          toast(said);
-        },
-        (err: unknown) => toast(sentence(err)),
-      );
+export const undoOf = (run: BatchRun, paths: readonly string[], said: string, after?: () => void) =>
+  undoCommitted(run.commit, {
+    said,
+    then: async () => {
+      await catchUp(paths);
+      after?.();
     },
-  };
-}
+  });
 
 /** Runs a batch and tells what it did, with its Undo. True when it ran. */
 export async function runAndTell(changes: BatchChange[], reason: string, paths: readonly string[], done: string, undone: string, after?: () => void): Promise<boolean> {
   const run = await runBatchChanges(changes, reason, paths);
   if (!run) return false;
-  const { client, toast } = useWorkspace.getState();
-  toast(done, client ? undoOf(client, run, paths, undone, after) : undefined);
+  useWorkspace.getState().toast(done, undoOf(run, paths, undone, after));
   return true;
 }

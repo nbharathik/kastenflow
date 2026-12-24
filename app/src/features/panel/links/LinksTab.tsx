@@ -127,7 +127,7 @@ export const LinksTab = memo(function LinksTab({ note, page }: { note: NoteMeta;
       const done = await linkIn(client, mention.path, note);
       toast(done ? `Linked “${note.title}” in “${mention.title}”` : `“${mention.title}” has no plain mention of “${note.title}” to link`);
     } catch (err) {
-      toast(errorText(err));
+      toast(errorText(err), "failed");
     } finally {
       setBusy(null);
       setRound((r) => r + 1);
@@ -140,7 +140,7 @@ export const LinksTab = memo(function LinksTab({ note, page }: { note: NoteMeta;
       try {
         if (await linkIn(client, mention.path, note)) linked++;
       } catch (err) {
-        toast(errorText(err));
+        toast(errorText(err), "failed");
       }
     }
     setBusy(null);
