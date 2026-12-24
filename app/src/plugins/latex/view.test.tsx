@@ -103,8 +103,8 @@ describe("an open LaTeX document", () => {
     fake.backend.saveSource.mockRejectedValueOnce("The disk is full");
     act(() => cm(view.container).dispatch({ changes: { from: 0, insert: "% last words\n" } }));
     view.unmount();
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("“main.tex” could not be saved", expect.objectContaining({ label: "Try again" })));
-    await act(async () => (toast.mock.calls.at(-1)![1] as { run(): void }).run());
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("“main.tex” could not be saved", { failed: true, again: expect.any(Function) }));
+    await act(async () => (toast.mock.calls.at(-1)![1] as { again(): void }).again());
     await waitFor(() => expect(fake.disk[MAIN]).toContain("% last words"));
   });
 

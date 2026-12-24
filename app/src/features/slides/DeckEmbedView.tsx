@@ -63,7 +63,10 @@ function Slide({ deck, at }: { deck: Deck; at: number }) {
 /** Gives the page the vault's bibliography for as long as a deck that cites is in it: an open deck editor does so, and here there may be none. */
 function useReferences(path: string, cites: boolean): void {
   const client = useWorkspace((s) => s.client);
-  useEffect(() => (client && cites ? followReferences(kastenHost(client, path, "", () => {})) : undefined), [client, path, cites]);
+  useEffect(() => {
+    if (!client || !cites) return;
+    return followReferences(kastenHost(client, path, "", () => {}));
+  }, [client, path, cites]);
 }
 
 export function DeckEmbedView({ path }: { path: string }) {

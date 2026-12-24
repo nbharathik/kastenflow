@@ -122,7 +122,7 @@ describe("adding pages to a tag", () => {
     vi.spyOn(vault, "undoCommit").mockResolvedValue({ reverted: [], conflict: { commit: "x", summary: "edit", path: "library/a.md", detail: "Edited since" } });
     await addPagesToTag(["library/b.md"], dest());
     pressUndo();
-    await vi.waitFor(() => expect(toast).toHaveBeenLastCalledWith("Not undone: library/a.md changed since (edited since)."));
+    await vi.waitFor(() => expect(toast).toHaveBeenLastCalledWith("Not undone: library/a.md changed since (edited since).", "failed"));
   });
 
   it("undoes by the commit when there is one", async () => {

@@ -59,7 +59,7 @@ describe("changing a project's state", () => {
     expect(toasts()[0]!.action?.label).toBe("Undo");
   });
 
-  it("takes it back with Undo, without offering Undo of the Undo", async () => {
+  it("takes it back with Undo, and offers to do it again", async () => {
     const { setProjectState } = setup();
     await changeProjectState(projectNote("trip", "Trip"), { status: "Paused" });
     toasts()[0]!.action!.run();
@@ -67,7 +67,7 @@ describe("changing a project's state", () => {
     expect(setProjectState).toHaveBeenLastCalledWith("projects/trip/_project.md", { status: null });
     await vi.waitFor(() => expect(useWorkspace.getState().notes[0]!.props.status).toBeUndefined());
     expect(toasts().at(-1)!.text).toBe("“Trip” is Active again");
-    expect(toasts().at(-1)!.action).toBeUndefined();
+    expect(toasts().at(-1)!.action?.label).toBe("Redo");
   });
 
   it("words the health, and clearing it", async () => {

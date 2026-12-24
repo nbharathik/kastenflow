@@ -14,7 +14,7 @@ import { EXPORT_NEEDS_VIEW } from "./words";
 
 const mocks = vi.hoisted(() => ({ session: null as null | { editHeader: ReturnType<typeof vi.fn>; flush: ReturnType<typeof vi.fn> }, undo: vi.fn(), fill: vi.fn() }));
 
-vi.mock("../../workspace/page/open-page", () => ({ pageFor: () => mocks.session }));
+vi.mock("../../workspace/page/open-page", () => ({ pageFor: () => mocks.session, flushPath: () => mocks.session?.flush() }));
 vi.mock("../../workspace/reload", () => ({ reloadLists: vi.fn(async () => {}) }));
 vi.mock("../../../lib/fullscreen", () => ({
   fillScreen: async (onLeft: () => void) => {
