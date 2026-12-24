@@ -8,6 +8,7 @@ import { type JSX, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useM
 
 import { SlideView } from "../render/index.ts";
 import type { ImageUrl } from "../render/index.ts";
+import { LaterPart, SlideBoundary } from "../render/Boundary.tsx";
 import type { InkStore } from "./ink/store.ts";
 import { LazyLiveLayer } from "./LazyLiveLayer.tsx";
 import type { MediaChannel } from "./media.ts";
@@ -181,7 +182,11 @@ export function Presenter({ deck, imageUrl, position, paused, since, onGo, onEnd
       at = after;
     }
   }
-  const thumb = (of: Spot) => <SlideView deck={deck} slide={of.slide} number={plan.numbers.get(of.slide.id) ?? 0} count={plan.count} step={of.steps > 0 ? of.step : undefined} mode="thumbnail" imageUrl={imageUrl} />;
+  const thumb = (of: Spot) => (
+    <SlideBoundary size={deck.size} on={[of.slide, of.step]}>
+      <SlideView deck={deck} slide={of.slide} number={plan.numbers.get(of.slide.id) ?? 0} count={plan.count} step={of.steps > 0 ? of.step : undefined} mode="thumbnail" imageUrl={imageUrl} />
+    </SlideBoundary>
+  );
 
   const showSide = show.next || show.notes;
   const together = show.now && showSide;
@@ -189,21 +194,23 @@ export function Presenter({ deck, imageUrl, position, paused, since, onGo, onEnd
     <section key="now" ref={nowBox} className="ks-pv-now" aria-label="Slide now">
       <Fit deck={deck}>
         {spot ? (
-          <div className="ks-show-slide" style={{ width: deck.size.w, height: deck.size.h }} {...mouse}>
-            <SlideView deck={deck} slide={spot.slide} number={plan.numbers.get(spot.slide.id) ?? 0} count={plan.count} step={spot.steps > 0 ? spot.step : undefined} mode="present" imageUrl={imageUrl} />
-            {media ? <LazyLiveLayer deck={deck} slide={spot.slide} step={spot.step} imageUrl={imageUrl} media={media} /> : null}
-            {ink ? (
-              <Suspense fallback={null}>
-                <InkLayer store={ink} aspect={deck.size.h / deck.size.w} />
-              </Suspense>
-            ) : null}
-          </div>
+          <SlideBoundary size={deck.size} on={[spot.slide, spot.step]}>
+            <div className="ks-show-slide" style={{ width: deck.size.w, height: deck.size.h }} {...mouse}>
+              <SlideView deck={deck} slide={spot.slide} number={plan.numbers.get(spot.slide.id) ?? 0} count={plan.count} step={spot.steps > 0 ? spot.step : undefined} mode="present" imageUrl={imageUrl} />
+              {media ? <LazyLiveLayer deck={deck} slide={spot.slide} step={spot.step} imageUrl={imageUrl} media={media} /> : null}
+              {ink ? (
+                <LaterPart on={[slideId]}>
+                  <InkLayer store={ink} aspect={deck.size.h / deck.size.w} />
+                </LaterPart>
+              ) : null}
+            </div>
+          </SlideBoundary>
         ) : null}
       </Fit>
       {zoomedPicture ? (
-        <Suspense fallback={null}>
+        <LaterPart on={[zoomed]}>
           <Zoomed src={zoomedPicture.src} alt={zoomedPicture.alt} onClose={() => onZoom?.(null)} pointing={mirror && slideId !== null ? pictureHandlers(mirror, slideId) : undefined} />
-        </Suspense>
+        </LaterPart>
       ) : null}
     </section>
   ) : null;
@@ -294,9 +301,9 @@ export function Presenter({ deck, imageUrl, position, paused, since, onGo, onEnd
         <button type="button" className="ks-pv-button" aria-pressed={overview} onClick={toggleOverview} title="Every slide in a grid (G)">
           All slides
         </button>
-        <Suspense fallback={null}>
+        <LaterPart on={[slideId]}>
           <LayoutMenu controls={controls} />
-        </Suspense>
+        </LaterPart>
         {onSwapScreens ? (
           <button type="button" className="ks-pv-button" onClick={onSwapScreens}>
             Swap screens
@@ -314,9 +321,9 @@ export function Presenter({ deck, imageUrl, position, paused, since, onGo, onEnd
           {swap ? [side, bar, nowPanel] : [nowPanel, bar, side]}
         </main>
         {layout.gallery && toolsReady && !narrow ? (
-          <Suspense fallback={null}>
+          <LaterPart on={[slideId]}>
             <Gallery deck={deck} plan={plan} imageUrl={imageUrl} current={slideId} onGo={onGo} />
-          </Suspense>
+          </LaterPart>
         ) : null}
       </div>
       <footer className="ks-pv-foot">
@@ -331,17 +338,17 @@ export function Presenter({ deck, imageUrl, position, paused, since, onGo, onEnd
             {paused ? "Show the slide" : "Black screen"}
           </button>
         </div>
-        <Suspense fallback={null}>
+        <LaterPart on={[slideId]}>
           {toolsReady ? <PresenterToolbar plan={plan} position={position} paused={paused} watch={watch} initial={{ loop: deck.present.loop === true, auto: deck.present.autoAdvance ?? 0 }} onGo={onGo} onToggleTimer={toggleTimer} onResetTimer={resetTimer} onResize={resize} onLook={onLook} onSwapScreens={onSwapScreens} /> : null}
           {ink ? <InkTools store={ink} pickers always /> : null}
           {rehearsing ? <RehearsalBar rehearsing={rehearsing} /> : null}
-        </Suspense>
+        </LaterPart>
       </footer>
-      <Suspense fallback={null}>{ink ? <InkKeys store={ink} /> : null}</Suspense>
+      <LaterPart on={[slideId]}>{ink ? <InkKeys store={ink} /> : null}</LaterPart>
       {overview ? (
-        <Suspense fallback={null}>
+        <LaterPart on={[slideId]}>
           <Overview deck={deck} plan={plan} imageUrl={imageUrl} current={slideId} onGo={onGo} onClose={() => setOverview(false)} />
-        </Suspense>
+        </LaterPart>
       ) : null}
       {rehearsing?.finished ? (
         <Suspense fallback={null}>

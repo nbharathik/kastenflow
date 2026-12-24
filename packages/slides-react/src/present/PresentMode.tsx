@@ -52,6 +52,8 @@ export interface PresentModeProps {
   imageUrl: ImageUrl;
   /** Called when the person leaves (Esc, or the button in the scroll view). */
   onExit(): void;
+  /** Called with the id of the slide that comes on the screen. */
+  onSlide?: (id: string) => void;
   /** The link to the presenter's window, if one is open: the two follow each other. */
   sync?: PresentSync | null;
   /** What the S key does. */
@@ -87,7 +89,7 @@ function locator(plan: Plan): (number: number) => [number, number] | null {
   return (number) => bySlide.get(Math.min(Math.max(Math.trunc(number) || 1, 1), plan.count)) ?? null;
 }
 
-function SlideShow({ deck, start, imageUrl, onExit, sync, onPresenter, rehearse, fullscreen, matte = "black", controls = false, toolbar = false, screens, pages }: PresentModeProps): JSX.Element {
+function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, rehearse, fullscreen, matte = "black", controls = false, toolbar = false, screens, pages }: PresentModeProps): JSX.Element {
   const plan = useMemo(() => planOf(deck), [deck]);
   // One store for the whole show: an edit of the deck makes a new plan, and the show stays where it is (kept inside the new plan).
   const [store] = useState(() => new PresentStore(startPosition(plan, start)));
@@ -129,6 +131,10 @@ function SlideShow({ deck, start, imageUrl, onExit, sync, onPresenter, rehearse,
     if (!samePosition(kept, now.position)) store.set({ ...now, position: kept });
     ink.setSlide(spotAt(plan, kept)?.slide.id ?? null);
   }, [plan, store, ink]);
+  const here = spotAt(plan, snapshot.position)?.slide.id;
+  useEffect(() => {
+    if (here !== undefined) onSlide?.(here);
+  }, [here, onSlide]);
   // The choice to keep ink is the person's, for the next show too.
   useEffect(() => {
     let kept = ink.getSnapshot().keep;

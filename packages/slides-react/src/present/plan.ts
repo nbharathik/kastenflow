@@ -74,6 +74,16 @@ export function planOf(deck: Deck): Plan {
   return { deck, columns, numbers, count: numbers.size };
 }
 
+/**
+ * Why there is nothing to present, print or export, in words for a person; null when there is something. `pages` is how many slides
+ * there would be: those of a show when left out. (On paper a backup slide under a hidden one is still a page.)
+ */
+export function nothingToShow(deck: Deck, pages: number = planOf(deck).columns.length): string | null {
+  if (pages > 0) return null;
+  if (deck.slides.length === 0) return "This deck has no slides yet.";
+  return "Every slide in this deck is hidden. Turn off “Skip slide” on at least one of them and try again.";
+}
+
 /** The slide at a place in the plan, or undefined when there is none. */
 export function slideIn(plan: Plan, h: number, v: number): Slide | undefined {
   return plan.columns[h]?.slides[v];
