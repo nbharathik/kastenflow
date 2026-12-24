@@ -133,7 +133,7 @@ describe("AppShell", () => {
     fireEvent.click(await within(sidebar).findByText("Welcome"));
     const title = (await screen.findByRole("textbox", { name: "Page title" }, { timeout: 20_000 })) as HTMLTextAreaElement;
     expect(title.value).toBe("Welcome");
-    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toContain("Welcome");
+    expect(screen.getByRole("navigation", { name: "Where you are" }).textContent).toContain("Welcome");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Back" })));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Good (morning|afternoon|evening)$/);
   });

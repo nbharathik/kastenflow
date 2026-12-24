@@ -12,7 +12,6 @@ import { useReview, useReviewPolling } from "./store";
 import { Segmented } from "../../ui/Segmented";
 import { BUTTON, Callout, ClientBadge, ConfirmBar, Empty, QUIET } from "./ui";
 import { count } from "./words";
-import { Icon } from "../../ui/Icon";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
 
@@ -68,14 +67,12 @@ export function Review() {
   const openPath = useWorkspace.getState().openPath;
 
   return (
-    <ViewFrame width="page" className="pb-24">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="flex-1 text-28 font-bold tracking-tight">
-          <Icon name="review" className="mr-2.5 inline size-[26px] align-[-4px] text-muted" />
-          Review
-          {waiting > 0 && <span className="ml-2.5 align-middle text-16 font-medium text-muted">{count(waiting, "proposal")}</span>}
-        </h1>
-        {shown.length > 0 && (
+    <ViewFrame
+      title="Review"
+      count={waiting || undefined}
+      className="pb-24"
+      middle={
+        shown.length > 0 ? (
           <Segmented
             label="Diff layout"
             value={mode}
@@ -85,11 +82,9 @@ export function Review() {
               { value: "unified", label: "Unified" },
             ]}
           />
-        )}
-      </div>
-      <p className="mt-1 max-w-[680px] text-14 text-muted">
-        Agent changes that met a guardrail wait here for you. Accept runs one as a normal commit; Reject archives it. The decision remains in the review history.
-      </p>
+        ) : undefined
+      }
+    >
       {error && (
         <div className="mt-4">
           <Callout tone="bad" icon="alert" role="alert">

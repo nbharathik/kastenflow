@@ -14,7 +14,7 @@ import { journalDays } from "../workspace/tree";
 import { BlankDay } from "./BlankDay";
 import { DayList } from "./DayList";
 import { dayMarks, dayOfPath } from "./feed";
-import { pickDay } from "./JournalBar";
+import { pickDay } from "./pick-day";
 
 const NO_SCHEMAS: readonly TagSchema[] = [];
 

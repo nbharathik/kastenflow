@@ -6,7 +6,7 @@ import { useShell } from "../../../lib/store";
 import { addDays, isoDay } from "../../../lib/dates";
 import { zoomBy } from "../../../lib/zoom";
 import { dayOfPath } from "../../journal/feed";
-import { pickDay } from "../../journal/JournalBar";
+import { pickDay } from "../../journal/pick-day";
 import { commands as pluginCommands } from "../../../plugins/contributions";
 import { pluginManageCommands } from "../../../plugins/manage-commands";
 import { AGENT_MODE_COMMANDS } from "../../agents/commands";
