@@ -82,7 +82,7 @@ export interface VaultStatus {
 /** What emptying the trash did; undoing `commit` brings it all back. */
 export interface Emptied {
   removed: number;
-  /** Files kept because history does not hold them as they are. */
+  /** Files kept because history does not hold them as they are, or another program has them open. */
   kept: string[];
   commit: string | null;
 }
