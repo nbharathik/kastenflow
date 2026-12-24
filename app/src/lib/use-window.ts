@@ -9,8 +9,8 @@ const OVERSCAN = 6;
 /** The height taken for the pane when it cannot be measured. */
 const FALLBACK_VIEW = 800;
 
-export interface Windowed {
-  list: RefObject<HTMLUListElement | null>;
+export interface Windowed<E extends HTMLElement = HTMLUListElement> {
+  list: RefObject<E | null>;
   /** The rows to draw: `start` up to, not including, `end`. */
   range: { start: number; end: number };
   /** Scrolls row `index` into view and draws it, ahead of the scroll event that would. */
@@ -20,7 +20,13 @@ export interface Windowed {
   after: number;
 }
 
-const scrollerOf = (el: HTMLElement | null) => el?.closest<HTMLElement>("[data-scroll-root]") ?? null;
+/** What scrolls the list: the pane's scroller, or else the nearest box that scrolls. */
+function scrollerOf(el: HTMLElement | null): HTMLElement | null {
+  const root = el?.closest<HTMLElement>("[data-scroll-root]");
+  if (root) return root;
+  for (let box = el?.parentElement ?? null; box; box = box.parentElement) if (/auto|scroll/.test(getComputedStyle(box).overflowY)) return box;
+  return null;
+}
 
 /** Where the list starts inside its scroller, in pixels. */
 function offsetIn(el: HTMLElement, scroller: HTMLElement | null): number {
@@ -28,8 +34,9 @@ function offsetIn(el: HTMLElement, scroller: HTMLElement | null): number {
   return el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
 }
 
-export function useWindow(count: number, rowHeight: number, enabled: boolean): Windowed {
-  const list = useRef<HTMLUListElement>(null);
+/** `top` and `bottom` are what covers the view's edges (a sticky header, a bar), which `reveal` keeps clear of. */
+export function useWindow<E extends HTMLElement = HTMLUListElement>(count: number, rowHeight: number, enabled: boolean, { top: coveredTop = 0, bottom: coveredBottom = 0 } = {}): Windowed<E> {
+  const list = useRef<E>(null);
   const visible = Math.ceil(FALLBACK_VIEW / rowHeight);
   const [range, setRange] = useState({ start: 0, end: Math.min(count, visible + OVERSCAN) });
   const clamp = useCallback((start: number, end: number) => ({ start: Math.max(0, Math.min(start, count)), end: Math.max(0, Math.min(end, count)) }), [count]);
@@ -64,13 +71,14 @@ export function useWindow(count: number, rowHeight: number, enabled: boolean): W
       if (scroller) {
         const top = offsetIn(el, scroller) + index * rowHeight;
         const height = scroller.clientHeight || FALLBACK_VIEW;
-        if (top < scroller.scrollTop) scroller.scrollTop = top;
-        else if (top + rowHeight > scroller.scrollTop + height) scroller.scrollTop = top + rowHeight - height;
+        if (top - coveredTop < scroller.scrollTop) scroller.scrollTop = top - coveredTop;
+        else if (top + rowHeight + coveredBottom > scroller.scrollTop + height) scroller.scrollTop = top + rowHeight + coveredBottom - height;
       }
       const half = Math.ceil(visible / 2) + OVERSCAN;
-      setRange(clamp(index - half, index + half));
+      // Drawn already: the scroll itself brings the rest.
+      setRange((was) => (index >= was.start && index < was.end ? was : clamp(index - half, index + half)));
     },
-    [clamp, rowHeight, visible],
+    [clamp, rowHeight, visible, coveredTop, coveredBottom],
   );
 
   if (!enabled) return { list, range: { start: 0, end: count }, reveal, before: 0, after: 0 };
