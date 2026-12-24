@@ -66,6 +66,7 @@ export class Session {
   private engineNow: Engine | null = null;
   private reader: Reader | null = null;
   private outbox: Outbox;
+  private opened: Promise<void> = Promise.resolve();
   private listsAt: ReturnType<typeof setTimeout> | null = null;
   readonly pictures: Pictures;
 
@@ -94,7 +95,10 @@ export class Session {
     return (this.engineNow ??= this.world.engine());
   }
 
-  /** Opens what the device holds. Nothing here waits for the network. */
+  /**
+   * Opens what the device holds. Nothing here waits for the network, and one
+   * can capture before the notes are open: with many of them that takes a moment.
+   */
   async start(): Promise<void> {
     try {
       const account = await this.world.own.get<Account>("state", "account");
@@ -116,10 +120,15 @@ export class Session {
   private async enter(account: Account): Promise<void> {
     this.account = account;
     this.hub = this.world.github(account.token);
-    const [opened, waiting, checked] = await Promise.all([this.engine.open(), this.outbox.waiting(), this.world.own.get<number>("state", "checked")]);
-    this.startReader(account, opened, checked ?? 0);
+    const [waiting, checked] = await Promise.all([this.outbox.waiting(), this.world.own.get<number>("state", "checked")]);
     this.showWaiting(waiting);
-    this.show({ status: "in", place: placeOf(account), files: filesOf(opened.files) });
+    this.opened = this.engine.open().then((opened) => {
+      if (!this.account) return;
+      this.startReader(this.account, opened, checked ?? 0);
+      this.show({ files: filesOf(opened.files) });
+    });
+    this.show({ status: "in", place: placeOf(account) });
+    await this.opened;
   }
 
   private startReader(account: Account, opened: Opened, checked: number): void {
@@ -149,7 +158,7 @@ export class Session {
   /** Sends what waits, then looks for what is new. It never throws: the snapshot says what went wrong. */
   async refresh(): Promise<void> {
     if (this.snapshot.status !== "in") return;
-    await Promise.all([this.send(), this.reader?.refresh().catch(() => undefined)]);
+    await Promise.all([this.send(), this.opened.then(() => this.reader?.refresh()).catch(() => undefined)]);
   }
 
   private async send(): Promise<void> {
@@ -173,6 +182,7 @@ export class Session {
 
   /** Makes sure a note's text is here. False when it cannot be. */
   async fetchNote(path: string): Promise<boolean> {
+    await this.opened;
     return (await this.reader?.fetchNow(path)) ?? false;
   }
 
@@ -194,6 +204,7 @@ export class Session {
 
   /** Reads another branch of the same repository from now on. */
   async changeBranch(branch: string): Promise<void> {
+    await this.opened;
     if (!this.account || branch === this.account.branch) return;
     this.reader?.stop();
     this.account = { ...this.account, branch };

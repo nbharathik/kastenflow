@@ -7,7 +7,7 @@ import { Directory } from "../core/directory";
 import { splitNote } from "../core/frontmatter";
 import { changedAt, readNote, type NoteInfo } from "../core/note";
 import { isNote, isVisible } from "../core/paths";
-import { readable } from "../core/readable";
+import { captioned, readable } from "../core/readable";
 import { sectionOf } from "../core/section";
 import { Vault } from "../core/vault";
 import type { Entry } from "../github/client";
@@ -16,12 +16,12 @@ import { SearchIndex, type Saved } from "../search/index";
 import { hasFilters, matches, parseQuery, snippet, titleBonus, type Piece } from "../search/query";
 import type { Change, Store } from "../store/store";
 
-export const LIBRARY_TABLES = ["state", "texts", "infos", "pictures"] as const;
-
 /** Raised when notes are read in a new way: what is known of each is then read again from its text. */
 const READING = 1;
 /** GitHub may answer with the branch as it was a moment ago; what was just sent stays shown this long. */
 const JUST_SENT = 120_000;
+/** Work that may take long is done in turns of this many milliseconds, so that a note opens in between. */
+const TURN = 20;
 
 interface Kept {
   path: string;
@@ -67,24 +67,35 @@ export class Library {
   private directory: Directory | null = null;
   private vault: Vault | null = null;
   private works: Map<string, Work> | null = null;
+  private indexing: Promise<void> = Promise.resolve();
+  private indexed = false;
+  private over = false;
 
   constructor(
     private readonly store: Store,
     private readonly now: () => number = Date.now,
   ) {}
 
+  /** Opens the notes. The search index follows by itself: nothing on a screen waits for it. */
   async open(): Promise<Opened> {
-    const [tree, infos, version, saved] = await Promise.all([
+    const [tree, infos, version] = await Promise.all([
       this.store.get<TreeState>("state", "tree"),
       this.store.all<NoteInfo>("infos"),
       this.store.get<number>("state", "reading"),
-      this.store.get<{ index: Saved; shas: Record<string, string> }>("state", "index"),
     ]);
     if (tree) this.tree = tree;
     if (version === READING || !tree) for (const info of infos) this.notes.set(info.path, info);
     else await this.readAgain();
-    await this.openIndex(saved);
     this.changed();
+    this.indexed = false;
+    this.indexing = this.openIndex().then(
+      () => void (this.indexed = true),
+      (error: unknown) => {
+        if (!this.over) throw error;
+      },
+    );
+    // Whoever needs the index hears of it; until then it is nobody's fault.
+    this.indexing.catch(() => undefined);
     return { notes: [...this.notes.values()], files: this.files(), etag: this.tree.etag, wanted: await this.wanted() };
   }
 
@@ -101,19 +112,22 @@ export class Library {
   }
 
   /** The saved index, with what it missed since it was saved. */
-  private async openIndex(saved: { index: Saved; shas: Record<string, string> } | undefined): Promise<void> {
+  private async openIndex(): Promise<void> {
+    const saved = await this.store.get<{ index: Saved; shas: Record<string, string> }>("state", "index");
     this.index = SearchIndex.from(saved?.index) ?? new SearchIndex();
     const shas = saved?.shas ?? {};
     for (const path of Object.keys(shas)) if (!this.notes.has(path)) this.index.remove(path);
     const missed = [...this.notes.values()].filter((note) => shas[note.path] !== note.sha || !this.index.has(note.path));
-    if (missed.length > 200) {
-      const paths = new Set(missed.map((note) => note.path));
-      for (const kept of await this.store.all<Kept>("texts")) if (paths.has(kept.path)) this.indexText(kept);
-    } else {
-      for (const note of missed) {
-        const kept = await this.store.get<Kept>("texts", note.path);
-        if (kept) this.indexText(kept);
-      }
+    const all = missed.length > 200 ? new Map((await this.store.all<Kept>("texts")).map((kept) => [kept.path, kept])) : null;
+    let since = performance.now();
+    for (const { path } of missed) {
+      const kept = all ? all.get(path) : await this.store.get<Kept>("texts", path);
+      if (this.over) return;
+      // A newer text of it may have come meanwhile, or the note may be gone.
+      if (kept && this.notes.get(path)?.sha === kept.sha) this.indexText(kept);
+      if (performance.now() - since < TURN) continue;
+      await new Promise((resolve) => setTimeout(resolve));
+      since = performance.now();
     }
   }
 
@@ -178,6 +192,7 @@ export class Library {
 
   /** Saves the index, for the next visit to open. */
   async settle(): Promise<void> {
+    await this.indexing;
     const index = this.index.save();
     const shas: Record<string, string> = {};
     for (const note of this.notes.values()) shas[note.path] = note.sha;
@@ -212,7 +227,8 @@ export class Library {
     return part === null ? null : readPage(part, await this.resolver(info, part));
   }
 
-  async search(text: string, most: number): Promise<{ rows: Row[]; more: number }> {
+  /** Not `ready` while the index is still being opened: there may be more than was found. */
+  async search(text: string, most: number): Promise<{ rows: Row[]; more: number; ready: boolean }> {
     const query = parseQuery(text);
     const vault = this.vaultNow();
     const title = (project: string) => vault.projectTitle(project);
@@ -229,7 +245,7 @@ export class Library {
         .sort((a, b) => b.score - a.score || changedAt(b.note) - changedAt(a.note))
         .map(({ note }) => note);
     } else if (hasFilters(query)) found = vault.shown.filter((note) => matches(query, note, title)).sort((a, b) => changedAt(b) - changedAt(a));
-    else return { rows: [], more: 0 };
+    else return { rows: [], more: 0, ready: true };
     const rows = await Promise.all(
       found.slice(0, most).map(async (note): Promise<Row> => {
         const kept = await this.store.get<Kept>("texts", note.path);
@@ -244,10 +260,11 @@ export class Library {
         };
       }),
     );
-    return { rows, more: Math.max(0, found.length - most) };
+    return { rows, more: Math.max(0, found.length - most), ready: this.indexed };
   }
 
   async destroy(): Promise<void> {
+    this.over = true;
     this.notes.clear();
     this.index = new SearchIndex();
     this.tree = { etag: "", entries: [], sent: [] };
@@ -311,11 +328,21 @@ function urgency({ path, size }: Entry): number {
   return path.startsWith("chats/") ? 4 : 3;
 }
 
+/** A table's row by its cells; the row of dashes under its head says nothing. */
+const cells = (row: string): string =>
+  /^[\s|:-]+$/.test(row)
+    ? ""
+    : row
+        .split(/(?<!\\)\|/)
+        .map((cell) => readable(captioned(cell)))
+        .filter(Boolean)
+        .join(" · ");
+
 /** A body without its marks, line by line, for the index and for the lines a search shows. */
 function plainBody(body: string): string {
   return body
     .split("\n")
-    .map((line) => readable(line.slice(0, 5000)))
+    .map((line) => (/^\s*\|/.test(line) ? cells(line.slice(0, 5000)) : readable(captioned(line.slice(0, 5000)))))
     .filter(Boolean)
     .join("\n");
 }

@@ -48,6 +48,8 @@ const RESERVE = 150;
 const PACE = 80;
 /** Texts gathered before the notes on screen are renewed. */
 const BATCH = 60;
+/** Notes after which the search index is saved on the way, in case the page is closed before all are here. */
+const SAVE = 2000;
 
 export class Reader {
   private wanted = new Map<string, Entry>();
@@ -57,6 +59,7 @@ export class Reader {
   private state: SyncState = { phase: "idle", done: 0, total: 0, until: 0, trouble: null, checked: 0 };
   private bulk = true;
   private lastAsked = 0;
+  private unsaved = 0;
   private waking: (() => void) | null = null;
 
   constructor(private readonly options: Options) {}
@@ -106,6 +109,7 @@ export class Reader {
         this.say({ phase: "reading", total: this.wanted.size });
         await this.fetchAll();
         if (this.stopped.signal.aborted) return;
+        this.unsaved = 0;
         await engine.settle();
       }
       this.say({ phase: "idle", checked: this.now(), trouble: null });
@@ -208,6 +212,9 @@ export class Reader {
     for (const { entry } of fresh) this.wanted.delete(entry.path);
     this.say({ done: Math.max(0, this.state.total - this.wanted.size) });
     if (infos.length > 0) this.options.hooks.notes(infos, []);
+    if ((this.unsaved += infos.length) < SAVE) return;
+    this.unsaved = 0;
+    await this.options.engine.settle();
   }
 
   /** Holds every lane until `until`, or until the person asks again. */
