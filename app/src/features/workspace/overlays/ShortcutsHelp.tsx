@@ -23,9 +23,12 @@ const CLICKS: [string, string][] = [
 const LISTS: [string, string][] = [
   ["↑ ↓", "Move"],
   ["Enter", "Open"],
-  ["Space", "Open beside, and close it"],
+  ["Space", "Open beside, and close it; in to-dos, tick"],
+  ["→ ←", "Open beside, and close it; on a group, open and fold"],
+  // Not Cmd on a Mac, whose Cmd+Space is the system's.
+  [isMac() ? "⌃Space" : "Ctrl+Space", "Pick"],
   ["Shift+↑ ↓", "Pick a run"],
-  ["Ctrl+A", "Pick all"],
+  ["Ctrl+A", "Pick all in sight"],
   ["Esc", "Let go of what is picked, then the page beside"],
   ["Del", "Move to the trash"],
 ];

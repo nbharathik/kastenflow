@@ -100,6 +100,8 @@ export function commandOf(event: Press, letters: boolean): ListCommand | null {
   if (key === "Enter") return { type: "open" };
   if (event.ctrlKey || event.metaKey) {
     if (event.altKey || event.shiftKey) return null;
+    // Picks without a letter, for where those are off. (With Cmd the Mac searches itself.)
+    if (key === " " && !event.metaKey) return { type: "pick" };
     if (key.toLowerCase() === "a") return { type: "pick-all" };
     if (key.toLowerCase() === "k") return { type: "act", action: "all" };
     // The Mac's own key for "to the trash": its keyboards have no Delete.
@@ -108,6 +110,8 @@ export function commandOf(event: Press, letters: boolean): ListCommand | null {
   if (event.altKey) return null;
   const to = MOVES[key];
   if (to) return event.shiftKey ? { type: "extend", to } : { type: "go", to };
+  // Many keyboards (German, Spanish, Nordic) type it with Shift.
+  if (key === "/" && letters) return LETTERS[key]!;
   if (event.shiftKey) {
     const step = letters ? LETTERS[key.toLowerCase()] : undefined;
     return step?.type === "go" ? { type: "extend", to: step.to } : null;
@@ -117,6 +121,14 @@ export function commandOf(event: Press, letters: boolean): ListCommand | null {
   if (key === "Delete") return { type: "act", action: "trash" };
   if (key.length !== 1) return null;
   return letters ? (LETTERS[key.toLowerCase()] ?? null) : { type: "find", char: key.toLowerCase() };
+}
+
+/** Whether a held key goes on doing it: moving does, and nothing that acts, or one long press would trash row after row. */
+export function repeats(command: ListCommand, layout: ListLayout): boolean {
+  if (command.type === "find") return true;
+  if (command.type !== "go" && command.type !== "extend") return false;
+  // In a list the sideways arrows open and fold.
+  return layout !== "list" || (command.to !== "left" && command.to !== "right");
 }
 
 export interface ListState {
@@ -231,18 +243,32 @@ export function letGo(state: ListState): ListState {
   return state.current === null ? state : { ...state, current: null, run: null };
 }
 
-/** The rows have changed. The keys stay on their row; if it went, they go to the one that took its place. Rows that are gone are no longer picked or open. */
-export function settle(state: ListState, shape: ListShape): ListState {
+/** The row that takes the place of one that left its group: the next one there, or the one before, or the header of a group left empty. */
+function heir(shape: ListShape, was: ListShape, id: string): string | null {
+  const [lane, place] = was.where.get(id) ?? [-1, 0];
+  const old = was.lanes[lane];
+  const now = old && (old.head === null ? 0 : shape.heads.get(old.head));
+  if (!old || now === undefined || shape.lanes[now]?.folded !== false) return null;
+  const stays = (row: string) => shape.where.get(row)?.[0] === now;
+  return old.items.slice(place + 1).find(stays) ?? old.items.slice(0, place).findLast(stays) ?? (shape.lanes[now]!.items.length === 0 ? old.head : null);
+}
+
+/** The rows have changed from `was`. The keys stay on their row; if it went (or into a folded group), they go to the one that took its place. Rows that are gone are no longer picked or open. */
+export function settle(state: ListState, shape: ListShape, was: ListShape): ListState {
   let { current, place, picked, peek, run } = state;
   if (current !== null) {
     const now = shape.at.get(current);
     if (now !== undefined) place = now;
     else {
-      // Folded away: its header has the keys. Gone: whatever stands there now, or the last row.
-      const lane = shape.where.get(current)?.[0];
-      const head = lane === undefined ? null : shape.lanes[lane]!.head;
-      current = head ?? along(shape, Math.min(place, shape.order.length) - 1, 1) ?? along(shape, shape.order.length, -1);
-      place = current === null ? 0 : shape.at.get(current)!;
+      const head = shape.lanes[shape.where.get(current)?.[0] ?? -1]?.head ?? null;
+      const before = was.lanes[was.where.get(current)?.[0] ?? -1]?.head ?? null;
+      // Its own group was folded over it: the header has the keys.
+      const folded = head !== null && head === before ? head : null;
+      const next = folded ?? heir(shape, was, current) ?? along(shape, Math.min(place, shape.order.length) - 1, 1) ?? along(shape, shape.order.length, -1);
+      // The page beside goes along, as it does with a step.
+      if (peek === current && next !== null && shape.where.has(next)) peek = next;
+      current = next;
+      place = next === null ? 0 : shape.at.get(next)!;
     }
   }
   if (picked.size > 0 && [...picked].some((id) => !shape.where.has(id))) picked = new Set([...picked].filter((id) => shape.where.has(id)));
@@ -271,25 +297,29 @@ export interface Outcome {
   fold?: { id: string; folded: boolean };
 }
 
+/** The sideways arrows in a list. On a header they open its group, step in and fold it. On a row → opens it beside and ← closes that, and then goes to the header. */
+function sideways(state: ListState, shape: ListShape, right: boolean, can: Abilities): Outcome | null {
+  if (state.current === null) return null;
+  const lane = shape.lanes[shape.heads.get(state.current) ?? -1];
+  if (lane) {
+    if (can.fold && lane.folded === right) return { state, fold: { id: lane.head!, folded: !right } };
+    return right && !lane.folded && lane.items[0] !== undefined ? { state: goTo(state, shape, lane.items[0]) } : null;
+  }
+  if (right) return can.peek ? { state: state.peek === state.current ? state : { ...state, peek: state.current } } : null;
+  if (can.peek && state.peek !== null) return { state: { ...state, peek: null } };
+  const head = shape.lanes[shape.where.get(state.current)?.[0] ?? -1]?.head;
+  return head ? { state: goTo(state, shape, head) } : null;
+}
+
 /** Runs the commands that only change the list itself. `open`, `new`, `filter`, `act` and `find` are the caller's. */
 export function run(state: ListState, shape: ListShape, command: ListCommand, can: Abilities, page?: number): Outcome | null {
   const lane = shape.lanes[shape.heads.get(state.current ?? "") ?? -1];
   switch (command.type) {
     case "go": {
-      // In a list the sideways arrows work its groups: ← to the header and then folds it, → opens it and then steps in.
-      if (shape.layout === "list" && shape.heads.size > 0 && state.current !== null && (command.to === "left" || command.to === "right")) {
-        if (!lane) {
-          const at = shape.where.get(state.current);
-          return at && command.to === "left" ? { state: goTo(state, shape, shape.lanes[at[0]]!.head!) } : null;
-        }
-        const open = command.to === "right";
-        if (can.fold && lane.folded === open) return { state, fold: { id: lane.head!, folded: !open } };
-        return open && lane.items[0] !== undefined ? { state: goTo(state, shape, lane.items[0]) } : null;
-      }
+      if (shape.layout === "list" && (command.to === "left" || command.to === "right")) return sideways(state, shape, command.to === "right", can);
       const next = goFrom(shape, state.current, command.to, page);
       // At either end the key is still the list's, so the view behind does not scroll.
-      if (next === null) return shape.layout === "list" && (command.to === "left" || command.to === "right") ? null : { state };
-      return { state: goTo(state, shape, next) };
+      return { state: next === null ? state : goTo(state, shape, next) };
     }
     case "extend": {
       if (!can.pick) return null;
@@ -300,7 +330,8 @@ export function run(state: ListState, shape: ListShape, command: ListCommand, ca
     case "pick":
       return can.pick && state.current !== null && !lane ? { state: pick(state, shape, state.current) } : null;
     case "pick-all":
-      return can.pick ? { state: { ...state, picked: new Set(shape.where.keys()), run: null } } : null;
+      // What is in sight: an action must not reach rows inside a folded group that nobody sees. Those picked before stay.
+      return can.pick ? { state: { ...state, picked: new Set([...state.picked, ...shape.order.filter((id) => shape.where.has(id))]), run: null } } : null;
     case "peek":
       if (lane) return can.fold ? { state, fold: { id: lane.head!, folded: !lane.folded } } : null;
       if (!can.peek || state.current === null) return null;

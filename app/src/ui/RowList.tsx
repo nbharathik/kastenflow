@@ -13,7 +13,7 @@
 
 import "./rows.css";
 
-import { createContext, useContext, useRef, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 
 import { useFlip } from "../lib/flip";
 import { useListState, type ListKeys } from "./useListKeys";
@@ -30,7 +30,7 @@ export const useRowList = () => useContext(RowListContext);
 /** What a click in a row belongs to, rather than to the row. */
 const OWN = "button, a, input, select, textarea, label, summary, [contenteditable='true'], [data-own-click]";
 
-export interface RowListProps extends Omit<HTMLAttributes<HTMLDivElement>, "children" | "role"> {
+export interface RowListProps extends Omit<HTMLAttributes<HTMLDivElement>, "children" | "role" | "id"> {
   /** What the list is, for screen readers. */
   label: string;
   keys: ListKeys;
@@ -48,12 +48,16 @@ export function RowList({ label, keys, as = "grid", size = "list", still = false
   const box = useRef<HTMLDivElement>(null);
   const current = useListState(keys, (s) => s.current);
   const picking = useListState(keys, (s) => s.picked.size > 0);
-  const count = useListState(keys, () => keys.shape.order.length);
+  const count = useListState(keys, () => keys.drawn.order.length);
   // Read as it is drawn; the options of a list say this once and keep to it.
   const pickable = keys.options.pickable === true;
   const context = useRef<ListContext>({ keys, as });
   if (context.current.keys !== keys || context.current.as !== as) context.current = { keys, as };
   useFlip(box, keys.options.rows, still);
+  // After every drawing: a row's button that had the focus may have gone with its row.
+  useLayoutEffect(() => {
+    keys.keepFocus();
+  });
 
   /** The row an event happened in, and whether it was in the row's own part (not a button in it). */
   const rowOf = (target: EventTarget): { id: string; own: boolean; check: boolean } | null => {
@@ -65,6 +69,8 @@ export function RowList({ label, keys, as = "grid", size = "list", still = false
   };
   const open = (event: MouseEvent) => {
     const row = rowOf(event.target);
+    // A row's own button: its row has the keys from here on.
+    if (row && !row.own) keys.stand(row.id);
     if (!row?.own || event.defaultPrevented) return;
     if (event.button === 0 && row.check) return keys.pick(row.id, event.shiftKey);
     // Shift+click opens in the side stack, as everywhere, until something is picked: then it picks up to there.
@@ -81,6 +87,7 @@ export function RowList({ label, keys, as = "grid", size = "list", still = false
           box.current = el;
           keys.el = el;
         }}
+        id={keys.uid}
         role={as}
         aria-label={label}
         aria-multiselectable={pickable && as === "grid" ? true : undefined}
@@ -93,10 +100,15 @@ export function RowList({ label, keys, as = "grid", size = "list", still = false
         className={`ui-list is-${size} ${className}`}
         onFocus={(event) => {
           rest.onFocus?.(event);
+          keys.focused = true;
           // Reached with Tab: the keys start on a row, and it shows.
           if (event.target !== event.currentTarget || !event.target.matches(":focus-visible")) return;
           keys.byKeys(true);
           if (keys.state.current === null) keys.press({ type: "go", to: "first" });
+        }}
+        onBlur={(event) => {
+          rest.onBlur?.(event);
+          if (!event.currentTarget.contains(event.relatedTarget)) keys.focused = false;
         }}
         onClick={(event) => {
           rest.onClick?.(event);
