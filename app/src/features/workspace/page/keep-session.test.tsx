@@ -3,10 +3,11 @@
 // dropping what is typed.
 
 import { act, cleanup, render, waitFor } from "@testing-library/react";
-import { Activity } from "react";
+import { Activity, useEffect } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MemoryVault } from "../preview/memory-vault";
+import { setPageView } from "./open-page";
 import type { PageSession } from "./page-session";
 import { useNoteSession } from "./use-note-session";
 import { writeUnsavedNow } from "./unsaved";
@@ -49,6 +50,31 @@ describe("a page kept ready", () => {
       await seen.session!.flush();
     });
     expect((await vault.read("library/notes.md")).text).toContain("Typed after coming back");
+  });
+
+  it("comes back at the place the reader was, which a hidden page no longer knows", async () => {
+    const vault = new MemoryVault({ "library/notes.md": PAGE });
+    const seen: { scroll?: number } = {};
+    let box: HTMLElement;
+    function Probe() {
+      const { loaded, session } = useNoteSession(vault, "library/notes.md");
+      seen.scroll = loaded?.keep?.scroll;
+      useEffect(() => {
+        // As in a browser: out of sight, a box is scrolled to its top.
+        if (loaded) setPageView(session.current!, () => ({ caret: null, scroll: box.style.display === "none" ? 0 : 250 }));
+      }, [loaded, session]);
+      return <main ref={(el) => void (el && (box = el))} />;
+    }
+    const ui = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Probe />
+      </Activity>
+    );
+    const view = render(ui("visible"));
+    await act(async () => {});
+    view.rerender(ui("hidden"));
+    view.rerender(ui("visible"));
+    await waitFor(() => expect(seen.scroll).toBe(250));
   });
 
   it("shows a page renamed while it was hidden, without an error", async () => {

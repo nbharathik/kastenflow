@@ -112,8 +112,9 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
       const at = Math.max(0, Math.min(pos, state.doc.content.size));
       revealPos(view(), at);
       view().dispatch(view().state.tr.setSelection(TextSelection.near(view().state.doc.resolve(at))));
-      // Focus without scrolling: the reader's place is put back by the page, not moved to the caret.
-      view().dom.focus({ preventScroll: true });
+      // Without scrolling: the reader's place is put back by the page, not moved to the caret. The editor's own way to take the focus, which
+      // puts the caret where it belongs; focus on its element alone leaves the browser to put it at the start.
+      view().focus();
     },
     showHeading: (text, nth) => {
       const at = headingAt(view().state.doc, text, nth);

@@ -89,6 +89,7 @@ describe("a page in the smart layout", () => {
     const editor = await open(PLAIN);
     const scroller = editor.closest(".kasten-page-main") as HTMLElement;
     scroller.scrollTop = 25;
+    fireEvent.scroll(scroller);
     act(() => presentThisPage(note()));
     await waitFor(() => expect(page().classList.contains("is-presenting")).toBe(true));
     const bar = screen.getByRole("toolbar", { name: "Presentation" });

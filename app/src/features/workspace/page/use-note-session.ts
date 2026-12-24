@@ -5,7 +5,7 @@
 // written is kept on this computer too (unsaved.ts) and put back when the
 // page opens after a crash.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useShell } from "../../../lib/store";
 import { mark } from "../../../lib/trace";
@@ -255,6 +255,14 @@ export function useNoteSession(client: VaultClient, path: string) {
 
   /** Set when the page is put away while kept ready (hidden): its editor is gone and its session closed. */
   const away = useRef<{ session: PageSession; view: PageView | null } | null>(null);
+  /** Where the reader was as the page went out of sight. Read before it does: a hidden box has lost its scroll. */
+  const left = useRef<PageView | null>(null);
+  useLayoutEffect(
+    () => () => {
+      left.current = session.current ? pageView(session.current) : null;
+    },
+    [],
+  );
   useEffect(() => {
     // Shown again after being kept ready: the session was closed and the
     // editor rebuilt from the text the page was opened with, so read the note
@@ -281,7 +289,7 @@ export function useNoteSession(client: VaultClient, path: string) {
       // The page's own cleanups run after this one: its editor is still
       // there to hand over what was typed in its last moments.
       passTyping(session.current);
-      away.current =session.current ? { session: session.current, view: pageView(session.current) } : null;
+      away.current = session.current ? { session: session.current, view: left.current } : null;
       forget.current?.();
       forget.current = null;
       finish(session.current, true);

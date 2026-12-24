@@ -5,6 +5,7 @@
 import { useCallback, useState, useSyncExternalStore, type RefObject } from "react";
 
 import type { PageEditorHandle } from "../../pages/editor/PageEditor";
+import { readingPlace } from "../../pages/present/use-presenting";
 import { usePageJumps } from "./jump";
 import { setPageView } from "./open-page";
 import type { PageSession } from "./page-session";
@@ -75,7 +76,7 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
       if (handle) setEditorReady((n) => n + 1);
       const scroller = () => bodyRoot.current?.closest<HTMLElement>(".kasten-page-main") ?? null;
       if (!handle) return setPageView(session, null);
-      setPageView(session, () => ({ caret: handle.caret(), scroll: scroller()?.scrollTop ?? 0 }));
+      setPageView(session, () => ({ caret: handle.caret(), scroll: readingPlace(scroller()) }));
       // After a reload, go back to where the reader was.
       const { keep } = loaded;
       if (keep) {

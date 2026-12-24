@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { Activity, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PageHeader } from "./PageHeader";
@@ -20,6 +20,23 @@ describe("PageHeader", () => {
   it("shows an emoji as it is", () => {
     header("🌱");
     expect(screen.getByRole("button", { name: "Change icon" }).textContent).toBe("🌱");
+  });
+});
+
+describe("a new page's title", () => {
+  it("takes the focus as the page opens, not each time its tab is shown again", () => {
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <PageHeader meta={{ title: "", icon: "", cover: "" }} onChange={() => {}} onEnterBody={() => {}} autoFocusTitle />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    const title = screen.getByRole("textbox", { name: "Page title" });
+    expect(document.activeElement).toBe(title);
+    title.blur();
+    view.rerender(tab("hidden"));
+    view.rerender(tab("visible"));
+    expect(document.activeElement).toBe(document.body);
   });
 });
 

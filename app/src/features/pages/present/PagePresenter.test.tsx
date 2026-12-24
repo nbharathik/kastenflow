@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { presentingIn, setPresenting } from "../editor/sections/presenting";
 import { registerSections, type SlideStep } from "../editor/sections/registry";
 import { PagePresenter } from "./PagePresenter";
+import { readingPlace } from "./use-presenting";
 
 const screen_ = vi.hoisted(() => ({ left: null as (() => void) | null, gaveBack: 0, taken: 0 }));
 vi.mock("../../../lib/fullscreen", () => ({
@@ -165,12 +166,19 @@ describe("a page being presented", () => {
   it("gives the page back where it was scrolled to, and starts each slide at its top", () => {
     frame();
     pane.scrollTop = 140;
+    fireEvent.scroll(pane);
+    // The page becomes one slide, which is shorter, before anybody hears of the talk.
+    pane.scrollTop = 0;
     present(0);
     pane.scrollTop = 60;
+    fireEvent.scroll(pane);
+    // Hidden or read again meanwhile, the page still goes back there.
+    expect(readingPlace(pane)).toBe(140);
     present(1);
     expect(pane.scrollTop).toBe(0);
     act(() => setPresenting(screen.getByTestId("editor"), null));
     expect(pane.scrollTop).toBe(140);
+    expect(readingPlace(pane)).toBe(140);
   });
 
   it("shows its progress for a moment after a slide, and again when the pointer moves", () => {
