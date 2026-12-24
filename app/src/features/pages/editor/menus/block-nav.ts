@@ -4,7 +4,6 @@
 
 import type { Node } from "@milkdown/kit/prose/model";
 import { NodeSelection, TextSelection, type Command, type EditorState } from "@milkdown/kit/prose/state";
-import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { carryFolds } from "../blocks/toggle-view";
 import { isHidden } from "../sections/api";
@@ -30,22 +29,6 @@ export function currentBlock(state: EditorState): BlockAt | null {
     depth--;
   }
   return { pos: $from.before(depth), node: $from.node(depth) };
-}
-
-/**
- * Keeps a block selected after a move. Crepe's list items, drawn anew by the
- * move, put back a text selection a frame later, which would leave the moved
- * block's text selected under the formatting toolbar instead.
- */
-export function keepBlockSelected(view: EditorView): void {
-  const { selection, doc } = view.state;
-  if (!(selection instanceof NodeSelection)) return;
-  requestAnimationFrame(() => {
-    const now = view.state.selection;
-    if (view.isDestroyed || view.state.doc !== doc || now instanceof NodeSelection) return;
-    if (now.from < selection.from || now.to > selection.to) return;
-    view.dispatch(view.state.tr.setSelection(NodeSelection.create(doc, selection.from)));
-  });
 }
 
 /** Selects the block around the caret, as Esc does in Notion. */
@@ -130,7 +113,6 @@ export function moveBlock(dir: -1 | 1): Command {
     // An open toggle stays open as it moves.
     if (dispatch && view) carryFolds(view, block.pos, block.pos + size);
     dispatch?.(tr.setSelection(selection).scrollIntoView());
-    if (dispatch && view) keepBlockSelected(view);
     return true;
   };
 }

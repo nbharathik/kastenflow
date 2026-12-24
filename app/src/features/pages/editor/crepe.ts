@@ -25,6 +25,8 @@ import { toggleView } from "./blocks/toggle-view";
 import { remarkUnderline, underlineSchema } from "./blocks/underline";
 import { aloneLinks } from "./blocks/alone";
 import { dividerView } from "./blocks/divider-view";
+import { listItemSpacing } from "./blocks/list-item";
+import { listItemView } from "./blocks/list-item-view";
 import { wikiLinkView } from "./blocks/wikilink-view";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
 import { sectionsPlugin, smartDecorations } from "./sections/sections";
@@ -104,6 +106,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
       [Crepe.Feature.Placeholder]: false,
       // Kasten has its own math, which keeps `$5 and $10` plain text.
       [Crepe.Feature.Latex]: false,
+      // Kasten draws its own list rows: Crepe's start a small program each.
+      [Crepe.Feature.ListItem]: false,
     },
     featureConfigs: {
       [Crepe.Feature.Toolbar]: { buildToolbar },
@@ -152,6 +156,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pasteLink)
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
+    .use([listItemSpacing, listItemView].flat())
     .use([dividerView, sectionsPlugin, smartDecorations].flat())
     .use([remarkCallout, calloutSchema, calloutView, wrapInCalloutCommand].flat())
     .use([remarkToggle, toggleSchema, toggleView, wrapInToggleCommand].flat())
