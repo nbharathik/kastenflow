@@ -114,7 +114,7 @@ describe("adding pages to a tag", () => {
     const undoCommit = vi.fn(async () => ({ reverted: [], conflict: { path: "library/a.md", detail: "Edited since" } }) as never);
     useWorkspace.setState({ refresh: vi.fn(async () => {}) });
     await undoAdded({ undoCommit } as never, { tag: "reading", changed: [], already: [], commit: "abc123" });
-    expect(toast).toHaveBeenCalledWith("Not undone: library/a.md changed since (edited since)");
+    expect(toast).toHaveBeenCalledWith("Not undone: library/a.md changed since (edited since)", "failed");
   });
 
   it("undoes by the commit when there is one", async () => {
