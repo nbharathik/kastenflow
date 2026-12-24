@@ -2,13 +2,13 @@
 // so app-wide actions (Ctrl+S, moving or trashing a note) can write their
 // waiting edits first, and a change on disk reaches each page showing it.
 
+import type { PageSpot } from "../../../lib/scroll-back";
 import type { PageSession } from "./page-session";
 
 /** Where the reader was in a page, to come back to. */
-export interface PageView {
+export interface PageView extends PageSpot {
   /** Where the caret was put; null when nobody has clicked or written in the text. */
   caret: number | null;
-  scroll: number;
   /** The text gets the focus back with the caret, unless something else has it by then. */
   focused?: boolean;
 }
