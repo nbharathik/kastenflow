@@ -379,6 +379,7 @@ fn the_destruction_drill_in_autonomous_mode() {
     let undone = k.undo_session(&session, Instant::now()).unwrap();
     assert_eq!(undone.conflict, None);
     assert_eq!(history.tree_id("HEAD").unwrap(), before);
+    assert!(k.proposals().unwrap().is_empty());
     assert!(
         !k.list_checkpoints().unwrap().is_empty(),
         "a checkpoint came first"
