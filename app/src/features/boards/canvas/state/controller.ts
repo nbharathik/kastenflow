@@ -7,8 +7,9 @@ import type { BoardChange, NoteFile, NoteMeta, VaultClient } from "../../../../l
 import type { Draft, OpenHow } from "../../../workspace/store";
 import type { BoardDoc } from "../model/apply";
 import { rectOf, shownRect } from "../model/geometry";
+import { leftAlone } from "../model/still-mine";
 import { forgetPreview } from "../nodes/nested-preview";
-import type { CommitOptions } from "./history";
+import type { CommitOptions, Stepped } from "./history";
 import { BoardHistory } from "./history";
 import { BoardQueue, Dropped, type Applied } from "./queue";
 import { createBoardStore, showDoc, startDrag, type BoardStore, type Drag } from "./store";
@@ -68,16 +69,28 @@ export class BoardController {
   }
 
   async undo(): Promise<void> {
-    await this.history.undo().catch((err: unknown) => this.failed(err));
+    await this.step("Undone", this.history.undo());
   }
 
   async redo(): Promise<void> {
-    await this.history.redo().catch((err: unknown) => this.failed(err));
+    await this.step("Redone", this.history.redo());
+  }
+
+  /** Says what an undo or a redo left alone, or that it was refused. */
+  private async step(done: "Undone" | "Redone", run: Promise<Stepped>): Promise<void> {
+    try {
+      const { did, kept } = await run;
+      if (did) forgetPreview(this.path);
+      const words = leftAlone(done, kept, did);
+      if (words) this.deps.toast(words);
+    } catch (err) {
+      this.failed(err);
+    }
   }
 
   private failed(err: unknown): void {
     if (err instanceof Dropped) return;
-    // Only the step that failed is gone (an undo already took its entry off the stack); earlier steps stay.
+    // Every step stays: a gesture that failed never became one, and an undo that failed is still there to try again.
     this.deps.toast(`The board was not changed: ${message(err)}`);
   }
 

@@ -81,7 +81,7 @@ export type { DiagramFile, DiagramInfo, DiagramMoved, DiagramOps, DiagramPreview
 export type { AddedAsset, AssetEdit, AssetInfo, AssetOps, AssetSourceName, AssetUsage, ClipRect, DeckUse, NewAsset, PdfClip, SlideUse, UsePlace } from "./asset-types";
 
 // Whiteboards: see board-types.ts.
-export type { BoardAdded, BoardApplied, BoardChange, BoardDrawing, BoardEdge, BoardEnd, BoardInfo, BoardNode, BoardSide, BoardSource, BoardView, LineStyle, ShapeKind, SourceBranch } from "./board-types";
+export type { BoardAdded, BoardApplied, BoardChange, BoardDrawing, BoardEdge, BoardEnd, BoardInfo, BoardNode, BoardSide, BoardSource, BoardView, LineStyle, RawItems, ShapeKind, SourceBranch } from "./board-types";
 
 // Projects, saved collections, annotations, references, bundles, the health
 // report and the vault's revision: see project-, collection-, annotation-,

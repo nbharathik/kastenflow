@@ -46,7 +46,7 @@ pub use files::{
 pub use lint::{Finding, Lint, lint};
 pub use outline::outline;
 pub use picture::svg as picture;
-pub use removals::removed_by;
+pub use removals::{Taken, removed_by};
 pub(crate) use style::document_with as json_document;
 pub use view::{BoardView, Drawing, EdgeView, NodeView, file_title, view};
 
