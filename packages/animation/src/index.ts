@@ -21,5 +21,6 @@ export { type AnimationEvent, type Answer, createPlayer, type Fault, type FrameS
 export { cleanEvent } from "./said";
 export { createStage, MOST_LIVE, type Stage, type StageOptions, type StageState } from "./stage";
 export { standalonePage, type StandaloneOptions } from "./standalone";
+export { follow, lead, type Told } from "./together";
 export { type AnimationTheme, DARK, LIGHT, recolour, themeFromDeck, themeFromPage, withoutPaper } from "./theme";
 export { forgive, wasRunning } from "./watch";

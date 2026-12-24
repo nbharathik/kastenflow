@@ -95,7 +95,7 @@ My notes/
     smart/                       smart page templates you saved
   tags/                          one YAML schema per tag
   views/                         one YAML file per saved collection (a saved search)
-  assets/                        pasted and dropped images and files
+  assets/                        pasted and dropped images and files, and animations (name.animation.svg)
   .trash/                        deleted notes, under their old paths
   .git/                          history of every change
   .kasten/
@@ -371,6 +371,47 @@ The file name is the title with its case kept (`OAuth-flow.drawio` reads "OAuth 
 - A save never replaces a diagram that changed since it was read: the save goes to a copy beside it (`flow (conflict 2026-10-06 14-05).drawio`), and nothing is lost.
 - The source must be a well-formed `mxfile` (or `mxGraphModel`) with no entity declarations, at most 5 MB; the picture must be a well-formed SVG with no scripts, event handlers, external references or embedded pages (the editor's own HTML labels are allowed). KastenFlow refuses what is not, and the check is run again when two computers' histories are merged. An SVG exported by an agent has what is not allowed taken out first.
 - An agent changes the source with typed steps (see the diagram tools in the user guide), which keep every cell the steps did not touch byte for byte; KastenFlow draws the draft picture. An agent never writes the picture itself.
+
+## Animations
+
+An animation is one file in `assets/`, `name.animation.svg`: a valid SVG that shows a still picture, with the program that draws it in its `<metadata>`. Any program that shows an SVG shows the still. There is no `<script>` and no event handler in it, so shown as a picture nothing in it runs.
+
+```xml
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>A ball that grows</title>
+<desc>A blue ball that grows to twice its size.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "A ball that grows",
+  "description": "A blue ball that grows to twice its size.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [{ "name": "Start", "at": 0, "seconds": 1.6 }],
+  "still": { "of": "3f9a51c07d2be846", "step": 0, "time": 1.6 }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+const ball = circle({ r: 60 });
+play(create(ball));
+play(ball.to({ r: 120 }));
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+...the still picture, ordinary SVG...
+</svg>
+```
+
+- **The code** stands in lines of its own, so history shows a change as a few lines, and it can be edited in the file. `]]>` in it is written `]]]]><![CDATA[>`, as XML asks.
+- **The settings** are one JSON object: `title`, `description` (what the picture shows, for people who cannot see it), `width` and `height` (100 to 4096), `start` (`auto` or `click`), `loop`, `seconds` (how long a film is of what goes on by itself), `inputs`, `steps` and `still`. Keys a version does not know are kept as they are.
+- **An input** has a `name`, a `kind` (`text`, `number`, `table` for CSV, or `picture`), an optional `label`, and either its `value` or `asset`, the path of a file in `assets/`.
+- **`steps`** says how the steps were when the program last ran (name, start and length in seconds, notes), so they can be named without running it. **`still.of`** names what the still was drawn from: the first 16 hex digits of the SHA-256 of the code, followed for each input by a zero byte, its name, a zero byte, its kind, a zero byte, and its value or path. A still whose `of` does not match is out of date.
+- Changing the code, the settings or the still rewrites that part and leaves every other byte of the file. Each change is one entry in history, and Undo takes it back. A change made on an older reading of the file is refused, and nothing is lost.
+- The still is cleaned as every SVG is: no scripts, no event handlers, nothing loaded from elsewhere, no embedded pages. The code is at most 200,000 characters, the settings 1,000,000, the still 4,000,000 and the whole file 5,000,000; there are at most 60 steps and 30 inputs.
+- An animation has a companion file in `assets/.meta/` like every picture, goes to the trash and comes back with it. The check of the vault names a file that cannot be read and an input whose file is missing.
+- Which programs may start without a click is kept on each computer, outside the vault.
 
 ## LaTeX documents
 
