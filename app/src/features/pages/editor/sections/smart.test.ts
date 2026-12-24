@@ -127,6 +127,9 @@ describe("the sections layout", () => {
     editor.type("Big ");
     expect(titles()[2]).toBe("Big Plan");
     expect(editor.save()).toContain("## Big Plan");
+    // The page as it was on disk again: the bar shows that title, not the typed one.
+    editor.open(FIVE);
+    expect(titles()[2]).toBe("Plan");
   });
 
   it("draws the cards again when a section is added, taken away or turned into another block", () => {

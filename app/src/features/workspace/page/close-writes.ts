@@ -16,6 +16,7 @@ import { flushBeforeLeaving } from "./open-page";
 /** For something in the app that goes on afterwards: a backup from the tray, an update. Without an answer it knows that saving is not done. */
 async function writeFirst(id: number): Promise<void> {
   const { files, busy } = await writeWaiting();
+  // Unheard, it counts as no answer: an update waits, and a backup takes what is written.
   if (!busy) await invoke("pages_saved", { id, unsaved: files.map((file) => file.title.trim() || "Untitled") }).catch(() => {});
 }
 

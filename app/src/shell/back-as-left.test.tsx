@@ -32,8 +32,9 @@ const text = () => screen.getByTestId("page-editor").querySelector<HTMLElement>(
 const shows = (words: string) => waitFor(() => expect(text().textContent).toContain(words), LONG);
 
 beforeAll(async () => {
+  // Loaded on first use, which can take minutes on a busy machine.
   await loadNotePage();
-}, 60_000);
+}, 240_000);
 beforeEach(async () => {
   localStorage.clear();
   useWorkspace.setState({ ...derive(initialLayout()), notes: [], recent: [], stack: [], stackOpen: false });

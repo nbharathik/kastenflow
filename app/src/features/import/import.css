@@ -165,7 +165,7 @@
     min-width: 0;
     height: 6px;
     border: 0;
-    border-radius: 3px;
+    border-radius: var(--radius-full);
     background: var(--color-hover);
     overflow: hidden;
     appearance: none;
