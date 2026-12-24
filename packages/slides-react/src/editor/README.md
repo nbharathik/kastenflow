@@ -254,7 +254,8 @@ The nine composite kinds (code, formula, conversation, token probabilities, card
 label, embedded page, video) are made, seen and edited here:
 
 * `composite-kinds.ts` names them and says how each starts (`newComposite`); `insert-composite.ts` puts one on the
-  shown slide, in the largest free place (`placement.ts`), selected, as one step of undo. Every way in (the Insert
+  shown slide, where `placement.ts` says (the picked empty slot, the first empty slot that suits, else the free place in
+  line with the title), selected, as one step of undo. Every way in (the Insert
   menu, the palette, the address dialogs) comes through `insertComposite`.
 * `commands/composites.ts`: `insert.<kind>` for each kind, `insert.palette` (Ctrl+/, or `/` when the slide has the
   keys; it opens the command palette on what to insert; `view.palette`, Ctrl+Shift+P, opens all of it) and `arrange.ungroup-composite` ("Ungroup to shapes", which runs the `expand_composite` operation; not offered
@@ -278,8 +279,8 @@ the host has them, uses `thumbnailUrl` (small copies), `imageUsage` (where each 
 (tags, caption, citation key), `watchImages` and `openPath`; every one of them is optional. The open deck's own use of an
 image is read from the deck being edited (`usesInDeck`), not from the saved file. An image dragged out of a tile carries
 `IMAGE_MIME`; the slide's page takes it with `useImageDrops` (over an empty image slot it fills it, cropped to cover;
-elsewhere it lands where it is let go). A double click, Enter or "Add to slide" puts it in the largest free place
-(`spotFor` in `place.ts`, on top of `placement.ts`). Files pasted or dropped on the drawer go to `host.addImage` as
+elsewhere it lands where it is let go). A double click, Enter or "Add to slide" puts it where `placement.ts` says, and
+several at once go side by side (`insertPictures` in `pictures.ts`). Files pasted or dropped on the drawer go to `host.addImage` as
 `pasted` or `file`; the same bytes give the same image. Each way of placing an image then calls `citeImage`
 (`citations/cite-image.ts`), so a figure that has a citation key puts its paper in the slide's footer citation: a second
 step of undo, and none when the slide already cites the key.
