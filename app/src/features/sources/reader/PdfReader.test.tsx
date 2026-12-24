@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../../lib/store";
@@ -25,23 +26,36 @@ const pdf = vi.hoisted(() => {
     cancel() {}
   }
   const cleanups: number[] = [];
-  const page = (n: number) => ({
-    getViewport: ({ scale }: { scale: number }) => ({ width: SIZE.width * scale, height: SIZE.height * scale, transform: [scale, 0, 0, -scale, 0, SIZE.height * scale] }),
-    render: () => ({ promise: Promise.resolve(), cancel() {} }),
-    streamTextContent: () => n,
-    getTextContent: async () => ({ items: [{ str: WORDS[n]! }] }),
-    cleanup: () => void cleanups.push(n),
-  });
   const destroy = vi.fn(async () => {});
   const outline = [{ title: "Reading", dest: [{ num: 7 }], items: [{ title: "Often", dest: "often", items: [] }] }];
-  const openPdf = vi.fn(async (_bytes: Uint8Array) => ({
-    numPages: 2,
-    getPage: async (n: number) => page(n),
-    getOutline: async () => outline,
-    getDestination: async (_name: string) => [1],
-    getPageIndex: async () => 1,
-    loadingTask: { destroy },
-  }));
+  const openPdf = vi.fn(async (_bytes: Uint8Array) => {
+    // As in pdf.js, nothing can be drawn or read from a document once it was closed.
+    let closed = false;
+    const open = <T,>(value: T): T => {
+      if (closed) throw new Error("Transport destroyed");
+      return value;
+    };
+    const page = (n: number) => ({
+      getViewport: ({ scale }: { scale: number }) => ({ width: SIZE.width * scale, height: SIZE.height * scale, transform: [scale, 0, 0, -scale, 0, SIZE.height * scale] }),
+      render: () => open({ promise: Promise.resolve(), cancel() {} }),
+      streamTextContent: () => open(n),
+      getTextContent: async () => open({ items: [{ str: WORDS[n]! }] }),
+      cleanup: () => void cleanups.push(n),
+    });
+    return {
+      numPages: 2,
+      getPage: async (n: number) => open(page(n)),
+      getOutline: async () => outline,
+      getDestination: async (_name: string) => [1],
+      getPageIndex: async () => 1,
+      loadingTask: {
+        destroy: () => {
+          closed = true;
+          return destroy();
+        },
+      },
+    };
+  });
   return { SIZE, destroy, openPdf, cleanups, lib: { TextLayer } };
 });
 vi.mock("../pdf/load", () => ({ openPdf: pdf.openPdf, pdfjs: async () => pdf.lib }));
@@ -269,6 +283,43 @@ describe("the PDF reader", () => {
     fireEvent.scroll(document.querySelector(".kasten-reader-pages")!);
     expect(screen.getByText(/^Page \d of 2$/)).toBeTruthy();
     expect(screen.queryByText(/NaN/)).toBeNull();
+  });
+
+  it("stays open while its tab is hidden, at its place in what was found", async () => {
+    const vault = await sampleVault();
+    const reads = vi.spyOn(vault, "readSource");
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <PdfReader path={PRIMER} />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    const words = () => within(screen.getByRole("region", { name: "Page 1" })).findByText("A note should hold one idea.");
+    await screen.findByRole("region", { name: "Page 1" });
+    await words();
+    fireEvent.keyDown(screen.getByRole("region", { name: "Page 1" }), { key: "f", ctrlKey: true });
+    fireEvent.change(screen.getByRole("textbox", { name: "Find in this PDF" }), { target: { value: "note" } });
+    const find = () => screen.getByRole("search", { name: "Find in this PDF" }).textContent;
+    await vi.waitFor(() => expect(find()).toContain("2 on 2 pages · page 1"));
+    fireEvent.click(screen.getByRole("button", { name: "Next page with a match" }));
+    expect(find()).toContain("page 2");
+    vi.mocked(document.querySelector(".kasten-reader-pages")!.scrollTo).mockClear();
+
+    view.rerender(tab("hidden"));
+    expect(pdf.destroy).not.toHaveBeenCalled();
+    // A highlight made elsewhere meanwhile is there on coming back.
+    await vault.addHighlight(PRIMER, { page: 1, rects: [[72, 700, 200, 712]], text: "note", color: "green", comment: null });
+    view.rerender(tab("visible"));
+    // The pages are drawn again, from the document that is open.
+    await words();
+    await vi.waitFor(() => expect(document.querySelectorAll(".kasten-pdf-mark")).toHaveLength(7));
+    // Longer than the pause before what is typed is looked for.
+    await new Promise((r) => setTimeout(r, 200));
+    expect(find()).toContain("page 2");
+    expect(document.querySelector(".kasten-reader-pages")!.scrollTo).not.toHaveBeenCalled();
+    expect(reads).toHaveBeenCalledOnce();
+    view.unmount();
+    expect(pdf.destroy).toHaveBeenCalledOnce();
   });
 
   it("says when a PDF can't be opened, and lets go of one it opened", async () => {
