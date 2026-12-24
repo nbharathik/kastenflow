@@ -18,7 +18,7 @@ import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/
 import { $prose } from "@milkdown/kit/utils";
 
 import type { Arrival } from "../markdown/arrivals";
-import { tabbedRows } from "./clipboard/tables";
+import { tabbedRows, tableOf } from "./clipboard/tables";
 import { wordsAlone } from "./clipboard/words-alone";
 import { milkdownCodec, topLevel } from "./milkdown-codec";
 import { sliceFeed, textFeed, weightOf, type Feed, type Part } from "./paste-feed";
@@ -333,8 +333,6 @@ export const pasteBig = $prose((ctx: Ctx) => {
           const html = words ? "" : data.getData("text/html");
           const long = html || data.getData("text/plain");
           if (long.length <= BIG_PASTE_CHARS) return false;
-          // Rows of a spreadsheet become one table, which goes in whole.
-          if (!html && !words && tabbedRows(long)) return false;
           if (html || words) {
             // Read as the editor reads formatted text, and words alone; `handlePaste` above takes it from there when there is much in it.
             reading = view;
@@ -345,7 +343,10 @@ export const pasteBig = $prose((ctx: Ctx) => {
               reading = null;
             }
           } else {
-            const feed = textFeed(milkdownCodec(ctx), long, empty, PART_CHARS);
+            const codec = milkdownCodec(ctx);
+            // Rows of a spreadsheet become one table.
+            const rows = tabbedRows(long);
+            const feed = rows ? sliceFeed(codec, new Slice(Fragment.from(tableOf(ctx.get(schemaCtx), rows)), 0, 0), empty, PART_CHARS) : textFeed(codec, long, empty, PART_CHARS);
             if (!feed || !begin(view, feed)) return false;
           }
           event.preventDefault();
