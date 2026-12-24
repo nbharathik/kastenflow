@@ -4,6 +4,7 @@
 import type { Deck } from "@kasten-slides/wasm";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { KeptTalk } from "./kept-talk.ts";
 import { type RehearsalRecord, type RunComparison, type Spot, type Timing, Rehearsal, compareRuns, lastRunFor, recordOf } from "./rehearsal.ts";
 import type { RehearsalStore } from "./rehearsal-store.ts";
 
@@ -15,6 +16,8 @@ export interface RehearsalSetup {
   autoStart?: boolean;
   /** The time in milliseconds; the page's clock when left out. */
   clock?: () => number;
+  /** Where the run is kept while it goes on: a view that is made again for the same talk goes on with it. */
+  kept?: KeptTalk;
 }
 
 export type RehearsalPhase = "idle" | "running" | "paused" | "summary";
@@ -53,25 +56,61 @@ const NOTHING: Timing = { totalMs: 0, slides: [] };
  * draws the time shown again. Without a setup there is no rehearsal and nothing here is used.
  */
 export function useRehearsal(deck: Deck, spot: Spot | null, setup: RehearsalSetup | undefined): Rehearsing | null {
-  const timer = useRef(new Rehearsal());
-  const [phase, setPhaseState] = useState<RehearsalPhase>("idle");
-  const phaseNow = useRef<RehearsalPhase>("idle");
-  const [finished, setFinishedState] = useState<Finished | null>(null);
-  const finishedNow = useRef<Finished | null>(null);
+  // The run this talk already has, when the view was made again.
+  const [was] = useState(() => setup?.kept?.read().run);
+  const [first] = useState(() => (was ? Rehearsal.from(was.clock) : new Rehearsal()));
+  const timer = useRef(first);
+  const [phase, setPhaseState] = useState<RehearsalPhase>(was?.phase ?? "idle");
+  const phaseNow = useRef<RehearsalPhase>(phase);
+  const [finished, setFinishedState] = useState<Finished | null>(() => (was?.record ? { record: was.record, comparison: compareRuns(was.record, undefined, deck), saved: was.saved === true, error: null } : null));
+  const finishedNow = useRef<Finished | null>(finished);
   const [, setRestarts] = useState(0);
   const clock = setup?.clock ?? Date.now;
   const latest = useRef({ deck, spot, setup, clock });
   latest.current = { deck, spot, setup, clock };
-  const asked = useRef(false);
+  // A talk that has a run was asked for one already.
+  const asked = useRef(was !== undefined);
 
-  const setPhase = useCallback((next: RehearsalPhase) => {
-    phaseNow.current = next;
-    setPhaseState(next);
+  /** Writes down how the run stands, after anything that changes it but the time going by. */
+  const keep = useCallback(() => {
+    const ended = finishedNow.current;
+    latest.current.setup?.kept?.keep({ run: { phase: phaseNow.current, clock: timer.current.state(), ...(ended ? { record: ended.record, saved: ended.saved } : {}) } });
   }, []);
-  const setFinished = useCallback((next: Finished | null) => {
-    finishedNow.current = next;
-    setFinishedState(next);
-  }, []);
+  const setPhase = useCallback(
+    (next: RehearsalPhase) => {
+      phaseNow.current = next;
+      setPhaseState(next);
+      keep();
+    },
+    [keep],
+  );
+  const setFinished = useCallback(
+    (next: Finished | null) => {
+      finishedNow.current = next;
+      setFinishedState(next);
+      if (next) keep();
+    },
+    [keep],
+  );
+
+  /** Sets the last run kept beside the one that ended. */
+  const compare = useCallback(
+    (record: RehearsalRecord) => {
+      const { deck: shown, setup: given } = latest.current;
+      void given?.store
+        .list(shown.id)
+        .then((runs) => {
+          const current = finishedNow.current;
+          const before = runs.filter((run) => run.at !== record.at);
+          if (current?.record === record) setFinished({ ...current, comparison: compareRuns(record, lastRunFor(before, record.revision), shown) });
+        })
+        .catch(() => {});
+    },
+    [setFinished],
+  );
+  useEffect(() => {
+    if (was?.record) compare(was.record);
+  }, [was, compare]);
 
   const start = useCallback(() => {
     const { spot: where, clock: time } = latest.current;
@@ -84,8 +123,10 @@ export function useRehearsal(deck: Deck, spot: Spot | null, setup: RehearsalSetu
   const slide = spot?.slide;
   const step = spot?.step;
   useEffect(() => {
-    if ((phaseNow.current === "running" || phaseNow.current === "paused") && slide !== undefined && step !== undefined) timer.current.visit(slide, step, latest.current.clock());
-  }, [slide, step]);
+    if ((phaseNow.current !== "running" && phaseNow.current !== "paused") || slide === undefined || step === undefined) return;
+    timer.current.visit(slide, step, latest.current.clock());
+    keep();
+  }, [slide, step, keep]);
 
   const wanted = setup?.autoStart === true;
   const placed = slide !== undefined;
@@ -118,20 +159,14 @@ export function useRehearsal(deck: Deck, spot: Spot | null, setup: RehearsalSetu
 
   const finish = useCallback(() => {
     if (phaseNow.current !== "running" && phaseNow.current !== "paused") return;
-    const { deck: shown, setup: given, clock: time } = latest.current;
+    const { deck: shown, clock: time } = latest.current;
     const now = time();
     const record = recordOf(shown, timer.current.summary(now), now);
     setFinished({ record, comparison: compareRuns(record, undefined, shown), saved: false, error: null });
     setPhase("summary");
     // The last run to set it beside is read from where runs are kept; the summary is up meanwhile.
-    void given?.store
-      .list(shown.id)
-      .then((runs) => {
-        const current = finishedNow.current;
-        if (current?.record === record) setFinished({ ...current, comparison: compareRuns(record, lastRunFor(runs, record.revision), shown) });
-      })
-      .catch(() => {});
-  }, [setPhase, setFinished]);
+    compare(record);
+  }, [setPhase, setFinished, compare]);
 
   const save = useCallback(() => {
     const current = finishedNow.current;
