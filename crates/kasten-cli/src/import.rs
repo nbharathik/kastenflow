@@ -45,7 +45,7 @@ fn counts(s: &ImportSummary) -> String {
     .map(|(n, one, many)| format!("{n} {}", if n == 1 { one } else { many }))
     .collect();
     if parts.is_empty() {
-        "nothing".to_owned()
+        "nothing new".to_owned()
     } else {
         parts.join(", ")
     }

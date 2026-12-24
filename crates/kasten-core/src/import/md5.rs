@@ -20,10 +20,13 @@ pub(crate) fn md5_hex(bytes: &[u8]) -> String {
         tail.push(0);
     }
     tail.extend((bytes.len() as u64).wrapping_mul(8).to_le_bytes());
-    for chunk in bytes.chunks_exact(64).chain(tail.chunks_exact(64)) {
+    let (whole, last) = (bytes.as_chunks::<64>().0, tail.as_chunks::<64>().0);
+    for chunk in whole.iter().chain(last) {
         let words: Vec<u32> = chunk
-            .chunks_exact(4)
-            .map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|w| u32::from_le_bytes(*w))
             .collect();
         let [mut a, mut b, mut c, mut d] = state;
         for i in 0..64 {

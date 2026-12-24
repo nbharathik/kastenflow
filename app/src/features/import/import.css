@@ -285,3 +285,8 @@
   font-size: var(--text-13);
   line-height: 1.5;
 }
+
+/* These headings say what the list is about, so a narrow pane breaks them instead of cutting them. */
+.kasten-import-details .ui-disclosure-head > .truncate {
+  white-space: normal;
+}
