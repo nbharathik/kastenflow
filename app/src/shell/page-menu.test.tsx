@@ -110,11 +110,8 @@ describe("the page menu in use", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Page options" }), { detail: 0 }));
   };
 
-  it("scrolls on a short window and focuses the first row", async () => {
+  it("focuses the first row", async () => {
     await open();
-    const menu = screen.getByRole("menu", { name: "Page options" });
-    expect(menu.className).toContain("max-h-[calc(100vh-2rem)]");
-    expect(menu.className).toContain("overflow-auto");
     expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: /^Copy link/ }));
   });
 

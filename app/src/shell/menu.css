@@ -1,0 +1,18 @@
+/* Every menu's own box (FloatingMenu.tsx, and a submenu in MenuRows.tsx): as
+   wide as its entries and no wider than the window; how tall it may be is
+   worked out as it opens, and it scrolls by itself. */
+.kasten-popup.kasten-menu-box {
+  overflow: hidden auto;
+  width: max-content;
+  min-width: 224px;
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  outline: none;
+  overscroll-behavior: contain;
+}
+
+.kasten-popup.kasten-menu-box[data-menu-sub] {
+  position: fixed;
+  z-index: var(--z-submenu);
+  min-width: 192px;
+}

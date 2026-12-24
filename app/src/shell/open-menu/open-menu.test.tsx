@@ -123,6 +123,8 @@ describe("the Open menu", () => {
 
   it("moves between items with the arrows and closes on Escape, keeping a dialog behind it open", async () => {
     const row = surface();
+    // The context-menu key opens it on its first item; a right-click leaves the focus on the menu itself.
+    fireEvent.keyDown(row, { key: "ContextMenu" });
     fireEvent.contextMenu(row);
     const items = screen.getAllByRole("menuitem");
     expect(document.activeElement).toBe(items[0]);

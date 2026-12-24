@@ -122,12 +122,26 @@ export async function mapPage(note: NoteMeta): Promise<void> {
     openPath(path);
     if (created) toast(`Made “${note.title} map”: Tab on a branch grows it`);
   } catch (err) {
-    toast(err instanceof Error ? err.message : String(err));
+    toast(err instanceof Error ? err.message : String(err), "failed");
   }
+}
+
+/** The rows with the key of the command each one shares, so the person's own keys show at the right. */
+function withKeys(entries: MenuEntry[]): MenuEntry[] {
+  return entries.map((entry) => {
+    if (entry === "divider" || !("label" in entry)) return entry;
+    if ("submenu" in entry) return { ...entry, submenu: withKeys(entry.submenu) };
+    const command = PALETTE_IDS[entry.label];
+    return command && !entry.hint && !entry.command ? { ...entry, command } : entry;
+  });
 }
 
 /** The page menu's rows for `state`. */
 export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
+  return withKeys(rowsOf(state));
+}
+
+function rowsOf(state: PageMenuState): MenuEntry[] {
   const { note, smart, smartPage = false, hasMap, sourceOpen, chooseOpens, foldable = true } = state;
   const ws = () => useWorkspace.getState();
   const shell = useShell.getState();

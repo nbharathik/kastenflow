@@ -139,7 +139,6 @@ function HiddenCrumbs({ notes }: { notes: NoteMeta[] }) {
     <Menu
       label="Show the parents left out"
       align="left"
-      float
       buttonClass="rounded-md px-1.5 py-0.5 text-muted hover:bg-hover hover:text-ink"
       items={notes.map((note) => ({ label: titleOf(note), icon: <IconOrEmoji icon={iconOf(note)} />, onSelect: () => openPath(note.path) }))}
     >
@@ -191,7 +190,7 @@ function PageActions({ note, paneId }: { note: NoteMeta; paneId: string }) {
 
   return (
     <div ref={actions} className="flex shrink-0 items-center gap-0.5">
-      <span role="status" title={STATUS[saveState]} className={`mr-1.5 flex items-center gap-1.5 rounded px-2 py-0.5 text-12 ${saveState === "failed" ? "bg-danger/10 text-danger" : "text-muted"}`}>
+      <span title={STATUS[saveState]} className={`mr-1.5 flex items-center gap-1.5 rounded px-2 py-0.5 text-12 ${saveState === "failed" ? "bg-danger/10 text-danger" : "text-muted"}`}>
         <SaveDot key={saveState} state={saveState} />
         <span className="kasten-topbar-word">{STATUS[saveState]}</span>
       </span>

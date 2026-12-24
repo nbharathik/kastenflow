@@ -1,0 +1,73 @@
+// Where the keyboard's place goes when what had it is gone: back to what opened a menu, or to the next row.
+
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { Menu } from "../shell/Menu";
+import { Modal } from "./Modal";
+import { keepPlaceInLists, placeOf, returnTo } from "./place";
+
+afterEach(cleanup);
+
+function Rows({ rows }: { rows: string[] }) {
+  return (
+    <ul>
+      {rows.map((row) => (
+        <li key={row}>
+          <button>{row}</button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+describe("the keyboard's place", () => {
+  it("goes to the row after one that is gone, or before it at the end", () => {
+    const { rerender } = render(<Rows rows={["one", "two", "three"]} />);
+    const second = placeOf(screen.getByRole("button", { name: "two" }));
+    const last = placeOf(screen.getByRole("button", { name: "three" }));
+    rerender(<Rows rows={["one", "three"]} />);
+    returnTo(second);
+    expect(document.activeElement?.textContent).toBe("three");
+    rerender(<Rows rows={["one"]} />);
+    returnTo(last);
+    expect(document.activeElement?.textContent).toBe("one");
+  });
+
+  it("is kept as a list loses the row that has it", async () => {
+    const stop = keepPlaceInLists();
+    const { rerender } = render(<Rows rows={["one", "two", "three"]} />);
+    act(() => screen.getByRole("button", { name: "two" }).focus());
+    await act(async () => rerender(<Rows rows={["one", "three"]} />));
+    expect(document.activeElement?.textContent).toBe("three");
+    stop();
+  });
+
+  it("goes back to the menu's button from a dialog that the menu opened", async () => {
+    function App() {
+      const [asking, setAsking] = useState(false);
+      return (
+        <>
+          <Menu label="More" items={[{ label: "Delete", onSelect: () => setAsking(true) }]}>
+            …
+          </Menu>
+          {asking && (
+            <Modal label="Sure" onClose={() => setAsking(false)}>
+              <button autoFocus onClick={() => setAsking(false)}>
+                Cancel
+              </button>
+            </Modal>
+          )}
+        </>
+      );
+    }
+    render(<App />);
+    const more = screen.getByRole("button", { name: "More" });
+    await act(async () => more.click());
+    await act(async () => screen.getByRole("menuitem", { name: "Delete" }).click());
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
+    await act(async () => screen.getByRole("button", { name: "Cancel" }).click());
+    expect(document.activeElement).toBe(more);
+  });
+});

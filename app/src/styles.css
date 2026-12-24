@@ -281,6 +281,29 @@ body,
   height: 100%;
 }
 
+/* "Go to the page", the first Tab stop: out of sight until it has the focus. */
+.kasten-skip {
+  position: fixed;
+  top: 6px;
+  left: 6px;
+  z-index: var(--z-popover);
+  padding: 5px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-13);
+
+  &:not(:focus) {
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+}
+
+/* The window itself never scrolls: what is too long scrolls in its own part. */
+#root {
+  overflow: clip;
+}
+
 body {
   margin: 0;
   background: var(--color-canvas);

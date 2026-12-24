@@ -46,7 +46,6 @@ export const DeckRow = memo(function DeckRow({ path, title, depth = 0 }: { path:
         <span className="hidden items-center group-focus-within:flex group-hover:flex has-[[aria-expanded=true]]:flex">
           <Menu
             label={`More for ${title}`}
-            float
             align="left"
             buttonClass="grid size-5 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink"
             items={[
