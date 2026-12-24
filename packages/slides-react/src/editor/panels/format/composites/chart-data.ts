@@ -3,6 +3,10 @@
 
 import type { ChartSeries } from "@kasten-slides/wasm";
 
+import type { Patch } from "../../../session/elements.ts";
+import { json } from "../values.ts";
+import { type ChartElement, shapeOf } from "./chart-shape.ts";
+
 export interface ChartTable {
   /** The name of each row: a bar group, a point on the line, a slice. */
   categories: string[];
@@ -20,13 +24,42 @@ export function fit(table: ChartTable): ChartTable {
   return { categories: table.categories, series: table.series.map((s) => ({ ...s, values: Array.from({ length: n }, (_, i) => s.values[i] ?? 0) })) };
 }
 
-export const addCategory = (table: ChartTable): ChartTable =>
-  fit({ categories: [...table.categories, `Category ${table.categories.length + 1}`], series: table.series.map((s) => ({ ...s, values: [...s.values, 0] })) });
+/** One more row: a category to name, or a point one step past the last. */
+export const addCategory = (table: ChartTable, points = false): ChartTable =>
+  fit({ categories: [...table.categories, points ? String((numberOf(table.categories.at(-1) ?? "") ?? -1) + 1) : `Category ${table.categories.length + 1}`], series: table.series.map((s) => ({ ...s, values: [...s.values, 0] })) });
 
 export const removeCategory = (table: ChartTable, at: number): ChartTable => ({
   categories: table.categories.filter((_, i) => i !== at),
-  series: table.series.map((s) => ({ ...s, values: s.values.filter((_, i) => i !== at) })),
+  series: table.series.map((s) => ({ ...s, values: s.values.filter((_, i) => i !== at), ...(s.x?.length ? { x: s.x.filter((_, i) => i !== at) } : {}) })),
 });
+
+/**
+ * The table of a chart of points as the grid shows it: the first column is where each point is along the bottom, not a name. A chart whose
+ * series are each in other places shows those of the first.
+ */
+export function withPlaces(table: ChartTable): ChartTable {
+  const places = table.series[0]?.x ?? [];
+  const names = table.categories.map((name, i) => String(places[i] ?? numberOf(name) ?? i));
+  return { categories: names, series: table.series };
+}
+
+const isPoints = (chart: ChartElement): boolean => shapeOf(chart) === "scatter";
+
+/** The patch that puts the table in the chart. In a chart of points the first column is where they are; where a series has places of its own, only the rows that changed move. */
+export function tablePatch(chart: ChartElement, table: ChartTable): Patch {
+  if (!isPoints(chart)) return { categories: json(table.categories), series: json(table.series) };
+  const before = withPlaces({ categories: chart.categories ?? [], series: chart.series }).categories;
+  const alike = before.length === table.categories.length;
+  const series = table.series.map((s) => ({ ...s, x: table.categories.map((name, i) => (alike && name === before[i] && s.x?.[i] !== undefined ? s.x[i] : (numberOf(name) ?? s.x?.[i] ?? i))) }));
+  return { categories: json(table.categories), series: json(series) };
+}
+
+/** What a chart gets when it becomes one of points: the numbers its rows are named by (years, sizes) are where the points are. */
+export function placesPatch(chart: ChartElement): Patch {
+  const names = (chart.categories ?? []).map((name) => numberOf(name));
+  if (names.length === 0 || names.some((n) => n === null) || chart.series.some((s) => s.x?.length)) return {};
+  return { series: json(chart.series.map(({ mark: _, ...s }) => ({ ...s, x: names }))) };
+}
 
 export const addSeries = (table: ChartTable): ChartTable => ({
   categories: table.categories,
