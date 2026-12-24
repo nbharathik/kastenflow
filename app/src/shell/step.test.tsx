@@ -41,7 +41,8 @@ const WAYS: [string, () => void][] = [
 ];
 
 beforeAll(async () => {
-  await loadNotePage();
+  // Loaded on first use, which takes longer than a test waits on a busy machine.
+  await Promise.all([loadNotePage(), import("./peek/PagePeek")]);
 }, 60_000);
 beforeEach(async () => {
   localStorage.clear();
@@ -50,7 +51,7 @@ beforeEach(async () => {
   render(<AppShell connect={async () => ({ client: new MemoryVault(SEED) })} />);
   await screen.findByRole("navigation", { name: "Sidebar" });
   for (const name of NAMES) await act(async () => useWorkspace.getState().openPath(`library/${name}.md`));
-});
+}, 60_000);
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -121,6 +122,15 @@ describe("the pages behind Back and Forward", () => {
     fireEvent.pointerUp(button("Back"), { button: 0 });
     fireEvent.click(button("Back"), { detail: 1 });
     vi.useRealTimers();
+    expect(here()).toBe("library/three.md");
+    // Letting go leaves the list open; a click on the button closes it, and is no step either.
+    expect(listed()).toEqual(["Page two", "Page one", "Home"]);
+    await act(async () => {
+      fireEvent.pointerDown(button("Back"), { button: 0 });
+      fireEvent.pointerUp(button("Back"), { button: 0 });
+      fireEvent.click(button("Back"), { detail: 1 });
+    });
+    expect(screen.queryByRole("menu")).toBeNull();
     expect(here()).toBe("library/three.md");
     await act(async () => fireEvent.contextMenu(button("Back")));
     await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Page one" })));

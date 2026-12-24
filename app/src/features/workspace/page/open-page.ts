@@ -4,6 +4,7 @@
 // whatever else writes, moves, copies or hands on a file can have its waiting
 // edits saved first, and a change on disk reaches each page showing it.
 
+import type { PageSpot } from "../../../lib/scroll-back";
 import type { NoteFile } from "../../../lib/vault/types";
 import { nowAt } from "../drafts";
 import { NotSavedError, type NotSaved } from "./not-saved";
@@ -11,10 +12,9 @@ import type { PageSession } from "./page-session";
 import { keepUnsaved } from "./unsaved";
 
 /** Where the reader was in a page, to come back to. */
-export interface PageView {
+export interface PageView extends PageSpot {
   /** Where the caret was put; null when nobody has clicked or written in the text. */
   caret: number | null;
-  scroll: number;
   /** The text gets the focus back with the caret, unless something else has it by then. */
   focused?: boolean;
 }
