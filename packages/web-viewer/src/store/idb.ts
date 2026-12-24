@@ -1,6 +1,6 @@
 // The store in the browser's own database (IndexedDB).
 
-import type { Change, Store } from "./store";
+import { ClosedError, type Change, type Store } from "./store";
 
 const done = <T>(request: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
@@ -10,6 +10,7 @@ const done = <T>(request: IDBRequest<T>) =>
 
 export class DiskStore implements Store {
   private database: Promise<IDBDatabase> | null = null;
+  private closed = false;
 
   constructor(
     private readonly name: string,
@@ -17,6 +18,7 @@ export class DiskStore implements Store {
   ) {}
 
   private open(): Promise<IDBDatabase> {
+    if (this.closed) return Promise.reject(new ClosedError());
     this.database ??= new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(this.name, 1);
       request.onupgradeneeded = () => {
@@ -25,10 +27,10 @@ export class DiskStore implements Store {
       request.onerror = () => reject(request.error ?? new Error("The browser's database does not open"));
       request.onsuccess = () => {
         const database = request.result;
-        // Signing out in another tab deletes the database; an open one would hold that up.
+        // Only signing out, here or in another tab, ever asks for this: the database is about to be deleted.
         database.onversionchange = () => {
+          this.closed = true;
           database.close();
-          this.database = null;
         };
         database.onclose = () => (this.database = null);
         resolve(database);
@@ -68,7 +70,7 @@ export class DiskStore implements Store {
 
   async destroy(): Promise<void> {
     const open = this.database;
-    this.database = null;
+    this.closed = true;
     (await open?.catch(() => null))?.close();
     await done(indexedDB.deleteDatabase(this.name));
   }

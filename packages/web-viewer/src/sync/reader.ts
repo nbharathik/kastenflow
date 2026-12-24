@@ -200,6 +200,7 @@ export class Reader {
   }
 
   private async keep(items: { entry: Entry; text: string }[]): Promise<void> {
+    if (this.stopped.signal.aborted) return;
     const fresh = items.filter(({ entry }) => this.wanted.get(entry.path)?.sha === entry.sha);
     if (fresh.length === 0) return;
     const infos = await this.options.engine.add(fresh.map(({ entry, text }) => ({ path: entry.path, sha: entry.sha, text })));
@@ -235,6 +236,7 @@ export class Reader {
   }
 
   private say(change: Partial<SyncState>): void {
+    if (this.stopped.signal.aborted) return;
     this.state = { ...this.state, ...change };
     this.options.hooks.state(this.state);
   }

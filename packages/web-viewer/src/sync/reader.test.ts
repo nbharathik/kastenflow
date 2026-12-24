@@ -23,6 +23,7 @@ const VAULT: Record<string, string> = {
 };
 
 let hub: FakeGitHub;
+let disk: Map<string, Map<string, unknown>>;
 let store: MemoryStore;
 let clock: number;
 let waits: number[];
@@ -61,7 +62,8 @@ beforeEach(() => {
   clock = 1_790_000_000_000;
   waits = [];
   hub = new FakeGitHub(VAULT, { now: () => clock });
-  store = new MemoryStore();
+  disk = new Map();
+  store = new MemoryStore(disk);
 });
 
 describe("reading the vault", () => {
@@ -202,6 +204,6 @@ it("leaves nothing behind", async () => {
   const { reader, engine } = await open();
   await reader.refresh();
   await engine.destroy();
-  for (const table of ["state", "texts", "infos", "pictures"]) expect(await store.all(table)).toEqual([]);
-  expect(await engine.page("library/trip.md")).toBeNull();
+  expect(disk.size).toBe(0);
+  await expect(engine.page("library/trip.md")).rejects.toThrow("could not be read");
 });
