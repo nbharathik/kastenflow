@@ -11,6 +11,9 @@ const words = (element: Element): boolean => {
   return false;
 };
 
+/** Whether an element is more than the prompt of an empty slot: words, a picture, or a thing of another kind (a chart in the slot for text). */
+const holdsSomething = (element: Element): boolean => (element.type === "text" || element.type === "image" ? words(element) : true);
+
 /** What a slide holds. */
 export interface Content {
   /** The title, when the slide has one with words. */
@@ -39,7 +42,7 @@ export function contentOf(slide: Slide): Content {
     } else {
       content.others.push(element);
     }
-    if (element.placeholder && words(element)) content.usedRoles.push(element.placeholder);
+    if (element.placeholder && holdsSomething(element)) content.usedRoles.push(element.placeholder);
   }
   return content;
 }
