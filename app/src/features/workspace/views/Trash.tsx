@@ -27,10 +27,10 @@ function when(stamp: string): string {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** " · with 5 pages and 1 board": what went with it, and comes back with it. */
+/** "with 5 pages and 1 board · ": what went with it, and comes back with it. It stands first in its line, which a narrow window cuts at the end. */
 function wentWith(item: Trashed): string {
   const along = item.project ? contentsWords(item.project) : item.inside > 0 ? plural(item.inside, "sub-page") : "";
-  return along && ` · with ${along}`;
+  return along && `with ${along} · `;
 }
 
 /** Empties the trash into history, which only the person can do; Undo
@@ -241,8 +241,8 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
             {item.title}
           </span>
           <span className="block truncate text-12 text-muted">
-            {item.original} · {when(item.when)}
             {wentWith(item)}
+            {item.original} · {when(item.when)}
           </span>
         </span>
         {!board && !deck && !diagram && (
