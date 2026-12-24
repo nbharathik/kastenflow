@@ -18,14 +18,17 @@ const CSS: &str = part!("frame.css");
 const PAGE_SLOT: &str = "<script id=\"page\" type=\"application/json\">";
 
 /// Each script the two pages name, by its name there.
-const SCRIPTS: [(&str, &str); 14] = [
+const SCRIPTS: [(&str, &str); 17] = [
     ("base", part!("base.js")),
     ("charts", part!("charts.js")),
     ("clock", part!("clock.js")),
+    ("controls", part!("controls.js")),
     ("door", part!("door.js")),
     ("engine", part!("engine.js")),
     ("look", part!("look.js")),
+    ("moves", part!("moves.js")),
     ("names", part!("names.js")),
+    ("paint", part!("paint.js")),
     ("people", part!("people.js")),
     ("place", part!("place.js")),
     ("runner", part!("runner.js")),
