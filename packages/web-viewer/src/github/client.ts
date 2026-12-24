@@ -100,6 +100,34 @@ export class GitHub {
     }
   }
 
+  /**
+   * The texts of many files in one request, by hash. A first visit reads
+   * thousands of notes, and one request for each would use up the hour. Only
+   * texts that match their hash to the letter are given; the rest have to be
+   * asked for one by one.
+   */
+  async texts(repo: Repo, shas: readonly string[]): Promise<Map<string, string>> {
+    const asked = shas.filter((sha) => /^[0-9a-f]{40,64}$/.test(sha));
+    const parts = asked.map((sha, i) => `f${i}:object(oid:"${sha}"){...on Blob{text isTruncated}}`);
+    const answer = await this.call("/graphql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${parts.join(" ")}}}`, variables: { owner: repo.owner, name: repo.name } }),
+    });
+    const { data, errors } = (await json(answer)) as { data?: { repository?: Record<string, { text?: string | null; isTruncated?: boolean } | null> | null }; errors?: { type?: string }[] };
+    if (errors?.some((error) => error.type === "RATE_LIMITED")) throw new GitHubError("wait", Number(answer.headers.get("x-ratelimit-reset") ?? 0) * 1000);
+    const files = data?.repository;
+    if (!files) throw new GitHubError("odd");
+    const out = new Map<string, string>();
+    await Promise.all(
+      asked.map(async (sha, i) => {
+        const file = files[`f${i}`];
+        if (typeof file?.text === "string" && !file.isTruncated && (await gitHash(file.text, sha.length)) === sha) out.set(sha, file.text);
+      }),
+    );
+    return out;
+  }
+
   /** Adds a new file in a commit of its own. It never replaces one: without the old file's hash GitHub refuses. */
   async addFile(repo: Repo, branch: string, file: string, text: string, message: string): Promise<string> {
     const answer = await this.call(`/repos/${path(repo.owner, repo.name)}/contents/${filePath(file)}`, {
@@ -166,7 +194,8 @@ export class GitHub {
     }
     const left = answer.headers.get("x-ratelimit-remaining");
     const resets = Number(answer.headers.get("x-ratelimit-reset") ?? 0) * 1000;
-    if (left !== null) this.allowance = { left: Number(left), resets };
+    // Asking for many files at once is counted by itself.
+    if (left !== null && address !== "/graphql") this.allowance = { left: Number(left), resets };
     if (answer.ok || answer.status === 304) return answer;
     const later = Number(answer.headers.get("retry-after") ?? 0) * 1000;
     if (answer.status === 429 || (answer.status === 403 && (left === "0" || later > 0))) {
@@ -211,4 +240,15 @@ function base64(text: string): string {
   let bytes = "";
   for (const byte of new TextEncoder().encode(text)) bytes += String.fromCharCode(byte);
   return btoa(bytes);
+}
+
+/** The hash Git names a file by. */
+export async function gitHash(text: string, length = 40): Promise<string> {
+  const body = new TextEncoder().encode(text);
+  const head = new TextEncoder().encode(`blob ${body.length}\0`);
+  const whole = new Uint8Array(head.length + body.length);
+  whole.set(head);
+  whole.set(body, head.length);
+  const digest = await crypto.subtle.digest(length === 64 ? "SHA-256" : "SHA-1", whole);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }

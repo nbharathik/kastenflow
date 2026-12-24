@@ -103,6 +103,7 @@ export class FakeGitHub {
     if (this.left <= 0) return this.answer(403, { message: "API rate limit exceeded" });
     const repo = { name, private: this.options.private, default_branch: "main", owner: { login: owner } };
     if (address === "/user/repos") return this.counted(200, [repo]);
+    if (address === "/graphql") return this.many(String(init.body));
     const base = `/repos/${owner}/${name}`;
     if (address.toLowerCase() !== base.toLowerCase() && !address.toLowerCase().startsWith(`${base}/`.toLowerCase())) return this.counted(404, { message: "Not Found" });
     const parts = address.slice(base.length + 1).split("/").map(decodeURIComponent);
@@ -133,6 +134,23 @@ export class FakeGitHub {
       return this.counted(201, { content: { path, sha: await this.hash(bytes) } });
     }
     return this.counted(404, { message: "Not Found" });
+  }
+
+  /** Many files in one request; `bulk` false is a GitHub that will not. */
+  bulk = true;
+
+  private async many(body: string): Promise<Response> {
+    if (!this.bulk) return this.answer(403, { message: "Resource not accessible by personal access token" });
+    await this.hashes();
+    const { query, variables } = JSON.parse(body) as { query: string; variables: { owner: string; name: string } };
+    if (variables.owner !== this.options.owner || variables.name !== this.options.name) return this.answer(200, { data: { repository: null }, errors: [{ type: "NOT_FOUND" }] });
+    const repository: Record<string, unknown> = {};
+    for (const [, alias, sha] of query.matchAll(/(f\d+):object\(oid:"([0-9a-f]+)"\)/g)) {
+      const bytes = this.blobs.get(sha!);
+      const text = bytes && new TextDecoder().decode(bytes);
+      repository[alias!] = bytes ? { text: text!.includes("\ufffd") ? null : text!.slice(0, 500_000), isTruncated: text!.length > 500_000 } : null;
+    }
+    return this.answer(200, { data: { repository } });
   }
 
   private async tree(ref: string, recursive: boolean, etag: string | undefined): Promise<Response> {
