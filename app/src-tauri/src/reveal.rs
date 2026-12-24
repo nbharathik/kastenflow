@@ -8,6 +8,7 @@ use std::process::Command;
 use tauri::State;
 
 use crate::open_vault::OpenVault;
+use crate::programs::system_command;
 use crate::web::run_detached;
 
 /// The kinds of file a person may ask to see: notes, boards, PDFs, tag
@@ -19,7 +20,7 @@ const KINDS: [&str; 4] = [".md", ".canvas", ".pdf", ".yaml"];
 pub(crate) fn reveal(target: &Path, select: bool) -> Command {
     #[cfg(target_os = "macos")]
     let command = {
-        let mut command = Command::new("open");
+        let mut command = system_command("open");
         if select {
             command.arg("-R");
         }
@@ -28,7 +29,7 @@ pub(crate) fn reveal(target: &Path, select: bool) -> Command {
     };
     #[cfg(windows)]
     let command = {
-        let mut command = Command::new("explorer");
+        let mut command = system_command("explorer.exe");
         if select {
             command.arg("/select,");
         }
@@ -39,7 +40,7 @@ pub(crate) fn reveal(target: &Path, select: bool) -> Command {
     let command = {
         // No file manager call selects a file everywhere, so it opens the
         // folder that holds it.
-        let mut command = Command::new("xdg-open");
+        let mut command = system_command("xdg-open");
         command.arg(if select {
             target.parent().unwrap_or(target)
         } else {
@@ -88,5 +89,11 @@ mod tests {
         );
         let folder = reveal(Path::new("/vault"), false);
         assert_eq!(folder.get_args().last().unwrap(), "/vault");
+        // The system's own program, and not started in the vault.
+        for command in [&command, &folder] {
+            let program = Path::new(command.get_program());
+            assert!(program.is_absolute(), "{program:?} may be any file");
+            assert!(command.get_current_dir().is_some(), "not the app's folder");
+        }
     }
 }

@@ -206,9 +206,10 @@ describe("Card Library", () => {
 
     fireEvent.click(within(bar()).getByRole("button", { name: "Trash" }));
     await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Move to trash" })));
-    expect(await screen.findByText("Moved 8 cards to the trash")).toBeTruthy();
-    expect(await vault.listTrash()).toHaveLength(8);
-    // One notice for all eight, whose one Undo brings them all back.
+    // One of the eight is a project's page: the project goes whole, and takes the two others that are in it along.
+    expect(await screen.findByText("Moved 6 cards, with everything in 1 project, to the trash")).toBeTruthy();
+    expect(await vault.listTrash()).toHaveLength(6);
+    // One notice for them all, whose one Undo brings them all back.
     const undo = screen.getAllByRole("button", { name: "Undo" });
     expect(undo).toHaveLength(1);
     await act(async () => fireEvent.click(undo[0]!));

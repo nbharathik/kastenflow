@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 
 use super::Agent;
+use super::args::opencode_limits;
+use super::empty_folder::EmptyFolder;
 use super::env::scrubbed;
 use super::explain::{start_failure, too_old};
 use super::items::{Problem, classify};
@@ -61,12 +63,18 @@ fn status_args(agent: Agent) -> Vec<String> {
     }
 }
 
-pub(crate) fn spec(found: &Found, args: Vec<String>, cwd: &Path) -> Spec {
+/// How a program is started for a question: as for a turn, without what only a
+/// turn needs. The limits of a turn stay on.
+pub(crate) fn spec(agent: Agent, found: &Found, args: Vec<String>, cwd: &Path) -> Spec {
+    let limits = match agent {
+        Agent::ClaudeCode => Vec::new(),
+        Agent::OpenCode => opencode_limits(),
+    };
     Spec {
         program: found.path.clone(),
         args,
         cwd: cwd.to_path_buf(),
-        env: scrubbed(std::env::vars_os(), &[]),
+        env: scrubbed(std::env::vars_os(), &limits),
     }
 }
 
@@ -171,14 +179,16 @@ pub(crate) fn home_folder() -> std::path::PathBuf {
         .unwrap_or_else(std::env::temp_dir)
 }
 
-/// Every agent, with where its program is and its version, asked of the program.
+/// Every agent, with where its program is and its version, asked of the program
+/// in an empty folder.
 pub fn list(prefs: &AllPrefs) -> Vec<AgentInfo> {
+    let folder = EmptyFolder::new().ok();
     Agent::ALL
         .into_iter()
         .map(|agent| {
             let found = resolve_with_command(agent, &prefs.of(agent).command);
-            let version = found.as_ref().and_then(|f| {
-                ask(&spec(f, version_args(), &home_folder()), VERSION_WAIT)
+            let version = found.as_ref().zip(folder.as_ref()).and_then(|(f, at)| {
+                ask(&spec(agent, f, version_args(), at.path()), VERSION_WAIT)
                     .ok()
                     .filter(|(code, _)| *code == Some(0))
                     .and_then(|(_, out)| version_of(&out))
@@ -206,9 +216,11 @@ fn failed(message: String) -> AgentCheck {
     }
 }
 
-/// "Test": starts the program, in the vault's folder as a chat would, for its
-/// version, then asks whether it is signed in.
-pub fn test(agent: Agent, prefs: &AgentPrefs, folder: Option<&Path>) -> AgentCheck {
+/// "Test": starts the program for its version, then asks whether it is signed
+/// in. It runs in an empty folder and never in the vault: these questions need
+/// nothing from there, and the program would read the instructions and settings
+/// it finds in the folder it starts in, which may have come from someone else.
+pub fn test(agent: Agent, prefs: &AgentPrefs) -> AgentCheck {
     let Some(found) = resolve_with_command(agent, &prefs.command) else {
         if !prefs.command.trim().is_empty() {
             return failed(format!(
@@ -223,18 +235,24 @@ pub fn test(agent: Agent, prefs: &AgentPrefs, folder: Option<&Path>) -> AgentChe
             agent.install_hint()
         ));
     };
-    let cwd = folder.map_or_else(home_folder, Path::to_path_buf);
-    if folder.is_some() && !cwd.is_dir() {
-        return failed(start_failure(agent, "not found", &cwd));
-    }
-    let version = match ask(&spec(&found, version_args(), &cwd), VERSION_WAIT) {
+    let folder = match EmptyFolder::new() {
+        Ok(folder) => folder,
+        Err(err) => {
+            return failed(format!(
+                "{} was not started: no empty folder could be made for the test ({err}). Check that the disk is not full, then test again.",
+                agent.label()
+            ));
+        }
+    };
+    let cwd = folder.path();
+    let version = match ask(&spec(agent, &found, version_args(), cwd), VERSION_WAIT) {
         Ok((Some(0), out)) => version_of(&out),
         Ok((code, out)) => {
             let said = clip(&out, 200);
             let how = code.map_or("it was ended".to_owned(), |c| format!("exit code {c}"));
             return failed(format!("{} did not start ({how}). {said}", agent.label()));
         }
-        Err(err) => return failed(start_failure(agent, &err, &cwd)),
+        Err(err) => return failed(start_failure(agent, &err, None)),
     };
     if let Some(old) = version.as_deref().and_then(|v| too_old(agent, v)) {
         return AgentCheck {
@@ -244,7 +262,7 @@ pub fn test(agent: Agent, prefs: &AgentPrefs, folder: Option<&Path>) -> AgentChe
             message: old,
         };
     }
-    let signed_in = ask(&spec(&found, status_args(agent), &cwd), STATUS_WAIT)
+    let signed_in = ask(&spec(agent, &found, status_args(agent), cwd), STATUS_WAIT)
         .ok()
         .and_then(|(code, out)| signed_in_from(code, &out));
     let label = agent.label();

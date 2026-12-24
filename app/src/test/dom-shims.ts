@@ -1,3 +1,11 @@
+// What every test starts with: how long it waits, and what jsdom lacks.
+
+import { configure } from "@testing-library/dom";
+
+// A test that waits for something to show gives a slow or busy computer more than the usual second to draw it.
+// Nothing waits longer than it must: what is already there is found at once.
+configure({ asyncUtilTimeout: 10_000 });
+
 // jsdom lacks layout APIs that editor UI plugins (menus, tooltips, drag
 // handles) call on creation. Parsing and serializing never depend on them.
 

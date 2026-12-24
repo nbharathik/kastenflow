@@ -129,7 +129,12 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
   // A file that could not be opened is looked at again when it changes: a sync may only now have brought the rest of it.
   const again = useRef(startAgain);
   again.current = startAgain;
-  useEffect(() => (unopened ? onDiagramChanged((changed) => void (changed === shown && again.current())) : undefined), [unopened, shown]);
+  useEffect(() => {
+    if (!unopened) return;
+    return onDiagramChanged((changed) => {
+      if (changed === shown) again.current();
+    });
+  }, [unopened, shown]);
 
   // A change applied from the chat while this editor is open: loaded when nothing here is unsaved, else the person is told.
   useReloadOnChange({

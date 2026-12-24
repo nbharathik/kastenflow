@@ -6,7 +6,9 @@ mod common;
 
 mod activity;
 mod agent;
+mod agent_limits_kept;
 mod agent_locked;
+mod agent_locks_hold;
 mod agent_marks;
 mod agent_marks_cache;
 mod agent_modes;
@@ -45,6 +47,7 @@ mod batch_unheld;
 mod bibliography;
 mod board;
 mod board_engine;
+mod board_locks_hold;
 mod board_nodes_limit;
 mod brainstorm;
 mod brand_kit;

@@ -1,15 +1,19 @@
 //! Whether an agent op waits for review: the rules that hold even for a
-//! trusted session, and the soft limits that a session's recent changes
-//! count against.
+//! trusted session, and the soft limits that what the agent changed lately
+//! counts against (agent_counts.rs says whose changes those are).
 
 use super::Kasten;
 use super::agent::WINDOW_MS;
+use super::agent_counts::Whose;
 use crate::agent::{AgentOp, Session};
 use crate::diff::removed_fraction;
 use crate::error::Result;
 use crate::frontmatter::split;
 use crate::policy::OpClass;
 use crate::time::Instant;
+
+/// How long a note sent to the trash is held against the agent that sent it.
+const HOUR_MS: u64 = 60 * 60 * 1000;
 
 fn percent(fraction: f64) -> String {
     format!("{:.0}%", fraction * 100.0)
@@ -162,23 +166,23 @@ impl Kasten {
         let limits = self.config().guardrails;
         if let AgentOp::BoardChanges { changes, .. } = op {
             let going = crate::board::removed_by(changes);
-            let max = limits.max_board_nodes_removed as usize;
-            // Added up over the session's last ten minutes, so a limit of ten
-            // cannot be kept a call at a time.
-            let earlier = self
-                .state()
-                .tallies
-                .get(&session.id)
-                .map_or(0, |tally| tally.cards_taken_off(now.millis, WINDOW_MS));
-            if going > 0 && earlier + going > max {
-                return Ok(Some(if earlier == 0 {
+            // Added up over the last ten minutes, so a limit of ten cannot be
+            // kept a call at a time.
+            let over = self.over(session, limits.max_board_nodes_removed, now, |_, tally| {
+                (tally.cards_taken_off(now.millis, WINDOW_MS), going)
+            });
+            if let Some(over) = over {
+                let max = over.limit;
+                return Ok(Some(if over.earlier == 0 {
                     format!(
                         "Takes {going} cards or arrows off a board at once (the limit is {max})"
                     )
                 } else {
                     format!(
-                        "This session already took {earlier} cards or arrows off boards in the last 10 minutes; this would make {} (the limit is {max})",
-                        earlier + going
+                        "{} already took {} cards or arrows off boards in the last 10 minutes; this would make {} (the limit is {max})",
+                        over.whose.who(),
+                        over.earlier,
+                        over.total()
                     )
                 }));
             }
@@ -201,41 +205,60 @@ impl Kasten {
                 )));
             }
         }
-        let (trashed, recent) = {
-            let state = self.state();
-            let tally = state.tallies.get(&session.id).cloned().unwrap_or_default();
-            let recent: Vec<String> = tally
-                .recent(now.millis, WINDOW_MS)
-                .into_iter()
-                .map(str::to_owned)
-                .collect();
-            (tally.trashed, recent)
-        };
         if let AgentOp::Trash { path, .. } = op {
-            let max = limits.max_trash_per_session as usize;
             let going = self.trash_touches(path)?.len();
-            if trashed + going > max {
+            // A session counts all it ever sent there; an agent that comes and
+            // goes, what its sessions sent in the last hour.
+            let over = self.over(
+                session,
+                limits.max_trash_per_session,
+                now,
+                |whose, tally| {
+                    let earlier = match whose {
+                        Whose::Session => tally.trashed,
+                        Whose::Agent | Whose::Everyone => tally.trashed_lately(now.millis, HOUR_MS),
+                    };
+                    (earlier, going)
+                },
+            );
+            if let Some(over) = over {
+                let (earlier, max) = (over.earlier, over.limit);
+                let lately = match over.whose {
+                    Whose::Session => "",
+                    Whose::Agent | Whose::Everyone => " in the last hour",
+                };
                 return Ok(Some(if going > 1 {
                     format!(
-                        "With its sub-pages this moves {going} notes to the trash, after {trashed} already (the limit is {max})"
+                        "With its sub-pages this moves {going} notes to the trash, after {earlier} already{lately}{} (the limit is {max})",
+                        over.whose.by()
                     )
                 } else {
                     format!(
-                        "This session already moved {trashed} notes to the trash (the limit is {max})"
+                        "{} already moved {earlier} notes to the trash{lately} (the limit is {max})",
+                        over.whose.who()
                     )
                 }));
             }
         }
         let (paths, new) = self.touches(op)?;
-        let fresh = paths.iter().filter(|p| !recent.contains(p)).count() + new;
-        let max = limits.max_notes_per_session_10min as usize;
-        if fresh > 0 && recent.len() + fresh > max {
-            return Ok(Some(format!(
-                "This session changed {} notes in the last 10 minutes; this would make {} (the limit is {max})",
-                recent.len(),
-                recent.len() + fresh
-            )));
-        }
-        Ok(None)
+        let over = self.over(
+            session,
+            limits.max_notes_per_session_10min,
+            now,
+            |_, tally| {
+                let recent = tally.recent(now.millis, WINDOW_MS);
+                let fresh = paths.iter().filter(|p| !recent.contains(p.as_str()));
+                (recent.len(), fresh.count() + new)
+            },
+        );
+        Ok(over.map(|over| {
+            format!(
+                "{} changed {} notes in the last 10 minutes; this would make {} (the limit is {})",
+                over.whose.who(),
+                over.earlier,
+                over.total(),
+                over.limit
+            )
+        }))
     }
 }

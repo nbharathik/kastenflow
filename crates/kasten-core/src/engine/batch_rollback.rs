@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 
+use super::agent_counts::Kept;
 use super::{Kasten, Revision};
 use crate::agent::{AgentOp, Tally};
 use crate::atomic::write_atomic;
@@ -21,6 +22,8 @@ pub(super) struct Before {
     pub dirty: BTreeSet<String>,
     /// The session's soft-limit tally.
     pub tally: Option<Tally>,
+    /// What was kept of the agent by its name (engine/agent_counts.rs).
+    pub kept_count: Option<Kept>,
     /// What each file the batch wrote held before its first write: a file is
     /// only removed when it says the file was not there.
     pub images: BTreeMap<PathBuf, Image>,
@@ -158,6 +161,7 @@ impl Kasten {
                 }
             }
         }
+        self.put_back_count(actor, before.kept_count.as_ref());
         self.refresh_or_later(&restored);
         let revision = (!restored.is_empty()).then(|| self.bump(&restored));
         (revision, Left { stuck, others })
@@ -247,6 +251,7 @@ mod tests {
         let before = Before {
             dirty: BTreeSet::new(),
             tally: None,
+            kept_count: None,
             images: BTreeMap::from([(k.vault.root().join(&made), Image::Absent)]),
         };
         let (_, left) = k.put_back(history, &Actor::Human, &before, &[a.clone(), made.clone()]);
@@ -313,6 +318,7 @@ mod tests {
         let before = Before {
             dirty: BTreeSet::new(),
             tally: None,
+            kept_count: None,
             images: BTreeMap::from([
                 (
                     k.vault.root().join(&seen),

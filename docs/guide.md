@@ -642,9 +642,13 @@ web links in**; Shift+click uses the other way).
   closes the one you used least recently, never the page beside a slide.
 - Some sites, Google among them, may refuse to sign you in inside an embedded
   browser. The arrow beside the address opens the page in your system browser.
+- **What a page may use.** KastenFlow gives a page no camera, microphone,
+  location, clipboard or notifications. On Windows the system asks you, naming
+  the site; on macOS and Linux the answer is always no.
 - Menus and dialogs that open over a page hide it for a moment, as a web page
   is drawn above everything else in the window. **Clear browsing data** is in
-  Settings → Browser.
+  Settings → Browser. On a Mac it needs macOS 14 or later: before that the
+  browser's data is kept together with KastenFlow's own settings.
 
 ## Captures and the browser extension
 
