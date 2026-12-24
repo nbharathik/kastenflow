@@ -120,19 +120,37 @@ export function numberOf(cell: string, delimiter = "\t"): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** The rows of pasted text, and above them the names of the series when its first row is those. */
+function readRows(text: string): { head: string[] | null; rows: string[][]; delimiter: string } {
+  const { rows: all, delimiter } = splitRows(text);
+  const [head, under] = all;
+  // A first row of words (or of years, which are numbers but name a series) is the names of the series, unless the row under it reads the same way.
+  const named = (row: string[]) => row.slice(1).every((cell) => numberOf(cell, delimiter) === null || /^\s*(19|20)\d\d\s*$/.test(cell));
+  const header = head !== undefined && under !== undefined && head.length > 1 && named(head) && !(under.length > 1 && named(under));
+  return { head: header ? head : null, rows: header ? all.slice(1) : all, delimiter };
+}
+
+const widest = (rows: readonly string[][]): number => rows.reduce((most, row) => Math.max(most, row.length), 0);
+
+/** What of the table in pasted text a chart has no room for, in words; "" when all of it goes in. */
+export function leftOut(text: string): string {
+  const { rows } = readRows(text);
+  const over = [
+    { count: rows.length - MOST_CATEGORIES, of: "row" },
+    { count: widest(rows) - 1 - MOST_SERIES, of: "column" },
+  ].filter(({ count }) => count > 0);
+  if (over.length === 0) return "";
+  return `A chart holds ${MOST_CATEGORIES} rows and ${MOST_SERIES} columns of numbers. The rest was left out: ${over.map(({ count, of }) => `${count} ${of}${count === 1 ? "" : "s"}`).join(" and ")}.`;
+}
+
 /**
  * The table in pasted text: the first column names the categories, the others are series of numbers. A first row of words is the
  * names of the series. `keep` is the table so far: the colour of a series stays with its place. Null when the text holds no table.
  */
 export function tableFromText(text: string, keep?: ChartTable): ChartTable | null {
-  const { rows: all, delimiter } = splitRows(text);
-  if (all.length === 0) return null;
-  const head = all[0] as string[];
-  // A first row of words (or of years, which are numbers but name a series) is the names of the series, unless the row under it reads the same way.
-  const named = (row: string[]) => row.slice(1).every((cell) => numberOf(cell, delimiter) === null || /^\s*(19|20)\d\d\s*$/.test(cell));
-  const header = all.length > 1 && head.length > 1 && named(head) && !(all[1]!.length > 1 && named(all[1]!));
-  const rows = (header ? all.slice(1) : all).slice(0, MOST_CATEGORIES);
-  const width = Math.min(Math.max(...rows.map((r) => r.length)), MOST_SERIES + 1);
+  const { head, rows: all, delimiter } = readRows(text);
+  const rows = all.slice(0, MOST_CATEGORIES);
+  const width = Math.min(widest(rows), MOST_SERIES + 1);
   if (rows.length === 0) return null;
   // One column: the numbers alone, numbered 1, 2, 3.
   if (width === 1) {
@@ -142,7 +160,7 @@ export function tableFromText(text: string, keep?: ChartTable): ChartTable | nul
   }
   const categories = rows.map((r, i) => (r[0] ?? "").trim() || String(i + 1));
   const series: ChartSeries[] = Array.from({ length: width - 1 }, (_, j) => ({
-    name: (header ? (head[j + 1] ?? "") : "").trim() || `Series ${j + 1}`,
+    name: (head?.[j + 1] ?? "").trim() || `Series ${j + 1}`,
     values: rows.map((r) => numberOf(r[j + 1] ?? "", delimiter) ?? 0),
     ...colourAt(keep, j),
   }));
