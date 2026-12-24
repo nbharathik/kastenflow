@@ -127,7 +127,7 @@ pub const EXAMPLES: [Example; 13] = [
             ("number", "1885"),
             (
                 "label",
-                "The Rover goes on sale: a chain to the rear wheel, and two wheels of nearly the same size",
+                "The Rover goes on sale, with a chain and two wheels of nearly the same size",
             ),
         ],
         "One number that matters, and one line that says what it is. Say it aloud, then wait.",

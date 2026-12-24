@@ -49,10 +49,11 @@ fn usual() -> Grid {
     Grid {
         left: 64.0,
         right: 64.0,
-        title: (64.0, 40.0, 832.0, 102.0),
+        title: (64.0, 40.0, 832.0, 108.0),
         title_at: VAlign::Top,
         top: 164.0,
         bottom: 480.0,
+        label: 34.0,
         content_left: 64.0,
         margin_notes: 0.0,
         cover: 304.0,
@@ -120,7 +121,7 @@ fn book() -> Design {
         grid: Grid {
             left: 72.0,
             right: 72.0,
-            title: (72.0, 42.0, 816.0, 108.0),
+            title: (72.0, 42.0, 816.0, 114.0),
             top: 172.0,
             content_left: 72.0,
             cover_w: 720.0,
@@ -152,7 +153,7 @@ fn classic_design() -> Design {
             ..USUAL
         },
         grid: Grid {
-            title: (64.0, 30.0, 832.0, 106.0),
+            title: (64.0, 30.0, 832.0, 108.0),
             title_at: VAlign::Bottom,
             top: 170.0,
             bleed: false,
@@ -192,7 +193,7 @@ fn thesis() -> Design {
             ..USUAL
         },
         grid: Grid {
-            title: (64.0, 56.0, 832.0, 102.0),
+            title: (64.0, 56.0, 832.0, 108.0),
             top: 176.0,
             bottom: 474.0,
             bleed: false,
@@ -231,7 +232,7 @@ fn teaching() -> Design {
             ..USUAL
         },
         grid: Grid {
-            title: (64.0, 40.0, 680.0, 102.0),
+            title: (64.0, 40.0, 680.0, 108.0),
             margin_notes: 264.0,
             bleed: false,
             ..usual()
@@ -277,8 +278,9 @@ fn stage() -> Design {
             ..USUAL
         },
         grid: Grid {
-            title: (64.0, 40.0, 832.0, 108.0),
+            title: (64.0, 40.0, 832.0, 116.0),
             top: 172.0,
+            label: 39.0,
             cover: 330.0,
             cover_w: 832.0,
             ..usual()
@@ -312,7 +314,7 @@ pub(super) fn report() -> Theme {
         grid: Grid {
             left: 56.0,
             right: 56.0,
-            title: (56.0, 36.0, 848.0, 84.0),
+            title: (56.0, 36.0, 848.0, 90.0),
             top: 138.0,
             content_left: 56.0,
             bottom: 476.0,
@@ -367,7 +369,7 @@ fn quiet() -> Design {
         grid: Grid {
             left: 112.0,
             right: 112.0,
-            title: (112.0, 56.0, 736.0, 108.0),
+            title: (112.0, 56.0, 736.0, 114.0),
             top: 186.0,
             content_left: 112.0,
             cover_w: 736.0,
