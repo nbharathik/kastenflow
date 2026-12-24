@@ -222,8 +222,7 @@ mod tests {
     impl Vault {
         fn new(name: &str) -> Vault {
             let dir = std::env::temp_dir()
-                .join(format!("kasten-vault-files-{}", std::process::id()))
-                .join(name);
+                .join(format!("kasten-vault-files-{name}-{}", std::process::id()));
             fs::create_dir_all(dir.join("journal")).unwrap();
             fs::write(dir.join("journal/2026-12-24.md"), "# Private\n").unwrap();
             fs::write(dir.join("map.svg"), "<svg/>").unwrap();
