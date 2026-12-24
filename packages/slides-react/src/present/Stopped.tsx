@@ -77,6 +77,7 @@ interface PresenterStoppedProps {
   plan: Plan;
   position: Position;
   paused: boolean;
+  white: boolean;
   onGo(position: Position, paused?: boolean): void;
   onEnd(): void;
   onClose?: (() => void) | undefined;
@@ -85,12 +86,13 @@ interface PresenterStoppedProps {
 const nothing = (): void => {};
 
 /** The presenter's window when its view threw. The show goes on, so the talk is still driven from here, with the same keys. */
-export function PresenterStopped({ error, again, plan, position, paused, onGo, onEnd, onClose }: PresenterStoppedProps): JSX.Element {
-  usePresenterKeys({ plan, position, paused, onGo, onEnd, onResize: nothing, onToggleTimer: nothing, onResetTimer: nothing });
+export function PresenterStopped({ error, again, plan, position, paused, white, onGo, onEnd, onClose }: PresenterStoppedProps): JSX.Element {
+  usePresenterKeys({ plan, position, paused, white, onGo, onEnd, onResize: nothing, onToggleTimer: nothing, onResetTimer: nothing });
   const ahead = move(plan, position, "right");
+  const blank = paused || white;
   return (
     <Stopped title="The presenter view ran into a problem. The show goes on." error={error}>
-      <button type="button" className="ks-pv-button is-primary" onClick={() => onGo(ahead)} disabled={samePosition(ahead, position)}>
+      <button type="button" className="ks-pv-button is-primary" onClick={() => (blank ? onGo(position, false) : onGo(ahead))} disabled={!blank && samePosition(ahead, position)}>
         Next
       </button>
       <button type="button" className="ks-pv-button" onClick={again}>

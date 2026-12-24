@@ -5,30 +5,24 @@
 import { Deck as RevealDeck, type DeckProps } from "@revealjs/react";
 import type { Deck } from "@kasten-slides/wasm";
 import type { RevealApi } from "reveal.js";
-import { type CSSProperties, type JSX, type MouseEvent, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type JSX, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
-import type { PreviewMode } from "../editor/web-preview-host.ts";
-import { type Anchor, anchorOf, pointAnchor } from "../editor/ui/Popover.tsx";
 import type { PageAccess } from "../embed/usePageText.ts";
-import { type LinkWays, followLink, kindOfLink, linkAt, openInWindow } from "../pages/follow.ts";
 import type { ImageUrl } from "../render/index.ts";
 import { PresentContext } from "./context.ts";
 import { DeckTree } from "./DeckTree.tsx";
 import { inkExtras } from "./ink/extras.ts";
 import { InkTools } from "./ink/InkTools.tsx";
 import { InkStore } from "./ink/store.ts";
-import { type LinkChoice, LinkMenu, copyLink, isWebPage } from "./link-menu.tsx";
 import { keepFit } from "./fit-scale.ts";
 import { createMediaLink } from "./media.ts";
-import { PagePanel } from "./PagePanel.tsx";
 import { readKeepInk, readPictureZoom, writeKeepInk } from "./options.ts";
-import { readPreviewMode, writePreviewMode } from "./preview-mode.ts";
 import { type Matte, matteColor } from "./matte.ts";
-import { type Plan, type Position, clampPosition, fromState, planOf, samePosition, spotAt, startPosition } from "./plan.ts";
+import { type Position, type RevealState, clampPosition, fromState, planOf, samePosition, spotAt, startPosition } from "./plan.ts";
 import { installRevealCss } from "./reveal-css.ts";
 import { attachChrome } from "./runtime/chrome.js";
-import type { ShowScreens } from "./runtime/chrome.js";
+import type { Chrome, ShowScreens } from "./runtime/chrome.js";
 import { revealConfig } from "./runtime/config.js";
 import { animateMorph, matchSlides } from "./runtime/morph.js";
 import { transitionListener } from "./runtime/transitions.js";
@@ -37,11 +31,11 @@ import { BEAT_MS, imagesOf } from "./show-images.ts";
 import { PresentStore } from "./store.ts";
 import type { PresentSync } from "./sync.ts";
 import { type ShowLook, applyLook } from "./show-look.ts";
+import { locator, useShowLinks } from "./useShowLinks.tsx";
 import { useLinkTabs, useStageFocus } from "./useStage.ts";
 import { useShowSync } from "./useShowSync.ts";
 import { AudioLayer } from "./audio/AudioLayer.tsx";
 import { DeckFontStyle } from "../editor/fonts/DeckFonts.tsx";
-import { WebPreviewPanel } from "./WebPreviewPanel.tsx";
 import "./present.css";
 
 export interface PresentModeProps {
@@ -84,11 +78,6 @@ export { BEAT_MS, imagesOf };
 /** The events of reveal.js that change where the person is. */
 const MOVES = ["ready", "slidechanged", "fragmentshown", "fragmenthidden", "overviewshown", "overviewhidden", "paused", "resumed"] as const;
 
-function locator(plan: Plan): (number: number) => [number, number] | null {
-  const bySlide = new Map(plan.columns.flatMap((column, h) => column.slides.map((slide, v) => [plan.numbers.get(slide.id) ?? 0, [h, v] as [number, number]] as const)));
-  return (number) => bySlide.get(Math.min(Math.max(Math.trunc(number) || 1, 1), plan.count)) ?? null;
-}
-
 function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, rehearse, fullscreen, matte = "black", controls = false, toolbar = false, screens, pages }: PresentModeProps): JSX.Element {
   const plan = useMemo(() => planOf(deck), [deck]);
   // One store for the whole show: an edit of the deck makes a new plan, and the show stays where it is (kept inside the new plan).
@@ -116,10 +105,12 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
   // What the presenter's toolbar asks of this showing (see show-look.ts) goes to reveal.js and the chrome once they are up.
   const looks = useRef<((look: ShowLook) => void) | null>(null);
   const look = useCallback((asked: ShowLook) => looks.current?.(asked), []);
+  const chrome = useRef<Chrome | null>(null);
+  const uncover = useCallback(() => chrome.current?.uncover() ?? false, []);
   const size = deck.size;
-  const latest = useRef({ onExit, onPresenter, fullscreen, sync, plan, store, screens, toolbar, ink, look, size });
+  const latest = useRef({ onExit, onPresenter, fullscreen, sync, plan, store, screens, toolbar, ink, look, uncover, size });
   useEffect(() => {
-    latest.current = { onExit, onPresenter, fullscreen, sync, plan, store, screens, toolbar, ink, look, size };
+    latest.current = { onExit, onPresenter, fullscreen, sync, plan, store, screens, toolbar, ink, look, uncover, size };
   });
 
   useLayoutEffect(() => installRevealCss(), []);
@@ -144,67 +135,8 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
     });
   }, [ink]);
 
-  // The links of the slides: to another slide, to a page of the host (a calm panel at the side, which Esc puts away), or out to the web
-  // (a peek the host draws at the side, which Esc steps back out of; or the person's own browser where the host has no peek).
-  const [panel, setPanel] = useState<{ path: string; section: string | null } | null>(null);
-  // The page being previewed, and how it was last asked to sit (`n` counts the asks that named a way, so the panel can follow them).
-  const [preview, setPreview] = useState<{ url: string; mode: PreviewMode; n: number } | null>(null);
-  const [linkMenu, setLinkMenu] = useState<{ url: string; anchor: Anchor } | null>(null);
-  const openOutside = useCallback((address: string) => (pages?.openUrl ? pages.openUrl(address) : openInWindow(address)), [pages]);
-  const deckId = deck.id;
-  const showPreview = useCallback(
-    (address: string, mode?: PreviewMode) => {
-      // One thing at the side at a time: the page panel gives way to the preview.
-      setPanel(null);
-      if (mode) writePreviewMode(deckId, mode);
-      setPreview((now) => ({ url: address, mode: mode ?? now?.mode ?? readPreviewMode(deckId), n: (now?.n ?? 0) + (mode ? 1 : 0) }));
-    },
-    [deckId],
-  );
-  const ways = useMemo<LinkWays>(
-    () => ({
-      slide: (id) => {
-        const number = plan.numbers.get(id);
-        const at = number === undefined ? null : locator(plan)(number);
-        if (at && reveal) reveal.slide(at[0], at[1]);
-      },
-      ...(pages?.pagePanel
-        ? {
-            page: (path: string, section: string | null) => {
-              setPreview(null);
-              setPanel({ path, section });
-            },
-          }
-        : {}),
-      // A web page opens over the slide; mail, phone and the like go out to the program that handles them.
-      web: (address) => (pages?.webPreview && isWebPage(address) ? showPreview(address) : openOutside(address)),
-    }),
-    [plan, reveal, pages, openOutside, showPreview],
-  );
-  const choose = useCallback(
-    (address: string, choice: LinkChoice) => {
-      const way = { here: "center", side: "side", full: "full" } as const;
-      if (choice === "here" || choice === "side" || choice === "full") {
-        if (pages?.webPreview) showPreview(address, way[choice]);
-        else openOutside(address);
-      } else if (choice === "tab") (pages?.openInTab ?? openOutside)(address);
-      else if (choice === "browser") openOutside(address);
-      else copyLink(address);
-    },
-    [pages, showPreview, openOutside],
-  );
-  // A right-click on a link to a web page: the six choices, in a menu of the page (the system's is not the app's, and is not on during a show).
-  const onContextMenu = (event: MouseEvent): void => {
-    const href = linkAt(event.target)?.trim();
-    if (!href || !isWebPage(href) || kindOfLink(href) !== "web") return;
-    event.preventDefault();
-    event.stopPropagation();
-    const from = event.target instanceof Element ? event.target.closest("[data-href], [data-link]") : null;
-    // A key (the menu key, Shift+F10) sends the event with no pointer: the menu opens at the link.
-    const anchor = event.clientX === 0 && event.clientY === 0 && from ? anchorOf(from) : pointAnchor(event.clientX, event.clientY);
-    setLinkMenu({ url: href, anchor });
-  };
-  const follow = useCallback((href: string) => followLink(href, ways), [ways]);
+  const links = useShowLinks({ deck, plan, reveal, pages, stage });
+  const { follow } = links;
   const context = useMemo(() => ({ pages, onLink: follow, media: media.channel, ink }), [pages, follow, media, ink]);
 
   useLinkTabs(stage, snapshot.position, deck);
@@ -232,10 +164,15 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
   const teardown = useRef<(() => void) | null>(null);
   const ready = useCallback((instance: RevealApi) => {
     // The plan and the store are read each time they are used: the deck may be edited, and the plan made again, while the show runs.
+    const tell = (state: RevealState) => {
+      if (!applying.current) latest.current.sync?.post({ type: "state", state });
+    };
     const commit = () => {
       const { plan: current, store: held, ink: drawn } = latest.current;
       const state = instance.getState();
-      const next = { position: fromState(current, state), overview: Boolean(state.overview), paused: Boolean(state.paused) };
+      // The black screen takes the white one's place (chrome.js).
+      const white = held.getSnapshot().white && !state.paused;
+      const next = { position: fromState(current, state), overview: Boolean(state.overview), paused: Boolean(state.paused), white };
       // The ink goes with the slide (or waits for it, when it is kept), before the new slide is drawn.
       drawn.setSlide(spotAt(current, next.position)?.slide.id ?? null);
       // In step with reveal.js, before it goes on (a morph measures the slides as they are drawn by then). The time it takes is
@@ -243,18 +180,23 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
       const began = performance.now();
       flushSync(() => void held.set(next));
       performance.measure("ks-present:draw", { start: began });
-      if (!applying.current) latest.current.sync?.post({ type: "state", state });
+      tell({ ...state, white });
     };
     for (const type of MOVES) instance.on(type, commit);
     instance.on("autoanimate", animateMorph as unknown as EventListener);
-    // The transitions reveal.js has no name for (push, wipe, cover ...) are played from the slide the person arrives on.
+    // reveal.js cuts from slide to slide, and the transition of the slide the person arrives on is played over the cut.
     const arrives = transitionListener() as unknown as EventListener;
     instance.on("slidechanged", arrives);
-    const chrome = attachChrome(instance, tools.current as HTMLElement, {
+    const made = attachChrome(instance, tools.current as HTMLElement, {
       locate: (number) => locator(latest.current.plan)(number),
       extras: inkExtras(latest.current.ink),
       onExit: () => latest.current.onExit(),
-      onPresenter: () => latest.current.onPresenter?.(),
+      ...(latest.current.onPresenter ? { onPresenter: () => latest.current.onPresenter?.() } : {}),
+      onWhite: (white) => {
+        const { store: held } = latest.current;
+        held.set({ ...held.getSnapshot(), white });
+        tell({ ...instance.getState(), white });
+      },
       ...(latest.current.fullscreen ? { fullscreen: () => latest.current.fullscreen?.() } : {}),
       ...(stage.current ? { fullscreenTarget: stage.current } : {}),
       toolbar: latest.current.toolbar,
@@ -271,7 +213,8 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
           }
         : {}),
     });
-    looks.current = (asked) => applyLook(asked, { reveal: instance, stage: stage.current, chrome });
+    chrome.current = made;
+    looks.current = (asked) => applyLook(asked, { reveal: instance, stage: stage.current, chrome: made });
     // The slides are laid out again when the window is full screen or on another display, and never wider than the screen.
     const fit = keepFit(instance, () => ({ w: latest.current.size.w, h: latest.current.size.h }));
     // The pen's button shows pressed while it is in hand; a pen and the laser are not in hand together.
@@ -281,9 +224,9 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
       const { tool } = shown.getSnapshot();
       if (tool === last) return;
       last = tool;
-      chrome.setPressed("pen", tool === "pen");
-      chrome.setPressed("highlighter", tool === "highlighter");
-      if (tool) chrome.laser(false);
+      made.setPressed("pen", tool === "pen");
+      made.setPressed("highlighter", tool === "highlighter");
+      if (tool) made.laser(false);
     };
     const stopTool = shown.subscribe(showTool);
     teardown.current = () => {
@@ -292,8 +235,9 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
       instance.off("slidechanged", arrives);
       stopTool();
       looks.current = null;
+      chrome.current = null;
       fit();
-      chrome.destroy();
+      made.destroy();
     };
     const held = latest.current.store;
     const at: Position = held.getSnapshot().position;
@@ -325,67 +269,18 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
       data-paused={snapshot.paused || undefined}
       data-matte={matte}
       style={{ "--ks-show-matte": bars } as CSSProperties}
-      onContextMenu={onContextMenu}
-      onClick={(event) => {
-        const href = linkAt(event.target);
-        if (href && follow(href)) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      }}
-      onKeyDownCapture={(event) => {
-        if (event.key !== "Enter" || !(event.target instanceof Element)) return;
-        const href = event.target.closest<HTMLElement>(".ks-text-link[data-href]")?.dataset.href;
-        if (href && follow(href)) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      }}
+      {...links.on}
     >
       <PresentContext.Provider value={context}>
         <RevealDeck className="ks-show-reveal" config={config} onReady={ready}>
-          <DeckTree plan={plan} position={snapshot.position} overview={snapshot.overview} around={around} imageUrl={imageUrl} />
+          <DeckTree plan={plan} position={snapshot.position} before={snapshot.before} overview={snapshot.overview} around={around} imageUrl={imageUrl} />
         </RevealDeck>
       </PresentContext.Provider>
       <div ref={tools} className="ks-show-chrome" />
       <InkTools store={ink} />
       <AudioLayer plan={plan} position={snapshot.position} imageUrl={imageUrl} />
       <DeckFontStyle fonts={deck.present.fonts} imageUrl={imageUrl} />
-      {panel && pages?.pagePanel ? (
-        <PagePanel
-          Panel={pages.pagePanel}
-          path={panel.path}
-          section={panel.section}
-          onClose={() => {
-            setPanel(null);
-            stage.current?.focus({ preventScroll: true });
-          }}
-        />
-      ) : null}
-      {preview && pages?.webPreview ? (
-        <WebPreviewPanel
-          host={pages.webPreview}
-          url={preview.url}
-          surface="show"
-          initialMode={preview.mode}
-          request={{ mode: preview.mode, n: preview.n }}
-          onMode={(mode) => writePreviewMode(deckId, mode)}
-          aspect={deck.size.w / deck.size.h}
-          onClose={() => setPreview(null)}
-          openExternally={openOutside}
-          {...(pages.openInTab ? { openInTab: pages.openInTab } : {})}
-          returnTo={() => stage.current}
-        />
-      ) : null}
-      {linkMenu ? (
-        <LinkMenu
-          anchor={linkMenu.anchor}
-          previews={Boolean(pages?.webPreview)}
-          tab={Boolean(pages?.openInTab)}
-          onClose={() => setLinkMenu(null)}
-          onChoose={(choice) => choose(linkMenu.url, choice)}
-        />
-      ) : null}
+      {links.open}
     </div>
   );
 }

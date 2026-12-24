@@ -3,29 +3,28 @@
 
 import { type JSX, useEffect, useSyncExternalStore } from "react";
 
+import { typingIn } from "../runtime/dom.js";
+import { type KeyPress, actionOf } from "../runtime/keys.js";
 import { INK_COLORS } from "./model.ts";
 import type { InkStore } from "./store.ts";
 import "./ink.css";
 
 const NAMES = { red: "Red", blue: "Blue", green: "Green", yellow: "Yellow", white: "White", black: "Black" } as const;
 
-/** Whether a key press goes to a field the person is typing in. */
-const typing = (target: EventTarget | null): boolean => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
-
-/** The keys of the ink in a window that has no reveal.js to bind them (the presenter's view): P, H, E and L. Returns whether the key was one. */
-export function inkKey(store: InkStore, event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "target">, laser: boolean): boolean {
-  if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return false;
-  switch (event.key.toLowerCase()) {
-    case "p":
+/** The keys of the ink in a window without the show's own tools (the presenter's view): P, H, E and L. Returns whether the key was one. */
+export function inkKey(store: InkStore, event: KeyPress & { target: EventTarget | null }, laser: boolean): boolean {
+  if (typingIn(event.target)) return false;
+  switch (actionOf(event)) {
+    case "pen":
       store.toggleTool("pen");
       return true;
-    case "h":
+    case "highlighter":
       store.toggleTool("highlighter");
       return true;
-    case "e":
+    case "erase":
       store.clear();
       return true;
-    case "l":
+    case "laser":
       if (!laser) return false;
       store.setLaser(!store.getSnapshot().laser);
       return true;

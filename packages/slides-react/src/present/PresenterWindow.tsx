@@ -205,18 +205,24 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   const images = talk?.images;
   const imageUrl = useCallback((path: string) => images?.[path], [images]);
 
+  // `paused` puts the black screen up, or brings the slide back from under a black or a white one; left out, either stays as it is.
   const go = useCallback(
     (position: Position, paused?: boolean) => {
       if (!plan) return;
-      const next: RevealState = { ...toState(plan, position), paused: paused ?? state.paused ?? false, overview: state.overview ?? false };
+      const next: RevealState = { ...toState(plan, position), paused: paused ?? state.paused ?? false, white: paused === undefined ? (state.white ?? false) : false, overview: state.overview ?? false };
       setState(next);
       sync.post({ type: "state", state: next });
     },
-    [plan, state.paused, state.overview, sync],
+    [plan, state.paused, state.white, state.overview, sync],
   );
   const end = useCallback(() => sync.post({ type: "end" }), [sync]);
   const swap = useCallback(() => sync.post({ type: "screen", target: "swap" }), [sync]);
-  const look = useCallback((asked: ShowLook) => sync.post({ type: "look", look: asked }), [sync]);
+  const look = useCallback((asked: ShowLook) => {
+    // The show says where it is once the white screen is up or down there; here it is known at once.
+    const { white } = asked;
+    if (white !== undefined) setState((now) => ({ ...now, white, paused: white ? false : now.paused }));
+    sync.post({ type: "look", look: asked });
+  }, [sync]);
   const zoom = useCallback((element: string | null) => {
     setZoomed(element);
     sync.post({ type: "zoom", element });
@@ -238,10 +244,11 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   if (!talk || !plan) return <Waiting tooLarge={tooLarge} onClose={onClose} />;
   const position = fromState(plan, state);
   const paused = state.paused ?? false;
+  const white = state.white ?? false;
   return (
     <>
-      <Boundary on={[talk.deck, position.h, position.v, position.f]} fallback={(error, again) => <PresenterStopped error={error} again={again} plan={plan} position={position} paused={paused} onGo={go} onEnd={end} onClose={onClose} />}>
-        <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={position} paused={paused} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} rehearsal={rehearsal} ink={ink} media={media.channel} {...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
+      <Boundary on={[talk.deck, position.h, position.v, position.f]} fallback={(error, again) => <PresenterStopped error={error} again={again} plan={plan} position={position} paused={paused} white={white} onGo={go} onEnd={end} onClose={onClose} />}>
+        <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={position} paused={paused} white={white} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} rehearsal={rehearsal} ink={ink} media={media.channel} {...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
       </Boundary>
       {ended ? (
         <p className="ks-pv-ended" role="status">
