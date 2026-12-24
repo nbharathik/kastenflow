@@ -4,6 +4,8 @@
 
 import { relativeTime } from "../../../../lib/dates";
 import type { BackupStatus } from "../../../../lib/vault/backup-types";
+import { pausedAsPublic } from "../../../backup/popover-model";
+import { PublicChoice } from "../../../backup/PublicChoice";
 import { useBackupStatus } from "../../../backup/use-backup-status";
 import { useEffect } from "react";
 import { Row } from "./parts";
@@ -33,14 +35,17 @@ export function SafetyRows() {
   return (
     <>
       <Row id="backup.safety" stacked>
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-13">
-          {safetyLines(status).map((line) => (
-            <div key={line.label} className="contents">
-              <dt className="text-muted">{line.label}</dt>
-              <dd>{line.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className="space-y-3">
+          {pausedAsPublic(status) && <PublicChoice remote={status?.repoUrl ?? null} />}
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-13">
+            {safetyLines(status).map((line) => (
+              <div key={line.label} className="contents">
+                <dt className="text-muted">{line.label}</dt>
+                <dd>{line.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </Row>
       <Row id="backup.notin" detail="Saved chats, attachments in chats and this app's settings are not in the backup. To keep a chat, save it as a note: notes are in the vault, so they are backed up." />
     </>

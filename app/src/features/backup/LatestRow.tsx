@@ -5,17 +5,18 @@
 import { useState } from "react";
 
 import { FolderPicker } from "../vaults/FolderPicker";
+import { writeEverything } from "../workspace/page/before-exit";
 import { describeBackup, useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { runGetLatest } from "./latest";
-import { BUTTON, message, type RowComponent } from "./parts";
+import { tellDone, tellNotDone } from "./not-done";
+import { BUTTON, type RowComponent } from "./parts";
 
 export function LatestRow({ Row }: { Row: RowComponent }) {
   const client = useWorkspace((s) => s.client);
   const status = useVaultStatus((s) => s.status);
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const { toast } = useWorkspace.getState();
   if (!client || !status?.history) return null;
 
   const remote = status.remote !== null;
@@ -24,10 +25,12 @@ export function LatestRow({ Row }: { Row: RowComponent }) {
   const push = async () => {
     setBusy("push");
     try {
+      const left = await writeEverything();
       const after = await client.pushNow();
-      toast(after.state === "failing" ? `Backup failed: ${after.lastError ?? "unknown error"}` : "Backed up");
+      if (after.state === "failing") throw new Error(after.lastError ?? "The backup did not finish. Try again in a moment.");
+      tellDone(left.length > 0 ? "Backed up." : "Backed up", left);
     } catch (err) {
-      toast(message(err), "failed");
+      tellNotDone(err, () => void push());
     } finally {
       setBusy(null);
       void useVaultStatus.getState().refresh();
