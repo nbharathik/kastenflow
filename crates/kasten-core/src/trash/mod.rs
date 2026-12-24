@@ -18,7 +18,7 @@ pub(crate) use merge::{Taken, merge_into};
 pub(crate) use moving_in::{
     free_stamp, trash_all, trash_collection, trash_smart_file, trash_with_folders,
 };
-pub(crate) use restore::{Back, bring_back, remove_empty, tidy};
+pub(crate) use restore::{bring_back, remove_empty, tidy};
 pub(crate) use source::trash_source_file;
 pub(crate) use together::Together;
 

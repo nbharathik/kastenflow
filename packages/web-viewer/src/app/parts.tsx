@@ -1,6 +1,6 @@
 // The small parts every screen is made of.
 
-import { createElement, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createElement, useEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { isDay } from "../core/dates";
 import type { NoteInfo } from "../core/note";
@@ -111,6 +111,14 @@ export function Group({ name, count, late, children }: { name: string; count?: n
       <ul className="rows">{children}</ul>
     </section>
   );
+}
+
+/** Says that a capture is not on GitHub yet; nothing for any other note. */
+export function Unsent({ path, sending = false }: { path: string; sending?: boolean }) {
+  const { session } = useApp();
+  const capture = useSyncExternalStore(session.subscribe, () => session.get().waiting.get(path));
+  if (!capture) return null;
+  return <span className={capture.stuck ? "waiting late" : "waiting"}>{capture.stuck ? "Not sent" : sending ? "Sending" : "Waiting to send"}</span>;
 }
 
 /** One line of a list. */

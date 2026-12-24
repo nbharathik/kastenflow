@@ -48,7 +48,7 @@ export interface Stage {
   next(): boolean;
   /** The step before, as it stands at its end; false at the first. */
   back(): boolean;
-  goTo(step: number, time?: number, options?: { play?: boolean; end?: boolean }): void;
+  goTo(step: number, time?: number, options?: { play?: boolean; carried?: number; end?: boolean }): void;
   send(event: AnimationEvent): void;
   pointer: Player["pointer"];
   ask(want: Want[]): Promise<Answer>;
@@ -58,7 +58,8 @@ export interface Stage {
   close(): void;
 }
 
-/** So many run at once on a page; the one longest out of sight makes room. */
+/** So many run at once on a page. One that a person starts takes the place of the one longest out of sight; one that would start by
+ * itself takes no place from any that can be seen, and waits for a click. */
 export const MOST_LIVE = 4;
 interface Living {
   seen: boolean;
@@ -66,12 +67,14 @@ interface Living {
   sleep(): void;
 }
 const living = new Set<Living>();
-function makeRoom(): void {
+function makeRoom(asked: boolean): boolean {
   while (living.size >= MOST_LIVE) {
     const oldest = [...living].sort((a, b) => Number(a.seen) - Number(b.seen) || a.since - b.since)[0]!;
+    if (oldest.seen && !asked) return false;
     living.delete(oldest);
     oldest.sleep();
   }
+  return true;
 }
 
 export function createStage(options: StageOptions): Stage {
@@ -98,7 +101,7 @@ export function createStage(options: StageOptions): Stage {
       if (!asleep) return;
       const { step, time, carried, playing } = asleep.state;
       wantsPlay = playing;
-      left = { at: { step, time, carried } };
+      left = { at: { step, time, carried }, play: playing };
       const gone = () => {
         asleep.close();
         if (player === asleep) {
@@ -114,9 +117,9 @@ export function createStage(options: StageOptions): Stage {
     },
   };
 
-  const wake = (): void => {
-    if (player || closed) return;
-    makeRoom();
+  const wake = (asked = true): boolean => {
+    if (player || closed) return true;
+    if (!makeRoom(asked)) return false;
     mark.since = performance.now();
     living.add(mark);
     change({ phase: "waking" });
@@ -150,6 +153,7 @@ export function createStage(options: StageOptions): Stage {
         } else if (wantsPlay && seen) player?.play();
       },
     });
+    return true;
   };
   /** Runs `then` with a living player, waking it first. */
   const withLife = (then: (player: Player) => void): void => {
@@ -171,8 +175,10 @@ export function createStage(options: StageOptions): Stage {
     if (await wasRunning(file.code)) return change({ waits: "stopped" });
     if (closed || !seen) return;
     if ((auto && !calm) || options.hold || left) {
-      wantsPlay = (auto && !calm) || left?.play === true;
-      wake();
+      // Where it was left comes first: one that was paused stays so.
+      wantsPlay = left ? left.play === true : auto && !calm;
+      // Another try when it next comes into sight.
+      if (!wake(options.hold === true)) begun = false;
     }
   };
   let begun = false;
@@ -241,7 +247,7 @@ export function createStage(options: StageOptions): Stage {
     goTo(step, time, more) {
       if (state.phase === "live" && player) return player.goTo(step, time, more);
       if (state.waits) return;
-      left = { ...left, at: { step, time: more?.end ? (file.settings.steps?.[step]?.seconds ?? 0) : (time ?? 0) } };
+      left = { ...left, at: { step, time: more?.end ? (file.settings.steps?.[step]?.seconds ?? 0) : (time ?? 0), carried: more?.carried } };
       wantsPlay = more?.play ?? false;
       wake();
     },

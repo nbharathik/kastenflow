@@ -142,7 +142,7 @@ describe("the lists", () => {
     note("library/loop1.md", "id: L1\ntitle: Loop 1\nparent: L2"),
     note("library/loop2.md", "id: L2\ntitle: Loop 2\nparent: L1"),
     note("recipes/soup.md", "title: Soup\ntags: [food]"),
-    note("inbox/web/w.md", "title: Went for a walk\ntype: card\njournal: 2026-10-06\ncreated: 2026-10-06T20:00:00+02:00"),
+    note("inbox/web/w.md", "title: Went for a walk\ntype: card\ncapture: web\njournal: 2026-10-06\ncreated: 2026-10-06T20:00:00+02:00"),
     note("inbox/t.md", "title: Call Sam\ntags: [task]\nprops: {status: Todo, due: 2026-10-05}"),
     note("journal/2026/2026-10-07.md", "title: 2026-10-07", "- [ ] Today [[2026-10-07]] 9:00\n- [ ] Later @2026-11-30\n- [ ] No day\n- [x] Done"),
   ]);

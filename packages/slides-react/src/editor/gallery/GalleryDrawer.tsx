@@ -1,6 +1,7 @@
 import { type ClipboardEvent, type DragEvent, type JSX, type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { pickFiles } from "../files.ts";
+import { editorOf, focusHome } from "../focus/home.ts";
 import type { HostImage } from "../host.ts";
 import { FALLBACK_HEIGHT, useScrollWindow } from "../filmstrip/useScrollWindow.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -9,10 +10,11 @@ import { Icon } from "../ui/Icon.tsx";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditorValue } from "../useEditor.ts";
 import { Details } from "./Details.tsx";
+import { isPictureSlot } from "./choose.ts";
 import { hasFileDrag, hasImageDrag, pictureFiles } from "./drag.ts";
 import { keepFiles } from "./files.ts";
 import { FILTERS, type FilterId, narrow, usedIn, usesInDeck } from "./model.ts";
-import { insertInFreeArea } from "./place.ts";
+import { insertImage } from "./place.ts";
 import { Tile } from "./Tile.tsx";
 import { useImages } from "./useImages.ts";
 import "./gallery.css";
@@ -60,8 +62,18 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
   // Focus goes to the search box when the drawer opens, so typing narrows the list at once.
   useEffect(() => search.current?.focus({ preventScroll: true }), []);
 
+  /** Closes the drawer; the slide has the keys again. */
+  const close = () => {
+    ui.toggleGallery(false);
+    focusHome(editorOf(search.current));
+  };
+
+  /** Puts the picture on the slide. A drawer that was opened for one slot has done its work with that. */
   const add = (image: HostImage) => {
-    void insertInFreeArea(session, image).catch((error: unknown) => host.notify?.(error instanceof Error ? error.message : String(error)));
+    const slot = ui.state.gallerySlot;
+    if (slot !== null && isPictureSlot(session, slot)) session.select([slot]);
+    if (slot !== null) close();
+    void insertImage(session, image).catch((error: unknown) => host.notify?.(error instanceof Error ? error.message : String(error)));
   };
 
   /** Keeps files with the host and shows the first one that is new. */
@@ -73,6 +85,8 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
       setQuery("");
       setFilter("all");
       setPicked(done.paths[0]);
+      // Opened for a slot, a picture that is added is the one for the slot.
+      if (isPictureSlot(session, ui.state.gallerySlot)) add({ path: done.paths[0], name: files[0]?.name ?? "" });
     }
   };
 
@@ -102,7 +116,7 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
     if (event.key === "Escape") {
       event.preventDefault();
       if (query !== "" && event.target === search.current) setQuery("");
-      else ui.toggleGallery(false);
+      else close();
       return;
     }
     const undoing = (event.ctrlKey || event.metaKey) && /^[zy]$/i.test(event.key) && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement);
@@ -154,7 +168,7 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
           Images <span className="ks-gal-count">{images.length}</span>
         </h2>
         <IconButton icon="plus" label="Add images" onClick={() => void choose()} />
-        <IconButton icon="x" label="Close images" keys="Esc" onClick={() => ui.toggleGallery(false)} />
+        <IconButton icon="x" label="Close images" keys="Esc" onClick={close} />
       </header>
       <div className="ks-gal-search">
         <Icon name="search" size={14} />

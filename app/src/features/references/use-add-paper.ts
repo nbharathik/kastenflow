@@ -7,11 +7,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ReferenceMatch } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
-import { undoNotice } from "../workspace/undo-notice";
 import type { AddRequest } from "./add-state";
 import { blankDraft, keyHintsOf, newReferenceOf, trimmedFields, type PaperDraft } from "./draft";
 import { keyProblem } from "./keys";
 import { parsePaperInput } from "./parse-input";
+import { undoCommitted } from "../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -133,7 +133,7 @@ export function useAddPaper(request: AddRequest, close: () => void) {
       const { managed } = await client.bibliography();
       const saved = await client.addReference(newReferenceOf(draft, allowDuplicate), managed.hash);
       const { toast } = useWorkspace.getState();
-      toast(`Added “${saved.key}” to your references`, undoNotice(saved.commit, "Took back the reference"));
+      toast(`Added “${saved.key}” to your references`, undoCommitted(saved.commit, { said: "Took back the reference" }));
       then.current?.(saved.key);
       next();
     } catch (err) {

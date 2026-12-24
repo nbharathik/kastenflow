@@ -3,7 +3,7 @@
 
 export const TABS = ["capture", "notes", "journal", "tasks", "search"] as const;
 export type Tab = (typeof TABS)[number];
-export type ListName = "inbox" | "library" | "recent" | "chats" | "archived";
+export type ListName = "inbox" | "library" | "recent" | "chats" | "archived" | "files";
 
 export type Route =
   | { at: Tab }
@@ -12,7 +12,7 @@ export type Route =
   | { at: "folder" | "tag" | "day" | "file"; id: string }
   | { at: "note"; id: string; heading?: string };
 
-const LISTS: readonly string[] = ["inbox", "library", "recent", "chats", "archived"];
+const LISTS: readonly string[] = ["inbox", "library", "recent", "chats", "archived", "files"];
 
 export const isTab = (route: Route): route is { at: Tab } => (TABS as readonly string[]).includes(route.at);
 /** Whether a screen is one thing to read, which a wide window shows beside a list. */

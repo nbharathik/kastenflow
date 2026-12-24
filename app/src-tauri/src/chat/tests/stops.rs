@@ -2,7 +2,10 @@
 //! between tool calls, and a thread takes one turn at a time.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
+use kasten_core::Instant;
 use serde_json::json;
 
 use super::turns::{request, results, turn};
@@ -131,4 +134,48 @@ fn a_thread_takes_one_turn_at_a_time() {
     drop(first);
     assert_eq!(seen.last().kind, EventKind::Error);
     assert!(send(request("c1", "Four")).is_ok());
+}
+
+#[test]
+fn a_message_sent_after_stop_waits_until_the_stopped_turn_is_over() {
+    let chats = Chats::default();
+    // A turn whose tool goes on after Stop: it is let finish.
+    let begun = chats.begin("c1", Instant::now(), String::new).unwrap();
+    // Nothing was stopped: a message goes on at once, to wait for the turn's next step.
+    block_on(chats.stopped_turn_over("c1")).unwrap();
+    chats.stop("c1");
+    block_on(async {
+        let (waiter, over) = (chats.clone(), Arc::new(AtomicBool::new(false)));
+        let told = Arc::clone(&over);
+        let waiting = tokio::spawn(async move {
+            let answer = waiter.stopped_turn_over("c1").await;
+            told.store(true, Ordering::SeqCst);
+            answer
+        });
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(!over.load(Ordering::SeqCst), "the tool is still at work");
+        chats.abort("c1", &begun.turn, None);
+        assert_eq!(waiting.await.unwrap(), Ok(()));
+    });
+    // Free again, and a chat that never ran is too.
+    assert!(!chats.running("c1"));
+    block_on(chats.stopped_turn_over("c2")).unwrap();
+}
+
+#[test]
+fn stop_pressed_again_while_a_message_waits_is_for_that_message() {
+    let chats = Chats::default();
+    chats.begin("c1", Instant::now(), String::new).unwrap();
+    chats.stop("c1");
+    // Impatient, before the message: these are for the turn.
+    chats.stop("c1");
+    block_on(async {
+        let waiter = chats.clone();
+        let waiting = tokio::spawn(async move { waiter.stopped_turn_over("c1").await });
+        tokio::time::sleep(Duration::from_millis(120)).await;
+        assert!(!waiting.is_finished());
+        chats.stop("c1");
+        let err = waiting.await.unwrap().unwrap_err();
+        assert!(err.contains("before it was sent"), "{err}");
+    });
 }

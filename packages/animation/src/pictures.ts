@@ -2,8 +2,9 @@
 // the same drawing of a moment that a show uses, moment by moment and never by filming the screen, so a slow computer gives the same
 // pictures as a fast one.
 
-import { type Fault, type FrameFont, type Player, type PlayerOptions, type PlayerState, type Moment, type Answer, createPlayer, frameFonts, whenReady } from "./player";
+import { type Fault, type Player, type PlayerOptions, type PlayerState, type Moment, type Answer, createPlayer, whenReady } from "./player";
 import { type AnimationFile, drawnFrom } from "./file";
+import { fontCss } from "./fonts";
 import { ColourCount, GifWriter } from "./film/gif";
 import { type Film, mp4, type Packed, webm } from "./film/boxes";
 import { type AnimationTheme, LIGHT } from "./theme";
@@ -23,7 +24,7 @@ export async function withPlayer<T>(file: AnimationFile, options: PictureOptions
   // In sight, so that the browser does not put it to sleep, and invisible.
   holder.style.cssText = `position:fixed;left:0;top:0;width:${file.width}px;height:${file.height}px;opacity:0;pointer-events:none;z-index:-1;overflow:hidden;contain:strict`;
   document.body.appendChild(holder);
-  const player = createPlayer({ holder, file, inputs: options.inputs ?? inputValues(file), theme: options.theme, onState: options.onState });
+  const player = createPlayer({ holder, file, inputs: options.inputs, theme: options.theme, onState: options.onState });
   const stop = () => player.close();
   options.signal?.addEventListener("abort", stop);
   try {
@@ -36,16 +37,6 @@ export async function withPlayer<T>(file: AnimationFile, options: PictureOptions
     player.close();
     holder.remove();
   }
-}
-
-/** What a program is given for its inputs: numbers as numbers, everything else as it is written. */
-export function inputValues(file: AnimationFile, assets: Record<string, string> = {}): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const { name, kind, value, asset } of file.settings.inputs ?? []) {
-    const words = value ?? (asset !== undefined ? assets[asset] : undefined);
-    if (words !== undefined) out[name] = kind === "number" ? Number(words) || 0 : words;
-  }
-  return out;
 }
 
 export const stepEnd = (state: PlayerState, step: number): Moment => ({ step, time: state.steps[step]?.seconds ?? 0 });
@@ -65,26 +56,6 @@ export async function bestMoment(player: Player, state: PlayerState): Promise<Mo
 }
 
 // --- From SVG to pixels ------------------------------------------------------------------------------------------------------------------------
-let letters: Promise<string> | null = null;
-let lettersOf: Promise<FrameFont[]> | null = null;
-/** The fonts written into a style sheet: an SVG shown as a picture can use no others. */
-function fontCss(): Promise<string> {
-  const from = frameFonts();
-  if (letters && lettersOf === from) return letters;
-  lettersOf = from;
-  letters = from.then((fonts) =>
-    fonts
-      .map(({ family, weight, style, range, data }) => {
-        const bytes = new Uint8Array(data);
-        let text = "";
-        for (let i = 0; i < bytes.length; i += 32_768) text += String.fromCharCode(...bytes.subarray(i, i + 32_768));
-        return `@font-face{font-family:${JSON.stringify(family)};font-weight:${weight};font-style:${style ?? "normal"};src:url(data:font/woff2;base64,${btoa(text)})${range ? `;unicode-range:${range}` : ""}}`;
-      })
-      .join(""),
-  );
-  return letters;
-}
-
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((done, failed) => {
     const image = new Image();
@@ -96,7 +67,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 
 /** Paints the inside of an SVG on a canvas. `paper` is the colour behind it, or nothing for a clear one. */
 export async function paint(canvas: HTMLCanvasElement, svg: string, size: { width: number; height: number }, paper: string | null): Promise<void> {
-  const css = /<(?:text|foreignObject)\b/.test(svg) ? await fontCss() : "";
+  const css = await fontCss(svg);
   const whole = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${size.width} ${size.height}">${css ? `<style>${css}</style>` : ""}${svg}</svg>`;
   const image = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(whole)}`);
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;

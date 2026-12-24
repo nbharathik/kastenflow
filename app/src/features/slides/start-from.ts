@@ -22,7 +22,7 @@ export async function startFromOutline(): Promise<string | null> {
     openPath(path, "here");
     return path;
   } catch (error) {
-    toast(error instanceof Error ? error.message : String(error));
+    toast(error instanceof Error ? error.message : String(error), "failed");
     return null;
   }
 }

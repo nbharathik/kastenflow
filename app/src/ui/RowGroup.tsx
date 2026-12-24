@@ -38,12 +38,12 @@ export const RowGroup = memo(function RowGroup({ id, name, mark, count, onNew, n
   const keys = list?.keys;
   const read = () => {
     if (!keys) return -1;
-    const lane = keys.shape.lanes[keys.shape.heads.get(id) ?? -1];
+    const lane = keys.drawn.lanes[keys.drawn.heads.get(id) ?? -1];
     // Its place, its count, folded, current: one number for each different drawing.
-    return ((keys.shape.at.get(id) ?? 0) * 1e6 + (lane?.items.length ?? 0)) * 4 + (lane?.folded ? 2 : 0) + (keys.state.current === id ? 1 : 0);
+    return ((keys.drawn.at.get(id) ?? 0) * 1e6 + (lane?.items.length ?? 0)) * 4 + (lane?.folded ? 2 : 0) + (keys.state.current === id ? 1 : 0);
   };
   const flags = useSyncExternalStore(keys ? keys.subscribe : nothing, read, read);
-  const lane = keys?.shape.lanes[keys.shape.heads.get(id) ?? -1];
+  const lane = keys?.drawn.lanes[keys.drawn.heads.get(id) ?? -1];
   const shut = lane ? lane.folded : folded === true;
   const many = count ?? lane?.items.length;
   const current = keys !== undefined && (flags & 1) === 1;
@@ -67,7 +67,7 @@ export const RowGroup = memo(function RowGroup({ id, name, mark, count, onNew, n
         data-flip={id}
         data-sticky=""
         role={keys ? "row" : undefined}
-        aria-rowindex={keys ? (keys.shape.at.get(id) ?? 0) + 1 : undefined}
+        aria-rowindex={keys ? (keys.drawn.at.get(id) ?? 0) + 1 : undefined}
         data-current={current ? "" : undefined}
         data-folded={shut ? "" : undefined}
         className="ui-group-head"

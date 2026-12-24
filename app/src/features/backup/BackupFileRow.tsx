@@ -27,7 +27,7 @@ export function BackupFileRow({ Row }: { Row: RowComponent }) {
       const made = await backupFileNow();
       toast(made.written ? "Backup file written" : "The newest backup file already holds everything");
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       setBusy(false);
       void useVaultStatus.getState().refresh();
@@ -40,7 +40,7 @@ export function BackupFileRow({ Row }: { Row: RowComponent }) {
       await useVaultStatus.getState().refresh();
       await write();
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     }
   };
   const stop = async () => {
@@ -48,7 +48,7 @@ export function BackupFileRow({ Row }: { Row: RowComponent }) {
       await setBackupFolder(null);
       toast("Backup files stopped. The files already written stay where they are");
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       void useVaultStatus.getState().refresh();
     }

@@ -70,7 +70,7 @@ export function SelectionBar() {
       announce(await action(deps), useWorkspace.getState().toast);
       useSidebarSelection.getState().clear();
     } catch (err) {
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     } finally {
       setBusy(null);
     }

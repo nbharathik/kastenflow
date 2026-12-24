@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useApp, useSession, useToday } from "./context";
-import { Button, Go, Icon, Row, Segmented } from "./parts";
+import { Button, Go, Icon, Row, Segmented, Unsent } from "./parts";
 import { Screen, StatusLine } from "./Screen";
 
 /** Captures made since the page was opened that are still worth a look. */
@@ -17,6 +17,8 @@ export function CaptureScreen({ shown }: { shown: boolean }) {
   const [saved, setSaved] = useState("");
   const [failed, setFailed] = useState(false);
   const today = useToday();
+  /** While one is being kept, a second tap means the same one. */
+  const saving = useRef(false);
   const change = (next: typeof draft) => {
     setDraft(next);
     prefs.setDraft(next);
@@ -40,20 +42,25 @@ export function CaptureScreen({ shown }: { shown: boolean }) {
   }, [saved]);
 
   const save = async () => {
-    const text = draft.text;
+    if (saving.current) return;
+    // Not from the last drawing of the screen, which may still show what was just saved.
+    const { text, journal } = prefs.getDraft();
     if (!text.trim()) return field.current?.focus();
+    saving.current = true;
     setFailed(false);
     try {
-      await session.capture(text, draft.journal ? today : "");
+      await session.capture(text, journal ? today : "");
       // Only now, when it is kept, is the field emptied; what was typed meanwhile stays.
       const left = prefs.getDraft().text;
       const next = { ...prefs.getDraft(), text: left.startsWith(text) ? left.slice(text.length).trimStart() : left };
       change(next);
-      prefs.flush();
-      setSaved(draft.journal ? "Added to today's journal" : "Kept in your inbox");
+      void prefs.flush();
+      setSaved(journal ? "Added to today's journal" : "Kept in your inbox");
       field.current?.focus({ preventScroll: true });
     } catch {
       setFailed(true);
+    } finally {
+      saving.current = false;
     }
   };
 
@@ -125,6 +132,7 @@ function Waiting() {
     .filter((note) => note.path.startsWith("inbox/web/"))
     .sort((a, b) => (a.path < b.path ? 1 : -1))
     .slice(0, Math.max(RECENT, waiting.size));
+  const stuck = [...waiting.values()].filter((capture) => capture.stuck).length;
   const why =
     sending === "offline"
       ? "No connection. They are sent as soon as there is one."
@@ -137,8 +145,10 @@ function Waiting() {
             : sending === "wait"
               ? "GitHub asks to wait a while. They are sent later."
               : sending && sending !== "now"
-                ? "GitHub did not take them. They are tried again later."
-                : "";
+                ? "GitHub has a fault right now. They are tried again later."
+                : stuck > 0
+                  ? `GitHub does not take ${stuck === 1 ? "one of these" : `${stuck} of these`}. Open ${stuck === 1 ? "it" : "them"} to copy or remove the text.`
+                  : "";
   return (
     <>
       {!(waiting.size > 0 && why) && <StatusLine />}
@@ -153,7 +163,7 @@ function Waiting() {
                 to={{ at: "note", id: note.path }}
                 icon={<Icon name={note.journal ? "journal" : "card"} className="soft" />}
                 title={note.title}
-                side={waiting.has(note.path) ? <span className="waiting">{sending === "now" ? "Sending" : "Waiting to send"}</span> : <Icon name="check" className="soft" />}
+                side={waiting.has(note.path) ? <Unsent path={note.path} sending={sending === "now"} /> : <Icon name="check" className="soft" />}
               />
             ))}
           </ul>

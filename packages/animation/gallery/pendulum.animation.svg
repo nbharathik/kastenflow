@@ -9,7 +9,19 @@
   "description": "A pendulum swings from a point at the top. It can be dragged to any height and let go, and a slider changes its length.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Start",
+      "at": 0,
+      "seconds": 8
+    }
+  ],
+  "still": {
+    "of": "230846d2597b197f",
+    "step": 0,
+    "time": 2.8
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[

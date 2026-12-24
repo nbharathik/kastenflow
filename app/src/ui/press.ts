@@ -5,6 +5,14 @@
 
 import { useRef, type MouseEvent, type PointerEvent } from "react";
 
+import { typingIn } from "../lib/keys";
+
+/** Leaves the field that has the focus, as the click itself would a moment later. A field that saves when it is left must do so before the choice takes its view away. */
+function leaveField(pressed: Element): void {
+  const field = document.activeElement as HTMLElement | null;
+  if (typingIn(field) && !field!.contains(pressed)) field!.blur();
+}
+
 export function usePress<T>(choose: (value: T) => void) {
   const pressed = useRef<{ value: T } | null>(null);
   return (value: T) => ({
@@ -12,6 +20,7 @@ export function usePress<T>(choose: (value: T) => void) {
       // A finger may be about to scroll, and the other buttons ask for something else.
       if (event.button !== 0 || event.pointerType === "touch" || event.ctrlKey) return;
       pressed.current = { value };
+      leaveField(event.currentTarget);
       choose(value);
     },
     onClick: (event: MouseEvent) => {

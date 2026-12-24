@@ -2,12 +2,14 @@
 // every move it makes, while following the moves the audience's window makes. It keeps in touch: the show says it is there every
 // couple of seconds, and when the show says goodbye or goes quiet the window goes back to waiting for one and asks again.
 
-import { type Deck, loadSlides, slidesLoaded } from "@kasten-slides/wasm";
+import type { Deck } from "@kasten-slides/wasm";
 import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Boundary } from "../render/Boundary.tsx";
+import { useEngine } from "../render/engine.ts";
 import { applyPatch } from "./deck-patch.ts";
 import { InkStore } from "./ink/store.ts";
+import { keptTalk } from "./kept-talk.ts";
 import { createMediaLink } from "./media.ts";
 import type { Mirror } from "./mirror.ts";
 import { type Position, type RevealState, fromState, planOf, toState } from "./plan.ts";
@@ -67,26 +69,10 @@ export function PresenterWindow(props: PresenterWindowProps): JSX.Element {
   );
 }
 
-/** Whether slides can be drawn as they are meant to be. This window is a page of its own, so it loads the deck engine itself: without it
- * code, charts, chats and the like are grey boxes. Should it not load, the talk is drawn with those rather than not at all. */
-function useEngine(): boolean {
-  const [settled, setSettled] = useState(slidesLoaded);
-  useEffect(() => {
-    if (settled) return;
-    let live = true;
-    const settle = () => {
-      if (live) setSettled(true);
-    };
-    loadSlides().then(settle, settle);
-    return () => {
-      live = false;
-    };
-  }, [settled]);
-  return settled;
-}
-
 function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWindowProps): JSX.Element {
-  const engine = useEngine();
+  // This window is a page of its own, so nothing has loaded what code, charts and their like are drawn with: asked for at once, and the talk
+  // is drawn when it is there. Should it not load, the talk is drawn without it.
+  const engine = useEngine(true);
   const [talk, setTalk] = useState<Talk | null>(null);
   // The talk as it is now, for an edit that arrives before the window has drawn the last one.
   const held = useRef<Talk | null>(null);
@@ -112,9 +98,19 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   }, []);
   // The picture the show has up large (its element's id).
   const [zoomed, setZoomed] = useState<string | null>(null);
+  // What the show has to say about the deck, until it is read.
+  const [note, setNote] = useState<string | null>(null);
+  const read = useRef<string | null>(null);
+  const noteRead = useCallback(() => {
+    read.current = note;
+    setNote(null);
+  }, [note]);
   const [rehearse, setRehearse] = useState(false);
   const local = useMemo(() => localRehearsals(), []);
-  const rehearsal = useMemo(() => ({ store: rehearsals ?? local, autoStart: rehearse }), [rehearsals, local, rehearse]);
+  // The timer and the run-through of this talk, for the window that is loaded again in the middle of it.
+  const began = talk?.since;
+  const kept = useMemo(() => (began === undefined ? undefined : keptTalk(began)), [began]);
+  const rehearsal = useMemo(() => ({ store: rehearsals ?? local, autoStart: rehearse, ...(kept ? { kept } : {}) }), [rehearsals, local, rehearse, kept]);
   const rehearsing = useRef(false);
   rehearsing.current = rehearse;
   const alive = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -158,6 +154,10 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
           rehearsing.current = false;
           setRehearse(false);
           setZoomed(null);
+          setNote(null);
+          read.current = null;
+          // The ink of the talk before goes; what this one has comes right after its deck.
+          if (held.current?.since !== message.since) ink.forget();
           setState(message.state);
           put({ deck: message.deck, images: message.images, since: message.since });
         }
@@ -196,6 +196,10 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
         // A window that has a talk goes on with the one it has.
         heard();
         refuse(true);
+      } else if (message.type === "note") {
+        heard();
+        // The show says it with every deck: one that was read is not put up again.
+        if (read.current !== message.text) setNote(message.text);
       } else if (message.type === "rehearse") {
         heard();
         rehearsing.current = true;
@@ -260,14 +264,14 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
     [sync],
   );
 
-  if (!talk || !plan || !engine) return <Waiting tooLarge={tooLarge} onClose={onClose} />;
+  if (!talk || !plan || engine === "loading") return <Waiting tooLarge={tooLarge} onClose={onClose} />;
   const position = fromState(plan, state);
   const paused = state.paused ?? false;
   const white = state.white ?? false;
   return (
     <>
       <Boundary on={[talk.deck, position.h, position.v, position.f]} fallback={(error, again) => <PresenterStopped error={error} again={again} plan={plan} position={position} paused={paused} white={white} onGo={go} onEnd={end} onClose={onClose} />}>
-        <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={position} paused={paused} white={white} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} rehearsal={rehearsal} ink={ink} media={media.channel} {...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
+        <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={position} paused={paused} white={white} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} rehearsal={rehearsal} {...(kept ? { kept } : {})} note={note} onNoteRead={noteRead} ink={ink} media={media.channel} {...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
       </Boundary>
       {ended ? (
         <p className="ks-pv-ended" role="status">

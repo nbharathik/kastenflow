@@ -8,10 +8,10 @@ import { useId, useState } from "react";
 import { Button } from "../../ui/Button";
 import type { Bibliography } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
-import { undoNotice } from "../workspace/undo-notice";
 import { renderEntry } from "./bibtex";
 import { checkRaw } from "./raw";
 import type { RefRow } from "./rows";
+import { undoCommitted } from "../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -53,7 +53,7 @@ export function RawEdit({ row, bib, raw, onSaved }: Props) {
     setError(null);
     try {
       const saved = await client.replaceReference(entry.key, text.trim(), bib.managed.hash);
-      toast(`Saved “${entry.key}”`, undoNotice(saved.commit, `Took back the change to “${entry.key}”`, onSaved));
+      toast(`Saved “${entry.key}”`, undoCommitted(saved.commit, { said: `Took back the change to “${entry.key}”`, then: onSaved }));
       onSaved();
     } catch (err) {
       setError(message(err));

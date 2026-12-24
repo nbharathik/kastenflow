@@ -27,7 +27,7 @@ export function LatestRow({ Row }: { Row: RowComponent }) {
       const after = await client.pushNow();
       toast(after.state === "failing" ? `Backup failed: ${after.lastError ?? "unknown error"}` : "Backed up");
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       setBusy(null);
       void useVaultStatus.getState().refresh();

@@ -84,16 +84,21 @@ The page opens on **Capture** with the cursor in the box. Write, and tap **Save*
 Without a connection it says **Waiting to send**. The note is safe on your phone, also when you
 close the page, and is sent once as soon as you open the page with a connection.
 
+**Not sent** means that GitHub does not take this one note, for example because a password in
+it looks like a secret to GitHub. Your other notes are sent all the same. Tap it to edit it,
+copy its text or remove it.
+
 The page only ever adds new notes. It never changes or deletes one that is there: you edit on
 your computer.
 
 ## Read
 
-- **Notes** has your inbox, recent notes, projects, library, folders and tags. Archived projects
-  are at the bottom, out of the way.
+- **Notes** has your inbox, recent notes, projects, library, folders and tags. PDFs and other
+  files, chats and archived projects are at the bottom, out of the way.
 - **Journal** has every day that has something on it.
 - **Tasks** has your open to-dos: overdue, today, the next seven days, later, and without a day.
-- **Search** looks through all your notes as you type. `#tag` finds notes with a tag.
+- **Search** looks through all your notes as you type, and finds slides, whiteboards, PDFs and
+  other files by their names. `#tag` finds notes with a tag.
 
 Pull a list down to look for what is new. Swipe back or use your phone's Back to return: lists
 stay where they were. Make the text larger under Settings (the gear). In a wide window the list
@@ -107,7 +112,8 @@ is then there without a connection.
 ## What opens only on your computer
 
 - Slides are shown by the titles of their slides. Whiteboards, diagrams, LaTeX documents and
-  smart pages are shown by name.
+  smart pages are shown by name, in the library, the project or the folder they lie in. A LaTeX
+  document lists its files, so a PDF kept with it can be saved to your phone.
 - A table, board or calendar of a tag is shown as a list of its notes.
 - PDFs and other files can be saved to your phone and opened there.
 - Pictures from other websites are not loaded, because that would tell those websites what you
@@ -142,5 +148,6 @@ If you do not need the token any more, delete it on GitHub as well.
 | GitHub no longer accepts your token | It ran out or was deleted. Make a new one and paste it under Settings → **Connection**. Your notes and what waits stay. |
 | Your token may only read | On GitHub, open the token and set **Contents** to **Read and write**. |
 | GitHub does not find the branch | Check that GitHub sync is on, on your computer, and look at the branch under Settings → **Connection**. |
-| GitHub's hourly limit is used up | GitHub allows a number of requests in an hour. It goes on by itself at the time shown; you can read what is there meanwhile. |
+| GitHub asks to wait a while | GitHub allows only so many requests in an hour. It goes on by itself at the time shown while the page is open; you can read what is there meanwhile, and what you save waits on your phone. |
+| Not sent | GitHub does not take this one note. Tap it to edit, copy or remove it. |
 | This browser does not let the page keep anything | You are in a private window, or the phone is full. Open the page in a normal window. |

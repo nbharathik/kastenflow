@@ -9,7 +9,39 @@
   "description": "A time line: Sputnik 1 in October 1957, Yuri Gagarin in April 1961, Apollo 8 round the Moon in December 1968, and the landing of Apollo 11 in July 1969.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Start",
+      "at": 0,
+      "seconds": 0.9
+    },
+    {
+      "name": "Sputnik 1",
+      "at": 0.9,
+      "seconds": 1.5
+    },
+    {
+      "name": "Yuri Gagarin",
+      "at": 2.4,
+      "seconds": 1.5
+    },
+    {
+      "name": "Apollo 8",
+      "at": 3.9,
+      "seconds": 1.5
+    },
+    {
+      "name": "Apollo 11",
+      "at": 5.4,
+      "seconds": 1.5
+    }
+  ],
+  "still": {
+    "of": "f3850dab6f59898c",
+    "step": 4,
+    "time": 1.5
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[

@@ -7,6 +7,9 @@
 // the base hash). Building: a build is asked for with the text of every file
 // that has not reached the disk yet, so it never waits for a save. Auto-build:
 // a build is asked for a moment after typing stops (the delay is a setting).
+//
+// A session lasts as long as its tab, hidden or not. What changed on disk while
+// nobody looked is taken up when the tab is shown again (`catchUp`).
 
 import type { OpenWriter } from "../../features/workspace/page/open-page";
 import { said } from "../../lib/said";
@@ -37,6 +40,11 @@ export interface Snapshot {
   /** The build could not run because there is no engine: the card with the next steps. */
   noEngine: BuildError | null;
 }
+
+/** The last saves of the documents closed just now, by folder: one opened again reads its files after them. */
+const closing = new Map<string, Promise<void>>();
+/** How long it waits for them at most: a save that does not end must not keep a document from opening. */
+const LAST_SAVES_MS = 3000;
 
 export class Session {
   private readonly savers = new Map<string, Autosaver>();
@@ -83,6 +91,12 @@ export class Session {
       })
       // The same backend answers `files` just below, whose failure is reported; this one has nothing more to add.
       .catch(() => {});
+    await this.read(file);
+  }
+
+  /** Reads the document: its files, the one to show, and whether there is something to build it with. */
+  private async read(file?: string): Promise<void> {
+    this.loading = true;
     try {
       this.files = await this.backend.files(this.doc.folder);
       // The file the tab names (a section file opened from a link), else the root.
@@ -93,15 +107,48 @@ export class Session {
     }
     this.loading = false;
     this.emit();
-    // Which engine would build it, so the card is there before the first build fails.
+    await this.findEngine();
+    if (!this.noEngine && !this.loadProblem && useLatexPrefs.getState().autoBuild) void this.buildNow();
+  }
+
+  /** Which engine would build it, so the card is there before the first build fails. */
+  private async findEngine(): Promise<void> {
     try {
       const engines = await this.backend.engines(this.doc.folder);
-      if (engines.error?.kind === "no-engine") this.noEngine = engines.error;
+      this.noEngine = engines.error?.kind === "no-engine" ? engines.error : null;
     } catch {
       // The build will say.
     }
     this.emit();
-    if (!this.noEngine && !this.loadProblem && useLatexPrefs.getState().autoBuild) void this.buildNow();
+  }
+
+  /**
+   * The document is on screen again after its tab was hidden: what was changed on disk meanwhile is taken up (a file with typing still to be
+   * saved is left to that save, which merges), and what could not be read or built then is tried again.
+   */
+  async catchUp(file?: string): Promise<void> {
+    if (this.loading || this.gone) return;
+    if (this.loadProblem) {
+      this.loadProblem = null;
+      return this.read(file);
+    }
+    const listed = () => this.files.map((f) => `${f.path} ${f.size}`).join("\n");
+    const before = listed();
+    await this.refreshFiles();
+    let changed = listed() !== before;
+    await Promise.all(
+      [...this.savers.values()].map(async (saver) => {
+        const text = await saver.reread(() => this.backend.source(saver.path));
+        if (text === null || this.gone) return;
+        changed = true;
+        this.onReplace(saver.path, text);
+      }),
+    );
+    const without = this.noEngine;
+    if (without) await this.findEngine();
+    if (this.gone) return;
+    this.emit();
+    if (changed || (without && !this.noEngine)) this.scheduleAuto();
   }
 
   /** The text of an opened file (what the editor starts from). */
@@ -125,6 +172,7 @@ export class Session {
 
   /** Reads a file and starts keeping it saved. */
   private async load(path: string): Promise<void> {
+    await closing.get(this.doc.folder);
     const file = await this.backend.source(path);
     if (this.gone) return;
     this.savers.set(
@@ -268,6 +316,11 @@ export class Session {
     this.clearAuto();
     this.stop?.();
     this.stop = null;
+    const { folder } = this.doc;
+    const last: Promise<void> = Promise.race([this.saveAll(), new Promise((go) => setTimeout(go, LAST_SAVES_MS))]).then(() => {
+      if (closing.get(folder) === last) closing.delete(folder);
+    });
+    closing.set(folder, last);
     // What could not be saved stays, to be tried again.
     for (const saver of this.savers.values()) void saver.flush().finally(() => void (saver.unsaved || saver.dispose()));
     useDiagnostics.getState().clear(this.doc.folder);

@@ -10,8 +10,9 @@ import { runPreflight } from "./preflight.ts";
 import type { PreflightIssue, PreflightReport } from "./types.ts";
 
 /**
- * What the check found before an export or a presentation, with the way to go on anyway. It opens only when the check found something
- * (`checkThen`); Show goes to the slide and selects the element, which also leaves the export for later.
+ * What the check found before an export or a presentation, with the way to go on anyway. Before an export it opens only when the check
+ * found something (`checkThen`), before a talk when the person asked for it (`checkShow`). Show goes to the slide and selects the element,
+ * which also leaves the export or the talk for later.
  */
 export function PreflightDialog({ session, ui, onClose }: DialogProps): JSX.Element {
   // The question is kept by this dialog while it is open, and forgotten by the window when it closes.
@@ -58,6 +59,7 @@ export function PreflightDialog({ session, ui, onClose }: DialogProps): JSX.Elem
     proceed();
   };
   const title = ask.verb === "Present" ? "Before you present" : "Before you export";
+  const clean = report !== null && report.errors.length === 0 && report.warnings.length === 0;
   return (
     <Dialog
       title={title}
@@ -67,7 +69,7 @@ export function PreflightDialog({ session, ui, onClose }: DialogProps): JSX.Elem
         <>
           <TextButton onClick={onClose}>Cancel</TextButton>
           <TextButton primary onClick={go} data-autofocus="">
-            {ask.verb} anyway
+            {clean ? ask.verb : `${ask.verb} anyway`}
           </TextButton>
         </>
       }

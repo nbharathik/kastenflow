@@ -2,7 +2,7 @@
 // Slides home draws a thumbnail but at the width of the page, with arrows and
 // a count to look through it, and two icons: Present and Open. Nothing here edits the deck.
 
-import { ScaledSlide, SlideBoundary, SlideView } from "@kasten-slides/react";
+import { ScaledSlide, SlideBoundary, SlideView, citesWorks, followReferences } from "@kasten-slides/react";
 import type { Deck } from "@kasten-slides/wasm";
 import { useEffect, useState } from "react";
 
@@ -10,6 +10,7 @@ import { fileUrl } from "../../lib/vault/file-url";
 import { IconButton } from "../../ui/Button";
 import { useWorkspace } from "../workspace/store";
 import { presentFrom } from "./embed-present";
+import { kastenHost } from "./kasten-host";
 import { useDecks } from "./store";
 
 const imageUrl = (path: string) => fileUrl(path) ?? undefined;
@@ -59,9 +60,16 @@ function Slide({ deck, at }: { deck: Deck; at: number }) {
   );
 }
 
+/** Gives the page the vault's bibliography for as long as a deck that cites is in it: an open deck editor does so, and here there may be none. */
+function useReferences(path: string, cites: boolean): void {
+  const client = useWorkspace((s) => s.client);
+  useEffect(() => (client && cites ? followReferences(kastenHost(client, path, "", () => {})) : undefined), [client, path, cites]);
+}
+
 export function DeckEmbedView({ path }: { path: string }) {
   const loaded = useDeck(path);
   const [index, setIndex] = useState(0);
+  useReferences(path, loaded.status === "ready" && citesWorks(loaded.deck));
   if (loaded.status === "loading") return <p className="px-3 py-6 text-center text-13 text-muted">Opening the deck…</p>;
   if (loaded.status === "failed") return <p className="px-3 py-6 text-center text-13 text-muted">{loaded.message}</p>;
   const { deck } = loaded;
@@ -72,7 +80,12 @@ export function DeckEmbedView({ path }: { path: string }) {
   const go = (to: number) => setIndex(Math.max(0, Math.min(count - 1, to)));
   const { client, openPath, toast } = useWorkspace.getState();
   const present = () => {
-    if (client) void presentFrom(client, path, deck, at, toast).catch((err: unknown) => toast(`Presenting failed: ${err instanceof Error ? err.message : String(err)}`));
+    // The deck in the page is then on the last slide shown.
+    const land = (slide: string) => {
+      const last = deck.slides.findIndex((one) => one.id === slide);
+      if (last >= 0) setIndex(last);
+    };
+    if (client) void presentFrom(client, path, deck, at, toast, land).catch((err: unknown) => toast(`Presenting failed: ${err instanceof Error ? err.message : String(err)}`));
   };
   return (
     <div

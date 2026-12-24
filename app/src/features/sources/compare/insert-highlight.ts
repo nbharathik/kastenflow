@@ -51,7 +51,7 @@ export async function addQuotation(path: string, paper: PaperRef, highlight: Hig
     toast(`Added the quotation to “${saved.meta.title}”`, { label: "Open", run: () => useWorkspace.getState().openPath(path, "here") });
     return true;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return false;
   }
 }

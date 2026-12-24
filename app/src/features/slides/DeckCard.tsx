@@ -48,7 +48,7 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
   // The deck's notes (a page for its research and ideas): the icon stays in view on a deck that has some.
   const hasNotes = useWorkspace((s) => findDeckNotes(info.path, info.title, s.notes) !== null);
   const { openPath, trash, toast } = useWorkspace.getState();
-  const openNotes = () => void openDeckNotes(info.path, info.title).catch((error: unknown) => toast(error instanceof Error ? error.message : String(error)));
+  const openNotes = () => void openDeckNotes(info.path, info.title).catch((error: unknown) => toast(error instanceof Error ? error.message : String(error), "failed"));
   const tab = tabbable ? 0 : -1;
 
   const run = (job: Promise<unknown>, done?: () => void) =>
@@ -57,7 +57,7 @@ export const DeckCard = memo(function DeckCard({ info, view, tabbable, onFocusCa
         void useDecks.getState().load();
         done?.();
       },
-      (error: unknown) => toast(error instanceof Error ? error.message : String(error)),
+      (error: unknown) => toast(error instanceof Error ? error.message : String(error), "failed"),
     );
   // A name is settled once: Enter, Escape and the box going away (which may blur it) must not each act on it.
   const settled = useRef(true);

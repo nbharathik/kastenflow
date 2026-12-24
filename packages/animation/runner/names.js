@@ -17,8 +17,9 @@
   api.clamp = A.clamp;
   api.lerp = A.lerp;
   api.sine = Math.sin;
+  /** A table as a list of rows: by the input's name, or from the text of one. */
   api.rows = (name) => {
-    const text = A.inputs[name];
+    const text = A.inputs[name] ?? (typeof name === "string" && name.includes("\n") ? name : undefined);
     if (Array.isArray(text)) return text;
     if (text === undefined) return A.warn(`There is no input called “${name}”.${Object.keys(A.inputs).length ? ` There are: ${Object.keys(A.inputs).join(", ")}.` : ""}`), [];
     return A.rowsOf(text);

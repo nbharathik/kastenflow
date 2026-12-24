@@ -2,14 +2,14 @@
 // duplicate, colour and group into a toggle. Each is one transaction, so one
 // undo takes it back.
 
-import type { Node } from "@milkdown/kit/prose/model";
+import { Fragment, type Node } from "@milkdown/kit/prose/model";
 import { NodeSelection, Selection, TextSelection, type Command, type EditorState } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
 import type { NotionColor } from "../blocks/color";
 import { blocksIn, selectBlocks, type BlocksAt } from "./block-range";
 import { colorBlocks } from "./block-ops";
-import { chain, titleOf } from "./transform";
+import { chain, toggleOf } from "./transform";
 
 /** Removes the blocks from the note (undo brings them back). Parents left
  * empty go too, as a list without items would. */
@@ -76,7 +76,7 @@ export function groupIntoToggle(range: BlocksAt): Command {
     const first = nodes[0]!;
     const titled = first.type === schema.nodes.paragraph || first.type === schema.nodes.heading;
     const body: Node[] = titled ? nodes.slice(1) : nodes;
-    const toggle = schema.nodes.toggle!.create({ open: true, summary: titled ? titleOf(first) : "" }, body.length > 0 ? body : [schema.nodes.paragraph!.create()]);
+    const toggle = toggleOf(schema, titled ? first.content : Fragment.empty, body, true);
     const tr = state.tr.replaceWith(range.from, range.to, toggle);
     tr.setSelection(NodeSelection.create(tr.doc, range.from));
     dispatch?.(tr.scrollIntoView());

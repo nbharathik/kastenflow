@@ -8,7 +8,7 @@ import type { TagAdded } from "../../lib/vault/collection-types";
 import type { NoteMeta, TagSchema, TagView, VaultClient } from "../../lib/vault/types";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
-import { undoNotice } from "../workspace/undo-notice";
+import { undoCommitted } from "../workspace/undo";
 import { applyView, notesWith, scoped } from "./model";
 
 /** Where the pages are going: the view they should show up in. */
@@ -45,7 +45,7 @@ export async function addPagesToTag(paths: readonly string[], destination: Desti
   try {
     added = await client.addTagToMany(pages, destination.tag);
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return null;
   }
   for (const note of added.changed) noteChanged(note);
@@ -56,8 +56,12 @@ export async function addPagesToTag(paths: readonly string[], destination: Desti
   }
   const had = added.already.length > 0 ? `, ${added.already.length} already had it` : "";
   const first = added.changed.length === 1 ? `“${titleOf(added.changed[0]!)}”` : plural(added.changed.length, "page");
-  const undone = `Took ${first} out of #${tag}`;
-  toast(`Added ${first} to #${tag}${had}`, undoNotice(added.commit, undone, useWorkspace.getState().refresh) ?? { label: "Undo", run: () => void untag(client, added).then(() => toast(undone), (err: unknown) => toast(message(err))) });
+  const said = `Took ${first} out of #${tag}`;
+  const untagged = async () => {
+    await untag(client, added);
+    toast(said);
+  };
+  toast(`Added ${first} to #${tag}${had}`, undoCommitted(added.commit, { said, then: useWorkspace.getState().refresh }) ?? { label: "Undo", run: untagged });
   const hidden = hiddenBy(added.changed, destination, useWorkspace.getState().notes);
   if (hidden.length > 0) {
     toast(`${plural(hidden.length, "added page")} ${hidden.length === 1 ? "is" : "are"} hidden by this view’s filters`, destination.reveal ? { label: "Reveal", run: () => destination.reveal!(hidden) } : undefined);

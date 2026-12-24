@@ -6,7 +6,7 @@ import { create } from "zustand";
 import type { ImportOptions, ImportSummary, Imported } from "../../lib/vault/types";
 import { reloadLists as reload } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
-import { NotUndone, takeBack } from "../workspace/undo-notice";
+import { NotUndone, takeBack } from "../workspace/take-back";
 
 /** The import commit that was last taken back, so the view that shows it can stand down however it was undone (its button, or the notice's). */
 export const useUndoneImport = create<{ commit: string | null }>()(() => ({ commit: null }));
@@ -39,7 +39,18 @@ export async function runImport(source: string, options: ImportOptions): Promise
     const { notes, project } = done.value.summary;
     const commit = done.value.commit;
     // One notice for the whole import, with the Undo that takes all of it back.
-    useWorkspace.getState().toast(`Imported ${notes} note${notes === 1 ? "" : "s"} into “${project}”`, commit ? { label: "Undo", run: () => void undoImport(commit).then((undone) => undone.ok || useWorkspace.getState().toast(undone.error)) } : undefined);
+    useWorkspace.getState().toast(
+      `Imported ${notes} note${notes === 1 ? "" : "s"} into “${project}”`,
+      commit
+        ? {
+            label: "Undo",
+            run: async () => {
+              const undone = await undoImport(commit);
+              if (!undone.ok) throw new Error(undone.error);
+            },
+          }
+        : undefined,
+    );
   }
   return done;
 }

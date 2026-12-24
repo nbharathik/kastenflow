@@ -47,7 +47,7 @@ async function send(request: SendRequest): Promise<void> {
     useWorkspace.getState().go({ view: LATEX_VIEW, path: sent.path });
     useWorkspace.getState().toast(sentMessage(sent));
   } catch (err) {
-    ws.toast(`Could not send it to LaTeX: ${sentence(err)}`);
+    ws.toast(`Could not send it to LaTeX: ${sentence(err)}`, "failed");
   }
 }
 

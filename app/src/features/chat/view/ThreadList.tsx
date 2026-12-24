@@ -130,7 +130,6 @@ function Item({ row, active }: { row: Row; active: string }) {
       {!row.empty && (
         <Menu
           label={`More for ${row.title}`}
-          float
           buttonClass="kasten-chat-thread-more"
           items={[
             // Saving as a note needs the thread in this window, and something in it to write down.

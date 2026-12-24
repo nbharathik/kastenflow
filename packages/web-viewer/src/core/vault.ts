@@ -3,10 +3,11 @@
 
 import { addDays, dayOf, daysBetween } from "./dates";
 import type { NoteTask } from "./extract";
+import { byName, type FileInfo } from "./files";
 import { changedAt, isArchived, journalDay, type NoteInfo } from "./note";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
-export const byTitle = (a: NoteInfo, b: NoteInfo): number => collator.compare(a.title, b.title) || (a.path < b.path ? -1 : 1);
+export const byTitle: (a: NoteInfo, b: NoteInfo) => number = byName;
 const newest = (a: NoteInfo, b: NoteInfo): number => changedAt(b) - changedAt(a) || (a.path < b.path ? 1 : -1);
 
 /** The folders that have a place of their own; notes in any other are listed by folder. */
@@ -17,7 +18,8 @@ export interface Folder {
   name: string;
   folders: Folder[];
   notes: NoteInfo[];
-  /** Notes in it and below it. */
+  files: FileInfo[];
+  /** Notes and files in it and below it. */
   count: number;
 }
 
@@ -45,6 +47,10 @@ export class Vault {
   readonly projects: NoteInfo[] = [];
   readonly archived: NoteInfo[] = [];
   readonly library: NoteInfo[];
+  /** Slides, whiteboards, diagrams, LaTeX documents and papers in the library. */
+  readonly libraryFiles: FileInfo[] = [];
+  /** Those that lie with the sources and attachments. */
+  readonly files: FileInfo[] = [];
   readonly inbox: NoteInfo[] = [];
   readonly chats: NoteInfo[] = [];
   /** Journal pages, the newest day first. */
@@ -61,7 +67,10 @@ export class Vault {
   private readonly byId = new Map<string, NoteInfo>();
   private readonly byPath = new Map<string, NoteInfo>();
 
-  constructor(readonly notes: readonly NoteInfo[]) {
+  constructor(
+    readonly notes: readonly NoteInfo[],
+    private readonly allFiles: readonly FileInfo[] = [],
+  ) {
     for (const note of notes) {
       this.byPath.set(note.path, note);
       if (note.id && !this.byId.has(note.id)) this.byId.set(note.id, note);
@@ -96,7 +105,13 @@ export class Vault {
     this.chats.sort(newest);
     this.journal.sort((a, b) => (a.path < b.path ? 1 : -1));
     this.library = loose.filter((note) => note.kind !== "journal").sort(byTitle);
-    this.folders = folderTree(elsewhere);
+    const others: FileInfo[] = [];
+    for (const file of [...allFiles].sort(byName)) {
+      const top = file.folder.split("/")[0]!;
+      if (file.project) continue;
+      (top === "library" ? this.libraryFiles : !top || OWN.has(top) ? this.files : others).push(file);
+    }
+    this.folders = folderTree(elsewhere, others);
     this.tags = [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || collator.compare(a.tag, b.tag));
   }
 
@@ -117,6 +132,19 @@ export class Vault {
 
   isArchived(note: NoteInfo): boolean {
     return note.project !== "" && this.hidden.has(note.project);
+  }
+
+  isArchivedFile(file: FileInfo): boolean {
+    return file.project !== "" && this.hidden.has(file.project);
+  }
+
+  /** A project's slides, whiteboards, diagrams, LaTeX documents and papers. */
+  projectFiles(project: string): FileInfo[] {
+    return this.allFiles.filter((file) => file.project === project).sort(byName);
+  }
+
+  file(path: string): FileInfo | undefined {
+    return this.allFiles.find((file) => file.path === path);
   }
 
   /** What lies under a note: a project's pages and cards, or a page's sub-pages. */
@@ -175,6 +203,11 @@ export class Vault {
     if (note.kind === "chat") return "Chats";
     const folder = note.path.split("/").slice(0, -1).join("/");
     return folder === "library" ? "Library" : folder;
+  }
+
+  placeOfFile(file: FileInfo): string {
+    const top = file.folder.split("/")[0]!;
+    return file.project ? this.projectTitle(file.project) : ({ library: "Library", sources: "Sources", assets: "Attachments" }[top] ?? file.folder);
   }
 
   /** To-dos in notes, and notes tagged `task`. */
@@ -241,19 +274,21 @@ function arranged(order: readonly string[], list: NoteInfo[]): NoteInfo[] {
   return [...list].sort((a, b) => at(a) - at(b));
 }
 
-function folderTree(notes: readonly NoteInfo[]): Folder[] {
-  const root: Folder = { path: "", name: "", folders: [], notes: [], count: 0 };
-  for (const note of notes) {
+function folderTree(notes: readonly NoteInfo[], files: readonly FileInfo[]): Folder[] {
+  const root: Folder = { path: "", name: "", folders: [], notes: [], files: [], count: 0 };
+  /** The folder with these names, made where it is not there, and counted. */
+  const folderAt = (parts: readonly string[]): Folder => {
     let at = root;
-    const parts = note.path.split("/").slice(0, -1);
     parts.forEach((name, i) => {
       let next = at.folders.find((folder) => folder.name === name);
-      if (!next) at.folders.push((next = { path: parts.slice(0, i + 1).join("/"), name, folders: [], notes: [], count: 0 }));
+      if (!next) at.folders.push((next = { path: parts.slice(0, i + 1).join("/"), name, folders: [], notes: [], files: [], count: 0 }));
       next.count++;
       at = next;
     });
-    at.notes.push(note);
-  }
+    return at;
+  };
+  for (const note of notes) folderAt(note.path.split("/").slice(0, -1)).notes.push(note);
+  for (const file of files) folderAt(file.folder.split("/")).files.push(file);
   const sort = (folder: Folder) => {
     folder.folders.sort((a, b) => collator.compare(a.name, b.name));
     folder.notes.sort(byTitle);

@@ -114,14 +114,15 @@ const clock = (at: number) => new Date(at).toLocaleTimeString("en-GB", { hour: "
 export function useStatus(): { text: string; busy: boolean; bad: boolean } | null {
   const sync = useSession((s) => s.sync);
   const any = useSession((s) => s.vault.notes.length > 0);
-  if (sync.phase === "waiting") return { text: `${count(sync.done)} of ${count(sync.total)} notes. GitHub's hourly limit is used up; goes on by itself at ${clock(sync.until)}.`, busy: false, bad: false };
+  if (sync.phase === "waiting") return { text: `${sync.total > 0 ? `${count(sync.done)} of ${count(sync.total)} notes. ` : ""}GitHub asks to wait a while. It goes on by itself at ${clock(sync.until)}.`, busy: false, bad: false };
   if (sync.phase === "reading" && sync.total > 5) return { text: `Getting notes: ${count(sync.done)} of ${count(sync.total)}`, busy: true, bad: false };
+  // A look that is on its way says nothing about the last one.
   if (sync.phase === "reading" || (sync.phase === "checking" && !any)) return { text: "Getting your notes", busy: true, bad: false };
   if (sync.trouble === "offline") return { text: any ? "Offline. These are the notes on this device." : "Offline. Your notes come once there is a connection.", busy: false, bad: false };
   if (sync.trouble === "token") return { text: "GitHub no longer accepts your token. Paste a new one in Settings.", busy: false, bad: true };
   if (sync.trouble === "missing") return { text: "GitHub does not find your notes any more. Look at the repository and branch in Settings.", busy: false, bad: true };
   if (sync.trouble === "forbidden") return { text: "Your token may not read these notes any more. Look in Settings.", busy: false, bad: true };
-  if (sync.trouble && sync.trouble !== "wait") return { text: "GitHub has a fault right now. These are the notes on this device.", busy: false, bad: false };
+  if (sync.trouble) return { text: "GitHub has a fault right now. These are the notes on this device.", busy: false, bad: false };
   return null;
 }
 

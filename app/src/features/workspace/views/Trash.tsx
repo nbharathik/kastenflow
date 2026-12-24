@@ -8,7 +8,6 @@ import { contentsWords } from "../../projects/trash/contents";
 import { kindIcon } from "../names";
 import { reloadLists } from "../reload";
 import { useWorkspace } from "../store";
-import { undoNotice } from "../undo-notice";
 import { trashChanged, useTrashVersion } from "./trash-changed";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { lineIcon } from "../../../ui/glyph";
@@ -16,6 +15,7 @@ import { Icon } from "../../../ui/Icon";
 import { EmptyState } from "../../../ui/States";
 import { ViewFrame } from "../../../ui/ViewFrame";
 import { useReveal } from "../../../ui/useReveal";
+import { undoCommitted } from "../undo";
 
 /** "20260924T080000Z" as a readable local time. */
 function when(stamp: string): string {
@@ -46,10 +46,16 @@ function EmptyTrash({ count }: { count: number }) {
       const emptied = await client.emptyTrash();
       await reloadLists();
       trashChanged();
-      const kept = emptied.kept.length ? `. ${plural(emptied.kept.length, "file")} stayed, since history doesn't hold them as they are` : "";
-      toast(`Emptied the trash${kept}`, undoNotice(emptied.commit, "The trash is as it was", () => reloadLists().then(trashChanged)));
+      const kept = emptied.kept.length ? `. ${plural(emptied.kept.length, "file")} stayed, since history doesn't hold them as they are or another program has them open` : "";
+      toast(`Emptied the trash${kept}`, undoCommitted(emptied.commit, {
+        said: "The trash is as it was",
+        then: async () => {
+          await reloadLists();
+          trashChanged();
+        },
+      }));
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
     setBusy(false);
     setAsking(false);
@@ -127,7 +133,7 @@ export function Trash() {
                 : vault.restore(trashed));
         back += 1;
       } catch (err) {
-        toast(err instanceof Error ? err.message : String(err));
+        toast(err instanceof Error ? err.message : String(err), "failed");
       }
     }
     setPicked(new Set());

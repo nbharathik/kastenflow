@@ -67,6 +67,12 @@ const afterPaint = () =>
       );
   });
 
+/** Whether the note still has this value: nothing else set it since. */
+function holdsNow(path: string, key: string, value: PendingMove["value"]): boolean {
+  const now = useWorkspace.getState().notes.find((note) => note.path === path);
+  return now !== undefined && holds(propOf(now.props, key), value);
+}
+
 export function useMoves(): Moves {
   const [pending, setPending] = useState<Pending>(NONE);
   const waiting = useRef(new Map<string, Waiting>());
@@ -116,10 +122,19 @@ export function useMoves(): Moves {
       if ((await write(path, { key, value: to.value })) !== "written") return;
       useWorkspace.getState().toast(`Moved “${title}” to ${to.label}`, {
         label: "Undo",
-        run: () => {
+        fits: () => holdsNow(path, key, to.value),
+        run: async () => {
           const back = { key, value: from };
           show(path, back);
-          void write(path, back).then((done) => done === "written" && useWorkspace.getState().toast(`Moved “${title}” back to ${fromLabel}`));
+          const done = await write(path, back);
+          if (done === "written") useWorkspace.getState().toast(`Moved “${title}” back to ${fromLabel}`);
+          return done !== "refused";
+        },
+        fitsAgain: () => holdsNow(path, key, from),
+        again: async () => {
+          const move = { key, value: to.value };
+          show(path, move);
+          return (await write(path, move)) !== "refused";
         },
       });
     },

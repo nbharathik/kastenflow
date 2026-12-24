@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LoadedThread, ThreadSummary } from "./agent-types";
-import { drafts } from "./message-drafts";
+import { drafts, giveBack } from "./message-drafts";
 import { flushSaves, flushStream, useChat } from "./store";
 import { CLAUDE, resetChat, scriptedChat, type Scripted } from "./test-kit";
 import { threadTitle, type Answer, type SentAttachment } from "./thread";
@@ -407,6 +407,37 @@ describe("Stop while a tool is at work", () => {
     expect(last(id).status).toBe("stopped");
     expect(thread(id).queued).toBeUndefined();
     expect(drafts.get(id)).toBe("Also the footer");
+  });
+
+  it("does not take a message for sent that was on its way when the answer was stopped", async () => {
+    const id = store().start();
+    await store().send(id, "Tidy the deck");
+    // The message is queued, Stop drops what waits, and only then does the answer to sending it arrive.
+    const send = chat.send.bind(chat);
+    let first = true;
+    chat.send = async (request) => {
+      chat.queueNext();
+      const turn = await send(request);
+      if (first) chat.emit(ev({ chat: id, kind: "queued", text: request.text, delivered: false }));
+      first = false;
+      chat.emit(ev({ chat: id, kind: "done", stopped: true }));
+      return turn;
+    };
+    expect(await store().send(id, "Also the footer")).toBe(false);
+    expect(thread(id).queued).toBeUndefined();
+    // Given back once, although both the end of the turn and the box itself give it back.
+    giveBack(id, "Also the footer");
+    expect(drafts.get(id)).toBe("Also the footer");
+    // The same without a word that it waited.
+    chat.send = send;
+    await store().send(id, "Start again");
+    chat.send = async (request) => {
+      chat.queueNext();
+      const turn = await send(request);
+      chat.emit(ev({ chat: id, turn: turn.turn, kind: "done", stopped: true }));
+      return turn;
+    };
+    expect(await store().send(id, "And the header")).toBe(false);
   });
 
   it("still says what the tool did when it ends later, so that can be undone", async () => {

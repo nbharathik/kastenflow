@@ -11,16 +11,16 @@ export {
   filmOf,
   type FilmOptions,
   type FilmResult,
-  inputValues,
   type Picture,
   type PictureOptions,
   pngOf,
   stepsOf,
   stillOf,
 } from "./pictures";
-export { type AnimationEvent, type Answer, createPlayer, type Fault, type FrameFont, type FrameSource, type Moment, type Player, type PlayerOptions, type PlayerState, type PointerMove, setFrameFonts, setFrameSource, type Step } from "./player";
+export { type AnimationEvent, type Answer, createPlayer, type Fault, type FrameSource, type Moment, type Player, type PlayerOptions, type PlayerState, type PointerMove, setFrameSource, type Step } from "./player";
 export { cleanEvent } from "./said";
 export { createStage, MOST_LIVE, type Stage, type StageOptions, type StageState } from "./stage";
 export { standalonePage, type StandaloneOptions } from "./standalone";
+export { follow, lead, type Told } from "./together";
 export { type AnimationTheme, DARK, LIGHT, recolour, themeFromDeck, themeFromPage, withoutPaper } from "./theme";
 export { forgive, wasRunning } from "./watch";

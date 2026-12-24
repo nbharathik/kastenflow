@@ -5,11 +5,11 @@ import { Modal } from "../../ui/Modal";
 import { saveDecksWasStale } from "../../lib/vault/types";
 import { flushOpenPage } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
-import { undoNotice } from "../workspace/undo-notice";
 import { deckFilesChanged } from "./events";
 import { type NumberedDecks, decksWithNumbers, numbersMessage } from "./slide-numbers";
 import { useSlideNumbers } from "./slide-numbers-state";
 import { useDecks } from "./store";
+import { undoCommitted } from "../workspace/undo";
 
 const decks = (n: number) => `${n} deck${n === 1 ? "" : "s"}`;
 
@@ -48,11 +48,16 @@ export function SlideNumbersDialog() {
       deckFilesChanged(saved.paths);
       void useDecks.getState().load();
       close();
-      const undo = undoNotice(saved.commit, "Slide numbers are back.", () => {
-        deckFilesChanged(saved.paths);
-        void useDecks.getState().load();
-      });
-      toast(`Turned slide numbers off in ${decks(saved.paths.length)}.`, undo);
+      toast(
+        `Turned slide numbers off in ${decks(saved.paths.length)}.`,
+        undoCommitted(saved.commit, {
+          said: "Slide numbers are back.",
+          then: () => {
+            deckFilesChanged(saved.paths);
+            void useDecks.getState().load();
+          },
+        }),
+      );
     } catch (err) {
       // A deck that changed since it was looked at: nothing was written, and the list is made again.
       if (saveDecksWasStale(err)) {

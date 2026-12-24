@@ -9,7 +9,44 @@
   "description": "A small function that adds the numbers of a list is followed line by line. Beside it, the total grows from 0 to 9.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "It is given a list",
+      "at": 0,
+      "seconds": 0.9
+    },
+    {
+      "name": "The total begins at 0",
+      "at": 0.9,
+      "seconds": 0.6
+    },
+    {
+      "name": "Add 4",
+      "at": 1.5,
+      "seconds": 1.7
+    },
+    {
+      "name": "Add 3",
+      "at": 3.2,
+      "seconds": 1.7
+    },
+    {
+      "name": "Add 2",
+      "at": 4.9,
+      "seconds": 1.7
+    },
+    {
+      "name": "And gives the total back",
+      "at": 6.6,
+      "seconds": 0.9
+    }
+  ],
+  "still": {
+    "of": "55ba3d107493a49e",
+    "step": 5,
+    "time": 0.9
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[

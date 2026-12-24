@@ -3,7 +3,6 @@
 
 use crate::common;
 
-#[cfg(windows)]
 use std::fs;
 
 use common::{NOW, dev_vault};

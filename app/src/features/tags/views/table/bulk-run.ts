@@ -7,8 +7,8 @@
 import type { BatchChange, BatchRun } from "../../../../lib/vault/batch-types";
 import { flushPath, reloadOpenPage } from "../../../workspace/page/open-page";
 import { useWorkspace } from "../../../workspace/store";
-import { undoNotice } from "../../../workspace/undo-notice";
 import { useTags } from "../../store";
+import { undoCommitted } from "../../../workspace/undo";
 
 const sentence = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -42,16 +42,25 @@ export async function runBatchChanges(changes: BatchChange[], reason: string, pa
     await catchUp(paths);
     return run;
   } catch (err) {
-    toast(plainRefusal(sentence(err)));
+    toast(plainRefusal(sentence(err)), "failed");
     return null;
   }
 }
+
+/** The notice's Undo for a batch: the one commit goes back whole. Undefined when the batch left no commit (the browser preview). */
+export const undoOf = (run: BatchRun, paths: readonly string[], said: string, after?: () => void) =>
+  undoCommitted(run.commit, {
+    said,
+    then: async () => {
+      await catchUp(paths);
+      after?.();
+    },
+  });
 
 /** Runs a batch and tells what it did, with its Undo. True when it ran. */
 export async function runAndTell(changes: BatchChange[], reason: string, paths: readonly string[], done: string, undone: string, after?: () => void): Promise<boolean> {
   const run = await runBatchChanges(changes, reason, paths);
   if (!run) return false;
-  // The one commit goes back whole. The browser preview leaves none.
-  useWorkspace.getState().toast(done, undoNotice(run.commit, undone, () => catchUp(paths).then(after)));
+  useWorkspace.getState().toast(done, undoOf(run, paths, undone, after));
   return true;
 }

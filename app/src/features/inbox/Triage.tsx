@@ -15,6 +15,7 @@ import { TriageCard } from "./TriageCard";
 import { TriageContext } from "./TriageContext";
 import { archiveCard, deferCard, makeTask, setReading } from "./triage-actions";
 import { HELP, actOf, helpText, type TriageAct } from "./triage-keys";
+import { undoLast } from "../workspace/undo";
 
 /** Triage: the cards waiting to be dealt with, one at a time, with the list
  * around it in view. Every action has a key (the help line under the buttons
@@ -53,7 +54,7 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
         setWeekOnly((on) => !on);
         return setAt(0);
       }
-      if (act === "undo") return pressUndo();
+      if (act === "undo") return void undoLast();
       if (!card) return;
       switch (act) {
         case "next":
@@ -158,15 +159,6 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
       <TriageContext cards={shown} index={index} onPick={setAt} />
     </section>
   );
-}
-
-/** Presses the Undo of the newest notice that has one. */
-function pressUndo(): void {
-  const { toasts, dismiss, toast } = useWorkspace.getState();
-  const last = [...toasts].reverse().find((t) => t.action?.label === "Undo");
-  if (!last) return toast("Nothing to undo");
-  dismiss(last.id);
-  last.action!.run();
 }
 
 /** After Undo puts a card back in the queue, shows it: a card that left the

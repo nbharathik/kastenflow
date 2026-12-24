@@ -4,6 +4,7 @@
 // again from disk.
 
 import type { BoardChange, NoteFile, NoteMeta, VaultClient } from "../../../../lib/vault/types";
+import type { NoticeHow } from "../../../workspace/notices";
 import type { Draft, OpenHow } from "../../../workspace/store";
 import type { BoardDoc } from "../model/apply";
 import { rectOf, shownRect } from "../model/geometry";
@@ -19,7 +20,7 @@ import { BoardWords } from "./words";
 export interface BoardDeps {
   client: Pick<VaultClient, "board" | "boardApply" | "createBoard" | "saveAsset" | "importDiagram">;
   notes(): readonly NoteMeta[];
-  toast(text: string, action?: { label: string; run(): void }): void;
+  toast(text: string, how?: NoticeHow): void;
   open(path: string, how: OpenHow): void;
   /** A new note, not opened. */
   create(draft: Draft): Promise<NoteFile | null>;
@@ -90,10 +91,10 @@ export class BoardController {
       const kept = this.words.keep(changes.filter((c) => !(gone as BoardChange[]).includes(c)));
       if (gone.length > 0) {
         const again = gone.map((c): BoardChange => ({ kind: "sticky", text: c.text, x: places.get(c.id)?.x ?? 0, y: places.get(c.id)?.y ?? 0 }));
-        this.deps.toast(`The board was not changed: ${said}. What you typed is on a new sticky`);
+        this.deps.toast(`The board was not changed: ${said}. What you typed is on a new sticky`, "failed");
         void this.commit(again, { record: false });
       } else if (kept) {
-        this.deps.toast(`The board was not changed: ${said}. What you typed is kept`, { label: "Try again", run: () => void this.flush() });
+        this.deps.toast(`The board was not changed: ${said}. What you typed is kept`, { failed: true, again: () => void this.flush() });
       } else this.failed(err);
       return null;
     }
@@ -135,7 +136,7 @@ export class BoardController {
   private failed(err: unknown): void {
     if (err instanceof Dropped) return;
     // Every step stays: a gesture that failed never became one, and an undo that failed is still there to try again.
-    this.deps.toast(`The board was not changed: ${message(err)}`);
+    this.deps.toast(`The board was not changed: ${message(err)}`, "failed");
   }
 
   /** Reads the board again after it changed on disk, when nothing is on

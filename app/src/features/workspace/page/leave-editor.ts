@@ -11,5 +11,5 @@ export async function leaveEditor(writer: OpenWriter, forget: () => void): Promi
   // The editor keeps what a failed save left, which is what is looked at here.
   await writer.flush().catch(() => {});
   if (!writer.unsaved()) return;
-  useWorkspace.getState().toast(`“${writer.file().title}” could not be saved`, { label: "Try again", run: () => void leaveEditor(writer, () => {}) });
+  useWorkspace.getState().toast(`“${writer.file().title}” could not be saved`, { failed: true, again: () => void leaveEditor(writer, () => {}) });
 }

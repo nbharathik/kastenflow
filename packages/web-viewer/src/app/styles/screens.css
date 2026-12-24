@@ -295,3 +295,41 @@ input::placeholder {
 .picture-page img {
   max-width: 100%;
 }
+
+/* A capture GitHub does not take */
+.stuck {
+  margin: 8px var(--edge) 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--tone-yellow);
+  font-size: 0.875rem;
+}
+.stuck > p {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.stuck > p:empty {
+  display: none;
+}
+.stuck-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.line-stuck {
+  position: relative;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+/* The finger gets 44 px where the eye sees less. */
+.line-stuck::after {
+  position: absolute;
+  inset: -13px -8px;
+  content: "";
+}
+.notes-name {
+  margin-top: 12px;
+}

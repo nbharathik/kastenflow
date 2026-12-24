@@ -2,20 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import type { Row as Found } from "../engine/library";
+import type { Results } from "../engine/library";
 import { useApp, useSession } from "./context";
+import { FileRow } from "./FileRow";
 import { NoteRow } from "./NotesScreen";
 import { Empty, Go, Group, Icon, NoteIcon, Row, Title } from "./parts";
 import { Screen, StatusLine } from "./Screen";
 
 const MOST = 40;
+/** Files shown above the notes until a person wants them all. */
+const FILES = 3;
 
 export function SearchScreen({ shown }: { shown: boolean }) {
   const { session } = useApp();
   const field = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [most, setMost] = useState(MOST);
-  const [found, setFound] = useState<{ text: string; rows: Found[]; more: number; ready: boolean } | null>(null);
+  const [found, setFound] = useState<(Results & { text: string }) | null>(null);
+  const [allFiles, setAllFiles] = useState(false);
   const vault = useSession((s) => s.vault);
   useEffect(() => {
     if (shown) field.current?.focus({ preventScroll: true });
@@ -72,6 +76,7 @@ export function SearchScreen({ shown }: { shown: boolean }) {
             onChange={(event) => {
               setText(event.target.value);
               setMost(MOST);
+              setAllFiles(false);
             }}
           />
           {text && (
@@ -92,14 +97,29 @@ export function SearchScreen({ shown }: { shown: boolean }) {
     >
       <StatusLine />
       <p className="unseen" role="status">
-        {found ? `${found.rows.length + found.more} found` : ""}
+        {found ? `${found.files.length + found.rows.length + found.more} found` : ""}
       </p>
       {unready && <p className="whisper">Getting the search ready. There may be more.</p>}
-      {found && found.ready && found.rows.length === 0 && (
+      {found && found.ready && found.rows.length + found.files.length === 0 && (
         <Empty icon="search" title="Nothing found">
           <p>Every word has to be in the note. Try fewer of them.</p>
         </Empty>
       )}
+      {found && found.files.length > 0 && (
+        <Group name="Files" count={found.files.length > FILES ? found.files.length : undefined}>
+          {found.files.slice(0, allFiles ? 100 : FILES).map((file) => (
+            <FileRow key={file.path} file={file} place />
+          ))}
+          {found.files.length > FILES && !allFiles && (
+            <li>
+              <button type="button" className="row more" onClick={() => setAllFiles(true)}>
+                Show all files
+              </button>
+            </li>
+          )}
+        </Group>
+      )}
+      {found && found.files.length > 0 && found.rows.length > 0 && <h2 className="group-name notes-name">Notes</h2>}
       {found && found.rows.length > 0 && (
         <ul className="rows results">
           {found.rows.map((row) => (

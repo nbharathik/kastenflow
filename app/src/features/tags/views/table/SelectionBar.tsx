@@ -116,7 +116,7 @@ export function SelectionBar({ rows, shown, properties, onSelectAll, onClear, on
       announce(await action(deps), useWorkspace.getState().toast);
       onClear();
     } catch (err) {
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     } finally {
       setBusy(null);
     }

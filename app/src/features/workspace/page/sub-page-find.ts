@@ -8,10 +8,10 @@ import { showOpenMenu } from "../../../shell/open-menu";
 import type { SubPageFind } from "../../pages/editor/find/sub-pages";
 import { linkOpens } from "../open-how";
 import { howFromName, useWorkspace } from "../store";
-import { undoNotice } from "../undo-notice";
 import { writeEverything } from "./before-exit";
 import { openAt } from "./jump";
 import { flushOpenPage, reloadOpenPage } from "./open-page";
+import { undoCommitted } from "../undo";
 
 const noun = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -37,7 +37,7 @@ export function subPageFind(client: VaultClient, path: () => string): SubPageFin
       const changed = done.notes.map(([notePath]) => notePath);
       await reloaded(changed);
       const text = `Replaced ${noun(done.total, "match", "matches")} in ${noun(done.notes.length, "page", "pages")}`;
-      useWorkspace.getState().toast(text, undoNotice(done.commit, "Undid the replace", () => reloaded(changed)));
+      useWorkspace.getState().toast(text, undoCommitted(done.commit, { said: "Undid the replace", then: () => reloaded(changed) }));
       return done;
     },
 

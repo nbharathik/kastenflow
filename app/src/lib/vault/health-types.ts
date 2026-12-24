@@ -49,8 +49,6 @@ export interface Health {
     unindexed: number;
     /** The index's schema version. */
     schema: number;
-    /** What to tell the person about it: that it was damaged and made again, or why it is not kept on the disk. */
-    notice?: string | null;
   };
   history: {
     on: boolean;
@@ -79,6 +77,8 @@ export interface Health {
   appVersion?: string;
   /** Why the vault's settings file is not in force (it does not parse, or a newer version wrote it); the settings from before stay. */
   configProblem?: string | null;
+  /** What went wrong with a file of KastenFlow's own and was put right, or waits for the person: a sentence each, without its full stop. */
+  notices?: string[];
 }
 
 /**
@@ -91,7 +91,8 @@ export interface ActivityFacts {
   backupFile: Health["backupFile"];
   proposals: number;
   conflicts: string[];
-  index: { unindexed: number; notice?: string | null };
+  index: { unindexed: number };
+  notices?: string[];
 }
 
 export interface HealthOps {

@@ -44,7 +44,7 @@ describe("reveal.js in the page", () => {
     expect(() => new Function(script)).not.toThrow();
     expect(script).not.toMatch(/<\/script/i);
     expect(script.startsWith('"use strict";')).toBe(true);
-    for (const name of ["revealConfig", "matchSlides", "animateMorph", "attachChrome", "playEnter", "newcomers"]) expect(script).toContain(name);
+    for (const name of ["revealConfig", "keepFit", "matchSlides", "animateMorph", "attachChrome", "playEnter", "newcomers"]) expect(script).toContain(name);
     expect(script).not.toMatch(/^export /m);
     expect(script).not.toMatch(/^import /m);
   });

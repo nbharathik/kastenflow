@@ -107,7 +107,7 @@ export function leaveUnsaved(client: DiagramStore, path: string, change: Change,
 }
 
 function tellNotSaved(path: string, why: string): void {
-  useWorkspace.getState().toast(`“${titleOfPath(path)}” could not be saved${why ? `: ${why}` : ""}`, { label: "Try again", run: () => void tryNow(path, true) });
+  useWorkspace.getState().toast(`“${titleOfPath(path)}” could not be saved${why ? `: ${why}` : ""}`, { failed: true, again: () => void tryNow(path, true) });
 }
 
 function tryLater(path: string): void {

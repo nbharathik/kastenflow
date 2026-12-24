@@ -33,6 +33,9 @@ afterEach(() => {
   resetDeckUi();
 });
 
+/** A session as far as the deck's view goes: how saving stands, and the write. */
+const kept = (flush: () => Promise<void>) => ({ flush, state: { saving: { status: "saved" }, deck: { title: "Talk" } }, subscribe: () => () => {} });
+
 const open = async () => {
   render(<DeckView path={DECK} />);
   await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
@@ -44,7 +47,7 @@ describe("the open deck when the open pages are written", () => {
     const attach = await open();
     let release!: () => void;
     const flush = vi.fn(() => new Promise<void>((resolve) => (release = resolve)));
-    attach({ flush });
+    attach(kept(flush));
     let done = false;
     const all = flushOpenPage().then(() => (done = true));
     await Promise.resolve();
@@ -64,7 +67,7 @@ describe("the open deck when the open pages are written", () => {
     const shown = render(tab("visible"));
     await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
     const flush = vi.fn(async () => {});
-    act(() => (seen.at(-1)!.onSession as (s: unknown, u: unknown) => void)({ flush }, {}));
+    act(() => (seen.at(-1)!.onSession as (s: unknown, u: unknown) => void)(kept(flush), {}));
     shown.rerender(tab("hidden"));
     await flushOpenPage();
     expect(flush).toHaveBeenCalledTimes(1);
@@ -77,7 +80,7 @@ describe("the open deck when the open pages are written", () => {
   it("is no longer written once the editor is gone", async () => {
     const attach = await open();
     const flush = vi.fn(async () => {});
-    attach({ flush });
+    attach(kept(flush));
     attach(null);
     await flushOpenPage();
     expect(flush).not.toHaveBeenCalled();
@@ -86,7 +89,7 @@ describe("the open deck when the open pages are written", () => {
   it("is no longer written once the tab is closed", async () => {
     const attach = await open();
     const flush = vi.fn(async () => {});
-    attach({ flush });
+    attach(kept(flush));
     cleanup();
     await flushOpenPage();
     expect(flush).not.toHaveBeenCalled();

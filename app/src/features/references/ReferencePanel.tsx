@@ -9,7 +9,6 @@ import { Button, IconButton } from "../../ui/Button";
 import { Segmented } from "../../ui/Segmented";
 import { MANAGED_BIB, type Bibliography, type KeyUses } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
-import { undoNotice } from "../workspace/undo-notice";
 import { renderEntry } from "./bibtex";
 import { copyText } from "./copy";
 import { FieldsForm } from "./FieldsForm";
@@ -18,6 +17,7 @@ import { RawEdit } from "./RawEdit";
 import { fileTexts, rawEntry } from "./raw";
 import { RenameDialog } from "./RenameDialog";
 import type { RefRow } from "./rows";
+import { undoCommitted } from "../workspace/undo";
 
 type Tab = "details" | "bibtex";
 
@@ -91,11 +91,14 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
     try {
       const done = await client.adoptBib(row.file, keys, bib.managed.hash);
       const skipped = done.skipped.length > 0 ? ` ${plural(done.skipped.length, "was", "were")} left out: ${done.skipped[0]!.why}` : "";
-      toast(`Copied ${plural(done.added.length, "reference")} into ${MANAGED_BIB}.${skipped}`, undoNotice(done.commit, `Took the ${done.added.length === 1 ? "reference" : "references"} back out`, onChanged));
+      toast(
+        `Copied ${plural(done.added.length, "reference")} into ${MANAGED_BIB}.${skipped}`,
+        undoCommitted(done.commit, { said: `Took the ${done.added.length === 1 ? "reference" : "references"} back out`, then: onChanged }),
+      );
       onChanged();
       if (done.added.includes(entry.key)) onSelectKey(entry.key);
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       setBusy(false);
     }

@@ -4,9 +4,10 @@
 // several pages share, with nothing to pick one, asks which. A link to a file
 // (a deck, a whiteboard) opens it and never makes a page. A
 // link alone on its line, as /page makes for a sub-page, is a page block: a
-// full-width row with a hint of the page's text. An embed on a line of its
-// own (`![[Title]]`) shows the page itself (embed-view.ts), a whiteboard, a
-// database or a deck.
+// full-width row with the same icon and title, and nothing of the page's
+// text, which may be private and would have to be read from its file. An
+// embed on a line of its own (`![[Title]]`) shows the page itself
+// (embed-view.ts), a whiteboard, a database or a deck.
 
 import type { Ctx } from "@milkdown/kit/ctx";
 import type { Node } from "@milkdown/kit/prose/model";
@@ -24,14 +25,10 @@ import { DiagramEmbed } from "./diagram-embed";
 import { EmbedCard } from "./embed-view";
 import { fileMention } from "./file-mention";
 import { chooseLink } from "./link-chooser";
-import { attachPeek, hidePeekOf } from "./mention-preview";
 import { wikiLinkSchema } from "../wikilink";
 
 /** Live mentions, so they can show pages created after they were drawn. */
 const views = new Set<WikiLinkView>();
-
-/** Page blocks' hints by title, read once and kept until pages change. */
-const hints = new Map<string, string>();
 
 /** The pages that changed: their paths and titles. */
 export interface MentionScope {
@@ -42,8 +39,6 @@ export interface MentionScope {
  * those of the pages named and of links that name no page yet (a mention of another page keeps what it shows,
  * and an embed of it is not read again). */
 export function refreshMentions(scope?: MentionScope): void {
-  if (scope) for (const key of scope.paths) hints.delete(key);
-  else hints.clear();
   for (const view of views) view.refresh(scope);
 }
 
@@ -98,11 +93,6 @@ class WikiLinkView implements NodeView {
       const path = this.vaultPath();
       if (path && linksOf(this.ctx).openMenu?.(event, path)) event.preventDefault();
     });
-    attachPeek(
-      this.dom,
-      () => parseWikiTarget(String(this.node.attrs.value)).title,
-      () => linksOf(this.ctx),
-    );
     this.render();
     views.add(this);
   }
@@ -123,7 +113,6 @@ class WikiLinkView implements NodeView {
 
   destroy(): void {
     views.delete(this);
-    hidePeekOf(this.dom);
     this.chooser?.close();
     this.board?.destroy();
     this.database?.destroy();
@@ -282,24 +271,8 @@ class WikiLinkView implements NodeView {
     const icon = withGlyph(el("span", "kasten-mention-icon"), embed ? "↪" : (page?.icon ?? (file ? file.icon : "icon:page")), block ? 18 : 15);
     const title = el("span", "kasten-mention-title", { textContent: label });
     if (!block) return void this.dom.replaceChildren(icon, title);
-    const hint = el("span", "kasten-page-block-hint", { textContent: found ? "" : "A new page. Click to start it" });
-    if (page) this.hint(page.path ?? target.title, hint);
-    this.dom.replaceChildren(icon, title, hint, withGlyph(el("span", "kasten-page-block-open"), "icon:arrow-up-right", 15));
-  }
-
-  /** The start of the page's text, beside its title in a page block. */
-  private hint(title: string, into: HTMLElement): void {
-    const known = hints.get(title);
-    if (known !== undefined) return void (into.textContent = known);
-    void linksOf(this.ctx)
-      .preview?.(title)
-      .then((preview) => {
-        const text = (preview?.text ?? "").replace(/\s+/g, " ").trim();
-        hints.set(title, text);
-        if (into.isConnected) into.textContent = text;
-      })
-      // A hover preview: the link just has no hint.
-      .catch(() => {});
+    const hint = found ? [] : [el("span", "kasten-page-block-hint", { textContent: "A new page. Click to start it" })];
+    this.dom.replaceChildren(icon, title, ...hint, withGlyph(el("span", "kasten-page-block-open"), "icon:arrow-up-right", 15));
   }
 }
 

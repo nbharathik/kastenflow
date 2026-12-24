@@ -47,7 +47,6 @@ export function ProjectStateMenu({ project }: { project: Pick<NoteMeta, "path" |
     <Menu
       label={`Project status: ${status}${health ? `, ${health}` : ""}`}
       align="left"
-      float
       buttonClass="kasten-state-button"
       items={stateItems({ status, health }, (change) => void changeProjectState(project, change))}
     >

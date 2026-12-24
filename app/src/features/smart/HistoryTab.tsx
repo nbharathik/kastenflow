@@ -16,9 +16,9 @@ import { authorOf, versionTime } from "../panel/history/versions";
 import { flushPath } from "../workspace/page/open-page";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
-import { undoNotice } from "../workspace/undo-notice";
 import { openSettingsAt } from "../workspace/views/settings/jump";
 import type { SmartBackend } from "./backend";
+import { undoCommitted } from "../workspace/undo";
 
 interface Props {
   pagePath: string;
@@ -142,9 +142,15 @@ function VersionFiles({ pagePath, backend, version, newest, changes, onRestored 
       const done = await backend.restoreVersion(pagePath, version.id);
       onRestored();
       if (done.commit === null) toast("The code is already this version");
-      else toast(`Put the code back to ${versionTime(version.time)}`, undoNotice(done.commit, "The code is as it was before", () => reloadLists().then(onRestored)));
+      else {
+        const read = async () => {
+          await reloadLists();
+          onRestored();
+        };
+        toast(`Put the code back to ${versionTime(version.time)}`, undoCommitted(done.commit, { said: "The code is as it was before", then: read }));
+      }
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     }
     setBusy(false);
   };

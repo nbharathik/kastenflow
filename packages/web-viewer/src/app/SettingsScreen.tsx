@@ -181,10 +181,15 @@ function Connection() {
 function SignOut() {
   const { session, prefs } = useApp();
   const waiting = useSession((s) => s.waiting.size);
+  const stuck = useSession((s) => [...s.waiting.values()].filter((capture) => capture.stuck).length);
   const [asking, setAsking] = useState(false);
+  const [typed, setTyped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const draft = prefs.getDraft().text.trim() !== "";
+  const ask = async () => {
+    setTyped(await prefs.anyTyped());
+    setAsking(true);
+  };
   const go = async () => {
     setAsking(false);
     setBusy(true);
@@ -199,7 +204,7 @@ function SignOut() {
   return (
     <section className="group">
       <div className="setting-buttons">
-        <Button kind="danger" disabled={busy} onClick={() => setAsking(true)}>
+        <Button kind="danger" disabled={busy} onClick={() => void ask()}>
           <Icon name="undo" /> Sign out and forget this device
         </Button>
       </div>
@@ -216,8 +221,13 @@ function SignOut() {
           onYes={() => void go()}
           onNo={() => setAsking(false)}
         >
-          {waiting > 0 && <p>If you sign out now, {waiting === 1 ? "it is" : "they are"} lost for good. Connect to the internet and let {waiting === 1 ? "it" : "them"} be sent first.</p>}
-          {draft && <p>What you have typed under Capture and not saved is lost too.</p>}
+          {waiting > 0 && (
+            <p>
+              If you sign out now, {waiting === 1 ? "it is" : "they are"} lost for good. {waiting > stuck && `Connect to the internet and let ${waiting - stuck === 1 ? "it" : "them"} be sent first. `}
+              {stuck > 0 && `GitHub does not take ${stuck === waiting ? (stuck === 1 ? "it" : "them") : `${stuck} of them`}: open ${stuck === 1 ? "it" : "each"} under Capture and copy the text.`}
+            </p>
+          )}
+          {typed && <p>What you have typed under Capture and not saved is lost too.</p>}
           <p>Your token, the notes on this device and the search index are deleted from it. Your notes on GitHub and on your computer stay as they are.</p>
           <p>If you do not need the token any more, delete it on GitHub as well.</p>
         </Ask>

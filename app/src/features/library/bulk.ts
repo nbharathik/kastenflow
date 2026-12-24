@@ -84,7 +84,7 @@ export async function addTag(deps: BulkDeps, paths: string[], tag: string): Prom
   const { changed, failed, skipped } = await retag(deps, paths, (note) => (has(note, tag) ? null : [[tag], []]));
   return {
     text: `Tagged ${plural(changed.length, deps.noun ?? "card")} #${tag}${tail([skipped > 0 && `${skipped} already had it`, failed.length > 0 && `${failed.length} failed: ${failed[0]}`])}`,
-    undo: changed.length ? async () => void (await retag(deps, changed, () => [[], [tag]])) : undefined,
+    undo: changed.length ? async () => void (await retag(deps, changed, (note) => (has(note, tag) ? [[], [tag]] : null))) : undefined,
   };
 }
 
@@ -99,7 +99,7 @@ export async function removeTag(deps: BulkDeps, paths: string[], tag: string): P
   });
   return {
     text: `Took #${tag} off ${plural(changed.length, deps.noun ?? "card")}${tail([skipped > 0 && `${skipped} didn't have it`, failed.length > 0 && `${failed.length} failed: ${failed[0]}`])}`,
-    undo: changed.length ? async () => void (await Promise.all(changed.map((path) => retag(deps, [path], () => [[spelled.get(path) ?? tag], []])))) : undefined,
+    undo: changed.length ? async () => void (await Promise.all(changed.map((path) => retag(deps, [path], (note) => (has(note, tag) ? null : [[spelled.get(path) ?? tag], []]))))) : undefined,
   };
 }
 
@@ -133,7 +133,11 @@ export async function moveTo(deps: BulkDeps, paths: string[], project: string | 
   const what = moved.length === 1 && !extra ? `“${titleOf(moved[0]!)}”` : plural(moved.length, deps.noun ?? "card");
   return {
     text: `Moved ${what} to ${where}${extra}`,
-    undo: back.length ? async () => void (await Promise.all(back.map(([path, spot]) => putBack(path, spot)))) : undefined,
+    undo: back.length ? async () => {
+          // One that was moved on since stays where it is.
+          const here = back.filter(([path]) => (spotOf(deps.notes(), path)?.project ?? null) === project);
+          await Promise.all(here.map(([path, spot]) => putBack(path, spot)));
+        } : undefined,
   };
 }
 
@@ -147,16 +151,20 @@ export async function addToBoard(deps: BulkDeps, paths: string[], board: { path:
 /** Trashing more notes than this at once asks first. */
 const ASK_OVER = 5;
 
+const isProject = (path: string) => projectFolder(path) !== null;
+
 /** Whether a question comes before `paths` go to the trash: for many, and for a project, which takes everything in it along. */
-export const asksBeforeTrash = (paths: readonly string[]): boolean => paths.length > ASK_OVER || paths.some((p) => projectFolder(p) !== null);
+export const asksBeforeTrash = (paths: readonly string[]): boolean => paths.length > ASK_OVER || paths.some(isProject);
 
 /** Moves each note to the trash; Undo brings them all back. */
 export async function trashAll(deps: BulkDeps, paths: string[]): Promise<Done> {
   const titles = new Map(deps.notes().map((n) => [n.path, titleOf(n)]));
   const trashed: string[] = [];
   let failed = 0;
-  for (const [i, path] of paths.entries()) {
-    // A sub-page may have gone already, with its page.
+  // Projects first, so that what was picked inside one goes with it and comes back with it.
+  const order = [...paths.filter(isProject), ...paths.filter((p) => !isProject(p))];
+  for (const [i, path] of order.entries()) {
+    // One may have gone already, with its page or its project.
     if (!deps.notes().some((n) => n.path === path)) {
       if (!titles.has(path)) failed++;
     } else {
@@ -183,9 +191,9 @@ export async function trashAll(deps: BulkDeps, paths: string[]): Promise<Done> {
 }
 
 /** Shows what a bulk action did, with its Undo. */
-export function announce(done: Done, toast: (text: string, action?: { label: string; run: () => void }) => void): void {
+export function announce(done: Done, toast: (text: string, action?: { label: string; run: () => Promise<void> }) => void): void {
   const { undo } = done;
-  toast(done.text, undo ? { label: "Undo", run: () => void undo().catch((err: unknown) => toast(errorText(err))) } : undefined);
+  toast(done.text, undo ? { label: "Undo", run: undo } : undefined);
 }
 
 /** The project a new board belongs in: the one every note shares, if any. */

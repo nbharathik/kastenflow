@@ -13,7 +13,7 @@ import { writeEverything } from "../workspace/page/before-exit";
 import { titleOf } from "../workspace/names";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
-import { takeBack, undoNotice } from "../workspace/undo-notice";
+import { takeBack } from "../workspace/take-back";
 import { describeChange, noteDiff } from "./change-words";
 import { DiagramChange, PictureChange } from "./DiagramChange";
 import { DiffStats, DiffView } from "./DiffView";
@@ -21,6 +21,7 @@ import { clock } from "./group";
 import { message } from "./store";
 import { ClientBadge, Pill, QUIET } from "./ui";
 import { clientOf, count, splitSummary } from "./words";
+import { undoCommitted } from "../workspace/undo";
 
 /** Most files drawn at first for a commit that touched many. */
 const FIRST_FILES = 8;
@@ -130,9 +131,9 @@ function RestoreVault({ commit }: { commit: CommitInfo }) {
       const done = await client.restoreVault(commit.id);
       await reloadLists();
       const when = new Date(commit.time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-      toast(`Restored the vault to ${when}`, undoNotice(done.commit, "The vault is as it was before you restored it", reloadLists));
+      toast(`Restored the vault to ${when}`, undoCommitted(done.commit, { said: "The vault is as it was before you restored it" }));
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     }
     setBusy(false);
     setAsking(false);

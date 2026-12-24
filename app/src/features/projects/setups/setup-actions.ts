@@ -4,7 +4,7 @@
 
 import type { SavedSetup, SetupInfo } from "../../../lib/vault/project-types";
 import { useWorkspace } from "../../workspace/store";
-import { undoNotice } from "../../workspace/undo-notice";
+import { undoCommitted } from "../../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -13,7 +13,10 @@ export async function saveAsSetup(folder: string, name: string, pages: string[])
   const { client, toast } = useWorkspace.getState();
   if (!client) throw new Error("No vault is open");
   const saved = await client.saveProjectSetup(folder, name.trim(), pages);
-  toast(`Saved the setup “${saved.name}”. Choose it when you start a new project.`, undoNotice(saved.commit, `Took the setup “${saved.name}” back`));
+  toast(
+    `Saved the setup “${saved.name}”. Choose it when you start a new project.`,
+    undoCommitted(saved.commit, { said: `Took the setup “${saved.name}” back` }),
+  );
   return saved;
 }
 
@@ -24,7 +27,7 @@ export async function renameSavedSetup(setup: SetupInfo, name: string): Promise<
   try {
     return await client.renameSetup(setup.id, name.trim());
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return null;
   }
 }
@@ -35,10 +38,13 @@ export async function trashSavedSetup(setup: SetupInfo, afterUndo: () => void): 
   if (!client) return false;
   try {
     const gone = await client.trashSetup(setup.id);
-    toast(`Moved the setup “${setup.name}” to the trash`, undoNotice(gone.commit, `Brought the setup “${setup.name}” back`, afterUndo));
+    toast(
+      `Moved the setup “${setup.name}” to the trash`,
+      undoCommitted(gone.commit, { said: `Brought the setup “${setup.name}” back`, then: afterUndo }),
+    );
     return true;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return false;
   }
 }

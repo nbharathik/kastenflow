@@ -43,6 +43,8 @@ function fake(extra: Record<string, unknown> = {}) {
     }),
     undoCommit: vi.fn(async (commit: string): Promise<Undone> => ({ reverted: [commit], conflict: null })),
     create: vi.fn(async (draft: { title: string }) => fileOf(projectNote(draft.title.toLowerCase(), draft.title))),
+    // Undo looks first whether the project is still as it was made.
+    read: vi.fn(async (path: string) => fileOf(projectNote(path.split("/")[1]!, "Thesis"))),
     trash: vi.fn(async () => "trashed-1"),
     list: vi.fn(async () => []),
     ...extra,

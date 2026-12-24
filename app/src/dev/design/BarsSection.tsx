@@ -25,9 +25,15 @@ const ACTIONS: PaneAction[] = [
   { id: "filter", label: "Filter", icon: "filter", keys: "/", onSelect: none },
   { id: "display", label: "Display", icon: "sliders", active: true, onSelect: none },
 ];
+const LONG_NAME: PaneCrumb[] = [
+  { id: "home", label: "Work", onOpen: none },
+  { id: "page", label: "What we learned from testing the duplicate finder on 40,000 photos of holidays" },
+];
+/** One that is off stays off in "more". */
+const OFF: PaneAction[] = [...ACTIONS, { id: "empty", label: "Empty the trash", icon: "trash", disabled: true, onSelect: () => console.error("An action that is off was run") }];
 const WIDTHS = [1000, 620, 460, 340];
 
-function Pane({ width }: { width: number }) {
+function Pane({ width, crumbs = CRUMBS, actions = ACTIONS }: { width: number; crumbs?: PaneCrumb[]; actions?: PaneAction[] }) {
   const [view, setView] = useState("list");
   const [panel, setPanel] = useState(false);
   return (
@@ -35,7 +41,7 @@ function Pane({ width }: { width: number }) {
       <PaneBar
         back={{ can: true, onPress: none, keys: "Alt+Left" }}
         forward={{ can: false, onPress: none, keys: "Alt+Right" }}
-        crumbs={CRUMBS}
+        crumbs={crumbs}
         middle={
           <Segmented
             label="View"
@@ -49,7 +55,7 @@ function Pane({ width }: { width: number }) {
           />
         }
         aside={width > 600 ? <span className="ui-panebar-text">Not saved</span> : undefined}
-        actions={ACTIONS}
+        actions={actions}
         panel={{ open: panel, onToggle: () => setPanel(!panel) }}
         more={[{ label: "Copy link", icon: <Icon name="link" className="size-4" />, onSelect: none }]}
       />
@@ -87,6 +93,8 @@ export function BarsSection() {
       {WIDTHS.map((width) => (
         <Pane key={width} width={width} />
       ))}
+      <Pane width={1000} crumbs={LONG_NAME} />
+      <Pane width={340} crumbs={LONG_NAME} actions={OFF} />
       <h3>PickBar: many actions, busy, and small for a sidebar</h3>
       <div className="design-row">
         <Button onClick={() => setCount(count > 0 ? 0 : 3)}>{count > 0 ? "Let go" : "Pick three"}</Button>

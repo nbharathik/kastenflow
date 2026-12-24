@@ -10,11 +10,11 @@ import type { LinkProvider } from "../../pages/editor/links";
 import { databaseChanges, FIRST_VIEW, type DatabasePlan, type TableSpot } from "../../pages/editor/tables/database";
 import { isDraft, nowAt } from "../drafts";
 import { useWorkspace } from "../store";
-import { undoNotice } from "../undo-notice";
 import { writeEverything } from "./before-exit";
 import { newPageHome } from "./new-page-home";
 import { passTyping, reloadOpenPage } from "./open-page";
 import type { PageSession } from "./page-session";
+import { undoCommitted } from "../undo";
 
 type Made = { path: string; view: string } | { error: string };
 
@@ -47,6 +47,16 @@ async function blockOf(client: VaultClient, path: string, spot: TableSpot): Prom
   return { id: block.id, hash: block.hash };
 }
 
+/** Undo for the one commit: the page is shown again and the lists catch up. */
+const undoTurn = (run: BatchRun, path: string, name: string) =>
+  undoCommitted(run.commit, {
+    said: `Took back the database “${name}”`,
+    then: async () => {
+      reloadOpenPage(path);
+      await useWorkspace.getState().refresh();
+    },
+  });
+
 async function turn(client: VaultClient, session: PageSession, note: NoteMeta | undefined, plan: DatabasePlan, spot: TableSpot): Promise<Made> {
   const path = nowAt(session.path);
   if (!note || isDraft(path)) return { error: "Write something on the page first, so it is saved, then turn the table into a database." };
@@ -72,11 +82,7 @@ async function turn(client: VaultClient, session: PageSession, note: NoteMeta | 
   } catch {
     // The lists catch up on the next change on disk.
   }
-  const undo = undoNotice(run.commit, `Took back the database “${plan.name}”`, () => {
-    reloadOpenPage(path);
-    return useWorkspace.getState().refresh();
-  });
-  useWorkspace.getState().toast(`Made the database “${plan.name}” from ${noun(plan.notes.length, "row", "rows")}`, undo);
+  useWorkspace.getState().toast(`Made the database “${plan.name}” from ${noun(plan.notes.length, "row", "rows")}`, undoTurn(run, path, plan.name));
   return { path: file, view: FIRST_VIEW };
 }
 

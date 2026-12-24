@@ -1,13 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { keyHint } from "../features/shortcuts/store";
 import { Icon } from "../ui/Icon";
-import { menuItems, moveInMenu } from "../ui/menu-keys";
+import { menuItems, moveInMenu, typeInMenu } from "../ui/menu-keys";
+import { besideRow, naturalSize, windowSize, type MenuSpot } from "./menu-place";
 import type { MenuEntry, MenuSubmenu } from "./menu-types";
 
-/** Room kept between a submenu and the window's edges. */
-const EDGE = 8;
+/** The pointer rests this long on a row before its submenu opens, and on another row before it closes. */
+const REST_MS = 120;
 
-const ROW_CLASS = "flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-13 outline-none hover:bg-hover focus-visible:bg-hover";
+const ROW_CLASS = "flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-13 outline-none hover:bg-hover focus:bg-hover";
 
 /** The rows of a menu: each item a button, headings and dividers between groups,
  * and rows that open a submenu. `onPick` runs first (the menu closes), then
@@ -34,6 +36,7 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: () =>
             </div>
           );
         }
+        const hint = item.hint ?? (item.command && keyHint(item.command));
         return (
           <button
             key={item.id ?? item.label}
@@ -41,10 +44,12 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: () =>
             title={item.title}
             role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
             aria-checked={item.checked}
+            aria-disabled={item.disabled || undefined}
             tabIndex={-1}
-            className={`${ROW_CLASS} ${item.danger ? "text-danger" : ""}`}
+            className={`${ROW_CLASS} ${item.disabled ? "pointer-events-none opacity-40" : item.danger ? "text-danger" : ""}`}
             onClick={(event) => {
               event.stopPropagation();
+              if (item.disabled) return;
               onPick();
               item.onSelect();
             }}
@@ -54,8 +59,8 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: () =>
             ) : (
               item.icon !== undefined && <span className="flex w-5 justify-center text-muted">{item.icon}</span>
             )}
-            <span className={`flex-1 ${item.title ? "max-w-80 truncate" : "whitespace-nowrap"}`}>{item.label}</span>
-            {item.hint && <span className="whitespace-nowrap text-12 text-muted">{item.hint}</span>}
+            <span data-menu-label="" className={`flex-1 ${item.title ? "max-w-80 truncate" : "whitespace-nowrap"}`}>{item.label}</span>
+            {hint && <span className="whitespace-nowrap pl-3 text-12 text-muted">{hint}</span>}
           </button>
         );
       })}
@@ -63,27 +68,44 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: () =>
   );
 }
 
-/** A row that opens its list beside it: a click or → opens it with the first
- * item focused, ← or Escape closes it and gives the focus back to the row. */
+/** A row that opens its list beside it: a click, Enter or → opens it with the
+ * first item focused, a pointer that rests on it opens it too; ← or Escape
+ * closes it and gives the focus back to the row. */
 function SubmenuRow({ item, onPick }: { item: MenuSubmenu; onPick: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [at, setAt] = useState<CSSProperties>({ left: 0, top: 0, visibility: "hidden" });
+  const [open, setOpen] = useState<false | "rest" | "asked">(false);
+  const [spot, setSpot] = useState<MenuSpot | null>(null);
   const row = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const timer = useRef(0);
 
-  // Placed before the first paint, to the right of the row, or to its left where there is no room.
+  // Placed before the first paint.
   useLayoutEffect(() => {
-    if (!open) return;
     const anchor = row.current?.getBoundingClientRect();
-    const size = list.current?.getBoundingClientRect();
-    if (!anchor || !size) return;
-    const right = anchor.right + 2;
-    const left = right + size.width > window.innerWidth - EDGE ? Math.max(EDGE, anchor.left - 2 - size.width) : right;
-    setAt({ left, top: Math.max(EDGE, Math.min(anchor.top, window.innerHeight - EDGE - size.height)) });
+    if (open && anchor && list.current) setSpot(besideRow(anchor, naturalSize(list.current), windowSize()));
   }, [open]);
 
   useEffect(() => {
-    if (open) menuItems(list.current)[0]?.focus();
+    if (open === "asked") menuItems(list.current)[0]?.focus({ preventScroll: true });
+  }, [open]);
+
+  // The pointer over another row of the same menu closes it, once it rests there.
+  useEffect(() => {
+    const menu = row.current?.closest<HTMLElement>('[role="menu"]');
+    if (!menu) return;
+    const over = (event: PointerEvent) => {
+      const target = event.target as Element;
+      clearTimeout(timer.current);
+      if (row.current?.contains(target)) timer.current = window.setTimeout(() => setOpen((o) => o || "rest"), REST_MS);
+      else if (open && !list.current?.contains(target)) timer.current = window.setTimeout(() => setOpen(false), REST_MS * 2);
+    };
+    const out = () => !open && clearTimeout(timer.current);
+    menu.addEventListener("pointerover", over);
+    menu.addEventListener("pointerleave", out);
+    return () => {
+      clearTimeout(timer.current);
+      menu.removeEventListener("pointerover", over);
+      menu.removeEventListener("pointerleave", out);
+    };
   }, [open]);
 
   const close = () => {
@@ -98,38 +120,41 @@ function SubmenuRow({ item, onPick }: { item: MenuSubmenu; onPick: () => void })
         type="button"
         role="menuitem"
         aria-haspopup="menu"
-        aria-expanded={open}
+        aria-expanded={Boolean(open)}
         tabIndex={-1}
         className={ROW_CLASS}
         onClick={(event) => {
           event.stopPropagation();
-          setOpen((o) => !o);
+          setOpen("asked");
         }}
         onKeyDown={(event) => {
           if (event.key !== "ArrowRight") return;
           event.preventDefault();
-          setOpen(true);
+          setOpen("asked");
         }}
       >
         {item.icon !== undefined && <span className="flex w-5 justify-center text-muted">{item.icon}</span>}
-        <span className="flex-1 whitespace-nowrap">{item.label}</span>
+        <span data-menu-label="" className="flex-1 whitespace-nowrap">
+          {item.label}
+        </span>
         <Icon name="chevron" className="size-3 text-muted" />
       </button>
       {open && (
+        // Out of sight until it is placed, but not `visibility: hidden`: a hidden item cannot take the focus.
         <div
           ref={list}
           role="menu"
           aria-label={item.label}
           data-menu-sub=""
           tabIndex={-1}
-          className="kasten-popup kasten-shell-menu min-w-48 max-h-[calc(100vh-2rem)] overflow-auto p-1 outline-none"
-          style={{ position: "fixed", zIndex: 80, ...at }}
+          className="kasten-popup kasten-menu-box"
+          style={spot ?? { left: 0, top: 0, opacity: 0 }}
           onKeyDown={(event) => {
             if (event.key === "ArrowLeft" || event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
               close();
-            } else if (moveInMenu(event, list.current)) {
+            } else if (moveInMenu(event, list.current) || typeInMenu(event, list.current)) {
               event.stopPropagation();
             }
           }}

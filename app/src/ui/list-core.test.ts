@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { commandOf, EMPTY, findRow, goFrom, goTo, letGo, pickTo, run, settle, shapeOf, subjects, type Direction, type ListState } from "./list-core";
+import { commandOf, EMPTY, findRow, goFrom, goTo, letGo, pickTo, repeats, run, settle, shapeOf, subjects, type Direction, type ListState } from "./list-core";
 
 const press = (key: string, held: Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...held });
 const CAN = { pick: true, peek: true, fold: true };
@@ -30,6 +30,22 @@ describe("commandOf", () => {
     expect(commandOf(press(" "), false)).toEqual({ type: "peek" });
     expect(commandOf(press("Delete"), false)).toEqual({ type: "act", action: "trash" });
     expect(commandOf(press("a", { ctrlKey: true }), false)).toEqual({ type: "pick-all" });
+    expect(commandOf(press(" ", { ctrlKey: true }), false)).toEqual({ type: "pick" });
+    expect(commandOf(press(" ", { metaKey: true }), false)).toBeNull();
+  });
+
+  it("filters with / also where that is typed with Shift", () => {
+    expect(commandOf(press("/", { shiftKey: true }), true)).toEqual({ type: "filter" });
+    expect(commandOf(press("/", { shiftKey: true }), false)).toBeNull();
+  });
+
+  it("goes on while a key is held for moving, and for nothing that acts, opens or folds", () => {
+    expect(repeats({ type: "go", to: "down" }, "list")).toBe(true);
+    expect(repeats({ type: "extend", to: "up" }, "list")).toBe(true);
+    expect(repeats({ type: "go", to: "right" }, "board")).toBe(true);
+    expect(repeats({ type: "go", to: "right" }, "list")).toBe(false);
+    expect(repeats({ type: "act", action: "trash" }, "list")).toBe(false);
+    expect(repeats({ type: "peek" }, "list")).toBe(false);
   });
 });
 
@@ -56,6 +72,19 @@ describe("moving", () => {
     expect(run(on("G2"), grouped, { type: "go", to: "right" }, CAN)!.fold).toEqual({ id: "G2", folded: false });
     expect(run(head.state, grouped, { type: "go", to: "right" }, CAN)!.state.current).toBe("a");
     expect(run(on("a"), flat, { type: "go", to: "left" }, CAN)).toBeNull();
+  });
+
+  it("opens beside with the right arrow on a row, in a grouped list too, and closes with the left one before it goes to the header", () => {
+    const beside = run(on("a"), flat, { type: "go", to: "right" }, CAN)!.state;
+    expect(beside.peek).toBe("a");
+    expect(run(beside, flat, { type: "go", to: "right" }, CAN)!.state).toBe(beside);
+    expect(run(beside, flat, { type: "go", to: "left" }, CAN)!.state.peek).toBeNull();
+    expect(run(on("a"), flat, { type: "go", to: "right" }, { ...CAN, peek: false })).toBeNull();
+    const task = run(on("b"), grouped, { type: "go", to: "right" }, CAN)!.state;
+    expect(task).toMatchObject({ current: "b", peek: "b" });
+    const closed = run(task, grouped, { type: "go", to: "left" }, CAN)!.state;
+    expect(closed).toMatchObject({ current: "b", peek: null });
+    expect(run(closed, grouped, { type: "go", to: "left" }, CAN)!.state.current).toBe("G1");
   });
 
   it("keeps the column in a gallery, over a short line and into the next group", () => {
@@ -95,8 +124,9 @@ describe("picking", () => {
     expect(picks(pickTo(on("a"), grouped, "e"))).toBe("abe");
   });
 
-  it("Ctrl+A picks folded rows too, and X on a header picks nothing", () => {
-    expect(picks(run(on("a"), grouped, { type: "pick-all" }, CAN)!.state)).toBe("abcde");
+  it("Ctrl+A picks what is in sight and keeps what was picked, and X on a header picks nothing", () => {
+    expect(picks(run(on("a"), grouped, { type: "pick-all" }, CAN)!.state)).toBe("abe");
+    expect(picks(run(on("a", { picked: new Set(["d"]) }), grouped, { type: "pick-all" }, CAN)!.state)).toBe("abde");
     expect(run(on("G2"), grouped, { type: "pick" }, CAN)).toBeNull();
   });
 
@@ -121,19 +151,29 @@ describe("picking", () => {
 describe("when the rows change", () => {
   it("the keys go to the row that takes the place of one that went, or the last", () => {
     const at = goTo(EMPTY, flat, "b");
-    expect(settle(at, shapeOf(["a", "c", "d"])).current).toBe("c");
-    expect(settle(goTo(EMPTY, flat, "d"), shapeOf(["a", "b", "c"])).current).toBe("c");
-    expect(settle(at, shapeOf([])).current).toBeNull();
+    expect(settle(at, shapeOf(["a", "c", "d"]), flat).current).toBe("c");
+    expect(settle(goTo(EMPTY, flat, "d"), shapeOf(["a", "b", "c"]), flat).current).toBe("c");
+    expect(settle(at, shapeOf([]), flat).current).toBeNull();
   });
 
   it("follows a row that moved, and stands on the header of a group folded over it", () => {
-    expect(settle(goTo(EMPTY, flat, "b"), shapeOf(["b", "a", "c", "d"]))).toMatchObject({ current: "b", place: 0 });
+    expect(settle(goTo(EMPTY, flat, "b"), shapeOf(["b", "a", "c", "d"]), flat)).toMatchObject({ current: "b", place: 0 });
     const folded = shapeOf([{ id: "G1", items: ["a", "b"], folded: true }]);
-    expect(settle(on("b", { picked: new Set(["a"]) }), folded)).toMatchObject({ current: "G1", picked: new Set(["a"]) });
+    expect(settle(on("b", { picked: new Set(["a"]) }), folded, shapeOf([{ id: "G1", items: ["a", "b"] }]))).toMatchObject({ current: "G1", picked: new Set(["a"]) });
+  });
+
+  it("stays among the rows left when one goes to a folded group, and takes the page beside along", () => {
+    const was = shapeOf([{ id: "todo", items: ["a", "b", "c"] }, { id: "done", items: ["d"], folded: true }]);
+    const ticked = (id: string, left: string[]) => shapeOf([{ id: "todo", items: left }, { id: "done", items: [id, "d"], folded: true }]);
+    expect(settle(goTo(EMPTY, was, "b"), ticked("b", ["a", "c"]), was).current).toBe("c");
+    expect(settle({ ...goTo(EMPTY, was, "c"), peek: "c" }, ticked("c", ["a", "b"]), was)).toMatchObject({ current: "b", peek: "b" });
+    // The last one there: its group's empty header.
+    const one = shapeOf([{ id: "todo", items: ["a"] }, { id: "done", items: ["d"], folded: true }]);
+    expect(settle(goTo(EMPTY, one, "a"), ticked("a", []), one).current).toBe("todo");
   });
 
   it("drops picked rows that are gone, so no action reaches what is not shown", () => {
-    expect(picks(settle(on("a", { picked: new Set(["a", "b"]) }), shapeOf(["a", "c"])))).toBe("a");
+    expect(picks(settle(on("a", { picked: new Set(["a", "b"]) }), shapeOf(["a", "c"]), flat))).toBe("a");
   });
 });
 

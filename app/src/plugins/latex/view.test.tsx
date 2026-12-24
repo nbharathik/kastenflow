@@ -109,8 +109,9 @@ describe("an open LaTeX document", () => {
   });
 
   it("Build asks for a build with the unsaved text, shows progress, then the PDF and the time", async () => {
-    // Saving never finishes here, so the text is still unsaved when the build is asked for, however slow the machine is.
-    fake.backend.saveSource.mockImplementation(() => new Promise(() => {}));
+    // Saving does not finish before this test does, so the text is still unsaved when the build is asked for, however slow the machine is.
+    let finish = () => {};
+    fake.backend.saveSource.mockImplementation((path, _base, text) => new Promise((done) => (finish = () => done({ status: "written", file: { path, text, hash: "saved" } }))));
     const view = open();
     await waitFor(() => expect(view.container.querySelector(".cm-content")).not.toBeNull());
     act(() => cm(view.container).dispatch({ changes: { from: 0, insert: "% hi\n" } }));
@@ -127,6 +128,7 @@ describe("an open LaTeX document", () => {
     await waitFor(() => expect(view.container.querySelectorAll(".latex-page")).toHaveLength(2));
     expect(fake.backend.readPdf).toHaveBeenCalled();
     expect((screen.getByRole("button", { name: "Export PDF" }) as HTMLButtonElement).disabled).toBe(false);
+    finish();
   });
 
   it("Ctrl+Enter builds and Ctrl+S saves and builds", async () => {

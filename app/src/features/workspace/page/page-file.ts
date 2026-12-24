@@ -28,7 +28,7 @@ export async function copyAsMarkdown(note: NoteMeta): Promise<void> {
     await navigator.clipboard.writeText(markdownToCopy(titleOf(note), file.text));
     toast("Copied the page as Markdown");
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
   }
 }
 
@@ -37,6 +37,6 @@ export async function showInFolder(path?: string): Promise<void> {
   try {
     await revealInFolder(path);
   } catch (err) {
-    useWorkspace.getState().toast(message(err));
+    useWorkspace.getState().toast(message(err), "failed");
   }
 }

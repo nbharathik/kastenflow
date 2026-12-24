@@ -167,7 +167,7 @@ export function useNoteSession(client: VaultClient, path: string) {
           if (!isOpen(session, next)) {
             ws.toast(`“${merged.meta.title}” also changed outside KastenFlow as you left it; both edits were kept`);
             // Typing that still waited goes on top of the merged page, as the page would have written it.
-            if (waiting !== null) void client.saveBody(merged.meta.path, waiting, merged.hash).catch((err: unknown) => useWorkspace.getState().toast(`Could not save: ${err instanceof Error ? err.message : String(err)}`));
+            if (waiting !== null) void client.saveBody(merged.meta.path, waiting, merged.hash).catch((err: unknown) => useWorkspace.getState().toast(`Could not save: ${err instanceof Error ? err.message : String(err)}`, "failed"));
             return;
           }
           start(merged, pageView(next), waiting);

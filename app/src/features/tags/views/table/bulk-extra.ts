@@ -4,10 +4,11 @@
 // that takes every one back. They are not all-or-none: a row that fails is
 // skipped and counted.
 
-import type { NoteMeta } from "../../../../lib/vault/types";
+import type { NoteFile, NoteMeta } from "../../../../lib/vault/types";
 import { announce, type BulkDeps, type Done } from "../../../library/bulk";
 import { titleOf } from "../../../workspace/names";
 import { useWorkspace } from "../../../workspace/store";
+import { untouched } from "../../../workspace/undo";
 
 export function bulkDeps(progress?: (done: number, total: number) => void): BulkDeps | null {
   const workspace = useWorkspace.getState();
@@ -28,11 +29,11 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
 
 /** Makes a copy of each row beside it; Undo moves the copies to the trash. */
 export async function duplicateRows(deps: BulkDeps, rows: readonly NoteMeta[]): Promise<Done> {
-  const copies: string[] = [];
+  const copies: NoteFile[] = [];
   const failed: string[] = [];
   for (const [i, row] of rows.entries()) {
     try {
-      copies.push((await deps.client.duplicate(row.path)).meta.path);
+      copies.push(await deps.client.duplicate(row.path));
     } catch (err) {
       failed.push(err instanceof Error ? err.message : String(err));
     }
@@ -46,8 +47,13 @@ export async function duplicateRows(deps: BulkDeps, rows: readonly NoteMeta[]): 
     undo:
       copies.length > 0
         ? async () => {
-            for (const path of copies) await deps.trash(path);
+            let kept = 0;
+            for (const copy of copies) {
+              if (await untouched(copy, deps.client)) await deps.trash(copy.meta.path);
+              else kept++;
+            }
             await deps.refresh();
+            if (kept > 0) useWorkspace.getState().toast(`${plural(kept, "copy", "copies")} changed since, so ${kept === 1 ? "it was" : "they were"} left`);
           }
         : undefined,
   };

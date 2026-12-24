@@ -1,5 +1,5 @@
 import type { Slide } from "@kasten-slides/wasm";
-import { type JSX, type KeyboardEvent, memo, useLayoutEffect, useMemo, useRef } from "react";
+import { type ClipboardEvent, type JSX, type KeyboardEvent, memo, useLayoutEffect, useMemo, useRef } from "react";
 
 import type { EditorSession } from "../session/session.ts";
 import { Icon } from "../ui/Icon.tsx";
@@ -7,6 +7,7 @@ import { undoKey } from "../filmstrip/keys.ts";
 import { Ghost } from "./Ghost.tsx";
 import { bodyLineEdit } from "./lines.ts";
 import { textToMarkdown, titleMarkdown } from "./markdown.ts";
+import { type PastedSlide, slidesOfList } from "./pasted.ts";
 import { bodyElement, titleElement } from "./titles.ts";
 import { useDraft } from "./useDraft.ts";
 import { canStartTitle, createTitle, readField, writeField } from "./write.ts";
@@ -19,8 +20,10 @@ export interface OutlineApi {
   open(id: string): void;
   /** Adds a slide after this one and puts the caret in its title. */
   addAfter(id: string): void;
-  /** Puts the caret in the title of the slide after this one. */
-  focusTitleAfter(id: string): void;
+  /** Goes on from the title of a slide that shows no text: to a text field made for it, or to the title of the slide after it when it has other things on it. */
+  goOnFrom(id: string): void;
+  /** Makes slides of a list pasted in the title of this one, and puts the caret in the last. */
+  pasteSlides(id: string, pasted: readonly PastedSlide[]): void;
 }
 
 export interface OutlineRowProps {
@@ -72,7 +75,21 @@ export const OutlineRow = memo(function OutlineRow({ session, api, slide, index,
     event.preventDefault();
     if (event.ctrlKey || event.metaKey) api.addAfter(id);
     else if (bodyField.current) bodyField.current.focus();
-    else api.focusTitleAfter(id);
+    else {
+      // What was typed is written first: the layout with a text field is given to the slide as it is then.
+      titleDraft.onBlur();
+      api.goOnFrom(id);
+    }
+  };
+
+  const onTitlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const pasted = slidesOfList(event.clipboardData.getData("text/plain"));
+    if (pasted.length === 0) return;
+    event.preventDefault();
+    // A copy pasted on the slides of the editor is not this: the words are the field's.
+    event.stopPropagation();
+    titleDraft.onBlur();
+    api.pasteSlides(id, pasted);
   };
 
   const onBodyKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -116,6 +133,7 @@ export const OutlineRow = memo(function OutlineRow({ session, api, slide, index,
               onFocus={() => api.show(id)}
               onBlur={titleDraft.onBlur}
               onKeyDown={onTitleKey}
+              onPaste={onTitlePaste}
             />
             <Ghost text={titleDraft.value} kind="title" />
           </div>

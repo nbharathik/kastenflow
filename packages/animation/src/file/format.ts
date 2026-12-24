@@ -215,6 +215,16 @@ export function editAnimation(text: string, edit: AnimationEdit): string {
   return out;
 }
 
+/** What a program is given for its inputs: numbers as numbers, everything else as it is written. */
+export function inputValues(file: Pick<AnimationFile, "settings">, assets: Record<string, string> = {}): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const { name, kind, value, asset } of file.settings.inputs ?? []) {
+    const words = value ?? (asset !== undefined ? assets[asset] : undefined);
+    if (words !== undefined) out[name] = kind === "number" ? Number(words) || 0 : words;
+  }
+  return out;
+}
+
 /** What a still is drawn from: the code and what its inputs say. In hex, the first 16 signs of a SHA-256. */
 export async function drawnFrom(file: Pick<AnimationFile, "code" | "settings">): Promise<string> {
   const words = [file.code, ...(file.settings.inputs ?? []).map((i) => `\u0000${i.name}\u0000${i.kind}\u0000${i.value ?? i.asset ?? ""}`)].join("");

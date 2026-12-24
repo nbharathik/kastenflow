@@ -7,7 +7,7 @@ import { flushOpenPage } from "../workspace/page/open-page";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
 import { templateName } from "../workspace/tree";
-import { undoNotice } from "../workspace/undo-notice";
+import { undoCommitted } from "../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -44,10 +44,13 @@ export async function addKit(kit: KitInfo): Promise<boolean> {
     await reloadLists();
     useWorkspace.getState().openPath(added.home);
     const kept = added.kept.length ? ` Kept ${added.kept.length} of your own file${added.kept.length === 1 ? "" : "s"} as they were.` : "";
-    toast(`Added ${kit.name}.${kept}`, undoNotice(added.commit, `Took ${kit.name} back out`, reloadLists));
+    toast(
+      `Added ${kit.name}.${kept}`,
+      undoCommitted(added.commit, { said: `Took ${kit.name} back out` }),
+    );
     return true;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return false;
   }
 }
@@ -63,7 +66,7 @@ export async function saveAsTemplate(path: string, name: string): Promise<string
     toast(`Saved “${name.trim()}” as a template`);
     return templateName(made.meta);
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return null;
   }
 }

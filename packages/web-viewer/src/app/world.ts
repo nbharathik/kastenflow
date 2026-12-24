@@ -8,7 +8,7 @@ import { GitHub } from "../github/client";
 import { DiskStore } from "../store/idb";
 import { DATABASES } from "../store/names";
 import { MemoryStore, type Store } from "../store/store";
-import { OWN_TABLES, Session } from "./session";
+import { OWN_TABLES, Session, type News } from "./session";
 import { script } from "./trusted";
 
 /** Only a mark that this tab shows the sample notes; nothing of a person's. */
@@ -59,15 +59,18 @@ export async function makeSession(): Promise<{ session: Session; own: Store; sha
   const own = new DiskStore(DATABASES.own, OWN_TABLES);
   const shared = new DiskStore(DATABASES.shared, SHARED_TABLES);
   const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(CHANNEL) : null;
-  // Signed out in another tab: this one lets go of everything as well.
-  channel?.addEventListener("message", (event) => event.data === "out" && start());
   const session = new Session({
     own,
     shared,
     pictures: new DiskStore(DATABASES.notes, LIBRARY_TABLES),
     engine: () => worker("notes"),
     github: connectTo,
-    left: () => channel?.postMessage("out"),
+    tell: (news) => channel?.postMessage(news),
+  });
+  channel?.addEventListener("message", ({ data }: MessageEvent<News>) => {
+    // Signed out in another tab: this one lets go of everything as well.
+    if (data === "out") start();
+    else void session.hear(data).catch(() => undefined);
   });
   return { session, own, shared, started: session.start() };
 }

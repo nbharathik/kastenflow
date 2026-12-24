@@ -163,15 +163,26 @@ mod unix {
             .arg(&dir)
             .spawn()
             .unwrap_or_else(|e| panic!("{e}"));
-        let said = wait(child, &office, Duration::from_millis(500))
+        // Its time is up once the real program runs, however slow this computer is.
+        let started = Instant::now();
+        let pid = loop {
+            let pid = fs::read_to_string(dir.join("pid")).unwrap_or_default();
+            if pid.ends_with('\n') {
+                break pid.trim().to_owned();
+            }
+            assert!(started.elapsed() < WAIT, "the script started nothing");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let said = wait(child, &office, Duration::ZERO)
             .err()
             .unwrap_or_default();
         assert!(said.contains("took more than"), "{said}");
-        let pid = fs::read_to_string(dir.join("pid")).unwrap_or_default();
-        assert!(!pid.trim().is_empty(), "the script did not get to start it");
-        let until = Instant::now() + Duration::from_secs(5);
-        while runs(pid.trim()) {
-            assert!(Instant::now() < until, "{pid} still runs");
+        let ended = Instant::now();
+        while runs(&pid) {
+            assert!(
+                ended.elapsed() < Duration::from_secs(20),
+                "{pid} still runs"
+            );
             std::thread::sleep(Duration::from_millis(50));
         }
     }

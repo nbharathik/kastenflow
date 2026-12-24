@@ -29,8 +29,8 @@ async function start(): Promise<void> {
   history.scrollRestoration = "manual";
   await takeShared(shared, prefs, nav);
   createRoot(document.getElementById("root")!).render(<App session={session} nav={nav} prefs={prefs} />);
-  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && prefs.flush());
-  addEventListener("pagehide", () => prefs.flush());
+  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && void prefs.flush());
+  addEventListener("pagehide", () => void prefs.flush());
   await started.catch(() => undefined);
   stayFresh(session);
   if (session.get().status === "in" && !session.get().sample) void navigator.storage?.persist?.().catch(() => false);
@@ -48,7 +48,7 @@ async function takeShared(store: Store, prefs: Prefs, nav: Nav): Promise<void> {
   if (!text) return;
   const draft = prefs.getDraft();
   prefs.setDraft({ ...draft, text: draft.text.trim() ? `${draft.text.trimEnd()}\n\n${text}` : text });
-  prefs.flush();
+  void prefs.flush();
   nav.tab("capture");
 }
 
@@ -58,7 +58,7 @@ function stayFresh(session: Session): void {
   const look = (least: number) => {
     if (document.visibilityState !== "visible" || Date.now() - last < least) return;
     last = Date.now();
-    void session.refresh();
+    void session.refresh(false);
   };
   look(0);
   document.addEventListener("visibilitychange", () => look(20_000));

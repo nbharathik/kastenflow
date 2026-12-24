@@ -9,7 +9,34 @@
   "description": "A bell curve. About 68 of 100 values lie within one standard deviation of the middle, 95 within two, and 99.7 within three.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "A bell curve",
+      "at": 0,
+      "seconds": 1.8
+    },
+    {
+      "name": "Within 1",
+      "at": 1.8,
+      "seconds": 1.2
+    },
+    {
+      "name": "Within 2",
+      "at": 3,
+      "seconds": 1.2
+    },
+    {
+      "name": "Within 3",
+      "at": 4.2,
+      "seconds": 1.2
+    }
+  ],
+  "still": {
+    "of": "7181d7f6be4a411e",
+    "step": 3,
+    "time": 1.2
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[

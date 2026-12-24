@@ -60,7 +60,8 @@ const plural = (n: number, one: string, other: string) => `${n} ${n === 1 ? one 
 function saving({ health, saves, commitError }: HealthInput): Section {
   const failed = Object.keys(saves).find((path) => saves[path] === "failed");
   const writing = Object.values(saves).some((s) => s === "edited" || s === "saving");
-  const { unindexed, notice } = health.index;
+  const { unindexed } = health.index;
+  const told = health.notices ?? [];
   const { pending } = health.history;
   let level: Level = "ok";
   let summary = "All changes are saved.";
@@ -71,18 +72,18 @@ function saving({ health, saves, commitError }: HealthInput): Section {
     level = "fail";
     summary = `History could not be updated: ${commitError}`;
   } else if (health.configProblem) {
-    // The settings from before stay in force, so nothing is lost; the file needs a look.
+    // Nothing is lost, but the file needs a look; the rest says which settings are in force until then.
     level = "warn";
-    summary = `The vault's settings file could not be read, so the settings from before stay in force. ${health.configProblem}`;
+    summary = `The vault's settings file could not be read. ${health.configProblem}.`;
   } else if (writing) {
     level = "info";
     summary = "Your latest edits are being written.";
   } else if (unindexed > 0) {
     level = "info";
     summary = `${plural(unindexed, "file is", "files are")} not in the search index yet.`;
-  } else if (notice) {
+  } else if (told.length > 0) {
     level = "info";
-    summary = `${notice}.`;
+    summary = `${told.join(". ")}.`;
   } else if (pending > 0) {
     level = "info";
     summary = `${plural(pending, "edit is", "edits are")} saved and waiting for ${pending === 1 ? "its" : "their"} history entry.`;

@@ -1,7 +1,7 @@
 // Taking a commit back can be refused, when a page it touched changed since. A
 // notice that does not look at the answer says "Took it back" although nothing
 // was undone. So no feature asks the vault for it on its own: a notice's Undo is
-// `undoNotice`, and a button that shows its own answer uses `takeBack`.
+// `undoCommitted`, and a button that shows its own answer uses `takeBack`.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -10,7 +10,7 @@ import { expect, it } from "vitest";
 const SRC = [join(process.cwd(), "src"), join(process.cwd(), "app", "src")].find((dir) => existsSync(join(dir, "main.tsx")))!;
 
 /** What may call it: the helper, and the undo of a session's undo, which counts what it took back and hands the conflict on. */
-const MAY = ["features/workspace/undo-notice.ts", "features/review/session-undo.ts"];
+const MAY = ["features/workspace/take-back.ts", "features/review/session-undo.ts"];
 
 /** Stand-ins for the vault, and what helps a test. */
 const NOT_THE_APP = /(^|\/)(preview|demo|dev|test|test-support|lib\/vault)\/|\.test\.tsx?$|testing\.tsx?$/;

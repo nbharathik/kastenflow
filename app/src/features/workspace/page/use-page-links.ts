@@ -1,5 +1,6 @@
-// What a page's links can do: open and make pages, preview and embed them,
-// and open files, boards, decks, diagrams and the web.
+// What a page's links can do: open and make pages, embed them, and open
+// files, boards, decks, diagrams and the web. A plain link reads no file:
+// its icon and title come from the list of pages.
 
 import { useMemo } from "react";
 
@@ -12,7 +13,7 @@ import { openAiPanel } from "../../chat/panels/state";
 import type { LinkHow, LinkProvider } from "../../pages/editor/links";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { showSpot, spotOfLink } from "../../sources/highlight-request";
-import { iconOf, readable, titleOf } from "../names";
+import { iconOf, titleOf } from "../names";
 import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
 import { boardLinks } from "./board-links";
@@ -44,13 +45,6 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
         if (made && open) useWorkspace.getState().openPath(made.meta.path, linksOpen);
         return made ? pageLink(made.meta, useWorkspace.getState().notes) : null;
       },
-      preview: async (target) => {
-        const note = linkedNote(session.path, target);
-        if (!note) return null;
-        const { body } = splitFrontmatter((await client.read(note.path)).text);
-        const text = readable(body.split(/\r?\n/).filter((line) => line.trim()).slice(0, 8).join("\n"));
-        return { title: titleOf(note), icon: iconOf(note), text: text.slice(0, 400) };
-      },
       openFile: (href, how) => {
         const spot = spotOfLink(href, session.path);
         if (spot) showSpot(spot, how);
@@ -62,7 +56,7 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
         if (!id) return toast("This page has no id to link to yet. Save it, then try again");
         void navigator.clipboard?.writeText(noteLink(id, text, nth)).then(
           () => toast("Copied the link to this heading"),
-          () => toast("The link could not be copied"),
+          () => toast("The link could not be copied", "failed"),
         );
       },
       askAbout: (block) => {
@@ -74,7 +68,7 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
         const { toast } = useWorkspace.getState();
         void navigator.clipboard?.writeText(text).then(
           () => toast(done),
-          () => toast("It could not be copied"),
+          () => toast("It could not be copied", "failed"),
         );
       },
       ...boardLinks(client, () => noteAt(useWorkspace.getState().notes, session.path)),
