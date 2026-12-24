@@ -121,7 +121,7 @@ pub async fn agents_prefs_set(
         .ok_or("The app's settings folder could not be found")?;
     blocking(move || {
         let checked = prefs.checked(&|p: &std::path::Path| p.is_file())?;
-        let mut all = AllPrefs::load(&dir);
+        let mut all = AllPrefs::to_change(&dir)?;
         all.set(agent, checked);
         all.save(&dir)?;
         Ok(all)
