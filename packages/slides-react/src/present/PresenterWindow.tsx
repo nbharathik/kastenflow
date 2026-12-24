@@ -2,7 +2,7 @@
 // every move it makes, while following the moves the audience's window makes. It keeps in touch: the show says it is there every
 // couple of seconds, and when the show says goodbye or goes quiet the window goes back to waiting for one and asks again.
 
-import type { Deck } from "@kasten-slides/wasm";
+import { type Deck, loadSlides, slidesLoaded } from "@kasten-slides/wasm";
 import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Boundary } from "../render/Boundary.tsx";
@@ -67,7 +67,26 @@ export function PresenterWindow(props: PresenterWindowProps): JSX.Element {
   );
 }
 
+/** Whether slides can be drawn as they are meant to be. This window is a page of its own, so it loads the deck engine itself: without it
+ * code, charts, chats and the like are grey boxes. Should it not load, the talk is drawn with those rather than not at all. */
+function useEngine(): boolean {
+  const [settled, setSettled] = useState(slidesLoaded);
+  useEffect(() => {
+    if (settled) return;
+    let live = true;
+    const settle = () => {
+      if (live) setSettled(true);
+    };
+    loadSlides().then(settle, settle);
+    return () => {
+      live = false;
+    };
+  }, [settled]);
+  return settled;
+}
+
 function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWindowProps): JSX.Element {
+  const engine = useEngine();
   const [talk, setTalk] = useState<Talk | null>(null);
   // The talk as it is now, for an edit that arrives before the window has drawn the last one.
   const held = useRef<Talk | null>(null);
@@ -241,7 +260,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
     [sync],
   );
 
-  if (!talk || !plan) return <Waiting tooLarge={tooLarge} onClose={onClose} />;
+  if (!talk || !plan || !engine) return <Waiting tooLarge={tooLarge} onClose={onClose} />;
   const position = fromState(plan, state);
   const paused = state.paused ?? false;
   const white = state.white ?? false;

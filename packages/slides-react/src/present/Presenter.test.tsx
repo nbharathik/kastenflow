@@ -1,9 +1,10 @@
 import type { Deck, Slide } from "@kasten-slides/wasm";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { plainDeck } from "../render/testing/decks.ts";
+import { loadEngine } from "../test/engine.ts";
 import { Presenter, elapsedText, moveOfKey, stepText } from "./Presenter.tsx";
 import { PresenterWindow, presenterOf } from "./PresenterWindow.tsx";
 import { type Position } from "./plan.ts";
@@ -16,6 +17,8 @@ const deckOf = (...slides: Slide[]): Deck => ({ ...plainDeck([]).deck, title: "T
 
 let host: HTMLDivElement;
 let root: Root;
+
+beforeAll(loadEngine);
 
 beforeEach(() => {
   host = document.createElement("div");

@@ -10,16 +10,30 @@ import { type LintOptions, lintArguments } from "./lint.ts";
 import { referencesVersion } from "./references.ts";
 
 let ready: Promise<void> | null = null;
+let loaded = false;
 
 /**
  * Loads the WebAssembly module once. In a browser, call it with no argument:
  * the bundler finds the .wasm file beside the glue code. Where there is no
  * fetch to it (tests, a worker with the bytes at hand), pass the bytes or a
- * compiled module.
+ * compiled module. A load that failed is not kept: the next call tries again.
  */
 export function loadSlides(source?: InitInput | Promise<InitInput>): Promise<void> {
-  ready ??= init(source === undefined ? undefined : { module_or_path: source }).then(() => undefined);
+  ready ??= init(source === undefined ? undefined : { module_or_path: source }).then(
+    () => {
+      loaded = true;
+    },
+    (error: unknown) => {
+      ready = null;
+      throw error;
+    },
+  );
   return ready;
+}
+
+/** Whether the module is loaded, so that a page can draw a deck at once instead of waiting a turn for `loadSlides`. */
+export function slidesLoaded(): boolean {
+  return loaded;
 }
 
 /** What an operation does: what it returned, and what changed. */

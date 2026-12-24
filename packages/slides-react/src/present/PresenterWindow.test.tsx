@@ -1,9 +1,10 @@
 import type { Deck, Slide } from "@kasten-slides/wasm";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { plainDeck } from "../render/testing/decks.ts";
+import { loadEngine } from "../test/engine.ts";
 import { PresenterWindow } from "./PresenterWindow.tsx";
 import { type PresentMessage, type PresentSync } from "./sync.ts";
 import { echoBus } from "./wire.ts";
@@ -15,6 +16,8 @@ const deckOf = (count: number): Deck => ({ ...plainDeck([]).deck, title: "The ta
 
 let host: HTMLDivElement;
 let root: Root;
+
+beforeAll(loadEngine);
 
 beforeEach(() => {
   host = document.createElement("div");
