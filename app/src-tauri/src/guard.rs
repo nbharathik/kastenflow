@@ -184,18 +184,6 @@ pub fn may_call(window: &str, command: &str) -> bool {
     }
 }
 
-/// Whether the app's own scheme `scheme` answers the web view named `label`:
-/// the vault's files go to the two windows that show them, a smart page's
-/// folder and the diagram editor to the window whose frames hold them. Any web
-/// view can ask, a page in the browser tab too, and none of these is for it.
-pub fn serves(label: &str, scheme: &str) -> bool {
-    match scheme {
-        crate::vault_files::SCHEME => matches!(label, MAIN | PRESENTER),
-        crate::smart::protocol::SCHEME | crate::diagrams::protocol::SCHEME => label == MAIN,
-        _ => false,
-    }
-}
-
 pub(crate) fn may_navigate(window: &str, url: &Url, embeds: Option<&Embeds>) -> bool {
     // A browser tab's webview is the open web: it goes where the browser's
     // policy says (never to Kasten's own pages, which `own_page` would allow).
@@ -254,8 +242,10 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 mod caller;
+mod schemes;
 
 pub(crate) use caller::own_origin;
+pub use schemes::serves;
 
 #[cfg(test)]
 mod embed_tests;

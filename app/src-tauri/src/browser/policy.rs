@@ -74,10 +74,10 @@ pub fn may_visit(url: &Url) -> bool {
 
 /// The address of the page a tab shows. `arrived` is where the tab was last
 /// seen to arrive, `said` what its web view names now. On macOS and Linux
-/// (`early`) a web view already names a page that is only on its way, and
-/// that may never come, while the page before it is on the screen and answers.
-/// What it says then counts only on the site the tab arrived at: a page that
-/// moves without loading, as a single-page app does.
+/// (`early`) a web view that is sent to an address names it at once. That page
+/// is only on its way, and may never come, while the one before it is on the
+/// screen and answers. What the web view says then counts only on the site the
+/// tab arrived at: a page that moves without loading, as a single-page app does.
 pub fn shown(arrived: Url, said: Option<Url>, early: bool) -> Url {
     said.filter(|said| may_visit(said) && (!early || said.origin() == arrived.origin()))
         .unwrap_or(arrived)
