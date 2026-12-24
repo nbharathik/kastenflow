@@ -49,6 +49,8 @@ export interface Health {
     unindexed: number;
     /** The index's schema version. */
     schema: number;
+    /** What to tell the person about it: that it was damaged and made again, or why it is not kept on the disk. */
+    notice?: string | null;
   };
   history: {
     on: boolean;
@@ -89,7 +91,7 @@ export interface ActivityFacts {
   backupFile: Health["backupFile"];
   proposals: number;
   conflicts: string[];
-  index: { unindexed: number };
+  index: { unindexed: number; notice?: string | null };
 }
 
 export interface HealthOps {

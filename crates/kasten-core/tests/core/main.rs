@@ -131,6 +131,7 @@ mod import_heptabase;
 mod import_notion;
 mod import_obsidian;
 mod index;
+mod index_safety;
 mod index_times;
 mod init;
 mod journal_templates;

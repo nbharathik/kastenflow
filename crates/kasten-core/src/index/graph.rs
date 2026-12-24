@@ -30,7 +30,9 @@ impl Index {
             .conn
             .query_row("PRAGMA data_version", [], |r| r.get::<_, i64>(0))
             .unwrap_or(-1);
-        (version, i128::from(self.conn.total_changes()))
+        // An index that was made again counts its changes from the start.
+        let renewed = i128::from(self.renewed) << 64;
+        (version, renewed + i128::from(self.conn.total_changes()))
     }
 
     /// Changes only when another connection to the same file changed it (the

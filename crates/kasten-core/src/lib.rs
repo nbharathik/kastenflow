@@ -70,6 +70,7 @@ mod skills_setup;
 mod slug;
 pub mod smart;
 pub mod sources;
+mod sqlite_file;
 pub mod structure;
 pub mod studio;
 mod survey;
