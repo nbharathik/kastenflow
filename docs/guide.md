@@ -24,6 +24,7 @@ change is saved in the vault's history.
 Longer guides, one for each bigger feature:
 
 - [Back up to GitHub](backup.md): the setup, sign-in choices, status, other computers
+- [Your notes on your phone](on-your-phone.md): read and capture from a phone's browser
 - [Plugins](plugins.md): draw.io, LaTeX and Browser
 - [LaTeX documents](latex.md)
 - [The chat panel](chat.md): selected text, chat history, switching pages
