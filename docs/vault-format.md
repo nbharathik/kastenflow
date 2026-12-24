@@ -501,6 +501,7 @@ Each picture also has a small JSON companion file in a hidden `.meta` folder bes
 
 - Every change is saved in the vault's own history (a git repository inside the vault), with who made it: you, the app, or an agent session. Recorded versions can be inspected and restored. A remote in `config.yaml` enables backup once you confirm it on each computer; keep an independent backup against disk failure or corruption.
 - Deleting a note moves it to `.trash/<time>/`, under its old path, until the trash is emptied. A page's sub-pages go with it into the same folder, and restoring the page brings them back.
+- A project goes whole. Trashing `projects/<name>/_project.md` moves the folder `projects/<name>/` to `.trash/<time>/projects/<name>/`, with every file in it, and the pages below its own that are filed elsewhere go into the same `.trash/<time>/`. Restoring the page puts all of it back: as it was when the folder is free; into a folder that is there without a `_project.md`, each file in its place or beside what has it, under a free name; and when another project has the folder, into a free one (`projects/<name>-2/`), with the paths in its own notes, boards and decks following. Nothing that is there is replaced.
 
 ## Editing outside KastenFlow
 

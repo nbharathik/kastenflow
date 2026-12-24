@@ -190,7 +190,7 @@ impl Kasten {
                 let text = std::fs::read_to_string(self.vault.file_of(path, &[".canvas"])?).ok();
                 (text, None, format!("Move the board {path} to the trash"))
             }
-            AgentOp::Trash { .. } => (body.clone(), None, format!("Move “{title}” to the trash")),
+            AgentOp::Trash { path, .. } => (body.clone(), None, self.trash_words(path, &title)),
             // Shown before the note is read, above.
             AgentOp::Batch { .. }
             | AgentOp::Template { .. }

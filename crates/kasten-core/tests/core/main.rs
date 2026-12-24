@@ -245,6 +245,8 @@ mod templates;
 mod text_highlights;
 mod trailers;
 mod trash;
+mod trash_projects;
+mod trash_projects_more;
 mod trash_subpages;
 mod undo;
 mod undo_commit;

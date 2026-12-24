@@ -8,7 +8,7 @@ use std::fs;
 
 use common::{NOW, dev_vault};
 use kasten_core::history::Actor;
-use kasten_core::{Error, Kasten, Kind, NewNote};
+use kasten_core::{Kasten, Kind, NewNote};
 
 fn page(title: &str, project: Option<&str>) -> NewNote {
     NewNote {
@@ -102,23 +102,32 @@ fn a_property_that_is_refused_leaves_the_notes_it_named_as_they_were() {
     );
 }
 
+/// A Studio's page never leaves its folder, which holds its code and data:
+/// they go to the trash together, and come back together.
 #[test]
-fn a_studios_page_is_not_trashed_apart_from_its_folder() {
+fn a_studio_goes_to_the_trash_and_comes_back_with_its_folder() {
     let t = dev_vault();
     let k = Kasten::open(t.vault.root()).unwrap();
     let h = Actor::Human;
     let made = k.create_studio(&h, "Lens", Some("blank"), NOW).unwrap();
-
-    let refused = k.trash(&h, &made.path, NOW).unwrap_err();
-    assert!(matches!(refused, Error::Invalid(_)), "{refused:?}");
-    assert!(
-        refused.to_string().contains("Studio"),
-        "the sentence says why: {refused}"
-    );
     let root = t.vault.root();
-    assert!(root.join(&made.path).is_file(), "the page is where it was");
-    for file in &made.files {
-        assert!(root.join(&file.path).is_file(), "{} stays", file.path);
+    let read = |path: &str| fs::read(root.join(path)).ok();
+    let before: Vec<_> = made
+        .files
+        .iter()
+        .map(|f| (f.path.clone(), read(&f.path)))
+        .collect();
+    assert!(before.iter().all(|(_, bytes)| bytes.is_some()));
+
+    let trashed = k.trash(&h, &made.path, NOW).unwrap();
+    for (path, _) in &before {
+        assert!(!root.join(path).exists(), "{path} went with the page");
+    }
+
+    k.restore_trashed(&h, &trashed).unwrap();
+    assert!(root.join(&made.path).is_file());
+    for (path, bytes) in &before {
+        assert!(read(path) == *bytes, "{path}");
     }
     // An ordinary note is still trashed as before.
     let note = k.create(&h, &page("Plain", None), NOW).unwrap();

@@ -135,7 +135,9 @@ pub use survey::{Survey, SurveyedVault, survey};
 pub use synced::{home_folder, synced_by, synced_warning};
 pub use templated::{apply_template, journal_day};
 pub use time::Instant;
-pub use trash::{Trashed, list_trash, read_trashed, restore_board, restore_deck, restore_note};
+pub use trash::{
+    ProjectContents, Trashed, list_trash, read_trashed, restore_board, restore_deck, restore_note,
+};
 pub use vault::{FileStat, MOST_NOTE_BYTES, Vault};
 
 /// Version of the core crate, shown by every shell so bug reports can name it.
