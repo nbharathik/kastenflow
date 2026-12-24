@@ -41,7 +41,7 @@ export function CollectionsView({ path }: { path?: string }) {
   const examples = list ? missingExamples(list) : [];
   return (
     <div className="flex h-full min-h-0">
-      <nav aria-label="Collections" className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-panel p-3">
+      <nav aria-label="Collections" className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-panel p-3" data-keep-scroll="collections">
         <div className="flex items-center gap-2">
           <h1 className="flex-1 px-1 text-16 font-semibold">Collections</h1>
           <Button size="sm" icon="plus" onClick={() => setCreating(true)}>

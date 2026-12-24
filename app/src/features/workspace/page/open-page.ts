@@ -9,10 +9,13 @@ import { nowAt } from "../drafts";
 import { NotSavedError, type NotSaved } from "./not-saved";
 import type { PageSession } from "./page-session";
 
-/** Where the reader was in a page, to come back to after a reload. */
+/** Where the reader was in a page, to come back to. */
 export interface PageView {
+  /** Where the caret was put; null when nobody has clicked or written in the text. */
   caret: number | null;
   scroll: number;
+  /** The text gets the focus back with the caret, unless something else has it by then. */
+  focused?: boolean;
 }
 
 interface OpenPage {
