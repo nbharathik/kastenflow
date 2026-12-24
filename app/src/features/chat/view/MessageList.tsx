@@ -41,6 +41,8 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
   const seen = useRef(0);
   const turn = useRef(turnOf(thread));
   const streamed = useRef(thread.streaming);
+  /** The thread as the list last had it: a list shown again with its tab is not a new one, and stays where it was left. */
+  const had = useRef(thread);
   const [away, setAway] = useState(false);
   const [unseen, setUnseen] = useState(false);
   const [said, setSaid] = useState("");
@@ -66,6 +68,7 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
   };
 
   useLayoutEffect(() => {
+    if (had.current.id === thread.id) return;
     stick.current = true;
     gliding.current = false;
     turn.current = turnOf(thread);
@@ -85,13 +88,15 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
   }, [sent]);
 
   useLayoutEffect(() => {
+    const before = had.current;
+    had.current = thread;
     const el = scroller.current;
     if (!el) return;
     if (stick.current) {
       // Landed (or never moved): growth is followed at once again.
       if (gliding.current && el.scrollHeight - el.scrollTop - el.clientHeight < NEAR) gliding.current = false;
       if (!gliding.current) el.scrollTop = el.scrollHeight;
-    } else {
+    } else if (before.messages !== thread.messages || before.changed !== thread.changed) {
       // Something arrived below what is in view.
       setUnseen(true);
     }
@@ -118,6 +123,8 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
     return () => {
       el.removeEventListener("scrollend", landed);
       watch?.disconnect();
+      // A tab that is hidden ends a smooth scroll, and says nothing of it.
+      gliding.current = false;
     };
   }, []);
 

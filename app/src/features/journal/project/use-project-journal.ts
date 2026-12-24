@@ -55,8 +55,19 @@ export function useProjectJournal(client: VaultClient, folder: string, today: st
     [client, folder],
   );
 
-  // Another project: nothing of the last one is shown, and what it was still asking for is dropped.
+  // Another project: nothing of the last one is shown, and what it was still asking for is dropped. The same project, shown again with its
+  // tab, stays on the day it was on and lists as many days; the day's text is read again, as it may have changed meanwhile.
+  const of = useRef({ client, folder });
+  const listedDays = useRef(0);
+  listedDays.current = days.length;
   useEffect(() => {
+    if (of.current.client === client && of.current.folder === folder) {
+      shown.current = null;
+      setMore(false);
+      return;
+    }
+    of.current = { client, folder };
+    listedDays.current = 0;
     setDays([]);
     setTotal(0);
     setTitle(null);
@@ -69,7 +80,7 @@ export function useProjectJournal(client: VaultClient, folder: string, today: st
   }, [client, folder]);
 
   useEffect(() => {
-    void load(PAGE);
+    void load(Math.max(PAGE, listedDays.current));
     return () => void listing.current++;
   }, [load]);
 
