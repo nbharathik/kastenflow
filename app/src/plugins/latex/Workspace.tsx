@@ -4,6 +4,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { leaveEditor } from "../../features/workspace/page/leave-editor";
+import { registerWriter } from "../../features/workspace/page/open-page";
 import { useWorkspace } from "../../features/workspace/store";
 import { ResizeHandle } from "../../ui/ResizeHandle";
 import { registerActions } from "./actions";
@@ -40,8 +42,10 @@ export function Workspace({ backend, doc, file }: { backend: LatexBackend; doc: 
     // The window closing: what was typed in the last half second is saved too.
     const leaving = () => void made.saveAll();
     window.addEventListener("pagehide", leaving);
+    const forget = registerWriter(made.writer);
     return () => {
       window.removeEventListener("pagehide", leaving);
+      void leaveEditor(made.writer, forget);
       made.dispose();
     };
     // A document is its folder: a refreshed list gives a new object for the same document.

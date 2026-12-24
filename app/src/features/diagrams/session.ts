@@ -278,6 +278,8 @@ export class DrawioSession {
       await this.took(await this.o.client.saveDiagram(this.path, prettyXml(xml), svg, this.hash), xml);
       if (this.latest === xml) this.pictureStale = false;
     } catch (err) {
+      // The source was in it: it is still to be written when the save of the source alone did not land either.
+      if (xml !== this.saved) this.pending ??= xml;
       this.status({ kind: "error", message: message(err) });
     }
   }
@@ -288,7 +290,8 @@ export class DrawioSession {
       const copy = await this.o.client.diagram(result.copy);
       this.path = result.copy;
       this.hash = copy.hash;
-      this.saved = copy.xml;
+      // As the editor sent it, like any save: the copy has all of it.
+      this.saved = xml;
       this.o.onMoved?.(result.copy);
       this.status({ kind: "copy", path: result.copy });
       return;
@@ -365,9 +368,10 @@ export class DrawioSession {
     this.o.onDone?.(ok);
   }
 
-  /** Writes what is waiting now, and the picture when it is out of date: when the diagram is closed or left, or the app closes. */
+  /** Writes what is waiting now, and the picture when it is out of date: when the diagram is closed or left, or the app closes. What a
+   * failed save left is still written after the end. */
   async flush(): Promise<void> {
-    if (!this.editing || this.done) return;
+    if (!this.editing || (this.done && !this.unsaved)) return;
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = null;
     if (this.pending !== null) await this.run(() => this.saveSource());

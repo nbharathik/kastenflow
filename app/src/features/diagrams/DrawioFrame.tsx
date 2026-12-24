@@ -3,10 +3,12 @@ import "./diagrams.css";
 import { useEffect, useRef } from "react";
 
 import { openUrl } from "../../lib/api";
-import { registerFlusher } from "../workspace/page/open-page";
+import { leaveEditor } from "../workspace/page/leave-editor";
+import { registerWriter } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { editorPage, originOf, useDiagramEditor } from "./editor";
 import { useDiagramHost } from "./host-store";
+import { titleOfPath } from "./names";
 import { encode, frameUrl, fromFrame, outsideLink, pageLink, parseEvent, type EditorUi } from "./protocol";
 import { DrawioSession, type EditorStatus } from "./session";
 import { useAppDark } from "./useAppDark";
@@ -84,15 +86,15 @@ export function DrawioFrame({ file, mode = "edit", scale, ui, hidden, title, onS
       session.handle(parseEvent(event.data));
     };
     window.addEventListener("message", onMessage);
-    const forget = mode === "edit" ? registerFlusher(() => session.flush()) : () => {};
+    const writer = { file: () => ({ path: session.path, title: titleOfPath(session.path) }), flush: () => session.flush(), unsaved: () => session.unsaved };
+    const forget = mode === "edit" ? registerWriter(writer) : () => {};
     return () => {
       window.removeEventListener("message", onMessage);
-      forget();
       callbacks.current.onSession?.(null);
       if (mode === "edit") useDiagramHost.getState().setEditing(opened.path, false);
       // What is waiting is written; there is no frame left to draw the picture.
       session.closing();
-      void session.flush().finally(() => session.dispose());
+      void leaveEditor(writer, forget).finally(() => session.dispose());
     };
     // Only a different file (or the editor arriving) starts another conversation; saving the same one does not.
   }, [page, client, mode, file.path]);

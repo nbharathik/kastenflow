@@ -8,6 +8,7 @@
 // that has not reached the disk yet, so it never waits for a save. Auto-build:
 // a build is asked for a moment after typing stops (the delay is a setting).
 
+import type { OpenWriter } from "../../features/workspace/page/open-page";
 import { said } from "../../lib/said";
 import { Autosaver } from "./autosave";
 import { buildErrorOf, type LatexBackend, sentence } from "./backend";
@@ -131,6 +132,7 @@ export class Session {
       new Autosaver({
         file,
         save: (p, base, text) => this.backend.saveSource(p, base, text),
+        read: (p) => this.backend.source(p),
         events: {
           saved: () => this.emit(),
           merged: (text) => {
@@ -171,6 +173,16 @@ export class Session {
     await Promise.all([...this.savers.values()].map((s) => s.flush()));
     this.emit();
   }
+
+  /** The document among what is open in the window, so that it is saved with the rest (the app closing, an update, another vault). */
+  readonly writer: OpenWriter = {
+    file: () => {
+      const path = [...this.savers.values()].find((s) => s.unsaved)?.path ?? this.open ?? this.doc.mainPath;
+      return { path, title: path.slice(path.lastIndexOf("/") + 1) };
+    },
+    flush: () => this.saveAll(),
+    unsaved: () => [...this.savers.values()].some((s) => s.unsaved),
+  };
 
   /** Ctrl+S: save, and build with what is in the editor. */
   saveAndBuild(): void {
@@ -256,7 +268,8 @@ export class Session {
     this.clearAuto();
     this.stop?.();
     this.stop = null;
-    for (const saver of this.savers.values()) void saver.flush().finally(() => saver.dispose());
+    // What could not be saved stays, to be tried again.
+    for (const saver of this.savers.values()) void saver.flush().finally(() => void (saver.unsaved || saver.dispose()));
     useDiagnostics.getState().clear(this.doc.folder);
     this.listeners.clear();
   }

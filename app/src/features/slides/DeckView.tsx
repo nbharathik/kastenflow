@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { ErrorState } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
-import { registerFlusher } from "../workspace/page/open-page";
+import { registerWriter } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { useDeckFocus } from "./deck-focus";
 import { deckUi, keepDeckUi, setLiveDeck } from "./deck-ui";
 import { onDeckFiles } from "./events";
+import { deckTitle, useDecks } from "./store";
 import { type KastenHost, kastenHost } from "./kasten-host";
 import { PagePickerHost } from "./PagePicker";
 import { DECK_ACTIONS } from "./deck-actions";
@@ -24,11 +25,11 @@ export function DeckView({ path }: { path: string }) {
   const [attempt, setTry] = useState(0);
   const editing = useRef<{ session: EditorSession; ui: EditorUi } | null>(null);
   // Quit, restart, a vault switch, a backup or a restore write the open pages first: the deck's waiting changes go with them.
-  const forgetFlusher = useRef<(() => void) | null>(null);
+  const forgetWriter = useRef<(() => void) | null>(null);
   useEffect(
     () => () => {
-      forgetFlusher.current?.();
-      forgetFlusher.current = null;
+      forgetWriter.current?.();
+      forgetWriter.current = null;
     },
     [],
   );
@@ -91,8 +92,10 @@ export function DeckView({ path }: { path: string }) {
         onError={(message) => toast(message)}
         onSession={(session, ui) => {
           editing.current = session && ui ? { session, ui } : null;
-          forgetFlusher.current?.();
-          forgetFlusher.current = session ? registerFlusher(() => session.flush()) : null;
+          forgetWriter.current?.();
+          forgetWriter.current = session
+            ? registerWriter({ file: () => ({ path, title: deckTitle(useDecks.getState().list, path) }), flush: () => session.flush(), unsaved: () => session.unsaved })
+            : null;
           setLiveDeck(path, ui);
           // Browser checks and scripts reach the editor through this, in development builds and in the preview with sample data.
           if (import.meta.env.DEV || new URLSearchParams(location.search).has("samples")) Object.assign(window, { __ks: session && ui ? { session, ui, host: loaded.host } : undefined });
