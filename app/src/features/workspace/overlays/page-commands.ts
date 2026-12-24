@@ -5,7 +5,6 @@
 
 import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
-import type { NoteMeta } from "../../../lib/vault/types";
 import { mapPage } from "../../../shell/page-menu";
 import { askPageOpens } from "../../../shell/PageOpens";
 import { askAboutPage } from "../../chat/ask-page";
@@ -25,9 +24,10 @@ import { foldEveryPage, foldProperties } from "../page/properties-fold";
 import { usePrefs } from "../prefs";
 import { useWorkspace } from "../store";
 import { focusedPane, activeTab } from "../tabs";
-import { movable, noteAt } from "../tree";
+import { movable } from "../tree";
 import { firstVisible } from "../../../shell/visible-dom";
 import type { Command } from "./commands";
+import { openNote } from "./needs";
 
 const workspace = () => useWorkspace.getState();
 
@@ -38,11 +38,7 @@ const PROJECT_SMART = [
   ["off", "Smart pages in this project: off"],
 ] as const;
 
-/** The page open in the focused pane, if one is. */
-export function openNote(): NoteMeta | undefined {
-  const { place, notes } = workspace();
-  return place.view === "page" && place.path ? noteAt(notes, place.path) : undefined;
-}
+export { openNote };
 
 /** Puts the caret in the focused page's title, selected, to type a new one. */
 function renameOpenPage(): void {
@@ -57,16 +53,18 @@ export const PAGE_COMMANDS: Command[] = [
     id: "trash-page",
     label: "Move this page to Trash",
     words: "delete remove bin",
+    needs: "movable",
     run: () => {
       const note = openNote();
       if (note && movable(note)) void workspace().trash(note.path);
     },
   },
-  { id: "rename-page", label: "Rename this page", words: "title name", run: renameOpenPage },
+  { id: "rename-page", label: "Rename this page", words: "title name", needs: "page", run: renameOpenPage },
   {
     id: "lock-page",
     label: "Lock or unlock this page for agents",
     words: "read-only protect ai agent guard",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) void setLocked(note, !note.locked);
@@ -76,6 +74,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "favourite-page",
     label: "Add to or remove from Favourites",
     words: "star favorite bookmark pin",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) usePrefs.getState().toggleFavourite(note.path);
@@ -85,6 +84,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "copy-link",
     label: "Copy link to this page",
     words: "wiki link [[ reference",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (!note) return;
@@ -95,6 +95,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "copy-markdown",
     label: "Copy this page as Markdown",
     words: "export clipboard text md",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) void copyAsMarkdown(note);
@@ -124,6 +125,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "present-page",
     label: "Present this page",
     words: "slides talk fullscreen sections show slideshow",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) presentThisPage(note);
@@ -134,6 +136,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "smart-layout",
     label: "Sections layout for this page",
     words: "sections cards slides frames outline strip toggle on off",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) toggleSmartLayout(note);
@@ -143,6 +146,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "smart-page-layout",
     label: "Smart layout for this page",
     words: "smart page interactive live view app tracker dashboard toggle on off",
+    needs: "page",
     when: () => smartAvailable(openNote()?.project),
     run: () => {
       const note = openNote();
@@ -153,6 +157,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "smart-page-flip",
     label: "Smart page: switch between the smart view and the notes",
     words: "smart page notes markdown view flip",
+    needs: "page",
     when: () => smartAvailable(openNote()?.project),
     run: () => {
       const note = openNote();
@@ -163,6 +168,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "smart-page-history",
     label: "Smart page: history of its code",
     words: "smart page versions restore earlier code diff changes",
+    needs: "page",
     when: () => smartAvailable(openNote()?.project),
     run: () => {
       const note = openNote();
@@ -173,6 +179,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "sections-deck",
     label: "Turn this page's sections into a deck",
     words: "slides presentation talk make create from page",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) sectionsToDeck(note);
@@ -182,6 +189,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "peek-page",
     label: "Open this page in a side peek",
     words: "preview beside glance",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) workspace().openPath(note.path, "peek-side");
@@ -191,6 +199,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "save-template",
     label: "Save this page as a template",
     words: "gallery reuse starter",
+    needs: "movable",
     run: () => {
       const note = openNote();
       if (note && movable(note)) void saveAsTemplate(note.path, titleOf(note)).then((name) => name && useShell.getState().openGallery({ select: name }));
@@ -200,6 +209,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "page-mind-map",
     label: "Mind map from this page",
     words: "board outline branches open",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) void mapPage(note);
@@ -209,6 +219,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "ask-page",
     label: "Ask AI about this page",
     words: "chat assistant claude question",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) void askAboutPage(note);
@@ -218,6 +229,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "ai-panel",
     label: "Open an AI panel for this page",
     words: "ai assistant chat claude ask side panel beside several at once",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) openAiPanel(note);
@@ -227,6 +239,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "page-opens",
     label: "Open links from this page in…",
     words: "links sub-pages click new tab side peek stack right same tab where",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) askPageOpens(note.path);
@@ -236,6 +249,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "project-home",
     label: "Show or hide this project's home",
     words: "project dashboard overview",
+    needs: "project",
     run: () => {
       const note = openNote();
       if (note?.kind === "project") homeItem(note).onSelect();
@@ -245,6 +259,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "project-template",
     label: "Template for this project's new pages…",
     words: "project starter blank",
+    needs: "project",
     run: () => {
       const note = openNote();
       if (note?.kind === "project") templateItems(note)[0]!.onSelect();
@@ -264,6 +279,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "fold-properties",
     label: "Fold properties",
     words: "collapse hide tags properties page",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) foldProperties(note, true);
@@ -273,6 +289,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "unfold-properties",
     label: "Unfold properties",
     words: "expand show tags properties page",
+    needs: "page",
     run: () => {
       const note = openNote();
       if (note) foldProperties(note, false);
@@ -289,6 +306,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "page-comments",
     label: "Comments on this page",
     words: "comment review note feedback discuss resolve panel",
+    needs: "page",
     run: () => {
       if (openNote()) openComments();
     },
@@ -297,6 +315,7 @@ export const PAGE_COMMANDS: Command[] = [
     id: "highlight-selection",
     label: "Highlight the selected words",
     words: "mark web clip article quote colour color yellow green blue pink purple",
+    needs: "page",
     run: () => {
       if (openNote()) void highlightSelection();
     },

@@ -18,10 +18,10 @@ const CLICKS: [string, string][] = [
   ["Alt+click", "Open it in a split"],
 ];
 
-/** The person's keys for the first two sections: commands with a key. */
+/** The person's keys, by section: every command with a key. */
 function keySections(keymap: Record<string, string[]>): Section[] {
   const mac = isMac();
-  return KEY_SECTIONS.slice(0, 2).map(({ title, ids }) => ({
+  return KEY_SECTIONS.map(({ title, ids }) => ({
     title,
     rows: ids.filter((id) => keymap[id]?.length).map((id): [string, string] => [keymap[id]!.map((k) => formatBinding(k, mac)).join(" or "), commandLabel(id)]),
   }));
@@ -31,10 +31,11 @@ function keySections(keymap: Record<string, string[]>): Section[] {
 export function ShortcutsHelp() {
   const keymap = useKeys((s) => s.keymap);
   const close = () => useShell.getState().setShortcuts(false);
-  const [anywhere, tabs] = keySections(keymap);
+  const [anywhere, tabs, ...more] = keySections(keymap);
   const sections: Section[] = [
     anywhere!,
     { title: tabs!.title, rows: [...tabs!.rows, ...CLICKS.map(([keys, action]): [string, string] => [editorKeys(keys), action])] },
+    ...more.filter((section) => section.rows.length > 0),
     ...EDITOR_SHORTCUTS.map((section) => ({ ...section, rows: section.rows.map(([keys, action]): [string, string] => [editorKeys(keys), action]) })),
   ];
   return (
