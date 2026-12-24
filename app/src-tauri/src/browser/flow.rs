@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use kasten_core::clip::{Existing, Target, WebCapture};
+use kasten_core::clip::{Existing, Target, WebCapture, shown_title};
 use kasten_core::{NoteFile, NoteMeta};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State, Url, Webview, Wry};
@@ -50,6 +50,31 @@ async fn ask(browser: &Browser, view: &Webview<Wry>, kind: Kind) -> Result<Answe
     held(&browser.sessions).cancel(&label);
     held(&browser.waiters).remove(&label);
     result
+}
+
+/// The address of the page tab `id` shows: the one Kasten saw it arrive at,
+/// never one the page reports or one that is still on its way.
+fn address_of(browser: &Browser, view: &Webview<Wry>, id: &str) -> Result<Url, String> {
+    browser
+        .at(id, view.url().ok())
+        .filter(|url| policy::may_visit(url) && url.as_str() != "about:blank")
+        .ok_or_else(|| "Open a web page first".to_owned())
+}
+
+/// Asks the page at `url`. Another site's page may have come while the script
+/// ran, and have answered in its place: that is not taken for this one's.
+async fn ask_at(
+    browser: &Browser,
+    view: &Webview<Wry>,
+    id: &str,
+    url: &Url,
+    kind: Kind,
+) -> Result<Answer, String> {
+    let answer = ask(browser, view, kind).await?;
+    if address_of(browser, view, id)?.origin() != url.origin() {
+        return Err("The page changed while it was read. Try again".to_owned());
+    }
+    Ok(answer)
 }
 
 async fn ask_each_way(
@@ -160,14 +185,10 @@ pub async fn browser_capture(
     kind: String,
 ) -> Result<Previewed, String> {
     let view = live(&app, &browser, &id)?;
-    // The address Kasten saw the tab go to, never the one the page reports.
-    let url = view.url().map_err(|e| e.to_string())?;
-    if !policy::may_visit(&url) || url.as_str() == "about:blank" {
-        return Err("Open a web page first".to_owned());
-    }
+    let url = address_of(&browser, &view, &id)?;
     let (capture, what) = match kind.as_str() {
         "selection" => {
-            let answer = ask(&browser, &view, Kind::Selection).await?;
+            let answer = ask_at(&browser, &view, &id, &url, Kind::Selection).await?;
             let (html, text) = (nonblank(answer.html), nonblank(answer.text));
             if html.is_none() && text.is_none() {
                 return Err("Select some text on the page first".to_owned());
@@ -187,7 +208,7 @@ pub async fn browser_capture(
             let capture = match fetched(&chat, &url).await {
                 Ok(capture) => capture,
                 Err(why) => {
-                    let answer = ask(&browser, &view, Kind::Page)
+                    let answer = ask_at(&browser, &view, &id, &url, Kind::Page)
                         .await
                         .map_err(|e| format!("{why}. Reading the page as shown failed too: {e}"))?;
                     WebCapture {
@@ -362,14 +383,11 @@ pub async fn browser_page_meta(
     id: String,
 ) -> Result<PageMeta, String> {
     let view = live(&app, &browser, &id)?;
-    let url = view.url().map_err(|e| e.to_string())?;
-    if !policy::may_visit(&url) || url.as_str() == "about:blank" {
-        return Err("Open a web page first".to_owned());
-    }
-    let answer = ask(&browser, &view, Kind::Meta).await?;
+    let url = address_of(&browser, &view, &id)?;
+    let answer = ask_at(&browser, &view, &id, &url, Kind::Meta).await?;
     Ok(PageMeta {
         url: url.to_string(),
-        title: answer.title,
+        title: shown_title(&answer.title),
         meta: answer.html,
     })
 }
