@@ -143,6 +143,42 @@
       "file": "by-hand.animation.svg",
       "edit": {},
       "gives": "by-hand.animation.svg"
+    },
+    {
+      "name": "a setting in a file a drawing program saved again: what it keeps at the top stays",
+      "file": "drawn.animation.svg",
+      "edit": {
+        "settings": {
+          "loop": true
+        }
+      },
+      "gives": "drawn-loop.animation.svg"
+    },
+    {
+      "name": "the size, the name and the words about it, each in its place",
+      "file": "drawn.animation.svg",
+      "edit": {
+        "settings": {
+          "title": "A <ball>",
+          "description": "It bounces",
+          "width": 640,
+          "height": 300
+        }
+      },
+      "gives": "drawn-head.animation.svg"
+    },
+    {
+      "name": "and taken out again",
+      "file": "drawn-head.animation.svg",
+      "edit": {
+        "settings": {
+          "title": "Ball",
+          "description": null,
+          "width": 960,
+          "height": 540
+        }
+      },
+      "gives": "drawn-back.animation.svg"
     }
   ],
   "refused": [
