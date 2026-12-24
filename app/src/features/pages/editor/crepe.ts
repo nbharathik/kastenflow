@@ -5,7 +5,9 @@ import type { Extension } from "@codemirror/state";
 import { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
+import { clipboard as milkdownClipboard } from "@milkdown/kit/plugin/clipboard";
 import { indentConfig } from "@milkdown/kit/plugin/indent";
+import { uploadPlugin } from "@milkdown/kit/plugin/upload";
 import { syncHeadingIdPlugin } from "@milkdown/kit/preset/commonmark";
 import type { Node } from "@milkdown/kit/prose/model";
 
@@ -36,6 +38,8 @@ import { listItemView } from "./blocks/list-item-view";
 import { wikiLinkView } from "./blocks/wikilink-view";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
 import { sectionsPlugin, smartDecorations } from "./sections/sections";
+import { clipboardPlugin } from "./clipboard";
+import { pastedCells } from "./clipboard/cells";
 import { configureTextEscaping } from "./escaping";
 import { fileProviderCtx, type FileProvider } from "./files";
 import { linkProviderCtx, type LinkProvider } from "./links";
@@ -139,6 +143,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
   // A heading's id is set when it is drawn. Nothing reads ids kept in step with every letter typed, and
   // keeping them so takes a second pass over the whole page each time.
   void crepe.editor.remove(syncHeadingIdPlugin);
+  // Copy and paste are Kasten's own, in clipboard/ and paste-files.ts.
+  void crepe.editor.remove([milkdownClipboard, uploadPlugin]);
   crepe.editor
     .config(configureTextEscaping)
     .config(configureMarkdownStyle)
@@ -171,6 +177,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pasteFiles)
     .use(pasteBig)
     .use(pasteLink)
+    .use([clipboardPlugin, pastedCells].flat())
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
