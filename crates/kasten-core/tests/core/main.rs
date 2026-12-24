@@ -73,6 +73,7 @@ mod comments;
 mod concurrency;
 mod convert;
 mod crash;
+mod days;
 mod deck_agent;
 mod deck_import;
 mod deck_limits;

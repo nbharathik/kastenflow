@@ -75,7 +75,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Ticks or unticks one to-do (a `- [ ]` line) in a note, changing only that check box. Give the line and the note's hash from list_tasks; a note that changed since is refused, so read the to-dos again."
+        description = "Ticks or unticks one to-do (a `- [ ]` line) in a note, changing only that check box. One that ends in words like `every monday` keeps its done line and gets its next one under it (`next` tells its line and day); unticking takes that back. Give the line and the note's hash from list_tasks; a note that changed since is refused, so read the to-dos again."
     )]
     async fn set_task(
         &self,

@@ -61,6 +61,7 @@ mod preimage;
 pub mod props;
 mod readable;
 mod rename;
+pub mod repeat;
 pub mod replace;
 mod rollback;
 mod save;
@@ -94,6 +95,7 @@ pub use engine::DiagramPicture;
 pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
+pub use engine::TaskSet;
 pub use engine::{Activity, ActivityIndex};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,
