@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import type { VaultClient } from "../../../lib/vault/types";
 import { Wait } from "../../../ui/Wait";
 import { useWorkspace } from "../../workspace/store";
+import { boardTitle, useBoards } from "../store";
 import { Canvas } from "./Canvas";
 import { BoardContext } from "./context";
 import { BoardController, type BoardDeps } from "./state/controller";
@@ -27,7 +28,8 @@ export function boardDeps(client: VaultClient, path: string): BoardDeps {
   return {
     client,
     notes: () => workspace().notes,
-    toast: (text) => workspace().toast(text),
+    title: () => boardTitle(useBoards.getState().list, path),
+    toast: (text, action) => workspace().toast(text, action),
     open: (file, how) => workspace().openPath(file, how),
     create: (draft) => workspace().create(draft, false),
     trash: async (file) => void (await workspace().trash(file)),

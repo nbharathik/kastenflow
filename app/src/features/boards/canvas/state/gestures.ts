@@ -49,10 +49,15 @@ export function nudge(board: BoardController, dx: number, dy: number): void {
 /** A web address as typed: `example.com` means `https://example.com`. */
 export const webAddress = (text: string) => (/^[a-z][a-z0-9+.-]*:/i.test(text.trim()) ? text.trim() : `https://${text.trim()}`);
 
-/** A sticky's text, a section's label or a link's address. */
+/** A sticky's text, a section's label or a link's address, as its field is left. */
 export function setText(board: BoardController, id: string, typed: string): void {
-  const node = board.node(id);
   board.store.setState({ editing: null });
+  putText(board, id, typed);
+}
+
+/** The same with its field still open. */
+export function putText(board: BoardController, id: string, typed: string): void {
+  const node = board.node(id);
   if (!node) return;
   if (node.kind === "link" && !typed.trim()) return;
   const text = node.kind === "link" ? webAddress(typed) : typed;
@@ -130,6 +135,11 @@ export interface EdgeStyle {
 
 export function restyleEdge(board: BoardController, id: string, style: EdgeStyle): void {
   board.store.setState({ editing: null });
+  putEdge(board, id, style);
+}
+
+/** The same with the field of its label still open. */
+export function putEdge(board: BoardController, id: string, style: EdgeStyle): void {
   const edge = board.doc.edges.find((e) => e.id === id);
   if (!edge) return;
   const same = (Object.keys(style) as (keyof EdgeStyle)[]).every((key) => (style[key] ?? "") === (edge[key] ?? ""));
