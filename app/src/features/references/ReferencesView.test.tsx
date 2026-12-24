@@ -3,6 +3,7 @@
 // key and adding a paper, all against the preview's own vault.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MANAGED_BIB } from "../../lib/vault/reference-types";
@@ -186,6 +187,25 @@ describe("a reference's panel", () => {
     const file = await vault.references();
     expect(file).toContain("note = {kept}");
     expect(file).toContain("@article{vaswani2017attention,");
+  });
+
+  it("keeps what is being typed in an entry when its tab is shown again", async () => {
+    await setup();
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <ReferencesView />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    fireEvent.click(await screen.findByRole("button", { name: "thin" }));
+    const panel = within(await screen.findByRole("complementary", { name: "thin" }));
+    fireEvent.click(panel.getByRole("button", { name: "BibTeX" }));
+    const box = (await panel.findByRole("textbox", { name: /BibTeX for/ })) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "@misc{thin, title = {Half" } });
+    view.rerender(tab("hidden"));
+    await act(async () => view.rerender(tab("visible")));
+    expect(panel.getByRole("textbox", { name: /BibTeX for/ })).toBe(box);
+    expect(box.value).toBe("@misc{thin, title = {Half");
   });
 
   it("copies a reference as a citation, as BibTeX, as a link and as the text that cites it", async () => {

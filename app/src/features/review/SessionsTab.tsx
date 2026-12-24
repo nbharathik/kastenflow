@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useNews } from "../../lib/use-kept";
 import type { Checkpoint, CommitInfo, SessionInfo, Undone } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { useWorkspace } from "../workspace/store";
@@ -67,8 +68,10 @@ interface RowProps {
 function SessionRow({ session, commits, checkpoints, undone, onChanged, focus }: RowProps) {
   const [open, setOpen] = useState(focus !== null);
   const row = useRef<HTMLLIElement>(null);
+  // Once for each time it is asked for: shown again with its tab, a session that was folded since stays folded.
+  const askedAgain = useNews();
   useEffect(() => {
-    if (!focus) return;
+    if (!askedAgain(focus) || !focus) return;
     setOpen(true);
     row.current?.scrollIntoView({ block: "nearest" });
   }, [focus]);

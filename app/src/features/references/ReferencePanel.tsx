@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from "react";
 
 import { Button, IconButton } from "../../ui/Button";
 import { Segmented } from "../../ui/Segmented";
+import { useNews } from "../../lib/use-kept";
 import { MANAGED_BIB, type Bibliography, type KeyUses } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
 import { renderEntry } from "./bibtex";
@@ -37,12 +38,14 @@ interface Props {
 function useEntryText(row: RefRow, bib: Bibliography, wanted: boolean): { raw: string | null; loading: boolean } {
   const [state, setState] = useState<{ raw: string | null; loading: boolean }>({ raw: null, loading: true });
   const hash = row.managed ? bib.managed.hash : (bib.external.find((f) => f.path === row.file)?.hash ?? "");
+  const otherEntry = useNews();
   useEffect(() => {
     if (!wanted) return;
     const { client } = useWorkspace.getState();
     if (!client) return;
     let cancelled = false;
-    setState({ raw: null, loading: true });
+    // The same entry again (its tab is shown again) stays as it is while it is read, with what is being typed in it.
+    if (otherEntry(row.file, row.key, hash)) setState({ raw: null, loading: true });
     client.references().then(
       (all) => {
         if (cancelled) return;
