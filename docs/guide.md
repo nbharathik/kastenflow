@@ -148,10 +148,17 @@ again on the new computer. More ways to back up are under
 
 **Settings.** The gear at the foot of the sidebar (or **Settings** in the palette) opens a window of two panes: the groups on the left, under General, Connect, Data and System, and one group at a time on the right. Type in the box at the top of the list, or press `/` (Ctrl+F works too), to search every setting at once: the list shows how many each group has, the right pane shows what was found with the words marked, and Escape clears the search. It finds keyboard shortcuts by the name of their command too (choosing one opens the key editor at that row), and each group remembers how far you had scrolled. A **?** beside a name explains it, a dot marks a setting you changed, and the arrow beside it puts it back. The palette also opens a group or a single setting, for example **Settings: Appearance**. In a narrow pane the list becomes a drop-down.
 
+**From the keyboard.**
+- Ctrl+K finds any page or command; it lists only what can be done where you are. **Keyboard shortcuts** (Ctrl+Shift+/) shows every key, and Settings → Keyboard shortcuts changes them.
+- F6 goes from the sidebar to the tabs, the page, the panel, the chat and the notices, and Shift+F6 goes back; each remembers where you were in it. In a deck they go through the editor's own parts first. The first Tab in the window is **Go to the page**.
+- In a menu, a letter goes to the entry that starts with it, → opens the menu beside an entry and ← closes it. Escape closes one thing at a time, and you are back where you were.
+- Ctrl+Z in a page, on a whiteboard or in a deck undoes your last edit there. Anywhere else it takes back the last thing you did in the window, such as a move, a rename or a ticked to-do, up to twenty of them; Ctrl+Shift+Z does it again where that is safe. If something changed since, it is left as it is and a notice says so. History still has every version.
+
 **Bring your notes.** Choose **Import notes…** in the palette, or **Import…** in Settings → Vault. See [Coming from another app](#coming-from-another-app). An Obsidian vault can also be opened as it is, with its folders kept as folders.
 
 **Keep an eye on things.**
 - The status bar has one indicator for the state of your vault: **Saved** (with when it was last backed up), **Saving…**, **Indexing…**, **External changes** (another program changed files), **Proposed** (agent changes wait for your review), **Stale** or **Failed**; when more than one applies it shows the first and a `+` count. Click it to go to what needs a look: Review when changes wait for you, otherwise the health card below.
+- A notice at the bottom right says what was done, with **Undo** where there is one. One that says something went wrong stays until you close it, with **Try again** or **Details** where they help. The last twenty can be read again from the small ⓘ in the status bar, or with **Show the last notices** in the palette.
 - Settings → History and backup has a **Vault health** card with a line for each area: saving and indexing, history and backup, changes made outside KastenFlow (conflict copies), proposed changes, references and files (broken links, missing pictures, damaged history; **Check now** runs the check), the pictures of diagrams, search by meaning, and whether the diagram editor and the browser, which some features need, are on. Looking at it changes nothing. A problem has a button to the item itself or to a preview of the repair, such as moving a conflict copy to the trash, making the page a broken link points to, or drawing a diagram's picture again; nothing is repaired until you confirm.
 - A board, a deck or a diagram shown in a page gets a small **Updated** chip when it changes while the page is open; click the chip to put it away.
 
@@ -676,9 +683,9 @@ web links in**; Shift+click uses the other way).
   closes the one you used least recently, never the page beside a slide.
 - Some sites, Google among them, may refuse to sign you in inside an embedded
   browser. The arrow beside the address opens the page in your system browser.
-- **What a page may use.** KastenFlow gives a page no camera, microphone,
-  location, clipboard or notifications. On Windows the system asks you, naming
-  the site; on macOS and Linux a page never gets them.
+- **What a page may use.** On macOS and Linux a page gets no camera, microphone,
+  location or notifications, and your clipboard only when you paste. On Windows
+  the system asks you before a page gets any of these, and names the site.
 - Menus and dialogs that open over a page hide it for a moment, as a web page
   is drawn above everything else in the window. **Clear browsing data** is in
   Settings → Browser. On a Mac it needs macOS 14 or later: before that the

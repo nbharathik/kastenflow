@@ -8,9 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readFileSync } from "node:fs";
 
+import { announceIn } from "../../../lib/say";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
-import { useChat } from "../store";
+import { flushStream, useChat } from "../store";
 import { CLAUDE, resetChat, scriptedChat, type Scripted } from "../test-kit";
 import type { Answer, Part } from "../thread";
 import { Conversation } from "./Conversation";
@@ -155,22 +156,29 @@ describe("scrolling", () => {
 });
 
 describe("saying what happened", () => {
-  it("holds the log back while it streams and says 'Answer finished' once, in a region of its own", async () => {
+  it("says an answer by whole paragraphs and how it ended, and keeps the log itself silent", async () => {
+    const region = document.createElement("div");
+    announceIn("polite", region);
     const { id, box } = await show();
     const log = () => screen.getByRole("log");
-    const said = () => document.querySelector("[data-announcer]")!.textContent;
+    const said = () => [...region.children].map((line) => line.textContent);
     await send(box, "One");
+    expect(log().getAttribute("aria-live")).toBe("off");
     expect(log().getAttribute("aria-busy")).toBe("true");
-    expect(said()).toBe("");
-    act(() => chat.emit({ chat: id, turn: "turn-1", kind: "text", text: "Words." }));
+    expect(said()).toEqual(["Answering"]);
+    act(() => chat.emit({ chat: id, turn: "turn-1", kind: "text", text: "The first **par" }));
+    act(() => chat.emit({ chat: id, turn: "turn-1", kind: "text", text: "agraph**.\n\nThe sec" }));
+    act(() => flushStream());
+    expect(said()).toEqual(["Answering", "The first paragraph."]);
+    act(() => chat.emit({ chat: id, turn: "turn-1", kind: "text", text: "ond." }));
     act(() => chat.emit({ chat: id, turn: "turn-1", kind: "done" }));
     expect(log().getAttribute("aria-busy")).toBe("false");
-    expect(said()).toBe("Answer finished");
-    // The next turn clears it, so the same words are announced again.
+    expect(said()).toEqual(["Answering", "The first paragraph.", "The second.", "Answer finished"]);
+    // The next turn is said again.
     await send(box, "Two");
-    expect(said()).toBe("");
     act(() => chat.emit({ chat: id, turn: "turn-2", kind: "done" }));
-    expect(said()).toBe("Answer finished");
+    expect(said().slice(4)).toEqual(["Answering", "Answer finished"]);
+    announceIn("polite", null);
   });
 });
 

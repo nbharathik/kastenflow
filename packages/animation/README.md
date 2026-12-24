@@ -8,6 +8,7 @@ in plain words, and stills, step pictures and films from any of them. React is o
 - `src/file/`: reads and writes `*.animation.svg` (also by itself as `@kasten-slides/animation/file`).
 - `src/`: the box, the player, the checks, pictures and films, and the React component.
 - `gallery/`: ready examples, real files.
+- `short-help.md`: the help in a few lines, for the description of an agent's tool.
 
 How a program is written is in `docs/animations.md` and `skills/kasten-animations/SKILL.md`; the file in `docs/vault-format.md`.
 

@@ -1,8 +1,9 @@
 //! System notifications, only while Kasten is in the background and only
 //! when the person hasn't switched them off in Settings: the backup has
-//! started failing, the backup file has, a new version is ready, and, once,
-//! that closing the window left Kasten running. The words never carry a
-//! note's title or text.
+//! started failing, the backup file has, the backup is paused because its
+//! repository is public, a backup asked for from the tray is done, a new
+//! version is ready, and, once, that closing the window left Kasten running.
+//! The words never carry a note's title or text.
 
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
@@ -14,6 +15,12 @@ use crate::closing::MAIN;
 pub enum Notice {
     BackupFailing,
     BackupFileFailing,
+    /// The backup repository is public and nobody said they want that.
+    BackupPublic,
+    /// "Back up now" from the tray went well; `words` say what it did.
+    BackedUp {
+        words: String,
+    },
     UpdateReady {
         version: String,
     },
@@ -32,12 +39,17 @@ impl Notice {
         match self {
             Notice::BackupFailing => (
                 "KastenFlow can't back up",
-                "Your notes are safe on this computer, but the backup isn't getting them. Open Settings → History and backup to see why.".into(),
+                "Your notes are safe on this computer, but the backup isn't getting them. Open Settings, Backup to see why.".into(),
             ),
             Notice::BackupFileFailing => (
                 "KastenFlow can't write the backup file",
-                "Your notes are safe on this computer. Open Settings → History and backup to see why.".into(),
+                "Your notes are safe on this computer. Open Settings, Backup to see why.".into(),
             ),
+            Notice::BackupPublic => (
+                "KastenFlow paused the backup",
+                "The backup repository is public, so anyone can read your notes. Open KastenFlow to make it private, or to keep it public.".into(),
+            ),
+            Notice::BackedUp { words } => ("KastenFlow backup", words.clone()),
             Notice::UpdateReady { version } => ("KastenFlow update ready", format!("Version {version} installs when you restart KastenFlow.")),
             Notice::KeepsRunning => (
                 "KastenFlow is still running",
@@ -129,6 +141,10 @@ mod tests {
         for notice in [
             Notice::BackupFailing,
             Notice::BackupFileFailing,
+            Notice::BackupPublic,
+            Notice::BackedUp {
+                words: "Backed up: 2 changes sent.".into(),
+            },
             Notice::KeepsRunning,
             Notice::ChatAnswered,
             Notice::ChatNeedsYou,

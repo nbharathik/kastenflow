@@ -496,8 +496,8 @@ theme's colour and width; list items that have not come yet keep their room and 
 nothing; the step label says the step.
 
 - The title placeholder gets ` (k/N+1)` after it **in the file only**: `ReAct (3/8)`.
-- Each of the slides carries the original notes and then a last line naming the
-  slide and the page, `[kasten s-91c2ab3d step 3/8]`.
+- Each of the slides carries the original notes, and a tag that names the slide and
+  the page, `s-91c2ab3d step 3/8`, which PowerPoint keeps and does not show.
 - A hidden or backup slide is hidden, or left out, on all its pages. A section
   starts at the first page of its slide and holds all of them. A link to a slide
   goes to its first page.
@@ -794,10 +794,12 @@ slides, sections, and the theme, layouts and master. What a deck cannot hold bec
 and everything else that was changed or left out is listed in the report, which
 names the slide. A file this crate exports imports as the deck it was made from,
 to within half a unit. The slides can be added to a deck (in its own look),
-replace it, or come in as a new version of it: an export puts `[kasten <slide id>]`
-last in each slide's notes (`markers` in the export options), and a new version is
-matched to the deck by those, so slides, boxes and words that are still in the file
-keep their ids. Slides that only differ by a box or two (a build made by copying)
+replace it, or come in as a new version of it: an export gives each slide a tag
+named `KASTEN` with the slide's id (`markers` in the export options; an older export
+has the line `[kasten <slide id>]` in the notes instead, which is still read), and a
+new version is matched to the deck by those, so slides, boxes and words that are still
+in the file keep their ids. Slides whose tag another program did not keep are matched
+by their title and place. Slides that only differ by a box or two (a build made by copying)
 can be collapsed into one slide with steps, when asked (`collapse_slides`); nothing
 is collapsed on its own.
 

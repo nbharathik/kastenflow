@@ -66,7 +66,7 @@ impl Kasten {
             .file_at(rev, path)?
             .ok_or_else(|| Error::NotFound(format!("{path} at {rev}")))?;
         let label = when(history, rev);
-        self.apply(actor, "restore_version", false, now.millis, |vault| {
+        let note = self.apply(actor, "restore_version", false, now.millis, |vault| {
             let file = vault.path_of(path)?;
             if let Some(dir) = file.parent() {
                 fs::create_dir_all(dir)?;
@@ -78,7 +78,8 @@ impl Kasten {
                 paths: vec![path.to_owned()],
                 value: note,
             })
-        })
+        })?;
+        Ok(self.remembered(note))
     }
 
     /// Puts every tracked file back as it was at `rev`, as one new commit,

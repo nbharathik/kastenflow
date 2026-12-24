@@ -83,7 +83,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     set({ notes });
   }
 
-  const { apply, actions } = layoutSlice(set as never, get);
+  const { apply, opened, actions } = layoutSlice(set as never, get);
   const noteOps = noteActions(set, get, {
     attempt,
     upsert,
@@ -212,8 +212,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       if (way.how === "split") return get().splitRight(place);
       if (way.how === "right") return get().openRight(place);
       if (way.how === "stack" && place.path) return get().openInStack(place.path);
-      apply(tabs.navigate(get().layout, place));
-      get().recentVisit(place);
+      opened(tabs.navigate(get().layout, place), place);
     },
 
     recentVisit(place) {

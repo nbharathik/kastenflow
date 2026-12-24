@@ -2,7 +2,7 @@
 // reload that takes the write in puts the caret and the scroll position back
 // where they were, and takes no focus from where the person is typing.
 
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -90,7 +90,7 @@ describe("a page in the window", () => {
     const editor = await screen.findByTestId("page-editor", {}, { timeout: 20_000 });
     await expect.poll(() => editor.textContent, { timeout: 20_000 }).toContain("Second paragraph.");
     const scroller = document.querySelector<HTMLElement>(".kasten-page-main")!;
-    scroller.scrollTop = 240;
+    fireEvent.scroll(scroller, { target: { scrollTop: 240 } });
     const message = screen.getByRole("textbox", { name: "Chat message" });
     message.focus();
 

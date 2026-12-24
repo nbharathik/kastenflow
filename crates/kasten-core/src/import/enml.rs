@@ -16,13 +16,13 @@ const PLAIN: char = '\u{e003}';
 const LINK: char = '\u{e004}';
 const LINK_END: char = '\u{e005}';
 
-/// Finds the path in the export of the file with an MD5.
-type FindFile<'a> = &'a dyn Fn(&str) -> Option<String>;
+/// The path in the export of the file with this MD5.
+type FileByHash<'a> = &'a dyn Fn(&str) -> Option<String>;
 
 /// What a note's HTML names: its files by hash, and the titles of the other notes.
 #[derive(Default)]
 pub(crate) struct Around<'a> {
-    pub file: Option<FindFile<'a>>,
+    pub file: Option<FileByHash<'a>>,
     pub titles: Option<&'a HashSet<String>>,
 }
 

@@ -63,7 +63,7 @@ function HourBody({ week, today, items, tasks, mentions, made, events, colors, d
   }, [first]);
 
   return (
-    <div ref={scroller} className="kasten-cal-hours" tabIndex={0} role="region" aria-label="Hours of the week">
+    <div ref={scroller} className="kasten-cal-hours" data-keep-scroll="hours" tabIndex={0} role="region" aria-label="Hours of the week">
       <div className="kasten-cal-hours-gutter" aria-hidden="true">
         {HOURS.slice(1).map((hour) => (
           <span key={hour} style={{ top: hour * HOUR_PX }}>

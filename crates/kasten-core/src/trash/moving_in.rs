@@ -40,6 +40,12 @@ pub(crate) fn trash_collection(vault: &Vault, rel: &str, now: Instant) -> Result
     Ok(went.remove(0))
 }
 
+/// Moves an animation and the sidecar that describes it (which is not listed
+/// apart) into one new trash folder; returns where each went.
+pub(crate) fn trash_animation(vault: &Vault, rels: &[String], now: Instant) -> Result<Vec<String>> {
+    trash_kinds(vault, rels, now, &[crate::animation::EXT, ".json"])
+}
+
 fn trash_kinds(
     vault: &Vault,
     rels: &[String],

@@ -99,6 +99,9 @@ impl Kasten {
         if folder_of_page(path).is_some() {
             return self.trash_project(actor, path, now);
         }
+        if crate::animation::is_path(path) {
+            return self.trash_animation(actor, path, now);
+        }
         self.apply(actor, "trash_note", false, now.millis, |vault| {
             let title = title_of(vault, path);
             let going = self.going_with(path)?.files;

@@ -26,6 +26,7 @@ pub const SLIDE_LAYOUT: &str = office!("slideLayout");
 pub const SLIDE: &str = office!("slide");
 pub const NOTES_MASTER: &str = office!("notesMaster");
 pub const NOTES_SLIDE: &str = office!("notesSlide");
+pub const TAGS: &str = office!("tags");
 pub const THEME: &str = office!("theme");
 pub const PRES_PROPS: &str = office!("presProps");
 pub const VIEW_PROPS: &str = office!("viewProps");
