@@ -8,6 +8,15 @@
     justify-content: center;
     pointer-events: none;
   }
+  .ui-pickbar-place:not(.is-inline) {
+    container-type: inline-size;
+  }
+  /* In a narrow list the keys go before the words wrap. */
+  @container (max-width: 560px) {
+    .ui-pickbar .ui-kbd {
+      display: none;
+    }
+  }
   /* In the flow at the end of what scrolls: over the rows until the last one is reached, and then after it. */
   .ui-pickbar-place.is-foot {
     position: sticky;

@@ -107,6 +107,10 @@
   .ui-list[data-by-keys]:focus-within .ui-row[data-current] .ui-row-check {
     opacity: 1;
   }
+  /* Hidden, not only see-through: forced colours would paint the tick. */
+  .ui-row-check[aria-checked="false"] > svg {
+    visibility: hidden;
+  }
   .ui-row-check[aria-checked="true"] {
     border-color: var(--color-accent);
     background: var(--color-accent);

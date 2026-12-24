@@ -92,3 +92,16 @@
     right: 34px;
   }
 }
+
+/* While rows are picked the table gives the bar its room under it, so its last
+   rows and its sums are never behind the bar. */
+.kasten-tagdb-body:has(> .kasten-table.has-picks) {
+  display: flex;
+  flex-direction: column;
+  min-height: 380px;
+
+  & > .kasten-table {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+}
