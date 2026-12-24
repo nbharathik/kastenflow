@@ -115,7 +115,8 @@ export function TabStrip({ pane, actions = false }: { pane: Pane; actions?: bool
   };
 
   return (
-    <div className="kasten-tabs flex h-9 shrink-0">
+    // A press on a tab leaves a text box that is open on a slide as it is, for when its tab comes back.
+    <div className="kasten-tabs flex h-9 shrink-0" data-ks-keep-focus="">
       <div
         ref={list}
         role="tablist"
