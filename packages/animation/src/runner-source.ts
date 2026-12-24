@@ -1,11 +1,14 @@
-// The frame's own page as one text, for places without the app's scheme: the browser preview, `slides dev` and an exported page put it
-// in a `srcdoc` frame. The files are the ones the app serves, in the same order, with the same policy written in.
+// The frame's own page as one text. `frame.html` names its files and their order, `door.html` is the page around it; both are put
+// together here from the files, and in the same way by the app, which serves the result under its own closed scheme.
 
 import base from "../runner/base.js?raw";
 import charts from "../runner/charts.js?raw";
 import clock from "../runner/clock.js?raw";
+import doorPage from "../runner/door.html?raw";
+import door from "../runner/door.js?raw";
 import engine from "../runner/engine.js?raw";
 import css from "../runner/frame.css?raw";
+import framePage from "../runner/frame.html?raw";
 import look from "../runner/look.js?raw";
 import names from "../runner/names.js?raw";
 import people from "../runner/people.js?raw";
@@ -16,21 +19,20 @@ import story from "../runner/story.js?raw";
 import text from "../runner/text.js?raw";
 import things from "../runner/things.js?raw";
 
-/** The frame's scripts, in the order they are loaded. */
-export const RUNNER_SCRIPTS: readonly string[] = [clock, base, things, shapes, text, place, story, people, charts, engine, look, names, runner];
-
-/** Nothing from outside: no request, no picture but one that is handed in, no frame, no form. Only the scripts written in run. */
-export const FRAME_POLICY =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
+const FILES: Record<string, string> = { base, charts, clock, door, engine, look, names, people, place, runner, shapes, story, text, things };
 
 /** A script inside HTML must not hold the words that would end it. */
 const inScript = (code: string): string => code.replace(/<\/(script)/gi, "<\\/$1").replace(/<!--/g, "<\\!--");
+const withFiles = (page: string): string =>
+  page
+    .replace(/<link rel="stylesheet" href="frame\.css" \/>/, () => `<style>${css}</style>`)
+    .replace(/<script src="(\w+)\.js"><\/script>/g, (_, name: string) => `<script>${inScript(FILES[name]!)}</script>`);
+/** Data in a script element: no `<` is left that could end it. */
+const asData = (value: unknown): string => JSON.stringify(value).replace(/</g, "\\u003c");
 
-let page: string | null = null;
-/** The whole page of the frame. */
-export function runnerPage(): string {
-  page ??= `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${FRAME_POLICY}"><title>Animation</title><style>${css}</style>${RUNNER_SCRIPTS.slice(0, -1)
-    .map((code) => `<script>${inScript(code)}</script>`)
-    .join("")}</head><body><script>${inScript(runner)}</script></body></html>`;
-  return page;
+let ready: string | null = null;
+/** The page of the frame: the outer page, with the inner one written into it, and with its own work when it stands alone. */
+export function runnerPage(job?: unknown): string {
+  ready ??= withFiles(doorPage).replace('<script id="page" type="application/json">', (tag) => tag + asData(withFiles(framePage)));
+  return job === undefined ? ready : ready.replace('<script id="job" type="application/json">', (tag) => tag + asData(job));
 }

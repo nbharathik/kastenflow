@@ -169,6 +169,12 @@
     get to() {
       return (values, seconds, ease) => A.changeTo(this, values, seconds, ease);
     }
+    /** Manim's way to say it: `play(c.animate.shift(100, 0))`. */
+    get animate() {
+      const by = (x, y = 0) => this.to({ x: this.x + x, y: this.y + y });
+      const go = (...place) => this.to({ at: A.pair(...place) });
+      return { shift: by, moveBy: by, moveTo: go, move_to: go, scale: (k) => this.to({ scale: this.now.scale * k }), set: (values) => this.to(values) };
+    }
     set to(end) {
       this.set("to", end);
     }

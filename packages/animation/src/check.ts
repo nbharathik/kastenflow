@@ -70,7 +70,7 @@ async function look(player: Player, file: AnimationFile, state: PlayerState): Pr
   const remarks: Remark[] = [];
   const add = (remark: Remark): void => {
     // The same words in the same trouble are named once, whatever the step.
-    const key = (m: string) => m.replace(/ (?:at the end of|in) step .*$/, "");
+    const key = (m: string) => m.replace(/ at the end of step .*$/, "");
     if (!remarks.some((r) => key(r.message) === key(remark.message))) remarks.push(remark);
   };
   const pictures: { at: Moment; label: string; svg: string }[] = [];
