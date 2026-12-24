@@ -8,7 +8,7 @@ import type { Node } from "@milkdown/kit/prose/model";
 import { TextSelection } from "@milkdown/kit/prose/state";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { useTestEditor } from "../../../test/editor";
+import { findText, useTestEditor } from "../../../test/editor";
 import { BIG_PASTE_CHARS, bigPasteBusy, finishBigPaste, onBigPasteSettled } from "./paste-big";
 
 const editor = useTestEditor();
@@ -165,6 +165,22 @@ describe("the page while it goes in", () => {
     expect(editor.view.state.selection.$head.parent.textContent).toBe("End.");
     editor.type("!");
     expect(editor.save()).toBe(`Start.${text}\nEnd.!\n`);
+  });
+
+  it("keeps what is written meanwhile in the list that still goes on", async () => {
+    const items = Array.from({ length: 900 }, (_, i) => `- Item ${i} of a list that goes on`).join("\n");
+    const mine = `${items.replace("Item 1 ", "Item 1 (mine) ").replace("Item 2 of", "Item 2 **of**")}\n`;
+    editor.open("");
+    paste({ "text/plain": items });
+    await halfWay();
+    editor.caret("Item 1 ", true).type("(mine) ");
+    const { state } = editor.view;
+    const of = findText(state.doc, "Item 2 of") + "Item 2 ".length;
+    editor.view.dispatch(state.tr.addMark(of, of + 2, state.schema.marks.strong!.create()));
+    const halfway = editor.save();
+    await settled();
+    expect(editor.save()).toBe(mine);
+    expect(halfway).toBe(mine);
   });
 
   it("gets a turn between parts, of which none is large, and is saved once, at the end", async () => {

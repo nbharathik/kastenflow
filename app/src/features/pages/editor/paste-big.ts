@@ -41,6 +41,8 @@ interface Going {
   arrival: Arrival<Node> | null;
   /** Blocks that landed and the note was not told of, because the last of them is not complete. */
   waiting: number;
+  /** The last block the note was told of, as it was then: the next part may go on with it. */
+  told: Node | null;
 }
 
 /** Where a paste is in the page, kept in step with every change. */
@@ -162,7 +164,7 @@ function begin(view: EditorView, feed: Feed): boolean {
     const later = tr.mapping.slice(i + 1);
     map.forEach((_from, _to, start, end) => void ([from, to] = [Math.min(from, later.map(start, -1)), Math.max(to, later.map(end, 1))]));
   });
-  const going: Going = { feed, size: PART_CHARS, running: false, arrival: null, waiting: feed.midway ? 1 : 0 };
+  const going: Going = { feed, size: PART_CHARS, running: false, arrival: null, waiting: feed.midway ? 1 : 0, told: null };
   view.dispatch(closeHistory(tr).scrollIntoView().setMeta("paste", true).setMeta("uiEvent", "paste").setMeta(key, { start: { going, from, to, seam, gone: null } } satisfies Meta));
   tellNote(view, going);
   return true;
@@ -182,6 +184,7 @@ function tellNote(view: EditorView, going: Going): void {
   // Nothing is still to come with a paste that was taken back.
   const rest = () => (live(view.state).some((one) => one.going === going) ? feed.rest() : null);
   going.arrival = arrivalsIn(view)?.begin(topLevel(doc), at, rest, { first: feed.first.own, last: feed.last.own }) ?? null;
+  going.told = $seam.nodeBefore;
 }
 
 /** Whether the caret is on the screen: the page then goes on showing it while blocks land above it. */
@@ -201,25 +204,32 @@ function land(view: EditorView, track: Track): boolean {
     return false;
   }
   const tr = view.state.tr;
-  const { joined } = put(tr, betweenBlocks(tr.doc, track.seam!), part);
+  const seam = betweenBlocks(tr.doc, track.seam!);
+  const before = tr.doc.resolve(seam).nodeBefore;
+  const { joined } = put(tr, seam, part);
   if (caretShown(view)) tr.scrollIntoView();
   view.dispatch(tr.setMeta("addToHistory", false));
-  landed(view, going, part, joined);
+  landed(view, going, part, joined ? before : null);
   return true;
 }
 
-/** Hands the note the blocks that landed before the seam, with their own Markdown. */
-function landed(view: EditorView, going: Going, part: Part, joined: boolean): void {
+/** Hands the note the blocks that landed before the seam, with their own Markdown. `grown` is the block the first of them went on
+ * with, as it was before. */
+function landed(view: EditorView, going: Going, part: Part, grown: Node | null): void {
   const arrivals = arrivalsIn(view);
   const seam = live(view.state).find((one) => one.going === going)?.seam;
   if (!going.arrival || !arrivals || seam == null) return;
   const { doc } = view.state;
   const $seam = doc.resolve(seam);
-  const count = part.own ? part.nodes.length : (going.waiting += part.nodes.length - (joined ? 1 : 0));
+  const count = part.own ? part.nodes.length : (going.waiting += part.nodes.length - (grown ? 1 : 0));
   if (!part.own && going.feed.midway) return;
   going.waiting = 0;
   const nodes = $seam.depth > 0 ? [] : topLevel(doc).slice(Math.max(0, $seam.index() - count), $seam.index());
-  if (!arrivals.land(going.arrival, nodes, part.own, joined && part.own !== null)) forget(view, going);
+  const { told } = going;
+  // Somebody wrote in the list this part goes on with: the note is told what was pasted, so that a save sees what is new in it.
+  if (part.own && grown && told && nodes[0] && !grown.eq(told)) nodes[0] = told.copy(told.content.append(part.nodes[0]!.content));
+  going.told = nodes.at(-1) ?? told;
+  if (!arrivals.land(going.arrival, nodes, part.own, grown !== null && part.own !== null)) forget(view, going);
 }
 
 /** The note treats what is still to come like anything typed. */

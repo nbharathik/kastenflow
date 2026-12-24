@@ -212,11 +212,15 @@ function render<N>(
   const out: string[] = [];
   let last: "none" | "verbatim" | "fresh" = "none";
   let before: Unit<N> | null = null;
+  /** The block that the last piece was written afresh for. */
+  let was: Unit<N> | undefined;
   for (const seg of segments) {
     if (seg.kind === "verbatim") {
       // With blocks moved, or brought by a paste, a block's own gap is the right one only after the block it followed.
       const beside = before?.from === seg.unit.from && (order === null || (before !== null && order.get(seg.unit) === (order.get(before) ?? -2) + 1));
-      const gap = last === "none" ? lead : last === "fresh" || !beside ? ensureBlankLine(seg.unit.gap, eol) : seg.unit.gap;
+      // The rest of a list goes on with it, also when something was written in what is there of it.
+      const goesOn = seg.unit.joins === true && last === "fresh" && was?.from === seg.unit.from;
+      const gap = last === "none" ? lead : goesOn ? seg.unit.gap : last === "fresh" || !beside ? ensureBlankLine(seg.unit.gap, eol) : seg.unit.gap;
       out.push(gap + seg.unit.src);
       last = "verbatim";
       before = seg.unit;
@@ -228,6 +232,7 @@ function render<N>(
     out.push(gap + text);
     last = "fresh";
     before = null;
+    was = seg.was;
   }
   if (!whole) return out.join("");
   // A note that was empty when it was opened ends its first line; blocks a paste brought are not the note's own.

@@ -49,7 +49,7 @@ export class Arrivals<N> {
     let units = this.units;
     for (const one of this.going) {
       const rest = one.rest();
-      if (rest) units = put(units, one.before, [{ gap: rest.joins ? this.ended(rest.gap) : this.spaced(rest.gap), src: this.ended(rest.src), nodes: [], from: one }]);
+      if (rest) units = put(units, one.before, [{ gap: rest.joins ? this.ended(rest.gap) : this.spaced(rest.gap), src: this.ended(rest.src), nodes: [], from: one, joins: rest.joins }]);
     }
     return { ...this.opened, units, context: this.context };
   }
