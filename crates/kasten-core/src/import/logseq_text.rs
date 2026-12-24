@@ -22,6 +22,13 @@ impl Raw {
             .map(|(_, v)| v.as_str())
     }
 
+    /// Whether anything is written in it, or under it.
+    pub fn has_words(&self) -> bool {
+        !self.props.is_empty()
+            || self.lines.iter().any(|l| !l.trim().is_empty())
+            || self.children.iter().any(Raw::has_words)
+    }
+
     fn is_empty(&self) -> bool {
         self.lines.iter().all(|l| l.trim().is_empty()) && self.children.is_empty()
     }

@@ -227,26 +227,24 @@ fn is_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || "-_".contains(c))
 }
 
-/// How long the `{{…}}` at the start of `text` is, commands inside included.
+/// How long the `{{…}}` at the start of `text` is, with the braces inside it.
 fn command_len(text: &str) -> Option<usize> {
     let mut depth = 0usize;
-    let mut at = 0;
-    while at < text.len() {
-        let rest = &text[at..];
-        if rest.starts_with("{{") {
-            depth += 1;
-            at += 2;
-        } else if rest.starts_with("}}") {
-            depth -= 1;
-            at += 2;
-            if depth == 0 {
-                return Some(at);
+    for (at, c) in text.char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 {
+            if text[..at].ends_with('}') {
+                return Some(at + 1);
             }
-        } else {
-            at += rest.chars().next().map_or(1, char::len_utf8);
+            break;
         }
     }
-    None
+    // The braces inside do not pair up: to the first end there is.
+    text.find("}}").map(|at| at + 2)
 }
 
 /// Replaces `[label]` with `open`…`close` after it by what `change` gives for
