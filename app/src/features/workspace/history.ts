@@ -120,10 +120,10 @@ export function handOn(layout: Layout, going: (step: Step) => boolean): Layout {
 }
 
 /** A tab as it is remembered once closed. */
-export const closedTab = ({ id, place, back, forward }: Tab): ClosedTab => ({ ...place, id, back: back.slice(-MAX_CLOSED_HISTORY), forward: forward.slice(0, MAX_CLOSED_HISTORY) });
+export const closedTab = ({ id, place, back, forward, pinned }: Tab): ClosedTab => ({ ...place, id, back: back.slice(-MAX_CLOSED_HISTORY), forward: forward.slice(0, MAX_CLOSED_HISTORY), ...(pinned && { pinned }) });
 
 /** A closed tab open again, with its steps; past them, Back leads to `from`, the tab it was reopened from. */
-export const reopened = ({ id = nextId("t"), back = [], forward = [], ...place }: ClosedTab, from: Tab): Tab => pickedFrom({ id, place, back, forward, pinned: false }, from);
+export const reopened = ({ id = nextId("t"), back = [], forward = [], pinned = false, ...place }: ClosedTab, from: Tab): Tab => pickedFrom({ id, place, back, forward, pinned }, from);
 
 /** `tab` without the places `keep` turns down. One that shows such a place steps back along its own steps, or goes home. */
 function without(tab: Tab, keep: (place: Place) => boolean): Tab {

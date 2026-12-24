@@ -13,15 +13,17 @@ import { isDraft } from "./drafts";
 import { wayToOpen } from "./go-how";
 import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
-import { loadRecent, MAX_RECENT, saveRecent } from "./recent";
+import { MAX_RECENT, saveRecent } from "./recent";
 import { merged, patched, sameMeta, settledPresent, upserted } from "./note-list";
 import { dropStats, holdStats } from "./note-stats";
 import { usePeek } from "../peek/store";
 import { usePrefs } from "./prefs";
-import { derive, layoutSlice, loadLayout } from "./store-layout";
+import { names } from "./saved";
+import { derive, layoutSlice, readLayout } from "./store-layout";
 import { noteActions } from "./store-notes";
 import * as tabs from "./tabs";
 import { findByTitle, noteAt } from "./tree";
+import { openVaultWindow, ownShare, readLists } from "./vault-window";
 import { withDrafts } from "./with-drafts";
 
 export type { Place, ViewId } from "./tabs";
@@ -78,7 +80,6 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     set({ notes });
   }
 
-  const saved = loadLayout();
   const { apply, actions } = layoutSlice(set as never, get);
   const noteOps = noteActions(set, get, {
     attempt,
@@ -94,10 +95,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     choosing: false,
     ready: false,
     notes: [],
-    ...derive(saved.layout),
-    stack: saved.stack,
-    stackOpen: saved.stackOpen,
-    recent: loadRecent(),
+    ...derive(tabs.initialLayout()),
+    stack: [],
+    stackOpen: false,
+    recent: [],
     navigated: false,
     toasts: [],
     ...actions,
@@ -108,12 +109,21 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       // and the tabs follow each to its page.
       const client = vault ? withDrafts(vault, { onMade: (draft, note) => void get().renamed(draft, { note, relinked: [] }) }) : null;
       set({ client, problem: problem ?? null, choosing: Boolean(choose), ready: false });
+      const { kept, fresh } = client ? openVaultWindow(client.label) : { kept: null, fresh: false };
+      if (kept) {
+        const { layout, stack, stackOpen } = readLayout(kept);
+        // Someone may have gone somewhere while the vault was opening: that stays in front.
+        set({ ...derive(get().navigated ? tabs.navigate(layout, get().place) : layout), stack, stackOpen, recent: names(kept.recent) });
+        usePrefs.setState(readLists(kept));
+      }
       // Choosing another vault starts again: marks of an earlier connection are not this start's time.
       performance.clearMarks?.("kasten:connected");
       performance.clearMarks?.("kasten:listed");
       performance.mark?.("kasten:connected");
       if (client) await get().refresh();
       performance.mark?.("kasten:listed");
+      const lists = fresh ? ownShare(get().notes) : null;
+      if (lists) usePrefs.getState().set(lists);
       if (client) reportStartup();
       // Tabs and stack cards for notes that are gone (deleted meanwhile) close.
       if (client) {
