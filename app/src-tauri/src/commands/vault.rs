@@ -35,8 +35,7 @@ pub(crate) fn confirm_in(dir: &Path, kasten: &Kasten, remote: Option<&str>) -> R
     let folder = kasten.root().display().to_string();
     AppSettings::update(dir, |settings| settings.confirm_remote(&folder, remote))
         .map_err(|e| format!("Could not save the backup remote: {e}"))?;
-    let held = crate::git_host::visibility::waits_for_a_look(&AppSettings::load(dir), remote);
-    kasten.confirm_remote(if held { None } else { remote });
+    crate::git_host::visibility::hand_over(&AppSettings::load(dir), kasten, remote);
     Ok(())
 }
 

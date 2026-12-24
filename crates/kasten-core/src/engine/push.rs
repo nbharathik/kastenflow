@@ -144,7 +144,22 @@ impl Kasten {
     /// shares could name any server. The app keeps the answer
     /// outside the vault and gives it here on opening.
     pub fn confirm_remote(&self, url: Option<&str>) {
-        self.state().confirmed_remote = url.map(str::to_owned);
+        self.set_confirmed(url, false);
+    }
+
+    /// The same, for a remote the app first looks at (who can see it): nothing
+    /// is sent there, and it is not reached, until `confirm_remote`. The person
+    /// has nothing left to confirm, so the status does not say they have.
+    pub fn hold_remote(&self, url: Option<&str>) {
+        self.set_confirmed(url, true);
+    }
+
+    fn set_confirmed(&self, url: Option<&str>, on_hold: bool) {
+        {
+            let mut state = self.state();
+            state.confirmed_remote = url.map(str::to_owned);
+            state.remote_on_hold = on_hold;
+        }
         self.wake_workers();
     }
 
@@ -160,12 +175,13 @@ impl Kasten {
         self.state().git_token.clone()
     }
 
-    /// The vault's remote, when it is the one confirmed on this computer:
-    /// the only one Kasten pushes to or reaches.
+    /// The vault's remote, when it is the one confirmed on this computer and
+    /// not on hold: the only one Kasten pushes to or reaches.
     pub(super) fn confirmed_remote(&self) -> Option<String> {
         let remote = self.config().git.remote?;
-        let confirmed = self.state().confirmed_remote.as_deref() == Some(remote.as_str());
-        confirmed.then_some(remote)
+        let state = self.state();
+        let ours = state.confirmed_remote.as_deref() == Some(remote.as_str());
+        (ours && !state.remote_on_hold).then_some(remote)
     }
 
     fn push_due(&self, now: u64) -> bool {
