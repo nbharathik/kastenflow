@@ -7,6 +7,8 @@
 // that is gone, text past the edge, a page that is not in the notes any more) asks the person before it goes on; one that has nothing
 // goes on at once and the person sees nothing.
 
+import { showDeck } from "../present/custom-show.ts";
+import { nothingToShow } from "../present/plan.ts";
 import { checkThen } from "./preflight/gate.ts";
 import type { PreflightFormat } from "./preflight/types.ts";
 import type { SlidesHost } from "./host.ts";
@@ -33,30 +35,39 @@ export function defaultActions(session: EditorSession, host: SlidesHost, ui?: Ed
     if (!ui) go();
     else void checkThen(session, ui, format, verb, go);
   };
+  /** Does `go` when the deck has something to show; when every slide is hidden it says so, and nothing is opened, made or printed. */
+  const unless = (nothing: string | null, go: () => void): void => {
+    if (nothing === null) go();
+    else tell(nothing);
+  };
+  /** The words for a deck with no page to print or draw. */
+  const noPages = (): string | null => nothingToShow(session.deck, session.deck.slides.filter((slide) => !slide.hidden).length);
   return {
     present(from, options) {
-      checked("present", "Present", () => {
-        // Loaded when it is first wanted: reveal.js and the presentation are not the editor's to carry at start.
-        void import("../present/start.ts")
-          .then(({ presentDeck }) => presentDeck(session, host, from, options))
-          .catch((error: unknown) => tell(`Presenting failed: ${error instanceof Error ? error.message : String(error)}`));
-      });
+      unless(nothingToShow(showDeck(session.deck, options?.show)), () =>
+        checked("present", "Present", () => {
+          // Loaded when it is first wanted: reveal.js and the presentation are not the editor's to carry at start.
+          void import("../present/start.ts")
+            .then(({ presentDeck }) => presentDeck(session, host, from, options))
+            .catch((error: unknown) => tell(`Presenting failed: ${error instanceof Error ? error.message : String(error)}`));
+        }),
+      );
     },
     print(options) {
-      void session.exports.print(options).catch((error: unknown) => tell(`Printing failed: ${error instanceof Error ? error.message : String(error)}`));
+      unless(noPages(), () => void session.exports.print(options).catch((error: unknown) => tell(`Printing failed: ${error instanceof Error ? error.message : String(error)}`)));
     },
     pdf(options) {
       // The dialog that asks for it has already looked the deck over.
-      void hand(() => session.exports.pdf(options));
+      unless(noPages(), () => void hand(() => session.exports.pdf(options)));
     },
     png(options) {
-      checked("png", "Export", () => void hand(() => session.exports.png(options)));
+      // The slide being edited is drawn even when it is hidden.
+      unless(options.scope === "current" ? null : noPages(), () => checked("png", "Export", () => void hand(() => session.exports.png(options))));
     },
     exportAs(format, options) {
-      if (format === "pptx" || format === "markdown" || format === "html") {
-        const make = () => (format === "pptx" ? session.exports.pptx() : format === "markdown" ? session.exports.markdown() : session.exports.html(options));
-        checked(format, "Export", () => void hand(make));
-      } else tell(`Export as ${format} is not available here yet.`);
+      if (format === "html") unless(nothingToShow(session.deck), () => checked(format, "Export", () => void hand(() => session.exports.html(options))));
+      else if (format === "pptx" || format === "markdown") checked(format, "Export", () => void hand(() => (format === "pptx" ? session.exports.pptx() : session.exports.markdown())));
+      else tell(`Export as ${format} is not available here yet.`);
     },
   };
 }
