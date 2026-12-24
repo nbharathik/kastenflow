@@ -241,6 +241,30 @@ describe("a LaTeX session", () => {
     expect(t.backend.saveSource).toHaveBeenCalledTimes(1);
   });
 
+  it("reads its files after the last save of the document closed before it", async () => {
+    useLatexPrefs.getState().set({ autoBuild: false });
+    const t = await started();
+    let land: () => void = () => {};
+    t.backend.saveSource.mockImplementationOnce((path, _base, text) => {
+      return new Promise((resolve) => {
+        land = () => {
+          t.disk[path] = text;
+          resolve({ status: "written", file: { path, text, hash: "late" } });
+        };
+      });
+    });
+    t.session.edit(MAIN, typed("the last words"));
+    t.session.dispose();
+    const again = new Session(t.backend, DOC);
+    const opening = again.start();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(again.snapshot().open).toBeNull();
+    land();
+    await opening;
+    expect(again.textOf(MAIN)).toBe(typed("the last words"));
+    again.dispose();
+  });
+
   it("reports a document that cannot be opened in a sentence", async () => {
     const fake = fakeBackend();
     fake.backend.files.mockRejectedValueOnce("That folder is not a LaTeX document");

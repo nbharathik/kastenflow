@@ -85,6 +85,21 @@ export class Autosaver {
     await this.run();
   }
 
+  /**
+   * Takes the file as it is on disk, for a change made there while nobody looked; answers its text when it is another one. Something here that
+   * still waits to be saved is left alone (its save merges), and so is what was typed or saved while the file was being read: it is newer.
+   */
+  async reread(read: () => Promise<SourceFile>): Promise<string | null> {
+    await this.flush();
+    const { base, text } = this;
+    const file = await read().catch(() => null);
+    if (!file || this.gone || this.dirty || this.running || this.disk || this.base !== base || this.text !== text) return null;
+    this.base = file.hash;
+    this.saved = file.text;
+    this.text = file.text;
+    return file.text === text ? null : file.text;
+  }
+
   dispose(): void {
     this.gone = true;
     if (this.timer) clearTimeout(this.timer);
