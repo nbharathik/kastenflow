@@ -43,6 +43,7 @@ const SAVES = [
   "setTagViews", "setTagProperties", "setConfig", "createCollection", "updateCollection", "renameCollection", "trashCollection",
   "addHighlight", "editHighlight", "removeHighlight", "highlightCard", "addReference", "updateReference", "replaceReference", "adoptBib",
   "rejectProposal", "setAgentPolicy", "renameSetup", "trashSetup",
+  "createAnimation", "editAnimation", "trashAnimation", "restoreAnimation",
 ] as const satisfies readonly MethodName[];
 
 /** Names of the client's calls: one it does not have does not compile. */
@@ -60,6 +61,7 @@ type Left = Names<
   | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights"
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
   | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
+  | "animations" | "animation" | "animationKnown" | "allowAnimation"
 >;
 
 type Listed = (typeof PAGE | typeof MOVES | typeof ANY | typeof WHOLE | typeof SAVES)[number] | Left;
