@@ -45,7 +45,8 @@ export function readNote(path: string, sha: string, text: string): { info: NoteI
   const title = ownTitle || nameOf(path);
   const found = extract(body, ownTitle);
   const kind = kindOf(path);
-  const journal = textOf(front.journal);
+  // Only a capture says so. In any other note the key is the person's own.
+  const journal = path.startsWith("inbox/web/") && textOf(front.capture) === "web" ? textOf(front.journal) : "";
   const props: NoteInfo["props"] = {};
   if (isMap(front.props)) for (const [key, value] of Object.entries(front.props)) if (value !== null) props[key] = plain(value);
   const info: NoteInfo = {
