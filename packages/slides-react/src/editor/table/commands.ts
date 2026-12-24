@@ -59,12 +59,19 @@ export class TableCommands {
 
   // ---- words
 
-  /** Writes the words of one cell: the way the editor leaves a cell. `slide` is where the cell was opened, which the person may have left since. */
-  setCell(id: string, at: Place, text: Text, slide: string = this.slide): void {
-    // The table may be gone by the time the edit ends (deleted, undone away): nothing to write to, and nothing to say.
+  /** The words of one cell, null when there is no such cell (any more). `slide` is where the cell was opened, which the person may have left since. */
+  words(id: string, at: Place, slide: string = this.slide): Text | null {
     const held = this.s.state.deck.slides.find((candidate) => candidate.id === slide);
-    if (!held || findElement(held.elements, id)?.type !== "table") return;
-    this.s.run(() => this.s.core.apply("set_cells", { slide, id, at, cells: [[{ text }]], grow: false }));
+    const table = held && findElement(held.elements, id);
+    return table?.type === "table" ? (gridOf(table).at(at.row, at.col)?.cell.text ?? null) : null;
+  }
+
+  /** Writes the words of one cell, as a step of undo or (`join`) as part of the last one. */
+  setCell(id: string, at: Place, text: Text, slide: string = this.slide, join = false): void {
+    // The table may be gone by the time the edit ends (deleted, undone away): nothing to write to, and nothing to say.
+    if (!this.words(id, at, slide)) return;
+    const input = { slide, id, at, cells: [[{ text }]], grow: false };
+    this.s.run(() => (join ? this.s.core.applyIntoLast("set_cells", input) : this.s.core.apply("set_cells", input)));
   }
 
   /** Empties the cells picked: their words and nothing else. */

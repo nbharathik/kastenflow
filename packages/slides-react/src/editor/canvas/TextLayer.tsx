@@ -1,5 +1,5 @@
 import type { Element, Text } from "@kasten-slides/wasm";
-import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type JSX, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Upright } from "../../render/elements/Upright.tsx";
@@ -13,6 +13,7 @@ import { findElement } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
 import { linkActions } from "../text-ui/link-actions.ts";
 import { LinkPopover } from "../text-ui/LinkPopover.tsx";
+import { useOpenWords } from "../text-ui/open-words.ts";
 import "../text-ui/text-ui.css";
 import type { EditorUi } from "../ui-state.ts";
 import type { Anchor } from "../ui/Popover.tsx";
@@ -38,43 +39,41 @@ interface LinkCard {
 /**
  * The open text box, edited in place over the slide: in the same box, with the
  * same padding, alignment and turn as the drawing under it, so nothing moves
- * when editing starts. What is typed goes into the deck when editing ends, as
- * one step of undo; the words in between belong to the text editor, which has
- * its own undo. A box that resizes to fit its words grows and shrinks as they
- * are typed, and is as tall as they are in the deck when editing ends.
+ * when editing starts. What is typed goes into the deck whenever the typing
+ * rests and when editing ends, all of it as one step of undo; the keys of undo
+ * meanwhile are the text editor's, which has its own. A box that resizes to fit
+ * its words grows and shrinks as they are typed, and is as tall as they are in
+ * the deck once they are written. A layer is made for each box.
  */
 export function TextLayer({ session, ui, id }: { session: EditorSession; ui: EditorUi; id: string }): JSX.Element | null {
   const state = useEditor(session);
   const handle = useRef<TextEditorHandle>(null);
-  // The words typed and not yet in the deck, and the slide they belong to: editing can end because the person went to another slide.
-  const pending = useRef<Text | null>(null);
-  const home = useRef(session.slide.id);
+  // The slide the words belong to: editing can end because the person went to another slide.
+  const home = useRef(session.slide.id).current;
   // How tall the words are as they are typed (a box that resizes to fit them), and the height it had.
   const [natural, setNatural] = useState<number | null>(null);
   const grown = useRef<{ natural: number | null; height: number }>({ natural: null, height: 0 });
   const [link, setLink] = useState<LinkCard | null>(null);
 
-  const write = useCallback(() => {
-    const text = pending.current;
-    pending.current = null;
+  const typing = useOpenWords(session, {
+    slide: home,
+    held() {
+      const found = findElement(session.state.deck.slides.find((slide) => slide.id === home)?.elements ?? [], id);
+      return found ? (wordsOf(found) ?? NO_WORDS) : null;
+    },
+    put(text, join) {
+      session.elements.setText(id, text, home, join);
+      const { natural: needed, height } = grown.current;
+      // A box that resizes to fit its words is as tall as they are when they are written, in the same step.
+      if (text.fit === "resize" && needed !== null && Math.abs(needed - height) > 0.5) session.elements.setHeight(id, Math.ceil(needed), home, true);
+    },
     // The first words typed into a box made just now are one step of undo with the box.
-    const joined = isUntouched(session, id, home.current);
-    if (text) session.elements.setText(id, text, home.current, joined);
-    const { natural: needed, height } = grown.current;
-    // A box that resizes to fit its words is as tall as they are when they are written, in the same step.
-    if (text?.fit === "resize" && needed !== null && Math.abs(needed - height) > 0.5) session.elements.setHeight(id, Math.ceil(needed), home.current, true);
-  }, [session, id]);
+    fresh: () => isUntouched(session, id, home),
+    composing: () => handle.current?.composing() ?? false,
+  });
 
-  // Whatever ends the edit, by any route, writes what was typed. A box made just now and left empty stays on the slide.
-  // While it is open the session can ask for the words too (a save, the editor closing), without the box being left first.
-  useEffect(() => {
-    const forget = session.registerOpenWriter(write);
-    return () => {
-      forget();
-      write();
-      spendFresh(session, id);
-    };
-  }, [write, session, id]);
+  // A box made just now and left empty stays on the slide.
+  useEffect(() => () => spendFresh(session, id), [session, id]);
 
   // The commands (bold, size, colour, link) reach the box through the window's state.
   useEffect(() => {
@@ -118,7 +117,8 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
           <TextEditor
             handleRef={handle}
             theme={theme}
-            text={words}
+            text={typing.waiting ?? words}
+            replayed={state.settle === "undo" || state.settle === "redo"}
             baseStyle={slot?.style ?? "body"}
             width={area.w}
             height={area.h}
@@ -127,12 +127,11 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
             defaultList={element.type === "text" ? (slot?.list ?? null) : null}
             autoFocus={from ?? "end"}
             onChange={(text) => {
-              pending.current = text;
+              typing.type(text);
               if (link?.mode === "card") setLink(null);
             }}
-            onDone={(text) => {
-              pending.current = text;
-              write();
+            onDone={() => {
+              typing.write();
               session.stopEditing();
             }}
             onFormat={noticed}

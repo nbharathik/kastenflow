@@ -36,7 +36,8 @@ export interface OpSpec {
   output: unknown;
 }
 
-export type Listener = (deck: Deck, changes: Changes) => void;
+/** `joined` says that the change is part of the last step of undo rather than one of its own (`applyIntoLast`). */
+export type Listener = (deck: Deck, changes: Changes, joined: boolean) => void;
 
 /** What a new deck is made of besides its title and theme. */
 export interface NewDeckOptions {
@@ -124,9 +125,9 @@ export class DeckEngine {
     return () => this.listeners.delete(listener);
   }
 
-  private take(changes: Changes): void {
+  private take(changes: Changes, joined = false): void {
     this.current = applyChanges(this.current, changes);
-    for (const listener of this.listeners) listener(this.current, changes);
+    for (const listener of this.listeners) listener(this.current, changes, joined);
   }
 
   /** Applies an operation by name. Throws a `SlidesError` and changes nothing if it cannot be done. */
@@ -142,8 +143,10 @@ export class DeckEngine {
    * it is a step of its own, as `apply` makes it.
    */
   applyIntoLast<K extends OpName>(op: K, input: OpMap[K]["input"]): Applied<K> {
+    const step = this.undoLabel;
     const applied = JSON.parse(guard(() => this.raw.applyIntoLast(op, JSON.stringify(input)))) as Applied<K>;
-    this.take(applied.changes);
+    // A step of its own has its own name, or is the first there is.
+    this.take(applied.changes, step !== undefined && step === this.undoLabel);
     return applied;
   }
 
