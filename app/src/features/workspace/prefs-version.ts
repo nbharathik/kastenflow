@@ -4,8 +4,7 @@
 // changes it for them once, at the first start of the version that brings
 // the new default. What is chosen after that stays, the old value too.
 
-/** The settings as they were saved: what they hold is not checked yet. */
-export type Saved = Record<string, unknown>;
+import { readSaved, type Saved } from "./saved";
 
 const KEY = "kasten.prefs.version";
 
@@ -17,21 +16,11 @@ const MOVES: readonly ((saved: Saved) => Saved)[] = [
   (saved) => ({ ...saved, ...(saved.peekMode === "center" && { peekMode: "full" }), rightReplaces: false }),
 ];
 
-/** What is saved under `key`; null for nothing, or something broken. */
-function read(key: string): Saved | null {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? "null") as unknown;
-    return saved && typeof saved === "object" ? (saved as Saved) : null;
-  } catch {
-    return null;
-  }
-}
-
 /** The settings saved under `key`, brought up to date: the moves they have
  * not had yet are made and saved. A window without saved settings has
  * nothing to move: it starts with the defaults of today. */
 export function upToDate(key: string): Saved {
-  const saved = read(key);
+  const saved = readSaved(key);
   const made = Number(localStorage.getItem(KEY)) || 0;
   if (made >= MOVES.length) return saved ?? {};
   const moved = saved && MOVES.slice(made).reduce((settings, move) => move(settings), saved);

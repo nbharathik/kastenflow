@@ -6,6 +6,7 @@ import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { derive } from "../features/workspace/store-layout";
 import { focusedPane, initialLayout } from "../features/workspace/tabs";
+import { openVaultWindow } from "../features/workspace/vault-window";
 import { TabSets } from "./TabSets";
 
 const page = (path: string) => ({ view: "page" as const, path });
@@ -14,6 +15,7 @@ const openPaths = () => pane().tabs.map((t) => t.place.path ?? t.place.view);
 
 beforeEach(() => {
   localStorage.clear();
+  openVaultWindow("/notes");
   usePrefs.setState({ tabSets: [] });
   useWorkspace.setState({ ...derive(initialLayout()), recent: [] });
 });
@@ -38,7 +40,7 @@ describe("tab sets", () => {
         ],
       },
     ]);
-    expect(JSON.parse(localStorage.getItem("kasten.prefs")!).tabSets[0].name).toBe("Reading");
+    expect(JSON.parse(localStorage.getItem("kasten.window:/notes")!).tabSets[0].name).toBe("Reading");
 
     // Close them all, then bring the set back.
     act(() => useWorkspace.setState({ ...derive(initialLayout()) }));

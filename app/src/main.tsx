@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 // First: an earlier preview's samples go before anything reads storage.
 import "./features/workspace/preview/fresh-start";
 import { usePrefs } from "./features/workspace/prefs";
+import { forgetTabs } from "./features/workspace/vault-window";
 import { applyMotion, watchHidden, watchSystemMotion } from "./lib/motion";
 import { startZoom } from "./lib/zoom";
 import { watchWake } from "./lib/wake";
@@ -42,11 +43,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_KASTEN_BENCH === "1") void impor
 /** Forgets the saved tabs and recent pages, never notes, and starts again:
  * the way out if a saved layout keeps the window from drawing. */
 function resetLayout(): void {
-  try {
-    for (const key of ["kasten.layout", "kasten.recent"]) localStorage.removeItem(key);
-  } catch {
-    // No storage: nothing was saved.
-  }
+  forgetTabs();
   location.reload();
 }
 
