@@ -669,7 +669,7 @@ in the page.
 
 The **browser extension** for Chrome and Edge sends the page you are on, a selection,
 a link or a picture to KastenFlow. It is off until you turn it on in Settings → Browser
-extension, and it only works while KastenFlow is running.
+extension. What you send while KastenFlow is closed waits in the browser.
 
 - **Put it in the browser.** The `browser-extension` folder in KastenFlow's source
   download has a README. In short: open `chrome://extensions` (or `edge://extensions`),
@@ -684,13 +684,19 @@ extension, and it only works while KastenFlow is running.
   (Captures, a project or a page) and add tags. A page sent to a page becomes a quote
   with a link to its source; nothing in the page is changed. A page you already sent is
   not sent again by accident: the popup says it was saved and offers **Save another
-  snapshot**, and a right-click send says so and sends nothing.
+  snapshot**, and a right-click send says so and sends nothing. (A selection you sent
+  that way waits in the popup until you choose.) A capture for a project or a page that
+  is gone goes to your inbox, and says so.
 - **What it can do.** It can add captures and nothing else: it cannot read a note,
   change one or delete one. KastenFlow listens on `127.0.0.1` (this computer only), by
   default on port 7434, only while it runs and only with the switch on. Each capture is
   one change in the history, and **Undo** takes it back.
 - **If it cannot reach KastenFlow**, the popup says so: KastenFlow is closed, the switch is
-  off, or the port is different (the popup has an Advanced field for it).
+  off, or the port is different (the popup has an Advanced field for it). You can go on
+  sending: what you send waits in this browser, up to 20 captures (4 MB together), and
+  goes with your next one, when you open the popup, or when the browser starts. The
+  button shows how many wait, and the popup lists them, each with **Remove**. When there
+  is no room for another, it says so instead of losing it.
 
 ## Connect AI agents
 
