@@ -19,7 +19,7 @@ function press(page: string, key: string): string {
   view.dispatch(view.state.tr.delete(at, at + 1));
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
   const [name, ...held] = key.split("+").reverse() as [string, ...string[]];
-  const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, shiftKey: held.includes("Shift"), ctrlKey: held.includes("Ctrl") });
+  const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, shiftKey: held.includes("Shift"), altKey: held.includes("Alt"), ctrlKey: held.includes("Ctrl") });
   view.dom.dispatchEvent(event);
   if (!event.defaultPrevented) return "the browser";
   const { selection } = view.state;
@@ -27,6 +27,8 @@ function press(page: string, key: string): string {
   view.dispatch(view.state.tr.insertText(CARET));
   return show(editor.save());
 }
+
+const COLUMNS = (left: string, right: string) => ["<!-- columns -->", ...(left ? [left] : []), "<!-- column -->", ...(right ? [right] : []), "<!-- /columns -->"].join("\n\n");
 
 type Row = [page: string, key: string, then: string];
 
@@ -92,7 +94,7 @@ const KEYS: Record<string, Row[]> = {
     [TOGGLE("^one", "body"), "Backspace", "^one\n\nbody"],
     [TOGGLE("one^", "body"), "Delete", TOGGLE("one^body")],
     [TOGGLE("one", "^body"), "Backspace", TOGGLE("one^", "body")],
-    [TOGGLE("one", "body", CARET.replace(CARET, "^")), "Enter", `${TOGGLE("one", "body")}\n\n^`],
+    [TOGGLE("one", "body", "^"), "Enter", `${TOGGLE("one", "body")}\n\n^`],
     [TOGGLE("one^", "body"), "Tab", TOGGLE("one^", "body")],
     [TOGGLE("one^", "body"), "Escape", "selects the toggle"],
     [TOGGLE("one", "body^"), "Escape", "selects the paragraph"],
@@ -111,6 +113,19 @@ const KEYS: Record<string, Row[]> = {
     ["> ^one", "Backspace", "^one"],
     ["> one^", "Shift+Enter", "> one\\\n> ^"],
     ["> one^", "Escape", "selects the blockquote"],
+  ],
+  "columns": [
+    [COLUMNS("one^", "two"), "Enter", COLUMNS("one\n\n^", "two")],
+    [COLUMNS("one", "^two"), "Backspace", COLUMNS("one", "^two")],
+    [COLUMNS("one^", "two"), "Delete", COLUMNS("one^", "two")],
+    [COLUMNS("one^", "two"), "Tab", COLUMNS("one^", "two")],
+    [COLUMNS("one^", "two"), "Escape", "selects the paragraph"],
+    [COLUMNS("one^", "two"), "Alt+Shift+ArrowRight", COLUMNS("", "one^\n\ntwo")],
+  ],
+  "a formula on its own": [
+    ["$$\ny^\n$$", "Enter", "$$\ny\n^\n$$"],
+    ["$$\ny^\n$$", "Tab", "$$\ny^\n$$"],
+    ["$$\ny^\n$$", "Escape", "selects the math_block"],
   ],
   "a table": [
     [TABLE("a^", "b"), "Tab", TABLE("a", "b^")],
@@ -140,5 +155,32 @@ describe("Backspace in a list, again and again", () => {
     const steps: string[] = [];
     for (let i = 0; i < 3; i++) steps.push(editor.press("Backspace").save());
     expect(steps).toEqual(["- one\n  - two\n  - three\n", "- one\n  - two\n- three\n", "- one\n  - two\n\nthree\n"]);
+  });
+});
+
+describe("the arrows and Esc, with a block picked", () => {
+  const picked = () => {
+    const { selection } = editor.view.state;
+    return selection instanceof NodeSelection ? selection.node.textContent : null;
+  };
+
+  it("go from block to block, and Esc goes back into the text", () => {
+    editor.open("one\n\n- two\n\nthree\n").caret("three");
+    const steps: (string | null)[] = [];
+    for (const key of ["Escape", "ArrowUp", "ArrowUp", "ArrowUp", "ArrowDown", "Escape"]) {
+      editor.press(key);
+      steps.push(picked());
+    }
+    expect(steps).toEqual(["three", "two", "one", "one", "two", null]);
+    expect(editor.type("!").save()).toBe("one\n\n- two!\n\nthree\n");
+  });
+
+  it("types after a formula that the arrows picked, never in its place", () => {
+    editor.open("so $x$ it\n");
+    const at = findText(editor.doc, "so ") + 3;
+    editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.doc, at)));
+    editor.press("ArrowRight");
+    expect(editor.view.state.selection).toBeInstanceOf(NodeSelection);
+    expect(editor.type("!").save()).toBe("so $x$! it\n");
   });
 });

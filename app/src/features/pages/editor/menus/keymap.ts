@@ -14,6 +14,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
 import { applyColor, lastColor } from "../blocks/color";
+import { openFormula, pickFormula } from "../blocks/inline-picked";
 import { backspaceInToggle, enterInToggle } from "../blocks/toggle-keys";
 import { flipToggleAt } from "../blocks/folds";
 import { backspaceInTitle, deleteInTitle, enterInTitle } from "../blocks/title-keys";
@@ -23,7 +24,7 @@ import { pickedBlocks } from "./block-range";
 import type { BlockKind } from "./catalog";
 import { deleteRange, duplicateSelected, groupSelected, leaveRange, turnSelected } from "./range-keys";
 import { upToTitle } from "./leave-top";
-import { backspaceAtStart, deleteAtItemEnd, enterInTodo, newLine } from "./structure-keys";
+import { backspaceAtStart, deleteAtItemEnd, enterInTodo, newLine, stopAtColumnEdge } from "./structure-keys";
 import { composing } from "../ui/ime";
 
 /** Ctrl+Alt+digit turns the block into Notion's kind for that digit. */
@@ -73,6 +74,8 @@ const flip: Command = (state, dispatch, view) => {
 /** Keys typed while a whole block, or several, are selected: Enter edits
  * them, letters are ignored rather than replacing the blocks. */
 function guardSelectedBlock(view: EditorView, event: KeyboardEvent): boolean {
+  // A formula or a link picked in a line is no block: Enter opens it, and letters go after it (blocks/inline-picked.ts).
+  if (view.state.selection instanceof NodeSelection && view.state.selection.node.isInline) return false;
   if (!pickedBlocks(view.state.selection)) return false;
   if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) return editSelectedBlock(view.state, view.dispatch);
   return event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -97,15 +100,17 @@ function bindings(ctx: Ctx): Record<string, Command> {
     "Alt-Shift-ArrowDown": moveBlock(1),
     ArrowUp: (state, dispatch, view) => stepBlockSelection(-1)(state, dispatch, view) || upToTitle(state, dispatch, view),
     ArrowDown: stepBlockSelection(1),
+    ArrowLeft: pickFormula(-1),
+    ArrowRight: pickFormula(1),
     // With blocks selected, Shift and an arrow grow the selection; in text they select text as usual.
     "Shift-ArrowUp": extendBlockSelection(-1),
     "Shift-ArrowDown": extendBlockSelection(1),
     Escape: (state, dispatch, view) => leaveRange(state, dispatch, view) || selectCurrentBlock(state, dispatch, view),
     "Mod-Enter": flip,
-    Enter: (state, dispatch, view) => enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
+    Enter: (state, dispatch, view) => openFormula(state, dispatch, view) || enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
     "Shift-Enter": (state, dispatch, view) => enterInTitle(state, dispatch, view) || newLine(state, dispatch, view),
-    Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInTitle(state, dispatch, view) || backspaceInToggle(state, dispatch, view) || backspaceAtStart(state, dispatch, view),
-    Delete: (state, dispatch, view) => deleteRange(state, dispatch, view) || deleteInTitle(state, dispatch, view) || deleteAtItemEnd(state, dispatch, view),
+    Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInTitle(state, dispatch, view) || backspaceInToggle(state, dispatch, view) || backspaceAtStart(state, dispatch, view) || stopAtColumnEdge("start")(state, dispatch, view),
+    Delete: (state, dispatch, view) => deleteRange(state, dispatch, view) || deleteInTitle(state, dispatch, view) || deleteAtItemEnd(state, dispatch, view) || stopAtColumnEdge("end")(state, dispatch, view),
   };
   for (const [digit, kind] of Object.entries(DIGITS)) map[`Mod-Alt-${digit}`] = turnSelected(kind);
   return map;

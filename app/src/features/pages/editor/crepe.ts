@@ -10,6 +10,7 @@ import { indentConfig } from "@milkdown/kit/plugin/indent";
 import { uploadPlugin } from "@milkdown/kit/plugin/upload";
 import { syncHeadingIdPlugin } from "@milkdown/kit/preset/commonmark";
 import type { Node } from "@milkdown/kit/prose/model";
+import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { annotationPaint } from "../../annotations/paint";
 import { agentActionsCtx, agentMarks, type AgentActions } from "./blocks/agent-marks";
@@ -30,6 +31,8 @@ import { toggleView } from "./blocks/toggle-view";
 import { remarkUnderline, underlineSchema } from "./blocks/underline";
 import { aloneLinks } from "./blocks/alone";
 import { dividerView } from "./blocks/divider-view";
+import { codeKeys } from "./blocks/code-keys";
+import { typeAfterPicked } from "./blocks/inline-picked";
 import { configureCellBreaks, remarkCellBreaks } from "./blocks/cell-breaks";
 import { highlightSchema, remarkHighlight } from "./blocks/highlight";
 import { linkEndsAtItsEnd, linkInputRule } from "./blocks/link";
@@ -39,7 +42,6 @@ import { wikiLinkView } from "./blocks/wikilink-view";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
 import { sectionsPlugin, smartDecorations } from "./sections/sections";
 import { clipboardPlugin } from "./clipboard";
-import { pastedCells } from "./clipboard/cells";
 import { configureTextEscaping } from "./escaping";
 import { fileProviderCtx, type FileProvider } from "./files";
 import { keepFocus } from "./keep-focus";
@@ -109,6 +111,7 @@ const noUploads = () => Promise.reject(new Error("This editor keeps no files; pa
 export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeOptions = {}): Promise<Crepe> {
   const { files } = options;
   const theme = await codeTheme();
+  let page: EditorView | null = null;
   const crepe = new Crepe({
     root,
     defaultValue: "",
@@ -130,7 +133,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
       // every keystroke, which shows on long notes.
       [Crepe.Feature.Cursor]: { virtual: false },
       // Code blocks take their colours from the tokens, so they follow the theme.
-      ...(theme ? { [Crepe.Feature.CodeMirror]: { theme } } : {}),
+      [Crepe.Feature.CodeMirror]: { ...(theme ? { theme } : {}), extensions: [codeKeys(() => page)] },
       // Crepe's default keeps uploads as blob: URLs, which would be saved
       // into the note. Kasten keeps them in assets/ and links them relatively.
       [Crepe.Feature.ImageBlock]: {
@@ -178,8 +181,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pasteFiles)
     .use(pasteBig)
     .use(pasteLink)
-    .use(keepFocus)
-    .use([clipboardPlugin, pastedCells].flat())
+    .use([keepFocus, typeAfterPicked])
+    .use(clipboardPlugin)
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
@@ -210,6 +213,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     );
   }
   await crepe.create();
+  page = crepe.editor.ctx.get(editorViewCtx);
   if (onUpdate) {
     const view = crepe.editor.ctx.get(editorViewCtx);
     onBigPasteSettled(view, () => {

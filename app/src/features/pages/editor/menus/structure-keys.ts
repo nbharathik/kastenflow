@@ -95,3 +95,17 @@ export const tabKeys = $shortcut(() => ({
   Tab: { key: "Tab", onRun: () => tabInText, priority: 1 },
   "Shift-Tab": { key: "Shift-Tab", onRun: () => tabInText, priority: 1 },
 }));
+
+/** At the first (or last) place of a column there is nothing to join: the key stops there, and is not left to the
+ * browser, which would pull the columns into each other. */
+export const stopAtColumnEdge =
+  (side: "start" | "end"): Command =>
+  (state) => {
+    const { $from, empty } = state.selection;
+    if (!empty || !$from.parent.isTextblock || $from.parentOffset !== (side === "start" ? 0 : $from.parent.content.size)) return false;
+    for (let depth = $from.depth - 1; depth > 0; depth--) {
+      if ($from.index(depth) !== (side === "start" ? 0 : $from.node(depth).childCount - 1)) return false;
+      if ($from.node(depth).type.name === "column") return true;
+    }
+    return false;
+  };
