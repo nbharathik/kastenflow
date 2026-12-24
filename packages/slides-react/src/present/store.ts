@@ -10,6 +10,8 @@ export interface PresentSnapshot {
   overview: boolean;
   /** The black screen is up. */
   paused: boolean;
+  /** The white screen is up. */
+  white: boolean;
 }
 
 export class PresentStore {
@@ -17,7 +19,7 @@ export class PresentStore {
   private readonly listeners = new Set<() => void>();
 
   constructor(position: Position) {
-    this.current = { position, overview: false, paused: false };
+    this.current = { position, overview: false, paused: false, white: false };
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -30,7 +32,7 @@ export class PresentStore {
   /** Takes a new state; nothing is told when it is the one held already. Returns whether it changed. */
   set(next: PresentSnapshot): boolean {
     const now = this.current;
-    if (samePosition(now.position, next.position) && now.overview === next.overview && now.paused === next.paused) return false;
+    if (samePosition(now.position, next.position) && now.overview === next.overview && now.paused === next.paused && now.white === next.white) return false;
     this.current = next;
     for (const listener of [...this.listeners]) listener();
     return true;

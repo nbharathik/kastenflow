@@ -152,6 +152,23 @@ describe("presenting in reveal.js", () => {
     expect(host.querySelector(".reveal.paused")).toBeNull();
   });
 
+  it("brings the slide back from the black screen with the next key, on the same slide, though reveal.js hears no keys then", async () => {
+    const onExit = await show(deckOf(slide("a"), slide("b"), slide("c")));
+    await key(39, "ArrowRight");
+    for (const [code, name] of [[39, "ArrowRight"], [32, " "], [13, "Enter"], [34, "PageDown"], [33, "PageUp"], [27, "Escape"]] as const) {
+      await key(190, ".");
+      expect(host.querySelector(".reveal.paused"), name).not.toBeNull();
+      await key(code, name);
+      expect(host.querySelector(".reveal.paused"), name).toBeNull();
+      expect(present(), name).toBe("b");
+    }
+    // So does a click, which reveal.js sees to itself.
+    await key(66, "b");
+    await act(async () => host.querySelector<HTMLElement>(".pause-overlay")?.click());
+    expect(host.querySelector(".reveal.paused")).toBeNull();
+    expect(onExit).not.toHaveBeenCalled();
+  });
+
   it("names how each slide arrives, and gives a morph the id that pairs it with the one before", async () => {
     await show(deckOf(slide("a"), slide("b", { transition: { kind: "fade", duration: 1 } }), slide("c", { transition: { kind: "morph", duration: 0.8 } })));
     const attrs = (id: string) => {

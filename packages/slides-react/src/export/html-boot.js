@@ -1,6 +1,6 @@
 // Starts the exported web page. This file is pasted into the page after reveal.js and the presentation's runtime, as the last part
 // of one script; it is not a module of the app, and it expects these names to be there: `Reveal`, `config`, `stepfx`, `fx`, `transitions`,
-// `morph` and `chrome` (the runtime files, each as an object of what it exports). The page holds the slides as markup, with a layer for
+// `morph` and `chrome` (runtime files, each as an object of what it exports). The page holds the slides as markup, with a layer for
 // each step of a slide that has steps, a few facts in `#ks-data`, and the pictures in it, once each.
 
 var data = JSON.parse(document.getElementById("ks-data").textContent);

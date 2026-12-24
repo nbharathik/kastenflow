@@ -9,11 +9,7 @@ export function inkExtras(ink: InkStore): ChromeExtras {
   const highlighter = (): void => ink.toggleTool("highlighter");
   const clear = (): void => ink.clear();
   return {
-    keys: [
-      [[80], pen],
-      [[72], highlighter],
-      [[69], clear],
-    ],
+    keys: { pen, highlighter, erase: clear },
     tools: [
       ["pen", "✎", "Pen", "P", pen],
       ["highlighter", "▰", "Highlighter", "H", highlighter],

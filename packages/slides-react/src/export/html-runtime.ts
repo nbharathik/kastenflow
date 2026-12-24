@@ -5,18 +5,23 @@ import bootSource from "./html-boot.js?raw";
 import { inScript } from "./html-page.ts";
 import chromeSource from "../present/runtime/chrome.js?raw";
 import configSource from "../present/runtime/config.js?raw";
+import domSource from "../present/runtime/dom.js?raw";
 import fxSource from "../present/runtime/fx.js?raw";
+import keysSource from "../present/runtime/keys.js?raw";
 import morphSource from "../present/runtime/morph.js?raw";
 import stepfxSource from "../present/runtime/stepfx.js?raw";
+import toolbarSource from "../present/runtime/toolbar.js?raw";
 import transitionsSource from "../present/runtime/transitions.js?raw";
 
 const EXPORTED = /^export (?=(?:async )?(?:function|const|let|class)\b)/gm;
 const NAME = /^export (?:async )?(?:function|const|let|class) ([A-Za-z_$][\w$]*)/gm;
+/** What a runtime file takes from one beside it. In the page that one is an object of the same name, made before it (`pageScript`). */
+const TAKEN = /^import (\{[^}]*\}) from "\.\/([a-z]+)\.js";$/gm;
 
 /** A runtime file as an expression that gives an object of what it exports: its own scope, so its names cannot meet another file's. */
 export function wrapModule(source: string): string {
   const names = [...source.matchAll(NAME)].map((match) => match[1]);
-  return `(function () {\n${source.replace(EXPORTED, "")}\nreturn { ${names.join(", ")} };\n})()`;
+  return `(function () {\n${source.replace(TAKEN, "const $1 = $2;").replace(EXPORTED, "")}\nreturn { ${names.join(", ")} };\n})()`;
 }
 
 /** reveal.js's source (an ES module whose last line exports it) as an expression that gives reveal.js. */
@@ -38,6 +43,9 @@ export function pageScript(revealSource: string): string {
       `var fx = ${wrapModule(fxSource)};`,
       `var transitions = ${wrapModule(transitionsSource)};`,
       `var morph = ${wrapModule(morphSource)};`,
+      `var dom = ${wrapModule(domSource)};`,
+      `var keys = ${wrapModule(keysSource)};`,
+      `var toolbar = ${wrapModule(toolbarSource)};`,
       `var chrome = ${wrapModule(chromeSource)};`,
       bootSource,
       "})();",

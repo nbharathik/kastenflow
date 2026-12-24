@@ -196,12 +196,22 @@
   display: none;
 }
 
-/* The white screen is the black one's twin (reveal.js draws the black one); a key or the toolbar puts it away. */
+/* The white screen is the black one's twin (reveal.js draws the black one); a key, a click or the toolbar puts it away. */
 .ks-show .ks-show-white {
   position: fixed;
   inset: 0;
   z-index: 4;
   background: #fff;
+}
+
+/* While either is up the tools lie over everything of reveal.js (its black screen is at 100) and over what was open beside the slide, so
+   that the room sees the empty screen alone and the toolbar can still be reached. */
+.ks-show .ks-show-chrome.is-blank {
+  z-index: 101;
+}
+
+.ks-show .ks-show-chrome.is-blank ~ .ks-show-pointer {
+  display: none;
 }
 
 /* The presenter's mouse, drawn where it is on their copy of the slide: over everything, and in nobody's way. */

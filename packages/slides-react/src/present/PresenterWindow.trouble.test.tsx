@@ -72,7 +72,8 @@ describe("a slide that cannot be drawn", () => {
     await flush();
     expect(show.moves().at(-1)).toEqual({ type: "state", state: expect.objectContaining({ indexh: 1 }) });
     expect(text()).toContain("Say hello");
-    expect(text()).not.toContain("This slide could not be drawn.");
+    // The list of slides at the side still says so of the first one.
+    expect(host.querySelector(".ks-pv-now")?.textContent).not.toContain("This slide could not be drawn.");
   });
 });
 

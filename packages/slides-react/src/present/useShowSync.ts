@@ -15,6 +15,7 @@ import { clickShow, showPointer, watchZoom, zoomShow } from "./mirror.ts";
 import { BEAT_MS, imagesOf } from "./show-images.ts";
 import type { ShowLook } from "./show-look.ts";
 import type { ShowScreens } from "./runtime/chrome.js";
+import type { PresentStore } from "./store.ts";
 import type { PresentSync } from "./sync.ts";
 
 /** How long after the last edit the presenter's window is told about it. */
@@ -32,7 +33,7 @@ export interface ShowSyncInput {
   applying: MutableRefObject<boolean>;
   media: MediaLink;
   ink: InkStore;
-  latest: MutableRefObject<{ onExit(): void; screens?: ShowScreens | undefined; look?: ((look: ShowLook) => void) | undefined }>;
+  latest: MutableRefObject<{ onExit(): void; screens?: ShowScreens | undefined; look?: ((look: ShowLook) => void) | undefined; uncover(): boolean; store: PresentStore }>;
 }
 
 export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, applying, media, ink, latest }: ShowSyncInput): void {
@@ -48,7 +49,7 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, app
       const { deck: shown, imageUrl: urls } = current.current;
       const images = imagesOf(shown, urls);
       maker.current.reset(shown, images);
-      sync.post({ type: "deck", deck: shown, images, state: reveal.getState(), since: since.current });
+      sync.post({ type: "deck", deck: shown, images, state: { ...reveal.getState(), white: latest.current.store.getSnapshot().white }, since: since.current });
       // Said with every deck: the presenter's window may open after the talk began, and hears it when it asks.
       if (rehearse) sync.post({ type: "rehearse" });
     };
@@ -67,14 +68,18 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, app
       else if (message.type === "pointer") ink.receiveLaser(message.at);
       // The presenter's mouse. The reveal.js element is asked for only when it is used.
       else if (message.type === "cursor") showPointer(reveal.getRevealElement(), message.at);
-      else if (message.type === "click") clickShow(reveal.getRevealElement(), message.at);
+      // A click there while the screen is black or white brings the slide back, as one here does.
+      else if (message.type === "click") {
+        if (!latest.current.uncover()) clickShow(reveal.getRevealElement(), message.at);
+      }
       else if (message.type === "zoom") zoomShow(reveal.getRevealElement(), message.element);
       else if (message.type === "bye") showPointer(reveal.getRevealElement(), null);
       else if (message.type === "state") {
         applying.current = true;
         try {
-          // reveal.js takes a state with any part left out; its typing says every part is there.
+          // reveal.js takes a state with any part left out; its typing says every part is there. The white screen is the show's own.
           reveal.setState(message.state as unknown as Parameters<RevealApi["setState"]>[0]);
+          if (message.state.white !== undefined) latest.current.look?.({ white: message.state.white });
         } finally {
           applying.current = false;
         }

@@ -137,6 +137,7 @@ function readState(value: unknown): RevealState | null {
     indexv: state.indexv,
     ...(isNumber(state.indexf) ? { indexf: state.indexf } : {}),
     ...(typeof state.paused === "boolean" ? { paused: state.paused } : {}),
+    ...(typeof state.white === "boolean" ? { white: state.white } : {}),
     ...(typeof state.overview === "boolean" ? { overview: state.overview } : {}),
   };
 }
