@@ -28,7 +28,7 @@ impl Place {
     fn new(name: &str) -> Place {
         let base = std::env::temp_dir().join(format!("kasten-first-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
-        let kasten = Kasten::init(&base.join("vault"), "Test").unwrap();
+        let kasten = Kasten::init(base.join("vault"), "Test").unwrap();
         Place {
             base,
             kasten: Arc::new(kasten),
