@@ -17,7 +17,8 @@ use crate::{
 pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     guard::commands(tauri::generate_handler![
         // --- core / vault
-        closing::pages_written,
+        closing::closing_answer,
+        closing::ask::pages_saved,
         main_window::app_ready,
         startup::startup_marks,
         main_window::remember_theme,
