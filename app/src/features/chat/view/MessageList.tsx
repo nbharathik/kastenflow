@@ -12,6 +12,7 @@ import { ChatProposals } from "../review/ChatProposals";
 import { useChat } from "../store";
 import { chipKey, lastQuestion, type Message, type Thread } from "../thread";
 import { MessageRow } from "./Message";
+import { PartBoundary } from "./PartBoundary";
 import { PlanList } from "./PlanList";
 import { SessionBar } from "./SessionBar";
 
@@ -163,7 +164,11 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
                 return (
                   <Fragment key={message.id}>
                     {/* The plan sits above the answer it belongs to: the newest. */}
-                    {message === last && message.role === "assistant" && thread.plan && thread.plan.length > 0 && <PlanList plan={thread.plan} />}
+                    {message === last && message.role === "assistant" && thread.plan && thread.plan.length > 0 && (
+                      <PartBoundary of={thread.plan} name="plan">
+                        <PlanList plan={thread.plan} />
+                      </PartBoundary>
+                    )}
                     <MessageRow message={message} thread={thread.id} contextShown={shown} enters={index >= opened.current.count} />
                   </Fragment>
                 );
@@ -193,8 +198,12 @@ export function MessageList({ thread, empty }: { thread: Thread; empty: ReactNod
               ))}
             </div>
           )}
-          <ChatProposals thread={thread} />
-          <SessionBar thread={thread} />
+          <PartBoundary of={thread} name="list of changes">
+            <ChatProposals thread={thread} />
+          </PartBoundary>
+          <PartBoundary of={thread} name="undo bar">
+            <SessionBar thread={thread} />
+          </PartBoundary>
         </div>
       </div>
       {away && (thread.streaming || unseen) && (
