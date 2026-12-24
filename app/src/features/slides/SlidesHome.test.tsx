@@ -85,7 +85,7 @@ describe("starting a presentation", () => {
     const toast = vi.fn();
     useWorkspace.setState({ toast });
     fireEvent.click(screen.getByRole("button", { name: "Blank presentation" }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith("The vault is read only"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("The vault is read only", "failed"));
     expect(openPath).not.toHaveBeenCalled();
     // Pressing again works: the row was let go.
     await waitFor(() => expect((screen.getByRole("button", { name: "Blank presentation" }) as HTMLButtonElement).disabled).toBe(false));

@@ -39,6 +39,7 @@ function fake(extra: Record<string, unknown> = {}) {
     }),
     undoCommit: vi.fn(async () => {
       list = [...BUILT_IN, MINE];
+      return { reverted: ["g1"], conflict: null };
     }),
     create: vi.fn(),
     list: vi.fn(async () => []),

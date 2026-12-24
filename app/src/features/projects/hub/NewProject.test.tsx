@@ -41,7 +41,9 @@ function fake(extra: Record<string, unknown> = {}) {
       const plan = planFor(id, target);
       return { projectPath: plan.projectPath, home: plan.home, written: plan.create, kept: [], commit: "abc123" };
     }),
-    undoCommit: vi.fn(async () => undefined),
+    undoCommit: vi.fn(async () => ({ reverted: ["abc123"], conflict: null })),
+    // As it was made: Undo looks at that first.
+    read: vi.fn(async (path: string) => fileOf(projectNote(path.split("/")[1]!, "Thesis"))),
     create: vi.fn(async (draft: { title: string }) => fileOf(projectNote(draft.title.toLowerCase(), draft.title))),
     trash: vi.fn(async () => "trashed-1"),
     list: vi.fn(async () => []),

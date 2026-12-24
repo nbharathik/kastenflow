@@ -2,9 +2,10 @@
 // it reads the health report without changing anything, and a click goes to
 // what needs a look.
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { announceIn } from "../../lib/say";
 import { useShell } from "../../lib/store";
 import type { Health } from "../../lib/vault/health-types";
 import { previewHealth } from "../workspace/preview/memory-health";
@@ -64,17 +65,24 @@ describe("the activity indicator in the status area", () => {
 
   it("follows each page's save state: Saving while it is edited, Failed when it could not be saved", async () => {
     answer(report());
+    // What a screen reader hears: nothing of the way there, only that it failed and that it works again.
+    const region = document.createElement("div");
+    announceIn("polite", region);
+    announceIn("now", region);
     render(<ActivityStatus />);
     act(() => useShell.getState().setSaveState("library/a.md", "edited"));
     expect(indicator().dataset.activity).toBe("saving");
     expect(indicator().textContent).toContain("Saving…");
-    expect(screen.getByRole("status").textContent).toBe("Saving…");
+    expect(region.textContent).toBe("");
     act(() => useShell.getState().setSaveState("library/a.md", "failed"));
     expect(indicator().dataset.activity).toBe("failed");
     expect(indicator().getAttribute("title")).toContain("library/a.md could not be saved");
+    expect(region.textContent).toContain("library/a.md could not be saved");
     act(() => useShell.getState().setSaveState("library/a.md", "saved"));
     expect(indicator().dataset.activity).toBe("saved");
-    expect(screen.getByRole("status").textContent).toBe("");
+    expect(region.textContent).toBe("Working again: your changes are being saved.");
+    announceIn("polite", null);
+    announceIn("now", null);
   });
 
   it("reads the health report: Indexing for files the index has not taken, with the others counted behind it", async () => {
