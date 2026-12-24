@@ -6,6 +6,7 @@ import { inScript } from "./html-page.ts";
 import chromeSource from "../present/runtime/chrome.js?raw";
 import configSource from "../present/runtime/config.js?raw";
 import domSource from "../present/runtime/dom.js?raw";
+import fitSource from "../present/runtime/fit.js?raw";
 import fxSource from "../present/runtime/fx.js?raw";
 import keysSource from "../present/runtime/keys.js?raw";
 import morphSource from "../present/runtime/morph.js?raw";
@@ -39,6 +40,7 @@ export function pageScript(revealSource: string): string {
       "(function () {",
       `var Reveal = ${wrapReveal(revealSource)};`,
       `var config = ${wrapModule(configSource)};`,
+      `var fit = ${wrapModule(fitSource)};`,
       `var stepfx = ${wrapModule(stepfxSource)};`,
       `var fx = ${wrapModule(fxSource)};`,
       `var transitions = ${wrapModule(transitionsSource)};`,

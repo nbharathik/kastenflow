@@ -5,7 +5,7 @@
 // told in one plain sentence.
 
 import type { BatchChange, BatchRun } from "../../../../lib/vault/batch-types";
-import { pageFor, reloadOpenPage } from "../../../workspace/page/open-page";
+import { flushPath, reloadOpenPage } from "../../../workspace/page/open-page";
 import { useWorkspace } from "../../../workspace/store";
 import { useTags } from "../../store";
 import { undoCommitted } from "../../../workspace/undo";
@@ -37,7 +37,7 @@ export async function runBatchChanges(changes: BatchChange[], reason: string, pa
   if (!client) return null;
   try {
     // Typing waiting in an open page is written first, so the batch builds on it.
-    await Promise.all(paths.map((path) => pageFor(path)?.flush()));
+    await flushPath(...paths);
     const run = await client.runBatch(changes, reason);
     await catchUp(paths);
     return run;

@@ -277,12 +277,16 @@ impl Kasten {
         // links, which some drives (exFAT, FAT) do not have.
         crate::hard_links::require_hard_links(vault.root())?;
         crate::atomic::sweep_stale(vault.root());
-        let config = Config::load(vault.root())?;
-        // Before anything is written: a newer format is left as it is.
-        if config.format > FORMAT {
+        let settings = Config::load(vault.root());
+        // Before anything is written: a newer format is left as it is, also
+        // when its settings do not read here.
+        let format = match &settings {
+            Ok(config) => config.format,
+            Err(_) => Config::named_format(vault.root()).unwrap_or(FORMAT),
+        };
+        if format > FORMAT {
             return Err(Error::Invalid(format!(
-                "This vault was made by a newer version of KastenFlow (format {}; this one reads up to {FORMAT}). Update KastenFlow to open it.",
-                config.format
+                "This vault was made by a newer version of KastenFlow (format {format}; this one reads up to {FORMAT}). Update KastenFlow to open it."
             )));
         }
         let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
@@ -290,8 +294,12 @@ impl Kasten {
         if let Some(found) = History::open(vault.root())? {
             let _ = history.set(found);
         }
+        // Settings that do not read keep nobody from their notes.
+        let (config, watch) = match settings {
+            Ok(config) => (config, live_config::ConfigWatch::new(vault.root())),
+            Err(why) => live_config::without_the_file(vault.root(), history.get(), &why),
+        };
         let vectors = vault.root().join(crate::vectors::VECTORS_PATH);
-        let watch = live_config::ConfigWatch::new(vault.root());
         let kasten = Kasten {
             lock: WriteLock::new(vault.root()),
             agents_lock: WriteLock::for_agents(vault.root()),
@@ -332,7 +340,7 @@ impl Kasten {
         if let Some(remote) = &config.git.remote {
             crate::history::check_remote(remote)?;
         }
-        self.lock.hold(|| config.save(self.vault.root()))?;
+        self.lock.hold(|| self.write_config(&config))?;
         *self.config.write().unwrap_or_else(|p| p.into_inner()) = config;
         self.config_saved();
         Ok(())
@@ -345,12 +353,12 @@ impl Kasten {
     /// nothing.
     pub fn update_config(&self, change: impl FnOnce(&mut Config) -> Result<()>) -> Result<()> {
         let config = self.lock.hold(|| {
-            let mut config = Config::load(self.vault.root())?;
+            let mut config = self.config_to_change()?;
             change(&mut config)?;
             if let Some(remote) = &config.git.remote {
                 crate::history::check_remote(remote)?;
             }
-            config.save(self.vault.root())?;
+            self.write_config(&config)?;
             Ok(config)
         })?;
         *self.config.write().unwrap_or_else(|p| p.into_inner()) = config;
@@ -393,11 +401,14 @@ impl Kasten {
         }
     }
 
-    /// What to tell the person about the search index: that it was damaged
-    /// and made again, or why it is not kept on the disk. None when all is as
-    /// it should be.
-    pub fn index_notice(&self) -> Option<String> {
-        self.index().notice()
+    /// What to tell the person that went wrong with a file of the vault's own
+    /// and was put right, or waits for them: about the settings, and about the
+    /// search index. Nothing when all is as it should be.
+    pub fn notices(&self) -> Vec<String> {
+        // Each lock is taken and let go on its own line.
+        let settings = self.config_notice();
+        let index = self.index().notice();
+        settings.into_iter().chain(index).collect()
     }
 
     /// Runs one op under the write lock, indexes what it touched, and

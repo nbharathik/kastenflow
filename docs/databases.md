@@ -87,7 +87,7 @@ sub-page), so the structure shows in the sidebar too.
   | **Move to** | Moves the pages to a project or the library. |
   | **Add to board** | Puts them on a whiteboard. |
   | **Duplicate** | Makes a copy of each. |
-  | **Trash** | Moves them to the trash. Over five pages it asks first. |
+  | **Trash** | Moves them to the trash. Over five pages, or with a project among them, it asks first. |
 
 - Set property, tags, Move to and Add to board are **one change**: one **Undo** in the
   notice undoes all of them. Rows that already had the value are skipped and counted

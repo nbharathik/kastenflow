@@ -5,7 +5,8 @@
 import type { Node } from "@milkdown/kit/prose/model";
 import { NodeSelection, TextSelection, type Command, type EditorState } from "@milkdown/kit/prose/state";
 
-import { carryFolds } from "../blocks/toggle-view";
+import { carryFolds } from "../blocks/folds";
+import { isTitle } from "../blocks/titles";
 import { isHidden } from "../sections/api";
 import { extendedBlocks, pickedBlocks } from "./block-range";
 import { moveBlocksTo } from "./move-blocks";
@@ -17,14 +18,15 @@ export interface BlockAt {
 }
 
 /** The block the selection is in: a selected block, else the whole table around a
- * cell, else the list item or quote around the caret's text block, else that text block. */
+ * cell or the toggle or callout around its title, else the list item or quote
+ * around the caret's text block, else that text block. */
 export function currentBlock(state: EditorState): BlockAt | null {
   const { selection } = state;
   if (selection instanceof NodeSelection) return { pos: selection.from, node: selection.node };
   const { $from } = selection;
   if ($from.depth < 1) return null;
   const table = tableDepth($from);
-  let depth = table || $from.depth;
+  let depth = table || $from.depth - (isTitle($from.parent) ? 1 : 0);
   while (depth > 1) {
     const parent = $from.node(depth - 1).type.name;
     if (parent !== "list_item" && parent !== "blockquote") break;
@@ -90,7 +92,7 @@ export function moveBlock(dir: -1 | 1): Command {
     if (picked && picked.count > 1) {
       const $pos = state.doc.resolve(picked.from);
       const sibling = $pos.parent.maybeChild(dir < 0 ? $pos.index() - 1 : $pos.index() + picked.count);
-      if (!sibling) return true;
+      if (!sibling || isTitle(sibling)) return true;
       const tr = moveBlocksTo(state, picked, dir < 0 ? picked.from - sibling.nodeSize : picked.to + sibling.nodeSize);
       if (tr && dispatch && view) carryFolds(view, picked.from, picked.to);
       if (tr) dispatch?.(tr.scrollIntoView());
@@ -101,7 +103,7 @@ export function moveBlock(dir: -1 | 1): Command {
     const $pos = state.doc.resolve(block.pos);
     const index = $pos.index();
     const sibling = $pos.parent.maybeChild(index + dir);
-    if (!sibling) return true;
+    if (!sibling || isTitle(sibling)) return true;
     const size = block.node.nodeSize;
     const { from, to } = state.selection;
     const wasNode = state.selection instanceof NodeSelection;

@@ -130,6 +130,24 @@ describe("opening the presenter's window", () => {
     expect(heard).toEqual([]);
   });
 
+  it("shows the window again when it is asked to the front, and hears the goodbye of the one the core made if it had gone", async () => {
+    invoke.mockResolvedValueOnce(7).mockResolvedValueOnce(8);
+    const link = await openTauriPresenter("decks/Talk.deck");
+    const heard: unknown[] = [];
+    link?.subscribe((message) => heard.push(message));
+    expect(await link?.front?.()).toBe(true);
+    expect(invoke.mock.calls).toEqual([
+      ["open_presenter", { deckPath: "decks/Talk.deck" }],
+      ["open_presenter", { deckPath: "decks/Talk.deck" }],
+    ]);
+    deliver?.({ payload: { type: "bye", w: 7 } });
+    expect(heard).toEqual([]);
+    deliver?.({ payload: { type: "bye", w: 8 } });
+    expect(heard).toEqual([{ type: "bye" }]);
+    invoke.mockRejectedValueOnce(new Error("no window"));
+    expect(await link?.front?.()).toBe(false);
+  });
+
   it("gives null, and stops listening, when the window would not open", async () => {
     invoke.mockRejectedValue(new Error("no window"));
     expect(await openTauriPresenter("decks/Talk.deck")).toBeNull();

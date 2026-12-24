@@ -6,6 +6,7 @@ import { create } from "zustand";
 import type { ImportOptions, ImportSummary, Imported } from "../../lib/vault/types";
 import { reloadLists as reload } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
+import { NotUndone, takeBack } from "../workspace/take-back";
 
 /** The import commit that was last taken back, so the view that shows it can stand down however it was undone (its button, or the notice's). */
 export const useUndoneImport = create<{ commit: string | null }>()(() => ({ commit: null }));
@@ -56,10 +57,12 @@ export async function runImport(source: string, options: ImportOptions): Promise
 
 /** Takes the import back; its error says what stopped it. */
 export async function undoImport(commit: string): Promise<Outcome<null>> {
-  const undone = await attempt(() => client().undoCommit(commit));
-  if (!undone.ok) return undone;
-  const conflict = undone.value.conflict;
-  if (conflict) return { ok: false, error: `${conflict.path} changed since the import (${conflict.detail.toLowerCase()}), so nothing was undone. Undo that change first, or trash what you no longer want.` };
+  try {
+    await takeBack(client(), commit);
+  } catch (err) {
+    if (!(err instanceof NotUndone)) return { ok: false, error: message(err) };
+    return { ok: false, error: `${err.path} changed since the import (${err.how}), so nothing was undone. Undo that change first, or trash what you no longer want.` };
+  }
   await reload();
   useUndoneImport.setState({ commit });
   useWorkspace.getState().toast("The import is undone");

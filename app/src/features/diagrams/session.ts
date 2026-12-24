@@ -221,9 +221,9 @@ export class DrawioSession {
   }
 
   /** Whether the editor holds something the file does not: a change not yet written, or a write under way. While it does, the file
-   * must not be loaded over it. */
+   * must not be loaded over it. Never after the end: what could not be written then is kept and tried again elsewhere. */
   get unsaved(): boolean {
-    return this.pending !== null || this.inflight > 0 || this.latest !== this.saved;
+    return !this.done && (this.pending !== null || this.inflight > 0 || this.latest !== this.saved);
   }
 
   /** Whether a write of this session's own is under way, so a change to the file is probably that. */

@@ -7,7 +7,7 @@ import { inTauri } from "../../../lib/api";
 import { dayFrom } from "../../../lib/dates";
 import { useShell } from "../../../lib/store";
 import { projectFolderOf } from "../../tags/model";
-import { pageFor } from "../../workspace/page/open-page";
+import { flushPath, pageFor } from "../../workspace/page/open-page";
 import { keepLayout, setLayout, usePageLayouts } from "../../workspace/page/page-layout";
 import { reloadLists } from "../../workspace/reload";
 import { useWorkspace } from "../../workspace/store";
@@ -60,7 +60,7 @@ export async function turnIntoSmartPage(path: string, starter: string, backend?:
     if (session) {
       keepLayout(session, { ...usePageLayouts.getState().of.get(session), layout: "smart" });
       session.editHeader("layout", "smart");
-      await session.flush();
+      await flushPath(path);
     }
     await author.turnInto(path, starter);
     setSmartSide(pageKey(path), "smart");
@@ -80,6 +80,7 @@ export async function saveSmartTemplate(path: string, name: string, backend?: Au
     return false;
   }
   try {
+    await flushPath(path);
     const saved = await (backend ?? tauriAuthorBackend).saveTemplate(path, name);
     say(`Kept as “${saved.name}”. It is under Your templates when you start a new smart page.`);
     return true;
@@ -110,6 +111,7 @@ export async function exportSmartHtml(path: string, title: string, deps: ExportD
     return null;
   }
   try {
+    await flushPath(path);
     const listing = await author.files(path);
     const files: Record<string, string | Uint8Array> = {};
     for (const file of listing.files.filter((f) => f.allowed)) {

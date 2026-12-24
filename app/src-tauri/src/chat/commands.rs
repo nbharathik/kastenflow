@@ -153,6 +153,7 @@ pub async fn chat_send(
     request: ChatRequest,
 ) -> Result<ChatTurn, String> {
     let kasten = vault.require()?;
+    state.chats.stopped_turn_over(request.chat.trim()).await?;
     // A thread answered by a coding agent's own program (Claude Code, OpenCode).
     if let Some(agent) = super::cli::Agent::of_provider(&request.provider) {
         let setup = super::cli::commands::setup(&app, &state, agent)?;

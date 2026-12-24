@@ -7,7 +7,7 @@ import { editorStateOptionsCtx, inputRulesCtx, schemaCtx } from "@milkdown/kit/c
 import type { Ctx } from "@milkdown/kit/ctx";
 import { markRule } from "@milkdown/kit/prose";
 import { InputRule, textblockTypeInputRule, wrappingInputRule } from "@milkdown/kit/prose/inputrules";
-import type { MarkType } from "@milkdown/kit/prose/model";
+import type { MarkType, Node } from "@milkdown/kit/prose/model";
 import { TextSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
 import { $inputRule } from "@milkdown/kit/utils";
 
@@ -67,6 +67,23 @@ export const todoInputRule = blockRule(/^\[([ xX]?)\]\s$/, "todo", setTick);
 export const toggleInputRule = blockRule(/^>\s$/, "toggle");
 export const quoteInputRule = blockRule(/^"\s$/, "quote");
 
+/** `> [!tip] ` makes a callout, as Obsidian and GitHub write one. The `> ` has made a toggle by then. */
+export const calloutInputRule = $inputRule(
+  () =>
+    new InputRule(/^\[!([A-Za-z][\w-]*)\]([+-]?)\s$/, (state, match, start, end) => {
+      const { callout, callout_title } = state.schema.nodes;
+      const $start = state.doc.resolve(start);
+      const toggle = $start.node(-1);
+      if (!callout || !callout_title || $start.parent.type.name !== "toggle_title") return null;
+      const pos = $start.before(-1);
+      const title = callout_title.create(null, $start.parent.content.cut(end - $start.start()));
+      const body: Node[] = [];
+      toggle.forEach((child, _offset, index) => void (index > 0 && body.push(child)));
+      const tr = state.tr.replaceWith(pos, pos + toggle.nodeSize, callout.create({ kind: match[1]!, fold: match[2] ?? "" }, [title, ...body]));
+      return tr.setSelection(TextSelection.create(tr.doc, pos + 2));
+    }),
+);
+
 /** `---` draws a divider above the line, and writing goes on in the line. */
 export const dividerInputRule = $inputRule(
   () =>
@@ -80,19 +97,25 @@ export const dividerInputRule = $inputRule(
     }),
 );
 
+/** `rule`, except where there can only be text: a table's cell, a title. */
+function whereBlocksGo(rule: InputRule): InputRule {
+  const { match, handler } = rule as unknown as { match: RegExp; handler: (state: EditorState, match: RegExpMatchArray, start: number, end: number) => Transaction | null };
+  return new InputRule(match, (state, found, start, end) => (isFixedText(state.doc.resolve(start)) ? null : handler(state, found, start, end)));
+}
+
 /** `1. ` and `1) ` start a numbered list, or go on with the one above. */
 export const numberedInputRule = $inputRule((ctx) =>
-  wrappingInputRule(
+  whereBlocksGo(wrappingInputRule(
     /^\s*(\d{1,9})[.)]\s$/,
     ctx.get(schemaCtx).nodes.ordered_list!,
     (match) => ({ order: Number(match[1]) }),
     (match, node) => node.childCount + Number(node.attrs.order) === Number(match[1]),
-  ),
+  )),
 );
 
-export const headingInputRule = $inputRule((ctx) => textblockTypeInputRule(/^(#{1,6})\s$/, ctx.get(schemaCtx).nodes.heading!, (match) => ({ level: match[1]!.length })));
+export const headingInputRule = $inputRule((ctx) => whereBlocksGo(textblockTypeInputRule(/^(#{1,6})\s$/, ctx.get(schemaCtx).nodes.heading!, (match) => ({ level: match[1]!.length }))));
 
-export const codeInputRule = $inputRule((ctx) => textblockTypeInputRule(/^```([\w+#.-]*)[\s\n]$/, ctx.get(schemaCtx).nodes.code_block!, (match) => ({ language: match[1] ?? "" })));
+export const codeInputRule = $inputRule((ctx) => whereBlocksGo(textblockTypeInputRule(/^```([\w+#.-]*)[\s\n]$/, ctx.get(schemaCtx).nodes.code_block!, (match) => ({ language: match[1] ?? "" }))));
 
 /** Formats the words between two marks that hug them; marks with a space beside them, or in the middle of a word, are text. */
 const hugging = (pattern: RegExp, mark: string, attrs?: (match: RegExpMatchArray) => Record<string, unknown>) =>

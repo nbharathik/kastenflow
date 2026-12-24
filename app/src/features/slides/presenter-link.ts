@@ -46,13 +46,24 @@ function isLateBye(payload: unknown, held: number | null): boolean {
 /** Opens the presenter's window for the deck at `path` and returns the link to it; null if it would not open. */
 export async function openTauriPresenter(path: string): Promise<PresentSync | null> {
   let link: PresentSync | null = null;
-  try {
-    // Listening comes first, so that nothing the new window says is missed.
-    const window: { number: number | null } = { number: null };
-    link = await tauriLink(window);
+  const window: { number: number | null } = { number: null };
+  // The core shows the window that is open, or makes one, and says its number.
+  const show = async (): Promise<void> => {
     const number = await invoke<number | undefined>("open_presenter", { deckPath: path });
     window.number = typeof number === "number" ? number : null;
-    return link;
+  };
+  try {
+    // Listening comes first, so that nothing the new window says is missed.
+    link = await tauriLink(window);
+    await show();
+    return {
+      ...link,
+      front: () =>
+        show().then(
+          () => true,
+          () => false,
+        ),
+    };
   } catch {
     link?.close();
     return null;

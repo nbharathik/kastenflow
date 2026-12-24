@@ -15,7 +15,6 @@ function everyCall(): Required<LinkProvider> {
     open: vi.fn(),
     headings: vi.fn(() => null),
     create: vi.fn(),
-    preview: vi.fn(),
     copyLocation: vi.fn(),
     askAbout: vi.fn(),
     openFile: vi.fn(() => true),

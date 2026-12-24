@@ -14,9 +14,11 @@ export function prefillMessage(thread: string, text: string): void {
   else drafts.delete(thread);
 }
 
-/** Puts words that were not sent back in the thread's message box, before what has been typed there since. */
+/** Puts words that were not sent back in the thread's message box, before what has been typed there since. Words that are
+ * back already are not put in twice: the end of a turn and the box that sent them can both find out. */
 export function giveBack(thread: string, text: string): void {
   const typed = drafts.get(thread) ?? "";
+  if (`\n\n${typed}\n\n`.includes(`\n\n${text}\n\n`)) return;
   drafts.set(thread, typed.trim() ? `${text}\n\n${typed}` : text);
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<string>(DRAFT_CHANGED, { detail: thread }));
 }

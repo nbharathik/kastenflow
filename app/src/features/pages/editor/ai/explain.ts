@@ -45,7 +45,7 @@ export async function copyAnswer(text: string): Promise<void> {
     await navigator.clipboard.writeText(text);
     toast("Copied the answer");
   } catch {
-    toast("The answer could not be copied");
+    toast("The answer could not be copied", "failed");
   }
 }
 

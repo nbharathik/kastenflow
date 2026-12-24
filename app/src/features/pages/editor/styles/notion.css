@@ -165,7 +165,9 @@
   border-radius: var(--radius);
   background: var(--notion-code-bg);
 
+  /* The card is the only box: the code lies right on it. */
   & .cm-editor,
+  & .cm-scroller,
   & .cm-gutters {
     background: transparent;
   }

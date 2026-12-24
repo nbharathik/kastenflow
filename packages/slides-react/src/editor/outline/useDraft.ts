@@ -1,4 +1,6 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import type { EditorSession } from "../session/session.ts";
 
 /** How long after the last key what was typed is written to the deck. */
 export const WRITE_DELAY = 500;
@@ -26,8 +28,10 @@ export interface Draft {
  * `stored` is what the deck holds now, as the field would show it; `read`
  * answers the same from the deck at the moment it is asked, which tells the
  * deck showing our own words back apart from a change made by someone else.
+ * `session` is asked to have the words written before it saves (the app
+ * closing, an update, "Keep mine"), inside the pause too.
  */
-export function useDraft(stored: string, write: (text: string) => void, read: () => string): Draft {
+export function useDraft(session: Pick<EditorSession, "registerOpenWriter">, stored: string, write: (text: string) => void, read: () => string): Draft {
   const [draft, setDraft] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -52,6 +56,7 @@ export function useDraft(stored: string, write: (text: string) => void, read: ()
 
   // The field going away, such as the outline giving way to the slide, still writes.
   useLayoutEffect(() => flush, [flush]);
+  useEffect(() => session.registerOpenWriter(flush), [session, flush]);
 
   useLayoutEffect(() => {
     if (seen.current === stored) return;

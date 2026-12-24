@@ -4,6 +4,7 @@
 import type { Command } from "@milkdown/kit/prose/state";
 
 import { blocksOfSelection, BlockRangeSelection, type BlocksAt } from "./block-range";
+import { isTitle } from "../blocks/titles";
 import { currentBlock, editSelectedBlock } from "./block-nav";
 import { duplicateBlock } from "./block-ops";
 import type { BlockKind } from "./catalog";
@@ -49,8 +50,10 @@ export const turnSelected =
   (state, dispatch, view) => {
     const range = blocksOfSelection(state);
     // A table is no kind of text: with the caret in a cell nothing changes.
-    if (!range) return tableDepth(state.selection.$from) > 0 || turnInto(kind)(state, dispatch, view);
-    const tr = turnBlocksInto(state, range, kind);
+    if (!range && tableDepth(state.selection.$from) > 0) return true;
+    // In a title it is the toggle or callout itself that changes.
+    if (!range && !isTitle(state.selection.$from.parent)) return turnInto(kind)(state, dispatch, view);
+    const tr = turnBlocksInto(state, range ?? target(state)!, kind);
     if (tr) dispatch?.(tr.scrollIntoView());
     return tr !== null;
   };

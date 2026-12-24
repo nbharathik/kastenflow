@@ -214,6 +214,23 @@ describe("adding an image to the slide", () => {
     expect(kit.errors).toEqual([]);
   });
 
+  it("opened for a picture slot, fills that slot with what is picked and closes", async () => {
+    const kit = await mountGallery({ images: [{ path: "assets/a.png", name: "a.png", width: 640, height: 160 }], layout: "title-image" });
+    const slot = kit.session.slide.elements.find((e) => e.type === "image")!;
+    // A drawer that was open already would stay open.
+    act(() => {
+      kit.ui.toggleGallery(false);
+      kit.ui.openGalleryFor(slot.id);
+    });
+    fireEvent.doubleClick(option("a.png"));
+    await settle();
+    const pictures = kit.session.slide.elements.filter((e) => e.type === "image");
+    expect(pictures).toMatchObject([{ id: slot.id, src: "assets/a.png" }]);
+    // It is where the layout has the slot, as before.
+    expect([pictures[0]?.x, pictures[0]?.w]).toEqual([slot.x, slot.w]);
+    expect(kit.ui.state).toMatchObject({ galleryOpen: false, gallerySlot: null });
+  });
+
   it("Enter and the button do the same", async () => {
     const kit = await mountGallery({ images: [chart, photo] });
     const list = screen.getByRole("listbox", { name: "Images" });

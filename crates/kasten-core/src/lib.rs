@@ -9,6 +9,7 @@
 //! commits it.
 
 pub mod agent;
+mod aside;
 pub mod assets;
 mod atomic;
 pub mod backup;
@@ -42,7 +43,7 @@ mod hard_links;
 pub mod history;
 mod id;
 pub mod import;
-mod in_use;
+pub mod in_use;
 pub mod index;
 mod journal_path;
 pub mod latex;
@@ -90,6 +91,7 @@ mod vault;
 pub mod vectors;
 pub mod watch;
 
+pub use aside::keep_aside;
 pub use config::Config;
 pub use engine::DiagramPicture;
 pub use engine::MOST_JOURNAL_DAYS;

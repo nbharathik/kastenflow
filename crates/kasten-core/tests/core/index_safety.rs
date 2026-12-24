@@ -51,10 +51,10 @@ fn goes_on_working(t: &TempVault, k: &Kasten) {
 /// Overwrites the first page of `table` and of each of its indexes.
 fn damage(file: &Path, table: &str) {
     let conn = Connection::open(file).unwrap();
-    let size: usize = conn
+    let size: u32 = conn
         .query_row("PRAGMA page_size", [], |r| r.get(0))
         .unwrap();
-    let pages: Vec<usize> = conn
+    let pages: Vec<u32> = conn
         .prepare("SELECT rootpage FROM sqlite_schema WHERE tbl_name = ?1 AND rootpage > 1")
         .unwrap()
         .query_map([table], |r| r.get(0))
@@ -65,14 +65,18 @@ fn damage(file: &Path, table: &str) {
     assert!(!pages.is_empty(), "{table}");
     let mut bytes = fs::read(file).unwrap();
     for page in pages {
-        bytes[(page - 1) * size..page * size].fill(0xa5);
+        let from = ((page - 1) * size) as usize;
+        bytes[from..from + size as usize].fill(0xa5);
     }
     fs::write(file, bytes).unwrap();
 }
 
+/// Something that happens to a file: its bytes, changed.
+type Harm = fn(&mut Vec<u8>);
+
 #[test]
 fn a_vault_opens_whatever_happened_to_its_index() {
-    let ways: [(&str, fn(&mut Vec<u8>)); 4] = [
+    let ways: [(&str, Harm); 4] = [
         ("not an index at all", |bytes| bytes.fill(b'x')),
         ("cut off half-way", |bytes| bytes.truncate(bytes.len() / 2)),
         ("overwritten in the middle", |bytes| {
@@ -91,7 +95,7 @@ fn a_vault_opens_whatever_happened_to_its_index() {
 
         assert_eq!(seen(&k), before, "{way}");
         goes_on_working(&t, &k);
-        let told = k.index_notice();
+        let told = k.notices().pop();
         assert_eq!(told.is_some(), way != "empty", "{way}: {told:?}");
     }
 }
@@ -108,7 +112,7 @@ fn damage_met_while_a_vault_is_open_is_mended() {
 
         assert_eq!(seen(&k), before, "{table}");
         goes_on_working(&t, &k);
-        let told = k.index_notice().unwrap();
+        let told = k.notices().pop().unwrap();
         assert!(told.contains("made again from your notes"), "{told}");
     }
 }
@@ -127,7 +131,7 @@ fn a_vault_opens_when_the_index_cannot_be_kept_on_the_disk() {
     k.capture(&Actor::Human, "Written afterwards", &[], NOW)
         .unwrap();
     assert_eq!(k.search("\"Written afterwards\"", 5).unwrap().len(), 1);
-    let told = k.index_notice().unwrap();
+    let told = k.notices().pop().unwrap();
     assert!(told.contains("kept in memory"), "{told}");
     // No other program can tell it of a note that program wrote.
     fs::write(t.vault.root().join("inbox/from-outside.md"), "Outside\n").unwrap();
@@ -156,7 +160,7 @@ fn another_version_at_work_on_the_index_does_not_stop_this_one() {
     k.capture(&Actor::Human, "Written afterwards", &[], NOW)
         .unwrap();
     assert_eq!(k.search("\"Written afterwards\"", 5).unwrap().len(), 1);
-    let told = k.index_notice().unwrap();
+    let told = k.notices().pop().unwrap();
     assert!(told.contains("another version"), "{told}");
     let version: String = other
         .query_row("SELECT value FROM meta WHERE key = 'schema'", [], |r| {
@@ -189,7 +193,7 @@ fn programs_that_open_a_new_vault_together_share_one_index() {
                 k.list().unwrap().iter().any(|n| n.path == new.meta.path),
                 "round {round}: found by all"
             );
-            assert_eq!(k.index_notice(), None);
+            assert!(k.notices().is_empty());
         }
     }
 }

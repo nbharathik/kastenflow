@@ -6,12 +6,19 @@
 //! until it is fixed; one that turns empty or vanishes does the same for one
 //! look (an editor may be between truncating and writing), so guardrails
 //! that were tightened do not fall back to the defaults for a moment.
+//!
+//! A vault whose file does not read when it is opened opens all the same, with
+//! the last settings history holds that do. A change made in the app is then
+//! written to a new file, and the damaged one stays beside it.
 
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::Kasten;
 use crate::config::{CONFIG_PATH, Config, FORMAT};
+use crate::config_keys::{AgentMode, AgentsConfig};
+use crate::error::{Error, Result};
+use crate::history::History;
 
 /// The least time between two looks at the file.
 const LOOK_EVERY: Duration = Duration::from_millis(100);
@@ -25,12 +32,64 @@ fn stamp_of(root: &Path) -> Stamp {
     Some((meta.len(), meta.modified().ok()?))
 }
 
+/// How many of the file's versions in history are looked at for one that reads.
+const VERSIONS: usize = 50;
+
+/// The settings to open a vault with when its config file does not read, and
+/// `why` it does not. They are the last ones in history that do read. Without
+/// those they are the usual ones, but agents ask before every change: they may
+/// have been held to that before.
+pub(super) fn without_the_file(
+    root: &Path,
+    history: Option<&History>,
+    why: &Error,
+) -> (Config, ConfigWatch) {
+    let before = history.and_then(|history| {
+        let versions = history.log(Some(CONFIG_PATH), VERSIONS).ok()?;
+        versions.iter().find_map(|commit| {
+            let bytes = history.blob_at(&commit.id, CONFIG_PATH).ok()??;
+            let config = Config::parse(&bytes).ok()?;
+            (config.format <= FORMAT).then_some(config)
+        })
+    });
+    let (config, meanwhile) = match before {
+        Some(config) => (config, FROM_BEFORE),
+        None => {
+            let agents = AgentsConfig {
+                mode: Some(AgentMode::Review),
+                ..AgentsConfig::default()
+            };
+            let config = Config {
+                agents: Some(agents),
+                ..Config::default()
+            };
+            (config, USUAL)
+        }
+    };
+    let mut watch = ConfigWatch::new(root);
+    watch.does_not_read(why, meanwhile);
+    (config, watch)
+}
+
+/// Which settings are in force while the file does not read.
+const FROM_BEFORE: &str = "The settings from before stay in force until the file is fixed";
+const USUAL: &str =
+    "Until the file is fixed the usual settings are in force, and agents ask before every change";
+
+/// Why the file on disk is not in force, in full and for a short message.
+struct Problem {
+    full: String,
+    short: String,
+}
+
 /// The engine's memory of the config file.
 pub(super) struct ConfigWatch {
     seen: Stamp,
     looked: Instant,
     /// Why the file on disk is not in force, if it is not.
-    problem: Option<String>,
+    problem: Option<Problem>,
+    /// Where a file that did not read is kept since a new one was written.
+    kept: Option<String>,
     /// Counts the times the config in force changed because the file did.
     generation: u64,
     /// The last look found the file empty or gone, where it had content
@@ -44,8 +103,24 @@ impl ConfigWatch {
             seen: stamp_of(root),
             looked: Instant::now(),
             problem: None,
+            kept: None,
             generation: 0,
             doubtful: false,
+        }
+    }
+
+    /// Notes `why` the file does not read, and what is in force `meanwhile`.
+    fn does_not_read(&mut self, why: &Error, meanwhile: &str) {
+        self.problem = Some(Problem {
+            full: format!("{why}. {meanwhile}"),
+            short: format!(
+                "The vault's settings file, {CONFIG_PATH}, could not be read. {meanwhile}"
+            ),
+        });
+        // One that was only locked may read at the next look, though nothing
+        // about it changes.
+        if matches!(why, Error::Io(_)) {
+            self.seen = None;
         }
     }
 }
@@ -65,7 +140,43 @@ impl Kasten {
     /// is from a newer version), or none when it is.
     pub fn config_problem(&self) -> Option<String> {
         self.look_at_config_file();
-        self.watch().problem.clone()
+        self.watch().problem.as_ref().map(|p| p.full.clone())
+    }
+
+    /// What to tell the person about the settings file: why it is not in
+    /// force, or where a damaged one is kept.
+    pub(super) fn config_notice(&self) -> Option<String> {
+        self.look_at_config_file();
+        let watch = self.watch();
+        match (&watch.problem, &watch.kept) {
+            (Some(problem), _) => Some(problem.short.clone()),
+            (None, Some(kept)) => Some(format!(
+                "The vault's settings file could not be read, so a new one was written. The old one is kept as {kept}"
+            )),
+            (None, None) => None,
+        }
+    }
+
+    /// The config to change and write back, for a caller that holds the write
+    /// lock: what the file says now, since another program may have changed it,
+    /// or the one in force when the file is damaged.
+    pub(super) fn config_to_change(&self) -> Result<Config> {
+        match Config::load(self.vault.root()) {
+            Err(Error::Invalid(_)) => Ok(self.config()),
+            read => read,
+        }
+    }
+
+    /// Writes `config`, for a caller that holds the write lock, and gives the
+    /// vault paths written: the file, and the copy of a damaged one.
+    pub(super) fn write_config(&self, config: &Config) -> Result<Vec<String>> {
+        let kept = config.save(self.vault.root())?;
+        let mut paths = vec![CONFIG_PATH.to_owned()];
+        if let Some(copy) = kept {
+            self.watch().kept = Some(copy.clone());
+            paths.push(copy);
+        }
+        Ok(paths)
     }
 
     /// How many times the config in force has changed because the file
@@ -103,12 +214,16 @@ impl Kasten {
         }
         watch.doubtful = false;
         watch.seen = now;
-        match Config::load(self.vault.root()) {
+        match Config::look(self.vault.root()) {
             Ok(config) if config.format > FORMAT => {
-                watch.problem = Some(format!(
+                let words = format!(
                     "{CONFIG_PATH} was made by a newer version of KastenFlow (format {}), so the settings from before stay in force",
                     config.format
-                ));
+                );
+                watch.problem = Some(Problem {
+                    full: words.clone(),
+                    short: words,
+                });
             }
             Ok(config) => {
                 watch.problem = None;
@@ -119,9 +234,7 @@ impl Kasten {
                 }
             }
             Err(err) => {
-                watch.problem = Some(format!(
-                    "{err}. The settings from before stay in force until the file is fixed"
-                ));
+                watch.does_not_read(&err, FROM_BEFORE);
             }
         }
     }

@@ -6,6 +6,7 @@
 // to a copy beside it, and to a diagram of its own when the file is gone.
 
 import type { VaultClient } from "../../lib/vault/types";
+import { registerWriter } from "../workspace/page/open-page";
 import { keepUnsaved, unsavedFor, writeUnsavedNow } from "../workspace/page/unsaved";
 import { useWorkspace } from "../workspace/store";
 import { titleOfPath } from "./names";
@@ -59,6 +60,12 @@ interface Left extends Change {
   client: DiagramStore;
   failures: number;
   timer: ReturnType<typeof setTimeout> | null;
+  /** The try under way. A second beside it would bring back the same version, and so end in a copy. */
+  trying: Promise<void> | null;
+  /** The person asked for the try under way, or the next one. */
+  asked: boolean;
+  /** It is not waited for any more by what saves everything open. */
+  forget(): void;
 }
 
 /** Changes of diagrams that are not open any more, tried again until they are written. */
@@ -68,6 +75,7 @@ function letGo(path: string): Left | undefined {
   const mine = left.get(path);
   if (mine?.timer) clearTimeout(mine.timer);
   left.delete(path);
+  mine?.forget();
   return mine;
 }
 
@@ -86,17 +94,20 @@ export function tellLanded(path: string, landed: Landed): void {
   toast(`“${titleOfPath(path)}” ${why}`, { label: landed.how === "copy" ? "Open the copy" : "Open it", run: () => openPath(landed.path) });
 }
 
-/** The diagram was left with a change the vault did not take: says so, and goes on trying. */
+/** The diagram was left with a change the vault did not take: says so, and goes on trying. It still counts as something open that has
+ * edits waiting, so that quitting, an update or a rename saves it first, or knows that it could not. */
 export function leaveUnsaved(client: DiagramStore, path: string, change: Change, why: string): void {
   letGo(path);
   keepChange(path, change);
-  left.set(path, { ...change, client, failures: 0, timer: null });
+  const mine: Left = { ...change, client, failures: 0, timer: null, trying: null, asked: false, forget: () => {} };
+  left.set(path, mine);
+  mine.forget = registerWriter({ file: () => ({ path, title: titleOfPath(path) }), flush: () => tryNow(path, false), unsaved: () => left.get(path) === mine });
   tellNotSaved(path, why);
   tryLater(path);
 }
 
 function tellNotSaved(path: string, why: string): void {
-  useWorkspace.getState().toast(`“${titleOfPath(path)}” could not be saved${why ? `: ${why}` : ""}`, { label: "Try again", run: () => void tryNow(path, true) });
+  useWorkspace.getState().toast(`“${titleOfPath(path)}” could not be saved${why ? `: ${why}` : ""}`, { failed: true, again: () => void tryNow(path, true) });
 }
 
 function tryLater(path: string): void {
@@ -105,9 +116,17 @@ function tryLater(path: string): void {
 }
 
 /** Tries once more. `asked`: the person did, so they also hear that it failed again. */
-async function tryNow(path: string, asked: boolean): Promise<void> {
+function tryNow(path: string, asked: boolean): Promise<void> {
   const mine = left.get(path);
-  if (!mine) return;
+  if (!mine) return Promise.resolve();
+  mine.asked ||= asked;
+  mine.trying ??= write(path, mine).finally(() => {
+    mine.trying = null;
+  });
+  return mine.trying;
+}
+
+async function write(path: string, mine: Left): Promise<void> {
   if (mine.timer) clearTimeout(mine.timer);
   mine.timer = null;
   try {
@@ -121,7 +140,8 @@ async function tryNow(path: string, asked: boolean): Promise<void> {
     else tellLanded(path, landed);
   } catch (err) {
     if (left.get(path) !== mine) return;
-    if (asked) tellNotSaved(path, message(err));
+    if (mine.asked) tellNotSaved(path, message(err));
+    mine.asked = false;
     if (!mine.timer) tryLater(path);
   }
 }

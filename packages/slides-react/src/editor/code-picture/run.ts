@@ -9,6 +9,7 @@ import { fitted, image } from "../factory.ts";
 import type { SlidesHost } from "../host.ts";
 import type { Patch } from "../session/elements.ts";
 import { findElement } from "../session/scope.ts";
+import { insertPlaced } from "../insert-composite.ts";
 import type { EditorSession } from "../session/session.ts";
 import { GENERATOR_KEY, codePictures, fileNameFor, generatorOf, inputsHash, problemOf, refit, runHash, themeOf } from "./model.ts";
 import type { CodeError, GeneratorRequest, GeneratorResult, Program } from "./types.ts";
@@ -120,7 +121,7 @@ export async function insertCodePicture(session: EditorSession, program: Program
   if ("error" in kept) return kept;
   const box = fitted({ w: kept.result.width, h: kept.result.height }, session.deck.size);
   const element = Object.assign(image(kept.path, box, alt), { [GENERATOR_KEY]: kept.block });
-  const [id] = session.elements.insert([element]);
+  const id = insertPlaced(session, element, { w: box.w, h: box.h }, { slots: "block" });
   return id ? { id } : { error: { message: "The picture could not be put on the slide." } };
 }
 

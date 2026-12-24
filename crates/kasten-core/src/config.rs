@@ -2,9 +2,11 @@
 //! backup remote, agent guardrail limits, AI endpoints and the journal's
 //! template
 //! (docs/vault-format.md). Missing keys take their defaults;
-//! unknown keys are ignored. API keys never live here.
+//! unknown keys are ignored. API keys never live here. A file that does not
+//! read is never written over: it is kept beside the new one.
 
 use std::fs;
+use std::io;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -158,33 +160,90 @@ impl Default for Guardrails {
 pub const CONFIG_PATH: &str = ".kasten/config.yaml";
 
 impl Config {
-    /// The vault's config, or the defaults when it has none.
+    /// The vault's config, or the defaults when it has none. `Error::Invalid`
+    /// says that the file is damaged, `Error::Io` that it could not be read
+    /// now, also after waiting a moment for a program that has it locked.
     pub fn load(root: &Path) -> Result<Config> {
-        match fs::read_to_string(root.join(CONFIG_PATH)) {
-            Ok(text) if text.trim().is_empty() => Ok(Config::default()),
-            Ok(text) => serde_saphyr::from_str(&text)
-                .map_err(|e| Error::Invalid(format!("{CONFIG_PATH}: {e}"))),
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Config::default()),
-            Err(err) => Err(err.into()),
+        Config::from_file(crate::in_use::read_if_there(&root.join(CONFIG_PATH)))
+    }
+
+    /// `load` without waiting, for a look that is taken again and again.
+    pub(crate) fn look(root: &Path) -> Result<Config> {
+        Config::from_file(crate::atomic::read_if_there(&root.join(CONFIG_PATH)))
+    }
+
+    fn from_file(read: io::Result<Option<Vec<u8>>>) -> Result<Config> {
+        match read {
+            Ok(Some(bytes)) => Config::parse(&bytes),
+            Ok(None) => Ok(Config::default()),
+            Err(err) => Err(in_the_way(&err)),
         }
+    }
+
+    /// The config a file with these bytes holds.
+    pub(crate) fn parse(bytes: &[u8]) -> Result<Config> {
+        let text = std::str::from_utf8(bytes)
+            .map_err(|_| Error::Invalid(format!("{CONFIG_PATH}: it is not a text file")))?;
+        if text.trim().is_empty() {
+            return Ok(Config::default());
+        }
+        serde_saphyr::from_str(text).map_err(|e| Error::Invalid(format!("{CONFIG_PATH}: {e}")))
+    }
+
+    /// The format a config file names on a line of its own, for a file that
+    /// does not read as a whole.
+    pub(crate) fn named_format(root: &Path) -> Option<u32> {
+        let bytes = fs::read(root.join(CONFIG_PATH)).ok()?;
+        String::from_utf8_lossy(&bytes).lines().find_map(|line| {
+            let value = line.strip_prefix("format:")?.trim();
+            let end = value.find(|c: char| !c.is_ascii_digit());
+            value[..end.unwrap_or(value.len())].parse().ok()
+        })
     }
 
     /// Writes the config. The old file's comments, the keys this version does
     /// not know and the order of the keys stay wherever the value is the same
-    /// (`config_merge`).
-    pub fn save(&self, root: &Path) -> Result<()> {
+    /// (`config_merge`). One that is damaged is kept beside the new one, and
+    /// the vault path of that copy is returned; one that cannot be read now, or
+    /// that a newer version wrote, is an error and stays as it is.
+    pub fn save(&self, root: &Path) -> Result<Option<String>> {
         let yaml = serde_saphyr::to_string(self).map_err(|e| Error::Invalid(e.to_string()))?;
         let path = root.join(CONFIG_PATH);
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
-        let yaml = match fs::read_to_string(&path) {
-            Ok(old) => crate::config_merge::merge(&old, &yaml),
-            Err(_) => yaml,
+        let old = crate::in_use::read_if_there(&path).map_err(|err| in_the_way(&err))?;
+        let Some(old) = old else {
+            write_atomic(&path, yaml.as_bytes())?;
+            return Ok(None);
         };
-        write_atomic(&path, yaml.as_bytes())?;
-        Ok(())
+        match Config::parse(&old) {
+            Ok(before) if before.format > FORMAT => Err(Error::Invalid(format!(
+                "{CONFIG_PATH} was made by a newer version of KastenFlow (format {}), so it was left as it is. Update KastenFlow to change the settings",
+                before.format
+            ))),
+            Ok(_) => {
+                let old = String::from_utf8_lossy(&old);
+                write_atomic(&path, crate::config_merge::merge(&old, &yaml).as_bytes())?;
+                Ok(None)
+            }
+            Err(_) => {
+                let copy = crate::keep_aside(&path, &old)?;
+                write_atomic(&path, yaml.as_bytes())?;
+                let name = copy.file_name().unwrap_or_default().to_string_lossy();
+                Ok(Some(format!(".kasten/{name}")))
+            }
+        }
     }
+}
+
+/// `err` with the name of the file it is about. It stays an `Error::Io`.
+fn in_the_way(err: &io::Error) -> Error {
+    io::Error::new(
+        err.kind(),
+        format!("{CONFIG_PATH} could not be read: {err}"),
+    )
+    .into()
 }
 
 #[cfg(test)]

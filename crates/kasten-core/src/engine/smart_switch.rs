@@ -18,7 +18,6 @@ use super::boards::project_of;
 use super::projects::is_project_page;
 use super::{Change, Kasten};
 use crate::atomic::write_atomic;
-use crate::config::{CONFIG_PATH, Config};
 use crate::error::{Error, Result};
 use crate::frontmatter::{join, read_map, set_key, set_key_raw, split, still_readable};
 use crate::history::Actor;
@@ -226,17 +225,16 @@ impl Kasten {
     /// Turns the smart pages plugin on or off for the vault, for the person's
     /// accepted request (the actor is the agent, approved by the person).
     pub(super) fn write_smart_plugin(&self, actor: &Actor, on: bool, now: Instant) -> Result<bool> {
-        if Config::load(self.root())?.plugin_enabled(SMART_PLUGIN) == on {
+        if self.config_to_change()?.plugin_enabled(SMART_PLUGIN) == on {
             return Ok(false);
         }
         let word = if on { "on" } else { "off" };
-        let config = self.apply(actor, "set_plugin_enabled", false, now.millis, |vault| {
-            let mut config = Config::load(vault.root())?;
+        let config = self.apply(actor, "set_plugin_enabled", false, now.millis, |_| {
+            let mut config = self.config_to_change()?;
             config.set_plugin_enabled(SMART_PLUGIN, on);
-            config.save(vault.root())?;
             Ok(Change {
                 message: format!("plugins: turn {SMART_PLUGIN} {word}"),
-                paths: vec![CONFIG_PATH.to_owned()],
+                paths: self.write_config(&config)?,
                 value: config,
             })
         })?;
