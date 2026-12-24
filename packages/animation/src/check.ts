@@ -75,7 +75,7 @@ async function look(player: Player, file: AnimationFile, state: PlayerState): Pr
   };
   const pictures: { at: Moment; label: string; svg: string }[] = [];
   let before: string | null = null;
-  const costs: number[] = [];
+  const costs: { at: Moment; ms: number }[] = [];
   const last = state.steps.length - 1;
   for (const [i, step] of state.steps.entries()) {
     const name = `${i + 1} ${step.name}`;
@@ -86,7 +86,7 @@ async function look(player: Player, file: AnimationFile, state: PlayerState): Pr
       const { mark = "", report } = await player.ask(["mark", "report"], at);
       marks.push(mark);
       if (report) {
-        costs.push(report.cost);
+        costs.push({ at, ms: report.cost });
         if (part === 1) for (const remark of remarksOn(report.words, file, `at the end of step ${i + 1} (${step.name})`)) add(remark);
         if (part === 1) for (const { name: what, line } of report.out) add({ message: `${what} goes outside the picture at the end of step ${i + 1} (${step.name}).`, line });
       }
@@ -111,8 +111,14 @@ async function look(player: Player, file: AnimationFile, state: PlayerState): Pr
       break;
     }
   }
-  costs.sort((a, b) => a - b);
-  const usual = costs[Math.floor(costs.length / 2)] ?? 0;
+  costs.sort((a, b) => a.ms - b.ms);
+  const middle = costs[Math.floor(costs.length / 2)];
+  let usual = middle?.ms ?? 0;
+  // The computer may only have been busy: what is slow is still slow when it is drawn a few times more.
+  for (let i = 0; i < 5 && middle && usual > SLOW; i++) {
+    await new Promise((done) => setTimeout(done, 40));
+    usual = Math.min(usual, (await player.ask(["report"], middle.at)).report?.cost ?? usual);
+  }
   if (usual > SLOW) add({ message: `A moment takes ${Math.round(usual)} ms to draw, so it will not run smoothly. Draw fewer things, or draw them on a canvas with draw(...).`, line: null });
   return { remarks, pictures };
 }
