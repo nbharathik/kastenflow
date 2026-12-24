@@ -41,5 +41,5 @@ export async function importAudioFile(session: EditorSession): Promise<string | 
 
 /** Puts a sound on the shown slide, in a free corner at the bottom, selected: one step of undo. Resolves to its id. */
 export function insertAudio(session: EditorSession, src: string): string | undefined {
-  return insertPlaced(session, { type: "audio", id: "", src } as Element, AUDIO_SIZE, "bottom-right");
+  return insertPlaced(session, { type: "audio", id: "", src } as Element, AUDIO_SIZE, { corner: "bottom-right" });
 }

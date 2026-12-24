@@ -1,6 +1,10 @@
 // Property values as the panel's editors show and send them. The core checks
 // every value against the tag's schema; these only shape what is typed.
 
+import { dayOf as dayIn } from "../../../lib/dates";
+
+export { movedValue } from "../../../lib/dates";
+
 /** A value as one line of text. */
 export function asText(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -37,14 +41,8 @@ export function fromText(text: string, previous: unknown): unknown {
 
 export const isChecked = (value: unknown) => value === true || value === "true";
 
-/** The YYYY-MM-DD day a date value starts with, or "". */
-export const dayOf = (value: unknown) => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : "");
-
-/** A date property's value moved to `day`, keeping any time after the date. */
-export function movedValue(value: unknown, day: string): string {
-  const text = typeof value === "string" ? value.trim() : "";
-  return dayOf(text) ? day + text.slice(10) : day;
-}
+/** The YYYY-MM-DD day a date value names, or "". */
+export const dayOf = (value: unknown): string => (typeof value === "string" ? dayIn(value) ?? "" : "");
 
 /** Whether a URL is safe to open from the panel. */
 export const openableUrl = (url: string) => /^(https?:\/\/|mailto:)\S+$/i.test(url.trim());

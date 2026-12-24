@@ -2,6 +2,7 @@ import { EditorView } from "@codemirror/view";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { flushOpenPage } from "../../features/workspace/page/open-page";
 import { useWorkspace } from "../../features/workspace/store";
 import { setPluginsBackend, type PluginsBackend } from "../api";
 import { usePlugins } from "../registry";
@@ -79,6 +80,32 @@ describe("an open LaTeX document", () => {
     // Nothing to export or sync before a build.
     expect((screen.getByRole("button", { name: "Export PDF" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Sync to PDF" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("is saved with everything else that is open, and named when it cannot be", async () => {
+    const view = open();
+    await waitFor(() => expect(view.container.querySelector(".cm-content")).not.toBeNull());
+    act(() => cm(view.container).dispatch({ changes: { from: 0, insert: "% typed as the app closes\n" } }));
+    expect(await act(async () => flushOpenPage())).toEqual([]);
+    expect(fake.disk[MAIN]).toContain("% typed as the app closes");
+
+    fake.backend.saveSource.mockRejectedValueOnce("The disk is full");
+    act(() => cm(view.container).dispatch({ changes: { from: 0, insert: "% and more\n" } }));
+    expect(await act(async () => flushOpenPage())).toEqual([{ path: MAIN, title: "main.tex" }]);
+    // Asked again, with room on the disk: it is written.
+    expect(await act(async () => flushOpenPage())).toEqual([]);
+    expect(fake.disk[MAIN]).toContain("% and more");
+  });
+
+  it("says so when its last words could not be saved as it was closed, and tries again", async () => {
+    const view = open();
+    await waitFor(() => expect(view.container.querySelector(".cm-content")).not.toBeNull());
+    fake.backend.saveSource.mockRejectedValueOnce("The disk is full");
+    act(() => cm(view.container).dispatch({ changes: { from: 0, insert: "% last words\n" } }));
+    view.unmount();
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("“main.tex” could not be saved", { failed: true, again: expect.any(Function) }));
+    await act(async () => (toast.mock.calls.at(-1)![1] as { again(): void }).again());
+    await waitFor(() => expect(fake.disk[MAIN]).toContain("% last words"));
   });
 
   it("Build asks for a build with the unsaved text, shows progress, then the PDF and the time", async () => {

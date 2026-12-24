@@ -9,6 +9,8 @@
 //! commits it.
 
 pub mod agent;
+pub mod animation;
+mod aside;
 pub mod assets;
 mod atomic;
 pub mod backup;
@@ -27,6 +29,7 @@ pub mod config;
 pub mod config_keys;
 mod config_merge;
 pub mod dates;
+pub mod days;
 pub mod deck;
 pub mod diagrams;
 pub mod diff;
@@ -41,6 +44,7 @@ mod hard_links;
 pub mod history;
 mod id;
 pub mod import;
+pub mod in_use;
 pub mod index;
 mod journal_path;
 pub mod latex;
@@ -59,6 +63,7 @@ mod preimage;
 pub mod props;
 mod readable;
 mod rename;
+pub mod repeat;
 pub mod replace;
 mod rollback;
 mod save;
@@ -70,6 +75,7 @@ mod skills_setup;
 mod slug;
 pub mod smart;
 pub mod sources;
+mod sqlite_file;
 pub mod structure;
 pub mod studio;
 mod survey;
@@ -86,11 +92,13 @@ mod vault;
 pub mod vectors;
 pub mod watch;
 
+pub use aside::keep_aside;
 pub use config::Config;
 pub use engine::DiagramPicture;
 pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
+pub use engine::TaskSet;
 pub use engine::{Activity, ActivityIndex};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,
@@ -134,8 +142,12 @@ pub use slug::slugify;
 pub use survey::{Survey, SurveyedVault, survey};
 pub use synced::{home_folder, synced_by, synced_warning};
 pub use templated::{apply_template, journal_day};
-pub use time::Instant;
-pub use trash::{Trashed, list_trash, read_trashed, restore_board, restore_deck, restore_note};
+pub use time::{Instant, start_of_day, today, use_zone};
+#[doc(hidden)]
+pub use time::{Zone, in_zone};
+pub use trash::{
+    ProjectContents, Trashed, list_trash, read_trashed, restore_board, restore_deck, restore_note,
+};
 pub use vault::{FileStat, MOST_NOTE_BYTES, Vault};
 
 /// Version of the core crate, shown by every shell so bug reports can name it.

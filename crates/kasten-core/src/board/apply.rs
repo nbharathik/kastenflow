@@ -2,14 +2,13 @@
 //! as well as numbered: an id that is on no node stands for the one node a
 //! card's title, a section's label, a sticky's words or a link's address
 //! says, so one batch can make a sticky and then connect or lay it out by
-//! its words. A batch an agent sends also keeps off locked nodes.
+//! its words. A batch an agent sends also keeps off locked nodes (locks.rs).
 
 use std::borrow::Cow;
 
-use super::arrange::held;
-use super::geometry::Rect;
+use super::locks::Stop;
 use super::{BoardChange, BoardView, Canvas, field};
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::time::Instant;
 
 impl Canvas {
@@ -22,7 +21,7 @@ impl Canvas {
 
     /// `apply`, naming cards by the titles `title_of` gives (None for a file
     /// that is not in the vault), and, with `by_agent`, refusing a batch that
-    /// changes a locked node.
+    /// changes or unlocks a locked node.
     pub fn apply_with(
         &mut self,
         changes: &[BoardChange],
@@ -30,30 +29,37 @@ impl Canvas {
         title_of: &dyn Fn(&str) -> Option<String>,
         by_agent: bool,
     ) -> Result<Vec<String>> {
+        let (next, made) = self.after(changes, now, title_of, by_agent)?;
+        *self = next;
+        Ok(made)
+    }
+
+    /// The board as `changes` leave it, and the ids of what they made.
+    pub(super) fn after(
+        &self,
+        changes: &[BoardChange],
+        now: Instant,
+        title_of: &dyn Fn(&str) -> Option<String>,
+        by_agent: bool,
+    ) -> std::result::Result<(Canvas, Vec<String>), Stop> {
         let mut next = self.clone();
         let mut made = Vec::new();
-        // What was locked when the batch began stays locked for all of it: a
-        // `lock` step that unlocks a node takes effect for the next batch, so
-        // one batch cannot unlock a node and change it in the same breath.
-        let started: Vec<String> = if by_agent {
-            next.locked_ids()
-        } else {
-            Vec::new()
-        };
         for change in changes {
             let change = next.named(change, title_of)?;
             if by_agent {
-                next.refuse_locked(&change, &started)?;
+                next.refuse_locked(&change)?;
             }
             if let Some(id) = next.change(&change, now)? {
                 made.push(id);
             }
         }
-        *self = next;
-        Ok(made)
+        if by_agent {
+            self.refuse_unkept(&next)?;
+        }
+        Ok((next, made))
     }
 
-    fn has_edge(&self, id: &str) -> bool {
+    pub(super) fn has_edge(&self, id: &str) -> bool {
         self.edges()
             .iter()
             .any(|edge| field(edge, "id") == Some(id))
@@ -162,70 +168,5 @@ impl Canvas {
             },
             _ => return Ok(Cow::Borrowed(change)),
         }))
-    }
-
-    /// Refuses a change that would alter a locked node. A lock is a guard
-    /// against an agent's slips, not against the board's owner, so only a
-    /// batch an agent sends is checked.
-    fn refuse_locked(&self, change: &BoardChange, started: &[String]) -> Result<()> {
-        use BoardChange as C;
-        let locked = |id: &str| self.is_locked(id) || started.iter().any(|s| s == id);
-        let named: Vec<&str> = match change {
-            C::Place { id, .. }
-            | C::Text { id, .. }
-            | C::CardSize { id, .. }
-            | C::Collapse { id, .. }
-            | C::Reshape { id, .. }
-            | C::Size { id, .. } => vec![id.as_str()],
-            C::Remove { ids }
-            | C::Color { ids, .. }
-            | C::Fit { ids }
-            | C::Align { ids, .. }
-            | C::Distribute { ids, .. }
-            | C::Arrange { ids, .. } => ids.iter().map(String::as_str).collect(),
-            _ => return Ok(()),
-        };
-        if let Some(id) = named.iter().find(|id| locked(id)) {
-            return Err(Error::Invalid(format!(
-                "Node {id} is locked, so it is left as it is. Unlock it with the lock step only if the person asked you to change it, and change it in a later call: a lock step that unlocks takes effect after the call it is in"
-            )));
-        }
-        // A section that a layout moves takes the nodes inside it along: a locked one is moved just the same by moving what holds
-        // it. (A section placed by `place` goes alone; the nodes in it stay.)
-        if matches!(
-            change,
-            C::Align { .. } | C::Distribute { .. } | C::Arrange { .. }
-        ) {
-            for id in &named {
-                if let Some(inner) = self.locked_inside(id, &locked) {
-                    return Err(Error::Invalid(format!(
-                        "Section {id} holds the locked node {inner}, and moving the section would move it. Move the other nodes one by one, or unlock {inner} with the lock step only if the person asked you to change it"
-                    )));
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// The first locked node that lies inside the section `id` (none when `id` is no section, or nothing in it is locked).
-    fn locked_inside(&self, id: &str, locked: &dyn Fn(&str) -> bool) -> Option<String> {
-        let section = self
-            .node(id)
-            .filter(|n| field(n, "type") == Some("group"))?;
-        let outer = Rect::of(section)?;
-        self.nodes().iter().find_map(|node| {
-            let inner = field(node, "id")?;
-            (inner != id && locked(inner) && held(outer, Rect::of(node)?)).then(|| inner.to_owned())
-        })
-    }
-
-    /// The ids of every locked node.
-    fn locked_ids(&self) -> Vec<String> {
-        self.nodes()
-            .iter()
-            .filter_map(|node| field(node, "id"))
-            .filter(|id| self.is_locked(id))
-            .map(str::to_owned)
-            .collect()
     }
 }

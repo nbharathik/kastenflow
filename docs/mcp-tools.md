@@ -114,8 +114,8 @@ have selected in the app right now.
 | `get_history` | no | The changes made to a note, newest first, with who made them. |
 | `list_tags` | no | Every tag in use with its note count, and the schemas of tags that have one. |
 | `list_templates` | no | The vault's templates: name, type, icon, tags and a glimpse of each. |
-| `list_trash` | no | Notes in the trash that can come back, newest first. |
-| `list_tasks` | no | The to-dos of the whole vault as the Tasks view lists them, with the line and hash `set_task` needs. |
+| `list_trash` | no | Notes in the trash that can come back, newest first; a project is one entry, with counts of what it holds. |
+| `list_tasks` | no | The to-dos of the whole vault as the Tasks view lists them, by day too (`overdue`, `today`, `next-7-days`…), with the line and hash `set_task` needs. |
 | `list_projects` | no | Every project at a glance: status, health, next action, review date, open to-dos and counts. |
 | `list_setups` | no | The ways a new project can start: built-in setups and the ones you saved. |
 | `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. |
@@ -142,11 +142,11 @@ have selected in the app right now.
 | `journal_append` | yes | Adds Markdown to a day's journal, creating the day if needed. |
 | `journal_day` | yes | Opens a day of the journal and makes it from the template if it is not there yet. |
 | `duplicate_note` | yes | Makes a copy of a page or card next to it, with its comments. Locked notes are refused. |
-| `restore_note` | yes | Brings a note back from the trash, with the sub-pages that went with it. |
-| `trash_note` | yes | Moves a note and its sub-pages to the trash, where you can restore them. Never deletes. |
+| `restore_note` | yes | Brings a note back from the trash, with the sub-pages that went with it; a project's page brings the whole project back. |
+| `trash_note` | yes | Moves a note and its sub-pages to the trash, where you can restore them. Never deletes. A project's page takes the whole project along, and always waits for review. |
 | `set_note_meta` | yes | Changes one setting in a page's header: icon, cover, font, width, text size or layout. |
 | `apply_template` | yes | Fills an empty page from a template; a page that has text is refused. |
-| `set_task` | yes | Ticks or unticks one to-do in a note; a note that changed since is refused. |
+| `set_task` | yes | Ticks or unticks one to-do in a note; a note that changed since is refused. A to-do that repeats ("every monday") gets its next one in the same change. |
 | `propose_edit` | yes | Sends a full rewrite of a note's body to your review queue. |
 | `batch` | yes | Up to 100 changes (1 MB) made as one, all or none, with one undo; one refusal refuses all. |
 
@@ -186,7 +186,7 @@ have selected in the app right now.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `undo_session` | yes | Takes back every change of a session, newest first, keeping edits you made since. |
+| `undo_session` | yes | Takes back every change of a session, newest first, keeping edits you made since. Refused when it would change something that is locked now. |
 
 ## Whiteboards
 
@@ -198,7 +198,7 @@ have selected in the app right now.
 | `add_to_board` | yes | Puts notes on a whiteboard as cards, in a grid, clustered by tag, or at given positions. |
 | `connect` | yes | Draws an arrow between two nodes, with an optional label. |
 | `group_on_board` | yes | Gathers nodes into a titled section. |
-| `board_edit` | yes | Changes a whiteboard with steps: add a sticky, a web link, a section or a shape; reword a sticky, shape, section or link; give a shape another outline; move, resize, remove; take arrows off; restyle; edge style; show a note's card as title or in full; fold a section; line nodes up, space them evenly, lay them out as a grid, columns or tree, make stickies as tall as their words need; lock nodes against assistants (a layout never moves a locked node, or a section that holds one). Taking many cards or arrows off at once waits for your review. |
+| `board_edit` | yes | Changes a whiteboard with steps: add a sticky, a web link, a section or a shape; reword a sticky, shape, section or link; give a shape another outline; move, resize, remove; take arrows off; restyle; edge style; show a note's card as title or in full; fold a section; line nodes up, space them evenly, lay them out as a grid, columns or tree, make stickies as tall as their words need; lock nodes against assistants (a layout never moves a locked node, or a section that holds one; only you can unlock it). Taking many cards or arrows off at once waits for your review. |
 
 ## Diagrams
 
@@ -346,4 +346,5 @@ Until the vault has a deck, an outside AI is offered only the tools that start o
 the rest are offered once there is a deck. KastenFlow's own chat is offered all of them.
 
 Taking slides out of decks, or leaving them empty, waits for your review once more than 3
-are taken out in ten minutes (a limit you can change).
+are taken out in ten minutes (a limit you can change). Such limits count what an agent did
+in all its sessions together ([How the limits count](agents.md#how-the-limits-count)).

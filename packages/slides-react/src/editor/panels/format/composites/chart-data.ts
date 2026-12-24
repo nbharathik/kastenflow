@@ -3,6 +3,10 @@
 
 import type { ChartSeries } from "@kasten-slides/wasm";
 
+import type { Patch } from "../../../session/elements.ts";
+import { json } from "../values.ts";
+import { type ChartElement, shapeOf } from "./chart-shape.ts";
+
 export interface ChartTable {
   /** The name of each row: a bar group, a point on the line, a slice. */
   categories: string[];
@@ -20,13 +24,42 @@ export function fit(table: ChartTable): ChartTable {
   return { categories: table.categories, series: table.series.map((s) => ({ ...s, values: Array.from({ length: n }, (_, i) => s.values[i] ?? 0) })) };
 }
 
-export const addCategory = (table: ChartTable): ChartTable =>
-  fit({ categories: [...table.categories, `Category ${table.categories.length + 1}`], series: table.series.map((s) => ({ ...s, values: [...s.values, 0] })) });
+/** One more row: a category to name, or a point one step past the last. */
+export const addCategory = (table: ChartTable, points = false): ChartTable =>
+  fit({ categories: [...table.categories, points ? String((numberOf(table.categories.at(-1) ?? "") ?? -1) + 1) : `Category ${table.categories.length + 1}`], series: table.series.map((s) => ({ ...s, values: [...s.values, 0] })) });
 
 export const removeCategory = (table: ChartTable, at: number): ChartTable => ({
   categories: table.categories.filter((_, i) => i !== at),
-  series: table.series.map((s) => ({ ...s, values: s.values.filter((_, i) => i !== at) })),
+  series: table.series.map((s) => ({ ...s, values: s.values.filter((_, i) => i !== at), ...(s.x?.length ? { x: s.x.filter((_, i) => i !== at) } : {}) })),
 });
+
+/**
+ * The table of a chart of points as the grid shows it: the first column is where each point is along the bottom, not a name. A chart whose
+ * series are each in other places shows those of the first.
+ */
+export function withPlaces(table: ChartTable): ChartTable {
+  const places = table.series[0]?.x ?? [];
+  const names = table.categories.map((name, i) => String(places[i] ?? numberOf(name) ?? i));
+  return { categories: names, series: table.series };
+}
+
+const isPoints = (chart: ChartElement): boolean => shapeOf(chart) === "scatter";
+
+/** The patch that puts the table in the chart. In a chart of points the first column is where they are; where a series has places of its own, only the rows that changed move. */
+export function tablePatch(chart: ChartElement, table: ChartTable): Patch {
+  if (!isPoints(chart)) return { categories: json(table.categories), series: json(table.series) };
+  const before = withPlaces({ categories: chart.categories ?? [], series: chart.series }).categories;
+  const alike = before.length === table.categories.length;
+  const series = table.series.map((s) => ({ ...s, x: table.categories.map((name, i) => (alike && name === before[i] && s.x?.[i] !== undefined ? s.x[i] : (numberOf(name) ?? s.x?.[i] ?? i))) }));
+  return { categories: json(table.categories), series: json(series) };
+}
+
+/** What a chart gets when it becomes one of points: the numbers its rows are named by (years, sizes) are where the points are. */
+export function placesPatch(chart: ChartElement): Patch {
+  const names = (chart.categories ?? []).map((name) => numberOf(name));
+  if (names.length === 0 || names.some((n) => n === null) || chart.series.some((s) => s.x?.length)) return {};
+  return { series: json(chart.series.map(({ mark: _, ...s }) => ({ ...s, x: names }))) };
+}
 
 export const addSeries = (table: ChartTable): ChartTable => ({
   categories: table.categories,
@@ -87,19 +120,37 @@ export function numberOf(cell: string, delimiter = "\t"): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** The rows of pasted text, and above them the names of the series when its first row is those. */
+function readRows(text: string): { head: string[] | null; rows: string[][]; delimiter: string } {
+  const { rows: all, delimiter } = splitRows(text);
+  const [head, under] = all;
+  // A first row of words (or of years, which are numbers but name a series) is the names of the series, unless the row under it reads the same way.
+  const named = (row: string[]) => row.slice(1).every((cell) => numberOf(cell, delimiter) === null || /^\s*(19|20)\d\d\s*$/.test(cell));
+  const header = head !== undefined && under !== undefined && head.length > 1 && named(head) && !(under.length > 1 && named(under));
+  return { head: header ? head : null, rows: header ? all.slice(1) : all, delimiter };
+}
+
+const widest = (rows: readonly string[][]): number => rows.reduce((most, row) => Math.max(most, row.length), 0);
+
+/** What of the table in pasted text a chart has no room for, in words; "" when all of it goes in. */
+export function leftOut(text: string): string {
+  const { rows } = readRows(text);
+  const over = [
+    { count: rows.length - MOST_CATEGORIES, of: "row" },
+    { count: widest(rows) - 1 - MOST_SERIES, of: "column" },
+  ].filter(({ count }) => count > 0);
+  if (over.length === 0) return "";
+  return `A chart holds ${MOST_CATEGORIES} rows and ${MOST_SERIES} columns of numbers. The rest was left out: ${over.map(({ count, of }) => `${count} ${of}${count === 1 ? "" : "s"}`).join(" and ")}.`;
+}
+
 /**
  * The table in pasted text: the first column names the categories, the others are series of numbers. A first row of words is the
  * names of the series. `keep` is the table so far: the colour of a series stays with its place. Null when the text holds no table.
  */
 export function tableFromText(text: string, keep?: ChartTable): ChartTable | null {
-  const { rows: all, delimiter } = splitRows(text);
-  if (all.length === 0) return null;
-  const head = all[0] as string[];
-  // A first row of words (or of years, which are numbers but name a series) is the names of the series, unless the row under it reads the same way.
-  const named = (row: string[]) => row.slice(1).every((cell) => numberOf(cell, delimiter) === null || /^\s*(19|20)\d\d\s*$/.test(cell));
-  const header = all.length > 1 && head.length > 1 && named(head) && !(all[1]!.length > 1 && named(all[1]!));
-  const rows = (header ? all.slice(1) : all).slice(0, MOST_CATEGORIES);
-  const width = Math.min(Math.max(...rows.map((r) => r.length)), MOST_SERIES + 1);
+  const { head, rows: all, delimiter } = readRows(text);
+  const rows = all.slice(0, MOST_CATEGORIES);
+  const width = Math.min(widest(rows), MOST_SERIES + 1);
   if (rows.length === 0) return null;
   // One column: the numbers alone, numbered 1, 2, 3.
   if (width === 1) {
@@ -109,7 +160,7 @@ export function tableFromText(text: string, keep?: ChartTable): ChartTable | nul
   }
   const categories = rows.map((r, i) => (r[0] ?? "").trim() || String(i + 1));
   const series: ChartSeries[] = Array.from({ length: width - 1 }, (_, j) => ({
-    name: (header ? (head[j + 1] ?? "") : "").trim() || `Series ${j + 1}`,
+    name: (head?.[j + 1] ?? "").trim() || `Series ${j + 1}`,
     values: rows.map((r) => numberOf(r[j + 1] ?? "", delimiter) ?? 0),
     ...colourAt(keep, j),
   }));

@@ -19,9 +19,10 @@ pub(crate) use address::note_url_key;
 pub use address::{front_url, site_of, url_key};
 pub use capture::{MAX_INPUT, Preview, TAG, Target, WebCapture};
 pub use dedupe::{CapturePreview, Existing};
-use html::{Element, parse};
-use writer::Writer;
+pub(crate) use html::{Element, Node, decode, parse};
+pub(crate) use writer::Writer;
 
+use crate::agent::is_invisible;
 use crate::engine::{Change, Kasten};
 use crate::error::{Error, Result};
 use crate::frontmatter::{join, set_key, split};
@@ -42,6 +43,19 @@ const MAX_MARKDOWN: usize = 400_000;
 
 pub(crate) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A title a web page gives itself, made to read as it is written: on one
+/// line, without control characters and without the marks that draw nothing but
+/// turn text round or hide a gap in it, which can pass one site off as another.
+/// The two joiners stay: they hold an emoji, or a word of some languages, together.
+pub fn shown_title(title: &str) -> String {
+    let plain: String = title
+        .chars()
+        .filter(|c| matches!(c, '\u{200C}' | '\u{200D}') || !is_invisible(*c))
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    one_line(&plain)
 }
 
 /// `href` as an absolute address, read against the page's `base`.
@@ -97,7 +111,7 @@ fn page_title(root: &Element, url: &str) -> String {
     [og.map(str::to_owned), title, heading]
         .into_iter()
         .flatten()
-        .map(|t| one_line(&t))
+        .map(|t| shown_title(&t))
         .find(|t| !t.is_empty())
         .unwrap_or_else(|| {
             let bare = url.split_once("://").map_or(url, |(_, rest)| rest);
@@ -178,7 +192,7 @@ impl Kasten {
             .split('/')
             .next()
             .unwrap_or(url);
-        let day = &now.rfc3339()[..10];
+        let day = &now.day();
         let article = crate::import::without_title(&clipped.markdown, &clipped.title);
         let body = format!("{article}\nClipped from [{host}]({url}) on {day}.\n");
         let title = crate::import::clean_title(&crate::sources::shortened(&clipped.title, 100, 90));

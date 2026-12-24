@@ -61,6 +61,21 @@
     });
   }
 
+  // The window writes a call to this into every loop of the code (with the line of the loop) before it sends it: a loop that is still
+  // running when the time of the run is up ends itself, because in some web views the window cannot act while it runs.
+  var ends = Infinity;
+  var turns = 0;
+  var clock = performance.now.bind(performance);
+  Object.defineProperty(window, "__loop", {
+    configurable: true,
+    value: function (line) {
+      if ((++turns & 63) !== 0 || clock() < ends) return;
+      turns--;
+      fail(current, "This loop did not come to an end in the time a run has.", line);
+      throw new Error("This loop did not come to an end in the time a run has.");
+    },
+  });
+
   // Where in the code a stack says an error came from.
   function lineIn(stack) {
     var match = /generator\.js:(\d+):(\d+)/.exec(String(stack || ""));
@@ -123,6 +138,7 @@
 
   function run(job) {
     current = job.id;
+    if (typeof job.limitMs === "number") ends = clock() + job.limitMs;
     var kit = window.createKit(job.theme || {});
     var inputs = job.inputs && typeof job.inputs === "object" ? job.inputs : {};
     // A saved script of a deck builds slides: it is also given the deck builder, and answers with steps and not a picture.

@@ -7,7 +7,7 @@ import { AllSelection, Selection, TextSelection } from "prosemirror-state";
 
 import { type EditorHooks, type MountedEditor, mountEditor } from "./editor.ts";
 import type { FormatState } from "./format-state.ts";
-import type { CellKeys } from "./keys.ts";
+import type { BoxKeys, CellKeys } from "./keys.ts";
 import { type TextPrefs, textPrefs } from "./prefs.ts";
 import { wholeText, wordAt } from "./selection-info.ts";
 
@@ -25,6 +25,8 @@ export interface SessionCallbacks {
   onLinkRequest?: ((current: string | null) => void) | undefined;
   /** For a cell of a table (see `KeyHooks`). Whether the editor has them is decided when it is made; which ones are called is the newest. */
   cellKeys?: CellKeys | undefined;
+  /** For a box on a slide, in the same way. */
+  boxKeys?: BoxKeys | undefined;
 }
 
 export interface SessionInput {
@@ -113,6 +115,7 @@ export function startSession(input: SessionInput): Session {
     linkRequest: (current) => input.callbacks().onLinkRequest?.(current),
     escape: () => finish("escape"),
     ...(input.callbacks().cellKeys ? { cellKeys: { tab: (back: boolean) => input.callbacks().cellKeys?.tab(back), enter: () => input.callbacks().cellKeys?.enter() } } : {}),
+    ...(input.callbacks().boxKeys ? { boxKeys: { tab: (back: boolean) => input.callbacks().boxKeys?.tab(back) ?? false, enter: () => input.callbacks().boxKeys?.enter() ?? false } } : {}),
     blur(event) {
       if (hidden || keepsFocus(event.relatedTarget) || pressOnToolbar) return;
       finish("blur");

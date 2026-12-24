@@ -107,7 +107,7 @@ function SessionRow({ session, commits, checkpoints, undone, onChanged, focus }:
       setTrustedUntil(Date.now() + TRUST_MINUTES * 60_000);
       toast(`Trusted this ${session.client} session for an hour: its soft limits are lifted, the refusals still apply`);
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     }
     setBusy(null);
     void useReview.getState().refresh();

@@ -25,7 +25,8 @@ export function runSummary(parts: ToolPart[]): string {
 export function ToolRun({ parts, live }: { parts: ToolPart[]; live: boolean }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const rows = (list: ToolPart[]) => list.map((part, i) => <ToolRow key={part.call.id || i} part={part} live={live} />);
+  // By its place in the run, which only grows: some servers give the same id to more than one call.
+  const rows = (list: ToolPart[]) => list.map((part) => <ToolRow key={parts.indexOf(part)} part={part} live={live} />);
   const kept = parts.length <= FOLD_OVER ? parts : parts.filter(needsEye);
   // Rows that stay in sight slide up as others fold away or finish.
   useFlip(box, `${open}|${kept.map((p) => p.call.id).join(",")}`);

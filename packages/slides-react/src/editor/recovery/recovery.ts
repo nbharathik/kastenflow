@@ -98,11 +98,18 @@ const followed = new WeakSet<EditorSession>();
 /**
  * Follows the session until it ends, once however often it is asked. It goes on while the editor's tab is hidden, and until the last save as the
  * deck is closed is done: a journal left behind by either would be offered later as edits that were never saved, though the file has newer ones.
+ * What that last save could not write stays in the journal, for the next time the deck is opened, and the person is told.
  */
 export function followToTheEnd(session: EditorSession, journal: RecoveryJournal): void {
   if (followed.has(session)) return;
   followed.add(session);
-  session.onDispose(follow(session, journal));
+  const stop = follow(session, journal);
+  session.onDispose(() => {
+    stop();
+    // Also when a changed file made the save go to a copy: all of it is there.
+    if (!session.unsaved) return void journal.clear(keyOf(session)).catch(() => undefined);
+    session.host.notify?.(`“${session.deck.title || "Untitled"}” could not be saved. Its last changes are kept on this computer: open it again to get them back.`);
+  });
 }
 
 /** Brings the journal's edits back as the deck, as one step of undo that is saved like any change. Answers whether it worked. */

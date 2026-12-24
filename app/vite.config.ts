@@ -45,6 +45,9 @@ export default defineConfig({
     // Assets load from disk inside the app, not over a network; the editor
     // chunk (Milkdown, CodeMirror, KaTeX) is large but lazy.
     chunkSizeWarningLimit: 2500,
+    // A font stays a file of its own. Vite writes small files into the styles as text, and the old-format copies of four faces of Lato
+    // are small: every window that shows a slide loaded them before it could draw, and none ever used them (the woff2 comes first).
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
     // dist/.vite/manifest.json lists each entry's chunks, for the first-page size gate.
     manifest: true,
     // The main window, the quick capture window's small page, and the presenter's window's page (the view alone, not the app).

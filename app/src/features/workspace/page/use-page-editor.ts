@@ -1,12 +1,16 @@
 // The page's text as the editor reports it, and what happens when the
 // editor is ready: jumps to a heading or line, and the reader's place
-// after a reload.
+// after a reload, or when the page comes back.
 
-import { useCallback, useState, useSyncExternalStore, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject, type UIEvent } from "react";
 
+import { focusIsFree } from "../../../lib/focus";
+import { holdScroll, spotIn, type PageSpot } from "../../../lib/scroll-back";
 import type { PageEditorHandle } from "../../pages/editor/PageEditor";
-import { readingPlace } from "../../pages/present/use-presenting";
-import { usePageJumps } from "./jump";
+import { presentingIn } from "../../pages/editor/sections/presenting";
+import { useWorkspace } from "../store";
+import { usePageJump, usePageJumps } from "./jump";
+import { leave } from "./left-at";
 import { setPageView } from "./open-page";
 import type { PageSession } from "./page-session";
 import type { LoadedNote } from "./use-note-session";
@@ -20,6 +24,9 @@ interface PageEditorOptions {
   editor: RefObject<PageEditorHandle | null>;
   /** The page's text column, inside the scrolling `.kasten-page-main`. */
   bodyRoot: RefObject<HTMLDivElement | null>;
+  /** The tab whose page this is, which remembers where it was left; null in a peek or a card. */
+  tab: string | null;
+  paneId: string;
 }
 
 /** The page's text as typed, held outside React state: typing draws only
@@ -57,7 +64,10 @@ export function useBlank(store: BodyStore, on: boolean): boolean {
   return useSyncExternalStore(store.subscribe, () => on && !store.get().trim());
 }
 
-export function usePageEditor({ loaded, session, journal, compact, headless, editor, bodyRoot }: PageEditorOptions) {
+/** Whether a link to a heading or to words of this page is about to be followed: it decides where the page is scrolled. */
+const jumping = (path: string): boolean => usePageJump.getState().jump?.path === path;
+
+export function usePageEditor({ loaded, session, journal, compact, headless, editor, bodyRoot, tab, paneId }: PageEditorOptions) {
   const [body] = useState(() => bodyStore(loaded.body));
   const onBody = useCallback(
     (next: string) => {
@@ -70,32 +80,49 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
   const onSaveFailed = useCallback((words: string, message: string) => session.failEdit(words, message), [session]);
   const [editorReady, setEditorReady] = useState(0);
   usePageJumps(session.path, editor, editorReady);
+  /** Where the page is, kept as it scrolls: once it is hidden or gone, its box says 0. */
+  const spot = useRef<PageSpot>({ scroll: 0 });
+  const onScroll = useCallback(
+    (event: UIEvent<HTMLElement>) => {
+      // The slides of a page that is presented scroll it too: the reader's place is the one from before.
+      if (event.target === event.currentTarget && !presentingIn(bodyRoot.current)) spot.current = spotIn(event.currentTarget, bodyRoot.current);
+    },
+    [bodyRoot],
+  );
+  /** A page that comes back shows from its first frame on where the reader was, not its top until the text is there. */
+  const hold = useRef<ReturnType<typeof holdScroll> | null>(null);
+  useLayoutEffect(() => {
+    const room = bodyRoot.current;
+    const box = room?.closest<HTMLElement>(".kasten-page-main");
+    const { scroll = 0, into } = loaded.keep ?? {};
+    if (!room || !box || scroll === 0 || jumping(session.path)) return;
+    spot.current = { scroll, into };
+    const held = (hold.current = holdScroll(box, room, spot.current));
+    return () => held.end();
+  }, [loaded, session, bodyRoot]);
   const onReady = useCallback(
     (handle: PageEditorHandle | null) => {
+      const last = editor.current;
       editor.current = handle;
-      if (handle) setEditorReady((n) => n + 1);
-      const scroller = () => bodyRoot.current?.closest<HTMLElement>(".kasten-page-main") ?? null;
-      if (!handle) return setPageView(session, null);
-      setPageView(session, () => ({ caret: handle.caret(), scroll: readingPlace(scroller()) }));
-      // After a reload, go back to where the reader was.
+      if (!handle) {
+        const caret = last?.caret() ?? null;
+        leave(session, tab, { ...spot.current, caret, focused: caret !== null });
+        return setPageView(session, null);
+      }
+      setEditorReady((n) => n + 1);
+      setPageView(session, () => ({ ...spot.current, caret: handle.caret(), focused: handle.focused() }));
+      hold.current?.filled();
       const { keep } = loaded;
-      if (keep) {
-        const root = scroller();
-        // The caret first (putting it back can scroll to it), then the place the reader was at, and once more
-        // after the next frame, when the editor's own layout (images, folds) has settled.
-        if (keep.caret !== null) handle.placeCaret(keep.caret);
-        if (root) {
-          root.scrollTop = keep.scroll;
-          requestAnimationFrame(() => {
-            if (editor.current === handle) root.scrollTop = keep.scroll;
-          });
-        }
+      if (keep && keep.caret !== null) {
+        // Only the pane the person is in takes the focus, and only when nothing else has it.
+        const focus = Boolean(keep.focused) && focusIsFree() && useWorkspace.getState().layout.focus === paneId;
+        if (!jumping(session.path)) handle.placeCaret(keep.caret, focus);
       } else if (journal && !compact && !headless && !loaded.body.trim()) {
         // An empty journal day is there to be written in.
         handle.focusStart();
       }
     },
-    [loaded, session, journal, compact, headless],
+    [loaded, session, journal, compact, headless, tab, paneId],
   );
-  return { body, onBody, onSaveFailed, editorReady, onReady };
+  return { body, onBody, onSaveFailed, editorReady, onReady, onScroll };
 }

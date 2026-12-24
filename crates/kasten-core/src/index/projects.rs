@@ -258,13 +258,13 @@ impl Index {
             let due = props
                 .get("due")
                 .and_then(Value::as_str)
-                .and_then(|d| d.get(..10));
+                .and_then(crate::days::day_of);
             let counts = out.tasks.entry(r.get(0)?).or_default();
             if done {
                 counts.done += 1;
             } else {
                 counts.open += 1;
-                if due.is_some_and(|d| d < today) {
+                if due.is_some_and(|d| d.as_str() < today) {
                     counts.overdue += 1;
                 }
             }
@@ -286,7 +286,7 @@ impl Index {
                 .get("date")
                 .and_then(Value::as_str)
                 .map(str::to_owned)
-                .or_else(|| created.and_then(|c| c.get(..10).map(str::to_owned)));
+                .or_else(|| created.as_deref().and_then(crate::days::day_of));
             let project: String = r.get(0)?;
             let path: String = r.get(1)?;
             let rank = (date.clone().unwrap_or_default(), r.get::<_, i64>(5)? as u64);

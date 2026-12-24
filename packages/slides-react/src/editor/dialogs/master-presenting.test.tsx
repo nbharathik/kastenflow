@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { SHOW_KEYS } from "../../present/runtime/chrome.js";
+import { SHOW_KEYS } from "../../present/runtime/keys.js";
 import { runCommand } from "../commands/index.ts";
 import { MenuBar } from "../menus/MenuBar.tsx";
 import { bar, click, row } from "../menus/testing.ts";

@@ -3,13 +3,15 @@
 // card sizes and folds), what a batch made goes with `remove` or `unlink`,
 // and every other change is set back to its old value.
 
-import type { BoardChange, BoardNode } from "../../../../lib/vault/types";
+import type { BoardChange, BoardNode, RawItems } from "../../../../lib/vault/types";
 import { applyChange, madeByIndex, type BoardDoc } from "./apply";
-import { rawEdge, rawNode } from "./raw";
+import { asInFile, rawEdge, rawNode } from "./raw";
 
 /** The changes that undo `changes`, which turned `before` into a board
- * after the core made `made`. Applied as one batch. */
-export function invert(before: BoardDoc, changes: readonly BoardChange[], made: readonly string[]): BoardChange[] {
+ * after the core made `made`. Applied as one batch. `taken` is what the core
+ * took off, as the file had it: it comes back with whatever another app keeps
+ * on it. */
+export function invert(before: BoardDoc, changes: readonly BoardChange[], made: readonly string[], taken?: RawItems): BoardChange[] {
   const ids = madeByIndex(changes, made);
   const steps: BoardChange[][] = [];
   let doc = before;
@@ -17,7 +19,11 @@ export function invert(before: BoardDoc, changes: readonly BoardChange[], made: 
     steps.push(inverseOf(doc, change, ids[i]));
     doc = applyChange(doc, change, ids[i]);
   });
-  return steps.reverse().flat();
+  const back = steps.reverse().flat();
+  if (!taken) return back;
+  const inFile = new Map([...taken.nodes, ...taken.edges].map((item) => [item.id, item]));
+  const whole = (item: Record<string, unknown>) => asInFile(item, inFile.get(item.id));
+  return back.map((change) => (change.kind === "restore" ? { ...change, nodes: change.nodes.map(whole), edges: change.edges.map(whole) } : change));
 }
 
 /** Puts back nodes as `doc` has them, with their edges, sizes and folds. */

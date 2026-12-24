@@ -7,7 +7,7 @@ import { presentAction } from "../../../lib/present-keys";
 import { Icon } from "../../../ui/Icon";
 import { presentingIn } from "../editor/sections/presenting";
 import { endPresenting, stepPresenting } from "../editor/sections/registry";
-import { holdPlace, usePresenting } from "./use-presenting";
+import { usePresenting } from "./use-presenting";
 
 /** What a click, or a key, is meant for rather than for the slide: controls,
  * links, and the live blocks (a whiteboard, a deck, a database) that take clicks themselves. */
@@ -45,7 +45,6 @@ export function PagePresenter({ root, scroller }: { root: RefObject<HTMLElement 
   // The screen while presenting, and the page's own place given back at the end.
   useEffect(() => {
     if (!editor) return;
-    const givePlaceBack = holdPlace(scroller, place.current);
     root.current?.focus({ preventScroll: true });
     let over = false;
     let giveBack: (() => void) | null = null;
@@ -53,7 +52,12 @@ export function PagePresenter({ root, scroller }: { root: RefObject<HTMLElement 
     return () => {
       over = true;
       giveBack?.();
-      givePlaceBack();
+      const back = () => {
+        const pane = scroller();
+        if (pane) pane.scrollTop = place.current;
+      };
+      back();
+      requestAnimationFrame(back);
     };
   }, [editor, root, scroller]);
 

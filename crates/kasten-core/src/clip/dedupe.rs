@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use super::address::url_key;
 use super::capture::{Preview, WebCapture};
+use crate::days::day_of;
 use crate::engine::Kasten;
 use crate::error::{Error, Result};
 use crate::note::NoteMeta;
@@ -30,21 +31,14 @@ pub struct CapturePreview {
     pub existing: Vec<Existing>,
 }
 
-/// The first ten characters of `text`, when they are a day.
-fn day_in(text: &str) -> Option<String> {
-    text.get(..10)
-        .filter(|day| crate::dates::is_real_day(day))
-        .map(str::to_owned)
-}
-
 impl From<&NoteMeta> for Existing {
     fn from(note: &NoteMeta) -> Existing {
         let captured = note
             .props
             .get("captured")
             .and_then(|v| v.as_str())
-            .and_then(day_in)
-            .or_else(|| note.created.as_deref().and_then(day_in));
+            .and_then(day_of)
+            .or_else(|| note.created.as_deref().and_then(day_of));
         Existing {
             path: note.path.clone(),
             title: note.title.clone(),
@@ -72,11 +66,8 @@ impl Kasten {
         // is a snapshot of.
         notes.sort_by(|a, b| {
             let snapshot = |n: &NoteMeta| n.props.get("snapshot_of").is_some();
-            (a.created.as_deref(), snapshot(a), &a.path).cmp(&(
-                b.created.as_deref(),
-                snapshot(b),
-                &b.path,
-            ))
+            let made = |n: &NoteMeta| crate::days::moment(n.created.as_deref());
+            (made(a), snapshot(a), &a.path).cmp(&(made(b), snapshot(b), &b.path))
         });
         Ok(notes)
     }

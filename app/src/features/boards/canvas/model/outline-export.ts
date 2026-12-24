@@ -10,7 +10,8 @@ import { area, holds, rectOf, shownRect } from "./geometry";
 /** How a note's card is written: a link to its note. */
 export type LinkFor = (file: string, title: string | undefined) => string;
 
-const firstLine = (text: string): string => text.split("\n").map((line) => line.trim()).find(Boolean) ?? "";
+/** The first line of `text` that has words in it. */
+export const firstLine = (text: string): string => text.split("\n").map((line) => line.trim()).find(Boolean) ?? "";
 
 /** The line a node is in the outline, or null when it has no words. */
 function itemOf(node: BoardNode, link: LinkFor): string | null {

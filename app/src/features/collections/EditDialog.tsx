@@ -4,23 +4,12 @@
 
 import { useId, useState } from "react";
 
+import { DAY_WORD_LABELS } from "../../lib/day-words";
 import { COLLECTION_LIMITS, WHEN_TOKENS, type Collection } from "../../lib/vault/collection-types";
 import { Button, IconButton } from "../../ui/Button";
 import { Modal } from "../../ui/Modal";
 import { useWorkspace } from "../workspace/store";
 import { editsOf, FILTER_OPS, FORM_KINDS, formOf, hasEdits, WHEN_CHOICES, type Form } from "./edit-form";
-
-const TOKEN_LABELS: Record<(typeof WHEN_TOKENS)[number], string> = {
-  today: "today",
-  yesterday: "yesterday",
-  "this-week": "this week",
-  "last-7-days": "the last 7 days",
-  "last-30-days": "the last 30 days",
-  "this-month": "this month",
-  "last-month": "last month",
-  "this-year": "this year",
-  "next-7-days": "the next 7 days",
-};
 
 export function EditCollectionDialog({ collection, onClose, onSaved }: { collection: Collection; onClose(): void; onSaved(changed: Collection): void }) {
   const id = useId();
@@ -79,7 +68,7 @@ export function EditCollectionDialog({ collection, onClose, onSaved }: { collect
               <select className="ui-field mt-1 block" value={form.whenToken} onChange={(event) => patch({ whenToken: event.target.value as Form["whenToken"] })}>
                 {WHEN_TOKENS.map((t) => (
                   <option key={t} value={t}>
-                    {TOKEN_LABELS[t]}
+                    {DAY_WORD_LABELS[t]}
                   </option>
                 ))}
               </select>

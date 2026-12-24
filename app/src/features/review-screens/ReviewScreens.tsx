@@ -35,7 +35,7 @@ export function ReviewScreens({ path }: { path?: string }) {
 
   const markReviewed = () => {
     const before = markDone(kind, today);
-    useWorkspace.getState().toast(`Marked the ${kind} review done for today`, { label: "Undo", run: () => void markDone(kind, before) });
+    useWorkspace.getState().toast(`Marked the ${kind} review done for today`, { label: "Undo", run: () => void markDone(kind, before), again: () => void markDone(kind, today) });
   };
 
   return (

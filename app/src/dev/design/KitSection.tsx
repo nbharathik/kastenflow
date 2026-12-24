@@ -6,6 +6,7 @@ import { Disclosure } from "../../ui/Disclosure";
 import { Kbd } from "../../ui/Kbd";
 import { Segmented, type Choice } from "../../ui/Segmented";
 import { Chip } from "../../ui/Chip";
+import { DateField } from "../../ui/DateField";
 import { SearchField } from "../../ui/SearchField";
 import { EmptyState, ErrorState } from "../../ui/States";
 import { Tabs } from "../../ui/Tabs";
@@ -44,6 +45,8 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 export function KitSection() {
   const [seg, setSeg] = useState("list");
+  const [day, setDay] = useState("2026-10-02T09:15");
+  const [moving, setMoving] = useState("this-week");
   const [find, setFind] = useState("");
   const [tab, setTab] = useState("changes");
   return (
@@ -118,6 +121,10 @@ export function KitSection() {
         <SearchField value={find} onChange={setFind} placeholder="Find, small" size="sm" />
         <Tabs label="Kit tabs" value={tab} onChange={setTab} tabs={[{ value: "changes", label: "Changes", icon: "history", count: 4 }, { value: "sessions", label: "Sessions" }]} />
         <IconButton icon="send" label="Send, round primary" round primary />
+      </Group>
+      <Group title="DateField: typed as people say a day, with words that move with today for filters">
+        <DateField label="Due" value={day} onChange={(next) => setDay(next ?? "")} time className="ui-field w-44!" />
+        <DateField label="Filter" value={moving} onChange={(next) => setMoving(next ?? "")} words className="ui-field w-44!" />
       </Group>
       <Group title="EmptyState and ErrorState">
         <EmptyState icon="trash" title="The trash is empty." text="Pages you trash wait here." action={{ label: "Open Home", run: () => {} }} />

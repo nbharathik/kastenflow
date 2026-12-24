@@ -295,6 +295,53 @@ fn list_tasks_filters_like_the_tasks_view_and_set_task_ticks_by_line_and_hash() 
 }
 
 #[test]
+fn list_tasks_takes_the_words_of_a_day_and_set_task_tells_the_next_of_one_that_repeats() {
+    let (_v, k, s) = open();
+    let body = "- [ ] water plants every monday @2026-06-01\n- [ ] pay rent @2026-06-12\n";
+    let p = page(&k, &s, "Chores", body);
+    let due = |word: &str| -> Vec<Value> {
+        let args = json!({ "today": "2026-06-03", "text": "p", "due": word });
+        call(&k, &s, "list_tasks", args).unwrap()["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|t| t["path"] == p["path"])
+            .cloned()
+            .collect()
+    };
+    // The week of Wednesday 3 June starts on Monday the 1st.
+    assert_eq!(due("this-week").len(), 1);
+    assert_eq!(due("this-month").len(), 2);
+    assert_eq!(due("tomorrow").len(), 0);
+    let err = call(&k, &s, "list_tasks", json!({ "due": "soonish" })).unwrap_err();
+    assert!(err.contains("this-week"), "{err}");
+
+    let row = &due("overdue")[0];
+    let ticked = call(
+        &k,
+        &s,
+        "set_task",
+        json!({ "note": p["path"], "line": row["line"], "done": true, "hash": row["hash"] }),
+    )
+    .unwrap();
+    let next = &ticked["result"]["next"];
+    assert_eq!(next["line"], json!(row["line"].as_u64().unwrap() + 1));
+    // The next Monday from today, however late it was ticked.
+    let day = next["due"].as_str().unwrap();
+    assert!(
+        day > "2026-06-01" && day >= kasten_core::today().as_str(),
+        "{ticked}"
+    );
+    let after = k.read(p["path"].as_str().unwrap()).unwrap().text;
+    assert!(
+        after.contains(&format!(
+            "- [x] water plants every monday @2026-06-01\n- [ ] water plants every monday @{day}\n- [ ] pay rent"
+        )),
+        "{after}"
+    );
+}
+
+#[test]
 fn list_tasks_leaves_out_a_page_that_vanished_instead_of_failing() {
     let (v, k, s) = open();
     let p = page(&k, &s, "Chores", CHORES);

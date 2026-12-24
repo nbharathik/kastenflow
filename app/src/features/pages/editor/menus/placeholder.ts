@@ -21,7 +21,7 @@ export function placeholderText(state: EditorState): string | null {
     case "callout":
       return "Type something…";
     case "toggle":
-      return parent.childCount === 1 ? "Empty toggle. Type or drop blocks inside." : "Type '/' for commands";
+      return parent.childCount === 2 ? "Empty toggle. Type or drop blocks inside." : "Type '/' for commands";
     case "table_cell":
     case "table_header":
       return null;

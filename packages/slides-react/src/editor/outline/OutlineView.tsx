@@ -5,21 +5,31 @@ import { Icon } from "../ui/Icon.tsx";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditorValue } from "../useEditor.ts";
 import { useNews } from "../../use-kept.ts";
+import { editorOf, focusIsLost } from "../focus/home.ts";
 import { isSelectAllKey } from "../select-all/dom.ts";
 import { type OutlineApi, OutlineRow } from "./OutlineRow.tsx";
+import { pasteSlides } from "./pasted.ts";
 import { hasSelectedWords, selectAllText, selectedWords } from "./select.ts";
+import { createBody, textLayoutOf } from "./write.ts";
 import "./outline.css";
+
+/** Fields the focus is not taken from. */
+const TYPED_IN = "input, textarea, select, [contenteditable='true']";
+
+const titleField = (root: HTMLElement | null, slide: string) => root?.querySelector<HTMLElement>(`[data-slide="${slide}"] .ks-ol-title`);
+
+/** A key that writes a character. */
+const isTyping = (event: KeyboardEvent): boolean => event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing;
 
 /** The deck as an outline of titles and bullets, edited as text. */
 export function OutlineView({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
   const deck = useEditorValue(session, (state) => state.deck);
   const shown = useEditorValue(session, (state) => state.slideId);
   const root = useRef<HTMLDivElement>(null);
-  // A slide added here gets the caret in its title, once its row is on the page.
-  const wanted = useRef<string | null>(null);
+  // The field that gets the caret once it is on the page: the title of a slide added here, or the text one was given.
+  const wanted = useRef<{ slide: string; field: "title" | "body" } | null>(null);
 
   const api = useMemo<OutlineApi>(() => {
-    const titleOf = (id: string) => root.current?.querySelector<HTMLElement>(`[data-slide="${id}"] .ks-ol-title`);
     const show = (id: string) => {
       session.goTo(id);
       if (session.state.slideSelection.length !== 1) session.selectSlides([id]);
@@ -31,23 +41,34 @@ export function OutlineView({ session, ui }: { session: EditorSession; ui: Edito
         ui.setView("edit");
       },
       addAfter(id) {
-        // A blank slide, as New slide makes one: the first words typed in its title give it a title box (see `createTitle`).
-        const added = session.slides.add({ after: id });
-        if (added) wanted.current = added;
+        // An outline is titles and points, so a slide made in it has a field for each.
+        const layout = textLayoutOf(session.state.deck);
+        const added = session.slides.add({ after: id, ...(layout ? { layout } : {}) });
+        if (added) wanted.current = { slide: added, field: "title" };
       },
-      focusTitleAfter(id) {
+      pasteSlides(id, pasted) {
+        const last = pasteSlides(session, id, pasted).at(-1);
+        if (!last) return;
+        wanted.current = { slide: last, field: "title" };
+        show(last);
+      },
+      goOnFrom(id) {
+        if (createBody(session, id)) {
+          wanted.current = { slide: id, field: "body" };
+          return;
+        }
         const slides = session.state.deck.slides;
         const next = slides[slides.findIndex((slide) => slide.id === id) + 1];
-        if (next) titleOf(next.id)?.focus();
+        if (next) titleField(root.current, next.id)?.focus();
       },
     };
   }, [session, ui]);
 
   useEffect(() => {
-    const id = wanted.current;
-    if (!id) return;
+    const found = wanted.current && root.current?.querySelector<HTMLElement>(`[data-slide="${wanted.current.slide}"] .ks-ol-${wanted.current.field}`);
+    if (!found) return;
     wanted.current = null;
-    root.current?.querySelector<HTMLElement>(`[data-slide="${id}"] .ks-ol-title`)?.focus();
+    found.focus();
   }, [deck.slides]);
 
   // Select all, from the key, the Edit menu or a right click, takes the words of every row.
@@ -56,7 +77,11 @@ export function OutlineView({ session, ui }: { session: EditorSession; ui: Edito
   // Opening the outline shows the slide that was being edited.
   const opening = useNews();
   useLayoutEffect(() => {
-    if (opening()) root.current?.querySelector(`[data-slide="${shown}"]`)?.scrollIntoView?.({ block: "nearest" });
+    if (!opening()) return;
+    root.current?.querySelector(`[data-slide="${shown}"]`)?.scrollIntoView?.({ block: "nearest" });
+    // It is there to be written in: its caret is in the title of that slide, unless somebody is typing somewhere else.
+    const now = document.activeElement;
+    if (focusIsLost() || (editorOf(root.current)?.contains(now) && !now?.matches(TYPED_IN))) titleField(root.current, shown)?.focus({ preventScroll: true });
   }, []);
 
   const last = deck.slides[deck.slides.length - 1];
@@ -69,7 +94,10 @@ export function OutlineView({ session, ui }: { session: EditorSession; ui: Edito
       // Holds the focus while words of several rows are selected, so that its keys reach it.
       tabIndex={-1}
       onKeyDown={(event) => {
-        if (isSelectAllKey(event.nativeEvent)) {
+        if (event.target === event.currentTarget && isTyping(event.nativeEvent)) {
+          // The outline has the keys but no field has (the window came back, a menu closed): the letter goes in the title of the slide shown.
+          titleField(root.current, session.state.slideId)?.focus();
+        } else if (isSelectAllKey(event.nativeEvent)) {
           // The words of every row, not of the one field that has the focus.
           event.preventDefault();
           selectAllText(event.currentTarget);

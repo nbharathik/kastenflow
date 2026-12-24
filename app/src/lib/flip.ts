@@ -1,31 +1,56 @@
-// FLIP for lists: when rows are added, removed or reordered, the rest slide
-// from where they were to where they are (First, Last, Invert, Play) rather
-// than jump, and a new row fades in with a small rise. Rows opt in with
-// `data-flip="<key>"`; the list's element is the ref. Only `translate` and
-// `opacity` change, so layout is never animated, and nothing moves while
-// motion is off.
+// FLIP for lists: when rows are added, removed, sorted or moved to another
+// group, the rest slide from where they were to where they are (First, Last,
+// Invert, Play) rather than jump, and a new row fades in with a small rise.
+// Rows opt in with `data-flip="<key>"`; the list's element is the ref. Only
+// `translate` and `opacity` change, so layout is never animated, and nothing
+// moves while motion is off.
+//
+// "First" is read while the change is being drawn, just before the page
+// changes: from where a row really is then, scrolled or half-way through an
+// earlier slide, so a second change turns the rows round from where they
+// stand. Only the rows in and near the view are measured, found by halving, so
+// a list of thousands costs what a screenful does.
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
 /** How long a row takes to find its place (the base step). */
 const FLIP_MS = 140;
+/** Where the computer asks for less motion, new rows fade in this long and nothing slides. */
+const FADE_MS = 90;
 /** Moves under this many pixels are not worth animating. */
 const MIN_MOVE = 2;
+/** Rows drawn beyond the view that are followed too: they may slide into it. */
+const NEAR = 400;
+/** More rows on one screen than this (a zoomed-out board) take their places at once. */
+export const FLIP_MAX_ROWS = 160;
 
 type Spot = { x: number; y: number };
 
-/** A list with more rows than this is left alone: measuring them all on every change would cost more than the motion is worth. */
-export const FLIP_MAX_ROWS = 120;
-
-/** Where each keyed row sits inside `list`, scroll included; null for a very long list. */
-function spots(list: HTMLElement): Map<string, Spot> | null {
-  const rows = list.querySelectorAll<HTMLElement>("[data-flip]");
-  if (rows.length > FLIP_MAX_ROWS) return null;
-  const base = list.getBoundingClientRect();
-  const found = new Map<string, Spot>();
-  for (const row of rows) {
+/** The rows of `list` in or near the window, by key, with where they are in it. */
+function spots(list: HTMLElement): Map<string, { row: HTMLElement; at: Spot }> | null {
+  const rows = list.querySelectorAll<HTMLElement>("[data-flip]:not([data-sticky])");
+  const top = -NEAR;
+  const bottom = window.innerHeight + NEAR;
+  // The first row that reaches down into view: rows stand in the order they are drawn in.
+  let low = 0;
+  let high = rows.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (rows[middle]!.getBoundingClientRect().bottom < top) low = middle + 1;
+    else high = middle;
+  }
+  const found = new Map<string, { row: HTMLElement; at: Spot }>();
+  for (let i = low; i < rows.length; i++) {
+    const row = rows[i]!;
     const at = row.getBoundingClientRect();
-    found.set(row.dataset.flip!, { x: at.left - base.left + list.scrollLeft, y: at.top - base.top + list.scrollTop });
+    if (at.top > bottom) break;
+    if (found.size === FLIP_MAX_ROWS) return null;
+    found.set(row.dataset.flip!, { row, at: { x: at.left, y: at.top } });
+  }
+  // Headers that stick to the top are out of the rows' order while they do; there are few, so each is looked at.
+  for (const row of list.querySelectorAll<HTMLElement>("[data-flip][data-sticky]")) {
+    const at = row.getBoundingClientRect();
+    if (at.bottom >= top && at.top <= bottom) found.set(row.dataset.flip!, { row, at: { x: at.left, y: at.top } });
   }
   return found;
 }
@@ -44,31 +69,53 @@ export function flipMoves(before: Map<string, Spot>, after: Map<string, Spot>): 
   return moves;
 }
 
+const places = (found: Map<string, { at: Spot }>) => new Map([...found].map(([key, { at }]) => [key, at] as const));
+
+/** The slides still running, to be ended where they are when the next begins. */
+const running = new WeakMap<HTMLElement, Animation>();
+
+/** Whether rows slide, only fade, or do neither (motion off, or the setting not read yet). */
+function motion(): "slide" | "fade" | null {
+  const root = document.documentElement.dataset;
+  if (root.motion === "on") return "slide";
+  return root.motion === "off" && root.motionReduced !== undefined ? "fade" : null;
+}
+
 /** Slides the rows of `list` into place whenever `order` changes (their keys
- * in order, or the array they come from). The first draw is not animated. */
-export function useFlip(list: RefObject<HTMLElement | null>, order: unknown): void {
-  const last = useRef<Map<string, Spot> | null>(null);
+ * in order, or the array they come from). The first draw is not animated, and
+ * while `still` is set nothing is. */
+export function useFlip(list: RefObject<HTMLElement | null>, order: unknown, still = false): void {
+  const last = useRef<{ order: unknown; before: Map<string, Spot> | null }>({ order, before: null });
+  // While drawing, the page still shows the rows as they were.
+  if (last.current.order !== order) {
+    const el = list.current;
+    const moving = !still && el !== null && motion() !== null && typeof el.animate === "function";
+    const found = moving ? spots(el) : null;
+    last.current = { order, before: found && places(found) };
+  }
   useLayoutEffect(() => {
     const el = list.current;
-    if (!el) return;
-    // Off, or before the setting is read, rows just take their place (and nothing is measured).
-    if (document.documentElement.dataset.motion !== "on" || typeof el.animate !== "function") {
-      last.current = null;
-      return;
+    const { before } = last.current;
+    last.current.before = null;
+    if (!el || !before || before.size === 0) return;
+    const how = motion();
+    // A slide that is still running ends here, before its row's new place is read: the new one starts from where it was seen.
+    for (const row of el.querySelectorAll<HTMLElement>("[data-flip]")) {
+      running.get(row)?.cancel();
+      running.delete(row);
     }
     const now = spots(el);
-    const before = last.current;
-    last.current = now;
-    if (!now || !before || before.size === 0) return;
-    const rows = new Map<string, HTMLElement>();
-    for (const row of el.querySelectorAll<HTMLElement>("[data-flip]")) rows.set(row.dataset.flip!, row);
-    for (const move of flipMoves(before, now)) {
-      const row = rows.get(move.key);
-      if (!row) continue;
-      const frames: Keyframe[] = move.fresh
-        ? [{ opacity: 0, translate: "0 4px" }, { opacity: 1, translate: "0 0" }]
-        : [{ translate: `${move.dx}px ${move.dy}px` }, { translate: "0 0" }];
-      row.animate(frames, { duration: FLIP_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+    if (!now || !how) return;
+    for (const move of flipMoves(before, places(now))) {
+      if (how === "fade" && !move.fresh) continue;
+      const { row } = now.get(move.key)!;
+      const frames: Keyframe[] =
+        how === "fade"
+          ? [{ opacity: 0 }, { opacity: 1 }]
+          : move.fresh
+            ? [{ opacity: 0, translate: "0 4px" }, { opacity: 1, translate: "0 0" }]
+            : [{ translate: `${move.dx}px ${move.dy}px` }, { translate: "0 0" }];
+      running.set(row, row.animate(frames, { duration: how === "fade" ? FADE_MS : FLIP_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" }));
     }
   }, [list, order]);
 }

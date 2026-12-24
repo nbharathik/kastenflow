@@ -1,12 +1,14 @@
 // Keys that act on several blocks at once: with a range selected, or text
 // running over more than one block. With one block they do what they always did.
 
-import type { Command } from "@milkdown/kit/prose/state";
+import { NodeSelection, TextSelection, type Command } from "@milkdown/kit/prose/state";
 
 import { blocksOfSelection, BlockRangeSelection, type BlocksAt } from "./block-range";
+import { isTitle } from "../blocks/titles";
 import { currentBlock, editSelectedBlock } from "./block-nav";
 import { duplicateBlock } from "./block-ops";
 import type { BlockKind } from "./catalog";
+import { tableDepth } from "./places";
 import { deleteBlocks, duplicateBlocks, groupIntoToggle } from "./range-ops";
 import { turnInto } from "./transform";
 import { turnBlocksInto } from "./turn-blocks";
@@ -18,8 +20,14 @@ export const deleteRange: Command = (state, dispatch) => {
   return deleteBlocks({ from: selection.from, to: selection.to, count: selection.indexes.end - selection.indexes.start })(state, dispatch);
 };
 
-/** Esc with a range selected puts the caret in its last block, ending the selection. */
-export const leaveRange: Command = (state, dispatch, view) => (state.selection instanceof BlockRangeSelection ? editSelectedBlock(state, dispatch, view) : false);
+/** Esc with blocks selected puts the caret in the last one's text; after a picture, a line or a formula, which have none. */
+export const leaveRange: Command = (state, dispatch, view) => {
+  const { selection } = state;
+  if (!(selection instanceof BlockRangeSelection) && !(selection instanceof NodeSelection)) return false;
+  if (editSelectedBlock(state, dispatch, view)) return true;
+  dispatch?.(state.tr.setSelection(TextSelection.near(state.doc.resolve(selection.to), 1)));
+  return true;
+};
 
 /** The blocks to act on: those a selection spans, else the one around the caret. */
 function target(state: Parameters<Command>[0]): BlocksAt | null {
@@ -47,8 +55,11 @@ export const turnSelected =
   (kind: BlockKind): Command =>
   (state, dispatch, view) => {
     const range = blocksOfSelection(state);
-    if (!range) return turnInto(kind)(state, dispatch, view);
-    const tr = turnBlocksInto(state, range, kind);
+    // A table is no kind of text: with the caret in a cell nothing changes.
+    if (!range && tableDepth(state.selection.$from) > 0) return true;
+    // In a title it is the toggle or callout itself that changes.
+    if (!range && !isTitle(state.selection.$from.parent)) return turnInto(kind)(state, dispatch, view);
+    const tr = turnBlocksInto(state, range ?? target(state)!, kind);
     if (tr) dispatch?.(tr.scrollIntoView());
     return tr !== null;
   };

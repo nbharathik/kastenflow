@@ -126,6 +126,17 @@ export interface Renamed {
   notRelinked?: string[];
 }
 
+/** What a project holds besides its own page, as the trash takes it. */
+export interface ProjectContents {
+  /** Notes of every kind, those filed elsewhere under one of its pages too. */
+  pages: number;
+  boards: number;
+  decks: number;
+  diagrams: number;
+  /** Everything else: pictures, PDFs, sources, data. */
+  files: number;
+}
+
 export interface Trashed {
   trashed: string;
   original: string;
@@ -133,6 +144,8 @@ export interface Trashed {
   when: string;
   /** How many sub-pages went to the trash with it; they come back with it. */
   inside: number;
+  /** For a project, all that went with its page and comes back with it. */
+  project?: ProjectContents;
 }
 
 export interface TaskRow {

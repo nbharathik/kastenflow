@@ -67,7 +67,7 @@ impl History {
             match self.push_branch_to(url, token, &local, &name) {
                 Ok(_) => return Ok(name),
                 // Other history already sits under that name: take the next.
-                Err(Error::Git(why)) if why == BEHIND => {}
+                Err(Error::Backup(why)) if why == BEHIND => {}
                 Err(err) => return Err(err),
             }
         }

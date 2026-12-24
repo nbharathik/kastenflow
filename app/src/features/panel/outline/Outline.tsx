@@ -143,7 +143,7 @@ export const PageFacts = memo(function PageFacts({ note, root, editor, ready = 0
         <dt>Reading time</dt>
         <dd>{counts.minutes ? `${counts.minutes} min` : "–"}</dd>
         <dt>Created</dt>
-        <dd>{note.created ? stampDay(note.created) || note.created.slice(0, 10) : "–"}</dd>
+        <dd>{note.created ? stampDay(note.created) || note.created : "–"}</dd>
         <dt>Edited</dt>
         <dd title={note.modified ? new Date(note.modified).toLocaleString() : undefined}>{note.modified ? relativeTime(note.modified) : "–"}</dd>
         <dt>File</dt>

@@ -4,10 +4,17 @@
 //! are refused with an offer to open the link in the system's browser, and
 //! what it does (an address, a title, loading) is told to the main window
 //! only. Nothing here keeps a lock while it waits for a webview.
+//!
+//! A page gets no camera, microphone, place, clipboard or notification from
+//! Kasten: nothing here answers such a request. Windows asks the person
+//! itself, naming the site; Linux refuses; macOS refuses because the app
+//! states no use for them (it has no `Info.plist` of its own that does).
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Instant;
 
+use kasten_core::clip::shown_title;
 use serde::Serialize;
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::{
@@ -15,8 +22,9 @@ use tauri::{
     Wry,
 };
 
+use super::asks::Asks;
 use super::capture::Titled;
-use super::{Browser, policy, script};
+use super::{Browser, policy, profile, script};
 use crate::closing::MAIN;
 
 /// The event the main window hears from every browser tab.
@@ -82,60 +90,66 @@ impl Bounds {
     }
 }
 
-/// The browsing profile: its own folder, so clearing it never touches the app's.
-pub fn profile_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .app_local_data_dir()
-        .map(|dir| dir.join("browser"))
-        .map_err(|e| format!("There is no place to keep the browser's data: {e}"))
-}
-
+/// A page's title for the window: what draws nothing or turns text round is
+/// gone, so it reads as it is written.
 fn short(title: &str) -> String {
-    title.chars().take(MAX_TITLE).collect()
+    shown_title(title).chars().take(MAX_TITLE).collect()
 }
 
-/// The builder for the webview of tab `id`, at `url`.
-pub fn builder(app: &AppHandle, id: &str, url: Url, profile: PathBuf) -> WebviewBuilder<Wry> {
+/// The builder for the webview of tab `id`, at `url`, with its data in `folder`.
+pub fn builder(app: &AppHandle, id: &str, url: Url, folder: PathBuf) -> WebviewBuilder<Wry> {
     let label = format!("{}{id}", policy::PREFIX);
     let (loaded, titled, window, download) = (app.clone(), app.clone(), app.clone(), app.clone());
     let (opened_id, download_id) = (id.to_owned(), id.to_owned());
     let page_id = id.to_owned();
-    WebviewBuilder::new(label, WebviewUrl::External(url))
-        .data_directory(profile)
-        .devtools(cfg!(debug_assertions))
-        // The guard plugin holds every webview to its rules too; this is the
-        // rule of the tab itself, and applies to frames as well.
-        .on_navigation(policy::may_visit)
-        .on_page_load(move |_webview, payload| {
-            let url = payload.url().to_string();
-            let mut event = Event::new(&page_id, "loading");
-            event.loading = Some(matches!(payload.event(), PageLoadEvent::Started));
-            event.url = Some(url.clone());
-            if let Ok(parsed) = Url::parse(&url)
-                && policy::may_visit(&parsed)
-            {
-                loaded.state::<Browser>().went(&page_id, &url);
-            }
-            tell(&loaded, event);
-        })
-        .on_document_title_changed(move |webview, title| on_title(&titled, &webview, &title))
-        .on_new_window(move |url, _features| {
-            if policy::may_visit(&url) {
-                let mut event = Event::new(&opened_id, "new-tab");
-                event.url = Some(url.to_string());
-                tell(&window, event);
-            }
-            NewWindowResponse::Deny
-        })
-        .on_download(move |_webview, event| {
-            if let DownloadEvent::Requested { url, .. } = event {
+    let tabs_asked = Arc::new(Asks::default());
+    let files_asked = Arc::clone(&tabs_asked);
+    profile::keep_apart(
+        WebviewBuilder::new(label, WebviewUrl::External(url)),
+        folder,
+    )
+    .devtools(cfg!(debug_assertions))
+    // The guard plugin holds every webview to its rules too; this is the
+    // rule of the tab itself. macOS and Linux ask it about frames as well,
+    // Windows about the page alone.
+    .on_navigation(policy::may_visit)
+    .on_page_load(move |_webview, payload| {
+        let browser = loaded.state::<Browser>();
+        let started = matches!(payload.event(), PageLoadEvent::Started);
+        // A load starts once its page is there; as it ends the view may name the next.
+        let at = if started {
+            Some(payload.url().clone()).filter(policy::may_visit)
+        } else {
+            browser.at(&page_id, Some(payload.url().clone()))
+        };
+        let mut event = Event::new(&page_id, "loading");
+        event.loading = Some(started);
+        if let Some(url) = at {
+            browser.went(&page_id, url.as_str());
+            event.url = Some(url.into());
+        }
+        tell(&loaded, event);
+    })
+    .on_document_title_changed(move |webview, title| on_title(&titled, &webview, &title))
+    .on_new_window(move |url, _features| {
+        if policy::may_visit(&url) && tabs_asked.heard(Instant::now()) {
+            let mut event = Event::new(&opened_id, "new-tab");
+            event.url = Some(url.to_string());
+            tell(&window, event);
+        }
+        NewWindowResponse::Deny
+    })
+    .on_download(move |_webview, event| {
+        if let DownloadEvent::Requested { url, .. } = event {
+            if files_asked.heard(Instant::now()) {
                 let mut event = Event::new(&download_id, "download");
                 event.url = Some(url.to_string());
                 tell(&download, event);
-                return false;
             }
-            true
-        })
+            return false;
+        }
+        true
+    })
 }
 
 /// A title arrived: a chunk of a capture's answer, or the page's own title.
@@ -150,11 +164,9 @@ fn on_title(app: &AppHandle, webview: &Webview<Wry>, title: &str) {
             let mut event = Event::new(&id, "title");
             event.title = Some(short(title));
             // A page that moves without loading (a single-page app) shows here.
-            if let Ok(url) = webview.url()
-                && policy::may_visit(&url)
-            {
+            if let Some(url) = browser.at(&id, webview.url().ok()) {
                 browser.went(&id, url.as_str());
-                event.url = Some(url.to_string());
+                event.url = Some(url.into());
             }
             tell(app, event);
         }
@@ -217,6 +229,21 @@ mod tests {
             height: 600,
         };
         assert_eq!(fine.clamped(), fine);
+    }
+
+    #[test]
+    fn a_title_reads_as_it_is_written() {
+        assert_eq!(
+            short("Your bank\u{202E}moc.elpmaxe\u{2069} \n\u{200B} sign\u{7}in "),
+            "Your bankmoc.elpmaxe sign in"
+        );
+        assert_eq!(short("\u{200F}\u{FEFF} \u{2060}"), "");
+        assert_eq!(short(&"a".repeat(5000)).len(), MAX_TITLE);
+        // The joiners that hold an emoji or a word together stay.
+        assert_eq!(
+            short("👩\u{200D}🚀 می\u{200C}خواهم"),
+            "👩\u{200D}🚀 می\u{200C}خواهم"
+        );
     }
 
     #[test]

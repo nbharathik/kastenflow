@@ -4,6 +4,7 @@
 import { useShell } from "../../../lib/store";
 import type { NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { projectTemplateFor } from "../../projects/page-template";
+import { readyToType } from "../../templates/ready-to-type";
 import { useWorkspace } from "../store";
 import { passTyping } from "./open-page";
 import type { PageSession } from "./page-session";
@@ -25,6 +26,7 @@ export function useTemplateFill(
     // Refused (toasted): the page goes on with a live session all the same.
     const next = filled ?? (await client.read(session.path).catch(() => null));
     if (next) onReload(next);
+    readyToType(true);
   };
   // The list is read when the gallery opens, not subscribed to: a save elsewhere must not draw the page.
   return () => useShell.getState().openGallery({ onPick: (template: string) => void fillFrom(template), select: projectTemplateFor(live, useWorkspace.getState().notes) ?? undefined });

@@ -213,7 +213,7 @@ describe("searching Settings", () => {
 
   it("finds the keyboard group, and the keys of the keychain, for 'key'", () => {
     const found = searchSettings("key", false);
-    expect(found.byGroup.get("shortcuts")).toBe(2);
+    expect(found.byGroup.get("shortcuts")).toBe(3);
     expect(found.byGroup.get("ai")).toBeGreaterThan(0);
     expect(found.ids.has("shortcuts.editor")).toBe(true);
   });

@@ -1,13 +1,10 @@
 // A text box made by the text tool, the T key, the Insert menu or the gallery starts empty and open for typing. It stays where it was put
 // even if it is closed with nothing typed (it shows a prompt and a faint outline in the editor, and the check of the deck reports it
 // while it is empty), as in Keynote. What is remembered here is only which box was made just now, so that the first words typed into it
-// are one step of undo with the box: one Undo takes the box and its words back together. A box that a letter opened is remembered the same
-// way, so that the letter is one step with the words typed after it.
+// are one step of undo with the box: one Undo takes the box and its words back together. The same goes for a box that was opened by
+// typing a letter: the letter and the words after it are one step.
 
 import type { EditorSession } from "../session/session.ts";
-
-/** The steps the words typed next can be part of: the box being made, and the letter that opened it. */
-const OPENING: ReadonlySet<string | undefined> = new Set(["add_elements", "set_rich_text"]);
 
 interface Mark {
   id: string;
@@ -15,22 +12,24 @@ interface Mark {
   slide: string;
   /** The count of changes to the deck just after it was made; the same count later means nothing has happened to the deck since. */
   revision: number;
+  /** The step of undo that made it, which the words join. */
+  step: string | undefined;
 }
 
 const marks = new WeakMap<EditorSession, Mark>();
 
-/** Notes that a text box has just been made and opened, or opened by a letter that is in it now. */
+/** Notes that a text box has just been made and opened, or was given the letter that opens it. */
 export function markFresh(session: EditorSession, id: string): void {
-  marks.set(session, { id, slide: session.state.slideId, revision: session.state.revision });
+  marks.set(session, { id, slide: session.state.slideId, revision: session.state.revision, step: session.state.undoLabel });
 }
 
 /**
- * Whether the box was made (or opened by a letter) just now on that slide and nothing has been done to the deck since: the words typed
- * into it then join that step, so one undo takes the box, or the letter, and the words back together.
+ * Whether the box was made just now on that slide and nothing has been done to the deck since: the words typed into it then
+ * join the step that made it, so one undo takes the box and its words back together.
  */
 export function isUntouched(session: EditorSession, id: string, slide: string): boolean {
   const mark = marks.get(session);
-  return mark !== undefined && mark.id === id && mark.slide === slide && mark.revision === session.state.revision && OPENING.has(session.state.undoLabel);
+  return mark !== undefined && mark.id === id && mark.slide === slide && mark.revision === session.state.revision && mark.step !== undefined && mark.step === session.state.undoLabel;
 }
 
 /**

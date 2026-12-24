@@ -2,27 +2,57 @@
 //! installed and signed in, its token can back up a vault too. The token is
 //! asked for once, when the person chooses this, and kept like any other.
 //! `gh` is run without a window, without input, and for a few seconds at most;
-//! its output is never put in a message.
+//! its output is never put in a message. Of the environment it gets what a
+//! program needs and its own settings, nothing else.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use super::token::plausible;
 use crate::backup::contract::BackupError;
+use crate::chat::cli::detect::home_folder;
+use crate::chat::cli::env::keep;
+use crate::plugins::latex::proc::kill_tree;
+use crate::programs::on_path;
 
 const WAIT: Duration = Duration::from_secs(15);
 const HOST: &str = "github.com";
 
 const MISSING: &str = "The GitHub command line is not installed or not signed in. Sign in with GitHub instead, or run gh auth login in a terminal";
 
+/// The variables that are `gh`'s own: a token given to it, its settings
+/// folder, and how it reaches the keyring its sign-in is in.
+const OWN: [&str; 4] = [
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_CONFIG_DIR",
+    "DBUS_SESSION_BUS_ADDRESS",
+];
+
+/// What `gh` gets of the environment `vars`.
+fn environment(
+    vars: impl Iterator<Item = (OsString, OsString)>,
+) -> impl Iterator<Item = (OsString, OsString)> {
+    vars.filter(|(name, _)| {
+        name.to_str()
+            .is_some_and(|name| keep(name) || OWN.iter().any(|own| own.eq_ignore_ascii_case(name)))
+    })
+}
+
 /// Runs `program` with `args`; None when it did not start or ran out of
 /// time. `capture` keeps what it printed.
 fn run(program: &OsStr, args: &[&str], capture: bool) -> Option<(bool, String)> {
     let mut command = Command::new(program);
+    let home = home_folder();
+    if home.is_dir() {
+        command.current_dir(home);
+    }
     command
         .args(args)
+        .env_clear()
+        .envs(environment(std::env::vars_os()))
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .stdout(if capture {
@@ -35,6 +65,12 @@ fn run(program: &OsStr, args: &[&str], capture: bool) -> Option<(bool, String)> 
         use std::os::windows::process::CommandExt;
         // No console window flashing up.
         command.creation_flags(0x0800_0000);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // Its own group, so that what it started ends with it.
+        command.process_group(0);
     }
     let mut child = command.spawn().ok()?;
     let started = Instant::now();
@@ -49,7 +85,7 @@ fn run(program: &OsStr, args: &[&str], capture: bool) -> Option<(bool, String)> 
             }
             Ok(None) if started.elapsed() < WAIT => std::thread::sleep(Duration::from_millis(25)),
             _ => {
-                let _ = child.kill();
+                kill_tree(&mut child);
                 let _ = child.wait();
                 return None;
             }
@@ -62,11 +98,14 @@ pub fn available_with(program: &OsStr) -> bool {
     run(program, &["auth", "status", "--hostname", HOST], false).is_some_and(|(ok, _)| ok)
 }
 
+fn missing() -> BackupError {
+    BackupError::NoGhCli {
+        message: MISSING.to_owned(),
+    }
+}
+
 /// The token `program` holds for GitHub.
 pub fn token_with(program: &OsStr) -> Result<String, BackupError> {
-    let missing = || BackupError::NoGhCli {
-        message: MISSING.to_owned(),
-    };
     let (ok, out) =
         run(program, &["auth", "token", "--hostname", HOST], true).ok_or_else(missing)?;
     let token = out.lines().next().unwrap_or("").trim();
@@ -78,11 +117,11 @@ pub fn token_with(program: &OsStr) -> Result<String, BackupError> {
 }
 
 pub fn available() -> bool {
-    available_with(OsStr::new("gh"))
+    on_path("gh").is_some_and(|gh| available_with(gh.as_os_str()))
 }
 
 pub fn token() -> Result<String, BackupError> {
-    token_with(OsStr::new("gh"))
+    token_with(on_path("gh").ok_or_else(missing)?.as_os_str())
 }
 
 #[cfg(test)]
@@ -122,6 +161,29 @@ mod tests {
         let gh = fake("gh-in", true);
         assert!(available_with(gh.as_os_str()));
         assert_eq!(token_with(gh.as_os_str()).unwrap(), "gho_faketoken");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn gh_gets_its_own_settings_and_what_any_program_needs_and_nothing_else() {
+        let gh = fake("gh-env", true);
+        let told = gh.with_file_name("told");
+        let script = format!("#!/bin/sh\n(pwd; env) > '{}'\n", told.display());
+        fs::write(&gh, script).unwrap();
+        assert!(available_with(gh.as_os_str()));
+        let told = fs::read_to_string(&told).unwrap();
+        let (at, env) = told.split_once('\n').unwrap();
+        // The test itself runs with a dozen variables of Cargo's, in the
+        // package's folder.
+        assert!(!env.contains("CARGO"), "{env}");
+        assert!(env.lines().any(|line| line.starts_with("PATH=")), "{env}");
+        assert_ne!(Path::new(at), std::env::current_dir().unwrap());
+
+        let given = ["GH_TOKEN", "Path", "AWS_SECRET_ACCESS_KEY", "KASTEN_VAULT"];
+        let kept: Vec<_> = environment(given.iter().map(|n| (n.into(), "x".into())))
+            .map(|(name, _)| name.into_string().unwrap())
+            .collect();
+        assert_eq!(kept, ["GH_TOKEN", "Path"]);
     }
 
     #[test]

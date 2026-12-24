@@ -7,8 +7,11 @@ import "../../panel/properties/chips.css";
 import "../../panel/properties/properties.css";
 import "./page-properties.css";
 
+import { useEffect, useRef, useState } from "react";
+
 import type { NoteMeta } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
+import { focusIsLost } from "../../../ui/place";
 import type { PanelPage } from "../../panel/page-edit";
 import { PropField } from "../../panel/properties/fields";
 import { NewProperty, OtherRows } from "../../panel/properties/OtherProperties";
@@ -28,6 +31,15 @@ interface PagePropertiesProps {
 export function PageProperties({ note, page, adding, onAdding }: PagePropertiesProps) {
   const { schemas, tags, props, groups, otherKeys, saveProp, changeTags } = usePropertyEdits(note, page);
   const folded = useFolded(note, adding);
+  // A property just added is ready for its value: the form that had the focus is gone.
+  const list = useRef<HTMLDListElement>(null);
+  const [added, setAdded] = useState<string | null>(null);
+  const here = added !== null && added in props;
+  useEffect(() => {
+    if (!here) return;
+    if (focusIsLost()) list.current?.querySelector<HTMLElement>(`[aria-label="${added}"]`)?.focus();
+    setAdded(null);
+  }, [here, added]);
   if (!adding && tags.length === 0 && Object.keys(props).length === 0) return null;
   // One row per key, though two tags' schemas may both name it.
   const seen = new Set<string>();
@@ -38,7 +50,7 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
       <FoldBar note={note} folded={folded} />
       {!folded && (
       <>
-      <dl className="kasten-props">
+      <dl ref={list} className="kasten-props">
         <div className="kasten-prop">
           <dt>
             <Icon name="tag" className="size-4" /> Tags
@@ -65,6 +77,7 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
           onCancel={() => onAdding(false)}
           onAdd={(key, value) => {
             onAdding(false);
+            setAdded(key);
             void saveProp(key, value);
           }}
         />

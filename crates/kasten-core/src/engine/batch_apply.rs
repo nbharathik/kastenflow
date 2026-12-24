@@ -6,7 +6,7 @@
 //!
 //! All or nothing: if a change is refused or fails, or the commit fails, every
 //! file the batch touched goes back to what the last commit holds (files it
-//! made go away; they were in no commit), the session's soft-limit tally is
+//! made go away; they were in no commit), the agent's soft-limit counts are
 //! put back, and nothing of the batch is in the history. Files that were
 //! changed before the batch started and could not be committed (too big for
 //! the backup) are left as they are.
@@ -167,6 +167,7 @@ impl Kasten {
                 tally: actor
                     .session()
                     .and_then(|s| self.state().tallies.get(s).cloned()),
+                kept_count: self.kept_count(actor, now),
                 images: BTreeMap::new(),
             };
             self.refuse_unsaved(ops, &started.dirty)?;

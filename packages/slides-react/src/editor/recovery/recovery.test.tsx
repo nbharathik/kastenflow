@@ -144,9 +144,10 @@ describe("writing", () => {
     await act(() => session.dispose());
     expect(host.saves).toHaveLength(1);
     expect(journal.entries.size).toBe(0);
+    expect(host.notices).toEqual([]);
   });
 
-  it("has the last edits when the deck is closed and they cannot be saved", async () => {
+  it("has the last edits when the deck is closed and they cannot be saved, and says so", async () => {
     const { session, host, journal } = await setup();
     host.save = () => Promise.reject(new Error("The disk is full"));
     followToTheEnd(session, journal);
@@ -154,6 +155,19 @@ describe("writing", () => {
     const text = session.core.save();
     await act(() => session.dispose());
     expect((await journal.read("decks/talk.deck"))?.text).toBe(text);
+    expect(host.notices.join(" ")).toContain("could not be saved");
+  });
+
+  it("is empty when the last save went to a copy, since all of it is there", async () => {
+    const { session, host, journal } = await setup();
+    host.save = () => Promise.resolve({ status: "conflict", theirs: "theirs", copy: "decks/talk (conflict).deck" });
+    followToTheEnd(session, journal);
+    act(() => void session.slides.add({ layout: "blank" }));
+    await vi.advanceTimersByTimeAsync(JOURNAL_DELAY);
+    expect(journal.entries.size).toBe(1);
+    await act(() => session.dispose());
+    expect(journal.entries.size).toBe(0);
+    expect(host.notices).toEqual([]);
   });
 
   it("names the deck by its id where the host does not say where it is kept", async () => {

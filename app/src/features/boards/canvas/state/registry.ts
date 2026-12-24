@@ -3,8 +3,10 @@
 // page embed that scrolls away and back). The last user to let go starts a
 // grace period; when it runs out the controller is released and its history
 // goes. Keyed by path, so two boards are never mixed: a renamed board is a
-// new path (rekeyBoard drops the old key at once).
+// new path (rekeyBoard drops the old key at once). While it is held, what is
+// typed on it is saved with everything else that is open.
 
+import { registerWriter } from "../../../workspace/page/open-page";
 import type { BoardController } from "./controller";
 
 /** How long a board with no users keeps its controller, in milliseconds. */
@@ -15,9 +17,18 @@ interface Entry {
   users: number;
   timer: ReturnType<typeof setTimeout> | null;
   owner: object;
+  /** Takes it from what is saved with everything open. */
+  forget: () => void;
 }
 
 const entries = new Map<string, Entry>();
+
+/** Lets go of the controller held for `path`: the next one to open the board makes its own. */
+function drop(path: string, entry: Entry): void {
+  if (entry.timer) clearTimeout(entry.timer);
+  if (entries.get(path) === entry) entries.delete(path);
+  entry.forget();
+}
 
 export interface Lease {
   /** The shared controller; rejects when the board could not be read. */
@@ -31,15 +42,20 @@ export function leaseBoard(path: string, load: () => Promise<BoardController>, o
   let entry = entries.get(path);
   // Another vault (a different client) never shares a controller.
   if (entry && entry.owner !== owner) {
-    if (entry.timer) clearTimeout(entry.timer);
-    entries.delete(path);
+    drop(path, entry);
     entry = undefined;
   }
   if (!entry) {
-    const made: Entry = { board: load(), users: 0, timer: null, owner };
-    made.board.catch(() => {
-      if (entries.get(path) === made) entries.delete(path);
-    });
+    const made: Entry = { board: load(), users: 0, timer: null, owner, forget: () => {} };
+    made.board.then(
+      (board) => {
+        if (entries.get(path) !== made) return;
+        made.forget = registerWriter({ file: () => ({ path, title: board.title }), flush: () => board.flush(), unsaved: () => board.unsaved, words: () => board.words.text() || null });
+      },
+      () => {
+        if (entries.get(path) === made) entries.delete(path);
+      },
+    );
     entries.set(path, made);
     entry = made;
   }
@@ -56,7 +72,7 @@ export function leaseBoard(path: string, load: () => Promise<BoardController>, o
       held.users--;
       if (held.users > 0 || held.timer) return;
       held.timer = setTimeout(() => {
-        if (entries.get(path) === held && held.users === 0) entries.delete(path);
+        if (entries.get(path) === held && held.users === 0) drop(path, held);
       }, GRACE_MS);
     },
   };
@@ -65,8 +81,7 @@ export function leaseBoard(path: string, load: () => Promise<BoardController>, o
 /** The board at `path` was renamed or moved: nothing new is given the old key's controller. */
 export function rekeyBoard(from: string): void {
   const entry = entries.get(from);
-  if (entry?.timer) clearTimeout(entry.timer);
-  entries.delete(from);
+  if (entry) drop(from, entry);
 }
 
 /** How many controllers are held (for tests). */

@@ -10,18 +10,6 @@
   }
 }
 
-/* A toggle's or callout's title is a field: a match in it marks the whole field. */
-.kasten-toggle.kasten-find-field > .kasten-toggle-header > .kasten-toggle-summary,
-.kasten-callout.kasten-find-field > .kasten-callout-main > .kasten-callout-header > .kasten-callout-title {
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--color-warning) 22%, transparent);
-}
-
-.kasten-toggle.kasten-find-field.is-current > .kasten-toggle-header > .kasten-toggle-summary,
-.kasten-callout.kasten-find-field.is-current > .kasten-callout-main > .kasten-callout-header > .kasten-callout-title {
-  background: color-mix(in srgb, var(--color-warning) 48%, transparent);
-}
-
 /* Takes no room in the page; the bar hangs from it. */
 .kasten-find-dock {
   position: sticky;

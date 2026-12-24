@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="800" height="600" viewBox="0 0 800 600" role="img">
+<title>Not drawn yet</title>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "Not drawn yet",
+  "width": 800,
+  "height": 600,
+  "start": "click"
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("Hello");
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="800" height="600" fill="#ffffff"/>
+<text x="400" y="300" font-family="Inter, Helvetica, Arial, sans-serif" font-size="30" text-anchor="middle" fill="#64615c">Not drawn yet</text>
+</svg>

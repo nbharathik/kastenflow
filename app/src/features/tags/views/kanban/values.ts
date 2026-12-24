@@ -3,7 +3,8 @@
 // briefly otherwise, selects carry their option's colour, ticked boxes a ✓,
 // and a deadline gone by on an unfinished card shows as late. Pure, tested.
 
-import { daysBetween, longDay } from "../../../../lib/dates";
+import { longDay, nearDay } from "../../../../lib/dates";
+import { isDoneIn } from "../../../../lib/done";
 import type { NoteMeta, PropDef } from "../../../../lib/vault/types";
 import { asDay } from "../../../calendar/dates";
 import { formulaText } from "../../formula/rows";
@@ -32,26 +33,10 @@ const TEXT_MAX = 32;
 const DEADLINE = /^(due|deadline|due[_ ]?date)$/i;
 
 // One formatter each: making them per call is slow across a thousand cards.
-const BRIEF = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-const BRIEF_YEAR = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
-const WORDS = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 const NUMBER = new Intl.NumberFormat();
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const dateOf = (day: string) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
-
-/** "Today", "Tomorrow", "Yesterday"; else "Oct 2", with the year when it is not `today`'s. */
-export function dateText(day: string, today: string): string {
-  const offset = daysBetween(today, day);
-  if (Math.abs(offset) <= 1) return capital(WORDS.format(offset, "day"));
-  return (day.slice(0, 4) === today.slice(0, 4) ? BRIEF : BRIEF_YEAR).format(dateOf(day));
-}
-
 /** Whether a note's status says it is finished (as the calendar reads it). */
-const finished = (note: NoteMeta) => {
-  const status = note.props.status;
-  return (typeof status === "string" && /^(done|completed?|finished)$/i.test(status.trim())) || note.props.done === true;
-};
+const finished = (note: NoteMeta) => isDoneIn(note.props);
 
 const blank = (value: unknown) => value === null || value === undefined || (typeof value === "string" && !value.trim());
 const short = (text: string) => (text.length > TEXT_MAX ? `${text.slice(0, TEXT_MAX).trimEnd()}…` : text);
@@ -79,7 +64,7 @@ function chipsOf(note: NoteMeta, def: PropDef, today: string): CardChip[] {
     case "date": {
       const day = asDay(value);
       if (!day) return [];
-      const [chip] = one("date", dateText(day, today), longDay(day));
+      const [chip] = one("date", nearDay(day, today), longDay(day));
       return [{ ...chip!, late: DEADLINE.test(def.key) && day < today && !finished(note) }];
     }
     case "checkbox":

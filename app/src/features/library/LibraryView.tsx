@@ -12,10 +12,11 @@ import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
 import { BulkBar } from "./BulkBar";
 import { searchedWords, usePageJump } from "../workspace/page/jump";
+import { usePlaceState } from "../workspace/place-state";
 import { CardGrid, type OpenEvent } from "./CardGrid";
 import { CardTable } from "./CardTable";
 import { useLibraryRequests } from "./request";
-import { useFullText, useNoteStats, useTagColors } from "./data";
+import { useDayQuery, useFullText, useNoteStats, useTagColors } from "./data";
 import { FilterBar, GroupControl, SortControl } from "./FilterBar";
 import { NO_FILTERS, buildRows, filterRows, firstDir, hasFilters, parseQuery, sortRows, tagCounts, type SortKey } from "./filters";
 import { groupRows, limitGroups, shownRows } from "./groups";
@@ -42,8 +43,8 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const client = useWorkspace((s) => s.client);
   const notes = useWorkspace((s) => s.notes);
   const [prefs, setPrefs] = useLibraryPrefs();
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const [query, setQuery] = usePlaceState("query", "");
+  const [selected, setSelected] = usePlaceState<ReadonlySet<string>>("selected", () => new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
   // "Save as collection" asks for a name over the Library.
   const [saving, setSaving] = useState(false);
@@ -53,12 +54,14 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   // "This week" and the week groups start on the day Settings → Calendar says.
   const weekStart = usePrefs((s) => s.weekStart);
   // Groups folded away, by key; they keep their heading and count.
-  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const [folded, setFolded] = usePlaceState<ReadonlySet<string>>("folded", () => new Set());
 
   // Typing stays instant; the list catches up a moment later if it must.
   const typed = useDeferredValue(query);
   const { stats, reload } = useNoteStats(client, notes);
-  const hits = useFullText(client, typed, notes);
+  // "updated:this-week" as days, as the person's weeks start.
+  const asked = useDayQuery(typed);
+  const hits = useFullText(client, asked, notes);
   const tagColors = useTagColors(client);
 
   const rows = useMemo(() => buildRows(notes), [notes]);
@@ -67,7 +70,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const sortStats = sort.key === "boards" || sort.key === "backlinks" ? stats : null;
   const filterStats = filters.noBoard || filters.orphans ? stats : null;
   const sorted = useMemo(() => sortRows(rows, sort, sortStats), [rows, sort, sortStats]);
-  const parsed = useMemo(() => parseQuery(typed), [typed]);
+  const parsed = useMemo(() => parseQuery(asked), [asked]);
   const matched = useMemo(() => filterRows(sorted, filters, { stats: filterStats, query: parsed, hits, now: Date.now(), weekStart }), [sorted, filters, filterStats, parsed, hits, weekStart]);
   // What is on show: the cards of the groups not folded, in the order drawn.
   const groups = useMemo(() => groupRows(matched, group, { sort, weekStart }, folded), [matched, group, sort, weekStart, folded]);
@@ -77,7 +80,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
 
   // Back to the first page whenever what is shown changes.
   const view = `${JSON.stringify(filters)}|${sort.key}|${sort.dir}|${group}|${typed}`;
-  const [paging, setPaging] = useState({ view, limit: PAGE });
+  const [paging, setPaging] = usePlaceState("paging", { view, limit: PAGE });
   const limit = paging.view === view ? paging.limit : PAGE;
   const drawn = useMemo(() => limitGroups(groups, limit), [groups, limit]);
   const visible = useMemo(() => shownRows(drawn), [drawn]);
@@ -298,7 +301,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
       </section>
 
       {chosen.length > 0 && <BulkBar rows={chosen} shown={shown.length} tags={tags} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />}
-      {saving && <SaveCollectionDialog saved={savedSearch(typed, filters, weekStart)} onClose={() => setSaving(false)} />}
+      {saving && <SaveCollectionDialog saved={savedSearch(typed, filters)} onClose={() => setSaving(false)} />}
     </div>
   );
 }

@@ -5,12 +5,13 @@
 
 import { useEffect, useState } from "react";
 
-import { stampDay } from "../../lib/dates";
+import { dayOf } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
+import { untouched } from "../workspace/undo";
 
 /** The other cards that were kept from the address this card was kept from, the first saved first; null until they are known, and for a card with no address. */
 export function useDuplicates(card: NoteMeta | undefined): NoteMeta[] | null {
@@ -34,8 +35,7 @@ export function useDuplicates(card: NoteMeta | undefined): NoteMeta[] | null {
 
 /** The day a card was caught: its `captured` property, else the day it was made. */
 export function capturedDay(note: Pick<NoteMeta, "props" | "created">): string | null {
-  const day = note.props.captured;
-  return typeof day === "string" && stampDay(day) ? day.slice(0, 10) : note.created && stampDay(note.created) ? note.created.slice(0, 10) : null;
+  return dayOf(note.props.captured) ?? dayOf(note.created);
 }
 
 const SHOWN = 3;
@@ -57,10 +57,10 @@ export function DuplicateNotice({ card }: { card: NoteMeta }) {
       const outcome = await client.clipPage(url, true);
       if (outcome.kind === "saved") {
         noteChanged(outcome.note.meta);
-        toast(`Saved another snapshot of “${titleOf(card)}”`, { label: "Undo", run: () => void trash(outcome.note.meta.path, true) });
+        toast(`Saved another snapshot of “${titleOf(card)}”`, { label: "Undo", run: () => trash(outcome.note.meta.path, true), fits: () => untouched(outcome.note) });
       }
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     } finally {
       setBusy(false);
     }

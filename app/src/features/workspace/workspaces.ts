@@ -1,4 +1,4 @@
-// Bringing a saved tab set back. Nothing already open is closed (so a page
+// Saving and forgetting tab sets, and bringing one back. Nothing already open is closed (so a page
 // with edits not yet saved stays open); a tab already open is not opened
 // twice; a page that was moved or renamed is found by its id; one that is
 // gone is still opened and said to be missing, so the rest comes back; a
@@ -10,7 +10,7 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { usePanel, type PanelTab } from "../panel/panel-store";
 import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
-import { setsOfProject, type Arrangement, type SetLayout, type SetTab, type TabSet } from "./tab-sets";
+import { setsOfProject, withoutSet, withSet, type Arrangement, type SetLayout, type SetTab, type TabSet } from "./tab-sets";
 import { focusedPane, MAX_PANES, samePlace, type Place } from "./tabs";
 
 export interface ResolvedTab {
@@ -105,6 +105,45 @@ export function currentArrangement(): Arrangement {
     sidebarWidth: usePrefs.getState().sidebarWidth,
     right: { open: panels.includes(focus), width: panel.widths[focus] ?? panel.width, tab: panel.tabs[focus] ?? panel.tab },
   };
+}
+
+/** The sets with a change made to them, or null when it no longer fits them, as another came in between. */
+type Change = (sets: readonly TabSet[]) => TabSet[] | null;
+
+/** Says what became of a set, with an Undo: `back` takes that out of the sets again, `again` makes it once more. */
+function say(text: string, back: Change, again: Change): void {
+  const { getState } = usePrefs;
+  const fits = (change: Change) => () => change(getState().tabSets) !== null;
+  const make = (change: Change) => () => {
+    const sets = change(getState().tabSets);
+    if (sets) getState().set({ tabSets: sets });
+    return sets;
+  };
+  useWorkspace.getState().toast(text, { label: "Undo", run: make(back), fits: fits(back), again: make(again), fitsAgain: fits(again) });
+}
+
+const sameName = (a: TabSet) => (b: TabSet) => a.name.toLowerCase() === b.name.toLowerCase();
+
+/** Keeps a set. One that has its name already gives way, which is said, with Undo. */
+export function saveSet(set: TabSet): void {
+  const { tabSets, set: change } = usePrefs.getState();
+  const old = tabSets.find(sameName(set));
+  change({ tabSets: withSet(tabSets, set) });
+  if (!old) return;
+  const swap = (from: TabSet, to: TabSet): Change => (sets) => (sets.includes(from) ? withSet(sets, to) : null);
+  say(`Replaced the tab set “${old.name}”`, swap(set, old), swap(old, set));
+}
+
+/** Forgets a set, never its pages; Undo puts it back where it was. */
+export function forgetSet(set: TabSet): void {
+  const { tabSets, set: change } = usePrefs.getState();
+  const at = tabSets.indexOf(set);
+  change({ tabSets: withoutSet(tabSets, set.name) });
+  say(
+    `Forgot the tab set “${set.name}”`,
+    (sets) => (sets.some(sameName(set)) ? null : [...sets.slice(0, at), set, ...sets.slice(at)]),
+    (sets) => (sets.includes(set) ? withoutSet(sets, set.name) : null),
+  );
 }
 
 /** The sets that belong to the project in this folder, for "Resume workspace" on its card and overview. */

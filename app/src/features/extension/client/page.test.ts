@@ -46,6 +46,19 @@ describe("reading the page", () => {
     expect(document.querySelector("style")).not.toBeNull();
   });
 
+  it("leaves out pictures written into the page as data, which would leave no room for the words", () => {
+    document.body.innerHTML = `<p id="p">Words <img src="data:image/png;base64,${"A".repeat(5000)}" data-src="https://example.com/real.jpg"> and <img src="https://example.com/other.jpg"></p>`;
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById("p")!);
+    window.getSelection()!.addRange(range);
+    const read = readPage();
+    for (const markup of [read.html, read.selectionHtml]) {
+      expect(markup).toContain('<img data-src="https://example.com/real.jpg"> and <img src="https://example.com/other.jpg">');
+      expect(markup.length).toBeLessThan(500);
+    }
+    expect(document.querySelector("img")!.src).toHaveLength("data:image/png;base64,".length + 5000);
+  });
+
   it("gives the tags the page describes itself by, for Save as paper", () => {
     document.head.innerHTML = '<meta name="Citation_Title" content="Attention is all you need"><meta property="og:title" content="Og title"><meta name="empty" content=""><meta charset="utf-8"><script type="application/ld+json">{"@type":"ScholarlyArticle"}</script>';
     page();

@@ -8,6 +8,7 @@ import { writeProps } from "../calendar/write";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import { homeProp, type ProjectHomeSettings } from "./home";
+import { still } from "../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -18,9 +19,9 @@ export async function saveHome(project: NoteMeta, settings: ProjectHomeSettings,
   try {
     const saved = await writeProps(client, project.path, { home: homeProp(settings) });
     noteChanged(saved.meta);
-    if (!settings.shown && undo) toast(`Hid the home of “${titleOf(saved.meta)}”. The page menu brings it back.`, { label: "Undo", run: () => void saveHome(saved.meta, { ...settings, shown: true }, false) });
+    if (!settings.shown && undo) toast(`Hid the home of “${titleOf(saved.meta)}”. The page menu brings it back.`, { label: "Undo", run: () => saveHome(saved.meta, { ...settings, shown: true }, false), fits: () => still(saved.meta, (n) => n.props.home) });
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
   }
 }
 
@@ -33,7 +34,7 @@ export async function saveSummary(project: NoteMeta, text: string): Promise<void
     const saved = await writeProps(client, project.path, { summary: summary || null });
     noteChanged(saved.meta);
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
   }
 }
 
@@ -51,6 +52,6 @@ export async function newBoard(folder: string, projectTitle: string): Promise<vo
     await useBoards.getState().load();
     openPath(path);
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
   }
 }

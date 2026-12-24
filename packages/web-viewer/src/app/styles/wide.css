@@ -1,0 +1,75 @@
+/* A wide window: the tabs at the side, a list, and what is read beside it. */
+@media (min-width: 900px) {
+  .app {
+    display: grid;
+    grid-template-columns: 188px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .banner {
+    grid-column: 1 / -1;
+  }
+  .tabs {
+    grid-row: 2;
+    grid-column: 1;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 8px;
+    border-top: 0;
+    border-right: 1px solid var(--line);
+  }
+  [data-keyboard] .tabs {
+    display: flex;
+  }
+  .tabs a {
+    min-height: 44px;
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 0 10px;
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .tabs a[aria-current] {
+    background: var(--well);
+  }
+  .tabs .icon {
+    width: 18px;
+    height: 18px;
+  }
+  .dot {
+    position: static;
+    margin-left: auto;
+  }
+  .layers {
+    grid-row: 2;
+    grid-column: 2;
+  }
+  .layer.list {
+    right: auto;
+    width: clamp(320px, 34%, 400px);
+    border-right: 1px solid var(--line);
+  }
+  .layer.detail {
+    left: clamp(320px, 34%, 400px);
+  }
+  .nothing-open {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--faint);
+  }
+  .row {
+    padding-right: 16px;
+  }
+  .row[aria-current] {
+    background: var(--well);
+  }
+  .layer.detail .scrolled {
+    max-width: 780px;
+    margin: 0 auto;
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+}

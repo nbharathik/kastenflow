@@ -13,6 +13,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use super::repeats::Seen;
 use super::shared::{Shared, held};
 use super::store::{Paired, hash, new_id, new_token};
 
@@ -320,12 +321,36 @@ fn hand_over(shared: &Shared, url: &str, title: &str, paper: PaperBody) -> Reply
     }))
 }
 
+/// Keeps a capture once, however often the browser sends it: `clip` names it, and
+/// one that was kept already gets the same answer again.
+pub(super) fn capture(shared: &Shared, clip: Option<&str>, body: &[u8]) -> Reply {
+    let Some(clip) = clip else {
+        return keep(shared, body);
+    };
+    match held(&shared.repeats).begin(clip) {
+        Seen::New => {}
+        Seen::Kept(answer) => return Reply::ok(answer),
+        Seen::Now => {
+            return Reply::no(
+                StatusCode::TOO_MANY_REQUESTS,
+                "KastenFlow is still keeping that. Try again in a minute",
+            );
+        }
+    }
+    // Whatever goes wrong inside, the clip is not taken for one that is still being kept.
+    let reply = crate::crash::caught(|| Ok(keep(shared, body)))
+        .unwrap_or_else(|why| Reply::no(StatusCode::INTERNAL_SERVER_ERROR, why));
+    let kept = (reply.status == StatusCode::OK).then(|| reply.body.clone());
+    held(&shared.repeats).end(clip, kept);
+    reply
+}
+
 /// Keeps a capture: a card in the inbox or a project, or a quote added to a
 /// page. One commit; a refusal writes nothing. A page already saved in a card
 /// is answered with 409 and the cards it is saved in, unless the request says
 /// `again`, which saves a snapshot that points back at the first card. A request
 /// with a `paper` keeps nothing: it hands the page's tags to the window.
-pub(super) fn capture(shared: &Shared, body: &[u8]) -> Reply {
+fn keep(shared: &Shared, body: &[u8]) -> Reply {
     let request: CaptureBody = match strict(body) {
         Ok(request) => request,
         Err(reply) => return reply,

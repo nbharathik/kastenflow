@@ -3,6 +3,8 @@
 //! Obsidian's inline `#tags`. Rewriting changes only the links it is asked
 //! to; every other byte stays as it was.
 
+use super::prose::{code_spans, lines};
+
 /// A link as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Link {
@@ -23,87 +25,6 @@ pub(crate) enum Link {
         destination: String,
         title: Option<String>,
     },
-}
-
-/// A fence that opens a code block (``` or ~~~, three or more) or `$$`.
-fn fence_of(line: &str) -> Option<(u8, usize)> {
-    let trimmed = line.trim_end_matches(['\n', '\r']);
-    let body = trimmed.trim_start_matches(' ');
-    if trimmed.len() - body.len() > 3 {
-        return None;
-    }
-    if body.trim_end() == "$$" {
-        return Some((b'$', 2));
-    }
-    let first = *body.as_bytes().first()?;
-    if first != b'`' && first != b'~' {
-        return None;
-    }
-    let count = body.bytes().take_while(|&b| b == first).count();
-    (count >= 3).then_some((first, count))
-}
-
-/// Whether `line` closes a block opened by `open`.
-fn closes(line: &str, open: (u8, usize)) -> bool {
-    fence_of(line).is_some_and(|(c, n)| {
-        let rest = line.trim().trim_start_matches(c as char);
-        c == open.0 && n >= open.1 && rest.is_empty()
-    })
-}
-
-/// The lines outside code blocks, each with whether it is inside one.
-fn lines(body: &str) -> Vec<(&str, bool)> {
-    let mut open: Option<(u8, usize)> = None;
-    body.split_inclusive('\n')
-        .map(|line| match open {
-            Some(fence) => {
-                if closes(line, fence) {
-                    open = None;
-                }
-                (line, true)
-            }
-            None => {
-                open = fence_of(line);
-                (line, open.is_some())
-            }
-        })
-        .collect()
-}
-
-/// Byte ranges of the line's inline code spans, backticks included.
-fn code_spans(line: &str) -> Vec<(usize, usize)> {
-    let bytes = line.as_bytes();
-    let mut spans = Vec::new();
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] != b'`' || (i > 0 && bytes[i - 1] == b'\\') {
-            i += 1;
-            continue;
-        }
-        let run = bytes[i..].iter().take_while(|&&b| b == b'`').count();
-        let mut j = i + run;
-        let mut end = None;
-        while j < bytes.len() {
-            if bytes[j] == b'`' {
-                let close = bytes[j..].iter().take_while(|&&b| b == b'`').count();
-                if close == run {
-                    end = Some(j + close);
-                    break;
-                }
-                j += close;
-            } else {
-                j += 1;
-            }
-        }
-        match end {
-            Some(end) => {
-                spans.push((i, end));
-                i = end;
-            }
-            None => i += run,
-        }
-    }
-    spans
 }
 
 /// Replaces links outside code with what `change` returns for them.

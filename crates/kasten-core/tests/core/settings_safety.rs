@@ -1,0 +1,150 @@
+//! A vault's settings survive a file that does not read: the vault opens with
+//! the ones from before, agents are never given more room by it, and what the
+//! file held is kept when a new one is written.
+
+use crate::common;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use common::{NOW, TempVault, dev_vault};
+use kasten_core::Kasten;
+use kasten_core::config_keys::AgentMode;
+use kasten_core::history::Actor;
+
+/// What a slip of the hand leaves.
+const DAMAGED: &str = "name: Mine\nagents:\n  mode: [review\n";
+
+fn file(t: &TempVault) -> PathBuf {
+    t.vault.root().join(".kasten/config.yaml")
+}
+
+/// A vault whose settings were chosen, are in history, and are damaged now.
+fn damaged_after_use() -> TempVault {
+    let t = dev_vault();
+    fs::write(
+        file(&t),
+        "name: Mine\nagents:\n  mode: review\nplugins:\n  latex: true\n",
+    )
+    .unwrap();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    k.start_history().unwrap();
+    fs::write(file(&t), DAMAGED).unwrap();
+    t
+}
+
+fn chosen(k: &Kasten) -> (String, AgentMode, bool) {
+    let config = k.config();
+    let mode = config.agent_mode_for(None);
+    let latex = config.plugin_enabled("latex");
+    (config.name, mode, latex)
+}
+
+fn copies(root: &Path) -> Vec<String> {
+    let mut found: Vec<String> = fs::read_dir(root.join(".kasten"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.contains("unreadable"))
+        .collect();
+    found.sort();
+    found
+}
+
+#[test]
+fn a_damaged_file_leaves_the_settings_from_before_and_is_kept_when_they_change() {
+    let t = damaged_after_use();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    let mine = ("Mine".to_owned(), AgentMode::Review, true);
+    assert_eq!(chosen(&k), mine);
+    let told = k.notices().pop().unwrap();
+    assert!(
+        told.contains("config.yaml") && told.contains("before"),
+        "{told}"
+    );
+    // Opening wrote nothing over it.
+    assert_eq!(fs::read_to_string(file(&t)).unwrap(), DAMAGED);
+
+    k.update_config(|config| {
+        config.journal_template = Some("daily".to_owned());
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(copies(t.vault.root()), ["config.unreadable.yaml"]);
+    let kept = file(&t).with_file_name("config.unreadable.yaml");
+    assert_eq!(fs::read_to_string(kept).unwrap(), DAMAGED);
+    let told = k.notices().pop().unwrap();
+    assert!(told.contains(".kasten/config.unreadable.yaml"), "{told}");
+
+    let again = Kasten::open(t.vault.root()).unwrap();
+    assert_eq!(chosen(&again), mine);
+    assert_eq!(again.config().journal_template.as_deref(), Some("daily"));
+    assert!(again.notices().is_empty());
+}
+
+#[test]
+fn every_way_to_change_a_setting_keeps_what_a_damaged_file_held() {
+    let t = damaged_after_use();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    k.set_config(k.config()).unwrap();
+    for (number, turn) in [false, true].into_iter().enumerate() {
+        // Another slip, with other words in it.
+        let slip = format!("{DAMAGED}# {number}\n");
+        fs::write(file(&t), &slip).unwrap();
+        k.set_plugin_enabled(&Actor::Human, "latex", turn, NOW)
+            .unwrap();
+        let kept = format!("config.unreadable-{}.yaml", number + 2);
+        assert_eq!(
+            fs::read_to_string(file(&t).with_file_name(kept)).unwrap(),
+            slip
+        );
+        assert_eq!(chosen(&k), ("Mine".to_owned(), AgentMode::Review, turn));
+    }
+}
+
+#[test]
+fn without_settings_from_before_agents_ask_first() {
+    let t = dev_vault();
+    fs::write(file(&t), DAMAGED).unwrap();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    assert_eq!(k.config().agent_mode_for(None), AgentMode::Review);
+    let told = k.notices().pop().unwrap();
+    assert!(told.contains("agents ask"), "{told}");
+}
+
+#[test]
+fn settings_that_cannot_be_read_now_are_never_written_over() {
+    let t = damaged_after_use();
+    // A folder in its place cannot be read as a file, whoever asks.
+    fs::remove_file(file(&t)).unwrap();
+    fs::create_dir(file(&t)).unwrap();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    assert_eq!(chosen(&k), ("Mine".to_owned(), AgentMode::Review, true));
+    let refused = k.set_config(k.config()).unwrap_err().to_string();
+    assert!(refused.contains("could not be read"), "{refused}");
+    assert!(file(&t).is_dir() && copies(t.vault.root()).is_empty());
+}
+
+#[test]
+fn a_newer_version_s_settings_are_left_alone_though_they_do_not_read_here() {
+    let t = dev_vault();
+    let newer = "name: Mine\nformat: 9 # from the future\nagents: [a, new, shape]\n";
+    fs::write(file(&t), newer).unwrap();
+    let refused = Kasten::open(t.vault.root()).err().unwrap().to_string();
+    assert!(refused.contains("format 9"), "{refused}");
+    assert_eq!(fs::read_to_string(file(&t)).unwrap(), newer);
+}
+
+#[test]
+fn an_ignore_file_in_another_encoding_keeps_its_bytes() {
+    let t = dev_vault();
+    // "café/" as an old Windows tool writes it.
+    let theirs = b"caf\xe9/\r\n*.log";
+    fs::write(t.vault.root().join(".gitignore"), theirs).unwrap();
+    Kasten::open(t.vault.root())
+        .unwrap()
+        .start_history()
+        .unwrap();
+    let now = fs::read(t.vault.root().join(".gitignore")).unwrap();
+    assert!(now.starts_with(theirs));
+    assert!(String::from_utf8_lossy(&now).contains("\n.kasten/cache/"));
+}

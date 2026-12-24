@@ -2,27 +2,89 @@
 //! Notion writes first, a database row without the `Column: value` lines
 //! that repeat its values, and callouts (`<aside>`) as `> [!note]` blocks.
 
-use super::markdown::without_title;
-use super::resolve::{Resolver, rewrite_body};
-use super::walk::SourceFile;
+use std::collections::HashSet;
+
+use super::markdown::{link_path, percent_decode, without_title};
+use super::notion_db::notion_moment;
+use super::notion_read::{Database, Page};
+use super::plan::{last_part, parent_folder};
+use super::prose::map_prose;
+use super::resolve::{Resolver, Target, rewrite_body};
 use crate::frontmatter::split;
 
-/// A page's body: without its title heading or a row's lines of values,
-/// callouts as Kasten's, links pointing where things went.
-pub(crate) fn page_body(
-    file: Option<&SourceFile>,
-    text: &str,
-    title: &str,
-    at: &str,
-    headers: &[String],
-    resolver: &Resolver,
-) -> String {
-    let Some(f) = file else {
+/// A page's body: without its title heading, callouts as KastenFlow's, days
+/// as links, and links pointing where things went.
+pub(crate) fn page_body(page: &Page, at: &str, title: &str, resolver: &Resolver) -> String {
+    let Some(f) = &page.file else {
         return String::new();
     };
-    let body = without_title(split(text).body, title);
-    let body = without_values(&body, headers);
-    rewrite_body(&callouts(&body), at, f.folder(), resolver)
+    let body = without_title(split(&page.text).body, &page.wanted);
+    let body = map_prose(&callouts(&body), days);
+    rewrite_body(&body, at, Some(title), f.folder(), resolver)
+}
+
+/// `@September 20, 2026 2:00 PM` as `[[2026-09-20]] 14:00`.
+fn days(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('@') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at + 1..];
+        let glued = out.chars().next_back().is_some_and(char::is_alphanumeric);
+        match notion_moment(rest).filter(|_| !glued) {
+            Some((day, time, len)) => {
+                out.push_str(&format!("[[{day}]]"));
+                if let Some(time) = time {
+                    out.push_str(&format!(" {time}"));
+                }
+                rest = &rest[len..];
+            }
+            None => out.push('@'),
+        }
+    }
+    out + rest
+}
+
+/// The columns of a database whose every value is a file of the export.
+pub(crate) fn file_values(db: &Database, resolver: &Resolver) -> HashSet<usize> {
+    let folder = parent_folder(&db.dir);
+    let is_file = |part: &str| matches!(resolver.markdown(part, folder), Some(Target::File(_)));
+    (0..db.columns.len())
+        .filter(|i| {
+            let mut values = db
+                .rows
+                .iter()
+                .filter_map(|row| row.get(i + 1))
+                .flat_map(|value| value.split(','))
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .peekable();
+            values.peek().is_some() && values.all(is_file)
+        })
+        .collect()
+}
+
+/// A row's files under their column's name, as a page shows them.
+pub(crate) fn shown_files(column: &str, value: &str) -> String {
+    let links: Vec<String> = value
+        .split(',')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let path = percent_decode(part);
+            let name = last_part(&path);
+            let ext = name.rsplit_once('.').map_or("", |(_, ext)| ext);
+            let picture = ["png", "jpg", "jpeg", "gif", "webp", "svg", "avif"]
+                .contains(&ext.to_lowercase().as_str());
+            let bang = if picture { "!" } else { "" };
+            format!("{bang}[{name}]({})", link_path(&path))
+        })
+        .collect();
+    if links.is_empty() {
+        String::new()
+    } else {
+        format!("**{column}:** {}\n\n", links.join(" "))
+    }
 }
 
 /// A row's page repeats its values as `Column: value` lines under the title.

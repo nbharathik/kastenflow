@@ -6,7 +6,7 @@ use kasten_core::history::Actor;
 use kasten_core::index::{Related, TaskRow};
 use kasten_core::{
     Backlink, DayMention, Emptied, Hit, Instant, Kasten, NewNote, NoteFile, NoteMeta, Placed,
-    Renamed, Saved, Trashed,
+    Renamed, Saved, TaskSet, Trashed,
 };
 use tauri::State;
 
@@ -70,6 +70,18 @@ pub fn save_note_body(
     base_hash: String,
 ) -> Result<Saved, String> {
     state.run(|k| k.save_body(&HUMAN, &path, &body, &base_hash, Instant::now()))
+}
+
+/// Ticks or unticks a to-do, with its next one when it repeats.
+#[tauri::command(async)]
+pub fn set_note_task(
+    state: State<'_, OpenVault>,
+    path: String,
+    line: u32,
+    done: bool,
+    base_hash: String,
+) -> Result<TaskSet, String> {
+    state.run(|k| k.set_task(&HUMAN, &path, line, done, &base_hash, Instant::now()))
 }
 
 #[tauri::command(async)]

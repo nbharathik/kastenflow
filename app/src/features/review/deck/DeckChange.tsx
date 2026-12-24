@@ -168,7 +168,9 @@ function Side({ name, placed, deck, title, empty, tone }: { name: string; placed
         {placed ? (
           <SlideThumb deck={deck} slide={placed.slide} number={placed.number} label={`${name}: slide ${placed.number}, ${title}`} />
         ) : (
-          <div className="grid aspect-video place-items-center bg-panel text-12 text-muted">{empty}</div>
+          <div className="grid place-items-center bg-panel text-12 text-muted" style={{ aspectRatio: `${deck.size.w} / ${deck.size.h}` }}>
+            {empty}
+          </div>
         )}
       </div>
     </figure>

@@ -1,6 +1,7 @@
 //! The read tools: search, read_note, list_notes,
 //! query_tag, get_journal, get_history and list_tags.
 
+use kasten_core::days::moment;
 use kasten_core::frontmatter::split;
 use kasten_core::tag_query::{apply_view, board_columns};
 use kasten_core::tags::formula::Day;
@@ -102,7 +103,11 @@ pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
         .collect();
     match args.sort.as_deref().unwrap_or("updated") {
         "title" => notes.sort_by_key(|n| n.title.to_lowercase()),
-        "created" => notes.sort_by(|a, b| b.created.cmp(&a.created)),
+        "created" => {
+            notes.sort_by_cached_key(|n| {
+                std::cmp::Reverse((moment(n.created.as_deref()), n.created.clone()))
+            });
+        }
         _ => notes.sort_by_key(|n| std::cmp::Reverse(n.modified)),
     }
     let total = notes.len();

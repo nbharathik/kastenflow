@@ -35,7 +35,7 @@ export function DesktopSettings() {
   }
 
   const change = (next: { keepRunning?: boolean; notifications?: boolean }) =>
-    setDesktopPrefs(next).then(setPrefs, (err: unknown) => toast(message(err)));
+    setDesktopPrefs(next).then(setPrefs, (err: unknown) => toast(message(err), "failed"));
   const record = (value: string | null) => {
     setRecording(false);
     setCaptureShortcut(value).then(
@@ -43,7 +43,7 @@ export function DesktopSettings() {
         setShortcut(now);
         toast(`Quick capture is now ${now.label}`);
       },
-      (err: unknown) => toast(message(err)),
+      (err: unknown) => toast(message(err), "failed"),
     );
   };
 

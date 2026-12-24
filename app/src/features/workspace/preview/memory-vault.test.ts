@@ -3,9 +3,10 @@
 import { describe, expect, it } from "vitest";
 
 import { MemoryVault } from "./memory-vault";
-import { contentHash, readableLine, slugify, wikiLinks } from "./vault-text";
+import { contentHash, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
 
-const NOW = Date.UTC(2026, 8, 24, 8, 0, 0);
+// Eight in the morning on this computer's clock, whatever it is.
+const NOW = new Date(2026, 8, 24, 8, 0, 0).getTime();
 const TEMPLATES = {
   "templates/paper.md": '---\ntitle: "{{title}}"\ntype: page\ntags: [paper]\nprops:\n  status: Idea\n---\n## Introduction\n',
   "templates/journal.md": '---\ntitle: "{{date}}"\ntype: journal\n---\n## Focus for today\n',
@@ -32,7 +33,7 @@ describe("preview vault", () => {
     const first = await v.create(page("Reading list: 2026"));
     expect(first.meta.path).toBe("library/reading-list-2026.md");
     expect(first.text).toContain('title: "Reading list: 2026"\n');
-    expect(first.text).toContain("created: 2026-09-24T08:00:00Z\n");
+    expect(first.text).toMatch(/^created: 2026-09-24T08:00:00[+-]\d\d:\d\d$/m);
     expect((await v.create(page("Reading list: 2026"))).meta.path).toBe("library/reading-list-2026-2.md");
     const child = await v.create(page("Chapter 1", { parent: first.meta.path }));
     expect(child.meta.parent).toBe(first.meta.id);
@@ -51,7 +52,7 @@ describe("preview vault", () => {
     expect((await v.saveBody("library/a.md", "Old\n", loaded.hash)).status).toBe("unchanged");
     const saved = await v.saveBody("library/a.md", "New\n", loaded.hash);
     expect(saved.status).toBe("written");
-    expect(saved.note.text).toBe("---\ntitle: A\nupdated: 2026-09-24T08:00:00Z\n---\nNew\n");
+    expect(saved.note.text).toMatch(/^---\ntitle: A\nupdated: 2026-09-24T08:00:00[+-]\d\d:\d\d\n---\nNew\n$/);
     const stale = await v.saveBody("library/a.md", "Mine\n", loaded.hash);
     expect(stale.status).toBe("conflict");
     if (stale.status !== "conflict") return;
@@ -70,7 +71,7 @@ describe("preview vault", () => {
     await expect(v.applyTemplate("library/b.md", "paper", "2026-09-24")).rejects.toThrow("empty pages");
 
     const trashed = await v.trash("library/a.md");
-    expect(trashed).toBe(".trash/20260924T080000Z/library/a.md");
+    expect(trashed).toBe(`.trash/${stamps(NOW).compact}/library/a.md`);
     expect((await v.list()).some((n) => n.path === "library/a.md")).toBe(false);
     expect((await v.listTrash())[0]?.title).toBe("A");
     expect((await v.restore(trashed)).meta.path).toBe("library/a.md");

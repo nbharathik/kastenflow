@@ -1,13 +1,13 @@
 // Notes on days: every date property of
 // every note, as a single day or, paired with another, as a range
-// (ranges.ts); what was made or edited each day; and the grids a month or a
-// week draws. Pure functions over the notes list, cached per list.
+// (ranges.ts); what was made or edited each day. Pure functions over the notes list, cached per list.
 
-import { isoDay, startOfWeek } from "../../lib/dates";
+import { dayOf, isoDay } from "../../lib/dates";
 import type { NoteMeta, TagSchema } from "../../lib/vault/types";
 import { byStart, findRanges, type DateRange } from "./ranges";
 
 export { addDays } from "../../lib/dates";
+export { monthGrid, monthTitle, weekdayNames, weekOf } from "../../lib/month";
 
 /** One note on one day, by one of its date properties. */
 export interface DateItem {
@@ -23,15 +23,8 @@ export interface DateItem {
 /** Keys read as dates even without a schema saying so. */
 const DATE_KEYS = new Set(["due", "date", "start", "end", "deadline", "scheduled"]);
 
-/** A property value as a day: `2026-10-01` or a timestamp starting with one. */
-export function asDay(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(value.trim());
-  if (!match) return null;
-  const [, y, m, d] = match;
-  const date = new Date(Number(y), Number(m) - 1, Number(d));
-  return isoDay(date) === `${y}-${m}-${d}` ? `${y}-${m}-${d}` : null;
-}
+/** A property value as a day: `2026-10-01` or a time stamp. */
+export const asDay = (value: unknown): string | null => (typeof value === "string" ? dayOf(value) : null);
 
 /** Schemas, as a lookup of which tag makes which key a date. */
 const typedCache = new WeakMap<readonly TagSchema[], Map<string, string>>();
@@ -224,10 +217,10 @@ export function byDay<T extends { day: string }>(items: readonly T[]): Map<strin
 }
 
 /** The day a note was created on, from its `created` key. */
-export const createdDay = (note: NoteMeta) => (note.created ? asDay(note.created) : null);
+export const createdDay = (note: NoteMeta) => dayOf(note.created);
 
-/** The local day a note was last changed on. */
-export const editedDay = (note: NoteMeta) => isoDay(new Date(note.modified));
+/** The day a note was last changed on: its own `updated`, else its file's time. */
+export const editedDay = (note: NoteMeta) => dayOf(note.updated) ?? isoDay(new Date(note.modified));
 
 const activityCache = new WeakMap<readonly NoteMeta[], Map<string, { created: NoteMeta[]; edited: NoteMeta[] }>>();
 /** Each note's made and edited days, read once per version of the note. */
@@ -259,25 +252,3 @@ export function activityByDay(notes: readonly NoteMeta[]): Map<string, { created
   activityCache.set(notes, out);
   return out;
 }
-
-/** Six weeks of days covering `month` (0-11) of `year`, as a month view draws them. */
-export function monthGrid(year: number, month: number, weekStart = 1): string[][] {
-  const first = startOfWeek(new Date(year, month, 1), weekStart);
-  return Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, d) => isoDay(new Date(first.getFullYear(), first.getMonth(), first.getDate() + w * 7 + d))));
-}
-
-/** The seven days of the week holding `day`. */
-export function weekOf(day: string, weekStart = 1): string[] {
-  const [y, m, d] = day.split("-").map(Number);
-  const first = startOfWeek(new Date(y!, m! - 1, d!), weekStart);
-  return Array.from({ length: 7 }, (_, i) => isoDay(new Date(first.getFullYear(), first.getMonth(), first.getDate() + i)));
-}
-
-/** Short weekday names in the reader's language, from `weekStart`. */
-export function weekdayNames(weekStart = 1, style: "short" | "narrow" = "short"): string[] {
-  // 2026-06-01 is a Monday.
-  return Array.from({ length: 7 }, (_, i) => new Date(2026, 5, 1 + ((i + weekStart - 1 + 7) % 7)).toLocaleDateString(undefined, { weekday: style }));
-}
-
-/** "September 2026". */
-export const monthTitle = (year: number, month: number) => new Date(year, month, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });

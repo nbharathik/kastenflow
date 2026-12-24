@@ -4,13 +4,16 @@
 // tested with a fake backend and fake timers.
 //
 // Saving: each opened file has an `Autosaver` (500 ms after the last key, with
-// the base hash). Building: a build is asked for with the text of every file
+// the base hash). What is typed is kept on this computer until it is on disk,
+// and put back when the file is opened again. Building: a build is asked for with the text of every file
 // that has not reached the disk yet, so it never waits for a save. Auto-build:
 // a build is asked for a moment after typing stops (the delay is a setting).
 //
 // A session lasts as long as its tab, hidden or not. What changed on disk while
 // nobody looked is taken up when the tab is shown again (`catchUp`).
 
+import { heldOpen, type OpenWriter } from "../../features/workspace/page/open-page";
+import { keepUnsaved, unsavedFor } from "../../features/workspace/page/unsaved";
 import { said } from "../../lib/said";
 import { Autosaver } from "./autosave";
 import { buildErrorOf, type LatexBackend, sentence } from "./backend";
@@ -44,6 +47,8 @@ export interface Snapshot {
 const closing = new Map<string, Promise<void>>();
 /** How long it waits for them at most: a save that does not end must not keep a document from opening. */
 const LAST_SAVES_MS = 3000;
+
+const nameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
 export class Session {
   private readonly savers = new Map<string, Autosaver>();
@@ -174,31 +179,42 @@ export class Session {
     await closing.get(this.doc.folder);
     const file = await this.backend.source(path);
     if (this.gone) return;
-    this.savers.set(
-      path,
-      new Autosaver({
-        file,
-        save: (p, base, text) => this.backend.saveSource(p, base, text),
-        events: {
-          saved: () => this.emit(),
-          merged: (text) => {
-            this.notice = { n: (this.notice?.n ?? 0) + 1, text: "Changes made elsewhere were merged into this file." };
-            this.onReplace(path, text);
-            this.emit();
-          },
-          conflict: ({ copy }) => {
-            this.conflict = { path, copy };
-            this.emit();
-            // The copy is a new file in the folder.
-            void this.refreshFiles();
-          },
-          failed: (message) => {
-            this.saveProblem = message;
-            this.emit();
-          },
+    const saver = new Autosaver({
+      file,
+      save: (p, base, text) => this.backend.saveSource(p, base, text),
+      read: (p) => this.backend.source(p),
+      keep: (body, base) => keepUnsaved(path, body === null ? null : { body, base, id: null, title: nameOf(path), at: Date.now() }),
+      events: {
+        saved: () => this.emit(),
+        merged: (text) => {
+          this.say("Changes made elsewhere were merged into this file.");
+          this.onReplace(path, text);
+          this.emit();
         },
-      }),
-    );
+        conflict: ({ copy }) => {
+          this.conflict = { path, copy };
+          this.emit();
+          // The copy is a new file in the folder.
+          void this.refreshFiles();
+        },
+        failed: (message) => {
+          this.saveProblem = message;
+          this.emit();
+        },
+      },
+    });
+    this.savers.set(path, saver);
+    // What could not be saved when the document or the app was last closed.
+    const left = heldOpen(path) ? null : unsavedFor(path);
+    if (left?.body === file.text) keepUnsaved(path, null);
+    else if (left) {
+      saver.takeUp(left.body, left.base);
+      this.say("Typing that was not saved last time was put back.");
+    }
+  }
+
+  private say(text: string): void {
+    this.notice = { n: (this.notice?.n ?? 0) + 1, text };
   }
 
   /** The editor's text changed. Only a change the screen shows (the first key since the last save) draws again: typing stays cheap. */
@@ -219,6 +235,16 @@ export class Session {
     await Promise.all([...this.savers.values()].map((s) => s.flush()));
     this.emit();
   }
+
+  /** The document among what is open in the window, so that it is saved with the rest (the app closing, an update, another vault). */
+  readonly writer: OpenWriter = {
+    file: () => {
+      const path = [...this.savers.values()].find((s) => s.unsaved)?.path ?? this.open ?? this.doc.mainPath;
+      return { path, title: nameOf(path) };
+    },
+    flush: () => this.saveAll(),
+    unsaved: () => [...this.savers.values()].some((s) => s.unsaved),
+  };
 
   /** Ctrl+S: save, and build with what is in the editor. */
   saveAndBuild(): void {
@@ -309,7 +335,8 @@ export class Session {
       if (closing.get(folder) === last) closing.delete(folder);
     });
     closing.set(folder, last);
-    for (const saver of this.savers.values()) void saver.flush().finally(() => saver.dispose());
+    // What could not be saved stays, to be tried again.
+    for (const saver of this.savers.values()) void saver.flush().finally(() => void (saver.unsaved || saver.dispose()));
     useDiagnostics.getState().clear(this.doc.folder);
     this.listeners.clear();
   }

@@ -1,4 +1,4 @@
-/* The presenter's gallery, overview and zoomed picture. Colours are the presenter's own (--ks-pv-*, in presenter.css). */
+/* The presenter's gallery, overview, list of keys and zoomed picture. Colours are the presenter's own (--ks-pv-*, in presenter.css). */
 
 .ks-pv-gallery {
   display: flex;
@@ -45,11 +45,6 @@
   pointer-events: none;
 }
 
-.ks-pv-thumb .ks-slide {
-  width: 100%;
-  height: 100%;
-}
-
 .ks-pv-pick-number {
   position: absolute;
   left: 4px;
@@ -94,6 +89,29 @@
 
 .ks-pv-overview-grid .ks-pv-pick-number {
   font-size: 12px;
+}
+
+/* The list of keys, in the overview's frame. */
+.ks-pv-keys {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  overflow-y: auto;
+}
+
+.ks-pv-keys > div {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+}
+
+.ks-pv-keys dt {
+  font-weight: 600;
+  white-space: pre;
+}
+
+.ks-pv-keys dd {
+  margin: 0;
+  color: var(--ks-pv-dim);
 }
 
 .ks-pv-now {

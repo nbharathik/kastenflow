@@ -58,11 +58,27 @@ export class InkStore {
     for (const listener of [...this.listeners]) listener();
   }
 
+  /** All the ink there is, as what the other window is told: for one that comes later, or was loaded again, to have it too. */
+  known(): InkEvent[] {
+    const strokes = [...this.bySlide].flatMap(([slide, list]) => list.map((stroke): InkEvent => ({ op: "add", slide, stroke })));
+    return [{ op: "keep", keep: this.current.keep }, ...strokes];
+  }
+
+  /** Another talk begins: the ink of the one before is none of its. */
+  forget(): void {
+    this.drawing = null;
+    this.bySlide.clear();
+    this.change({ slide: null, live: null, remoteLaser: null, ownLaser: null });
+  }
+
   /** The slide on the screen changed. The ink goes with it, unless it is being kept. */
   setSlide(slide: string | null): void {
     if (slide === this.current.slide) return;
     this.drawing = null;
+    // The first slide of a window: ink for it may have come before the slide did.
+    const early = this.current.slide === null && slide !== null ? this.bySlide.get(slide) : undefined;
     if (!this.current.keep) this.bySlide.clear();
+    if (slide !== null && early) this.bySlide.set(slide, early);
     this.change({ slide, live: null, remoteLaser: null, ownLaser: null });
   }
 
@@ -174,8 +190,8 @@ export class InkStore {
   /** What the other window did. */
   receive(event: InkEvent): void {
     if (event.op === "keep") return this.setKeep(event.keep, true);
-    // Ink for a slide this window is not on is dropped, unless ink is being kept (then it waits for its slide).
-    if (event.slide !== this.current.slide && !this.current.keep) return;
+    // Ink for a slide this window is not on is dropped, unless ink is being kept or the window has no slide yet (then it waits for its slide).
+    if (event.slide !== this.current.slide && this.current.slide !== null && !this.current.keep) return;
     if (event.op === "live") {
       if (event.slide === this.current.slide && !this.drawing) this.change({ live: event.stroke });
     } else if (event.op === "add") {

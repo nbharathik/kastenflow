@@ -31,7 +31,7 @@ export const useTags = create<TagsState>()((set, get) => {
     forgetSchemas();
   };
   const refused = async (err: unknown) => {
-    useWorkspace.getState().toast(message(err));
+    useWorkspace.getState().toast(message(err), "failed");
     await get().load();
   };
   return {

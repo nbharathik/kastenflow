@@ -161,6 +161,14 @@
     background var(--ks-fast) var(--ks-ease),
     filter var(--ks-fast) var(--ks-ease);
 }
+/* An icon and words are one line (the page's base makes a drawing a block, which puts it above them). */
+.ks-text-btn:where(:has(> svg)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
 .ks-text-btn:hover:not(:disabled) {
   background: var(--ks-hover);
 }

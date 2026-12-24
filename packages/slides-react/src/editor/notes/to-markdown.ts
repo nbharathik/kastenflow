@@ -78,11 +78,18 @@ function listOf(list: HTMLElement): string[] {
   return rows;
 }
 
+/** The lines of a code block: Enter makes a line break in it, which is no character of its text. */
+function codeOf(pre: HTMLElement): string {
+  const copy = pre.cloneNode(true) as HTMLElement;
+  for (const br of copy.querySelectorAll("br")) br.replaceWith("\n");
+  return copy.textContent ?? "";
+}
+
 /** A block, as Markdown; null for one that holds nothing. */
 function blockOf(block: HTMLElement): string | null {
   const tag = block.tagName;
   if (tag === "HR") return "---";
-  if (tag === "PRE") return `\`\`\`\n${(block.textContent ?? "").replace(/\n$/, "")}\n\`\`\``;
+  if (tag === "PRE") return `\`\`\`\n${codeOf(block).replace(/\n$/, "")}\n\`\`\``;
   if (tag === "UL" || tag === "OL") {
     const rows = listOf(block);
     return rows.length > 0 ? rows.join("\n") : null;

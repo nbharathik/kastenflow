@@ -372,6 +372,11 @@ export class EditorSession {
     return this.saver.flush();
   }
 
+  /** Whether the deck has changes that are not saved. Ask after `flush`: the words in an open text box are not counted before. */
+  get unsaved(): boolean {
+    return !this.freed && this.saver.unsaved;
+  }
+
   /** Puts the editor's version in the file even though the file changed. */
   overwrite(): Promise<void> {
     this.commitOpen();

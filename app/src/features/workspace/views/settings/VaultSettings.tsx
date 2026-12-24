@@ -21,7 +21,7 @@ export function VaultSettings({ onSwitch }: { onSwitch: () => void }) {
       await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
       toast("Copied the vault's settings");
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
 
@@ -80,12 +80,12 @@ const SAFETY_ID: Record<string, string> = {
 };
 
 /** The row the backup parts draw with: Settings' own, given the index id of what they are about. */
-export const SAFETY_ROW: RowComponent = ({ label, detail, help, children }) => {
+export const SAFETY_ROW: RowComponent = ({ label, detail, help, stacked, children }) => {
   const id = SAFETY_ID[label] ?? (label.startsWith("Token for") ? "backup.token" : "backup.status");
   // What the backup is doing now stays in view; the rest of what it says is behind the ?.
   const status = id === "backup.status" || id === "history.synced";
   return (
-    <Row id={id} label={label} help={help} detail={status && typeof detail === "string" ? <>{detail}</> : detail}>
+    <Row id={id} label={label} help={help} stacked={stacked} detail={status && typeof detail === "string" ? <>{detail}</> : detail}>
       {children}
     </Row>
   );

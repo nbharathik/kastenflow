@@ -8,6 +8,7 @@ import { textRect } from "../../render/index.ts";
 import { DEFAULT_INSETS } from "../../text/metrics.ts";
 import { type FormatState, TextEditor, type TextEditorHandle } from "../../text/index.ts";
 import { boxOf, placeholderOf } from "../../theme/index.ts";
+import { tooLong } from "../clipboard/too-long.ts";
 import { isUntouched, spendFresh } from "../quick-add/fresh.ts";
 import { findElement } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -18,6 +19,7 @@ import "../text-ui/text-ui.css";
 import type { EditorUi } from "../ui-state.ts";
 import type { Anchor } from "../ui/Popover.tsx";
 import { useEditor } from "../useEditor.ts";
+import { slotProps } from "./slot-keys.ts";
 
 /** A box with nothing typed in it yet: a shape that had no words, or a connector without a label. */
 const NO_WORDS: Text = { paragraphs: [{ runs: [{ t: "" }] }] };
@@ -111,7 +113,17 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
   };
 
   return (
-    <div className={`ks-text-layer${height !== box.h ? " is-resizing" : ""}`} style={frameStyle({ ...box, h: height }, element, 1)} data-editing={id}>
+    <div
+      className={`ks-text-layer${height !== box.h ? " is-resizing" : ""}`}
+      style={frameStyle({ ...box, h: height }, element, 1)}
+      data-editing={id}
+      // Before the box takes it.
+      onPasteCapture={(event) => {
+        if (!tooLong(session, event.clipboardData.getData("text/plain"))) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
       <div style={{ position: "absolute", left: area.x, top: area.y, width: area.w, height: area.h }}>
         <Upright flipH={element.flipH} flipV={element.flipV}>
           <TextEditor
@@ -137,6 +149,7 @@ export function TextLayer({ session, ui, id }: { session: EditorSession; ui: Edi
             onFormat={noticed}
             onNaturalHeight={(needed) => setNatural((now) => (now !== null && Math.abs(now - needed) < 0.5 ? now : needed))}
             onLinkRequest={(current) => open("edit", current)}
+            {...slotProps(session, ui, element)}
           />
         </Upright>
       </div>

@@ -1,6 +1,7 @@
 //! The GitHub backend against a mock GitHub on this computer.
 
 mod device;
+mod first_backup;
 mod lists;
 mod mock;
 mod repo_calls;

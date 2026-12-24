@@ -99,7 +99,10 @@ describe("a page in the smart layout", () => {
     expect(editor.querySelector(".ProseMirror")!.getAttribute("contenteditable")).toBe("false");
     fireEvent.keyDown(document.body, { key: "ArrowRight" });
     await waitFor(() => expect(bar.textContent).toContain("2 / 3"));
-    expect([...editor.querySelectorAll(".kasten-slide-now")].map((n) => (n.textContent ?? "").replace(/\s+/g, " ").trim())).toEqual(["Plan", "flights guesthouse"]);
+    const shown = [...editor.querySelectorAll(".kasten-slide-now")];
+    expect(shown.map((n) => n.tagName)).toEqual(["H2", "UL"]);
+    expect(shown[0]!.textContent).toBe("Plan");
+    expect([...shown[1]!.querySelectorAll("li")].map((n) => n.textContent?.trim())).toEqual(["flights", "guesthouse"]);
     fireEvent.keyDown(document.body, { key: "End" });
     await waitFor(() => expect(bar.textContent).toContain("3 / 3"));
     fireEvent.keyDown(document.body, { key: "Escape" });

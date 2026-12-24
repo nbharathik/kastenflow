@@ -13,6 +13,7 @@ import { useWorkspace } from "../workspace/store";
 import type { ModelCapabilities } from "./capabilities";
 import type { AttachKind, AttachmentInfo, Binding, ChatBudgets, ChatLimits, ChatSnapshot, DeletedArchived, ImportedBindings, LoadedThread, RequestOutcome, ThreadSummary } from "./agent-types";
 import { lazyPreviewChat } from "./preview/lazy-chat";
+import { savedFirst } from "./saved-first";
 import type { ActionCatalog, ActionRun, ApplyResult, Brainstormed, BrainstormRequest, ChangesView, ChatEvent, ChatProvider, ChatRequest, ChatTurn, ProviderCheck, ProviderDraft, Recalculated, WriteRequest, Written } from "./types";
 
 export interface ChatClient {
@@ -213,7 +214,7 @@ export function tauriChat(): ChatClient {
  * everywhere else (loaded when first used, so the app never carries it). */
 export function connectChat(): ChatClient {
   const vault = () => useWorkspace.getState().client;
-  if (inTauri()) return tauriChat();
+  if (inTauri()) return savedFirst(tauriChat());
   // The demo (`?demo=1.2.2`) answers the planning request with proposed changes; its code loads only then.
-  return inDemo() ? lazyPreviewChat(vault, () => import("./demo/chat").then((m) => m.demoChat(vault))) : lazyPreviewChat(vault);
+  return savedFirst(inDemo() ? lazyPreviewChat(vault, () => import("./demo/chat").then((m) => m.demoChat(vault))) : lazyPreviewChat(vault));
 }

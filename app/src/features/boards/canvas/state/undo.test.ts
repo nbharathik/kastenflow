@@ -35,6 +35,7 @@ async function setup() {
     create: async () => null,
     trash: async () => {},
     enter: vi.fn(),
+    title: () => "Main",
   };
   const board = new BoardController(BOARD, await vault.board(BOARD), deps);
   return { vault, board, toast };
@@ -51,7 +52,7 @@ describe("board undo", () => {
     await board.commit([{ kind: "place", id: "t", x: 20, y: 20 }]);
     vi.spyOn(vault, "boardApply").mockRejectedValueOnce(new Error("disk full"));
     expect(await board.commit([{ kind: "place", id: "t", x: 30, y: 30 }])).toBeNull();
-    expect(toast).toHaveBeenCalledWith(expect.stringContaining("disk full"));
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining("disk full"), "failed");
     expect(board.store.getState().canUndo).toBe(true);
     await board.undo();
     expect(board.node("t")!.x).toBe(10);

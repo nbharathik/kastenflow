@@ -203,7 +203,7 @@ describe("making the repository", () => {
     await signedIn();
     await screen.findByText("That name is free.");
     click("Create private repo");
-    expect(await screen.findByText("That name is taken — use the existing repo?")).toBeTruthy();
+    expect(await screen.findByText("That name is taken. Use the repository that has it?")).toBeTruthy();
     click("Use ada/my-notes");
     expect(await screen.findByText("Backed up · private · ada/my-notes · protection on")).toBeTruthy();
     expect(called("backup_link_existing")[0]![1]).toEqual({ url: "https://github.com/ada/my-notes.git" });
@@ -212,7 +212,7 @@ describe("making the repository", () => {
   it("notices a taken name while typing", async () => {
     bk.handlers.github_name_available = () => false;
     await signedIn();
-    expect(await screen.findByText("That name is taken — use the existing repo?")).toBeTruthy();
+    expect(await screen.findByText("That name is taken. Use the repository that has it?")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Use ada/my-notes" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create private repo" })).toBeNull();
   });
@@ -231,6 +231,18 @@ describe("making the repository", () => {
     expect(await screen.findByText(/^Backed up · private/)).toBeTruthy();
     // Nothing left to retry: the closure (which can hold a token) is let go.
     expect(useBackupWizard.getState().retry).toBeNull();
+  });
+
+  it("only backs up again when the repository was made and the first backup did not go through", async () => {
+    bk.handlers.github_create_backup = ({ name }) => ({ ...row(`ada/${name}`), protection: { state: "protected", reason: null }, problem: "Could not reach GitHub." });
+    await signedIn();
+    await screen.findByText("That name is free.");
+    click("Create private repo");
+    expect((await screen.findByRole("alert")).textContent).toBe("Could not reach GitHub.");
+    click("Try again");
+    expect(await screen.findByText("Backed up · private · ada/my-notes · protection on")).toBeTruthy();
+    expect(called("github_create_backup")).toHaveLength(1);
+    expect(called("push_now")).toHaveLength(1);
   });
 
   it("shows progress while the first backup runs", async () => {

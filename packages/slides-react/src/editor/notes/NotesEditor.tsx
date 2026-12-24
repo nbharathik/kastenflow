@@ -6,6 +6,7 @@ import type { EditorSession } from "../session/session.ts";
 import { useEditorValue } from "../useEditor.ts";
 import { useNews } from "../../use-kept.ts";
 import { type Style, styleOfKey } from "./format.ts";
+import { insertWords } from "./pasted.ts";
 import { applyRich, inlineShortcut, lineShortcut } from "./rich.ts";
 import { toMarkdown } from "./to-markdown.ts";
 
@@ -107,7 +108,7 @@ export function NotesEditor({ session, slideId }: { session: EditorSession; slid
         onPaste={(event) => {
           event.preventDefault();
           event.stopPropagation();
-          document.execCommand?.("insertText", false, event.clipboardData.getData("text/plain"));
+          insertWords(event.clipboardData.getData("text/plain"));
           typed();
         }}
         onKeyDown={(event) => {

@@ -1,0 +1,7 @@
+;; Settings of a made-up graph.
+{:meta/version 1
+ :preferred-format "Markdown"
+ ;; :journal/page-title-format "yyyy-MM-dd"
+ :journal/page-title-format "MMM do, yyyy"
+ :journal/file-name-format "yyyy_MM_dd"
+ :feature/enable-whiteboards? true}

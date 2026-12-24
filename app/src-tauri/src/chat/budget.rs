@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use super::model::{ToolCall, ToolOutput};
-use super::store::disk;
+use crate::own_files;
 
 /// The budgets' file in the app's config folder.
 pub const FILE: &str = "chat-budgets.json";
@@ -81,18 +81,13 @@ impl ChatBudgets {
     /// The budgets kept in `dir`; the defaults when there are none or the
     /// file cannot be read.
     pub fn load(dir: &Path) -> ChatBudgets {
-        std::fs::read_to_string(dir.join(FILE))
-            .ok()
-            .and_then(|text| serde_json::from_str::<ChatBudgets>(&text).ok())
-            .map(ChatBudgets::clamped)
-            .unwrap_or_default()
+        own_files::load::<ChatBudgets>(&dir.join(FILE)).clamped()
     }
 
     /// Keeps these budgets in `dir`, after checking them.
     pub fn save(self, dir: &Path) -> Result<ChatBudgets, String> {
         let budgets = self.checked()?;
-        let text = serde_json::to_string_pretty(&budgets).map_err(|e| e.to_string())?;
-        disk::write_atomic(&dir.join(FILE), text.as_bytes())
+        own_files::replace(&dir.join(FILE), &budgets)
             .map_err(|e| format!("The limits could not be kept: {e}"))?;
         Ok(budgets)
     }

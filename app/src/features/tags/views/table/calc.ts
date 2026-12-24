@@ -3,7 +3,7 @@
 // one group's). Formula columns count as numbers or dates by what they hold.
 // Pure, unit tested.
 
-import { isoDay } from "../../../../lib/dates";
+import { dayOf } from "../../../../lib/dates";
 import type { NoteMeta, TagView } from "../../../../lib/vault/types";
 import { valueOf } from "../../model";
 import type { Column } from "./columns";
@@ -115,9 +115,8 @@ const numberOf = (value: unknown): number | null => {
   return null;
 };
 
-/** The day a value names, or "". */
-const dayOf = (value: unknown): string =>
-  typeof value === "number" && Number.isFinite(value) && value > 0 ? isoDay(new Date(value)) : typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : "";
+/** The day a value names; a formula that gives nought gives no day. */
+const dayIn = (value: unknown): string => (value === 0 ? "" : dayOf(value) ?? "");
 
 const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const DAY_MS = 86_400_000;
@@ -156,14 +155,14 @@ export function calculate(fn: CalcFn, notes: readonly NoteMeta[], key: string, k
     }
     case "earliest":
     case "latest": {
-      const found = values.map(dayOf).filter(Boolean).sort();
+      const found = values.map(dayIn).filter(Boolean).sort();
       if (found.length === 0) return NONE;
       const day = fn === "earliest" ? found[0]! : found[found.length - 1]!;
       return { text: day, value: day };
     }
     default: {
       if (fn === "range" && kind === "date") {
-        const found = values.map(dayOf).filter(Boolean).sort();
+        const found = values.map(dayIn).filter(Boolean).sort();
         if (found.length === 0) return NONE;
         const span = days(found[0]!, found[found.length - 1]!);
         return { text: `${span} ${span === 1 ? "day" : "days"}`, value: span };

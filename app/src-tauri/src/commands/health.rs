@@ -77,6 +77,7 @@ pub fn vault_activity(app: AppHandle, state: State<'_, OpenVault>) -> Result<Act
     crate::crash::caught(|| {
         let folder = crate::backup::backup_folder(&settings, &kasten);
         let mut activity = kasten.activity(Instant::now().millis);
+        activity.notices.extend(crate::own_files::notices());
         // Backup files are looked after only where a folder is set.
         if folder.is_none() {
             activity.backup_file = None;
@@ -113,6 +114,7 @@ pub fn vault_health(
     crate::crash::caught(|| {
         let folder = crate::backup::backup_folder(&settings, &kasten);
         let mut health = kasten.health(Instant::now().millis);
+        health.notices.extend(crate::own_files::notices());
         // Backup files are looked after only where a folder is set.
         if folder.is_none() {
             health.backup_file = None;

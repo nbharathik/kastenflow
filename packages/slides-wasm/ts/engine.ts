@@ -10,16 +10,30 @@ import { type LintOptions, lintArguments } from "./lint.ts";
 import { referencesVersion } from "./references.ts";
 
 let ready: Promise<void> | null = null;
+let loaded = false;
 
 /**
  * Loads the WebAssembly module once. In a browser, call it with no argument:
  * the bundler finds the .wasm file beside the glue code. Where there is no
  * fetch to it (tests, a worker with the bytes at hand), pass the bytes or a
- * compiled module.
+ * compiled module. A load that failed is not kept: the next call tries again.
  */
 export function loadSlides(source?: InitInput | Promise<InitInput>): Promise<void> {
-  ready ??= init(source === undefined ? undefined : { module_or_path: source }).then(() => undefined);
+  ready ??= init(source === undefined ? undefined : { module_or_path: source }).then(
+    () => {
+      loaded = true;
+    },
+    (error: unknown) => {
+      ready = null;
+      throw error;
+    },
+  );
   return ready;
+}
+
+/** Whether the module is loaded, so that a page can draw a deck at once instead of waiting a turn for `loadSlides`. */
+export function slidesLoaded(): boolean {
+  return loaded;
 }
 
 /** What an operation does: what it returned, and what changed. */
@@ -57,6 +71,9 @@ function guard<T>(run: () => T): T {
   }
 }
 
+/** The operations that put words on a slide, or make the box they are in. */
+const WRITES: ReadonlySet<OpName> = new Set<OpName>(["set_text", "set_rich_text", "add_elements", "set_layout"]);
+
 /**
  * A deck being edited. It keeps a plain copy of the deck up to date from the
  * changes each operation reports, so reading it costs nothing.
@@ -65,6 +82,8 @@ export class DeckEngine {
   private readonly raw: SlidesEngine;
   private current: Deck;
   private readonly listeners = new Set<Listener>();
+  /** A slide on which writing makes steps of undo that anything may join with `applyIntoLast`, not only more of the same slide (the deck's name follows its first title so). */
+  openSlide: string | null = null;
 
   private constructor(raw: SlidesEngine) {
     this.raw = raw;
@@ -132,6 +151,9 @@ export class DeckEngine {
 
   /** Applies an operation by name. Throws a `SlidesError` and changes nothing if it cannot be done. */
   apply<K extends OpName>(op: K, input: OpMap[K]["input"]): Applied<K> {
+    // A step made of a batch holds the whole deck, so whatever comes next is covered by it. That copy takes time in a long deck, so only
+    // what writes words is done so, never a drag.
+    if (this.openSlide !== null && WRITES.has(op) && (input as { slide?: unknown }).slide === this.openSlide) return this.applyBatch([[op, input]] as Parameters<DeckEngine["applyBatch"]>[0])[0] as Applied<K>;
     const applied = JSON.parse(guard(() => this.raw.apply(op, JSON.stringify(input)))) as Applied<K>;
     this.take(applied.changes);
     return applied;

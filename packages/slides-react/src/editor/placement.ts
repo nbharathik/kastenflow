@@ -1,26 +1,34 @@
-// Where a new element goes on a slide: in the largest place that nothing else
-// is in, at a size that suits it, so that adding a code block or a formula does
-// not land on top of the title or of what is already there.
+// Where a new thing goes on a slide. `placeNew` is the one place that decides
+// it, for the Insert menu, a paste, a drop, a table, a chart, a part and an idea
+// alike: the empty slot that is picked, else the first empty slot that suits the
+// thing, else the free place nearest the title's left edge, at a size that suits
+// it. It never goes on somebody's words while there is any room beside them.
 
 import type { Element, Theme } from "@kasten-slides/wasm";
 
-import { type Box, boxOf, layoutOf } from "../theme/index.ts";
+import { type Box, boxOf, layoutOf, placeholderOf } from "../theme/index.ts";
+import { kindOfRole } from "./layouts/slots.ts";
+import { wordsBox } from "./words-box.ts";
 
 /** How far a new element keeps from what is around it, in slide units. */
 export const GAP = 16;
 /** How far it keeps from the edge of the slide. */
 const MARGIN = { x: 48, y: 40 };
 /** The least a new element is shrunk to, as a share of the size it prefers; where that does not fit it goes in the middle of the slide instead. */
-const LEAST = 0.6;
+const LEAST = 0.25;
 /** An element that covers this share of the slide is its background, which a new element goes over. */
 const BACKGROUND = 0.75;
 
 const EPSILON = 1e-6;
 
-/** Whether a rectangle is better than the best so far: larger, or as large and wider (a slide is wider than tall), higher, then further left. */
-function better(a: Box, b: Box | null): boolean {
+/** How good a free rectangle is: by its area, or by how large it lets a thing of a size be. */
+type Score = (box: Box) => number;
+const area: Score = (box) => box.w * box.h;
+
+/** Whether a rectangle is better than the best so far: a higher score, or as high and wider (a slide is wider than tall), higher up, then further left. */
+function better(a: Box, b: Box | null, score: Score): boolean {
   if (!b) return true;
-  const [sa, sb] = [a.w * a.h, b.w * b.h];
+  const [sa, sb] = [score(a), score(b)];
   if (Math.abs(sa - sb) > EPSILON) return sa > sb;
   if (Math.abs(a.w - b.w) > EPSILON) return a.w > b.w;
   return Math.abs(a.y - b.y) > EPSILON ? a.y < b.y : a.x < b.x - EPSILON;
@@ -29,9 +37,10 @@ function better(a: Box, b: Box | null): boolean {
 /**
  * The largest rectangle inside `frame` that crosses none of the `obstacles`,
  * or null when there is no room at all. Among rectangles of the same size the
- * widest is taken, then the highest, then the leftmost.
+ * widest is taken, then the highest, then the leftmost. `score` says what makes
+ * one better than another when it is not its area.
  */
-export function largestFree(frame: Box, obstacles: readonly Box[]): Box | null {
+export function largestFree(frame: Box, obstacles: readonly Box[], score: Score = area): Box | null {
   const right = frame.x + frame.w;
   const bottom = frame.y + frame.h;
   const things = obstacles.filter((o) => (o.w > 0 || o.h > 0) && o.x < right && o.x + o.w > frame.x && o.y < bottom && o.y + o.h > frame.y);
@@ -48,7 +57,7 @@ export function largestFree(frame: Box, obstacles: readonly Box[]): Box | null {
       const consider = (from: number, to: number): void => {
         if (to - from <= 0) return;
         const found = { x: x1, y: from, w: x2 - x1, h: to - from };
-        if (better(found, best)) best = found;
+        if (better(found, best, score)) best = found;
       };
       for (const o of strip) {
         consider(cursor, Math.min(o.y, bottom));
@@ -82,26 +91,39 @@ const CASCADE = 24;
  * The box for an element that prefers `size`, on a slide of `slide` units with
  * `obstacles` on it: in the middle of the largest free place (shrunk, with its
  * shape kept, if the place is small); over the middle of the slide when there is
- * hardly any room. Whole numbers.
+ * hardly any room. With the title's box as `title` it is in line with the title:
+ * at its left edge, at the top of the free place. Whole numbers.
  */
-export function boxFor(size: { w: number; h: number }, obstacles: readonly Box[], slide: { w: number; h: number }, corner?: Corner): Box {
+export function boxFor(size: { w: number; h: number }, obstacles: readonly Box[], slide: { w: number; h: number }, corner?: Corner, title?: Box | null): Box {
+  return freeBoxFor(size, obstacles, slide, corner, title) ?? middleBox(size, obstacles, slide);
+}
+
+/** `boxFor` where there is room for it; null where there is not. */
+function freeBoxFor(size: { w: number; h: number }, obstacles: readonly Box[], slide: { w: number; h: number }, corner?: Corner, title?: Box | null): Box | null {
   if (corner) {
     const there = cornerBox(size, corner, slide);
     if (!obstacles.some((o) => crosses(inflate(o, 4), there))) return there;
   }
-  const frame: Box = { x: MARGIN.x, y: MARGIN.y, w: slide.w - 2 * MARGIN.x, h: slide.h - 2 * MARGIN.y };
-  const free = largestFree(
-    frame,
-    obstacles.map((o) => inflate(o, GAP)),
-  );
-  const fits = free ? Math.min(1, free.w / size.w, free.h / size.h) : 0;
-  const [room, scale] = free && fits >= LEAST ? [free, fits] : [{ x: 0, y: 0, w: slide.w, h: slide.h }, Math.min(1, slide.w / size.w, slide.h / size.h)];
+  const side = title ? Math.max(0, Math.min(title.x, slide.w / 2)) : MARGIN.x;
+  const frame: Box = { x: side, y: MARGIN.y, w: slide.w - 2 * side, h: slide.h - 2 * MARGIN.y };
+  const around = obstacles.map((o) => inflate(o, GAP));
+  const fits = (room: Box): number => Math.min(1, room.w / size.w, room.h / size.h);
+  // In line with a title, the place that lets the thing be largest is the best; without one, the largest place.
+  const free = largestFree(frame, around, title ? fits : area);
+  if (!free || fits(free) < LEAST) return null;
+  const w = Math.max(1, Math.round(size.w * fits(free)));
+  const h = Math.max(1, Math.round(size.h * fits(free)));
+  if (title) return { x: Math.round(free.x), y: Math.round(free.y), w, h };
+  return { x: Math.round(free.x + (free.w - w) / 2), y: Math.round(free.y + (free.h - h) / 2), w, h };
+}
+
+/** Over the middle of the slide: not exactly over something that starts in the same place, or it would be hidden behind it. */
+function middleBox(size: { w: number; h: number }, obstacles: readonly Box[], slide: { w: number; h: number }): Box {
+  const scale = Math.min(1, slide.w / size.w, slide.h / size.h);
   const w = Math.max(1, Math.round(size.w * scale));
   const h = Math.max(1, Math.round(size.h * scale));
-  let x = Math.round(room.x + (room.w - w) / 2);
-  let y = Math.round(room.y + (room.h - h) / 2);
-  // Over the middle of the slide: not exactly over something that starts in the same place, or it would be hidden behind it.
-  if (room === free) return { x, y, w, h };
+  let x = Math.round((slide.w - w) / 2);
+  let y = Math.round((slide.h - h) / 2);
   for (let step = 0; step < 8 && obstacles.some((o) => Math.abs(o.x - x) < 6 && Math.abs(o.y - y) < 6) && x + CASCADE + w <= slide.w && y + CASCADE + h <= slide.h; step++) {
     x += CASCADE;
     y += CASCADE;
@@ -110,7 +132,7 @@ export function boxFor(size: { w: number; h: number }, obstacles: readonly Box[]
 }
 
 /** Whether an element has nothing to show when presented: an empty prompt of the layout. */
-function isEmptyPrompt(element: Element): boolean {
+export function isEmptyPrompt(element: Element): boolean {
   if (element.placeholder == null) return false;
   if (element.type === "text") return element.text.paragraphs.every((paragraph) => paragraph.runs.every((run) => run.t === "" && !run.field));
   return element.type === "image" && element.src === "";
@@ -146,4 +168,101 @@ export function occupiedBy(theme: Theme, layout: string, elements: readonly Elem
 export function masterBoxes(theme: Theme, layout: string, slide: { w: number; h: number }): Box[] {
   if (layoutOf(theme, layout)?.hideMaster) return [];
   return occupiedBy(theme, layout, theme.master ?? [], slide);
+}
+
+/** A slide as far as placing something on it goes. */
+export interface PlaceOn {
+  theme: Theme;
+  layout: string;
+  elements: readonly Element[];
+  size: { w: number; h: number };
+  /** What is selected: an empty slot among it is filled before any other. */
+  selection?: readonly string[];
+}
+
+/** How a new thing is placed. */
+export interface PlaceHow {
+  /**
+   * Which empty slots it goes in without being asked: `picture` and `block` the first one for a picture, then one for text; `code` first one
+   * for code; `none` (the default) only a slot that is picked, and never the title.
+   */
+  slots?: "picture" | "block" | "code" | "none";
+  /**
+   * What it does with a slot: `fill` takes all of it, `wide` its width, and `contain` (the default) keeps its own shape inside it.
+   */
+  fit?: "fill" | "wide" | "contain";
+  /** A small thing for the edge of the slide: that corner when it is free, and never a slot. */
+  corner?: Corner | undefined;
+}
+
+export interface Placed {
+  box: Box;
+  /** The empty slot it takes the place of. */
+  slot?: { id: string; role: string };
+}
+
+/** The part of the slide a slot stands for: `picture`, `text`, `code`, or null for the title and the small lines, which take words only. */
+function slotFor(on: PlaceOn, element: Element): "picture" | "text" | "code" | null {
+  if (!isEmptyPrompt(element) || element.locked) return null;
+  if (element.type === "image") return "picture";
+  if (placeholderOf(on.theme, on.layout, element)?.style === "code") return "code";
+  const kind = kindOfRole(element.placeholder ?? "");
+  return kind === "body" || (kind === "text" && /^text\d*$/.test(element.placeholder ?? "")) ? "text" : null;
+}
+
+const ORDER = { picture: ["picture", "text"], block: ["picture", "text", "code"], code: ["code", "text", "picture"], none: [] } as const;
+
+/** The empty slot a new thing takes: the one picked, else the first that suits it. */
+export function slotToFill(on: PlaceOn, slots: NonNullable<PlaceHow["slots"]>): Element | undefined {
+  const picked = on.elements.find((element) => on.selection?.length === 1 && on.selection[0] === element.id && slotFor(on, element) !== null);
+  if (picked) return picked;
+  for (const kind of ORDER[slots]) {
+    const found = on.elements.find((element) => slotFor(on, element) === kind);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** What a new thing keeps off: everything shown, all of the title (nothing stands beside a title), the words of any other slot rather than all of the slot, and the prompts of empty slots. */
+function inTheWay(on: PlaceOn, prompts: boolean): Box[] {
+  const shown = on.elements.flatMap((element) => {
+    const box = boxIn(on.theme, on.layout, element);
+    const slot = placeholderOf(on.theme, on.layout, element);
+    if (!box) return [];
+    if (element.placeholder === "title") return [box];
+    if (isEmptyPrompt(element)) {
+      if (!prompts) return [];
+      return [element.type === "image" ? box : wordsBox(on.theme, box, { paragraphs: [{ runs: [{ t: slot?.prompt ?? "" }] }] }, slot ?? {})];
+    }
+    if (element.type === "text" && slot && !element.style) return [wordsBox(on.theme, box, element.text, slot)];
+    return box.w * box.h < BACKGROUND * on.size.w * on.size.h ? [box] : [];
+  });
+  return [...shown, ...masterBoxes(on.theme, on.layout, on.size)];
+}
+
+/** The title's box, which what is added is in line with; none on a slide without a title, where it goes in the middle. */
+function titleBox(on: PlaceOn): Box | null {
+  const title = on.elements.find((element) => element.placeholder === "title");
+  return title ? boxOf(on.theme, on.layout, title) : null;
+}
+
+/** A box of the shape of `size` inside `room`: at its top left, or in its middle when it is a place for a picture. */
+export function containIn(room: Box, size: { w: number; h: number }, middle: boolean): Box {
+  const scale = Math.min(1, room.w / size.w, room.h / size.h);
+  const w = Math.max(1, Math.round(size.w * scale));
+  const h = Math.max(1, Math.round(size.h * scale));
+  return middle ? { x: Math.round(room.x + (room.w - w) / 2), y: Math.round(room.y + (room.h - h) / 2), w, h } : { x: room.x, y: room.y, w, h };
+}
+
+/** Where a new thing that prefers `size` goes on the slide, and the empty slot it takes the place of, if it takes one. */
+export function placeNew(on: PlaceOn, size: { w: number; h: number }, how: PlaceHow = {}): Placed {
+  const slot = how.corner ? undefined : slotToFill(on, how.slots ?? "none");
+  const room = slot ? boxOf(on.theme, on.layout, slot) : null;
+  if (slot && room) {
+    const box = how.fit === "fill" ? room : how.fit === "wide" ? { ...room, h: Math.min(size.h, room.h) } : containIn(room, size, slot.type === "image");
+    return { box, slot: { id: slot.id, role: slot.placeholder ?? "" } };
+  }
+  const title = titleBox(on);
+  const all = inTheWay(on, true);
+  return { box: freeBoxFor(size, all, on.size, how.corner, title) ?? boxFor(size, inTheWay(on, false), on.size, how.corner, title) };
 }

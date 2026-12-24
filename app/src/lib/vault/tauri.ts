@@ -11,6 +11,7 @@ import { tauriBatch } from "./batch-tauri";
 import { tauriBundles } from "./bundles-tauri";
 import type { ClipOutcome } from "./collection-types";
 import { tauriCollections } from "./collections-tauri";
+import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
 import { tauriHealth } from "./health-tauri";
 import { tauriJournals } from "./journal-tauri";
@@ -27,6 +28,7 @@ import type {
   DayMention,
   BackupStatus,
   Emptied,
+  ImportProgress,
   ImportSummary,
   Imported,
   BoardAdded,
@@ -54,12 +56,14 @@ import type {
   NoteMeta,
   Placed,
   NoteStats,
+  ProjectContents,
   Proposal,
   RelatedNote,
   Renamed,
   Replaced,
   Revision,
   Saved,
+  TaskSet,
   SessionInfo,
   SourceHighlights,
   SourceInfo,
@@ -102,6 +106,7 @@ export function tauriVault(label: string): VaultClient {
     addTour: () => invoke<string>("add_tour"),
     read: (path) => invoke<NoteFile>("read_note", { path }),
     create: ({ tags, props, body, ...note }: NewNote) => invoke<NoteFile>("create_note", { new: note, body: body ?? null, tags: tags ?? [], props: props ?? {} }),
+    setTask: (path, line, done, baseHash) => invoke<TaskSet>("set_note_task", { path, line, done, baseHash }),
     saveBody: (path, body, baseHash) => invoke<Saved>("save_note_body", { path, body, baseHash }),
     setMeta: (path, key, value, baseHash) => invoke<NoteFile>("set_note_meta", { path, key, value, baseHash: baseHash ?? null }),
     rename: (path, title, baseHash) => invoke<Renamed>("rename_note", { path, title, baseHash: baseHash ?? null }),
@@ -112,6 +117,7 @@ export function tauriVault(label: string): VaultClient {
     convert: (path, kind) => invoke<Placed>("convert_note", { path, kind }),
     duplicate: (path) => invoke<NoteFile>("duplicate_note", { path }),
     trash: (path) => invoke<string>("trash_note", { path }),
+    projectContents: (path) => invoke<ProjectContents>("project_contents", { path }),
     journal: (date, project) => invoke<NoteFile>("journal_day", project ? { date, project } : { date }),
     applyTemplate: (path, template, date) => invoke<NoteFile>("apply_template", { path, template, date }),
     search: (query, limit) => invoke<Hit[]>("search_notes", { query, limit }),
@@ -206,6 +212,11 @@ export function tauriVault(label: string): VaultClient {
     undoSession: (session) => invoke<Undone>("undo_session", { session }),
     planImport: (source, options) => invoke<ImportSummary>("plan_import", { source, options }),
     importNotes: (source, options) => invoke<Imported>("import_notes", { source, options }),
+    cancelImport: () => invoke("cancel_import"),
+    onImportProgress: (heard) => {
+      const stop = listen<ImportProgress>("import-progress", (e) => heard(e.payload));
+      return () => void stop.then((fn) => fn(), () => {});
+    },
     undoCommit: (commit) => invoke<Undone>("undo_commit", { commit }),
     findUnder: (root, spec, maxNotes) => invoke<NoteMatches[]>("find_under", { root, spec, maxNotes: maxNotes ?? null }),
     replaceUnder: (request) => invoke<Replaced>("replace_under", { request }),
@@ -222,6 +233,7 @@ export function tauriVault(label: string): VaultClient {
     acceptAgentMarks: (path) => invoke<void>("accept_agent_marks", { path }),
     agentMarked: (paths) => invoke<string[]>("agent_marked", { paths }),
     ...tauriDiagrams,
+    ...tauriAnimations,
     ...tauriProjects,
     ...tauriCollections,
     ...tauriAnnotations,

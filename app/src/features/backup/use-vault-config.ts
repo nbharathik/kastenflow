@@ -21,7 +21,7 @@ export function useVaultConfig(): { config: VaultConfig | null; change(edit: (cu
         await client.setConfig(next);
         setConfig(next);
       } catch (err) {
-        useWorkspace.getState().toast(message(err));
+        useWorkspace.getState().toast(message(err), "failed");
       }
     },
     [client],

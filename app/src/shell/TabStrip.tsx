@@ -102,16 +102,7 @@ export function TabStrip({ pane, actions = false }: { pane: Pane; actions?: bool
     if (!data) return;
     const { paneId, tabId } = JSON.parse(data) as { paneId: string; tabId: string };
     event.preventDefault();
-    if (paneId === pane.id) return ws.moveTab(pane.id, tabId, index);
-    // From another pane: open here and close it there.
-    const tab = useWorkspace
-      .getState()
-      .layout.panes.find((p) => p.id === paneId)
-      ?.tabs.find((t) => t.id === tabId);
-    if (!tab) return;
-    ws.focusPane(pane.id);
-    ws.openTab(tab.place);
-    ws.closeTab(paneId, tabId);
+    ws.moveTab(paneId, tabId, pane.id, index);
   };
 
   return (

@@ -1,6 +1,7 @@
 import { BackupStatusButton } from "../features/backup/StatusButton";
 import { ActivityStatus } from "../features/health/ActivityStatus";
 import { type Tone } from "../features/workspace/status";
+import { NoticesButton } from "../features/workspace/overlays/NoticeList";
 import { useWorkspace } from "../features/workspace/store";
 import { openable } from "../features/workspace/tree";
 import { UpdatePill } from "../features/updates/UpdatePill";
@@ -27,10 +28,11 @@ export function StatusBar() {
         {client?.kind === "preview" ? `Browser preview: sample notes, ${client.kept === "memory" ? "kept until you reload" : "saved in this browser"}` : client ? client.label : ""}
       </span>
       <span aria-hidden="true" className="ml-auto" />
-      {client && <span className="shrink-0">{count} notes</span>}
+      {client && <span className="shrink-0">{count} {count === 1 ? "note" : "notes"}</span>}
       <ActivityStatus />
       <BackupStatusButton />
       <UpdatePill />
+      <NoticesButton />
     </footer>
   );
 }

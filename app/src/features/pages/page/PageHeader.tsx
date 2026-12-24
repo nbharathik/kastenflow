@@ -13,6 +13,7 @@ import { EmojiPicker } from "./EmojiPicker";
 import { iconGlyph, randomEmoji } from "./emoji";
 import type { MetaKey, PageMeta } from "./page-meta";
 import { atQuery, DateMenu, withoutAt } from "./title-date";
+import type { Clip } from "./title-paste";
 
 export interface PageHeaderProps {
   meta: PageMeta;
@@ -22,6 +23,9 @@ export interface PageHeaderProps {
   onEnterBody: () => void;
   /** The title field lost focus or took Enter: time to commit a new title. */
   onTitleDone?: () => void;
+  /** Takes a text pasted into the title that is more than a title (`whole`: nothing else would be in the field).
+   * False when it is a title, which is pasted as usual. */
+  onTitlePaste?: (clip: Clip, whole: boolean) => boolean;
   /** Journal days are named by their date. */
   titleReadOnly?: boolean;
   /** Puts the caret in the title, for a page just created. */
@@ -45,7 +49,7 @@ export interface PageHeaderProps {
 }
 
 /** Notion's page header: cover, icon, and a big title, all from the frontmatter. */
-export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, titleReadOnly, autoFocusTitle, place, onAddProperty, fresh, files, date, onDate, weekStart }: PageHeaderProps) {
+export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePaste, titleReadOnly, autoFocusTitle, place, onAddProperty, fresh, files, date, onDate, weekStart }: PageHeaderProps) {
   const [picker, setPicker] = useState<"icon" | "cover" | null>(null);
   const background = coverBackground(meta.cover, files?.url);
   const glyph = iconGlyph(meta.icon);
@@ -131,6 +135,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, titleRead
             onChange={(title) => onChange("title", title)}
             onEnter={onEnterBody}
             onDone={onTitleDone}
+            onPaste={onTitlePaste}
             readOnly={titleReadOnly}
             autoFocus={autoFocusTitle}
             onDate={onDate}
@@ -161,6 +166,7 @@ interface TitleFieldProps {
   onChange: (value: string) => void;
   onEnter: () => void;
   onDone?: () => void;
+  onPaste?: (clip: Clip, whole: boolean) => boolean;
   readOnly?: boolean;
   autoFocus?: boolean;
   onDate?: (day: string | null) => void;
@@ -171,7 +177,7 @@ interface TitleFieldProps {
  * `field-sizing: content`), with no layout forced from script. */
 const SIZES_ITSELF = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content");
 
-function TitleField({ value, onChange, onEnter, onDone, readOnly, autoFocus, onDate, weekStart }: TitleFieldProps) {
+function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoFocus, onDate, weekStart }: TitleFieldProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const opening = useNews();
   useEffect(() => {
@@ -237,6 +243,11 @@ function TitleField({ value, onChange, onEnter, onDone, readOnly, autoFocus, onD
       onChange={(event) => {
         onChange(event.target.value.replace(/\s*[\r\n]+\s*/g, " "));
         watch(event.target);
+      }}
+      onPaste={(event) => {
+        const { selectionStart: from, selectionEnd: to, value: now } = event.currentTarget;
+        const read = (type: string) => event.clipboardData.getData(type);
+        if (!readOnly && onPaste?.({ text: read("text/plain"), html: read("text/html") }, now.slice(0, from).trim() === "" && now.slice(to).trim() === "")) event.preventDefault();
       }}
       onSelect={(event) => watch(event.currentTarget)}
       onBlur={() => {

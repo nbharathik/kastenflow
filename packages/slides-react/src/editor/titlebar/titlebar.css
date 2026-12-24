@@ -12,6 +12,8 @@
 }
 .ks-title-spacer {
   flex: 1;
+  /* What is written in the spare room is shown by how much of it there is, and never makes it wider. */
+  container: ks-spare / inline-size;
 }
 /* What the assistant is doing, as a dot at the corner of its button: it pulses while the assistant works, and keeps still where the host
    or the computer asks for no motion (the button's name says the same in words). */

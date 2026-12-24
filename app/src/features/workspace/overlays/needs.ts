@@ -1,0 +1,39 @@
+// What a command works on, and what it says when that is not open. The palette
+// offers only the commands that can do something now; a key of one that cannot
+// says what is missing, so no key is silent.
+
+import type { NoteMeta } from "../../../lib/vault/types";
+import { useWorkspace } from "../store";
+import { movable, noteAt } from "../tree";
+
+/** The page open in the focused pane, if one is. */
+export function openNote(): NoteMeta | undefined {
+  const { place, notes } = useWorkspace.getState();
+  return place.view === "page" && place.path ? noteAt(notes, place.path) : undefined;
+}
+
+const canMove = () => {
+  const note = openNote();
+  return note !== undefined && movable(note);
+};
+
+const NEEDS = {
+  /** A page in front, of any kind. */
+  page: { met: () => openNote() !== undefined, say: "Open a page first" },
+  /** A page or a card, which can be moved and copied (a journal day and a project page cannot). */
+  movable: { met: canMove, say: "Open a page or a card first" },
+  /** Something in front that has a file: a page, a whiteboard, a deck. */
+  place: { met: () => Boolean(useWorkspace.getState().place.path), say: "Open a page, a whiteboard or a deck first" },
+  project: { met: () => openNote()?.kind === "project", say: "Open a project's page first" },
+} as const;
+
+export type Need = keyof typeof NEEDS;
+
+/** What is missing for a command to do anything now, as a sentence; null when nothing is. */
+export function missing(command: { needs?: Need }): string | null {
+  const need = command.needs && NEEDS[command.needs];
+  return need && !need.met() ? need.say : null;
+}
+
+/** Whether the palette offers a command here. */
+export const fitsHere = (command: { needs?: Need; when?(): boolean }): boolean => missing(command) === null && (!command.when || command.when());

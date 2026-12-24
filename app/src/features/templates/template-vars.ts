@@ -32,11 +32,11 @@ export function calendarOf(day: string): { weekday: string; week: string; month:
 }
 
 /** The template with its placeholders filled. With the day alone, the
- * time is `now`'s in UTC, said so, as the core does. */
+ * time is `now`'s on this computer's clock, as the core does. */
 export function fillTemplate(text: string, title: string, stamp: string, project: string, now: Date = new Date()): string {
   const parsed = dayAndTime(stamp);
   const day = parsed?.day ?? stamp;
-  const time = parsed?.time ?? `${now.toISOString().slice(11, 16)} UTC`;
+  const time = parsed?.time ?? localStamp(now).slice(11);
   let out = text.replaceAll("{{date}}", day).replaceAll("{{project}}", project).replaceAll("{{time}}", time);
   if (parsed && out.includes("{{")) {
     const { weekday, week, month, year } = calendarOf(parsed.day);

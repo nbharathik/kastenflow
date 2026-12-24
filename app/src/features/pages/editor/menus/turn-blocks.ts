@@ -6,9 +6,11 @@
 import { Fragment, type Node, type Schema } from "@milkdown/kit/prose/model";
 import { NodeSelection, type EditorState, type Selection, type Transaction } from "@milkdown/kit/prose/state";
 
+import { isBlankBody, titleIn } from "../blocks/titles";
 import { blocksIn, selectBlocks, type BlocksAt } from "./block-range";
 import type { BlockKind } from "./catalog";
-import { titleOf } from "./transform";
+import { sourceText } from "./source-text";
+import { toggleOf } from "./transform";
 import { isList } from "./units";
 
 /** A block's text to retype, or a block to leave as it is. */
@@ -37,9 +39,9 @@ function pieces(node: Node, out: Piece[]): void {
       return;
     case "callout":
     case "toggle": {
-      const title = String(node.type.name === "callout" ? node.attrs.title : node.attrs.summary);
-      if (title.trim()) out.push({ text: text(title) });
-      node.forEach((child) => pieces(child, out));
+      const title = titleIn(node);
+      if (title && title.content.size > 0) out.push({ text: title.content });
+      if (!isBlankBody(node)) node.forEach((child) => child !== title && pieces(child, out));
       return;
     }
     default:
@@ -60,19 +62,21 @@ function listOf(schema: Schema, kind: "bullet" | "numbered" | "todo", run: reado
 
 /** The block `kind` made of one text. */
 function one(schema: Schema, kind: BlockKind, text: Fragment): Node {
-  const { paragraph, heading, code_block, math_block, toggle } = schema.nodes;
+  const { paragraph, heading, code_block, math_block } = schema.nodes;
   const plain = text.textBetween(0, text.size, " ");
   switch (kind) {
     case "h1":
     case "h2":
     case "h3":
       return heading!.create({ level: Number(kind[1]) }, text);
-    case "code":
-      return code_block!.create(null, plain ? schema.text(plain) : null);
+    case "code": {
+      const source = sourceText(text);
+      return code_block!.create(null, source ? schema.text(source) : null);
+    }
     case "math":
       return math_block!.create(null, plain ? schema.text(plain) : null);
     case "toggle":
-      return toggle!.create({ open: false, summary: titleOf(paragraph!.create(null, text)) }, paragraph!.create());
+      return toggleOf(schema, text);
     default:
       return paragraph!.create(null, text);
   }
@@ -87,7 +91,7 @@ function build(schema: Schema, kind: BlockKind, items: readonly Piece[]): Node[]
     const { paragraph, blockquote, callout } = schema.nodes;
     if (kind === "bullet" || kind === "numbered" || kind === "todo") out.push(listOf(schema, kind, run));
     else if (kind === "quote") out.push(blockquote!.create(null, run.map((text) => paragraph!.create(null, text))));
-    else out.push(callout!.create({ kind: "tip", fold: "", title: "" }, run.map((text) => paragraph!.create(null, text))));
+    else out.push(callout!.create({ kind: "tip", fold: "" }, run.map((text) => paragraph!.create(null, text))));
     run = [];
   };
   for (const item of items) {

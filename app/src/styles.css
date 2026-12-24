@@ -76,7 +76,7 @@
   --color-highlight-red: rgb(254 214 210);
 
   /* Type: one scale, named by its size in pixels at the usual 16px root.
-     Chrome is 12-14, page text 16, view titles 28 and page titles 40.
+     Chrome is 12-14, page text 15 or 16, headings 17 to 24, titles 28 to 40.
      Written in rem, so the sizes follow the root instead of staying fixed.
      Tailwind's own sizes are cleared so nothing falls between steps. */
   --text-*: initial;
@@ -84,10 +84,13 @@
   --text-12: 0.75rem;
   --text-13: 0.8125rem;
   --text-14: 0.875rem;
+  --text-15: 0.9375rem;
   --text-16: 1rem;
+  --text-17: 1.0625rem;
   --text-20: 1.25rem;
   --text-24: 1.5rem;
   --text-28: 1.75rem;
+  --text-30: 1.875rem;
   --text-40: 2.5rem;
 
   /* Corners stay small, on four steps: 4px controls and chips, 6px rows
@@ -112,6 +115,10 @@
   --shadow-pop: 0 0 0 1px rgb(15 15 15 / 0.06), 0 3px 6px rgb(15 15 15 / 0.06), 0 9px 24px rgb(15 15 15 / 0.12);
   --shadow-modal: 0 0 0 1px rgb(15 15 15 / 0.05), 0 12px 32px rgb(15 15 15 / 0.12), 0 32px 80px rgb(15 15 15 / 0.14);
 
+  /* A line around a part that adds nothing to its size. */
+  --shadow-ring: inset 0 0 0 1px var(--color-line);
+  --shadow-ring-strong: inset 0 0 0 1px var(--color-line-strong);
+
   /* Spacing: a 4-point scale for gaps and padding written in CSS. */
   --space-1: 4px;
   --space-2: 8px;
@@ -131,6 +138,13 @@
   --row: 36px;
   /* A navigation, menu or palette row. */
   --row-nav: 28px;
+  /* One quiet line of a list, a group's header over such lines, and a line with a second one under it. */
+  --row-list: 34px;
+  --row-group: 32px;
+  --row-two: 64px;
+  /* The row under the tabs, and the tabs' own. */
+  --bar-pane: 40px;
+  --bar-tabs: 36px;
   /* Frames: a page's text column, a view, a wide view. */
   --frame-page: 708px;
   --frame-view: 1120px;
@@ -281,6 +295,29 @@ body,
   height: 100%;
 }
 
+/* "Go to the page", the first Tab stop: out of sight until it has the focus. */
+.kasten-skip {
+  position: fixed;
+  top: 6px;
+  left: 6px;
+  z-index: var(--z-popover);
+  padding: 5px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-13);
+
+  &:not(:focus) {
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+}
+
+/* The window itself never scrolls: what is too long scrolls in its own part. */
+#root {
+  overflow: clip;
+}
+
 body {
   margin: 0;
   background: var(--color-canvas);
@@ -299,6 +336,12 @@ body {
 :where(button, a, select, input[type="checkbox"], input[type="radio"], [role="option"], [role="tab"], summary):focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
+}
+
+/* A whole part of the window that F6 went to (shell/parts.ts): the arrows scroll it. */
+:where([data-scroll-root], aside)[tabindex="-1"]:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
 }
 
 /* Thin, quiet scrollbars. */
