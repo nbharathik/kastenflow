@@ -9,7 +9,29 @@
   "description": "A message goes from a phone to a server over routers. One of them breaks down, and the next message takes another way.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "The message hops from router to router",
+      "at": 0,
+      "seconds": 4.95
+    },
+    {
+      "name": "Router B breaks down",
+      "at": 4.95,
+      "seconds": 1.4
+    },
+    {
+      "name": "The next message goes round it",
+      "at": 6.35,
+      "seconds": 4.95
+    }
+  ],
+  "still": {
+    "of": "bd53744871e94dc4",
+    "step": 2,
+    "time": 4.95
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[

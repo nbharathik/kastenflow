@@ -64,6 +64,9 @@ export const DARK: AnimationTheme = {
   dark: true,
 };
 
+/** Every font a theme names, as CSS writes them. */
+export const familiesOf = (theme: AnimationTheme): string[] => [theme.font, theme.headingFont, theme.mono];
+
 type RGB = [number, number, number];
 const rgbOf = (hex: string): RGB => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as RGB;
 const hexOf = (c: RGB): string => `#${c.map((n) => Math.round(n).toString(16).padStart(2, "0")).join("")}`;

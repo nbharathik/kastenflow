@@ -9,7 +9,34 @@
   "description": "Water rises from the sea as vapour, forms a cloud, falls as rain on the hills and flows back to the sea.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "The sun warms the sea",
+      "at": 0,
+      "seconds": 2.25
+    },
+    {
+      "name": "High up it cools and forms a cloud",
+      "at": 2.25,
+      "seconds": 2
+    },
+    {
+      "name": "It rains on the hills",
+      "at": 4.25,
+      "seconds": 1.08
+    },
+    {
+      "name": "Rivers carry it back to the sea",
+      "at": 5.33,
+      "seconds": 1.6
+    }
+  ],
+  "still": {
+    "of": "994600c17a071bca",
+    "step": 3,
+    "time": 1.6
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[

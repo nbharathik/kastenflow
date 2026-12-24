@@ -2,12 +2,13 @@
 // reaches no page, no file and no network, and is given only the program, its inputs, the colours and the letters. Everything it says
 // is checked before it is believed; one that floods the window with messages or stops answering is taken away.
 
-import { type AnimationFile, type StepInfo } from "./file";
+import { type AnimationFile, inputValues, type StepInfo } from "./file";
+import { fontsFor } from "./fonts";
 import { guardLoops, withoutAwait } from "./guard";
 import { runnerPage } from "./runner-source";
 import { cleanAnswer, cleanEvent, isObject, lineOf, list, num, words } from "./said";
 import type { Formula } from "./tex";
-import { type AnimationTheme, LIGHT } from "./theme";
+import { type AnimationTheme, familiesOf, LIGHT } from "./theme";
 import { watchFor } from "./watch";
 
 /** A step of the program as it was built. */
@@ -102,30 +103,11 @@ export const setFrameSource = (next: FrameSource): void => {
   source = next;
 };
 
-/** A font the frame needs and has no way to fetch. */
-export interface FrameFont {
-  family: string;
-  weight: string;
-  style?: string;
-  /** The signs it has, as CSS writes them, when a family is split over files. */
-  range?: string;
-  data: ArrayBuffer;
-}
-const none = Promise.resolve<FrameFont[]>([]);
-let fonts: () => Promise<FrameFont[]> = () => none;
-/** Tells the frames which fonts to use; the app gives its own letters. */
-export const setFrameFonts = (load: () => Promise<FrameFont[]>): void => {
-  let once: Promise<FrameFont[]> | null = null;
-  fonts = () => (once ??= load().catch(() => []));
-};
-
-export const frameFonts = (): Promise<FrameFont[]> => fonts();
-
 export interface PlayerOptions {
   /** Where the frame is put. It fills this element. */
   holder: HTMLElement;
   file: Pick<AnimationFile, "code" | "settings" | "width" | "height">;
-  /** The inputs' values; the ones that are files of the vault are read by whoever has it. */
+  /** The values of inputs that are files of the vault, by the input's name; the others stand in the file. */
   inputs?: Record<string, unknown>;
   theme?: AnimationTheme;
   /** At the end of a step it waits for `next` (a show) or goes on after a short stop (a page). */
@@ -180,6 +162,7 @@ export function createPlayer(options: PlayerOptions): Player {
   frame.setAttribute("allow", "");
   frame.style.cssText = "position:absolute;left:0;top:0;border:0;background:transparent;color-scheme:normal;transform-origin:0 0";
   let state: PlayerState = { phase: "loading", step: 0, time: 0, carried: 0, playing: false, resting: true, steps: [], endless: false, web: true, controls: [], fault: null, warnings: [], logs: [], cost: 0 };
+  const inputs = { ...inputValues(file), ...options.inputs };
   let hold = options.hold !== false;
   let closed = false;
   const change = (part: Partial<PlayerState>): void => {
@@ -248,7 +231,8 @@ export function createPlayer(options: PlayerOptions): Player {
   const load = async (): Promise<void> => {
     const { code, line } = withoutAwait(file.code);
     if (line !== null) early.push({ message: "Leave `await` out: play(...) and wait(...) put things one after another by themselves.", line });
-    const letters = await fonts();
+    // Digits and Latin letters always: the library writes some words itself.
+    const letters = await fontsFor(familiesOf(options.theme ?? LIGHT), `aé0${file.code}${JSON.stringify(inputs)}`);
     if (closed) return;
     const data = letters.map((f) => ({ ...f, data: f.data.slice(0) }));
     const { at, play, events } = options.start ?? {};
@@ -259,7 +243,7 @@ export function createPlayer(options: PlayerOptions): Player {
         code: guardLoops(code).code,
         width: file.width,
         height: file.height,
-        inputs: options.inputs ?? {},
+        inputs,
         theme: options.theme ?? LIGHT,
         fonts: data,
         sharp,
@@ -286,6 +270,8 @@ export function createPlayer(options: PlayerOptions): Player {
       const warnings = list(data.warnings, 40).filter(isObject).map((w) => ({ message: words(w.message, 600), line: lineOf(w.line) }));
       const controls = list(data.controls, 50).filter(isObject).map((c) => ({ name: words(c.name, 80), kind: words(c.kind, 20) }));
       state = { ...state, web: data.web === true };
+      // The Tab key goes in only where there is something to use.
+      frame.tabIndex = controls.length || state.web ? 0 : -1;
       fit();
       change({ phase: "ready", steps, endless: data.endless === true, controls, warnings: [...early, ...warnings], logs: list(data.logs, 50).map((l) => words(l, 300)) });
     },

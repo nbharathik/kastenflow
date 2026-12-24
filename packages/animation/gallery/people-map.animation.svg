@@ -9,7 +9,44 @@
   "description": "The continents as tiles of a map. In each, the number of people in 2024 counts up: Asia 4.81 billion, Africa 1.52, Europe 0.75, Latin America 0.66, Northern America 0.39 and Oceania 0.05.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Northern America",
+      "at": 0,
+      "seconds": 2.06
+    },
+    {
+      "name": "Latin America",
+      "at": 2.06,
+      "seconds": 2.1
+    },
+    {
+      "name": "Europe",
+      "at": 4.16,
+      "seconds": 2.02
+    },
+    {
+      "name": "Africa",
+      "at": 6.18,
+      "seconds": 2.1
+    },
+    {
+      "name": "Asia",
+      "at": 8.28,
+      "seconds": 2.26
+    },
+    {
+      "name": "Oceania",
+      "at": 10.54,
+      "seconds": 2.02
+    }
+  ],
+  "still": {
+    "of": "06b73439acff2087",
+    "step": 5,
+    "time": 2.02
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[

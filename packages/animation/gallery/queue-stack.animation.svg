@@ -9,7 +9,34 @@
   "description": "Three letters go into a queue and onto a stack. The queue gives back the first one that came, the stack the last.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "A comes in",
+      "at": 0,
+      "seconds": 1.1
+    },
+    {
+      "name": "B comes in",
+      "at": 1.1,
+      "seconds": 1.1
+    },
+    {
+      "name": "C comes in",
+      "at": 2.2,
+      "seconds": 1.1
+    },
+    {
+      "name": "Take one from each",
+      "at": 3.3,
+      "seconds": 2.2
+    }
+  ],
+  "still": {
+    "of": "2aeabe905de298fe",
+    "step": 3,
+    "time": 2.2
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[

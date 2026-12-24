@@ -6,6 +6,7 @@ import "./animation.css";
 import { type CSSProperties, type KeyboardEvent, type Ref, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
 
 import { type AnimationFile, readAnimation, stillSvg } from "./file";
+import { fontCss } from "./fonts";
 import { Icon } from "./icons";
 import type { AnimationEvent, PlayerOptions, PlayerState, PointerMove } from "./player";
 import { createStage, type Stage, type StageState } from "./stage";
@@ -60,11 +61,16 @@ function useCalm(): boolean {
   return calm;
 }
 
+const address = (file: AnimationFile, inner: string): string => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(stillSvg(file, inner))}`;
+/** The still in the page's colours. A picture made of pixels keeps its own colours, and so its own paper as well. */
+const inColours = (file: AnimationFile, theme: AnimationTheme): string => (/<image\b/.test(file.still) ? file.still : withoutPaper(recolour(file.still, theme)));
 /** The still as an address for `<img>`: its colours are the page's, and nothing in it can run. */
-export function stillUrl(file: AnimationFile, theme: AnimationTheme = LIGHT): string {
-  // A picture made of pixels keeps its own colours, and so its own paper as well.
-  if (/<image\b/.test(file.still)) return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(stillSvg(file))}`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(stillSvg(file, withoutPaper(recolour(file.still, theme))))}`;
+export const stillUrl = (file: AnimationFile, theme: AnimationTheme = LIGHT): string => address(file, inColours(file, theme));
+/** The same with its fonts in it: a picture can use none of the page's own. */
+async function stillWithFonts(file: AnimationFile, theme: AnimationTheme): Promise<string> {
+  const inner = inColours(file, theme);
+  const css = await fontCss(inner);
+  return css ? address(file, `<style>${css}</style>${inner}`) : address(file, inner);
 }
 
 const IDLE: StageState = { phase: "still", waits: null, player: null };
@@ -167,6 +173,17 @@ export function AnimationView(props: AnimationViewProps) {
     else void wrap.current?.requestFullscreen?.().catch(() => {});
   };
 
+  const plain = useMemo(() => file && stillUrl(file, JSON.parse(look) as AnimationTheme), [file, look]);
+  const [lettered, setLettered] = useState<{ of: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!file || !plain) return;
+    let gone = false;
+    void stillWithFonts(file, JSON.parse(look) as AnimationTheme).then((url) => !gone && setLettered({ of: plain, url }));
+    return () => {
+      gone = true;
+    };
+  }, [file, look, plain]);
+
   if (!file) return <div className={`ka-broken ${className ?? ""}`}>This animation cannot be read.</div>;
   const { player } = state;
   const live = state.phase === "live";
@@ -194,7 +211,7 @@ export function AnimationView(props: AnimationViewProps) {
         </span>
       )}
       <div className="ka-picture" style={{ aspectRatio: `${file.width} / ${file.height}` }}>
-        <img className="ka-still" src={stillUrl(file, theme)} alt="" draggable={false} hidden={live} />
+        <img className="ka-still" src={lettered?.of === plain ? lettered?.url : plain!} alt="" draggable={false} hidden={live} />
         <div ref={holder} className="ka-holder" data-live={live || undefined} />
         {!bare && !still && !live && state.phase !== "waking" && (
           <button type="button" className="ka-start" onClick={() => stage?.play()} aria-label={`Play ${title}`}>

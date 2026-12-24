@@ -9,7 +9,24 @@
   "description": "A point goes round a circle. Its height, carried over to the right, draws the sine wave.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "A quarter turn",
+      "at": 0,
+      "seconds": 2.6
+    },
+    {
+      "name": "All the way round",
+      "at": 2.6,
+      "seconds": 5
+    }
+  ],
+  "still": {
+    "of": "158935122d0fc443",
+    "step": 0,
+    "time": 2.6
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[
