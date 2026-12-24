@@ -40,25 +40,36 @@
     min-width: 0;
   }
 
-  /* Notion's callouts have no title; an empty one stays out of the way. */
-  & .kasten-callout-header {
+  & .kasten-callout-label,
+  & .kasten-callout-title {
+    display: block;
+    padding: 1px 2px 3px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  & .kasten-callout-label[hidden] {
     display: none;
   }
 
-  &.has-title .kasten-callout-header {
-    display: block;
+  &.is-untitled > .kasten-callout-main > .kasten-callout-body > .kasten-callout-title::before {
+    content: var(--callout-label);
+    position: absolute;
+    color: var(--notion-text-3);
+    pointer-events: none;
   }
 
-  & .kasten-callout-title {
-    width: 100%;
-    padding: 1px 2px 3px;
-    font: inherit;
-    font-weight: 600;
-    color: inherit;
+  /* Only a callout written with `+` or `-` folds. */
+  & > .kasten-callout-arrow {
+    display: none;
+  }
 
-    &::placeholder {
-      color: var(--notion-text-3);
-    }
+  &.can-fold > .kasten-callout-arrow {
+    display: grid;
+  }
+
+  &.is-folded > .kasten-callout-main > .kasten-callout-body > :not(.kasten-callout-title) {
+    display: none;
   }
 
   & .kasten-callout-body > :first-child {
@@ -71,61 +82,58 @@
   }
 }
 
-.kasten-page-editor .kasten-toggle {
-  margin: 1px 0;
+/* The triangle that folds a toggle or a callout. */
+.kasten-page-editor :is(.kasten-toggle-arrow, .kasten-callout-arrow) {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: calc(1.5em + 6px);
+  border-radius: var(--radius);
+  color: var(--notion-text);
+  cursor: pointer;
 
-  & .kasten-toggle-header {
-    display: flex;
-    align-items: flex-start;
+  &:hover {
+    background: var(--notion-hover);
   }
 
-  & .kasten-toggle-arrow {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: calc(1.5em + 6px);
-    border-radius: var(--radius);
-    color: var(--notion-text);
-    cursor: pointer;
-
-    &:hover {
-      background: var(--notion-hover);
-    }
-
-    &::before {
-      content: "";
-      border-style: solid;
-      border-width: 5px 0 5px 8px;
-      border-color: transparent transparent transparent currentColor;
-      transition: transform var(--motion-fast) var(--ease-standard);
-    }
+  &::before {
+    content: "";
+    border-style: solid;
+    border-width: 5px 0 5px 8px;
+    border-color: transparent transparent transparent currentColor;
+    transition: transform var(--motion-fast) var(--ease-standard);
   }
 
-  &.is-open > .kasten-toggle-header .kasten-toggle-arrow::before {
+  &[aria-expanded="true"]::before {
     transform: rotate(90deg);
   }
+}
 
-  & .kasten-toggle-summary {
+.kasten-page-editor .kasten-toggle {
+  display: flex;
+  align-items: flex-start;
+  margin: 1px 0;
+
+  & > .kasten-toggle-main {
     flex: 1;
     min-width: 0;
+  }
+
+  & > .kasten-toggle-main > .kasten-toggle-title {
     padding: 3px 2px;
-    font: inherit;
     line-height: 1.5;
-    color: inherit;
-
-    &::placeholder {
-      color: var(--notion-text-3);
-    }
   }
 
-  & .kasten-toggle-body {
+  &.is-untitled > .kasten-toggle-main > .kasten-toggle-title::before {
+    content: "Toggle";
+    position: absolute;
+    color: var(--notion-text-3);
+    pointer-events: none;
+  }
+
+  &:not(.is-open) > .kasten-toggle-main > :not(.kasten-toggle-title) {
     display: none;
-    padding-left: 26px;
-  }
-
-  &.is-open > .kasten-toggle-body {
-    display: block;
   }
 }
 

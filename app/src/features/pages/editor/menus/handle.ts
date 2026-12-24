@@ -20,7 +20,7 @@ import { startSlash } from "./slash";
 import type { BlockAt } from "./units";
 
 /** Where a block's first line of text may be, in order. */
-const LINES = [":scope > .kasten-toggle-header", ".kasten-callout-header", "p, h1, h2, h3, h4, h5, h6", ".cm-line"];
+const LINES = [":scope > .kasten-toggle-main > .kasten-toggle-title", ":scope > .kasten-callout-main > .kasten-callout-label", "p, h1, h2, h3, h4, h5, h6", ".cm-line"];
 
 /** The first line of a block's text, which the handle lines up with. */
 function firstLine(block: HTMLElement): { top: number; height: number } {

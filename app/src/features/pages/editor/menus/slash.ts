@@ -21,6 +21,7 @@ import { matchChoices, slashChoices, type Choice } from "./catalog";
 import { startCitePick } from "../cite/cite-pick";
 import { startDeckPick } from "./deck-pick";
 import { startLink } from "./mention";
+import { isFixedText } from "./places";
 import { recentChoices, rememberPick } from "./recents";
 import { turnInto } from "./transform";
 
@@ -44,13 +45,10 @@ export function slashQuery(state: EditorState): string | null {
 }
 
 /** Whether a "/" typed at `pos` opens the menu: in a text block that is not
- * code or a table cell, at its start or after a space. */
+ * code, a title or a table cell, at its start or after a space. */
 export function slashAllowed(state: EditorState, pos: number): boolean {
   const $pos = state.doc.resolve(pos);
-  if (!$pos.parent.isTextblock || $pos.parent.type.spec.code) return false;
-  for (let depth = $pos.depth; depth > 0; depth--) {
-    if ($pos.node(depth).type.spec.tableRole) return false;
-  }
+  if (!$pos.parent.isTextblock || $pos.parent.type.spec.code || isFixedText($pos)) return false;
   const before = $pos.parent.textBetween(Math.max(0, $pos.parentOffset - 1), $pos.parentOffset, "\n", "￼");
   return before === "" || /\s/.test(before);
 }
