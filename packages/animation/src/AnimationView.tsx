@@ -128,7 +128,6 @@ export function AnimationView(props: AnimationViewProps) {
       setStage(null);
       setState(IDLE);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file, look, inputs, still, show, props.trusted === false]);
   useEffect(() => stage?.setCalm(calm), [stage, calm]);
   useImperativeHandle<Stage | null, Stage | null>(ref, () => stage, [stage]);
