@@ -167,9 +167,11 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `![[Login flow.drawio]]` | A diagram's picture, centred, alone on its line. Inside a sentence, `[[Login flow.drawio]]` is a link that opens the diagram. A file name alone finds the diagram when no other has that name; a path (`library/Login-flow.drawio`) always does |
 | `[[2026-10-02]]` | A link to that day's journal page; the calendar shows the note on that day, at the time written right after the link (`[[2026-10-02]] 14:30`, 24 hours) |
 | `- [ ] Call the bank @2026-10-02 14:30` | A to-do, due that day, and at that time if one follows (`[[2026-10-02]] 14:30` works too; `📅 2026-10-02` gives a day only). Only a day on the calendar counts: `2026-02-30` is plain text |
-| `> [!tip] Title` | A callout, as GitHub and Obsidian write them |
+| `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
+| `==words==` | Highlighted words, as Obsidian writes them |
+| `<br>` in a table's cell | A new line inside the cell |
 | `<span style="color: red">…</span>` | Coloured text (`background-color` for highlighted text) |
 | `$x^2$`, `$$ … $$` | Maths, read as Pandoc reads it |
 | `[text](kasten:note/<id>#Heading)`, `kasten:note/<id>?section=Title&n=2`, `kasten:pdf/sources/paper.pdf?page=12&highlight=<id>`, `kasten:board/boards/plan.canvas?node=<id>`, `kasten:deck/library/talk.deck` | A link to a place: a page by its id (so a rename or a move does not break it) at a heading, a PDF at a page and highlight, a whiteboard at a card or section, a deck. Following one only opens it; one whose target is gone says so. "Copy link to this location" in a heading's, a highlight's or a section's menu writes one |

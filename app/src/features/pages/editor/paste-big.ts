@@ -18,6 +18,8 @@ import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/
 import { $prose } from "@milkdown/kit/utils";
 
 import type { Arrival } from "../markdown/arrivals";
+import { tabbedRows } from "./clipboard/tables";
+import { wordsAlone } from "./clipboard/words-alone";
 import { milkdownCodec, topLevel } from "./milkdown-codec";
 import { sliceFeed, textFeed, weightOf, type Feed, type Part } from "./paste-feed";
 import { LOAD_META } from "./sections/key";
@@ -283,7 +285,7 @@ function sign(): HTMLElement {
 
 export const pasteBig = $prose((ctx: Ctx) => {
   const empty = () => ctx.get(schemaCtx).nodes.paragraph!.create();
-  /** The view whose formatted text is being read right now, for this plugin to take over. */
+  /** The view whose text is being read right now, for this plugin to take over. */
   let reading: EditorView | null = null;
   return new Plugin<readonly Track[]>({
     key,
@@ -327,14 +329,18 @@ export const pasteBig = $prose((ctx: Ctx) => {
           const data = event.clipboardData;
           // Files, and code from an editor that says its language, have their own readers.
           if (!data || data.files.length > 0 || data.getData("vscode-editor-data")) return false;
-          const html = data.getData("text/html");
+          const words = wordsAlone(view);
+          const html = words ? "" : data.getData("text/html");
           const long = html || data.getData("text/plain");
           if (long.length <= BIG_PASTE_CHARS) return false;
-          if (html) {
-            // Read as the editor reads all formatted text; `handlePaste` above takes it from there when there is much in it.
+          // Rows of a spreadsheet become one table, which goes in whole.
+          if (!html && !words && tabbedRows(long)) return false;
+          if (html || words) {
+            // Read as the editor reads formatted text, and words alone; `handlePaste` above takes it from there when there is much in it.
             reading = view;
             try {
-              if (!view.pasteHTML(html, new ClipboardEvent("paste"))) return false;
+              const pasted = new ClipboardEvent("paste");
+              if (!(words ? view.pasteText(long, pasted) : view.pasteHTML(html, pasted))) return false;
             } finally {
               reading = null;
             }

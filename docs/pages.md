@@ -1,7 +1,8 @@
 # Pages: columns, width, folded properties and order
 
 A few ways to shape a page and its place in the sidebar. The basics of writing are in
-[A tour of the app](guide.md#a-tour-of-the-app).
+[A tour of the app](guide.md#a-tour-of-the-app), and what each key does in
+[Keys while you write](writing-keys.md).
 
 - [Columns](#columns)
 - [Page width](#page-width)
@@ -21,8 +22,8 @@ Put blocks side by side.
 To move things around:
 
 - **Move a block to another column:** drag its block handle into the other column,
-  or put the cursor in it and press **Alt+Shift+Left** or **Alt+Shift+Right** (on a
-  Mac, select the block first, then Option+Shift with the arrow).
+  or put the cursor in it and press **Alt+Shift+Left** or **Alt+Shift+Right**
+  (on a Mac press Escape first, then Option+Shift with the arrow).
 - **Change the widths:** drag the thin divider between two columns. It takes one
   undo step, and Escape cancels the drag. From the keyboard, Tab to a divider and
   press Left or Right (5 % each), or Home for equal widths.

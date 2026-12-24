@@ -31,6 +31,7 @@ Longer guides, one for each bigger feature:
 - [The chat panel](chat.md): selected text, chat history, switching pages
 - [Agent modes](agents.md): Review everything, Balanced, Autonomous
 - [Pages](pages.md): columns, page width, folded properties, order of sub-pages
+- [Keys while you write](writing-keys.md): what Enter, Tab, Backspace and the arrows do in each block
 - [Tables and databases](databases.md): sub-items, grouping, bulk changes, paste, timeline, formulas
 - [Presenting](presenting.md): full screen, two displays, links, the presenter view
 - [Smart pages](smart-pages.md): pages that draw themselves from your notes

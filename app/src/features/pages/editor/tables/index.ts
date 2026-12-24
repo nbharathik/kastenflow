@@ -2,7 +2,8 @@
 // the editor's set-up need from the rest.
 
 import { tableKeys } from "./keys";
+import { cellSchemas } from "./schema";
 
-export const tables = [tableKeys];
+export const tables = [cellSchemas, tableKeys].flat();
 
 export { setTableLinks, tableMenuItems } from "./menu";

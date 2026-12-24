@@ -1,21 +1,46 @@
-// Tab and Shift+Tab move between cells (the table keymap of the editor does
-// that); Tab in the very last cell adds a row, so a table can be filled in
-// without leaving the keyboard.
+// Keys in a table. Tab and Shift+Tab go from cell to cell with the caret after
+// the words there, so that what is typed next adds to them; Tab in the very last
+// cell adds a row, so a table can be filled in without leaving the keyboard. Enter
+// goes one cell down, and from the last row out of the table, as the editor's own
+// key does. Backspace and Delete stop at the cell's edge.
 
-import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
+import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
 import { $prose } from "@milkdown/kit/utils";
 
-import { tabPastEnd } from "./ops";
+import { caretIn, tableAround, tabPastEnd } from "./ops";
+
+type Dispatch = (tr: Transaction) => void;
+
+function goTo(state: EditorState, dispatch: Dispatch, step: "next" | "back" | "down"): boolean {
+  const at = tableAround(state);
+  if (!at) return false;
+  const { rect, pos } = at;
+  const { width, height } = rect.map;
+  const cell = rect.top * width + rect.left + (step === "next" ? 1 : step === "back" ? -1 : width);
+  if (step === "down" && cell >= width * height) return false;
+  if (cell >= 0 && cell < width * height) dispatch(caretIn(state.tr, pos, Math.floor(cell / width), cell % width).scrollIntoView());
+  return true;
+}
+
+/** What `key` does with the caret in a cell; false leaves it to the editor. */
+export function tableKey(state: EditorState, dispatch: Dispatch, key: string, shift = false): boolean {
+  const { selection } = state;
+  if (!(selection instanceof TextSelection)) return false;
+  if (key === "Tab" && !shift && tabPastEnd(state, dispatch)) return true;
+  if (key === "Tab") return goTo(state, dispatch, shift ? "back" : "next");
+  if (shift) return false;
+  if (key === "Enter") return goTo(state, dispatch, "down");
+  if (!selection.empty || tableAround(state) === null) return false;
+  const { $from } = selection;
+  return (key === "Backspace" && $from.parentOffset === 0) || (key === "Delete" && $from.parentOffset === $from.parent.content.size);
+}
 
 export const tableKeys = $prose(
   () =>
     new Plugin({
       key: new PluginKey("KASTEN_TABLE_KEYS"),
       props: {
-        handleKeyDown(view, event) {
-          if (event.key !== "Tab" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false;
-          return tabPastEnd(view.state, view.dispatch);
-        },
+        handleKeyDown: (view, event) => !event.ctrlKey && !event.metaKey && !event.altKey && tableKey(view.state, view.dispatch, event.key, event.shiftKey),
       },
     }),
 );

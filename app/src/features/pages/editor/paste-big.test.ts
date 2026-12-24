@@ -70,6 +70,29 @@ describe("a long text", () => {
     expect(editor.save()).toBe(text);
   });
 
+  it("is pasted as its words alone with Ctrl+Shift+V, also when it has formatted text beside it", async () => {
+    const text = Array.from({ length: 700 }, (_, i) => `# Not a heading ${i}\nand **not** bold, in the line below it`).join("\n\n");
+    editor.open("");
+    const { input } = editor.view as unknown as { input: { shiftKey: boolean } };
+    input.shiftKey = true;
+    paste({ "text/plain": text, "text/html": `<h1>${text}</h1>` });
+    input.shiftKey = false;
+    expect(bigPasteBusy(editor.view)).toBe(true);
+    await settled();
+    expect(new Set(editor.types())).toEqual(new Set(["paragraph"]));
+    expect(editor.doc.childCount).toBe(700);
+    expect(editor.doc.child(699).textBetween(0, editor.doc.child(699).content.size, "", "\n")).toBe("# Not a heading 699\nand **not** bold, in the line below it");
+  });
+
+  it("copied as rows of a spreadsheet becomes one table", async () => {
+    editor.open("");
+    paste({ "text/plain": Array.from({ length: 900 }, (_, i) => `Row ${i}\t${i * 7}\tSome words in a cell`).join("\n") });
+    await settled();
+    // The empty line after a table is the editor's.
+    expect(editor.types()).toEqual(["table", "paragraph"]);
+    expect(editor.doc.child(0).childCount).toBe(900);
+  });
+
   it("joins the line it is pasted in, at both ends", async () => {
     const text = notes().trim();
     editor.open("Before. And after.\n\nThe end.\n").caret("Before.", true);

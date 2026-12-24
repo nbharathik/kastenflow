@@ -8,9 +8,17 @@ export interface BlockRange {
   context?: boolean;
 }
 
+/** A block of a page read in one go, with what the editor shows for it. */
+export interface ReadBlock<N> extends BlockRange {
+  nodes: N[];
+}
+
 /** What the lossless layer needs from an editor. `N` is its top-level node type. */
 export interface MarkdownCodec<N> {
   blockRanges(markdown: string): BlockRange[];
+  /** The blocks of a whole page and their nodes, read together: the text is taken apart once. Without it, `blockRanges`
+   * and `parse` do the same in two goes. Optional. */
+  read?(markdown: string): ReadBlock<N>[];
   parse(markdown: string): N[];
   serialize(nodes: N[]): string;
   eq(a: N, b: N): boolean;
@@ -22,10 +30,21 @@ export interface MarkdownCodec<N> {
   isBlank?(node: N): boolean;
   /** What the node holds (its words, pictures, links to pages), to tell one block from another. Optional. */
   contentOf?(node: N): string;
-  /** Offered a block the editor changed: its old source (lines ended by `\n`), the node
-   * now, and the text the serializer wrote for it. Returns that text said in the old
-   * source's own bytes where it can, else null to keep the serializer's. Optional. */
-  refine?(source: string, node: N, written: string): string | null;
+  /** Offered a block the editor changed. Returns what `written` says in the old source's own bytes, once it has
+   * read that back and found it says the same; else null to keep the serializer's. Optional. */
+  refine?(change: Change<N>): string | null;
+}
+
+/** A block the editor changed, all lines ended by `\n`. */
+export interface Change<N> {
+  source: string;
+  /** What the source showed, and the block or blocks that stand there now. */
+  was: readonly N[];
+  now: readonly N[];
+  /** The text the serializer writes for them. */
+  written(): string;
+  /** Reads Markdown as the page does, with the note's definitions beside it. */
+  parse(markdown: string): N[];
 }
 
 export interface Unit<N> {
