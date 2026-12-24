@@ -5,7 +5,8 @@
 import { describe, expect, it } from "vitest";
 
 import { pausedOf, planOf, queuedOf, roundOf, retryOf } from "./thread-events";
-import { applyEvent, continued, endTurn, newThread, startTurn, turnStarted, type Answer, type Thread } from "./thread";
+import { newThread, type Answer, type Thread } from "./thread";
+import { applyEvent, continued, endTurn, startTurn, turnStarted } from "./thread-turn";
 import type { ChatEvent } from "./types";
 
 const TURN = { chat: "c", session: "s", turn: "t1" };

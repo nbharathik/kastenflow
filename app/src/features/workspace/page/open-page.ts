@@ -53,6 +53,20 @@ export async function flushOpenPage(): Promise<void> {
   await Promise.all([...[...open].map((e) => e.session.flush()), ...[...flushers].map((f) => f())]);
 }
 
+/** What else must be written before the app closes, but not each time the pages are: the chats. */
+const lastWrites = new Set<() => Promise<void>>();
+
+/** Registers a write run when the app is about to close or restart; returns how to forget it. */
+export function registerLastWrite(write: () => Promise<void>): () => void {
+  lastWrites.add(write);
+  return () => void lastWrites.delete(write);
+}
+
+/** Writes the open pages and everything else that waits: the app is about to close or restart. One that fails does not cut the others short. */
+export async function flushBeforeLeaving(): Promise<void> {
+  await Promise.allSettled([flushOpenPage(), ...[...lastWrites].map((write) => write())]);
+}
+
 /** Registers how to hand a page's latest typing to its session. */
 export function setPagePass(session: PageSession, pass: (() => void) | null): void {
   const entry = entryOf(session);

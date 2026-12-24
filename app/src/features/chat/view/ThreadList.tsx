@@ -10,7 +10,7 @@ import { Menu, openRowMenu } from "../../../shell/Menu";
 import { Icon } from "../../../ui/Icon";
 import { saveChat } from "../actions";
 import { useChat } from "../store";
-import { matchesThread, threadStatus, threadTitle, type ThreadStatus } from "../thread";
+import { isEmptyThread, matchesThread, threadStatus, threadTitle, type ThreadStatus } from "../thread";
 import { STATUS_WORDS, useUnread } from "../unread";
 import { ArchivedList } from "./ArchivedList";
 
@@ -18,8 +18,10 @@ interface Row {
   id: string;
   title: string;
   streaming: boolean;
-  /** Nothing asked yet: nothing to save or remove. */
+  /** Nothing in it yet: nothing to put away. */
   empty: boolean;
+  /** Something was asked, so there is a conversation to save as a note. */
+  asked: boolean;
   /** Kept from an earlier run and not opened in this window yet. */
   kept: boolean;
   status: ThreadStatus;
@@ -32,27 +34,27 @@ const SEP = "\u0001";
 /** A summary's status as a thread's. */
 const KEPT_STATUS: Record<string, ThreadStatus> = { running: "working", waiting: "waiting", paused: "paused", interrupted: "interrupted", error: "failed", idle: "idle" };
 
-/** Threads worth listing: those with messages, and the open one; then those kept from an earlier run. As
+/** Threads worth listing: those with something in them, and the open one; then those kept from an earlier run. As
  * strings, so a streaming answer does not redraw the list. */
 function useRows(active: string | null): Row[] {
   const keys = useChat(
     useShallow((s) => [
       ...s.order.flatMap((id) => {
         const t = s.threads[id];
-        if (!t || (t.messages.length === 0 && id !== active)) return [];
-        return [[id, t.streaming ? "1" : "", t.messages.length ? "" : "1", "", threadStatus(t), threadTitle(t), t.archived ? "1" : ""].join(SEP)];
+        if (!t || (isEmptyThread(t) && id !== active)) return [];
+        return [[id, t.streaming ? "1" : "", isEmptyThread(t) ? "1" : "", "", threadStatus(t), threadTitle(t), t.archived ? "1" : "", t.messages.length ? "1" : ""].join(SEP)];
       }),
       ...Object.values(s.saved)
         .filter((k) => !s.threads[k.id])
         .sort((a, b) => b.updated - a.updated)
-        .map((k) => [k.id, k.status === "running" || k.status === "waiting" ? "1" : "", "", "1", KEPT_STATUS[k.status] ?? "idle", k.title || "Chat", k.archived ? "1" : ""].join(SEP)),
+        .map((k) => [k.id, k.status === "running" || k.status === "waiting" ? "1" : "", "", "1", KEPT_STATUS[k.status] ?? "idle", k.title || "Chat", k.archived ? "1" : "", ""].join(SEP)),
     ]),
   );
   return useMemo(
     () =>
       keys.map((key) => {
-        const [id = "", streaming, empty, kept, status = "idle", title = "", archived] = key.split(SEP);
-        return { id, title, streaming: Boolean(streaming), empty: Boolean(empty), kept: Boolean(kept), status: status as ThreadStatus, archived: Boolean(archived) };
+        const [id = "", streaming, empty, kept, status = "idle", title = "", archived, asked] = key.split(SEP);
+        return { id, title, streaming: Boolean(streaming), empty: Boolean(empty), kept: Boolean(kept), status: status as ThreadStatus, archived: Boolean(archived), asked: Boolean(asked) };
       }),
     [keys],
   );
@@ -62,7 +64,7 @@ function useRows(active: string | null): Row[] {
 export function newChat(): void {
   const chat = useChat.getState();
   const current = chat.active ? chat.threads[chat.active] : undefined;
-  if (current && current.messages.length === 0) return;
+  if (current && isEmptyThread(current)) return;
   if (current?.bound) void chat.newThreadFrom(current.id, { open: true });
   else chat.start({ open: true });
 }
@@ -131,8 +133,8 @@ function Item({ row, active }: { row: Row; active: string }) {
           float
           buttonClass="kasten-chat-thread-more"
           items={[
-            // Saving as a note needs the thread in this window.
-            ...(row.kept ? [] : [{ label: "Save chat", onSelect: () => void saveChat(row.id) }]),
+            // Saving as a note needs the thread in this window, and something in it to write down.
+            ...(!row.asked ? [] : [{ label: "Save chat", onSelect: () => void saveChat(row.id) }]),
             // It goes under Archived, saved, and can be brought back; deleting is done there, by name.
             { label: "Archive chat", onSelect: () => void (row.kept ? useChat.getState().archive(row.id) : useChat.getState().discard(row.id)) },
           ]}
