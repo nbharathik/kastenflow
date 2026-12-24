@@ -26,6 +26,10 @@ export interface CompositeSpec {
   asks?: "embed" | "video" | "citation";
   /** A small kind that belongs at the edge of the slide goes in this corner, if it is free. */
   corner?: Corner;
+  /** What it does with the empty slot of a layout it is put in: takes all of it, or keeps its own shape inside it (the default). */
+  fit?: "fill" | "contain";
+  /** A kind that is one thing among others on a slide: it goes in a slot only when that slot is picked. */
+  small?: boolean;
   /**
    * A kind the engine draws and a deck may hold, but that the editor has no way to make or change yet: it is not offered in the
    * Insert menu, the palette or the gallery. (No kind is held back at present.)
@@ -34,18 +38,18 @@ export interface CompositeSpec {
 }
 
 export const COMPOSITES: readonly CompositeSpec[] = [
-  { kind: "code", label: "Code block", icon: "code", size: { w: 640, h: 240 }, keywords: ["source", "program", "syntax", "snippet", "programming"] },
-  { kind: "math", label: "Formula", icon: "sigma", size: { w: 480, h: 120 }, keywords: ["equation", "latex", "katex", "maths", "math"] },
-  { kind: "chat", label: "Conversation", icon: "message-square", size: { w: 640, h: 340 }, keywords: ["chat", "messages", "dialogue", "prompt", "llm"] },
-  { kind: "token-probs", label: "Token probabilities", icon: "chart-no-axes-column", size: { w: 640, h: 340 }, keywords: ["tokens", "next word", "logits", "llm", "bars"] },
-  { kind: "card-grid", label: "Card grid", icon: "layout-dashboard", size: { w: 840, h: 230 }, keywords: ["cards", "tiles", "boxes"] },
+  { kind: "code", label: "Code block", icon: "code", size: { w: 640, h: 240 }, keywords: ["source", "program", "syntax", "snippet", "programming"], fit: "fill" },
+  { kind: "math", label: "Formula", icon: "sigma", size: { w: 480, h: 120 }, keywords: ["equation", "latex", "katex", "maths", "math"], small: true },
+  { kind: "chat", label: "Conversation", icon: "message-square", size: { w: 640, h: 340 }, keywords: ["chat", "messages", "dialogue", "prompt", "llm"], fit: "fill" },
+  { kind: "token-probs", label: "Token probabilities", icon: "chart-no-axes-column", size: { w: 640, h: 340 }, keywords: ["tokens", "next word", "logits", "llm", "bars"], fit: "fill" },
+  { kind: "card-grid", label: "Card grid", icon: "layout-dashboard", size: { w: 840, h: 230 }, keywords: ["cards", "tiles", "boxes"], fit: "fill" },
   { kind: "citation", label: "Citation…", icon: "quote", size: { w: 360, h: 32 }, keywords: ["reference", "bibliography", "cite", "bibtex", "paper", "source"], corner: "bottom-left", asks: "citation" },
   { kind: "step-label", label: "Step label", icon: "captions", size: { w: 140, h: 32 }, keywords: ["step", "counter", "progress"], corner: "bottom-right" },
   { kind: "embed", label: "Web page…", icon: "globe", size: { w: 640, h: 400 }, keywords: ["web page", "website", "iframe", "url", "live"], asks: "embed" },
   { kind: "video", label: "Video…", icon: "film", size: { w: 640, h: 360 }, keywords: ["movie", "clip", "mp4", "media"], asks: "video" },
-  { kind: "chart", label: "Chart", icon: "chart-column", size: { w: 640, h: 360 }, keywords: ["graph", "bar", "line", "pie", "plot", "data", "numbers", "statistics"] },
-  { kind: "timer", label: "Timer", icon: "timer", size: { w: 360, h: 180 }, keywords: ["countdown", "clock", "stopwatch", "minutes", "time"] },
-  { kind: "qr", label: "QR code", icon: "qr-code", size: { w: 300, h: 300 }, keywords: ["barcode", "scan", "link", "url", "phone"] },
+  { kind: "chart", label: "Chart", icon: "chart-column", size: { w: 640, h: 360 }, keywords: ["graph", "bar", "line", "pie", "plot", "data", "numbers", "statistics"], fit: "fill" },
+  { kind: "timer", label: "Timer", icon: "timer", size: { w: 360, h: 180 }, keywords: ["countdown", "clock", "stopwatch", "minutes", "time"], small: true },
+  { kind: "qr", label: "QR code", icon: "qr-code", size: { w: 300, h: 300 }, keywords: ["barcode", "scan", "link", "url", "phone"], small: true },
 ];
 
 /** The kinds the editor offers to insert: every one but those it cannot make yet. */

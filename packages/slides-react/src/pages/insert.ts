@@ -121,7 +121,7 @@ export async function insertPage(session: EditorSession, choice: PageChoice): Pr
       design: { ...PAGE_DESIGN },
       source: sourceOf(info, "embed", { markdown, hash: pageFingerprint(markdown), ...(choice.sync ? { sync: true } : {}) }),
     } as unknown as Element;
-    return insertPlaced(session, element, embedSize(true));
+    return insertPlaced(session, element, embedSize(true), { slots: "block" });
   }
   const sizes = await picturesOf(host, markdown);
   if (mode === "slides") {
