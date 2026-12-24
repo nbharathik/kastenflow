@@ -25,7 +25,7 @@ export function ApprovalCard({ thread, ask }: { thread: string; ask: Approval })
     try {
       if (!(await answerApproval(thread, ask.id, allow))) setGone(true);
     } catch (err) {
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     } finally {
       setBusy(false);
     }

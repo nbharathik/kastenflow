@@ -12,7 +12,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./render-host": "./src/render-host.ts",
-    "./presenter-entry": "./src/presenter-entry.ts"
+    "./presenter-entry": "./src/presenter-entry.ts",
+    "./use-kept": "./src/use-kept.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

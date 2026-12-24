@@ -82,7 +82,7 @@ export function SettingsNav({ query, onQuery, found, current, onPick, folded, on
       {narrow ? (
         <Strip groups={rows.flatMap((r) => r.groups)} current={found ? null : current} count={found ? count : null} onPick={onPick} />
       ) : (
-        <div className="kasten-set-list" onKeyDown={onListKey}>
+        <div className="kasten-set-list" data-keep-scroll="settings" onKeyDown={onListKey}>
           {rows.map(({ heading, groups }) => (
             <div key={heading} className="kasten-set-heading-block">
               <button type="button" data-nav data-heading={heading} tabIndex={-1} className="kasten-set-heading" aria-expanded={!closed(heading)} onClick={() => onFold(heading)}>

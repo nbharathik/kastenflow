@@ -3,7 +3,8 @@
 // Obsidian vault or a folder of notes. A click selects a folder, a double
 // click (or Enter) goes into it, and Choose takes the selected folder, or
 // the one open when none is. It reads folder names only. Given `files`, it
-// picks a file of that kind instead, such as a backup file.
+// picks a file of that kind instead, such as a backup file; with `either`, a
+// folder or such a file.
 
 import { useEffect, useState } from "react";
 
@@ -48,13 +49,15 @@ interface Props {
   start?: string;
   /** What the pick is for, on its button: "Choose", "Open". */
   pickLabel?: string;
-  /** Pick a file ending in `.files` rather than a folder. */
+  /** Pick a file ending in `.files` rather than a folder; several as in `zip,json`. */
   files?: string;
+  /** With `files`: a folder may be picked too. */
+  either?: boolean;
   onPick(path: string): void;
   onClose(): void;
 }
 
-export function FolderPicker({ title, start, pickLabel = "Choose", files, onPick, onClose }: Props) {
+export function FolderPicker({ title, start, pickLabel = "Choose", files, either = false, onPick, onClose }: Props) {
   const [listing, setListing] = useState<FolderListing | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +79,8 @@ export function FolderPicker({ title, start, pickLabel = "Choose", files, onPick
   }, []);
 
   // A file must be picked; a folder may be the one open.
-  const target = selected ?? (files ? null : (listing?.path ?? null));
+  const fileOnly = files !== undefined && !either;
+  const target = selected ?? (fileOnly ? null : (listing?.path ?? null));
   return (
     <Modal label={title} onClose={onClose} className="kasten-folder-picker">
       <header className="kasten-folder-picker-head">
@@ -116,7 +120,7 @@ export function FolderPicker({ title, start, pickLabel = "Choose", files, onPick
             </p>
           )}
           <ul aria-label="Folders" className="kasten-folder-picker-list">
-            {listing?.folders.length === 0 && !listing.files?.length && <li className="kasten-folder-picker-empty">{files ? "No folders or backup files here" : "No folders here"}</li>}
+            {listing?.folders.length === 0 && !listing.files?.length && <li className="kasten-folder-picker-empty">{fileOnly ? "No folders or backup files here" : either ? "No folders or exports here" : "No folders here"}</li>}
             {listing?.folders.map((folder) => {
               const kind = KINDS[folder.kind];
               return (

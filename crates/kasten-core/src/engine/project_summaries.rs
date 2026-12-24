@@ -141,9 +141,7 @@ fn text(props: &Value, key: &str) -> Option<String> {
 
 /// A property that is a day, as `YYYY-MM-DD` (a time after it is dropped).
 fn day(props: &Value, key: &str) -> Option<String> {
-    let value = text(props, key)?;
-    let head = value.get(..10)?;
-    crate::dates::is_real_day(head).then(|| head.to_owned())
+    crate::days::day_of(&text(props, key)?)
 }
 
 /// `value` as spelled in `allowed`, `Other` when it is none of them.
@@ -242,12 +240,7 @@ impl Kasten {
                 last_update: rows.updates.get(&page.folder).map(|u| LastUpdate {
                     path: u.path.clone(),
                     title: u.title.clone(),
-                    date: u
-                        .date
-                        .as_deref()
-                        .and_then(|d| d.get(..10))
-                        .filter(|d| crate::dates::is_real_day(d))
-                        .map(str::to_owned),
+                    date: u.date.as_deref().and_then(crate::days::day_of),
                 }),
                 notes: rows.notes.get(&page.folder).copied().unwrap_or(0),
                 boards: board.count,

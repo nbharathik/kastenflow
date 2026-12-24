@@ -32,6 +32,8 @@ pub struct Activity {
     /// `(conflict …)` copies a save or a sync left, by path.
     pub conflicts: Vec<String>,
     pub index: ActivityIndex,
+    /// What to tell the person, a sentence each (see `Health`).
+    pub notices: Vec<String>,
 }
 
 impl Kasten {
@@ -46,12 +48,14 @@ impl Kasten {
             .filter(|status| status.state != BackupState::Off || status.last_written.is_some());
         // Each lock is taken and let go on its own line (see `health`).
         let unindexed = self.state().unindexed.len();
+        let notices = self.notices();
         Activity {
             backup: self.backup_status(now),
             backup_file,
             proposals: self.proposals().map_or(0, |p| p.len()),
             conflicts,
             index: ActivityIndex { unindexed },
+            notices,
         }
     }
 }

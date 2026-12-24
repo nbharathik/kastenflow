@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { idsOf } from "../filmstrip/test-support.ts";
 import { OutlineView } from "./OutlineView.tsx";
 import { body, p, setup, title, type as typeInto, wait, words } from "./outline-support.tsx";
+import { slidesOfList } from "./pasted.ts";
 import { WRITE_DELAY } from "./useDraft.ts";
 
 afterEach(() => {
@@ -176,14 +177,15 @@ describe("a slide with nothing on it", () => {
     expect(made.session.deck.slides[1]!.elements).toHaveLength(1);
   });
 
-  it("is what a slide added from the outline is: blank, with the caret in its title", async () => {
-    const made = await setup({ slides: 2 });
-    fireEvent.click(screen.getByRole("button", { name: "Add a slide after slide 1" }));
-    expect(made.session.deck.slides[1]!.elements).toHaveLength(0);
-    expect(document.activeElement).toBe(title(2));
-    typeInto(title(2), "New idea");
+  it("gets a field for its text when Enter is pressed in its title, with the caret in it", async () => {
+    const made = await withBlank();
+    typeInto(title(2), "Hello");
+    fireEvent.keyDown(title(2), { key: "Enter" });
+    expect(document.activeElement).toBe(body(2));
+    typeInto(body(2), "One\nTwo");
     wait(WRITE_DELAY * 2);
-    expect(words(made.slot(1, "title"))).toEqual(["New idea"]);
+    expect(words(made.slot(1, "title"))).toEqual(["Hello"]);
+    expect(words(made.slot(1, "body"))).toEqual(["One", "Two"]);
   });
 });
 
@@ -200,7 +202,11 @@ describe("moving about", () => {
     cleanup();
     const bare = made.session.deck.slides[1]!;
     const bodyEl = bare.elements.find((e) => e.placeholder === "body")!;
-    made.engine.apply("delete_elements", { slide: bare.id, ids: [bodyEl.id] });
+    // A picture fills it: there is no room for a list, so the slide gets none.
+    made.engine.applyBatch([
+      ["delete_elements", { slide: bare.id, ids: [bodyEl.id] }],
+      ["add_elements", { slide: bare.id, elements: [{ type: "image", id: "", src: "assets/a.png", x: 0, y: 200, w: 900, h: 400 }] }],
+    ]);
     render(<OutlineView session={made.session} ui={made.ui} />);
     title(2).focus();
     fireEvent.keyDown(title(2), { key: "Enter" });
@@ -264,12 +270,80 @@ describe("adding slides", () => {
     expect(session.deck.slides).toHaveLength(5);
   });
 
-  it("adds a blank slide, as New slide does, with nothing on it", async () => {
-    const { session } = await setup({ slides: 3 });
-    fireEvent.click(screen.getByRole("button", { name: "Add a slide after slide 2" }));
-    const added = session.deck.slides[2]!;
-    expect(added.elements).toHaveLength(0);
-    expect(added.layout).toBe("blank");
+  it("adds a slide with a field for its title and one for its text, so a whole talk is written without leaving the outline", async () => {
+    const made = await setup({ slides: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "New slide" }));
+    typeInto(title(2), "Two ways to check");
+    fireEvent.keyDown(title(2), { key: "Enter" });
+    expect(document.activeElement).toBe(body(2));
+    typeInto(body(2), "- By eye\n- By sensor");
+    fireEvent.keyDown(body(2), { key: "Enter", ctrlKey: true });
+    expect(document.activeElement).toBe(title(3));
+    wait(WRITE_DELAY * 2);
+    expect(words(made.slot(1, "title"))).toEqual(["Two ways to check"]);
+    expect(words(made.slot(1, "body"))).toEqual(["By eye", "By sensor"]);
+  });
+});
+
+describe("the first key", () => {
+  it("goes in the title of the slide shown: opening the outline puts the caret there", async () => {
+    await setup({ slides: 3 });
+    expect(document.activeElement).toBe(title(1));
+  });
+
+  it("goes there too when the outline itself has the focus", async () => {
+    const { container } = await setup({ slides: 2 });
+    const outline = container.querySelector<HTMLElement>(".ks-outline-view")!;
+    outline.focus();
+    fireEvent.keyDown(outline, { key: "a" });
+    expect(document.activeElement).toBe(title(1));
+  });
+});
+
+describe("a list pasted in a title", () => {
+  const paste = (field: HTMLElement, text: string) => fireEvent.paste(field, { clipboardData: { getData: (type: string) => (type === "text/plain" ? text : "") } });
+  const talk = "- Why check at all\n- Two ways\n  - By eye\n    - Slow\n  - By sensor\n- Results";
+
+  it("becomes slides, the first on the slide it was pasted in when that is empty, in one step of undo", async () => {
+    const made = await setup({ slides: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "New slide" }));
+    const before = made.session.deck.slides.length;
+    paste(title(2), talk);
+    const slides = made.session.deck.slides;
+    expect(slides).toHaveLength(before + 2);
+    expect([1, 2, 3].map((n) => words(made.slot(n, "title")))).toEqual([["Why check at all"], ["Two ways"], ["Results"]]);
+    expect((made.slot(2, "body")?.paragraphs ?? []).map((p) => [p.runs[0]?.t, p.level ?? 0])).toEqual([
+      ["By eye", 0],
+      ["Slow", 1],
+      ["By sensor", 0],
+    ]);
+    expect(document.activeElement).toBe(title(4));
+    act(() => made.session.undo());
+    expect(made.session.deck.slides).toHaveLength(before);
+  });
+
+  it("goes after a slide that has words on it, which stay", async () => {
+    const made = await setup({ slides: 2 });
+    const kept = made.session.deck.slides[0];
+    paste(title(1), "Method\n- one\n- two\nResults\n- three");
+    expect(made.session.deck.slides).toHaveLength(4);
+    expect(made.session.deck.slides[0]).toEqual(kept);
+    expect(words(made.slot(1, "title"))).toEqual(["Method"]);
+    expect(words(made.slot(1, "body"))).toEqual(["one", "two"]);
+    expect(words(made.slot(2, "title"))).toEqual(["Results"]);
+  });
+
+  it("is left to the field when it is one line", async () => {
+    await setup({ slides: 1 });
+    expect(paste(title(1), "- Only this")).toBe(true);
+  });
+
+  it("reads headings, numbers and tabs", () => {
+    expect(slidesOfList("# One\n\nWords\n\n# Two\n- a\n\t- b").map((s) => [s.title, s.points])).toEqual([
+      ["One", [{ level: 0, text: "Words" }]],
+      ["Two", [{ level: 0, text: "a" }, { level: 1, text: "b" }]],
+    ]);
+    expect(slidesOfList("1. First\n2. Second\n\t- under").map((s) => [s.title, s.points.length])).toEqual([["First", 0], ["Second", 1]]);
   });
 });
 

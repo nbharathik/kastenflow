@@ -13,10 +13,12 @@ import { describeChange } from "../review/change-words";
 import { DiffStats, DiffView } from "../review/DiffView";
 import { diffLines } from "../review/diff";
 import { authorOf, versionTime } from "../panel/history/versions";
+import { flushPath } from "../workspace/page/open-page";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
 import type { SmartBackend } from "./backend";
+import { undoCommitted } from "../workspace/undo";
 
 interface Props {
   pagePath: string;
@@ -134,20 +136,21 @@ function VersionFiles({ pagePath, backend, version, newest, changes, onRestored 
 
   const restore = async () => {
     setBusy(true);
-    const { toast, client } = useWorkspace.getState();
+    const { toast } = useWorkspace.getState();
     try {
+      await flushPath(pagePath);
       const done = await backend.restoreVersion(pagePath, version.id);
       onRestored();
-      const back = done.commit;
-      if (back === null) toast("The code is already this version");
+      if (done.commit === null) toast("The code is already this version");
       else {
-        toast(
-          `Put the code back to ${versionTime(version.time)}`,
-          client ? { label: "Undo", run: () => void client.undoCommit(back).then(() => reloadLists()).then(onRestored, () => {}) } : undefined,
-        );
+        const read = async () => {
+          await reloadLists();
+          onRestored();
+        };
+        toast(`Put the code back to ${versionTime(version.time)}`, undoCommitted(done.commit, { said: "The code is as it was before", then: read }));
       }
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     }
     setBusy(false);
   };

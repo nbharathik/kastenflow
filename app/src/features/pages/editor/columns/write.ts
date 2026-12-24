@@ -39,7 +39,7 @@ function patched(codec: MarkdownCodec<Node>, column: Node, core: string, context
   if (nodes.length === 0) return "";
   // The column's text is read the way the page read it: with the page's link and footnote
   // definitions, or an untouched block with a reference link would differ and be rewritten.
-  const reader = context === "" ? codec : { ...codec, parse: contextualParser(codec, context) };
+  const reader = context === "" ? codec : { ...codec, read: undefined, parse: contextualParser(codec, context) };
   try {
     return withoutColumns(() => saveMarkdown(reader, loadMarkdown(reader, core).snapshot, nodes)).trim();
   } catch {

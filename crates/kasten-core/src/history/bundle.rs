@@ -15,6 +15,7 @@ use serde::Serialize;
 use super::{History, keep_line_endings};
 use crate::error::{Error, Result};
 use crate::id::ulid_at;
+use crate::in_use::rename_folder;
 use crate::time::Instant;
 
 /// The longest header line read: a file that is not a bundle can't make
@@ -205,17 +206,32 @@ pub fn restore_from_bundle(bundle: &Path, target: &Path) -> Result<BundleHeader>
         repo.checkout_head(Some(CheckoutBuilder::new().force()))?;
         Ok(())
     })();
-    if let Err(err) = built {
+    if let Err(err) = built.and_then(|()| into_place(&work, target)) {
         // Only the hidden folder this restore made.
         let _ = fs::remove_dir_all(&work);
         return Err(err);
     }
-    if target.exists() {
-        // Checked empty above; remove_dir removes only an empty folder.
+    Ok(header)
+}
+
+/// Moves the finished folder `work` to `target`, which is empty or not there.
+/// A virus scanner may still be reading what was written a moment ago. When it
+/// cannot be moved, `target` is as it was.
+pub(super) fn into_place(work: &Path, target: &Path) -> Result<()> {
+    let was_there = target.exists();
+    if was_there {
+        // `remove_dir` removes only an empty folder.
         fs::remove_dir(target)?;
     }
-    fs::rename(&work, target)?;
-    Ok(header)
+    rename_folder(work, target).map_err(|err| {
+        if was_there {
+            let _ = fs::create_dir(target);
+        }
+        Error::Invalid(format!(
+            "The vault could not be put in {}: {err}",
+            target.display()
+        ))
+    })
 }
 
 impl History {

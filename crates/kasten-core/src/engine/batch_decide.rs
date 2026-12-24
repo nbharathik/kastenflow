@@ -91,33 +91,27 @@ impl Kasten {
         if self.trusted(&session.id, now) {
             return Ok(None);
         }
-        let recent: BTreeSet<String> = {
-            let state = self.state();
-            state
-                .tallies
-                .get(&session.id)
-                .map(|tally| {
-                    tally
-                        .recent(now.millis, WINDOW_MS)
-                        .into_iter()
-                        .map(str::to_owned)
-                        .collect()
-                })
-                .unwrap_or_default()
-        };
-        let mut seen = recent.clone();
-        let mut fresh = 0;
+        let mut touched: BTreeSet<String> = BTreeSet::new();
+        let mut new = 0;
         for op in ops {
-            let (paths, new) = self.touches(op)?;
-            fresh += paths.into_iter().filter(|p| seen.insert(p.clone())).count() + new;
+            let (paths, made) = self.touches(op)?;
+            touched.extend(paths);
+            new += made;
         }
-        let max = self.config().guardrails.max_notes_per_session_10min as usize;
-        if fresh > 0 && recent.len() + fresh > max {
-            return Ok(Some(format!(
-                "This batch changes {fresh} notes at once, after {} in the last 10 minutes (the limit is {max})",
-                recent.len()
-            )));
-        }
-        Ok(None)
+        let max = self.config().guardrails.max_notes_per_session_10min;
+        let over = self.over(session, max, now, |_, tally| {
+            let recent = tally.recent(now.millis, WINDOW_MS);
+            let fresh = touched.iter().filter(|p| !recent.contains(p.as_str()));
+            (recent.len(), fresh.count() + new)
+        });
+        Ok(over.map(|over| {
+            format!(
+                "This batch changes {} notes at once, after {} in the last 10 minutes{} (the limit is {})",
+                over.going,
+                over.earlier,
+                over.whose.by(),
+                over.limit
+            )
+        }))
     }
 }

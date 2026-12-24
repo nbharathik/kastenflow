@@ -11,9 +11,9 @@ use std::sync::Arc;
 use kasten_core::{Instant, Kasten};
 
 use super::cli_run::{Job, failed, run_blocking};
-use super::launch::queued_event;
+use super::launch::{Guard, queued_event};
 use super::send::{Work, compose};
-use super::{AdoptReason, Chats, Settled, day, repair};
+use super::{AdoptReason, Chats, Kept, Settled, day, repair};
 use crate::chat::attach::Resolved;
 use crate::chat::cli::drive::Limits;
 use crate::chat::cli::resolve::Found;
@@ -38,26 +38,6 @@ pub struct Setup {
     pub cache: PathBuf,
     pub hub: Arc<Hub>,
     pub limits: Limits,
-}
-
-/// Ends a turn dropped half way, as a model's turn is.
-struct Guard {
-    chats: Chats,
-    events: Arc<dyn Events>,
-    chat: String,
-    turn: String,
-    armed: bool,
-}
-
-impl Drop for Guard {
-    fn drop(&mut self) {
-        if self.armed {
-            self.chats.abort(&self.chat, &self.turn);
-            let mut event = ChatEvent::new(&self.chat, &self.turn, EventKind::Error);
-            event.error = Some("The chat stopped unexpectedly".to_owned());
-            self.events.emit(event);
-        }
-    }
 }
 
 /// The words the CLI is sent for a message: the person's, with the context
@@ -140,10 +120,10 @@ pub fn send_cli(
             text: request.text.clone(),
             message,
         };
+        let ids: Vec<String> = request.attachments.iter().map(|a| a.id.clone()).collect();
+        chats.refer_to(&chat, &ids);
         match chats.enqueue(&chat, queued) {
             Ok(waiting) => {
-                let ids: Vec<String> = request.attachments.iter().map(|a| a.id.clone()).collect();
-                chats.refer_to(&chat, &ids);
                 queued_event(events.as_ref(), &chat, &waiting.turn, &request.text, false);
                 let answer = ChatTurn {
                     chat,
@@ -171,22 +151,11 @@ pub fn send_cli(
         chat: chat.clone(),
         turn: begun.turn.clone(),
         armed: true,
+        before: None,
     };
     let chats = chats.clone();
     let work = async move {
         let mut guard = guard;
-        let Some(_place) = chats
-            .take_place(events.as_ref(), &chat, &begun.turn, &begun.cancel)
-            .await
-        else {
-            let _ = chats.settle(&chat, &begun.turn, None, &Ending::Done { stopped: true });
-            guard.armed = false;
-            let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Done);
-            event.stopped = Some(true);
-            events.emit(event);
-            chats.persist(&chat);
-            return;
-        };
         let mut messages = begun.messages;
         repair(&mut messages);
         let before = messages.len();
@@ -203,6 +172,32 @@ pub fn send_cli(
         };
         let mut text = words(&message);
         messages.push(message);
+        // Kept before the agent is asked, as a model's turn is.
+        guard.before = Some(before);
+        chats.checkpoint(&chat, &begun.turn, &messages, &begun.plan);
+        let kept = |messages: &[Message], unanswered: bool| Kept {
+            session: &begun.session,
+            messages: messages.to_vec(),
+            plan: begun.plan.clone(),
+            unanswered,
+        };
+        let Some(_place) = chats
+            .take_place(events.as_ref(), &chat, &begun.turn, &begun.cancel)
+            .await
+        else {
+            let _ = chats.settle(
+                &chat,
+                &begun.turn,
+                Some(kept(&messages, true)),
+                &Ending::Done { stopped: true },
+            );
+            guard.armed = false;
+            let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Done);
+            event.stopped = Some(true);
+            events.emit(event);
+            chats.persist(&chat);
+            return;
+        };
         let ending = loop {
             let job = Job {
                 setup: setup.clone(),
@@ -225,13 +220,17 @@ pub fn send_cli(
                     blocks: None,
                     items: None,
                 }));
-            } else if matches!(outcome.ending, Ending::Error { .. }) && messages.len() == before + 1
-            {
-                // Nothing came back: the message leaves no trace, so it can be sent again.
-                messages.truncate(before);
             }
-            let kept = Some((&begun.session, messages.clone(), begun.plan.clone()));
-            match chats.settle(&chat, &begun.turn, kept, &outcome.ending) {
+            // Nothing came back: the message leaves no trace, so it can be sent again.
+            let unanswered = !answered
+                && matches!(outcome.ending, Ending::Error { .. })
+                && messages.len() == before + 1;
+            match chats.settle(
+                &chat,
+                &begun.turn,
+                Some(kept(&messages, unanswered)),
+                &outcome.ending,
+            ) {
                 Settled::Over => break outcome.ending,
                 Settled::More(waiting) => {
                     let mut said = Vec::new();
@@ -240,6 +239,7 @@ pub fn send_cli(
                         said.push(words(&queued.message));
                         messages.push(queued.message);
                     }
+                    chats.checkpoint(&chat, &begun.turn, &messages, &begun.plan);
                     text = said.join("\n\n");
                 }
             }

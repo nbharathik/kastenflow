@@ -24,6 +24,8 @@ import { useWebLinks } from "./web-links";
 import { useMouseNavigation } from "./mouse-nav";
 import { useSystemMenu } from "./native-menu";
 import { useWritesOnClose } from "../features/workspace/page/close-writes";
+import { useKeptWords, useKeptWordsAtStart } from "../features/workspace/page/kept-words";
+import { useLeaving } from "../features/workspace/page/leaving";
 import { useDrawForAgents } from "../features/diagrams/draw-png";
 import { useDrawSlidesForAgents } from "../features/slides/draw-slides";
 import { useAsking } from "../features/slides/generator/ask-state";
@@ -31,11 +33,13 @@ import { useRunGeneratorsForAgents } from "../features/slides/generator/listener
 import { useSelectionShare } from "../features/chat/selection/sharing";
 import { useShowWhenDrawn } from "./window-ready";
 import { useFirstPage } from "../features/vaults/first-page";
+import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
 import { useExportRequest } from "../features/projects/export/request";
+import { useTrashRequest } from "../features/projects/trash/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
 import { usePaperDialog } from "../features/references/add-state";
@@ -47,7 +51,9 @@ import { useUpdatesAtStart } from "../features/updates/start";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { preloadViews } from "./lazy-views";
+import { Announcer } from "./Announcer";
 import { Panes } from "./Panes";
+import { goToPage, watchParts } from "./parts";
 
 // The chat's code loads when it is first opened, and What's new when a
 // release is shown.
@@ -64,7 +70,12 @@ const AllowGenerator = lazy(() => import("../features/slides/generator/AllowDial
 const ResearchOverlays = lazy(() => import("../features/references/ResearchOverlays"));
 // "Export a project" (a bundle in a folder) loads when it is asked for.
 const ExportProject = lazy(() => import("../features/projects/export/ExportProject"));
+// The question before a project goes to the trash, with all that would go.
+const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
 const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
+// The question before the app closes with something not saved, and the list of words an earlier run could not save.
+const LeaveQuestion = lazy(() => import("../features/workspace/page/LeaveQuestion").then((m) => ({ default: m.LeaveQuestion })));
+const KeptWords = lazy(() => import("../features/workspace/page/KeptWords").then((m) => ({ default: m.KeptWords })));
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
 const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
 // The template gallery (with the starter kits and its previews) and the "Move to" picker load when they are opened.
@@ -121,8 +132,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const addingPaper = usePaperDialog((s) => s.request !== null);
   const comparing = useCompareDialog((s) => s.request !== null);
   const exporting = useExportRequest((s) => s.request !== null);
+  const trashing = useTrashRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
+  const lookingAtKept = useKeptWords((s) => s.open);
+  const leaving = useLeaving((s) => s.asked !== null);
   useGlobalShortcuts();
   useWindowTitle();
   useWeeklyCheck();
@@ -131,6 +145,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useMouseNavigation();
   useSystemMenu();
   useWritesOnClose();
+  useKeptWordsAtStart();
   // What an agent asks of the window through the app: a diagram drawn as a PNG, and the selection it reads.
   useDrawForAgents();
   // Slides drawn as pictures, and the size of a deck's words, for the same agents.
@@ -144,6 +159,10 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useDesktopEvents();
   useFirstPage();
   useKeepSafeStep();
+  useEffect(() => {
+    const stops = [keepPlaceInLists(), watchParts()];
+    return () => stops.forEach((stop) => stop());
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -180,6 +199,12 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
 
   return (
     <div className="flex h-full flex-col">
+      {/* The first Tab stop: past the sidebar and the tabs in one press. Out of sight until it has the focus. */}
+      {ready && !choosing && !problem && (
+        <button type="button" className="kasten-skip" onClick={goToPage}>
+          Go to the page
+        </button>
+      )}
       <div className="flex min-h-0 flex-1">
         {sidebarOpen && !focusMode && !choosing && <Sidebar />}
         <main className="flex min-w-0 flex-1 flex-col">
@@ -272,6 +297,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <ExportProject />
         </Suspense>
       )}
+      {trashing && (
+        <Suspense fallback={null}>
+          <TrashProject />
+        </Suspense>
+      )}
       {savingSetup && (
         <Suspense fallback={null}>
           <SaveSetup />
@@ -287,7 +317,18 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <WhatsNew />
         </Suspense>
       )}
+      {lookingAtKept && (
+        <Suspense fallback={null}>
+          <KeptWords />
+        </Suspense>
+      )}
+      {leaving && (
+        <Suspense fallback={null}>
+          <LeaveQuestion />
+        </Suspense>
+      )}
       <Toasts />
+      <Announcer />
       <Tooltips />
     </div>
   );

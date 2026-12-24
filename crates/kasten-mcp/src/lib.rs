@@ -57,9 +57,11 @@ pub mod smart_words;
 pub mod studio_words;
 mod token;
 pub mod tools;
+mod zone;
 
 /// The vault's token for MCP over HTTP, made on first use.
 pub use token::token as http_token;
+pub use zone::use_local_zone;
 
 /// The port the HTTP server listens on unless told another.
 pub const DEFAULT_PORT: u16 = 7433;
@@ -233,6 +235,7 @@ fn serve(args: &[String], app: bool) -> ExitCode {
     if let Some(target) = options.setup {
         return print_setup(target, &options, app);
     }
+    use_local_zone();
     let kasten = match Kasten::open(&options.vault) {
         Ok(kasten) => Arc::new(kasten),
         Err(err) => {

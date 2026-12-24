@@ -18,7 +18,6 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     open: (title, how, heading) => (heading === undefined ? current()?.open(title, how) : current()?.open(title, how, heading)),
     headings: (page, then) => current()?.headings?.(page, then) ?? [],
     create: (title, open) => current()?.create?.(title, open),
-    preview: (title) => current()?.preview?.(title) ?? Promise.resolve(null),
     openFile: (href, how) => current()?.openFile?.(href, how) ?? false,
     embed: (title) => current()?.embed?.(title) ?? null,
     boards: () => current()?.boards?.() ?? [],

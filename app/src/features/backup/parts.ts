@@ -15,8 +15,9 @@ export const message = (err: unknown) => {
 };
 
 /** Settings' row, handed down so these rows look like every other one. `detail`
- * is a short status under the name, `help` the longer explanation behind its ?. */
-export type RowComponent = (props: { label: string; detail?: ReactNode; help?: ReactNode; children: ReactNode }) => ReactNode;
+ * is a short status under the name, `help` the longer explanation behind its ?.
+ * `stacked` puts what is in it below the name. */
+export type RowComponent = (props: { label: string; detail?: ReactNode; help?: ReactNode; stacked?: boolean; children: ReactNode }) => ReactNode;
 
 /** The server an https address is on, as the keychain keeps its token. */
 export function httpsOrigin(url: string): string | null {

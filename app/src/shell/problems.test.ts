@@ -30,8 +30,11 @@ describe("problems nothing else caught", () => {
     reject(new Error("The vault is not open"));
     expect(toasts()).toEqual(["Something went wrong: The vault is not open"]);
     clock += QUIET_MS + 1;
+    const first = useWorkspace.getState().toasts[0]!.id;
     reject(new Error("The vault is not open"));
-    expect(toasts()).toHaveLength(2);
+    // The same failure again takes the first one's place.
+    expect(toasts()).toHaveLength(1);
+    expect(useWorkspace.getState().toasts[0]!.id).toBeGreaterThan(first);
     expect(console.error).toHaveBeenCalledTimes(3);
   });
 

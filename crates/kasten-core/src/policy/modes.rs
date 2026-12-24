@@ -141,7 +141,13 @@ pub fn effective_mode(config: &Config, project: Option<&str>, now: Instant) -> A
         .agents
         .as_ref()
         .and_then(|a| a.until.as_deref())
-        .is_some_and(|until| parse_time(until).is_none_or(|end| now.millis >= end));
+        .is_some_and(|until| {
+            // A day alone ends as it begins where the person is.
+            let end = crate::time::start_of_day(until.trim())
+                .map(|day| day.millis)
+                .or_else(|| parse_time(until));
+            end.is_none_or(|end| now.millis >= end)
+        });
     if ended { AgentMode::Balanced } else { chosen }
 }
 

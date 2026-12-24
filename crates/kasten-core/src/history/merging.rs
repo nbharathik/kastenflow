@@ -91,7 +91,13 @@ fn merge_text(path: &str, base: Option<&[u8]>, ours: &[u8], theirs: &[u8]) -> Op
         && a != b
     {
         // Every edit touches `updated`: the later time stands for both.
-        let later = a.max(b);
+        // Written in two places, they are compared as moments.
+        let moment = |stamp: &str| crate::days::moment(Some(stamp));
+        let later = if (moment(&a), &a) >= (moment(&b), &b) {
+            a
+        } else {
+            b
+        };
         ours = with_updated(&ours, &later);
         theirs = with_updated(&theirs, &later);
     }
@@ -216,15 +222,15 @@ fn add_blob(
     Ok(())
 }
 
-/// A note this computer put in the trash while the other computer edited
-/// it: git follows the move into `.trash/` with the edit, and here the
-/// note comes back out, edit and all, since an edit wins over a delete.
 /// The path a file in the trash came from: `.trash/<when>/<path>`.
-fn trashed_from(path: &str) -> Option<&str> {
+pub(super) fn trashed_from(path: &str) -> Option<&str> {
     let (when, from) = path.strip_prefix(".trash/")?.split_once('/')?;
     (!when.is_empty() && !from.is_empty()).then_some(from)
 }
 
+/// A note this computer put in the trash while the other computer edited
+/// it: git follows the move into `.trash/` with the edit, and here the
+/// note comes back out, edit and all, since an edit wins over a delete.
 fn untrash_edited(
     repo: &Repository,
     index: &mut git2::Index,
@@ -360,6 +366,7 @@ impl History {
             }
         }
         untrash_edited(&repo, &mut index, (tree(base)?, tree(o)?, tree(t)?))?;
+        super::untrash::untrash_projects(&mut index, &tree(base)?)?;
         joined.tree = index.write_tree_to(&repo)?.to_string();
         Ok(joined)
     }

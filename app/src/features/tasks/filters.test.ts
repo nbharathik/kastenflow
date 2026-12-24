@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { longDay } from "../../lib/dates";
 import type { TaskRow } from "../../lib/vault/types";
 import { lineIcon } from "../../ui/glyph";
-import { ALL_TASKS, filterTasks, groupTasks, placesOf, whereOf } from "./filters";
+import { ALL_TASKS, filterTasks, groupTasks, placesOf, readDue, whereOf } from "./filters";
 
 const TODAY = "2026-09-25";
 const row = (path: string, text: string, due: string | null = null, done = false): TaskRow => ({ path, title: path.split("/").pop()!.replace(".md", ""), icon: null, line: 0, done, text, due });
@@ -30,7 +30,11 @@ describe("task filters", () => {
     expect(titles(filterTasks(ROWS, { ...ALL_TASKS, status: "done" }, TODAY))).toEqual(["Old thing"]);
     expect(titles(filterTasks(ROWS, { ...ALL_TASKS, due: "overdue" }, TODAY))).toEqual(["Book flights"]);
     expect(titles(filterTasks(ROWS, { ...ALL_TASKS, due: "today" }, TODAY))).toEqual(["Pack"]);
-    expect(titles(filterTasks(ROWS, { ...ALL_TASKS, due: "week" }, TODAY))).toEqual(["Pack", "Draft intro"]);
+    expect(titles(filterTasks(ROWS, { ...ALL_TASKS, due: "next-7-days" }, TODAY))).toEqual(["Pack", "Draft intro"]);
+    // 25 September 2026 is a Friday; the week ends on Sunday, or on Saturday.
+    expect(titles(filterTasks(ROWS, { ...ALL_TASKS, due: "this-week" }, TODAY))).toEqual(["Pack"]);
+    expect(titles(filterTasks(ROWS, { ...ALL_TASKS, due: "this-week" }, TODAY, 0))).toEqual(["Book flights", "Pack"]);
+    expect([readDue("week"), readDue("overdue"), readDue("some day")]).toEqual(["next-7-days", "overdue", "any"]);
     expect(titles(filterTasks(ROWS, { ...ALL_TASKS, due: "none" }, TODAY))).toEqual(["Call the venue"]);
     expect(titles(filterTasks(ROWS, { ...ALL_TASKS, where: "project:trip" }, TODAY))).toEqual(["Book flights", "Pack"]);
     expect(titles(filterTasks(ROWS, { ...ALL_TASKS, status: "all", text: "misc" }, TODAY))).toEqual(["Old thing", "Someday"]);

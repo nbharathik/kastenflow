@@ -14,6 +14,7 @@ import { writeEverything } from "./before-exit";
 import { newPageHome } from "./new-page-home";
 import { passTyping, reloadOpenPage } from "./open-page";
 import type { PageSession } from "./page-session";
+import { undoCommitted } from "../undo";
 
 type Made = { path: string; view: string } | { error: string };
 
@@ -47,25 +48,14 @@ async function blockOf(client: VaultClient, path: string, spot: TableSpot): Prom
 }
 
 /** Undo for the one commit: the page is shown again and the lists catch up. */
-function undoTurn(client: VaultClient, run: BatchRun, path: string, name: string): { label: string; run: () => void } | undefined {
-  const commit = run.commit;
-  if (!commit) return undefined;
-  const { toast } = useWorkspace.getState();
-  return {
-    label: "Undo",
-    run: () => {
-      void client.undoCommit(commit).then(
-        async (undone) => {
-          if (undone.conflict) return toast(`Not undone: ${undone.conflict.path} changed since (${undone.conflict.detail.toLowerCase()}).`);
-          reloadOpenPage(path);
-          await useWorkspace.getState().refresh();
-          toast(`Took back the database “${name}”`);
-        },
-        (err: unknown) => toast(sentence(err)),
-      );
+const undoTurn = (run: BatchRun, path: string, name: string) =>
+  undoCommitted(run.commit, {
+    said: `Took back the database “${name}”`,
+    then: async () => {
+      reloadOpenPage(path);
+      await useWorkspace.getState().refresh();
     },
-  };
-}
+  });
 
 async function turn(client: VaultClient, session: PageSession, note: NoteMeta | undefined, plan: DatabasePlan, spot: TableSpot): Promise<Made> {
   const path = nowAt(session.path);
@@ -73,7 +63,7 @@ async function turn(client: VaultClient, session: PageSession, note: NoteMeta | 
   // Everything typed is written first: the batch edits the saved page, and nothing else writes it meanwhile.
   passTyping(session);
   await writeEverything();
-  if (session.busy) return { error: "The page could not be saved first, so nothing was changed. Try again in a moment." };
+  if (session.unsaved) return { error: "The page could not be saved first, so nothing was changed. Try again in a moment." };
   let file: string;
   let run: BatchRun;
   try {
@@ -92,7 +82,7 @@ async function turn(client: VaultClient, session: PageSession, note: NoteMeta | 
   } catch {
     // The lists catch up on the next change on disk.
   }
-  useWorkspace.getState().toast(`Made the database “${plan.name}” from ${noun(plan.notes.length, "row", "rows")}`, undoTurn(client, run, path, plan.name));
+  useWorkspace.getState().toast(`Made the database “${plan.name}” from ${noun(plan.notes.length, "row", "rows")}`, undoTurn(run, path, plan.name));
   return { path: file, view: FIRST_VIEW };
 }
 

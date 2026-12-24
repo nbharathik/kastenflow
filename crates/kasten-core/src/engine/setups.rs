@@ -236,7 +236,7 @@ impl Kasten {
                         &NewNote {
                             kind: Kind::Project,
                             title: planned.title.clone(),
-                            date: now.rfc3339()[..10].to_owned(),
+                            date: now.day(),
                             project: None,
                             parent: None,
                             template: None,

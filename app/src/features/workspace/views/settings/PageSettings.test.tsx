@@ -39,6 +39,16 @@ describe("Text size", () => {
     expect(chosen()).toEqual(["Extra large"]);
   });
 
+  it("marks nothing as changed in a new installation: what a row resets to is what the app begins with", () => {
+    usePrefs.setState(usePrefs.getInitialState());
+    render(<PageSettings />);
+    expect(screen.queryAllByRole("img", { name: "Changed from the usual" })).toHaveLength(0);
+    act(() => usePrefs.getState().set({ peekMode: "center", rightReplaces: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset Open pages from views in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset Open to the right" }));
+    expect(usePrefs.getState()).toMatchObject({ peekMode: "full", rightReplaces: false });
+  });
+
   it("no longer has the Small text switch", () => {
     render(<PageSettings />);
     expect(screen.queryByRole("switch", { name: "Small text" })).toBeNull();

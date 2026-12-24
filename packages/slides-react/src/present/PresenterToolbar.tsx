@@ -16,6 +16,8 @@ export interface PresenterToolbarProps {
   position: Position;
   /** The black screen is up. */
   paused: boolean;
+  /** The white screen is up. */
+  white: boolean;
   watch: Stopwatch;
   /** What the deck itself says about looping and moving on, as the show starts with it. */
   initial: { loop: boolean; auto: number };
@@ -89,14 +91,10 @@ function Group({ name, label, open, setOpen, children, menu = true }: GroupProps
   );
 }
 
-export function PresenterToolbar({ plan, position, paused, watch, initial, onGo, onToggleTimer, onResetTimer, onResize, onLook, onSwapScreens }: PresenterToolbarProps): JSX.Element {
+export function PresenterToolbar({ plan, position, paused, white, watch, initial, onGo, onToggleTimer, onResetTimer, onResize, onLook, onSwapScreens }: PresenterToolbarProps): JSX.Element {
   const [open, setOpen] = useState<Name | null>(null);
   // What was asked of the show this showing, for the ticks (the show starts as the deck says).
-  const [look, setLook] = useState({ white: false, cursor: false, numbers: false, loop: initial.loop, auto: initial.auto });
-  // The black screen takes the white one's place in the show, so its tick goes when the black one comes up.
-  useEffect(() => {
-    if (paused) setLook((now) => (now.white ? { ...now, white: false } : now));
-  }, [paused]);
+  const [look, setLook] = useState({ cursor: false, numbers: false, loop: initial.loop, auto: initial.auto });
   const [typed, setTyped] = useState("");
   const [missing, setMissing] = useState(false);
   const closed = (run: () => void) => () => {
@@ -122,7 +120,7 @@ export function PresenterToolbar({ plan, position, paused, watch, initial, onGo,
     if (!at) return setMissing(true);
     setOpen(null);
     setTyped("");
-    onGo(at);
+    onGo(at, false);
   };
   // Picking the open group again, or another, clears what was typed.
   const choose = (name: Name | null): void => {
@@ -137,7 +135,7 @@ export function PresenterToolbar({ plan, position, paused, watch, initial, onGo,
       <Group name="display" label="Display" open={open} setOpen={choose}>
         {onLook ? item("Full screen", () => onLook({ fullscreen: true })) : null}
         {item("Black screen", () => onGo(position, !paused), paused)}
-        {onLook ? item("White screen", ask({ white: !look.white }, { white: !look.white }), look.white) : null}
+        {onLook ? item("White screen", () => onLook({ white: !white }), white) : null}
       </Group>
       <Group name="view" label="Presenter view" open={open} setOpen={choose}>
         {item("Larger notes", () => onResize(1))}
@@ -184,7 +182,7 @@ export function PresenterToolbar({ plan, position, paused, watch, initial, onGo,
               aria-current={number === current ? "true" : undefined}
               onClick={closed(() => {
                 const at = positionOf(plan, id);
-                if (at) onGo(at);
+                if (at) onGo(at, false);
               })}
             >
               {number}

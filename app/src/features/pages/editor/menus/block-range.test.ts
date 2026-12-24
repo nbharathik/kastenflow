@@ -299,7 +299,7 @@ describe("what it does to all the blocks", () => {
     editor.open("## Plan\n\nText\n");
     select(rangeBetween(editor.doc, unit("Text"), unit("Text")));
     expect(groupIntoToggle(range())(view.state, view.dispatch)).toBe(true);
-    expect(find(view.state.doc, (n) => n.type.name === "toggle").node.attrs.summary).toBe("Text");
+    expect(find(view.state.doc, (n) => n.type.name === "toggle").node.firstChild!.textContent).toBe("Text");
     // Items of a list cannot leave it to become a toggle.
     editor.open("- a\n- b\n");
     select(rangeBetween(editor.doc, unit("a"), unit("b")));

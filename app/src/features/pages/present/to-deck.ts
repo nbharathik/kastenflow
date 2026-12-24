@@ -4,7 +4,7 @@
 
 import type { NoteMeta } from "../../../lib/vault/types";
 import { titleOf } from "../../workspace/names";
-import { flushOpenPage } from "../../workspace/page/open-page";
+import { flushPath } from "../../workspace/page/open-page";
 import { useWorkspace } from "../../workspace/store";
 import { sectionTexts } from "../editor/sections/registry";
 import { useStoryboard } from "./storyboard/state";
@@ -23,7 +23,7 @@ export async function turnSectionsIntoDeck(note: NoteMeta): Promise<void> {
     const { draftStoryboard, loadSlides } = await import("@kasten-slides/wasm");
     await loadSlides();
     // What the sections say is what the editor holds; the page as the vault has it is what the slides will be kept in step with.
-    await flushOpenPage();
+    await flushPath(note.path);
     const file = await client.read(note.path);
     const entries = draftStoryboard({ page: note.path, ...(note.id ? { id: note.id } : {}), title: titleOf(note), markdown: file.text }, { chunks: sections });
     if (entries.length === 0) {
@@ -32,6 +32,6 @@ export async function turnSectionsIntoDeck(note: NoteMeta): Promise<void> {
     }
     useStoryboard.getState().show({ note, entries });
   } catch (err) {
-    toast(err instanceof Error ? err.message : String(err));
+    toast(err instanceof Error ? err.message : String(err), "failed");
   }
 }

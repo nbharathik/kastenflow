@@ -50,7 +50,11 @@ export const useHealth = create<HealthState>()((set, get) => ({
     if (!client) return set({ activity: null });
     try {
       const activity = await client.vaultActivity();
-      if (ticket === latestActivity) set({ activity });
+      if (ticket !== latestActivity) return;
+      // What went wrong with a file of KastenFlow's own and was put right is said once.
+      const told = get().activity?.notices ?? [];
+      for (const notice of activity.notices ?? []) if (!told.includes(notice)) useWorkspace.getState().toast(notice);
+      set({ activity });
     } catch {
       // Keep the last reading; the next beat tries again.
     }

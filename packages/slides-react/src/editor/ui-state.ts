@@ -3,10 +3,12 @@
 // format in hand. Commands change it through these methods, so a menu, a key
 // and a button all do the same thing.
 
+import type { Room } from "./chrome/room.ts";
 import type { TransitionKind } from "@kasten-slides/wasm";
 
 import type { PngOptions } from "../export/png.ts";
 import type { PrintOptions } from "../export/print.tsx";
+import { ExportWatch } from "./exporting/watch.ts";
 import { Areas } from "./select-all/areas.ts";
 import type { TextHandle } from "./text-handle.ts";
 import { LINT_BADGES_KEY, NEW_SLIDES_KEY, NEW_SLIDES_MODE_KEY, readChoice, readFlag, writeChoice, writeFlag } from "./ui-prefs.ts";
@@ -139,8 +141,12 @@ export interface UiState {
   readonly notesOpen: boolean;
   readonly snap: boolean;
   readonly filmstripOpen: boolean;
+  /** What makes way for the slide while the editor is narrow (see `chrome/room.ts`). */
+  readonly room: Room;
   /** The images drawer, beside the filmstrip. */
   readonly galleryOpen: boolean;
+  /** The empty picture slot the drawer was opened to fill, after which it closes; null when it was opened for itself. */
+  readonly gallerySlot: string | null;
   readonly paint: PaintFormat | null;
   /** The format picked up by Copy format (Ctrl+Alt+C), kept until something else is picked up, to be laid on what is selected (Ctrl+Alt+V). */
   readonly heldFormat: PaintFormat | null;
@@ -173,7 +179,9 @@ const INITIAL: UiState = {
   notesOpen: true,
   snap: true,
   filmstripOpen: true,
+  room: { foldFilmstrip: false, panelOver: false },
   galleryOpen: false,
+  gallerySlot: null,
   paint: null,
   heldFormat: null,
   text: null,
@@ -247,6 +255,8 @@ export class EditorUi {
   private asked: { zoom: number; shown: "fit" | number } | null = null;
   /** Where the focus last was in the editor, and the regions that select all of what they hold: what select all reads. */
   readonly areas = new Areas();
+  /** The file that is being made of the deck, one at a time: the title bar shows how far it is. */
+  readonly exporting = new ExportWatch();
   /**
    * True for the editor inside the layout designer, whose slide is a layout being drawn: what belongs to a slide of the deck (its own
    * layout, the theme, the transition) is not offered there. Set once, when the designer opens; it never changes while the editor lives.
@@ -374,13 +384,25 @@ export class EditorUi {
     this.patch({ snap: !this.current.snap });
   }
 
+  /** Shows or hides the filmstrip. One that made way for the panel in a narrow window is shown in the panel's place. */
   toggleFilmstrip(): void {
+    if (this.current.filmstripOpen && this.current.room.foldFilmstrip) return this.openPanel(null);
     this.patch({ filmstripOpen: !this.current.filmstripOpen });
+  }
+
+  setRoom(room: Room): void {
+    const now = this.current.room;
+    if (room.foldFilmstrip !== now.foldFilmstrip || room.panelOver !== now.panelOver) this.patch({ room });
   }
 
   /** Opens or closes the images drawer; `open` says which, without it the drawer is switched. */
   toggleGallery(open?: boolean): void {
-    this.patch({ galleryOpen: open ?? !this.current.galleryOpen });
+    this.patch({ galleryOpen: open ?? !this.current.galleryOpen, gallerySlot: null });
+  }
+
+  /** Opens the images drawer to choose a picture for the empty slot `id`; a drawer that was open already stays open afterwards. */
+  openGalleryFor(id: string): void {
+    this.patch({ galleryOpen: true, gallerySlot: this.current.galleryOpen && this.current.gallerySlot === null ? null : id });
   }
 
   setPaint(paint: PaintFormat | null): void {

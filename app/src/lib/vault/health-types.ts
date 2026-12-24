@@ -77,6 +77,8 @@ export interface Health {
   appVersion?: string;
   /** Why the vault's settings file is not in force (it does not parse, or a newer version wrote it); the settings from before stay. */
   configProblem?: string | null;
+  /** What went wrong with a file of KastenFlow's own and was put right, or waits for the person: a sentence each, without its full stop. */
+  notices?: string[];
 }
 
 /**
@@ -90,6 +92,7 @@ export interface ActivityFacts {
   proposals: number;
   conflicts: string[];
   index: { unindexed: number };
+  notices?: string[];
 }
 
 export interface HealthOps {

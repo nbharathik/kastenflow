@@ -3,6 +3,9 @@
 
 use serde::Serialize;
 
+/// Why nothing goes to a backup that only the vault's settings name.
+pub(crate) const NOT_CONFIRMED: &str = "This computer has not confirmed the backup this vault points to yet. Confirm it in Settings, Backup.";
+
 /// The answer to "Back up now": done, nothing to do, or the reason.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "answer", rename_all = "camelCase")]
@@ -59,9 +62,7 @@ impl NotBackedUp {
                 "This vault keeps no history yet, so there is nothing to back up. Turn history on first.".to_owned()
             }
             NotBackedUp::NoBackup => "No backup is set up for this vault.".to_owned(),
-            NotBackedUp::NotConfirmed => {
-                "The backup named in this vault's settings is not confirmed on this computer yet.".to_owned()
-            }
+            NotBackedUp::NotConfirmed => NOT_CONFIRMED.to_owned(),
             NotBackedUp::LostHistory => {
                 "The backup was rewritten and no longer holds what this computer sent it, so nothing was sent. Save this computer's full history to a safety branch, or carry on with the backup as it is now.".to_owned()
             }

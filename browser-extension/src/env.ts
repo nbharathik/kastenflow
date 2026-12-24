@@ -8,6 +8,8 @@ import type { PaperTags } from "./model.js";
 /** `chrome.storage.local`: only this extension's own keys. */
 export interface StorageArea {
   get(keys: string[]): Promise<Record<string, unknown>>;
+  /** Everything there is. */
+  all(): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
   remove(keys: string[]): Promise<void>;
 }

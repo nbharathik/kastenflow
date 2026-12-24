@@ -70,12 +70,15 @@ fn as_number(value: &Value) -> Option<f64> {
 fn day_of(name: &str, value: &Value) -> Result<Option<Day>, String> {
     match value {
         v if is_blank(v) => Ok(None),
-        Value::String(s) => Day::parse(s).map(Some).ok_or_else(|| {
-            format!(
-                "{name}: “{}” is not a date; dates are written YYYY-MM-DD",
-                s.trim()
-            )
-        }),
+        Value::String(s) => crate::days::day_of(s)
+            .and_then(|day| Day::parse(&day))
+            .map(Some)
+            .ok_or_else(|| {
+                format!(
+                    "{name}: “{}” is not a date; dates are written YYYY-MM-DD",
+                    s.trim()
+                )
+            }),
         _ => Err(format!("{name} needs a date")),
     }
 }

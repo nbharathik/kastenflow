@@ -27,6 +27,7 @@ use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
 
 use super::api::{self, Reply};
+use super::repeats::Repeats;
 use super::shared::{Shared, held};
 
 /// The biggest request body: a page's text is cut to this on the way.
@@ -41,6 +42,9 @@ const HEAD_TIME: Duration = Duration::from_secs(10);
 const BODY_TIME: Duration = Duration::from_secs(15);
 /// Connections served at once; the rest wait to be accepted again.
 const CONNECTIONS: usize = 16;
+
+/// The header a clip's own id comes in. An app that does not know it keeps the clip all the same.
+const CLIP: &str = "x-kasten-clip";
 
 /// The server running: stopped by `stop`, which frees the port.
 pub(super) struct Server {
@@ -349,7 +353,11 @@ async fn handle(
             }
             Ok(bytes) => {
                 let shared = Arc::clone(&shared);
-                blocking(move || api::capture(&shared, &bytes)).await
+                // Of this extension: another one's clips are its own.
+                let clip = single(&parts.headers, header::HeaderName::from_static(CLIP))
+                    .filter(|id| Repeats::is_id(id))
+                    .map(|id| format!("{} {id}", admitted.origin));
+                blocking(move || api::capture(&shared, clip.as_deref(), &bytes)).await
             }
         },
     };

@@ -4,7 +4,7 @@
 
 use super::Kasten;
 use super::push::BackupRecord;
-use crate::backup::{BackupExtras, recovered::LOST, skip};
+use crate::backup::{BackupExtras, NOT_CONFIRMED, recovered::LOST, skip};
 use crate::error::{Error, Result};
 use crate::history::{BackupState, BackupStatus, GitToken, History};
 use crate::time::Instant;
@@ -47,7 +47,7 @@ impl Kasten {
         record.last_error = Some(LOST.to_owned());
         self.save_backup(&record);
         self.state().backup = record;
-        Error::Git(LOST.to_owned())
+        Error::Backup(LOST.to_owned())
     }
 
     /// Fills in what the status holds beyond the last push.
@@ -131,14 +131,12 @@ impl Kasten {
             return Err(Error::Invalid("No backup remote is set up".into()));
         }
         let Some(url) = self.confirmed_remote() else {
-            return Err(Error::Invalid(
-                "The backup remote is not confirmed on this computer yet".into(),
-            ));
+            return Err(Error::Invalid(NOT_CONFIRMED.into()));
         };
         let token = self.git_token();
-        let date = Instant { millis: now }.rfc3339();
+        let date = Instant { millis: now }.day();
         let name = history
-            .push_recovered(&url, token.as_ref(), &date[..10])
+            .push_recovered(&url, token.as_ref(), &date)
             .map_err(|err| crate::history::redacted(err, token.as_ref()))?;
         let mut record = self.state().backup.clone();
         record.recovered_branch = Some(name.clone());

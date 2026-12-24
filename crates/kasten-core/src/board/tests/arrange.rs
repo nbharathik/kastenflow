@@ -335,15 +335,14 @@ fn a_lock_keeps_an_agent_off_a_node_and_out_of_layouts() {
         .apply_with(&[arrange("grid")], NOW, &none, true)
         .unwrap();
     assert_eq!(rect(node(&canvas, &made[0])).0, 700);
+    // Unlocked by the board's owner, it moves for the agent too.
     canvas
-        .apply_with(
+        .apply(
             &[C::Lock {
                 ids: made[..1].to_vec(),
                 locked: false,
             }],
             NOW,
-            &none,
-            true,
         )
         .unwrap();
     canvas.apply_with(&[place], NOW, &none, true).unwrap();
@@ -423,14 +422,12 @@ fn a_section_with_nothing_locked_in_it_still_moves_for_an_agent() {
     let (mut canvas, keep, free, section, outside) = section_with_a_locked_node();
     let none = |_: &str| -> Option<String> { None };
     canvas
-        .apply_with(
+        .apply(
             &[C::Lock {
                 ids: vec![keep],
                 locked: false,
             }],
             NOW,
-            &none,
-            true,
         )
         .unwrap();
     let was = rect(node(&canvas, &free));

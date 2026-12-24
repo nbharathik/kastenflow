@@ -81,6 +81,12 @@ const afterPaint = () =>
       );
   });
 
+/** Whether the note still has these values: nothing else set them since. */
+function holdsNow(target: MoveTarget, values: readonly unknown[]): boolean {
+  const now = useWorkspace.getState().notes.find((note) => note.path === target.path)?.props;
+  return now !== undefined && target.keys.every((key, i) => (now[key] ?? null) === (values[i] ?? null));
+}
+
 export function useMoves(): Moves {
   const [pending, setPending] = useState<Pending>(NONE);
   const waiting = useRef(new Map<string, Waiting>());
@@ -120,7 +126,7 @@ export function useMoves(): Moves {
           noteChanged(saved.meta);
           return true;
         } catch (err) {
-          toast(message(err));
+          toast(message(err), "failed");
           return false;
         } finally {
           // Unless another move took over meanwhile, the notes say where it is now.
@@ -139,16 +145,25 @@ export function useMoves(): Moves {
 
   const commit = useCallback(
     async ({ target, from, fromDays, to }: Waiting) => {
-      if (!(await write(target, target.keys.map((_, i) => movedValue(from[i], to[i]!)), to))) return;
+      const moved = target.keys.map((_, i) => movedValue(from[i], to[i]!));
+      if (!(await write(target, moved, to))) return;
       // A note that had no date gets one (the timeline's "Set dates"): Undo takes it off again.
       const given = from.some((value) => value === null);
       const title = titleOf(target.note);
       const words = given ? { done: `Set the dates of “${title}”`, undone: `Took the dates off “${title}”` } : said(target, fromDays, to);
       useWorkspace.getState().toast(words.done, {
         label: "Undo",
-        run: () => {
+        fits: () => holdsNow(target, moved),
+        run: async () => {
           show(target.id, fromDays);
-          void write(target, from, fromDays).then((ok) => ok && useWorkspace.getState().toast(words.undone));
+          const ok = await write(target, from, fromDays);
+          if (ok) useWorkspace.getState().toast(words.undone);
+          return ok;
+        },
+        fitsAgain: () => holdsNow(target, from),
+        again: () => {
+          show(target.id, to);
+          return write(target, moved, to);
         },
       });
     },

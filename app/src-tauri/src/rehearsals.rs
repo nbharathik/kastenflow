@@ -6,7 +6,6 @@
 //! A deck id that is not a plain name is stored under a name made from its hash, so no id
 //! can reach outside the folder. Clearing writes an empty list, and nothing is ever deleted.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -15,6 +14,7 @@ use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, State};
 
 use crate::commands::notes::OpenVault;
+use crate::own_files;
 
 /// How many runs of a deck are kept; older ones drop off.
 pub const KEPT: usize = 50;
@@ -100,21 +100,12 @@ fn file(base: &Path, vault: &Path, deck: &str) -> PathBuf {
 
 /// The runs of a deck, oldest first. A deck with none, and a file that cannot be read, have none.
 pub fn read(base: &Path, vault: &Path, deck: &str) -> Vec<Run> {
-    fs::read_to_string(file(base, vault, deck))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+    own_files::load(&file(base, vault, deck))
 }
 
 fn write(base: &Path, vault: &Path, deck: &str, runs: &[Run]) -> Result<(), String> {
-    let target = file(base, vault, deck);
-    let dir = target.parent().map(Path::to_owned).unwrap_or_default();
-    fs::create_dir_all(&dir).map_err(|err| format!("The rehearsals could not be kept: {err}"))?;
-    let text = serde_json::to_string_pretty(runs).map_err(|err| err.to_string())?;
-    // Written whole beside the file and moved over it, so a crash leaves the old list or the new.
-    let temp = dir.join(format!(".{}.tmp", name(deck)));
-    fs::write(&temp, text).map_err(|err| format!("The rehearsals could not be kept: {err}"))?;
-    fs::rename(&temp, &target).map_err(|err| format!("The rehearsals could not be kept: {err}"))
+    own_files::save(&file(base, vault, deck), &runs)
+        .map_err(|err| format!("The rehearsals could not be kept: {err}"))
 }
 
 /// Adds a run to a deck's list, keeping the last `KEPT`; gives the list.
@@ -123,7 +114,8 @@ pub fn add(base: &Path, vault: &Path, deck: &str, run: Run) -> Result<Vec<Run>, 
         return Err("A rehearsal belongs to a deck".to_owned());
     }
     run.check()?;
-    let mut runs = read(base, vault, deck);
+    let mut runs: Vec<Run> = own_files::to_change(&file(base, vault, deck))
+        .map_err(|err| format!("The rehearsals could not be kept: {err}"))?;
     runs.push(run);
     if runs.len() > KEPT {
         runs.drain(..runs.len() - KEPT);

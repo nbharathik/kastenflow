@@ -125,6 +125,7 @@ export class BackupFlow {
           visibility: "private",
           isBackup: true,
           protection: { state: "protected", reason: null },
+          problem: null,
         });
       });
     });

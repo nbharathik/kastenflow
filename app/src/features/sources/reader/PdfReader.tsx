@@ -9,6 +9,7 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useKept } from "../../../lib/use-kept";
 import type { Highlight, HighlightColor, PdfRect } from "../../../lib/vault/types";
 import { useWorkspace } from "../../workspace/store";
 import { useSpotRequests, type Spot } from "../highlight-request";
@@ -83,35 +84,46 @@ export default function PdfReader({ path }: { path: string }) {
     return pages;
   }, [highlights]);
 
+  // The document stays open while the tab is hidden: nothing more can be drawn from one that was closed, and coming back is not reading the
+  // file again.
+  useKept<(() => void) | null>(
+    () => {
+      if (!client) return null;
+      let live = true;
+      let opening: PDFDocumentProxy | null = null;
+      setDoc(null);
+      setProblem(null);
+      setOutline([]);
+      restored.current = false;
+      transforms.current.clear();
+      client
+        .readSource(path)
+        .then(openPdf)
+        .then(async (pdf) => {
+          if (!live) return void pdf.loadingTask.destroy();
+          opening = pdf;
+          const size = (await pdf.getPage(1)).getViewport({ scale: 1 });
+          if (!live) return;
+          setFirst({ width: size.width, height: size.height });
+          setDoc(pdf);
+          void readOutline(pdf).then((items) => live && setOutline(items));
+        })
+        .catch((err: unknown) => live && setProblem(message(err)));
+      return () => {
+        live = false;
+        void opening?.loadingTask.destroy();
+      };
+    },
+    (close) => close?.(),
+    [client, path],
+  );
+
+  // The highlights are read each time the reader is shown: some may have been made elsewhere.
   useEffect(() => {
     if (!client) return;
-    let live = true;
-    let opening: PDFDocumentProxy | null = null;
-    setDoc(null);
-    setProblem(null);
-    setOutline([]);
-    restored.current = false;
-    transforms.current.clear();
-    client
-      .readSource(path)
-      .then(openPdf)
-      .then(async (pdf) => {
-        if (!live) return void pdf.loadingTask.destroy();
-        opening = pdf;
-        const size = (await pdf.getPage(1)).getViewport({ scale: 1 });
-        if (!live) return;
-        setFirst({ width: size.width, height: size.height });
-        setDoc(pdf);
-        void readOutline(pdf).then((items) => live && setOutline(items));
-      })
-      .catch((err: unknown) => live && setProblem(message(err)));
     const sources = useSources.getState();
     void sources.load(path);
     if (!sources.list) void sources.loadList();
-    return () => {
-      live = false;
-      void opening?.loadingTask.destroy();
-    };
   }, [client, path]);
 
   useEffect(() => {

@@ -87,7 +87,7 @@ export class MemoryProjects extends MemoryAnimations {
     const { prefix, body } = splitFrontmatter(current.text);
     const block = propsBlock(merged, eol);
     const withProps = setFrontmatterKey(prefix, "props", block === null ? null : "\u0000", eol, true).replace("props: \u0000", `props:${block}`);
-    return this.put(path, setFrontmatterKey(withProps, "updated", stamps(this.now()).rfc3339, eol) + body);
+    return this.put(path, setFrontmatterKey(withProps, "updated", stamps(this.now()).stamp, eol) + body);
   }
 
   /** The setups saved from projects, for the session (inside the app they are files in the vault). */

@@ -46,10 +46,12 @@ export class GraphController {
   private readonly look: MutationObserver | null;
   private dead = false;
 
+  /** `from` is where the person had moved the view to, when this takes over from a controller before it (its tab was hidden). */
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly handlers: Handlers,
     private readonly places: () => Float32Array | null,
+    from: Camera | null = null,
   ) {
     this.ctx = canvas.getContext("2d");
     this.watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => this.resize()) : null;
@@ -66,6 +68,15 @@ export class GraphController {
     canvas.addEventListener("keydown", this.onKey);
     this.restyle();
     this.resize();
+    if (from) {
+      this.cam = from;
+      this.userMoved = true;
+    }
+  }
+
+  /** Where the person moved the view to; null while it follows the picture. */
+  get view(): Camera | null {
+    return this.userMoved ? this.cam : null;
   }
 
   destroy(): void {

@@ -18,6 +18,7 @@ use crate::chat::diagnostics::Stage;
 use crate::chat::errors::{FailKind, chain};
 use crate::chat::http_wait::{Decoder, Waited, wait};
 use crate::chat::model::{Call, Failure, Model, Notice, Reply};
+use crate::chat::odd_answer::Opening;
 use crate::chat::retry::{self, Again, LONGEST_ASKED};
 use crate::chat::sse::SseParser;
 
@@ -98,11 +99,15 @@ impl HttpModel {
         };
         run.stage = Stage::Stream;
         let mut sse = SseParser::default();
+        // How it began, until an event comes: an answer that brings none may be no stream at all.
+        let mut opening = Opening::default();
         loop {
             let (events, end) = match wait(response.chunk(), cancel).await {
                 Waited::Done(Ok(Some(chunk))) => {
                     run.first_chunk();
-                    (sse.push(&chunk), false)
+                    let events = sse.push(&chunk);
+                    opening.take(&chunk, !events.is_empty());
+                    (events, false)
                 }
                 Waited::Done(Ok(None)) => (sse.finish(), true),
                 Waited::Done(Err(err)) => {
@@ -170,6 +175,14 @@ impl HttpModel {
             }
         }
         if !decoder.complete() {
+            if let Some(odd) = opening.odd(&self.name) {
+                return Err(Trial::new(odd.message, odd.kind, Stage::Stream)
+                    .again(Again {
+                        passes: odd.passes,
+                        ..Again::never()
+                    })
+                    .because("no-stream"));
+            }
             let message = format!(
                 "The connection to {} closed before the answer was complete",
                 self.name

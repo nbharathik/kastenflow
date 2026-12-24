@@ -17,6 +17,8 @@ export interface PreflightIssue {
   element: string | null;
   message: string;
   hint?: string;
+  /** What is wrong is a link (someone may still click it), or the still of an embedded page or a video (which is seen only until that plays). */
+  about?: "link" | "still";
 }
 
 /** What a format cannot keep as it is, and what it keeps instead. */

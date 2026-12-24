@@ -1,6 +1,7 @@
-// How this window shows things: theme, page font and width, favourites,
-// and how the Projects list is arranged. Preferences, not content, so they
-// live in the browser's storage.
+// How this window shows things: theme, page font and width, where pages
+// open. Preferences, not content, so they live in the browser's storage.
+// Favourites, pins and the like are among them too, but belong to the open
+// vault: each vault keeps its own (`vault-window.ts`).
 
 import { create } from "zustand";
 
@@ -8,8 +9,10 @@ import { applyMotion, MOTION_PREFS, type MotionPref } from "../../lib/motion";
 import { clampKeep, KEEP_DEFAULT } from "../../shell/keep-alive";
 import { applyAgentTint } from "./agent-tint";
 import { isOpens, type Opens } from "./opens";
-import { readSets, type TabSet } from "./tab-sets";
+import { upToDate } from "./prefs-version";
+import { names } from "./saved";
 import { ACCENTS, applyAccent, applyTheme, loadTheme, type Accent, type ThemePref } from "./theme";
+import { keep, listsIn, NO_LISTS, sharedLists, type VaultLists } from "./vault-window";
 
 export type PageFont = "default" | "serif" | "mono";
 
@@ -21,7 +24,7 @@ export const PAGE_WIDTHS: readonly PageWidth[] = ["normal", "wide", "full"];
 export type TextSize = "small" | "normal" | "large" | "xl";
 export const TEXT_SIZES: readonly TextSize[] = ["small", "normal", "large", "xl"];
 
-interface Stored {
+interface Stored extends VaultLists {
   font: PageFont;
   /** The size of page text, for every page that does not set its own. */
   textSize: TextSize;
@@ -30,12 +33,6 @@ interface Stored {
   spellcheck: boolean;
   /** The accent colour of buttons, selection and focus. */
   accent: Accent;
-  /** Paths of favourite notes, in the order they were added. */
-  favourites: string[];
-  /** Project folders in the order the person arranged them. */
-  projectOrder: string[];
-  /** Project folders pinned to the top of the Projects list. */
-  pinnedProjects: string[];
   /** The journal shows its list of days beside the page. */
   journalDays: boolean;
   /** Where a page picked in a calendar, table or board opens (Notion's peeks). */
@@ -44,12 +41,9 @@ interface Stored {
   newTabs: boolean;
   /** Home's sections in order, as Customize left them; null for the usual. */
   homeSections: string[] | null;
-  /** Home's recent list: the kind of thing it shows ("all", "page", "board"...), the project it is narrowed to (null for every one), and how it is laid out. */
+  /** Home's recent list: the kind of thing it shows ("all", "page", "board"...), and how it is laid out. */
   homeFilter: string;
-  homeProject: string | null;
   homeLayout: HomeLayout;
-  /** Tabs saved together under a name, to open again. */
-  tabSets: TabSet[];
   /** What the Calendar shows on its days. */
   calendarShow: CalendarShow;
   /** The day weeks start on: 1 Monday, 0 Sunday, 6 Saturday. */
@@ -62,14 +56,12 @@ interface Stored {
   foldedSections: string[];
   /** Where a plain click on a link or sub-page opens, unless the page says otherwise. */
   pageLinksOpen: Opens;
-  /** "Open to the right" puts the page in the tab already there (true) or adds a tab. */
+  /** "Open to the right" puts the page in the tab already there (true) or adds a tab beside it. */
   rightReplaces: boolean;
   /** The "+" on the tab strip makes new tabs in the pane to the right. */
   plusOpensRight: boolean;
   /** Quick notes and captures show under their project in the sidebar. */
   sidebarShowCards: boolean;
-  /** Pages pinned to the top of their project in the sidebar. */
-  pinnedPages: string[];
   /** The views pinned to the sidebar, in order, by their ids; null for the usual ones. */
   navPinned: string[] | null;
   /** The sidebar's "More views" list is open. */
@@ -84,6 +76,8 @@ interface Stored {
   subItemsOpen: Record<string, string[]>;
   /** Pages tint what an agent wrote today, with Keep and Undo on hover. Off unless turned on in the page menu. */
   agentTint: boolean;
+  /** Single letters act in lists (J, K, X, C, S…). Off for people whose assistive tools send letters of their own. */
+  singleKeys: boolean;
 }
 
 export type PropsFold = "shown" | "folded" | "auto";
@@ -147,13 +141,42 @@ interface PrefsState extends Stored {
 }
 
 const KEY = "kasten.prefs";
-const DEFAULTS: Stored = { font: "default", textSize: "normal", pageWidth: "normal", spellcheck: true, accent: "blue", favourites: [], projectOrder: [], pinnedProjects: [], journalDays: true, peekMode: "center", newTabs: false, homeSections: null, homeFilter: "all", homeProject: null, homeLayout: "list", tabSets: [], calendarShow: CALENDAR_SHOW, weekStart: 1, sidebarWidth: SIDEBAR_WIDTH.initial, motion: "system", foldedSections: [], pageLinksOpen: "here", rightReplaces: true, plusOpensRight: false, sidebarShowCards: false, pinnedPages: [], navPinned: null, moreViews: false, propsFold: "auto", propsFolded: {}, keepTabs: KEEP_DEFAULT, subItemsOpen: {}, agentTint: false };
-
-const names = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
+/** What a window starts with. Changing one of these reaches people who already use the app only with a move in `prefs-version.ts`. */
+const DEFAULTS: Stored = {
+  ...NO_LISTS,
+  font: "default",
+  textSize: "normal",
+  pageWidth: "normal",
+  spellcheck: true,
+  accent: "blue",
+  journalDays: true,
+  peekMode: "full",
+  newTabs: false,
+  homeSections: null,
+  homeFilter: "all",
+  homeLayout: "list",
+  calendarShow: CALENDAR_SHOW,
+  weekStart: 1,
+  sidebarWidth: SIDEBAR_WIDTH.initial,
+  motion: "system",
+  foldedSections: [],
+  pageLinksOpen: "here",
+  rightReplaces: false,
+  plusOpensRight: false,
+  sidebarShowCards: false,
+  navPinned: null,
+  moreViews: false,
+  propsFold: "auto",
+  propsFolded: {},
+  keepTabs: KEEP_DEFAULT,
+  subItemsOpen: {},
+  agentTint: false,
+  singleKeys: true,
+};
 
 function load(): Stored {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Stored> & { smallText?: unknown; fullWidth?: unknown };
+    const saved = upToDate(KEY) as Partial<Stored> & { smallText?: unknown; fullWidth?: unknown };
     const accent = ACCENTS.includes(saved.accent as Accent) ? (saved.accent as Accent) : "blue";
     // Before there were four sizes there was one switch, "Small text".
     const textSize = TEXT_SIZES.includes(saved.textSize as TextSize) ? (saved.textSize as TextSize) : saved.smallText === true ? "small" : "normal";
@@ -164,30 +187,26 @@ function load(): Stored {
     return {
       ...DEFAULTS,
       ...saved,
+      // The open vault brings its own.
+      ...NO_LISTS,
       accent,
       textSize,
       pageWidth,
-      favourites: Array.isArray(saved.favourites) ? saved.favourites : [],
-      projectOrder: names(saved.projectOrder),
-      pinnedProjects: names(saved.pinnedProjects),
       journalDays: saved.journalDays !== false,
-      peekMode: PEEKS.includes(saved.peekMode as PeekMode) ? (saved.peekMode as PeekMode) : "center",
+      peekMode: PEEKS.includes(saved.peekMode as PeekMode) ? (saved.peekMode as PeekMode) : "full",
       newTabs: saved.newTabs === true,
       homeSections: Array.isArray(saved.homeSections) ? names(saved.homeSections) : null,
       homeFilter: typeof saved.homeFilter === "string" ? saved.homeFilter : "all",
-      homeProject: typeof saved.homeProject === "string" ? saved.homeProject : null,
       homeLayout: saved.homeLayout === "grid" ? "grid" : "list",
-      tabSets: readSets(saved.tabSets),
       calendarShow: readShow(saved.calendarShow),
       weekStart: WEEK_STARTS.includes(saved.weekStart as WeekStart) ? (saved.weekStart as WeekStart) : 1,
       sidebarWidth: sidebarWidth(saved.sidebarWidth),
       motion: MOTION_PREFS.includes(saved.motion as MotionPref) ? (saved.motion as MotionPref) : "system",
       foldedSections: names(saved.foldedSections),
       pageLinksOpen: isOpens(saved.pageLinksOpen) ? saved.pageLinksOpen : "here",
-      rightReplaces: saved.rightReplaces !== false,
+      rightReplaces: saved.rightReplaces === true,
       plusOpensRight: saved.plusOpensRight === true,
       sidebarShowCards: saved.sidebarShowCards === true,
-      pinnedPages: names(saved.pinnedPages),
       navPinned: Array.isArray(saved.navPinned) ? names(saved.navPinned) : null,
       moreViews: saved.moreViews === true,
       keepTabs: clampKeep(saved.keepTabs),
@@ -195,16 +214,20 @@ function load(): Stored {
       propsFolded: foldChoices(saved.propsFolded),
       subItemsOpen: openRows(saved.subItemsOpen),
       agentTint: saved.agentTint === true,
+      singleKeys: saved.singleKeys !== false,
     };
   } catch {
     return DEFAULTS;
   }
 }
 
+/** The settings of `state`, without its actions and what belongs to a vault. */
+const settingsOf = (state: Stored): Partial<Stored> =>
+  Object.fromEntries((Object.keys(DEFAULTS) as (keyof Stored)[]).filter((key) => !(key in NO_LISTS)).map((key) => [key, state[key]]));
+
 function save(state: Stored): void {
-  const { font, textSize, pageWidth, spellcheck, accent, favourites, projectOrder, pinnedProjects, journalDays, peekMode, newTabs, homeSections, homeFilter, homeProject, homeLayout, tabSets, calendarShow, weekStart, sidebarWidth, motion, foldedSections, pageLinksOpen, rightReplaces, plusOpensRight, sidebarShowCards, pinnedPages, navPinned, moreViews, propsFold, propsFolded, keepTabs, subItemsOpen, agentTint } = state;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ font, textSize, pageWidth, spellcheck, accent, favourites, projectOrder, pinnedProjects, journalDays, peekMode, newTabs, homeSections, homeFilter, homeProject, homeLayout, tabSets, calendarShow, weekStart, sidebarWidth, motion, foldedSections, pageLinksOpen, rightReplaces, plusOpensRight, sidebarShowCards, pinnedPages, navPinned, moreViews, propsFold, propsFolded, keepTabs, subItemsOpen, agentTint }));
+    localStorage.setItem(KEY, JSON.stringify({ ...sharedLists(), ...settingsOf(state) }));
   } catch {
     // Preferences fall back to their defaults next time.
   }
@@ -217,6 +240,8 @@ export const usePrefs = create<PrefsState>()((set, get) => {
     if (patch.motion) applyMotion(patch.motion);
     if (patch.keepTabs !== undefined) set({ keepTabs: clampKeep(patch.keepTabs) });
     if (patch.agentTint !== undefined) applyAgentTint(patch.agentTint);
+    const lists = listsIn(patch);
+    if (Object.keys(lists).length > 0) keep(lists);
     save(get());
   };
   const stored = load();

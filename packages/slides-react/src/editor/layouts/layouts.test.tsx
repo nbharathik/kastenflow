@@ -2,6 +2,7 @@
 
 import { DeckEngine } from "@kasten-slides/wasm";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SlideView } from "../../render/index.ts";
@@ -298,6 +299,34 @@ describe("the layout designer", () => {
     fireEvent.click(within(root).getByRole("checkbox", { name: "Hide the theme's graphics" }));
     fireEvent.click(within(root).getByRole("button", { name: "Done" }));
     expect(session.deck.theme.layouts.find((l) => l.name === "title-body")?.hideMaster).toBe(true);
+  });
+
+  it("keeps what was drawn on the layout while the tab is hidden", async () => {
+    const kit = await mountDialogs({ blank: false, prepare: (engine) => void engine.apply("add_slide", { layout: "title-body", content: { title: "Findings", body: "- one" } }) });
+    kit.view.unmount();
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Dialogs session={kit.session} ui={kit.ui} />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    act(() => kit.ui.openLayoutDesign("title-body"));
+    const root = await screen.findByTestId("layout-designer", {}, { timeout: 60_000 });
+    const slots = () => screen.getByTestId("layout-designer").querySelectorAll(".ks-slide [data-placeholder]").length;
+    const before = slots();
+    fireEvent.click(within(root).getByRole("button", { name: "Add slot" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Picture/ }));
+    expect(slots()).toBe(before + 1);
+
+    view.rerender(tab("hidden"));
+    await act(async () => {});
+    view.rerender(tab("visible"));
+    await act(async () => {});
+
+    expect(slots()).toBe(before + 1);
+    fireEvent.click(within(screen.getByTestId("layout-designer")).getByRole("button", { name: "Done" }));
+    expect(kit.session.deck.theme.layouts.find((l) => l.name === "title-body")!.placeholders.at(-1)).toMatchObject({ kind: "image" });
+    expect(kit.errors).toEqual([]);
   });
 });
 

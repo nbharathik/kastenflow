@@ -5,7 +5,7 @@ import { memo } from "react";
 
 import { tint } from "../colors";
 import { useBoard, useBoardState } from "../context";
-import { setText } from "../state/gestures";
+import { putText, setText } from "../state/gestures";
 import { addChild } from "../state/making";
 import { StickyEditor } from "./editors";
 import { Resizer, SideHandles, sameNode, type BoardNodeProps } from "./parts";
@@ -22,7 +22,7 @@ export const StickyNode = memo(function StickyNode({ id, data, selected }: Board
       <SideHandles id={id} />
       {selected && <Resizer id={id} minWidth={100} minHeight={48} />}
       {editing ? (
-        <StickyEditor text={node.text ?? ""} onDone={(text) => setText(board, id, text)} onTab={() => void addChild(board, id)} />
+        <StickyEditor text={node.text ?? ""} onDone={(text) => setText(board, id, text)} onPut={(text) => putText(board, id, text)} onTab={() => void addChild(board, id)} />
       ) : (
         <StickyText text={node.text ?? ""} />
       )}

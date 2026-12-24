@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { boardChip, cardsChip, noteChip, searchChip, tagChip } from "./context";
-import { applyEvent, newThread, startTurn, type Answer } from "./thread";
+import { newThread, type Answer } from "./thread";
+import { applyEvent, startTurn } from "./thread-turn";
 import { cardFrom, describeCall, transcript } from "./transcript";
 
 const note = (path: string, title: string, words: number, extra: Partial<NoteMeta> = {}): NoteMeta => ({

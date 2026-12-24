@@ -2915,6 +2915,7 @@ name = "kasten-cli"
 version = "1.2.5"
 dependencies = [
  "git2",
+ "jiff",
  "kasten-core",
  "serde_json",
 ]
@@ -2945,6 +2946,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "jiff",
  "kasten-core",
  "rmcp",
  "serde",

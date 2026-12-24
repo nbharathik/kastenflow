@@ -1,5 +1,6 @@
 // What the presenter's window needs from this package, and nothing else: the speaker's view and the links that join it to the
-// window that presents. A narrow entry of its own so that this window does not load the editor, the exports or the text engine.
+// window that presents. A narrow entry of its own so that this window does not load the editor, the exports or the text editing. The
+// engine that slides are drawn with it does need, and `PresenterWindow` loads it.
 
 export { PresenterWindow } from "./present/PresenterWindow.tsx";
 export type { PresenterWindowProps } from "./present/PresenterWindow.tsx";

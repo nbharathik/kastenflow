@@ -4,20 +4,23 @@
 // again from disk.
 
 import type { BoardChange, NoteFile, NoteMeta, VaultClient } from "../../../../lib/vault/types";
+import type { NoticeHow } from "../../../workspace/notices";
 import type { Draft, OpenHow } from "../../../workspace/store";
 import type { BoardDoc } from "../model/apply";
 import { rectOf, shownRect } from "../model/geometry";
+import { leftAlone } from "../model/still-mine";
 import { forgetPreview } from "../nodes/nested-preview";
-import type { CommitOptions } from "./history";
+import type { CommitOptions, Stepped } from "./history";
 import { BoardHistory } from "./history";
 import { BoardQueue, Dropped, type Applied } from "./queue";
 import { createBoardStore, showDoc, startDrag, type BoardStore, type Drag } from "./store";
+import { BoardWords } from "./words";
 
 /** What a board needs from the rest of the app. */
 export interface BoardDeps {
   client: Pick<VaultClient, "board" | "boardApply" | "createBoard" | "saveAsset" | "importDiagram">;
   notes(): readonly NoteMeta[];
-  toast(text: string): void;
+  toast(text: string, how?: NoticeHow): void;
   open(path: string, how: OpenHow): void;
   /** A new note, not opened. */
   create(draft: Draft): Promise<NoteFile | null>;
@@ -25,6 +28,8 @@ export interface BoardDeps {
   trash(path: string): Promise<void>;
   /** Goes to another board in this tab (a nested one, or back up). */
   enter(path: string): void;
+  /** What a person calls this board. */
+  title(): string;
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -33,6 +38,10 @@ export class BoardController {
   readonly store: BoardStore;
   readonly queue: BoardQueue;
   readonly history: BoardHistory;
+  /** What is typed on the board and not in its file. */
+  readonly words = new BoardWords();
+  /** Gestures sent and not answered yet. */
+  private readonly going = new Set<Promise<unknown>>();
   private drag: Drag | null = null;
 
   constructor(
@@ -49,36 +58,85 @@ export class BoardController {
     return this.store.getState().doc;
   }
 
+  get title(): string {
+    return this.deps.title();
+  }
+
   node(id: string) {
     return this.doc.nodes.find((n) => n.id === id);
   }
 
   /** Sends one gesture's changes. Resolves with what the core made, or
    * null when it refused them (the message is shown, the board reloaded). */
-  async commit(changes: BoardChange[], options?: CommitOptions): Promise<Applied | null> {
-    if (changes.length === 0) return null;
+  commit(changes: BoardChange[], options?: CommitOptions): Promise<Applied | null> {
+    if (changes.length === 0) return Promise.resolve(null);
+    const run = this.send(changes, options);
+    this.going.add(run);
+    void run.finally(() => this.going.delete(run));
+    return run;
+  }
+
+  private async send(changes: BoardChange[], options?: CommitOptions): Promise<Applied | null> {
+    // Where each thing written on is, should it be gone when the words get there.
+    const places = new Map(changes.flatMap((c) => (c.kind === "text" ? [[c.id, this.node(c.id)] as const] : [])));
     try {
       const applied = await this.history.commit(changes, options);
+      this.words.landed(changes);
       forgetPreview(this.path);
       return applied;
     } catch (err) {
-      this.failed(err);
+      const said = err instanceof Dropped ? "the change before it was refused" : message(err);
+      // Written on something that was deleted elsewhere meanwhile: the words go on a sticky in its place.
+      const gone = changes.filter((c) => c.kind === "text" && c.text.trim() !== "" && !this.node(c.id)) as Extract<BoardChange, { kind: "text" }>[];
+      const kept = this.words.keep(changes.filter((c) => !(gone as BoardChange[]).includes(c)));
+      if (gone.length > 0) {
+        const again = gone.map((c): BoardChange => ({ kind: "sticky", text: c.text, x: places.get(c.id)?.x ?? 0, y: places.get(c.id)?.y ?? 0 }));
+        this.deps.toast(`The board was not changed: ${said}. What you typed is on a new sticky`, "failed");
+        void this.commit(again, { record: false });
+      } else if (kept) {
+        this.deps.toast(`The board was not changed: ${said}. What you typed is kept`, { failed: true, again: () => void this.flush() });
+      } else this.failed(err);
       return null;
     }
   }
 
+  /** Puts the words of open fields on the board, sends those kept from a refused change again, and waits for the answers. */
+  async flush(): Promise<void> {
+    this.words.write();
+    for (const change of this.words.take()) void this.commit([change]);
+    await Promise.all([...this.going]);
+    await this.queue.idle();
+  }
+
+  /** Whether something done or typed on the board is not in its file. */
+  get unsaved(): boolean {
+    return this.queue.busy || this.going.size > 0 || this.words.any;
+  }
+
   async undo(): Promise<void> {
-    await this.history.undo().catch((err: unknown) => this.failed(err));
+    await this.step("Undone", this.history.undo());
   }
 
   async redo(): Promise<void> {
-    await this.history.redo().catch((err: unknown) => this.failed(err));
+    await this.step("Redone", this.history.redo());
+  }
+
+  /** Says what an undo or a redo left alone, or that it was refused. */
+  private async step(done: "Undone" | "Redone", run: Promise<Stepped>): Promise<void> {
+    try {
+      const { did, kept } = await run;
+      if (did) forgetPreview(this.path);
+      const words = leftAlone(done, kept, did);
+      if (words) this.deps.toast(words);
+    } catch (err) {
+      this.failed(err);
+    }
   }
 
   private failed(err: unknown): void {
     if (err instanceof Dropped) return;
-    // Only the step that failed is gone (an undo already took its entry off the stack); earlier steps stay.
-    this.deps.toast(`The board was not changed: ${message(err)}`);
+    // Every step stays: a gesture that failed never became one, and an undo that failed is still there to try again.
+    this.deps.toast(`The board was not changed: ${message(err)}`, "failed");
   }
 
   /** Reads the board again after it changed on disk, when nothing is on

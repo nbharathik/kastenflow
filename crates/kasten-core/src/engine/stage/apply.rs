@@ -143,7 +143,7 @@ impl Kasten {
     /// The files of the set that cannot be put together with the vault as it
     /// is now: applying the set would write nothing.
     pub fn stale_changes(&self, set: &ChangeSet, now: Instant) -> Result<Vec<String>> {
-        Ok(self.classify(set, &now.rfc3339())?.stale)
+        Ok(self.classify(set, &now.stamp())?.stale)
     }
 
     /// Writes the set, as one commit: `Applied`, or `Stale` with the files
@@ -195,7 +195,7 @@ impl Kasten {
                 for path in set.files.keys() {
                     gone(self.writable(path))?;
                 }
-                let plan = self.classify(set, &now.rfc3339())?;
+                let plan = self.classify(set, &now.stamp())?;
                 if !plan.stale.is_empty() {
                     return Ok(Change {
                         message: String::new(),

@@ -10,17 +10,19 @@ import { boardTitle, useBoards } from "../boards/store";
 import { deckTitle, useDecks } from "../slides/store";
 import { titleOfPath } from "../diagrams/names";
 import { useDiagrams } from "../diagrams/store";
-import { dropDraft, isDraft, madeOf, newDraft, nowAt } from "./drafts";
+import { usePeek } from "../peek/store";
+import { draftSpec, dropDraft, isDraft, madeOf, newDraft, nowAt } from "./drafts";
 import { titleOf } from "./names";
 import { putBack, spotOf } from "./placing";
 import { saveRecent } from "./recent";
 import { dropStats } from "./note-stats";
-import { flushOpenPage, reloadOpenPage } from "./page/open-page";
+import { flushAllFor, flushOpenPage, reloadOpenPage } from "./page/open-page";
 import { usePrefs } from "./prefs";
 import type { WorkspaceState } from "./store-types";
 import * as tabs from "./tabs";
 import type { Layout } from "./tabs";
-import { noteAt, withSubPages } from "./tree";
+import { goingWith, noteAt, projectFolder } from "./tree";
+import { still, untouched } from "./undo";
 
 type SetState = (partial: Partial<WorkspaceState> | ((s: WorkspaceState) => Partial<WorkspaceState>)) => void;
 type GetState = () => WorkspaceState;
@@ -42,15 +44,19 @@ export type NoteActions = Pick<
   "create" | "newPage" | "ensureJournal" | "applyTemplate" | "takeTour" | "trash" | "restore" | "noteChanged" | "rename" | "duplicate" | "move" | "convert" | "renamed"
 >;
 
-/** A notice's Undo, which runs the op that takes the change back. */
-const undo = (run: () => Promise<unknown>) => ({ label: "Undo", run: () => void run() });
-
 /** A sentence for the notes whose links the op could not rewrite (held open, read-only): they still point at the old place. */
 export function leftBehind(paths: string[] | undefined, notes: NoteMeta[]): string {
   if (!paths || paths.length === 0) return "";
   const names = paths.slice(0, 3).map((p) => `“${noteAt(notes, p)?.title ?? p}”`);
   const more = paths.length > 3 ? ` and ${paths.length - 3} more` : "";
   return ` ${paths.length === 1 ? "A link" : "Links"} in ${names.join(", ")}${more} could not be updated, and still point${paths.length === 1 ? "s" : ""} at the old place.`;
+}
+
+/** Reads the lists of files that are not notes again, those of the kinds that changed; a project has any of them. */
+function loadFiles({ board = false, deck = false, diagram = false, folder }: { board?: boolean; deck?: boolean; diagram?: boolean; folder: boolean }): void {
+  if (board || folder) void useBoards.getState().load();
+  if (deck || folder) void useDecks.getState().load();
+  if (diagram || folder) void useDiagrams.getState().load();
 }
 
 /** The note actions, for the workspace store. */
@@ -103,14 +109,18 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       const deck = path.endsWith(".deck");
       // A diagram goes with its picture, which is not a page of its own.
       const diagram = path.endsWith(".drawio");
+      // A project's page takes all that is in the project's folder.
+      const folder = projectFolder(path);
+      const id = noteAt(get().notes, path)?.id;
       const title = board ? boardTitle(useBoards.getState().list, path) : deck ? deckTitle(useDecks.getState().list, path) : diagram ? titleOfPath(path) : (noteAt(get().notes, path)?.title ?? path);
       // Its sub-pages go with it, as in the core.
-      const going = board || deck || diagram ? [path] : withSubPages(get().notes, path);
-      // Typing waiting to be written goes into the note before it goes.
-      await flushOpenPage();
-      const trashed = await attempt((c) => c.trash(path));
+      const going = board || deck || diagram ? [path] : goingWith(get().notes, path);
+      // Typing waiting to be written goes into the note before it goes, and into every file of a project.
+      const trashed = await attempt((c) => flushAllFor(...going, ...(folder ? [folder] : [])).then(() => c.trash(path)));
       if (!trashed) return null;
       const gone = new Set(going);
+      // A page of the project that was never written in goes too: it would be made in a project that is not there.
+      const lost = (at: string) => gone.has(nowAt(at)) || (folder !== null && (nowAt(at).startsWith(folder) || folder === `projects/${draftSpec(at)?.project}/`));
       // Counts still waiting for a gone page must not bring it back into the list.
       going.forEach((p) => dropStats(p));
       going.forEach((p) => usePrefs.getState().moveFavourite(p, null));
@@ -119,18 +129,24 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
         notes: s.notes.filter((n) => !gone.has(n.path)),
         recent: s.recent.filter((p) => !gone.has(p)),
       }));
-      apply(going.reduce((layout, p) => tabs.forgetPath(layout, p), get().layout));
-      for (const p of going) if (get().stack.includes(p)) get().closeInStack(p);
-      if (board) {
-        // The trashed board's controller (and its undo) goes now, not after its grace period:
-        // a board put back is read afresh instead of drawn from a stale copy.
-        rekeyBoard(path);
-        void useBoards.getState().load();
-      }
-      if (deck) void useDecks.getState().load();
-      if (diagram) void useDiagrams.getState().load();
-      const along = going.length === 2 ? " and its sub-page" : going.length > 2 ? ` and ${going.length - 1} sub-pages` : "";
-      if (!quiet) get().toast(`Moved “${title}”${along} to the trash`, { label: "Undo", run: () => void get().restore(trashed) });
+      apply(tabs.forgetPaths(get().layout, lost));
+      for (const p of get().stack.filter(lost)) get().closeInStack(p);
+      const peek = usePeek.getState();
+      if (peek.peek && lost(peek.peek.path)) peek.close();
+      // A trashed board's controller (and its undo) goes now, not after its grace period:
+      // a board put back is read afresh instead of drawn from a stale copy.
+      if (board) rekeyBoard(path);
+      if (folder) for (const b of useBoards.getState().list) if (b.path.startsWith(folder)) rekeyBoard(b.path);
+      loadFiles({ board, deck, diagram, folder: folder !== null });
+      const along = folder ? ", with everything in it," : going.length === 2 ? " and its sub-page" : going.length > 2 ? ` and ${going.length - 1} sub-pages` : "";
+      if (!quiet)
+        get().toast(`Moved “${title}”${along} to the trash`, {
+          label: "Undo",
+          run: () => get().restore(trashed),
+          again: () => get().trash(path),
+          // The same page is back where it was, or for a board, deck or diagram, which have no id here, the op says when it is not.
+          fitsAgain: () => noteAt(get().notes, path)?.id === id,
+        });
       return trashed;
     },
 
@@ -170,9 +186,13 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       const note = await attempt((c) => c.restore(trashed));
       if (!note) return;
       upsert(note.meta);
-      // Sub-pages that went with it came back too.
+      // Sub-pages that went with it came back too, and all that was in a project.
       await get().refresh();
-      get().toast(`Restored “${note.meta.title}”`, { label: "Open", run: () => get().openPath(note.meta.path) });
+      const folder = projectFolder(note.meta.path);
+      if (folder) loadFiles({ folder: true });
+      // Another project may have taken its folder meanwhile: it is beside that one now.
+      const beside = folder && !trashed.endsWith(`/${note.meta.path}`) ? `, in the folder ${folder.slice("projects/".length, -1)}, as another project has its old one` : "";
+      get().toast(`Restored “${note.meta.title}”${beside}`, { label: "Open", run: () => get().openPath(note.meta.path) });
     },
 
     noteChanged(meta) {
@@ -181,12 +201,15 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
 
     async rename(path, title) {
       const was = noteAt(get().notes, path)?.title;
-      await flushOpenPage();
-      const renamed = await attempt((c) => c.rename(path, title));
+      const renamed = await attempt((c) => flushAllFor(path).then(() => c.rename(path, title)));
       if (!renamed) return;
       await get().renamed(path, renamed);
       const left = leftBehind(renamed.notRelinked, get().notes);
-      if (was !== undefined) get().toast(`Renamed “${was || "Untitled"}” to “${title}”${left ? "." : ""}${left}`, undo(() => get().rename(renamed.note.meta.path, was)));
+      if (was !== undefined) get().toast(`Renamed “${was || "Untitled"}” to “${title}”${left ? "." : ""}${left}`, {
+          label: "Undo",
+          run: () => get().rename(renamed.note.meta.path, was),
+          fits: () => still(renamed.note.meta, (n) => n.title),
+        });
       else if (left) get().toast(left.trim());
     },
 
@@ -196,7 +219,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       if (!note) return;
       upsert(note.meta);
       get().openPath(note.meta.path);
-      get().toast(`Made “${titleOf(note.meta)}”`, undo(() => get().trash(note.meta.path)));
+      get().toast(`Made “${titleOf(note.meta)}”`, { label: "Undo", run: () => get().trash(note.meta.path), fits: () => untouched(note) });
     },
 
     async move(path, project, quiet = false) {
@@ -208,7 +231,13 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       const left = leftBehind(note.notRelinked, get().notes);
       if (quiet && !left) return note.meta.path;
       const where = project ? (get().notes.find((n) => n.kind === "project" && n.project === project)?.title ?? project) : "Pages";
-      get().toast(`Moved “${titleOf(note.meta)}” to ${where}${left ? "." : ""}${left}`, spot ? { label: "Undo", run: () => void putBack(note.meta.path, spot) } : undefined);
+      get().toast(`Moved “${titleOf(note.meta)}” to ${where}${left ? "." : ""}${left}`, spot ? {
+        label: "Undo",
+        run: () => putBack(note.meta.path, spot),
+        fits: () => still(note.meta, (n) => [n.project, n.parent]),
+        again: () => get().move(path, project),
+        fitsAgain: () => JSON.stringify(spotOf(get().notes, path)) === JSON.stringify(spot),
+      } : undefined);
       return note.meta.path;
     },
 
@@ -220,7 +249,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       if (note.moves.length > 0) await get().renamed(path, { note, relinked: note.relinked }, note.moves);
       else upsert(note.meta);
       const back = was === "card" || was === "page" ? was : null;
-      get().toast(`“${note.meta.title}” is a ${kind} now`, back ? undo(() => get().convert(note.meta.path, back)) : undefined);
+      get().toast(`“${note.meta.title}” is a ${kind} now`, back ? { label: "Undo", run: () => get().convert(note.meta.path, back), fits: () => still(note.meta, (n) => n.kind) } : undefined);
     },
 
     async renamed(from, { note, relinked }, moves = []) {

@@ -92,7 +92,7 @@ function SignIn() {
       const link = await invoke<RevokeLink>("github_revoke_link");
       await openUrl(link.url);
     } catch (err) {
-      useWorkspace.getState().toast(message(err));
+      useWorkspace.getState().toast(message(err), "failed");
     }
   };
   return (

@@ -16,6 +16,9 @@ use crate::import::text::convert::{TextEnv, convert};
 use crate::import::text::levels::{Level, Levels, RunProps};
 use crate::import::theme::{chain_for, chain_plain};
 
+/// The style a deck draws words in that fill no slot and name none.
+pub const PLAIN: &str = "body";
+
 /// A list style that only sets a text colour, for the colour a shape's style gives its text.
 fn colour_layer(paint: Paint) -> Levels {
     Levels(vec![
@@ -31,13 +34,15 @@ fn colour_layer(paint: Paint) -> Levels {
 }
 
 /// The text of a `p:txBody`, for a shape that fills `slot` (or, with None, is not a placeholder).
+/// `drawn` is the style the deck draws the element's words in when they name none: that of the slot
+/// it fills there, `PLAIN` for anything else, or one of its own (a connector's label).
 pub fn text_of(
     cx: &mut Cx,
     shape: &Node,
     tx_body: &Node,
     slot: Option<&PhMatch>,
     default_valign: VAlign,
-    base_style: Option<&str>,
+    drawn: &str,
 ) -> Text {
     let deck = cx.env;
     let master = slot
@@ -67,12 +72,16 @@ pub fn text_of(
             }
             (
                 chain.below(deck.default_text.clone()),
-                "body".to_owned(),
+                PLAIN.to_owned(),
                 BodyProps::default(),
             )
         }
     };
-    let base = base_style.map_or(base, str::to_owned);
+    let base = if slot.is_none() && drawn != PLAIN {
+        drawn.to_owned()
+    } else {
+        base
+    };
     let own = tx_body
         .child("a:bodyPr")
         .map(BodyProps::read)
@@ -93,14 +102,22 @@ pub fn text_of(
         default_valign,
     };
     let mut sink = Sink(cx);
-    convert(tx_body, &env, &mut sink)
+    let mut text = convert(tx_body, &env, &mut sink);
+    // What the words leave out is what their style says, so they name it where they would be drawn in
+    // another: PowerPoint sets the words of a shape in 18 points and those of a list in 32.
+    if base != drawn {
+        for paragraph in &mut text.paragraphs {
+            paragraph.style = Some(base.clone());
+        }
+    }
+    text
 }
 
-/// The style non-placeholder text starts from: `body`, unless the master sets other text differently.
+/// The style non-placeholder text starts from: `PLAIN`, unless the master sets other text differently.
 fn other_style(cx: &Cx) -> String {
     if cx.env.styles.get("other").is_some() {
         "other".to_owned()
     } else {
-        "body".to_owned()
+        PLAIN.to_owned()
     }
 }

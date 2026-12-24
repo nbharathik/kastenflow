@@ -1,6 +1,7 @@
 //! Which imported notes are journal days: Obsidian's daily notes, found by
-//! the folder and date format in `.obsidian/daily-notes.json`, or else any
-//! note named as a day (`2026-09-23`).
+//! the folder and date format in `.obsidian/daily-notes.json` (or in the
+//! Periodic Notes plugin's settings), or else any note named as a day
+//! (`2026-09-23`).
 
 use std::fs;
 use std::path::Path;
@@ -32,9 +33,14 @@ pub(crate) struct DailyNotes {
 
 impl DailyNotes {
     pub fn read(root: &Path) -> DailyNotes {
-        let config: Option<Value> = fs::read_to_string(root.join(".obsidian/daily-notes.json"))
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok());
+        let settings = |file: &str| -> Option<Value> {
+            let text = fs::read_to_string(root.join(".obsidian").join(file)).ok()?;
+            serde_json::from_str(&text).ok()
+        };
+        let periodic = settings("plugins/periodic-notes/data.json")
+            .and_then(|all| all.get("daily").cloned())
+            .filter(|daily| daily.get("enabled").and_then(Value::as_bool) != Some(false));
+        let config = settings("daily-notes.json").or(periodic);
         let field = |key: &str| {
             config
                 .as_ref()
@@ -65,7 +71,7 @@ impl DailyNotes {
 }
 
 /// Reads `text` as a day in the moment.js `format`: `YYYY`, `MM`, `M`,
-/// `DD`, `D`, month names (`MMMM`, `MMM`), weekday names (`dddd`, `ddd`),
+/// `DD`, `D`, `Do` (`2nd`), month names (`MMMM`, `MMM`), weekday names (`dddd`, `ddd`),
 /// `[literal text]` and any other character as itself.
 pub(crate) fn parse_day(format: &str, text: &str) -> Option<String> {
     let (mut year, mut month, mut day) = (None, None, None);
@@ -108,6 +114,14 @@ pub(crate) fn parse_day(format: &str, text: &str) -> Option<String> {
             let (v, n) = digits(t, 2, 2)?;
             day = Some(v);
             (f, t) = (rest, &t[n..]);
+        } else if let Some(rest) = f.strip_prefix("Do") {
+            let (v, n) = digits(t, 1, 2)?;
+            day = Some(v);
+            let suffix = t.get(n..n + 2)?.to_lowercase();
+            if !matches!(suffix.as_str(), "st" | "nd" | "rd" | "th") {
+                return None;
+            }
+            (f, t) = (rest, &t[n + 2..]);
         } else if let Some(rest) = f.strip_prefix("D") {
             let (v, n) = digits(t, 1, 2)?;
             day = Some(v);
@@ -159,6 +173,15 @@ mod tests {
             parse_day("D MMM YYYY", "3 Sep 2026").as_deref(),
             Some("2026-09-03")
         );
+        assert_eq!(
+            parse_day("MMM Do, YYYY", "Oct 2nd, 2026").as_deref(),
+            Some("2026-10-02")
+        );
+        assert_eq!(
+            parse_day("MMMM Do, YYYY", "October 23rd, 2026").as_deref(),
+            Some("2026-10-23")
+        );
+        assert_eq!(parse_day("MMM Do, YYYY", "Oct 2, 2026"), None);
         assert_eq!(parse_day("YYYY-MM-DD", "2026-02-29"), None);
         assert_eq!(
             parse_day("YYYY-MM-DD", "2024-02-29").as_deref(),

@@ -1,7 +1,7 @@
 /* "Keep your notes safe": the guided backup setup. Tokens only. */
 .ui-modal.kasten-wiz-modal {
   width: min(100%, 520px);
-  margin-top: 8vh;
+  --modal-drop: 8vh;
   overflow-y: auto;
 }
 .kasten-wiz {

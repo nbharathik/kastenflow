@@ -74,6 +74,18 @@ export function shortDay(day: string): string {
   return SHORT_DAY.format(new Date(y, m - 1, d));
 }
 
+const BRIEF = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const BRIEF_YEAR = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const NEAR = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+
+/** "Today", "Tomorrow", "Yesterday"; else "Oct 2", with the year when it is not `today`'s. */
+export function nearDay(day: string, today: string): string {
+  const offset = daysBetween(today, day);
+  if (Math.abs(offset) > 1) return (day.slice(0, 4) === today.slice(0, 4) ? BRIEF : BRIEF_YEAR).format(dateOf(day));
+  const words = NEAR.format(offset, "day");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** "Thursday, 24 September 2026" for a YYYY-MM-DD day. */
 export function longDay(day: string): string {
   const [y, m, d] = day.split("-").map(Number);
@@ -81,25 +93,81 @@ export function longDay(day: string): string {
   return LONG_DAY.format(new Date(y, m - 1, d));
 }
 
-/** "24 Sep 2026" for a time stamp or a day: the day as written, whatever
- * the clock here says; "" for text that starts with no day. */
-export function stampDay(stamp: string): string {
-  const day = /^\s*(\d{4})-(\d{2})-(\d{2})/.exec(stamp);
-  if (!day) return "";
-  const date = new Date(2000, 0, 1);
-  date.setFullYear(Number(day[1]), Number(day[2]) - 1, Number(day[3]));
-  return SHORT_DATE.format(date);
+const STAMP = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ](.*)$)/i;
+
+/** The day a value names, `YYYY-MM-DD`: the day it was where it was written,
+ * as a stamp's first ten letters say. A stamp in UTC (ending in `Z`) does not
+ * say where, so it is the day it was here, as is a number, which is
+ * milliseconds. Null for anything that is not a day on the calendar. The
+ * core reads the same (`kasten_core::days::day_of`); `fixtures/days/` holds
+ * the cases both are held to. */
+export function dayOf(value: unknown): string | null {
+  if (typeof value === "number") return Number.isFinite(value) ? isoDay(new Date(value)) : null;
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  const match = STAMP.exec(text);
+  if (!match || !isRealDate(Number(match[1]), Number(match[2]), Number(match[3]))) return null;
+  if (match[4] && /z$/i.test(match[4])) {
+    const millis = Date.parse(text.replace(" ", "T").toUpperCase());
+    if (!Number.isNaN(millis)) return isoDay(new Date(millis));
+  }
+  return text.slice(0, 10);
 }
 
-/** "just now", "5 minutes ago", "yesterday", or a date. */
+/** A date value moved to `day`, keeping any time after the date. */
+export function movedValue(value: unknown, day: string): string {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!dayOf(text)) return day;
+  const moved = day + text.slice(10);
+  // A time in UTC may fall on the day before or after here.
+  const lands = dayOf(moved) ?? day;
+  return lands === day ? moved : addDays(day, daysBetween(lands, day)) + text.slice(10);
+}
+
+/** A stamp as a moment in milliseconds, for putting stamps in order; a day
+ * alone is its midnight here. Null for text that is none. */
+export function momentOf(stamp: string | null | undefined): number | null {
+  const text = stamp?.trim();
+  if (!text) return null;
+  if (isDay(text)) return dateOf(text).getTime();
+  const millis = Date.parse(text);
+  return Number.isNaN(millis) ? null : millis;
+}
+
+/** "24 Sep 2026" for a time stamp, a moment or a day; "" for what names no day. */
+export function stampDay(value: unknown): string {
+  const day = dayOf(value);
+  return day ? SHORT_DATE.format(dateOf(day)) : "";
+}
+
+const TIME = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+/** How every view writes a date a note holds: "2 Oct 2026", with the time when
+ * it has one; odd text as written. */
+export function readableDate(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "";
+  const text = stampDay(value);
+  if (!text || typeof value !== "string") return text || String(value).trim();
+  const raw = value.trim();
+  const time = /^.{10}[T ](\d{2}):(\d{2})/i.exec(raw);
+  if (!time || Number(time[1]) > 23 || Number(time[2]) > 59) return text;
+  // The clock as written; one in UTC says the time it was here.
+  const at = /z$/i.test(raw) ? new Date(momentOf(raw) ?? 0) : new Date(2000, 0, 1, Number(time[1]), Number(time[2]));
+  return `${text}, ${TIME.format(at)}`;
+}
+
+/** "just now", "5 minutes ago", "yesterday", "3 days ago", or a date. Days are
+ * counted on the calendar: what was at 23:00 is yesterday at 01:00. */
 export function relativeTime(millis: number, now = Date.now()): string {
   const seconds = Math.round((now - millis) / 1000);
   if (seconds < 45) return "just now";
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.round(hours / 24);
+  const days = daysBetween(isoDay(new Date(millis)), isoDay(new Date(now)));
+  if (days <= 0) {
+    const hours = Math.round(minutes / 60);
+    return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  }
   if (days === 1) return "yesterday";
   if (days < 7) return `${days} days ago`;
   return SHORT_DATE.format(new Date(millis));

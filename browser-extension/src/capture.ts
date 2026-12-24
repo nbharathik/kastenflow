@@ -55,6 +55,8 @@ export interface Built {
   kept: "selection" | "page" | "text" | "link";
   /** The text was cut to fit. */
   cut: boolean;
+  /** Its markup was too big, so the plain text of it went. */
+  plain?: boolean;
 }
 
 export interface BuildOptions {
@@ -76,7 +78,7 @@ export function build({ url, title, read, what, target, tags }: BuildOptions): B
   if (markup?.trim()) options.push({ request: { ...base, html: markup }, kept: what === "selection" ? "selection" : "page" });
   if (plain?.trim()) options.push({ request: { ...base, text: plain }, kept: what === "selection" ? "selection" : "text" });
   for (const option of options) {
-    if (size(option.request) <= MAX_BYTES) return { ...option, cut: false };
+    if (size(option.request) <= MAX_BYTES) return { ...option, cut: false, ...(option !== options[0] ? { plain: true } : {}) };
   }
   const last = options.at(-1);
   if (last?.request.text !== undefined) {
@@ -96,6 +98,24 @@ export function buildPaper({ url, title, tags }: { url: string; title: string; t
   return request();
 }
 
+/** How long a page may take to be read: one that hangs would hold the capture up for good. */
+const READ_MS = 10_000;
+
+/** Reads a tab; null when the browser will not, or when the page does not answer in time. */
+export async function readInTime(read: ReadTab, tabId: number): Promise<PageRead | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((then) => {
+    timer = setTimeout(() => then(null), READ_MS);
+  });
+  try {
+    return await Promise.race([read(tabId), late]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** What a picture's capture holds: its address, as a picture, in the page it is on. */
 const pictureHtml = (src: string): string => `<p><img src="${src.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}" alt=""></p>`;
 
@@ -110,7 +130,7 @@ export const MENU_ITEMS = [
 /** The capture a right-click asked for, going to `target`. Throws what went wrong, in words. */
 export async function requestFromMenu(click: MenuClick, tab: Tab | undefined, read: ReadTab, target: Target): Promise<Built> {
   const here = tab?.url ?? click.pageUrl;
-  const tabRead = async (): Promise<PageRead | null> => (tab?.id !== undefined && isWebPage(here) ? read(tab.id).catch(() => null) : null);
+  const tabRead = async (): Promise<PageRead | null> => (tab?.id !== undefined && isWebPage(here) ? readInTime(read, tab.id) : null);
   switch (click.menuItemId) {
     case "kasten-link": {
       if (!isWebPage(click.linkUrl)) throw new Error("Only web addresses can be sent to KastenFlow.");

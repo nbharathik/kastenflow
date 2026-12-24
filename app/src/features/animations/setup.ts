@@ -13,6 +13,7 @@ if (isTauri()) {
   setFrameSource((frame) => {
     let ended = false;
     let secret: string | null = null;
+    // A frame that cannot be closed is let go of when the app ends.
     const end = (it: string) => void tauriGeneratorBackend.closeFrame(it).catch(() => {});
     tauriGeneratorBackend.openFrame().then(
       (made) => {

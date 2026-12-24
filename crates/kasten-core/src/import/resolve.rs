@@ -1,11 +1,13 @@
 //! What a link in an imported note points at, found as Obsidian finds it:
 //! by path, or by name anywhere (the nearest when several share it). Links
 //! to notes become `[[Title]]` links, links to files point at where the
-//! files went; links to nothing imported stay as they were.
+//! files went; links to nothing imported stay as they were. A link to one
+//! block of a note (`[[Note#^id]]`) becomes a link to the note that shows the
+//! block's words.
 
 use std::collections::HashMap;
 
-use super::markdown::{Link, percent_decode, relative, rewrite_links, wiki_link};
+use super::markdown::{Link, link_path, percent_decode, relative, rewrite_links, wiki_link};
 
 /// Where something linked is now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,6 +16,8 @@ pub(crate) enum Target {
     Note(String),
     /// A file, by its vault path.
     File(String),
+    /// A whiteboard, by its vault path.
+    Board(String),
 }
 
 #[derive(Debug, Default)]
@@ -25,6 +29,11 @@ pub(crate) struct Resolver {
     by_name: HashMap<String, Vec<(String, Target)>>,
     /// By Notion's page id, for links to `notion.so` addresses.
     by_id: HashMap<String, Target>,
+    /// By another name a note goes by, lowercase.
+    by_alias: HashMap<String, Target>,
+    /// The words of the blocks something links to, by the note's title and
+    /// the block's id, both lowercase.
+    blocks: HashMap<(String, String), String>,
 }
 
 fn without_md(path: &str) -> &str {
@@ -76,7 +85,48 @@ impl Resolver {
 
     /// A file at `rel` in the source, now at `path` in the vault.
     pub fn add_file(&mut self, rel: &str, path: &str) {
-        self.add(rel, Target::File(path.to_owned()));
+        let target = Target::File(path.to_owned());
+        // `[[sketch.excalidraw]]` is `sketch.excalidraw.md`, which is no page here.
+        if without_md(rel) != rel {
+            self.add(without_md(rel), target.clone());
+        }
+        self.add(rel, target);
+    }
+
+    /// A canvas at `rel` in the source, now the board at `path`.
+    pub fn add_board(&mut self, rel: &str, path: &str) {
+        self.add(rel, Target::Board(path.to_owned()));
+    }
+
+    /// Where each file and board went, by its path in the source (lowercase).
+    pub fn moved_files(&self) -> HashMap<String, String> {
+        self.by_path
+            .iter()
+            .filter_map(|(rel, target)| match target {
+                Target::File(path) | Target::Board(path) => Some((rel.clone(), path.clone())),
+                Target::Note(_) => None,
+            })
+            .collect()
+    }
+
+    /// Another name for a note; a note really called that goes first.
+    pub fn add_alias(&mut self, alias: &str, title: &str) {
+        self.by_alias
+            .entry(alias.trim().to_lowercase())
+            .or_insert_with(|| Target::Note(title.to_owned()));
+    }
+
+    /// The words of the block `id` in the note `title`.
+    pub fn add_block(&mut self, title: &str, id: &str, words: &str) {
+        self.blocks
+            .insert((title.to_lowercase(), id.to_lowercase()), words.to_owned());
+    }
+
+    fn block(&self, title: &str, heading: Option<&str>) -> Option<&str> {
+        let id = heading?.strip_prefix('^')?;
+        self.blocks
+            .get(&(title.to_lowercase(), id.to_lowercase()))
+            .map(String::as_str)
     }
 
     /// A Notion page, by its 32-digit id.
@@ -119,9 +169,11 @@ impl Resolver {
             return self
                 .by_path
                 .get(&key)
-                .or_else(|| join(&folder.to_lowercase(), &key).and_then(|k| self.by_path.get(&k)));
+                .or_else(|| join(&folder.to_lowercase(), &key).and_then(|k| self.by_path.get(&k)))
+                .or_else(|| self.by_alias.get(&key));
         }
         self.nearest(&key, folder)
+            .or_else(|| self.by_alias.get(&key))
     }
 
     /// `[text](destination)` written in a note in `folder`; the
@@ -150,7 +202,7 @@ fn external(destination: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c))
 }
 
-fn is_image(path: &str) -> bool {
+pub(crate) fn is_image(path: &str) -> bool {
     let ext = path.rsplit_once('.').map(|(_, e)| e.to_lowercase());
     matches!(
         ext.as_deref(),
@@ -183,15 +235,63 @@ fn to_note(
     pipe: bool,
 ) -> String {
     let shown = alias.map(str::to_owned).or_else(|| {
-        let words = without_md(name_of(written.trim()));
-        (words.to_lowercase() != title.to_lowercase()).then(|| written.trim().to_owned())
+        let written = written.trim();
+        let title = title.to_lowercase();
+        let same = |words: &str| without_md(words).to_lowercase() == title;
+        // What is shown whole has no words of its own.
+        (!embed && !same(written) && !same(name_of(written))).then(|| written.to_owned())
     });
     wiki_link(embed, title, heading, shown.as_deref(), pipe)
 }
 
-/// `body`, for the note that will be at vault path `at` and was in
-/// `folder` of the source, with its links pointing where things went.
-pub(crate) fn rewrite_body(body: &str, at: &str, folder: &str, resolver: &Resolver) -> String {
+/// A link to one block of a note: to the note, showing the block's words.
+fn to_block(
+    resolver: &Resolver,
+    note: &str,
+    heading: Option<&str>,
+    alias: Option<&str>,
+    escaped_pipe: bool,
+) -> Option<String> {
+    let words = resolver.block(note, heading)?;
+    Some(wiki_link(
+        false,
+        note,
+        None,
+        Some(alias.unwrap_or(words)),
+        escaped_pipe,
+    ))
+}
+
+/// The heading a link names, without the ones it is under.
+fn last_heading(heading: &str) -> &str {
+    heading
+        .rsplit('#')
+        .find(|h| !h.trim().is_empty())
+        .unwrap_or(heading)
+}
+
+/// A link that opens a whiteboard.
+fn board_link(path: &str) -> String {
+    format!("kasten:board/{}", link_path(path))
+}
+
+/// `#page=3` after a PDF, as a link that opens it there.
+fn pdf_page(path: &str, fragment: Option<&str>) -> Option<String> {
+    let page = fragment?.strip_prefix("page=")?;
+    let page: String = page.chars().take_while(char::is_ascii_digit).collect();
+    (path.starts_with("sources/") && !page.is_empty())
+        .then(|| format!("kasten:pdf/{}?page={page}", link_path(path)))
+}
+
+/// `body`, for the note called `title` that will be at vault path `at` and
+/// was in `folder` of the source, with its links pointing where things went.
+pub(crate) fn rewrite_body(
+    body: &str,
+    at: &str,
+    title: Option<&str>,
+    folder: &str,
+    resolver: &Resolver,
+) -> String {
     rewrite_links(body, |link| match link {
         Link::Wiki {
             embed,
@@ -199,45 +299,58 @@ pub(crate) fn rewrite_body(body: &str, at: &str, folder: &str, resolver: &Resolv
             heading,
             alias,
             escaped_pipe,
-        } => match resolver.wiki(target, folder)? {
-            Target::Note(title) => Some(to_note(
-                *embed,
-                title,
-                heading.as_deref(),
-                target,
-                alias.as_deref(),
-                *escaped_pipe,
-            )),
-            Target::File(path) => {
-                let url = relative(at, path);
-                let caption = alias.as_deref().filter(|a| !is_size(a));
-                if *embed && is_image(path) {
-                    Some(format!("![{}]({url})", caption.unwrap_or(stem(path))))
-                } else {
-                    let name = name_of(target.trim());
-                    Some(format!("[{}]({url})", caption.unwrap_or(name)))
+        } => {
+            // `[[#Heading]]`: a place in the note itself.
+            let here = title.filter(|_| target.trim().is_empty());
+            let itself = here.map(|t| Target::Note(t.to_owned()));
+            let found = itself.as_ref().or_else(|| resolver.wiki(target, folder))?;
+            match found {
+                Target::Note(note) => to_block(
+                    resolver,
+                    note,
+                    heading.as_deref(),
+                    alias.as_deref(),
+                    *escaped_pipe,
+                )
+                .or_else(|| {
+                    let heading = heading.as_deref().map(last_heading);
+                    let shown = match (here, heading) {
+                        (Some(_), Some(heading)) => Some(alias.as_deref().unwrap_or(heading)),
+                        _ => alias.as_deref(),
+                    };
+                    Some(to_note(*embed, note, heading, target, shown, *escaped_pipe))
+                }),
+                Target::Board(path) if *embed => Some(format!("![[{path}]]")),
+                Target::Board(path) => {
+                    let name = alias.as_deref().unwrap_or(stem(target.trim()));
+                    Some(format!("[{name}]({})", board_link(path)))
+                }
+                Target::File(path) => {
+                    let url =
+                        pdf_page(path, heading.as_deref()).unwrap_or_else(|| relative(at, path));
+                    let caption = alias.as_deref().filter(|a| !is_size(a));
+                    if *embed && is_image(path) {
+                        Some(format!("![{}]({url})", caption.unwrap_or(stem(path))))
+                    } else {
+                        let name = name_of(target.trim());
+                        Some(format!("[{}]({url})", caption.unwrap_or(name)))
+                    }
                 }
             }
-        },
+        }
         Link::Markdown {
             image,
             text,
             destination,
-            title,
+            title: hover,
         } => {
+            let alias = |note: &str| {
+                (!text.eq_ignore_ascii_case(note) && !text.is_empty()).then_some(text.as_str())
+            };
             if external(destination) {
                 return match resolver.address(destination)? {
-                    Target::Note(note) => {
-                        let alias = (!text.eq_ignore_ascii_case(note)).then_some(text.as_str());
-                        Some(wiki_link(
-                            *image,
-                            note,
-                            None,
-                            alias.filter(|a| !a.is_empty()),
-                            false,
-                        ))
-                    }
-                    Target::File(_) => None,
+                    Target::Note(note) => Some(wiki_link(*image, note, None, alias(note), false)),
+                    _ => None,
                 };
             }
             let (path, fragment) = destination.split_once('#').unwrap_or((destination, ""));
@@ -247,22 +360,21 @@ pub(crate) fn rewrite_body(body: &str, at: &str, folder: &str, resolver: &Resolv
             let heading = (!fragment.is_empty()).then(|| percent_decode(fragment));
             match resolver.markdown(path, folder)? {
                 Target::Note(note) => {
-                    let alias = (!text.eq_ignore_ascii_case(note)).then_some(text.as_str());
-                    Some(wiki_link(
-                        *image,
-                        note,
-                        heading.as_deref(),
-                        alias.filter(|a| !a.is_empty()),
-                        false,
-                    ))
+                    to_block(resolver, note, heading.as_deref(), alias(note), false).or_else(|| {
+                        let heading = heading.as_deref().map(last_heading);
+                        Some(wiki_link(*image, note, heading, alias(note), false))
+                    })
                 }
+                Target::Board(board) => Some(format!("[{text}]({})", board_link(board))),
                 Target::File(file) => {
                     let bang = if *image { "!" } else { "" };
-                    let title = title
+                    let hover = hover
                         .as_deref()
                         .map(|t| format!(" {t}"))
                         .unwrap_or_default();
-                    Some(format!("{bang}[{text}]({}{title})", relative(at, file)))
+                    let url =
+                        pdf_page(file, heading.as_deref()).unwrap_or_else(|| relative(at, file));
+                    Some(format!("{bang}[{text}]({url}{hover})"))
                 }
             }
         }

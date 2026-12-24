@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { plainDeck } from "../render/testing/decks.ts";
 import { PresentMode } from "./PresentMode.tsx";
+import type { PresentMessage } from "./sync.ts";
 import { echoBus } from "./wire.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -97,6 +98,42 @@ describe("the show keeps the presenter's window in touch", () => {
     expect(screens.moveTo).toHaveBeenCalledWith("Projector");
     expect(present()).toBe("b");
     expect(onExit).not.toHaveBeenCalled();
+  });
+
+  it("says when its white screen comes and goes, and follows the other window's word for it without saying it back", async () => {
+    const bus = echoBus();
+    const presenter = bus.end("presenter");
+    const heard: PresentMessage[] = [];
+    presenter.subscribe((m) => void heard.push(m));
+    const states = () => heard.flatMap((m) => (m.type === "state" ? [{ paused: m.state.paused, white: m.state.white }] : []));
+    const white = () => host.querySelector<HTMLElement>(".ks-show-white")?.hidden === false;
+    await show(deckOf(slide("a"), slide("b")), { sync: bus.end("show") });
+    const press = (key: string) => act(async () => void document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    await press("w");
+    await wait();
+    expect(states().at(-1)).toEqual({ paused: false, white: true });
+    // A window that opens now is told of it with the deck.
+    presenter.post({ type: "hello" });
+    await wait();
+    expect(heard.findLast((m) => m.type === "deck")).toMatchObject({ state: { white: true } });
+    await press("b");
+    await wait();
+    expect(states().at(-1)).toEqual({ paused: true, white: false });
+    // The presenter brings the slide back, then puts the white screen up.
+    const said = states().length;
+    presenter.post({ type: "state", state: { indexh: 1, indexv: 0, paused: false, white: false } });
+    await wait();
+    expect([host.querySelector(".reveal.paused"), white(), present()]).toEqual([null, false, "b"]);
+    presenter.post({ type: "state", state: { indexh: 1, indexv: 0, paused: false, white: true } });
+    await wait();
+    expect(white()).toBe(true);
+    // What is said on the way (the slide, the end of the black screen) comes from the other window's own word, so nothing is echoed.
+    expect(states()).toHaveLength(said);
+    // A click there brings the slide back here, and is not a click on what is under the white screen.
+    presenter.post({ type: "click", at: { slide: "b", x: 0.5, y: 0.5 } });
+    await wait();
+    expect(white()).toBe(false);
+    expect(states().at(-1)).toEqual({ paused: false, white: false });
   });
 
   it("does not jump back to its own old position when the link gives it its own words", async () => {

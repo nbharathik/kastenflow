@@ -26,6 +26,7 @@ import type {
   NoteFile,
   NoteMeta,
   Placed,
+  ProjectContents,
   RelatedNote,
   Renamed,
   Saved,
@@ -41,7 +42,7 @@ import type { BackupStatus, CommitInfo, Emptied, VaultConfig, VaultRestore, Vaul
 import type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView } from "./tag-types";
 
 // Notes: see note-types.ts.
-export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, RelatedNote, Renamed, Saved, TaskRow, Trashed } from "./note-types";
+export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, Trashed } from "./note-types";
 
 // History, backup, settings and the check: see status-types.ts.
 export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, Problem, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
@@ -51,7 +52,7 @@ export type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, 
 
 // Sources and highlights: see source-types.ts.
 export type { Highlight, HighlightColor, HighlightEdit, NewHighlight, PdfRect, SourceHighlights, SourceInfo, SourceOps } from "./source-types";
-export type { ImportConflict, ImportConflictKind, ImportKind, ImportOps, ImportOptions, ImportSummary, Imported } from "./import-types";
+export type { ImportConflict, ImportConflictKind, ImportKind, ImportOps, ImportOptions, ImportProgress, ImportSummary, Imported } from "./import-types";
 
 // Find and replace across a page and its sub-pages: see replace-types.ts.
 export type { Expected, FindSpec, MatchSample, NoteMatches, ReplaceOps, ReplaceRequest, Replaced } from "./replace-types";
@@ -85,7 +86,7 @@ export type { AnimationDoc, AnimationInfo, AnimationOps, NewAnimation } from "./
 export type { AddedAsset, AssetEdit, AssetInfo, AssetOps, AssetSourceName, AssetUsage, ClipRect, DeckUse, NewAsset, PdfClip, SlideUse, UsePlace } from "./asset-types";
 
 // Whiteboards: see board-types.ts.
-export type { BoardAdded, BoardApplied, BoardChange, BoardDrawing, BoardEdge, BoardEnd, BoardInfo, BoardNode, BoardSide, BoardSource, BoardView, LineStyle, ShapeKind, SourceBranch } from "./board-types";
+export type { BoardAdded, BoardApplied, BoardChange, BoardDrawing, BoardEdge, BoardEnd, BoardInfo, BoardNode, BoardSide, BoardSource, BoardView, LineStyle, RawItems, ShapeKind, SourceBranch } from "./board-types";
 
 // Projects, saved collections, annotations, references, bundles, the health
 // report and the vault's revision: see project-, collection-, annotation-,
@@ -114,6 +115,15 @@ export interface VaultEvents {
 }
 
 /** Every vault operation the app uses. Each maps to one kasten-core op. */
+/** A note after one of its to-dos was ticked or unticked. */
+export interface TaskSet {
+  note: NoteFile;
+  /** The next one of a to-do that repeats, when ticking wrote it. */
+  next: { line: number; due: string; at?: string | null } | null;
+  /** Whether unticking took the next one back. */
+  takenBack: boolean;
+}
+
 export interface VaultClient
   extends SourceOps,
     ImportOps,
@@ -151,6 +161,8 @@ export interface VaultClient
   read(path: string): Promise<NoteFile>;
   create(note: NewNote): Promise<NoteFile>;
   saveBody(path: string, body: string, baseHash: string): Promise<Saved>;
+  /** Ticks or unticks the to-do on `line` of the body (from 0), if the note is still as `baseHash` says. One that repeats gets its next one in the same change, or loses it again. */
+  setTask(path: string, line: number, done: boolean, baseHash: string): Promise<TaskSet>;
   /** The starter kits on offer. */
   kits(): Promise<KitInfo[]>;
   /** Adds a starter kit in one change that Undo takes back. */
@@ -175,7 +187,11 @@ export interface VaultClient
   convert(path: string, kind: "card" | "page"): Promise<Placed>;
   /** Copies a page beside itself as "<title> (copy)" with a new id. */
   duplicate(path: string): Promise<NoteFile>;
+  /** Moves a note, board, deck or diagram to the trash, a project's page
+   * with everything in the project's folder; resolves to where it went. */
   trash(path: string): Promise<string>;
+  /** What goes to the trash with the project whose page is at `path`. */
+  projectContents(path: string): Promise<ProjectContents>;
   /** The vault's day, or with `project` that project's day (made if new). */
   journal(date: string, project?: string | null): Promise<NoteFile>;
   applyTemplate(path: string, template: string, date: string): Promise<NoteFile>;

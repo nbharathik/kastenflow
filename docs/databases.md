@@ -64,6 +64,9 @@ sub-page), so the structure shows in the sidebar too.
   switches to **Match any**. (One switch for the whole list, not nested groups.)
 - **More filter conditions:** for number and formula properties, *is more than*, *is at
   least*, *is less than* and *is at most*.
+- **Filters by day:** type a day ("2 oct", "next friday") or take a word that moves with
+  today, such as *Today*, *This week*, *Next 7 days* or *Overdue* (what is done is never
+  overdue).
 - **Display options** (view bar): *Wrap cells* (up to two lines), *Freeze the title
   column* (it stays in place when you scroll sideways; on by default), *Show
   calculations*, and the row height, *Comfortable* or *Compact*.
@@ -84,7 +87,7 @@ sub-page), so the structure shows in the sidebar too.
   | **Move to** | Moves the pages to a project or the library. |
   | **Add to board** | Puts them on a whiteboard. |
   | **Duplicate** | Makes a copy of each. |
-  | **Trash** | Moves them to the trash. Over five pages it asks first. |
+  | **Trash** | Moves them to the trash. Over five pages, or with a project among them, it asks first. |
 
 - Set property, tags, Move to and Add to board are **one change**: one **Undo** in the
   notice undoes all of them. Rows that already had the value are skipped and counted

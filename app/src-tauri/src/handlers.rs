@@ -17,7 +17,8 @@ use crate::{
 pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     guard::commands(tauri::generate_handler![
         // --- core / vault
-        closing::pages_written,
+        closing::closing_answer,
+        closing::ask::pages_saved,
         main_window::app_ready,
         startup::startup_marks,
         main_window::remember_theme,
@@ -34,6 +35,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::notes::create_note,
         commands::notes::capture_note,
         commands::notes::save_note_body,
+        commands::notes::set_note_task,
         commands::notes::set_note_meta,
         commands::notes::trash_note,
         commands::notes::journal_day,
@@ -58,6 +60,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::sources::highlight_card,
         commands::imports::plan_import,
         commands::imports::import_notes,
+        commands::imports::cancel_import,
         commands::imports::undo_commit,
         commands::replace::find_under,
         commands::replace::replace_under,
@@ -430,6 +433,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         // --- projects (1.2)
         commands::projects::set_project_state,
         commands::projects::project_summaries,
+        commands::projects::project_contents,
         commands::projects::list_setups,
         commands::projects::preview_setup,
         commands::projects::apply_setup,

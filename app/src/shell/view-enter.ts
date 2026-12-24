@@ -1,7 +1,10 @@
 // A view fades in as a pane moves to it, so the change reads as one step
 // rather than a flash. The first view of a pane shows at once, a tab shown
 // again after being kept ready shows at once (it was never gone), typing
-// never triggers it, and it takes no time while motion is off.
+// never triggers it, and it takes no time while motion is off. The view
+// itself fades: a transition of the whole window (`startViewTransition`)
+// takes a picture first and keeps the pointer from the page while it runs,
+// so the change came late and the next click was lost.
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
@@ -19,8 +22,6 @@ export function useViewEnter(element: RefObject<HTMLElement | null>, place: stri
     if (last.current === place) return;
     last.current = place;
     if (first && !fadeOnMount) return;
-    // A view transition (lib/view-transition.ts) is already fading the change.
-    if (document.documentElement.hasAttribute("data-view-transition")) return;
     const el = element.current;
     const ms = motionMs(VIEW_FADE_MS);
     if (!el || ms === 0 || typeof el.animate !== "function") return;

@@ -18,7 +18,7 @@ const paneTabs = (pane: number) => state().layout.panes[pane]!.tabs.map((t) => t
 
 beforeEach(async () => {
   localStorage.clear();
-  usePrefs.setState({ newTabs: false, peekMode: "center", rightReplaces: true });
+  usePrefs.setState({ newTabs: false, peekMode: "full", rightReplaces: false });
   usePeek.setState({ peek: null });
   useWorkspace.setState({ ...derive(initialLayout()), stack: [], stackOpen: false, recent: [], toasts: [] });
   await state().connect({ client: new MemoryVault(SEED) });
@@ -57,6 +57,7 @@ describe("going to a place", () => {
   });
 
   it("opens a deck as a full tab, never in a peek", () => {
+    usePrefs.getState().set({ peekMode: "center" });
     state().openPath("talks/pitch.deck", "peek");
     expect(usePeek.getState().peek).toBeNull();
     expect(paneTabs(0)).toEqual(["home", "talks/pitch.deck"]);
@@ -66,7 +67,7 @@ describe("going to a place", () => {
     expect(paneTabs(0)).toContain("talks/other.deck");
   });
 
-  it("opens to the right: a pane is made, then the next page replaces the tab there", () => {
+  it("opens to the right: a pane is made, then the next page gets a tab there", () => {
     state().openPath("library/a.md");
     state().openPath("library/b.md", "right");
     expect(state().layout.panes).toHaveLength(2);
@@ -76,17 +77,17 @@ describe("going to a place", () => {
     state().focusPane(state().layout.panes[0]!.id);
     state().openPath("library/c.md", "right");
     expect(state().layout.panes).toHaveLength(2);
-    expect(paneTabs(1)).toEqual(["library/c.md"]);
+    expect(paneTabs(1)).toEqual(["library/b.md", "library/c.md"]);
     expect(state().place.path).toBe("library/c.md");
     expect(state().recent[0]).toBe("library/c.md");
   });
 
-  it("adds a tab to the right when asked not to replace", () => {
-    usePrefs.getState().set({ rightReplaces: false });
+  it("replaces the tab to the right when asked to", () => {
+    usePrefs.getState().set({ rightReplaces: true });
     state().openPath("library/a.md");
     state().openPath("library/b.md", "right");
     state().focusPane(state().layout.panes[0]!.id);
     state().openPath("library/c.md", "right");
-    expect(paneTabs(1)).toEqual(["library/b.md", "library/c.md"]);
+    expect(paneTabs(1)).toEqual(["library/c.md"]);
   });
 });

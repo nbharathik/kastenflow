@@ -3,6 +3,7 @@
 // date's months by time, the rest by name; "No value" last). With sub-items a
 // sub-item stays under its parent, in the parent's group. Pure, unit tested.
 
+import { dayOf } from "../../../../lib/dates";
 import type { NoteMeta, PropDef, TagSchema, TagView } from "../../../../lib/vault/types";
 import { spans, valueOf } from "../../model";
 
@@ -58,8 +59,8 @@ const textOf = (value: unknown): string => (typeof value === "string" ? value.tr
 
 /** The month a date value falls in, as "2026-03", or "". */
 function monthOf(value: unknown): string {
-  if (typeof value === "number" && Number.isFinite(value)) return new Date(value).toISOString().slice(0, 7);
-  return typeof value === "string" && /^\d{4}-\d{2}/.test(value) ? value.slice(0, 7) : "";
+  const month = typeof value === "string" ? /^\d{4}-\d{2}(?!\d)/.exec(value)?.[0] : undefined;
+  return dayOf(value)?.slice(0, 7) ?? month ?? "";
 }
 
 /** The id of the group a note is in; null for "No value". */

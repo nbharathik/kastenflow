@@ -1,12 +1,14 @@
-// The page menu ("Page options" in the top bar): what it offers, in order. Icon
-// rows first, then Page, then the submenus View, Present & export and Project,
-// then Ask AI and Move to Trash. The style controls (font, size, width) sit
-// between the icon rows and Page. Every row has a palette command (PALETTE_IDS).
+// The page menu ("Page options" in the top bar): what it offers, in order. The
+// link and where to open the page, the style controls (font, size, width), what
+// is done to the page, then the submenus View, Present & export and Project, and
+// Ask AI. Move to Trash stays in view at the foot while the rest scrolls. Every
+// row has a palette command (PALETTE_IDS).
 
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
 import { homeItem, saveSetupItem, smartProjectItems, templateItems } from "../features/projects/home-menu";
+import { movePageToTrash } from "../features/projects/trash/request";
 import { smartAvailable } from "../features/smart/availability";
 import { keyHint } from "../features/shortcuts/store";
 import { saveAsTemplate } from "../features/templates/kits";
@@ -47,10 +49,10 @@ export interface PageMenuState {
 /** The palette command each row has, by the row's label. */
 export const PALETTE_IDS: Record<string, string> = {
   "Copy link": "copy-link",
+  "New tab": "new-tab",
+  "Split view": "split",
+  "Side peek": "peek-page",
   "Open links from this page in…": "page-opens",
-  "Open in new tab": "new-tab",
-  "Open in split view": "split",
-  "Open in side peek": "peek-page",
   Duplicate: "duplicate",
   "Move to…": "move",
   "Save as template": "save-template",
@@ -122,12 +124,26 @@ export async function mapPage(note: NoteMeta): Promise<void> {
     openPath(path);
     if (created) toast(`Made “${note.title} map”: Tab on a branch grows it`);
   } catch (err) {
-    toast(err instanceof Error ? err.message : String(err));
+    toast(err instanceof Error ? err.message : String(err), "failed");
   }
+}
+
+/** The rows with the key of the command each one shares, so the person's own keys show at the right. */
+function withKeys(entries: MenuEntry[]): MenuEntry[] {
+  return entries.map((entry) => {
+    if (entry === "divider" || !("label" in entry)) return entry;
+    if ("submenu" in entry) return { ...entry, submenu: withKeys(entry.submenu) };
+    const command = PALETTE_IDS[entry.label];
+    return command && !entry.hint && !entry.command ? { ...entry, command } : entry;
+  });
 }
 
 /** The page menu's rows for `state`. */
 export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
+  return withKeys(rowsOf(state));
+}
+
+function rowsOf(state: PageMenuState): MenuEntry[] {
   const { note, smart, smartPage = false, hasMap, sourceOpen, chooseOpens, foldable = true } = state;
   const ws = () => useWorkspace.getState();
   const shell = useShell.getState();
@@ -183,15 +199,19 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
     { label: note.locked ? "Unlock for agents" : "Lock for agents", icon: icon("agent"), onSelect: () => void setLocked(note, !note.locked) },
   ];
 
+  const opens: MenuEntry[] = [
+    { label: "New tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => ws().openPath(note.path, "tab") },
+    { label: "Split view", icon: icon("split"), hint: keyHint("split"), onSelect: () => ws().splitRight() },
+    { label: "Side peek", icon: icon("peek-side"), onSelect: () => ws().openPath(note.path, "peek-side") },
+    "divider",
+    { label: "Open links from this page in…", icon: icon("open"), onSelect: chooseOpens },
+  ];
+
   return [
     { label: "Copy link", icon: icon("link"), hint: "[[ ]]", onSelect: () => void navigator.clipboard?.writeText(linkFor(note, ws().notes)) },
-    { label: "Open in new tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => ws().openPath(note.path, "tab") },
-    { label: "Open in split view", icon: icon("split"), hint: keyHint("split"), onSelect: () => ws().splitRight() },
-    { label: "Open in side peek", icon: icon("peek-side"), onSelect: () => ws().openPath(note.path, "peek-side") },
-    { label: "Open links from this page in…", icon: icon("open"), onSelect: chooseOpens },
+    { label: "Open in", icon: icon("open"), submenu: opens },
     "divider",
     { id: "style", custom: <PageStyle path={note.path} /> },
-    { heading: "Page" },
     ...pageRows,
     "divider",
     { label: "View", icon: icon("code"), submenu: view },
@@ -199,7 +219,6 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
     ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
     "divider",
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
-    "divider",
-    { label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => void ws().trash(note.path) },
+    { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },
   ];
 }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays } from "../../../../lib/dates";
+import { addDays, nearDay } from "../../../../lib/dates";
 import type { NoteMeta, PropDef } from "../../../../lib/vault/types";
 import { optionSwatch } from "../../../panel/properties/schemas";
 import { metaFor } from "../../../workspace/preview/note-meta";
-import { MAX_CHIPS, cardChips, dateText, tintOf } from "./values";
+import { MAX_CHIPS, cardChips, tintOf } from "./values";
 
 const TODAY = "2026-09-24";
 
@@ -29,11 +29,11 @@ const said = (days: number) => {
 
 describe("kanban card values", () => {
   it("says near days in words and others briefly, with the year only when it is not this one", () => {
-    expect(dateText(TODAY, TODAY)).toBe(said(0));
-    expect(dateText(addDays(TODAY, 1), TODAY)).toBe(said(1));
-    expect(dateText(addDays(TODAY, -1), TODAY)).toBe(said(-1));
-    expect(dateText("2026-10-02", TODAY)).toBe(new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(2026, 9, 2)));
-    const nextYear = dateText("2027-01-05", TODAY);
+    expect(nearDay(TODAY, TODAY)).toBe(said(0));
+    expect(nearDay(addDays(TODAY, 1), TODAY)).toBe(said(1));
+    expect(nearDay(addDays(TODAY, -1), TODAY)).toBe(said(-1));
+    expect(nearDay("2026-10-02", TODAY)).toBe(new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(2026, 9, 2)));
+    const nextYear = nearDay("2027-01-05", TODAY);
     expect(nextYear).toBe(new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(2027, 0, 5)));
     expect(nextYear).toContain("2027");
   });
@@ -45,7 +45,7 @@ describe("kanban card values", () => {
       TODAY,
     );
     expect(chips.map((c) => [c.kind, c.text])).toEqual([
-      ["date", dateText("2026-10-02", TODAY)],
+      ["date", nearDay("2026-10-02", TODAY)],
       ["select", "High"],
       ["select", "ux"],
       ["select", "later"],

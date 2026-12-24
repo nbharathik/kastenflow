@@ -135,6 +135,14 @@ fn names_on_path_are_tried_in_order_whatever_folder_they_are_in() {
 }
 
 #[test]
+fn a_file_in_the_folder_it_runs_in_is_not_a_browser_the_person_installed() {
+    let installed = std::env::temp_dir().join("bin");
+    let entries = [Path::new(""), Path::new("."), Path::new("bin"), &installed];
+    let path = std::env::join_paths(entries).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(search(&[("PATH", Path::new(&path))]).path, [installed]);
+}
+
+#[test]
 fn a_file_that_cannot_be_run_is_not_a_browser() {
     let dir = Scratch::new("not-exec");
     let file = dir.0.join("bin/chromium");

@@ -5,7 +5,7 @@
 // too (a right-click that does not move still opens the menu). Presenting
 // (usePresentation) shows the sections one at a time and nothing else.
 
-import { Background, BackgroundVariant, ConnectionMode, MiniMap, ReactFlow, SelectionMode, useReactFlow, useStore, type Viewport } from "@xyflow/react";
+import { Background, BackgroundVariant, ConnectionMode, MiniMap, ReactFlow, SelectionMode, useReactFlow, useStore, useStoreApi, type Viewport } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 
 import { Kbd } from "../../../ui/Kbd";
@@ -64,10 +64,21 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   const minimap = useBoardPrefs((s) => s.minimap);
   const doubleClick = useBoardPrefs((s) => s.doubleClick);
   const focus = useBoardState((s) => s.focus);
-  const [start] = useState<Viewport | undefined>(() => viewOf(board.path));
+  const [start, setStart] = useState<Viewport | undefined>(() => viewOf(board.path));
   // Fitting waits for nodes: on an empty board React Flow would fit the
   // first card or stroke the moment it appeared, and the view would jump.
   const [fit] = useState(() => !start && board.doc.nodes.length > 0);
+  // React Flow makes its view anew each time the tab is shown again, so that starts where this one was left.
+  const drawing = useStoreApi();
+  useEffect(() => {
+    return () => {
+      // Never seen yet: it is still to be fitted.
+      if (!viewOf(board.path)) return;
+      const [x, y, zoom] = drawing.getState().transform;
+      rememberView(board.path, { x, y, zoom });
+      setStart({ x, y, zoom });
+    };
+  }, [board.path, drawing]);
   const handlers = useFlowHandlers(board);
   const [help, setHelp] = useState(false);
   const [finding, setFinding] = useState(false);
@@ -194,7 +205,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
         edgeTypes={EDGE_TYPES}
         {...(presenting ? { onNodesChange: handlers.onNodesChange, onEdgesChange: handlers.onEdgesChange } : handlers)}
         defaultViewport={start}
-        fitView={fit}
+        fitView={fit && !start}
         fitViewOptions={FIT}
         onMoveEnd={(_, view) => {
           rememberView(board.path, view);
