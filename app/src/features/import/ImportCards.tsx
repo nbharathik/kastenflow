@@ -26,7 +26,9 @@ const LABELS: Record<ImportKind, string> = {
 /** A card that comes takes the keys: what was pressed to bring it is gone or switched off. */
 function useArrival() {
   const card = useRef<HTMLElement>(null);
-  useEffect(() => card.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    card.current?.focus({ preventScroll: true });
+  }, []);
   return card;
 }
 

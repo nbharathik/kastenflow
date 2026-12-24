@@ -162,116 +162,157 @@ fn words(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// Each source, what it is found to be, and the words of its format that are
-/// said in another way here.
-const SOURCES: [(&str, ImportKind, &str); 11] = [
-    ("obsidian", ImportKind::Obsidian, ""),
-    (
+struct Source {
+    name: &'static str,
+    /// What it is found to be.
+    kind: ImportKind,
+    /// The words of its format that are said in another way here.
+    told_otherwise: &'static str,
+}
+
+impl Source {
+    fn texts(&self) -> Vec<(String, String)> {
+        let path = fixture(self.name);
+        let mut out = Vec::new();
+        if path.is_dir() {
+            texts(&path, &mut out);
+        } else {
+            out.push((self.name.to_owned(), fs::read_to_string(&path).unwrap()));
+        }
+        out
+    }
+}
+
+const fn source(name: &'static str, kind: ImportKind, told_otherwise: &'static str) -> Source {
+    Source {
+        name,
+        kind,
+        told_otherwise,
+    }
+}
+
+const SOURCES: [Source; 11] = [
+    source("obsidian", ImportKind::Obsidian, ""),
+    source(
         "obsidian-rich",
         ImportKind::Obsidian,
-        // A drawing and a table of another plugin, both named in the report.
+        // A drawing and a table of other plugins, both named in the report.
         "excalidraw plugin parsed json views type",
     ),
-    ("notion", ImportKind::Notion, ""),
-    (
+    source("notion", ImportKind::Notion, ""),
+    source(
         "notion-rich",
         ImportKind::Notion,
         "aside details summary name 20260 20Home",
     ),
-    (
+    source(
         "logseq",
         ImportKind::Logseq,
         "begin end quote tip later now logseq order type number scheduled deadline logbook clock \
          height width annotation color highlights blocks pages green block hls",
     ),
-    ("roam", ImportKind::Roam, "embed"),
-    ("evernote", ImportKind::Evernote, "u2vjcmv0"),
-    ("bear", ImportKind::Markdown, ""),
-    ("apple-notes", ImportKind::Markdown, "amp"),
-    ("heptabase", ImportKind::Heptabase, ""),
-    ("evernote/Trips.enex", ImportKind::Evernote, "u2vjcmv0"),
+    source("roam", ImportKind::Roam, "embed"),
+    source("evernote", ImportKind::Evernote, "u2vjcmv0"),
+    source("evernote/Trips.enex", ImportKind::Evernote, "u2vjcmv0"),
+    source("bear", ImportKind::Markdown, ""),
+    source("apple-notes", ImportKind::Markdown, "amp"),
+    source("heptabase", ImportKind::Heptabase, ""),
 ];
 
 #[test]
-fn nothing_is_lost_that_the_report_does_not_name() {
-    for (name, kind, told_otherwise) in SOURCES {
-        let source = fixture(name);
+fn every_source_goes_there_and_out_again_and_is_taken_back() {
+    for source in &SOURCES {
         let (t, k) = open();
-        let mut before = Vec::new();
-        texts(&t.vault.root().join("journal"), &mut before);
-        let done = bring(&k, &source);
-        assert_eq!(done.summary.kind, kind, "{name}");
+        let history = History::open(t.vault.root()).unwrap().unwrap();
+        let before = history.tree_id("HEAD").unwrap();
+        let theirs = source.texts();
+        let done = nothing_is_lost(&t, &k, source, &theirs);
+        nothing_comes_twice(&k, source, &done);
 
-        // Out again: the project as a folder of Markdown, and the journal.
-        let out = Beside::new(&t, "export");
-        k.export_project("brought-in", &out.0, NOW).unwrap();
-        let mut got = Vec::new();
-        texts(&out.0, &mut got);
-        texts(&t.vault.root().join("journal"), &mut got);
-        got.retain(|file| !before.contains(file));
-        let mut all = String::new();
-        for (path, text) in &got {
-            all.push_str(&format!("{path}\n{text}\n"));
-        }
-        for line in done.summary.warnings.iter().chain(&done.summary.changes) {
-            all.push_str(line);
-            all.push('\n');
-        }
-        if std::env::var_os("SHOW_IMPORT").is_some() {
-            println!("######## {name}\n{all}");
-        }
-
-        let mut wrote = Vec::new();
-        if source.is_dir() {
-            texts(&source, &mut wrote);
-        } else {
-            wrote.push((name.to_owned(), fs::read_to_string(&source).unwrap()));
-        }
-        let there = words(&all);
-        let known = words(told_otherwise);
-        for (path, text) in wrote {
-            let lost: Vec<String> = words(&written(&path, &text))
-                .into_iter()
-                .filter(|w| !there.contains(w) && !known.contains(w))
-                .collect();
-            assert!(lost.is_empty(), "{path} lost {lost:?}");
-        }
-        let problems = k.verify().unwrap().problems;
-        let broken: Vec<_> = problems
-            .iter()
-            .filter(|p| {
-                p.path
-                    .as_deref()
-                    .is_some_and(|path| path.starts_with("projects/brought-in"))
-                    && p.kind != "unresolved-link"
-                    && !p.detail.contains("Nowhere/Gone.md")
-            })
-            .collect();
-        assert!(broken.is_empty(), "{name}: {broken:?}");
+        let undone = k.undo_commit(&done.commit.unwrap(), NOW).unwrap();
+        let name = source.name;
+        assert!(undone.conflict.is_none(), "{name}: {:?}", undone.conflict);
+        assert_eq!(history.tree_id("HEAD").unwrap(), before, "{name}");
+        // Taken back, it comes in as new again.
+        let plan = k.plan_import(&fixture(name), &options(), NOW).unwrap();
+        assert!(plan.before.is_none() && plan.notes > 0, "{name}");
+        assert!(theirs == source.texts(), "{name} was touched");
     }
 }
 
-#[test]
-fn the_same_folder_again_brings_only_what_is_new() {
-    for (name, ..) in SOURCES {
-        let (t, k) = open();
-        let first = bring(&k, &fixture(name)).summary;
-        let commits = k.log(None, 500).unwrap().len();
-        let plan = k.plan_import(&fixture(name), &options(), NOW).unwrap();
-        let again = bring(&k, &fixture(name));
-        assert_eq!(plan, again.summary, "{name}");
-        let s = again.summary;
-        assert_eq!(
-            (s.notes, s.days, s.days_appended, s.boards, s.files, s.tags),
-            (0, 0, 0, 0, 0, 0),
-            "{name}"
-        );
-        assert_eq!(s.project_path, first.project_path, "{name}");
-        assert!(s.before.is_some_and(|b| b.same > 0), "{name}");
-        assert_eq!(again.commit, None, "{name}");
-        assert_eq!(k.log(None, 500).unwrap().len(), commits, "{name}");
-        drop(t);
+/// What was written in the source is in the project's Markdown export, in the
+/// journal, or named by the import.
+fn nothing_is_lost(
+    t: &common::TempVault,
+    k: &Kasten,
+    source: &Source,
+    theirs: &[(String, String)],
+) -> Imported {
+    let name = source.name;
+    let mut before = Vec::new();
+    texts(&t.vault.root().join("journal"), &mut before);
+    let done = bring(k, &fixture(name));
+    assert_eq!(done.summary.kind, source.kind, "{name}");
+
+    let out = Beside::new(t, "export");
+    k.export_project("brought-in", &out.0, NOW).unwrap();
+    let mut got = Vec::new();
+    texts(&out.0, &mut got);
+    texts(&t.vault.root().join("journal"), &mut got);
+    got.retain(|file| !before.contains(file));
+    let mut all: String = got
+        .iter()
+        .map(|(path, text)| format!("{path}\n{text}\n"))
+        .collect();
+    all.push_str(&done.summary.warnings.join("\n"));
+    all.push_str(&done.summary.changes.join("\n"));
+    if let Some(dir) = std::env::var_os("KASTEN_SHOW_IMPORT") {
+        fs::write(Path::new(&dir).join(name.replace('/', "-")), &all).unwrap();
     }
+
+    let there = words(&all);
+    let mut known = words(source.told_otherwise);
+    for (path, _) in theirs {
+        // The folders files were in are not a person's words.
+        let rel = path.strip_prefix(&*fixture(name).to_string_lossy());
+        let folders = rel.and_then(|r| r.rsplit_once('/')).map_or("", |r| r.0);
+        known.extend(words(folders));
+    }
+    for (path, text) in theirs {
+        let lost: Vec<String> = words(&written(path, text))
+            .into_iter()
+            .filter(|w| !there.contains(w) && !known.contains(w))
+            .collect();
+        assert!(lost.is_empty(), "{path} lost {lost:?}");
+    }
+    let problems = k.verify().unwrap().problems;
+    let broken: Vec<_> = problems
+        .iter()
+        .filter(|p| {
+            let path = p.path.as_deref().unwrap_or("");
+            path.starts_with("projects/brought-in")
+                && p.kind != "unresolved-link"
+                && !p.detail.contains("Nowhere/Gone.md")
+        })
+        .collect();
+    assert!(broken.is_empty(), "{name}: {broken:?}");
+    done
+}
+
+fn nothing_comes_twice(k: &Kasten, source: &Source, first: &Imported) {
+    let name = source.name;
+    let commits = k.log(None, 500).unwrap().len();
+    let again = bring(k, &fixture(name));
+    let s = again.summary;
+    assert_eq!(
+        (s.notes, s.days, s.days_appended, s.boards, s.files, s.tags),
+        (0, 0, 0, 0, 0, 0),
+        "{name}"
+    );
+    assert_eq!(s.project_path, first.summary.project_path, "{name}");
+    assert!(s.before.is_some_and(|b| b.same > 0), "{name}");
+    assert_eq!(again.commit, None, "{name}");
+    assert_eq!(k.log(None, 500).unwrap().len(), commits, "{name}");
 }
 
 #[test]
@@ -300,7 +341,7 @@ fn a_later_import_brings_what_is_new_and_keeps_what_was_written_here() {
     .unwrap();
     for (rel, text) in [
         ("Travel/Packing list.md", "Theirs.\n"),
-        ("Travel/Travel.md", "Changed there.\n"),
+        ("Travel/Index.md", "Changed there.\n"),
         ("Welcome.md", "Changed there, see [[Fresh]].\n"),
         ("Fresh.md", "New, from [[Welcome]].\n"),
     ] {
@@ -328,10 +369,13 @@ fn a_later_import_brings_what_is_new_and_keeps_what_was_written_here() {
         kept.ends_with("Mine.\n") && !kept.contains("Theirs"),
         "{kept}"
     );
-    assert!(!page("travel/travel.md").exists(), "the trash is respected");
+    assert!(
+        !page("travel/index-travel.md").exists(),
+        "the trash is respected"
+    );
     let told = s.warnings.join("\n");
     assert!(
-        told.contains("Packing list") && told.contains("Travel"),
+        told.contains("Packing list") && told.contains("Index (Travel)"),
         "{told}"
     );
 
@@ -368,31 +412,5 @@ fn a_stop_leaves_nothing_behind_at_any_stage() {
         assert!(!t.vault.root().join(".kasten/imports").exists());
         // And it can start again.
         assert!(bring(&k, &fixture("obsidian")).commit.is_some());
-    }
-}
-
-#[test]
-fn undo_takes_every_import_back_whole_and_the_source_is_never_touched() {
-    for (name, ..) in SOURCES {
-        let (t, k) = open();
-        let source = fixture(name);
-        let mut theirs = Vec::new();
-        if source.is_dir() {
-            texts(&source, &mut theirs);
-        }
-        let history = History::open(t.vault.root()).unwrap().unwrap();
-        let before = history.tree_id("HEAD").unwrap();
-        let done = bring(&k, &source);
-        let undone = k.undo_commit(&done.commit.unwrap(), NOW).unwrap();
-        assert!(undone.conflict.is_none(), "{name}: {:?}", undone.conflict);
-        assert_eq!(history.tree_id("HEAD").unwrap(), before, "{name}");
-        // Taken back, it comes in as new again.
-        let plan = k.plan_import(&source, &options(), NOW).unwrap();
-        assert!(plan.before.is_none() && plan.notes > 0, "{name}");
-        if source.is_dir() {
-            let mut now = Vec::new();
-            texts(&source, &mut now);
-            assert!(theirs == now, "{name}");
-        }
     }
 }

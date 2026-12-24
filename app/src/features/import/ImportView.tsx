@@ -34,6 +34,7 @@ export function ImportView() {
   const [stopped, setStopped] = useState(false);
   // Whether Cancel was pressed: read when the work ends, which may be before the next render.
   const cancelled = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
   const requested = useImportRequest((s) => s.source);
   const undoneCommit = useUndoneImport((s) => s.commit);
   const info = KINDS.find((k) => k.id === from)!;
@@ -41,6 +42,10 @@ export function ImportView() {
   useEffect(() => {
     if (done?.commit && done.commit === undoneCommit) setDone(null);
   }, [done, undoneCommit]);
+  // Cancel is gone when it has worked: the keys go back to where the look began.
+  useEffect(() => {
+    if (stopped) field.current?.focus();
+  }, [stopped]);
   const options = { project: project.trim() || undefined };
 
   const begin = (what: Busy) => {
@@ -129,7 +134,7 @@ export function ImportView() {
             <label className="kasten-import-field">
               <span>Folder or file</span>
               <span className="kasten-import-pick">
-                <input className="ui-field" value={source} onChange={(e) => edit(setSource)(e.target.value)} placeholder={info.example} spellCheck={false} autoComplete="off" disabled={busy !== null} />
+                <input ref={field} className="ui-field" value={source} onChange={(e) => edit(setSource)(e.target.value)} placeholder={info.example} spellCheck={false} autoComplete="off" disabled={busy !== null} />
                 {inTauri() && (
                   <Button size="lg" disabled={busy !== null} onClick={() => setBrowsing(true)}>
                     Browse…

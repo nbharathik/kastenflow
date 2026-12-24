@@ -39,7 +39,7 @@ pub fn is_zip(source: &Path) -> bool {
 
 /// An entry's path under the folder it is unpacked into, or None for one that
 /// is left out: a way out of the folder, or what a computer keeps for itself.
-/// What some computers cannot have in a name becomes `_`.
+/// On Windows, what a name cannot have there becomes `_`.
 fn clean(name: &str) -> Option<String> {
     let mut out: Vec<String> = Vec::new();
     for part in name.split(['/', '\\']) {
@@ -52,14 +52,16 @@ fn clean(name: &str) -> Option<String> {
         let part: String = part
             .chars()
             .map(|c| {
-                if c.is_control() || matches!(c, ':' | '*' | '?' | '"' | '<' | '>' | '|') {
-                    '_'
-                } else {
-                    c
-                }
+                let barred = cfg!(windows) && r#":*?"<>|"#.contains(c);
+                if c.is_control() || barred { '_' } else { c }
             })
             .collect();
-        out.push(part.trim_end_matches(['.', ' ']).to_owned());
+        let part = if cfg!(windows) {
+            part.trim_end_matches(['.', ' '])
+        } else {
+            &part
+        };
+        out.push(part.to_owned());
     }
     (!out.is_empty() && out.iter().all(|p| !p.is_empty())).then(|| out.join("/"))
 }
@@ -234,7 +236,12 @@ mod tests {
 
     #[test]
     fn names_stay_inside_the_folder() {
-        assert_eq!(clean("a/b: c?.md").as_deref(), Some("a/b_ c_.md"));
+        let kept = if cfg!(windows) {
+            "a/b_ c_.md"
+        } else {
+            "a/b: c?.md"
+        };
+        assert_eq!(clean("a/b: c?.md").as_deref(), Some(kept));
         assert_eq!(clean("/etc/x").as_deref(), Some("etc/x"));
         for out in ["../x", "a/../../x", "__MACOSX/a", "a/.DS_Store", "", "/"] {
             assert_eq!(clean(out), None, "{out}");

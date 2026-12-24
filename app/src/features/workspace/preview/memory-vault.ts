@@ -21,6 +21,7 @@ import type {
   FormulaIssue,
   GraphScope,
   ImportOptions,
+  ImportProgress,
   ImportSummary,
   Imported,
   NewNote,
@@ -148,7 +149,7 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
 
   async cancelImport(): Promise<void> {}
 
-  onImportProgress(): () => void {
+  onImportProgress(_heard: (progress: ImportProgress) => void): () => void {
     return () => {};
   }
 

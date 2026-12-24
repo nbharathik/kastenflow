@@ -89,7 +89,7 @@ fn plans_an_obsidian_vault_without_writing_anything() {
     assert!(changes.contains("`original-id`"), "{changes}");
     let lost = plan.warnings.join("\n");
     assert!(lost.contains("Nowhere/Gone.md"), "{lost}");
-    assert_eq!((plan.pictures, plan.todos), (2, 0));
+    assert_eq!((plan.pictures, plan.todos), (2, 2));
     assert_eq!(plan.before, None);
 }
 

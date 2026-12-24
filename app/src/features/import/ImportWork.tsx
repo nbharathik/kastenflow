@@ -23,7 +23,9 @@ const QUIET_MS = 400;
 export function ImportWork({ label, stopping, onCancel }: { label: string; stopping: boolean; onCancel(): void }) {
   const [at, setAt] = useState<ImportProgress | null>(null);
   const late = useAfter(QUIET_MS);
-  useEffect(() => hearProgress(setAt), []);
+  useEffect(() => {
+    return hearProgress(setAt);
+  }, []);
   const known = at !== null && at.total > 0;
   const words = stopping ? "Stopping" : at ? STAGES[at.stage] : label;
   return (
