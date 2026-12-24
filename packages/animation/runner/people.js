@@ -31,8 +31,8 @@
     get() {
       return arguments.length ? super.get(arguments[0]) : this.value;
     }
-    to(v, seconds, ease) {
-      return A.changeTo(this, A.isPlain(v) ? v : { value: v }, seconds, ease);
+    get to() {
+      return (v, seconds, ease) => A.changeTo(this, A.isPlain(v) ? v : { value: v }, seconds, ease);
     }
     valueOf() {
       return this.value;
@@ -238,8 +238,8 @@
         return true;
       },
       pointer: dragging((p, send, phase) => {
-        const at = thing.point();
-        if (phase === "down") off = [at[0] - p[0], at[1] - p[1]];
+        // What is held stays under the finger where it was taken; of a line, the place of the finger itself is what counts.
+        if (phase === "down") off = run && thing.def.points ? [0, 0] : thing.point().map((v, i) => v - p[i]);
         send("set", [round(p[0] + off[0]), round(p[1] + off[1])], phase !== "up");
       }),
     });
@@ -283,8 +283,8 @@
         v.value = x;
       },
     });
-    const move = control.to.bind(control);
-    control.to = (x, ...more) => (A.isPlain(x) && x.value === undefined ? move(x, ...more) : v.to(A.isPlain(x) ? x.value : x, ...more));
+    const move = control.to;
+    Object.defineProperty(control, "to", { value: (x, ...more) => (A.isPlain(x) && x.value === undefined ? move(x, ...more) : v.to(A.isPlain(x) ? x.value : x, ...more)) });
     control.valueOf = () => v.value;
     control.toString = () => String(v.value);
     control.get = (prop) => (prop === undefined ? v.value : control.now[prop]);

@@ -194,12 +194,10 @@
     story.seg = story.steps.length - 1;
   };
 
-  /** A first step with nothing before it but controls is the beginning itself: no click on an empty picture. */
+  /** A first `step` with nothing played before it names the beginning: no click on a picture that waits. */
   A.joinStart = () => {
     const { steps } = A.story;
     if (steps.length < 2 || steps[1].at > 0) return;
-    const seen = A.things.some((t) => !t.parent && t.kind !== "control" && t.kind !== "value" && t.tracks.shown?.[0].from !== false && !(t.kind === "group" && !t.children.length));
-    if (seen) return;
     steps.shift();
     for (const thing of A.things) for (const prop in thing.tracks) for (const track of thing.tracks[prop]) track.seg = Math.max(0, track.seg - 1);
   };
@@ -300,8 +298,16 @@
     return plan(0.8, options, (t0, t1, e) => {
       if (!(thing instanceof A.Value)) thing.entered = true;
       const places = [];
+      for (const [key, end, i] of [["x1", "from", 0], ["y1", "from", 1], ["x2", "to", 0], ["y2", "to", 1]]) {
+        if (thing.kind !== "line" || !(key in wanted)) continue;
+        wanted[end] ??= [...A.pair(thing.now[end])];
+        wanted[end][i] = wanted[key];
+        delete wanted[key];
+      }
       for (const key in wanted) {
-        const prop = A.optionOf(thing.def, key, thing.def.name ?? thing.kind);
+        let prop = A.optionOf(thing.def, key, thing.def.name ?? thing.kind);
+        // Of a shape that is filled, its colour is the fill.
+        if (prop === "color" && thing.now.fill !== undefined && thing.now.fill !== "none" && thing.now.color === undefined) prop = "fill";
         if (!prop || prop === "name" || prop === "label") continue;
         let to = wanted[key];
         if (A.PLACES.has(prop)) {
@@ -400,6 +406,8 @@
       };
       A.enter(thing, t0);
       A.track(thing, "grow", { t0, t1, from: 0, to: 1, ease });
+      // Words on it are not squeezed: they come when there is room for them.
+      if (flat !== wide && thing.labelText) A.track(thing.labelText, "fade", { t0: A.lerp(t0, t1, 0.7), t1, from: 0, to: 1, ease: (p) => p });
     });
   };
   api.growUp = (thing, options) => api.growFrom(thing, "bottom", options);

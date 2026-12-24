@@ -88,7 +88,7 @@
     },
   });
   shape("polygon", {
-    names: ["points"],
+    names: ["points", "closed"],
     points: true,
     start: () => ({ points: [], thickness: 3 }),
     outline: ({ now }) => polyline(clean(now.points), true),

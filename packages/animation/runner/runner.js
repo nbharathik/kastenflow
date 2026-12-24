@@ -189,11 +189,15 @@
 
   // --- Formulas ----------------------------------------------------------------------------------------------------------------------------------------------
   let rounds = 0;
+  /** Questions that wait until the formulas are there. */
+  const waiting = [];
+  let texDue = false;
   const wantTex = () => {
     const wanted = [...A.texWanted].filter((t) => !A.tex.has(t)).slice(0, 200);
     A.texWanted.clear();
     if (!wanted.length || ++rounds > 200) return false;
     post({ type: "tex", wanted });
+    texDue = true;
     return true;
   };
   const keepTex = (found) => {
@@ -241,7 +245,7 @@
     keepTex(data.tex ?? {});
     A.warnings = [];
     try {
-      const faces = (data.fonts ?? []).map((f) => new FontFace(f.family, f.data, { weight: f.weight, style: f.style ?? "normal" }));
+      const faces = (data.fonts ?? []).map((f) => new FontFace(f.family, f.data, { weight: f.weight, style: f.style ?? "normal", unicodeRange: f.range ?? "U+0-10FFFF" }));
       const loaded = await Promise.race([Promise.allSettled(faces.map((f) => f.load())), new Promise((done) => real.later(done, 3000))]);
       for (const face of loaded ?? []) if (face.status === "fulfilled") document.fonts.add(face.value);
     } catch {
@@ -268,6 +272,7 @@
       go(data);
     }
     if (failed) return;
+    if (texDue) return void waiting.push(data);
     const out = { type: "answer", id: data.id, step: moment.step, time: moment.time };
     try {
       if (data.want.includes("still")) Object.assign(out, A.still());
@@ -290,6 +295,7 @@
     load: (data) => job === null && void load(data),
     tex: (data) => {
       keepTex(data.found ?? {});
+      texDue = false;
       if (!built || steps.length === 0) return;
       const at = moment;
       const { log } = A;
@@ -298,6 +304,7 @@
       again(log);
       moment = at;
       draw();
+      if (!texDue) for (const question of waiting.splice(0)) answer(question);
     },
     play,
     pause: () => {

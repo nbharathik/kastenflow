@@ -104,3 +104,16 @@ export function withoutAwait(code: string): { code: string; line: number | null 
   for (const at of cuts.reverse()) out = `${out.slice(0, at)}     ${out.slice(at + 5)}`;
   return { code: out, line: first };
 }
+
+/** The line where the writing first makes no sense, or null when it can be read. */
+export function firstBroken(code: string): number | null {
+  const cursor = javascriptLanguage.parser.parse(code).cursor();
+  do {
+    if (cursor.name === "⚠") {
+      const at = cursor.from;
+      // What is never closed is told at the end; the line that opened it helps more.
+      return lineFinder(code)(Math.min(at, code.trimEnd().length));
+    }
+  } while (cursor.next());
+  return null;
+}

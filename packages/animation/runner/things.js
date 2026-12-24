@@ -165,9 +165,12 @@
     }
 
     // --- What a program calls on a thing ---
-    /** Changes it over time: `play(c.to({ r: 120 }))`. */
-    to(values, seconds, ease) {
-      return A.changeTo(this, values, seconds, ease);
+    /** Changes it over time: `play(c.to({ r: 120 }))`. For a line it is also where it ends: `rod.to = [x, y]`. */
+    get to() {
+      return (values, seconds, ease) => A.changeTo(this, values, seconds, ease);
+    }
+    set to(end) {
+      this.set("to", end);
     }
     /** Changes it at once. */
     setAll(values) {
@@ -269,6 +272,20 @@
       },
       set(v) {
         this.set(prop, v);
+      },
+    });
+  }
+
+  // The ends of a line one number at a time.
+  for (const [prop, end, i] of [["x1", "from", 0], ["y1", "from", 1], ["x2", "to", 0], ["y2", "to", 1]]) {
+    Object.defineProperty(Thing.prototype, prop, {
+      get() {
+        return A.pair(this.now[end])?.[i];
+      },
+      set(v) {
+        const now = [...A.pair(this.now[end])];
+        now[i] = v;
+        this.set(end, now);
       },
     });
   }

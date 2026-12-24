@@ -19,7 +19,7 @@
     return one * size;
   };
   A.forgetWidths = () => widths.clear();
-  const fontOf = (n) => (n.mono ? A.theme.mono : n.heading ? A.theme.headingFont ?? A.theme.font : A.theme.font);
+  const fontOf = (n) => (n.mono ? A.theme.mono : n.heading ? A.theme.headingFont || A.theme.font : A.theme.font);
 
   const linesOf = (thing) => {
     const n = thing.now;
@@ -118,6 +118,7 @@
   A.texWanted = new Set();
   A.kinds.formula = {
     names: ["tex", "size"],
+    made: ({ now }) => void (A.tex.has(now.tex) || A.texWanted.add(now.tex)),
     start: () => ({ tex: "", size: 34, color: "text" }),
     box({ now }) {
       const f = A.tex.get(now.tex);
@@ -136,7 +137,12 @@
         thing.drawnKey = n.tex;
         thing.hold?.remove();
         thing.hold = thing.node.insertBefore(svg("g"), thing.node.firstChild);
-        thing.parts = f.parts.map((part) => thing.hold.appendChild(svg("path", { d: part.d })));
+        thing.parts = f.parts.map(({ d, at = [0, 0], scale = 1, window: w }) => {
+          const move = `translate(${at[0]} ${at[1]})${scale === 1 ? "" : ` scale(${round(scale * 1000) / 1000})`}`;
+          if (!w) return thing.hold.appendChild(svg("path", { d, transform: move }));
+          // A stretched sign, such as the line of a root, is cut off where its place ends.
+          return thing.hold.appendChild(svg("svg", { x: at[0], y: at[1], width: round(w.w), height: round(w.h), viewBox: w.view, preserveAspectRatio: w.ratio })).appendChild(svg("path", { d }));
+        });
       }
       attr(thing.hold, "transform", `translate(${round((-f.w * n.size) / 2)} ${round((-f.h * n.size) / 2)}) scale(${round(n.size * 10) / 1e4})`);
       const count = thing.parts.length;
@@ -145,9 +151,9 @@
       thing.parts.forEach((node, i) => {
         // Written sign by sign: each is outlined first and then filled, a few at a time.
         const p = drawn >= 1 ? 1 : clamp((drawn * (count + 4) - i) / 5);
-        const own = f.parts[i].color;
+        const { color: own, window: cut } = f.parts[i];
         A.setPaint(node, "fill", own ? A.rgba(own) : colour, clamp(p * 2 - 1));
-        const outline = p > 0 && p < 1;
+        const outline = p > 0 && p < 1 && !cut;
         attr(node, "stroke", outline ? A.css(own ?? colour) : null);
         attr(node, "stroke-width", outline ? 14 : null);
         attr(node, "pathLength", outline ? 1 : null);

@@ -21,7 +21,7 @@ export const RUNNER_SCRIPTS: readonly string[] = [clock, base, things, shapes, t
 
 /** Nothing from outside: no request, no picture but one that is handed in, no frame, no form. Only the scripts written in run. */
 export const FRAME_POLICY =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; webrtc 'block'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
 
 /** A script inside HTML must not hold the words that would end it. */
 const inScript = (code: string): string => code.replace(/<\/(script)/gi, "<\\/$1").replace(/<!--/g, "<\\!--");

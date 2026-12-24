@@ -17,7 +17,15 @@
         span.setAttribute("lengthAdjust", "spacingAndGlyphs");
       }
     }
-    for (const node of copy.querySelectorAll("*")) for (const name of DROP) node.removeAttribute(name);
+    for (const node of copy.querySelectorAll("*")) {
+      for (const name of DROP) node.removeAttribute(name);
+      // In one order always, so the same picture is the same text however it was reached.
+      const names = node.getAttributeNames();
+      if (names.every((name, i) => !i || names[i - 1] < name)) continue;
+      const values = names.sort().map((name) => [name, node.getAttribute(name)]);
+      for (const [name] of values) node.removeAttribute(name);
+      for (const [name, value] of values) node.setAttribute(name, value);
+    }
     for (const text of copy.querySelectorAll("text")) if (/^\s|\s{2}|\s$/.test(text.textContent)) text.setAttribute("xml:space", "preserve");
     // A group that holds nothing any more, and one that says nothing.
     for (const g of [...copy.querySelectorAll("g")].reverse()) {
@@ -140,6 +148,14 @@
       }
       seen += document.body.querySelectorAll("*").length > 2 ? 1 : 0;
     }
+    // Whole things that are cut off by the edge. A curve or a line may run out of the picture on purpose, and so may what covers it all.
+    const out = [];
+    for (const thing of A.things) {
+      if (!["circle", "ellipse", "rect", "formula", "picture", "icon", "control"].includes(thing.kind) || !thing.node.isConnected || solid(thing.node) < 0.4) continue;
+      const [l, t, r, b] = thing.stageBox();
+      const over = Math.max(-l, -t, r - A.W, b - A.H);
+      if (over > 4 && r > 0 && b > 0 && l < A.W && t < A.H && !((l <= 0 && r >= A.W) || (t <= 0 && b >= A.H))) out.push({ name: `The ${thing.name ?? thing.kind}`, line: thing.line });
+    }
     // A canvas layer counts as something to see when any of it is painted.
     for (const canvas of A.stage.querySelectorAll("canvas")) {
       const small = document.createElement("canvas");
@@ -149,7 +165,7 @@
       ctx.drawImage(canvas, 0, 0, 48, 27);
       if (ctx.getImageData(0, 0, 48, 27).data.some((v, i) => i % 4 === 3 && v > 8)) seen++;
     }
-    return { words, seen, cost: round(A.cost ?? 0) };
+    return { words, seen, out: out.slice(0, 20), cost: round(A.cost ?? 0) };
   };
   /** A short mark of what is drawn now: two moments with the same mark look the same. */
   A.mark = () => {

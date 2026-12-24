@@ -26,6 +26,8 @@
   };
   /** A thing that is made anew at every moment, for what cannot be changed into place. */
   api.redraw = (make) => {
+    if (typeof make !== "function") return A.warn("redraw needs a function that makes things: redraw(() => circle({ r: radius.value }))."), api.group();
+    usesClock(make);
     const group = api.group();
     A.always.push({
       run: () => {

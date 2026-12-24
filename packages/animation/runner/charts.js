@@ -13,6 +13,8 @@
     for (let v = Math.ceil(Math.min(from, to) / step - 1e-9) * step; v <= Math.max(from, to) + 1e-9; v += step) out.push(Number(v.toFixed(10)));
     return out;
   };
+  /** A number beside an axis; years and other numbers of four digits stand without a comma. */
+  const tick = (v) => A.sayNumber(v, Math.abs(v) < 10_000 && Number.isInteger(v) ? (n) => String(n).replace("-", "−") : undefined);
   const isThing = (t) => t instanceof A.Thing;
   const known = (what, options, names) => {
     for (const key in options) {
@@ -34,6 +36,10 @@
     const middle = ["x", "y"].map((key) => (typeof options[key] === "number" ? options[key] : null));
     if (middle[0] !== null) delete options.x;
     if (middle[1] !== null) delete options.y;
+    if (Array.isArray(options.at) && options.at.every(Number.isFinite)) {
+      middle.splice(0, 2, ...options.at);
+      delete options.at;
+    }
     if (xRange) options.x = xRange;
     if (yRange) options.y = yRange;
     known("axes", options, ["x", "y", "w", "h", "width", "height", "at", "ticks", "grid", "labels", "xLabel", "yLabel", "numbers", "color", "size", "left", "top", "right", "bottom", "name"]);
@@ -54,11 +60,11 @@
     const words = [];
     for (const v of list(tx, xs)) {
       if (grid) lines.push(A.make("line", { from: [X(v), y0], to: [X(v), y0 + h], color: "line", thickness: 1 }, {}));
-      if (numbers && !(v === 0 && zero(xs) === 0 && zero(ys) === 0 && ox > x0 + 1)) words.push(A.make("text", { text: A.sayNumber(v), size, color, x: X(v), y: oy + size }, {}));
+      if (numbers && !(v === 0 && zero(xs) === 0 && zero(ys) === 0 && ox > x0 + 1)) words.push(A.make("text", { text: tick(v), size, color, x: X(v), y: oy + size }, {}));
     }
     for (const v of list(ty, ys)) {
       if (grid) lines.push(A.make("line", { from: [x0, Y(v)], to: [x0 + w, Y(v)], color: "line", thickness: 1 }, {}));
-      if (numbers && !(v === 0 && oy < y0 + h - 1 && zero(xs) === 0)) words.push(A.make("text", { text: A.sayNumber(v), size, color, align: "right", x: ox - 9, y: Y(v) - (v === zero(ys) && oy >= y0 + h - 1 ? 6 : 0) }, {}));
+      if (numbers && !(v === 0 && oy < y0 + h - 1 && zero(xs) === 0)) words.push(A.make("text", { text: tick(v), size, color, align: "right", x: ox - 9, y: Y(v) - (v === zero(ys) && oy >= y0 + h - 1 ? 6 : 0) }, {}));
     }
     const across = A.make("line", { from: [x0, oy], to: [x0 + w + 12, oy], color, thickness: 2, head: "end" }, {});
     const up = A.make("line", { from: [ox, y0 + h], to: [ox, y0 - 12], color, thickness: 2, head: "end" }, {});
@@ -166,18 +172,20 @@
     known("numberLine", options, ["from", "to", "step", "w", "width", "size", "color", "at", "x", "y", "left", "right", "top", "bottom", "name"]);
     const { from = 0, to = 10, size = 17, color = "muted" } = options;
     const w = options.w ?? options.width ?? 640;
-    const x0 = (A.W - w) / 2;
+    // Its place is that of the line itself, whatever stands under it.
+    const [mx, my] = Array.isArray(options.at) ? options.at : [options.x, options.y];
+    const x0 = (typeof mx === "number" ? mx : A.W / 2) - w / 2;
     const X = (v) => x0 + ((v - from) / (to - from)) * w;
-    const y = A.H / 2;
+    const y = typeof my === "number" ? my : A.H / 2;
     const parts = [A.make("line", { from: [x0 - 10, y], to: [x0 + w + 10, y], color, thickness: 2 }, {})];
     const at = options.step ? Array.from({ length: Math.floor((to - from) / options.step + 1e-6) + 1 }, (_, i) => Number((from + i * options.step).toFixed(8))) : ticksOf(from, to, 10);
     for (const v of at) {
       parts.push(A.make("line", { from: [X(v), y - 6], to: [X(v), y + 6], color, thickness: 2 }, {}));
-      parts.push(A.make("text", { text: A.sayNumber(v), size, color, x: X(v), y: y + 24 }, {}));
+      parts.push(A.make("text", { text: tick(v), size, color, x: X(v), y: y + 24 }, {}));
     }
     const group = api.group(...parts);
     const settle = {};
-    for (const key of ["at", "x", "y", "left", "right", "top", "bottom", "name"]) if (options[key] !== undefined) settle[key] = options[key];
+    for (const key of ["at", "left", "right", "top", "bottom", "name"]) if (options[key] !== undefined && !(key === "at" && Array.isArray(options.at))) settle[key] = options[key];
     A.settle(group, A.apply(group, settle));
     group.point = (v) => (typeof v === "number" ? [X(v) + group.now.dx, y + group.now.dy] : A.Thing.prototype.point.call(group, v));
     return group;
@@ -231,7 +239,7 @@
           return [bars[i].to({ h: tall(v), y: y0 - tall(v) / 2 }, seconds), ...(values[i] ? [api.countTo(values[i], v, seconds)] : [])];
         }),
       );
-    group.to = (next, ...more) => (Array.isArray(next) ? group.change(next, ...more) : A.changeTo(group, next, ...more));
+    Object.defineProperty(group, "to", { value: (next, ...more) => (Array.isArray(next) ? group.change(next, ...more) : A.changeTo(group, next, ...more)) });
     return group;
   };
 
