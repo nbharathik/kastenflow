@@ -158,7 +158,8 @@ export function still(left: NoteMeta, pick: (note: NoteMeta) => unknown): boolea
 
 /** Whether the note a step made is as it was made: nothing was written in it since, so putting it in the trash loses no words. */
 export async function untouched(made: { meta: NoteMeta; hash: string }, client = useWorkspace.getState().client): Promise<boolean> {
-  await flushOpenPage();
+  // Words that could not be saved are not in the file, and would go with it.
+  if ((await flushOpenPage()).some((file) => file.path === made.meta.path)) return false;
   const now = await client?.read(made.meta.path).catch(() => null);
   return now?.hash === made.hash;
 }

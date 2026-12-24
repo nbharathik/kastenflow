@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { openUrl } from "../../lib/api";
 import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
+import { runBackUpNow } from "./back-up-now";
 import { githubAccount, githubCreateBackup, githubSignInCancel, githubSignInStart, githubSignOut, onSignIn, type GitHubAccount, type SignInCode, type SignInEnd } from "./api";
 import { BUTTON, FIELD, message, type RowComponent } from "./parts";
 import { SignInDialog } from "./SignInDialog";
@@ -67,7 +68,9 @@ export function GitHubRow({ Row }: { Row: RowComponent }) {
     setBusy(true);
     try {
       const repo = await githubCreateBackup(name.trim());
-      toast(`Backed up to ${repo.fullName} on GitHub`, { label: "Open", run: () => void openUrl(repo.htmlUrl) });
+      // The repository is made and this vault's now, so what is left is to back up, not to make another.
+      if (repo.problem) toast(`Made ${repo.fullName} on GitHub, but the first backup did not go through: ${repo.problem}`, { failed: true, again: () => void runBackUpNow() });
+      else toast(`Backed up to ${repo.fullName} on GitHub`, { label: "Open", run: () => void openUrl(repo.htmlUrl) });
     } catch (err) {
       toast(message(err), "failed");
     } finally {

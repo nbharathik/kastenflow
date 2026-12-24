@@ -1,0 +1,75 @@
+// Quitting or restarting while something is not saved: what the person is
+// asked, and what the desktop app hears of the answer (src-tauri/src/closing).
+// The question itself is LeaveQuestion.tsx.
+
+import { invoke } from "@tauri-apps/api/core";
+import { create } from "zustand";
+
+import { placeOf, returnTo, type Place } from "../../../ui/place";
+import { allWritten, writeWaiting, type Written } from "./before-exit";
+
+/** What follows once the page has written. */
+export type Follows = "hide" | "quit" | "restart";
+
+type Says = "writing" | "written" | "unsaved" | "go" | "stay";
+const say = (says: Says) => void invoke("closing_answer", { says }).catch(() => {});
+
+export interface Leaving {
+  then: "quit" | "restart";
+  written: Written;
+  /** It is being tried again now. */
+  trying: boolean;
+  /** How often trying again did not help. */
+  tries: number;
+}
+
+export const useLeaving = create<{ asked: Leaving | null }>(() => ({ asked: null }));
+
+/** What the last write left, for the question, and where the keyboard was before it. */
+let last: { written: Written; place: Place } | null = null;
+
+/** Writes what waits before the window hides or the app goes, and says how that went. */
+export async function beforeClosing(then: Follows): Promise<void> {
+  say("writing");
+  let place: Place = [];
+  // A field that saves as it is left (a title, a property) does so now. A window that is only hidden keeps its cursor.
+  if (then !== "hide" && document.activeElement instanceof HTMLElement) {
+    place = placeOf(document.activeElement);
+    document.activeElement.blur();
+  }
+  const written = await writeWaiting();
+  last = { written, place };
+  say(allWritten(written) ? "written" : "unsaved");
+}
+
+/** The app has brought the window forward: asks what to do about what is not saved. */
+export function askToLeave(then: "quit" | "restart"): void {
+  if (last) useLeaving.setState({ asked: { then, written: last.written, trying: false, tries: 0 } });
+}
+
+/** Tries to save it once more; when all of it is saved the app goes. */
+export async function tryAgain(): Promise<void> {
+  const { asked } = useLeaving.getState();
+  if (!asked || asked.trying) return;
+  const trying = { ...asked, trying: true };
+  useLeaving.setState({ asked: trying });
+  const written = await writeWaiting();
+  // Answered another way meanwhile.
+  if (useLeaving.getState().asked !== trying) return;
+  if (allWritten(written)) leave("written");
+  else useLeaving.setState({ asked: { ...asked, written, trying: false, tries: asked.tries + 1 } });
+}
+
+function leave(says: Says): void {
+  useLeaving.setState({ asked: null });
+  say(says);
+}
+
+/** Goes without them. */
+export const goAnyway = (): void => leave("go");
+
+/** Goes on working, where the keyboard was. */
+export function stay(): void {
+  leave("stay");
+  if (last) returnTo(last.place);
+}

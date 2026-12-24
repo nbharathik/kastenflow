@@ -8,6 +8,7 @@ import type { NoteFile } from "../../../lib/vault/types";
 import { nowAt } from "../drafts";
 import { NotSavedError, type NotSaved } from "./not-saved";
 import type { PageSession } from "./page-session";
+import { keepUnsaved } from "./unsaved";
 
 /** Where the reader was in a page, to come back to. */
 export interface PageView {
@@ -61,6 +62,9 @@ export interface OpenWriter {
   flush(): Promise<void>;
   /** Whether something in it is not in the file. Asked after `flush`, so that a save that failed is known. */
   unsaved(): boolean;
+  /** The words that are not in the file, to keep on this computer when the app goes without them: null when there are none (a card was
+   * moved), empty when the editor has them back by itself the next time it opens the file. Left out where they are kept as they are typed. */
+  words?(): string | null;
 }
 
 const writers = new Set<OpenWriter>();
@@ -194,6 +198,28 @@ export async function flushBeforeLeaving(): Promise<NotSaved[]> {
   return unsavedNow();
 }
 
+/** The files whose words `keepNotSaved` kept: they may have been saved since. */
+const keptWords = new Set<string>();
+
+/** Keeps on this computer the words that editors of their own could not save (unsaved.ts). A page does so as it is typed in. */
+export function keepNotSaved(): void {
+  for (const path of keptWords) keepUnsaved(path, null);
+  keptWords.clear();
+  for (const writer of [...writers, ...closing]) {
+    const body = writer.unsaved() ? (writer.words?.() ?? null) : null;
+    if (body === null) continue;
+    const { path, title } = writer.file();
+    keepUnsaved(path, { body, base: "", id: null, title, words: true, at: Date.now() });
+    keptWords.add(path);
+  }
+}
+
+/** Whether an editor that is open (but for the page of `mine`) has edits for `path` that are not in the file: they are that editor's
+ * to save, not left behind. */
+export const heldOpen = (path: string, mine: PageSession | null = null): boolean =>
+  [...open].some((e) => e.session !== mine && among(e.session.path, [path]) && e.session.unsaved) ||
+  [...writers].some((writer) => among(writer.file().path, [path]) && writer.unsaved());
+
 /** The files something open has edits for that are not in them now. */
 export const unsavedNow = (): NotSaved[] => filesOf(holders(null).filter((one) => one.unsaved()));
 
@@ -214,6 +240,13 @@ export function passTyping(session: PageSession | null): void {
 export function takeIn(note: NoteFile): void {
   for (const entry of [...open]) {
     if (among(entry.session.path, [note.meta.path]) && !entry.session.adopt(note)) entry.reload();
+  }
+}
+
+/** Has the other panes open on a page show what one of them saved, and build on it: to them it is no change from outside the app. */
+export function shareSaved(by: PageSession, note: NoteFile): void {
+  for (const { session, reload } of [...open]) {
+    if (session !== by && session.currentHash !== note.hash && among(session.path, [note.meta.path]) && !session.adopt(note)) reload();
   }
 }
 
