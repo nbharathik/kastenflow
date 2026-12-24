@@ -91,16 +91,20 @@ Colours and letters are named (`text`, `accent`, `good`) and come from the slide
 
 After writing, the program is run once and looked at. The answer is in plain words: whether it runs and how long it is, its
 steps, each mistake with its line, and what to put right, such as words outside the picture, words over other words, text too
-small to read in a room, colours that are hard to see, a step where nothing moves or one that is very long. With it comes a sheet of
-small pictures: the start, the middle and the end of each step.
+small to read in a room, words behind a shape or with a line through them, colours that are hard to see, a step where nothing moves or one that is very long. With it comes a sheet of
+small pictures: the start, the middle and the end of each step. When the program does not run, what was noticed before the mistake is
+told with it: a table asked for by a wrong name is often the reason.
 
 ## How it is kept safe
 
 - The program runs in a sealed frame. It has no network, no way to open a page or a window, and nothing of the app: no
-  note, no path, no name and no command. All it is given is its own inputs.
-- It cannot hold the app. A loop that does not end is ended after a second, with its line. A program that stops
-  answering or sends far too much is ended. If the app itself stopped answering while an animation ran, that one waits for a click the
-  next time.
+  note, no path, no name and no command. All it is given is its own inputs. Only the one program runs in it: a script it writes into the
+  page, or into a page inside that page, does not.
+- Work that does not end is ended after a second, with its line: a loop, a function that calls itself for ever, or many small pieces
+  without a break. A program that stops answering, sends far too much or needs too long for every picture is ended.
+- One thing cannot be stopped from the inside: a single step of the browser itself that takes very long, such as a badly built regular
+  expression or `new Array(4e8).fill(0)`. On a system where the frame shares the app's process, the app waits with it. If that
+  happens, the animation waits for a click the next time.
 - It never keeps the keyboard. Keys it has no use for go to the page or the show.
 - The still is cleaned like every other picture: no scripts, no links to the web.
 - Published pages run no scripts. They show the still.
