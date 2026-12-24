@@ -92,10 +92,17 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
           ...(attachments.length ? { attachments: attachments.map(({ id: kept, name, kind }) => ({ id: kept, name, kind })) } : {}),
         });
         if (turn.queued) {
-          // It waits as a pending bubble, unless its events came first and it was taken up already, or the turn is over.
-          if (working) update(id, (t) => (t.streaming && !tookUp(t, words) ? queueMessage(t, words) : t));
-          // The window thought the model idle: the question and answer made for it go, and the turn it waits for shows again as working.
-          else update(id, (t) => queueMessage(stillWorking({ ...t, messages: t.messages.slice(0, -2), streaming: false }, turn.turn), words));
+          if (!working) {
+            // The window thought the model idle: the question and answer made for it go, and the turn it waits for shows again as working.
+            update(id, (t) => queueMessage(stillWorking({ ...t, messages: t.messages.slice(0, -2), streaming: false }, turn.turn), words));
+            return true;
+          }
+          // It waits as a pending bubble. Its events can come before this answer does: it may wait, or be taken up, already.
+          const now = get().threads[id];
+          if (!now || now.queued?.includes(words) || tookUp(now, words)) return true;
+          // Stop caught it on its way: what waited was dropped, so it was not sent.
+          if (!now.streaming) return false;
+          update(id, (t) => queueMessage(t, words));
           return true;
         }
         // The turn it was sent into had ended already: this one is a turn of its own.

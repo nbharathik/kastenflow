@@ -206,10 +206,10 @@ pub fn send_with<M: Model + 'static>(
             text: request.text.clone(),
             message,
         };
+        let ids: Vec<String> = request.attachments.iter().map(|a| a.id.clone()).collect();
+        chats.refer_to(&chat, &ids);
         match chats.enqueue(&chat, queued) {
             Ok(waiting) => {
-                let ids: Vec<String> = request.attachments.iter().map(|a| a.id.clone()).collect();
-                chats.refer_to(&chat, &ids);
                 queued_event(events.as_ref(), &chat, &waiting.turn, &request.text, false);
                 let answer = ChatTurn {
                     chat,
