@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeCapture } from "../capture/file";
 import { FakeGitHub } from "../fake/github";
@@ -156,5 +156,66 @@ describe("captures waiting to be sent", () => {
     await send();
     expect(kept()).toHaveLength(2);
     expect(await outbox.waiting()).toEqual([]);
+  });
+});
+
+/** The browser's locks as two tabs see them: who asks for one that is held waits until it is free, or until the time given is up. */
+function locks() {
+  const waiting: (() => void)[] = [];
+  let held = false;
+  const request = async (_name: string, { signal }: { signal: AbortSignal }, work: () => Promise<void>) => {
+    if (held)
+      await new Promise<void>((resolve, reject) => {
+        waiting.push(resolve);
+        signal.addEventListener("abort", () => reject(signal.reason as Error));
+      });
+    held = true;
+    try {
+      await work();
+    } finally {
+      held = false;
+      waiting.shift()?.();
+    }
+  };
+  return { request } as unknown as LockManager;
+}
+
+describe("two open tabs", () => {
+  const tab = (shared: LockManager, sent: () => Promise<void>, turn?: number) => {
+    const outbox = new Outbox({ store, sent, changed: () => undefined, pause: () => Promise.resolve(), locks: shared, turn });
+    const github = new GitHub({ token: "github_pat_sample", fetch: hub.fetch });
+    return { outbox, send: () => outbox.send(github, repo, "kasten-sync") };
+  };
+
+  it("take turns", async () => {
+    const shared = locks();
+    let finish = () => undefined as void;
+    const slow = tab(shared, () => new Promise((resolve) => (finish = resolve)));
+    const quick = tab(shared, () => Promise.resolve());
+    await slow.outbox.keep(makeCapture("Once"));
+    const first = slow.send();
+    await vi.waitFor(() => expect(kept()).toHaveLength(1));
+    let done = false;
+    const second = quick.send().then(() => (done = true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(done).toBe(false);
+    finish();
+    await Promise.all([first, second]);
+    expect(kept()).toHaveLength(1);
+    expect(await quick.outbox.waiting()).toEqual([]);
+  });
+
+  it("do not wait for ever for one that fell asleep, and still send once", async () => {
+    const shared = locks();
+    const asleep = tab(shared, () => new Promise(() => undefined));
+    const awake = tab(shared, () => Promise.resolve(), 30);
+    await asleep.outbox.keep(makeCapture("From the tab that sleeps"));
+    void asleep.send();
+    await vi.waitFor(() => expect(kept()).toHaveLength(1));
+    await awake.outbox.keep(makeCapture("From the other"));
+    await awake.send();
+    expect(kept()).toHaveLength(2);
+    expect(hub.commits).toHaveLength(3);
+    expect(await awake.outbox.waiting()).toEqual([]);
   });
 });

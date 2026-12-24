@@ -18,6 +18,8 @@ export interface Waiting extends NewCapture {
 const TABLE = "outbox";
 /** Tries when the branch moved under a save. */
 const CONFLICTS = 5;
+/** How long a tab waits for another one that is sending. */
+const TURN_MS = 20_000;
 /** What may be wrong with one file alone. Anything else stops them all: no connection, the token, a limit, the branch. */
 const OWN: ReadonlySet<Trouble> = new Set<Trouble>(["refused", "conflict", "odd"]);
 
@@ -28,6 +30,10 @@ interface Options {
   /** Called whenever what waits has changed. */
   changed: (waiting: Waiting[]) => void;
   pause?: (ms: number) => Promise<void>;
+  /** The browser's locks, which all open tabs share. */
+  locks?: Pick<LockManager, "request">;
+  /** How long to wait for another tab's turn to end. */
+  turn?: number;
 }
 
 export class Outbox {
@@ -73,10 +79,26 @@ export class Outbox {
     }
   }
 
-  /** Only one open tab sends at a time. */
-  private alone(work: () => Promise<void>): Promise<void> {
-    const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
-    return locks ? (locks.request("kasten-viewer-send", work) as Promise<void>) : work();
+  /**
+   * Only one open tab sends at a time. A phone may put a tab to sleep in the
+   * middle of it: after a while this one goes on without waiting. Nothing is
+   * sent twice for that, as a file that is there already is not added again.
+   */
+  private async alone(work: () => Promise<void>): Promise<void> {
+    const locks = this.options.locks ?? (typeof navigator === "undefined" ? undefined : navigator.locks);
+    if (!locks) return work();
+    const signal = AbortSignal.timeout(this.options.turn ?? TURN_MS);
+    let mine = false;
+    const inTurn = () => {
+      mine = true;
+      return work();
+    };
+    try {
+      await locks.request("kasten-viewer-send", { signal }, inTurn);
+    } catch (error) {
+      if (mine || !signal.aborted) throw error;
+      await work();
+    }
   }
 
   private async sendAll(github: GitHub, repo: Repo, branch: string): Promise<void> {
