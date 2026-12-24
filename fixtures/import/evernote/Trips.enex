@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE en-export SYSTEM "http://xml.evernote.com/pub/evernote-export4.dtd">
+<en-export export-date="20261001T100000Z" application="Evernote" version="10.0">
+  <note>
+    <title>Lake weekend</title>
+    <created>20260912T081500Z</created>
+    <updated>20260920T190000Z</updated>
+    <tag>travel</tag><tag>two words</tag><note-attributes><author>Mira</author><source-url>https://lake.example/stay</source-url><reminder-time>20261003T090000Z</reminder-time></note-attributes>
+    <content><![CDATA[<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">
+<en-note><div>Two nights at the <b>lake</b> &amp; back by train.</div><div><br/></div><en-media type="image/png" hash="57cde00efaac950420c2c282d1547d04"/><div><en-todo checked="true"/>Book the boat</div><div><en-todo/>Ask Ana about ropes</div><div>The list: <a href="evernote:///view/1/s1/a/b/">Packing</a>. Timetable: <a href="https://trains.example/lake">trains</a>.</div><en-media type="application/pdf" hash="bf659254ce336111f6827df7bd655cfa"/></en-note>]]></content>
+    <resource><data encoding="base64">
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQqDgBAAI0AWkYRiUP
+AAAAAElFTkSuQmCC
+</data><mime>image/png</mime><width>4</width><resource-attributes><file-name>map.png</file-name></resource-attributes></resource>
+    <resource><data encoding="base64">
+JVBERi0xLjQKMSAwIG9iaiA8PCA+PiBlbmRvYmoKdHJhaWxlciA8PCA+PgolJUVPRgo=
+</data><mime>application/pdf</mime><width>4</width><resource-attributes><file-name>timetable.pdf</file-name></resource-attributes></resource>
+  </note>
+  <note>
+    <title>Packing</title>
+    <created>20260912T081500Z</created>
+    <updated>20260920T190000Z</updated>
+    
+    <content><![CDATA[<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">
+<en-note><ul style="--en-todo:true;"><li style="--en-checked:true;"><div>Tent</div></li><li style="--en-checked:false;"><div>Stove</div></li></ul><table><tr><td><div>What</div></td><td><div>Who</div></td></tr><tr><td><div>Food</div></td><td><div>Ben</div></td></tr></table><div style="-en-codeblock:true;"><div>pack --all</div><div>zip bag</div></div><en-crypt hint="the usual">U2VjcmV0</en-crypt><div>Last <span style="--en-highlight:yellow;background-color:#ffef9e;">look</span>.</div></en-note>]]></content>
+    <resource><data encoding="base64">
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO4E6ABAANgAVVUIGmX
+AAAAAElFTkSuQmCC
+</data><mime>image/png</mime><width>4</width></resource>
+  </note>
+  <note>
+    <title>Packing</title>
+    <created>20260913T081500Z</created>
+    <updated>20260920T190000Z</updated>
+    
+    <content><![CDATA[<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">
+<en-note><div>A second note with the same name.</div></en-note>]]></content>
+  </note>
+</en-export>

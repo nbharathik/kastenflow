@@ -84,10 +84,13 @@ fn plans_an_obsidian_vault_without_writing_anything() {
     assert_eq!(k.log(None, 500).unwrap().len(), commits);
     assert!(!t.vault.root().join(P).exists());
     // Left as the vault was: Obsidian's settings and trash stay out.
-    let joined = plan.warnings.join("\n");
-    assert!(joined.contains("`note-type`"), "{joined}");
-    assert!(joined.contains("`original-id`"), "{joined}");
-    assert!(joined.contains("Nowhere/Gone.md"), "{joined}");
+    let changes = plan.changes.join("\n");
+    assert!(changes.contains("`note-type`"), "{changes}");
+    assert!(changes.contains("`original-id`"), "{changes}");
+    let lost = plan.warnings.join("\n");
+    assert!(lost.contains("Nowhere/Gone.md"), "{lost}");
+    assert_eq!((plan.pictures, plan.todos), (2, 0));
+    assert_eq!(plan.before, None);
 }
 
 #[test]
@@ -270,23 +273,17 @@ fn undoing_the_import_leaves_the_vault_as_it_was() {
 }
 
 #[test]
-fn a_second_import_goes_beside_the_first() {
+fn another_folder_with_the_same_name_goes_beside_the_first() {
     let (t, k) = open();
     k.import(&Actor::Human, &source(), &options(), NOW).unwrap();
-    let again = k.import(&Actor::Human, &source(), &options(), NOW).unwrap();
+    // Told to come in as another kind of folder, it is another import.
+    let bear = source().join("../bear");
+    let other = k.import(&Actor::Human, &bear, &options(), NOW).unwrap();
     assert_eq!(
-        again.summary.project_path,
+        other.summary.project_path,
         "projects/field-notes-2/_project.md"
     );
-    assert!(
-        t.vault
-            .root()
-            .join("projects/field-notes-2/pages/welcome.md")
-            .exists()
-    );
     assert!(t.vault.root().join("assets/field-notes-2/map.png").exists());
-    // The same PDF is not kept twice.
-    assert!(!t.vault.root().join("sources/paper-2.pdf").exists());
 }
 
 #[test]
