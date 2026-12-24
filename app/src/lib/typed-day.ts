@@ -2,7 +2,7 @@
 // "next friday 3pm", "in 3 weeks", "2026-10-02", a date as the field itself
 // writes it, and in a filter the words that move with today ("this week").
 
-import { addDays, dateOf, dayFrom, longDay, readableDate, stampDay } from "./dates";
+import { addDays, dateOf, dayFrom, dayOf, longDay, movedValue, readableDate, stampDay } from "./dates";
 import { DAY_WORD_LABELS, daySpan, dayWordOf } from "./day-words";
 import { parseWhen } from "./natural-date";
 
@@ -67,6 +67,16 @@ export function readTyped(text: string, { now = new Date(), weekStart = 1, words
   const at = new Date(dateOf(when.day));
   at.setHours(Number(when.time.slice(0, 2)), Number(when.time.slice(3)));
   return { value: `${when.day}T${when.time}`, says: `${longDay(when.day)}, ${at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` };
+}
+
+/** What was typed over `value`. Another day keeps the time the value has, as
+ * picking one does; the same day typed without its time takes the time away,
+ * where one can be typed. */
+export function typedOver(value: string, typed: TypedDay, time: boolean): TypedDay {
+  const was = dayOf(value);
+  const at = was && readableDate(value).slice(stampDay(value).length + 2);
+  if (!at || dayOf(typed.value) !== typed.value || (time && was === typed.value)) return typed;
+  return { value: movedValue(value, typed.value), says: `${typed.says}, ${at}` };
 }
 
 /** A value as the field shows it: "This week", "2 Oct 2026, 09:00", or as written. */

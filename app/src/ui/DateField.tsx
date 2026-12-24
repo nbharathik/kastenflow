@@ -20,7 +20,7 @@ import { dayFrom, dayOf, movedValue } from "../lib/dates";
 import { DAY_WORDS, DAY_WORD_LABELS, dayWordOf, type DayWord } from "../lib/day-words";
 import { useLeaveGhost } from "../lib/presence";
 import { say } from "../lib/say";
-import { readTyped, shownDay } from "../lib/typed-day";
+import { readTyped, shownDay, typedOver } from "../lib/typed-day";
 import { besideButton, windowSize } from "../shell/menu-place";
 import { DayPicker } from "./DayPicker";
 import { keepTabInside } from "./focus-trap";
@@ -78,7 +78,8 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
   };
   const [open, setOpen] = useState(autoFocus);
   const typing = draft !== null && draft.trim() !== shown;
-  const read = typing && draft.trim() ? readTyped(draft, { weekStart, words: offered.length > 0, time, past }) : null;
+  const typed = typing && draft.trim() ? readTyped(draft, { weekStart, words: offered.length > 0, time, past }) : null;
+  const read = typed && typedOver(value, typed, time);
   const unread = typing && draft.trim() !== "" && read === null;
 
   /** Saves what was typed. False when it cannot be read: then nothing is saved. */
@@ -203,7 +204,7 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
               ))}
             </div>
           )}
-          <DayPicker label={label} value={dayOf(read?.value ?? value)} onPick={(day) => pick(movedValue(value, day))} />
+          <DayPicker label="Calendar" value={dayOf(read?.value ?? value)} onPick={(day) => pick(movedValue(value, day))} />
           <div className="ui-days-foot">
             {!offered.includes("today") && (
               <button type="button" className="ui-btn is-quiet is-sm" onClick={() => pick(movedValue(value, dayFrom(0)))}>

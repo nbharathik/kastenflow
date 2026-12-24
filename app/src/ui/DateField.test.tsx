@@ -51,6 +51,24 @@ describe("DateField", () => {
     expect(onChange.mock.calls).toEqual([["2026-12-25"]]);
   });
 
+  it("keeps the time when another day is typed, and says so; the same day alone takes it away", () => {
+    const onChange = vi.fn();
+    render(<DateField time label="Due" value="2026-10-02T09:15" onChange={onChange} />);
+    const input = screen.getByRole("combobox", { name: "Due" });
+    const type = (text: string) => {
+      fireEvent.change(input, { target: { value: text } });
+      const says = document.querySelector(".ui-days-says")!.textContent;
+      fireEvent.keyDown(input, { key: "Enter" });
+      return says;
+    };
+    expect(type("5 oct")).toMatch(/9:15/);
+    expect(onChange).toHaveBeenLastCalledWith("2027-10-05T09:15");
+    type("2026-10-02");
+    expect(onChange).toHaveBeenLastCalledWith("2026-10-02");
+    type("tomorrow 15:00");
+    expect(onChange).toHaveBeenLastCalledWith("2026-12-25T15:00");
+  });
+
   it("goes on from the letter that opened it", () => {
     const onChange = vi.fn();
     render(<DateField autoFocus seed="t" label="Due" value="2026-10-02" onChange={onChange} />);
