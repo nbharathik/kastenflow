@@ -1,12 +1,13 @@
 // The first script in an animation's frame. The app owns the clock here: `requestAnimationFrame`, timers,
 // `performance.now`, `Date` and `Math.random` are replaced by ones that follow it, so a program can be stopped,
 // stepped, drawn again at any moment, and gives the same picture each time. The ways out of the frame are taken
-// away before any program runs, and a loop that never ends is ended here (`__loop`, which the app writes into
-// every loop of a program before it is sent).
+// away before any program runs, and work that never ends is ended here (`__loop`, which the app writes into
+// every loop and every function of a program before it is sent).
 (() => {
   "use strict";
   const A = {};
-  Object.defineProperty(window, "__anim", { value: A });
+  // The library's own scripts find each other here; `runner.js` takes it away before a program comes.
+  Object.defineProperty(window, "__anim", { value: A, configurable: true });
 
   const real = {
     now: performance.now.bind(performance),
@@ -15,11 +16,14 @@
     post: window.parent.postMessage.bind(window.parent),
     listen: EventTarget.prototype.addEventListener,
     unlisten: EventTarget.prototype.removeEventListener,
+    width: Object.getOwnPropertyDescriptor(window, "innerWidth").get.bind(window),
   };
   A.real = real;
 
-  // The frame's policy allows no request, but not every engine holds a peer connection to it, so these are gone as well.
-  const WAYS_OUT = ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "WebSocket", "WebTransport", "EventSource", "fetch", "XMLHttpRequest", "Worker", "SharedWorker", "open", "alert", "confirm", "prompt", "print"];
+  // The frame's policy allows no request, but no engine holds a peer connection to it, so these are gone from the program's world. The
+  // world of a frame made inside this one is a new one: there the policy lets no script run at all (see `runner.js`). What reports on
+  // the policy is gone too, because a report quotes it.
+  const WAYS_OUT = ["ReportingObserver", "RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "WebSocket", "WebTransport", "EventSource", "fetch", "XMLHttpRequest", "Worker", "SharedWorker", "open", "alert", "confirm", "prompt", "print"];
   const put = (target, name, value) => {
     try {
       Object.defineProperty(target, name, { value, writable: true, configurable: true });
@@ -29,25 +33,57 @@
   };
   for (const name of WAYS_OUT) put(window, name, undefined);
   put(Navigator.prototype, "sendBeacon", undefined);
+  real.listen.call(window, "securitypolicyviolation", (e) => e.stopImmediatePropagation(), true);
 
-  // --- A loop that holds the frame -------------------------------------------------------------------------------------
-  let began = real.now();
-  let most = 1000;
-  let calls = 0;
+  // --- Work that holds the frame ----------------------------------------------------------------------------------------
+  // One piece of work is all that happens before the frame has air again: a drawn moment, a click, a chain of promises. It has a
+  // second in all, however many loops and calls it is made of.
+  const MOST = 1000;
+  let open = false;
+  let began = 0;
+  let looked = 0;
+  let most = MOST;
   let ended = null;
-  /** A new turn of work begins: a loop in it may take up to `ms`. */
-  A.turn = (ms = 1000) => {
-    began = real.now();
+  // How many calls pass between two looks at the clock: more while they are quick, each one when they are slow.
+  let calls = 0;
+  let every = 1;
+  const air = new MessageChannel();
+  const breaths = [];
+  air.port1.onmessage = () => {
+    open = false;
+    breaths.shift()?.();
+  };
+  /** Waits until the frame, and the window it may share its thread with, have had their turn. */
+  A.breathe = () => new Promise((done) => {
+    breaths.push(done);
+    air.port2.postMessage(0);
+  });
+  /** A new piece of work begins and may take up to `ms`. */
+  A.turn = (ms = MOST) => {
+    began = looked = real.now();
     most = ms;
     ended = null;
+    if (open) return;
+    open = true;
+    // With nobody waiting this only says that the work has ended.
+    breaths.push(null);
+    air.port2.postMessage(0);
+  };
+  const endless = (line, inCall) => {
+    const error = new Error(`The program worked for more than a second without a break and was ended in this ${inCall ? "function. Check that it does not call itself without an end, or let it do less at a time" : "loop. Check that it comes to an end, or let it do less at a time"}.`);
+    return Object.assign(error, { line });
   };
   Object.defineProperty(window, "__loop", {
-    value: (line) => {
-      if (!ended && (++calls & 15) === 0 && real.now() - began > most) {
-        ended = new Error("This loop ran for more than a second and was ended. Check that it comes to an end.");
-        ended.line = line;
+    value: (line, inCall) => {
+      if (!open) A.turn();
+      if (!ended && ++calls >= every) {
+        calls = 0;
+        const now = real.now();
+        every = now - looked > 20 ? 1 : now - looked > 2 ? Math.max(1, every >> 2) : Math.min(32, every * 2);
+        looked = now;
+        if (now - began > most) ended = endless(line, inCall);
       }
-      // Thrown again for every loop of this turn, so a program that catches it still stops.
+      // Thrown again by every loop and call of this piece of work, so a program that catches it still stops.
       if (ended) throw ended;
     },
   });
@@ -129,9 +165,12 @@
   };
   A.holdStyles = holdStyles;
 
+  /** Chance at a counted moment is the same whether it was played to or jumped to. */
+  A.seedAt = (count) => A.reseed(20240607 + count * 7919);
   /** One sixtieth of a second for ordinary web code: due timers, then the frame's callbacks. */
   const tick = () => {
     clock.ms += TICK;
+    A.seedAt(Math.round(clock.ms / TICK));
     for (let guard = 0; guard < 1000; guard++) {
       const due = timers.filter((t) => t.at <= clock.ms + 1e-6).sort((a, b) => a.at - b.at)[0];
       if (!due) break;
@@ -143,15 +182,16 @@
     frames = [];
     for (const frame of now) frame.run(clock.ms);
   };
-  /** Brings ordinary web code to `ms` in equal ticks, so playing and jumping give the same picture. */
-  A.runTo = (ms) => {
-    const ticks = Math.min(60 * 600, Math.round((ms - clock.ms) / TICK));
-    for (let i = 0; i < ticks; i++) {
-      A.turn();
+  /** Brings ordinary web code to `ms` in equal ticks, so playing and jumping give the same picture; false when `until` came first. */
+  A.runTo = (ms, until = Infinity) => {
+    // Nobody waits for more than ten minutes of it: the rest is left out.
+    clock.ms = Math.max(clock.ms, ms - 600_000);
+    for (let left = Math.round((ms - clock.ms) / TICK); left > 0; left--) {
+      if (real.now() > until) return false;
       tick();
     }
     holdStyles();
-    return ticks;
+    return true;
   };
 
   // What a program listens to on the window and the document is let go when it is built again.

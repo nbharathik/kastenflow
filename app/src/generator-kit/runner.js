@@ -17,11 +17,14 @@
   var logs = [];
   var current = null;
   var finished = false;
+  var unread = null;
 
   // The ways out of the frame, taken away before any code runs. The frame's policy allows no request (`connect-src 'none'`), but
   // Chromium does not hold a peer connection's traffic to it, so these are gone from the code's world as well: it can draw, and
-  // it cannot call out. The kit needs none of them. (A frame inside this one, or a worker, is not allowed by the policy either.)
-  var WAYS_OUT = ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "WebSocket", "WebTransport", "EventSource", "fetch", "XMLHttpRequest"];
+  // it cannot call out. The kit needs none of them. A page the code writes into a frame inside this one would be a new world with all of
+  // them again: there no script runs, because the policy asks every script for a word (its nonce) that the code is never given.
+  // What reports on the policy is gone too, because a report quotes it.
+  var WAYS_OUT = ["ReportingObserver", "RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "WebSocket", "WebTransport", "EventSource", "fetch", "XMLHttpRequest"];
 
   function takeAway(target, name) {
     try {
@@ -40,6 +43,29 @@
   });
   takeAway(window.navigator, "sendBeacon");
   if (typeof Navigator === "function") takeAway(Navigator.prototype, "sendBeacon");
+
+  window.addEventListener("securitypolicyviolation", function (event) {
+    event.stopImmediatePropagation();
+  }, true);
+  var nonce = document.currentScript ? document.currentScript.nonce : "";
+  Array.prototype.forEach.call(document.querySelectorAll("head meta, script"), function (node) {
+    node.remove();
+  });
+  // The code's own script gets the word; after that nobody can ask an element for it, and no other script runs in this page or in
+  // one inside it.
+  function lock() {
+    var policy = document.createElement("meta");
+    policy.httpEquiv = "Content-Security-Policy";
+    policy.content = "script-src 'none'";
+    document.head.appendChild(policy);
+    policy.remove();
+  }
+  function hideNonce() {
+    [HTMLElement, SVGElement].forEach(function (kind) {
+      Object.defineProperty(kind.prototype, "nonce", { value: "", writable: true, configurable: true });
+    });
+    Object.defineProperty(document, "currentScript", { value: null, configurable: true });
+  }
 
   function post(message) {
     window.parent.postMessage(message, "*");
@@ -61,18 +87,27 @@
     });
   }
 
-  // The window writes a call to this into every loop of the code (with the line of the loop) before it sends it: a loop that is still
-  // running when the time of the run is up ends itself, because in some web views the window cannot act while it runs.
+  // The window writes a call to this into every loop and function of the code (with its line) before it sends it: work that still goes on
+  // when the time of the run is up ends itself, because in some web views the window cannot act while it does.
   var ends = Infinity;
-  var turns = 0;
+  var calls = 0;
+  var every = 1;
   var clock = performance.now.bind(performance);
+  var looked = clock();
   Object.defineProperty(window, "__loop", {
     configurable: true,
-    value: function (line) {
-      if ((++turns & 63) !== 0 || clock() < ends) return;
-      turns--;
-      fail(current, "This loop did not come to an end in the time a run has.", line);
-      throw new Error("This loop did not come to an end in the time a run has.");
+    value: function (line, inCall) {
+      if (++calls < every) return;
+      calls = 0;
+      var now = clock();
+      // The clock is looked at less often while the calls are quick, and at each one when they are slow.
+      every = now - looked > 20 ? 1 : now - looked > 2 ? Math.max(1, every >> 2) : Math.min(32, every * 2);
+      looked = now;
+      if (now < ends) return;
+      every = 1;
+      var message = inCall ? "This function was still working when the time of a run was up. Check that it does not call itself without an end." : "This loop did not come to an end in the time a run has.";
+      fail(current, message, line);
+      throw new Error(message);
     },
   });
 
@@ -83,7 +118,8 @@
   }
 
   function describe(err) {
-    if (err && err.message) return (err.name ? err.name + ": " : "") + err.message;
+    // Chromium tells of a mistake in the writing as if it were ours: "Failed to execute 'appendChild' on 'Node': ...".
+    if (err && err.message) return (err.name ? err.name + ": " : "") + String(err.message).replace(/^Failed to execute 'appendChild' on 'Node': /, "");
     return String(err);
   }
 
@@ -105,6 +141,11 @@
   // A syntax error in the code, or an error in something it started that is no longer waited for.
   window.addEventListener("error", function (event) {
     if (current === null) return;
+    if (unread && !(event.error instanceof SyntaxError)) {
+      event.preventDefault();
+      fail(current, "This line cannot be read. Write it in a simpler way.", unread);
+      return;
+    }
     var at = event.error && lineIn(event.error.stack);
     var line = at ? at.line : event.lineno - OFFSET;
     fail(current, event.error ? describe(event.error) : event.message, line, at ? at.column : event.colno);
@@ -150,8 +191,13 @@
       return;
     }
     var script = document.createElement("script");
-    script.textContent = '"use strict";\nasync function __generator(kit, inputs, theme, deck) {\n' + job.code + "\n}\n//# sourceURL=generator.js";
+    script.nonce = nonce;
+    hideNonce();
+    // Code the window could not read has no guard: it is only read here, to hear what is wrong with it, and never run.
+    script.textContent = '"use strict";' + (job.unread ? "throw 0;" : "") + '\nasync function __generator(kit, inputs, theme, deck) {\n' + job.code + "\n}\n//# sourceURL=generator.js";
+    unread = job.unread;
     document.head.appendChild(script);
+    lock();
     // A syntax error has already been told by the error event above.
     if (finished) return;
     if (typeof window.__generator !== "function") {

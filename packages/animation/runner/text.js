@@ -113,6 +113,8 @@
     },
   };
 
+  const signAt = (at = [0, 0], scale = 1) => `translate(${round(at[0])} ${round(at[1])})${scale === 1 ? "" : ` scale(${round(scale * 1000) / 1000})`}`;
+
   // --- Formulas: outlines the app makes from TeX, asked for once and kept ----------------------------------------------------------
   A.tex = new Map();
   A.texWanted = new Set();
@@ -137,8 +139,9 @@
         thing.drawnKey = n.tex;
         thing.hold?.remove();
         thing.hold = thing.node.insertBefore(svg("g"), thing.node.firstChild);
-        thing.parts = f.parts.map(({ d, at = [0, 0], scale = 1, window: w }) => {
-          const move = `translate(${at[0]} ${at[1]})${scale === 1 ? "" : ` scale(${round(scale * 1000) / 1000})`}`;
+        thing.moved = false;
+        thing.parts = f.parts.map(({ d, at, scale, window: w }) => {
+          const move = signAt(at, scale);
           if (!w) return thing.hold.appendChild(svg("path", { d, transform: move }));
           // A stretched sign, such as the line of a root, is cut off where its place ends.
           return thing.hold.appendChild(svg("svg", { x: at[0], y: at[1], width: round(w.w), height: round(w.h), viewBox: w.view, preserveAspectRatio: w.ratio })).appendChild(svg("path", { d }));
@@ -146,6 +149,19 @@
       }
       attr(thing.hold, "transform", `translate(${round((-f.w * n.size) / 2)} ${round((-f.h * n.size) / 2)}) scale(${round(n.size * 10) / 1e4})`);
       const count = thing.parts.length;
+      // On its way from another formula or to one: the signs both have go over, the others leave first and come last (`moves.js`).
+      const [came, went] = [n.came ?? 1, n.went ?? 0];
+      const away = came < 1 || went > 0;
+      if (away || thing.moved) {
+        thing.moved = away;
+        thing.parts.forEach((node, i) => {
+          const { at = [0, 0], scale = 1, window: cut } = f.parts[i];
+          const from = came < 1 ? thing.cameFrom[i] : null;
+          if (!cut) attr(node, "transform", from ? signAt(A.lerp(from.at, at, came), A.lerp(from.scale, scale, came)) : signAt(at, scale));
+          // Until the move begins the old formula still shows the shared signs itself.
+          attr(node, "opacity", !away || (from && came > 0) ? null : round(from ? 0 : came < 1 ? clamp(came * 2 - 1) : thing.wentTo.has(i) ? 0 : clamp(1 - went * 2)));
+        });
+      }
       const colour = n.pulse > 0 ? A.mixColour(n.color, "accent", n.pulse) : A.rgba(n.color);
       const drawn = Math.min(n.drawn, n.typed);
       thing.parts.forEach((node, i) => {
@@ -167,9 +183,13 @@
   api.text = (words, options) => (A.isPlain(words) && options === undefined ? A.make("text", {}, words) : typeof words === "function" ? A.make("text", {}, { ...options, text: words }) : A.make("text", { text: words }, options));
   api.formula = (tex, options) => (A.isPlain(tex) ? A.make("formula", {}, tex) : A.make("formula", { tex: String(tex) }, options));
   /** The heading of the picture, at the top. */
-  api.title = (words, options) => A.make("text", { text: words, size: 34, weight: 650, heading: true, y: 44 }, options);
+  api.title = (words, options) => (A.heading = A.make("text", { text: words, size: 34, weight: 650, heading: true, y: 44 }, options));
   /** A line of words at the foot. */
-  api.caption = (words, options) => A.make("text", { text: words, size: 22, color: "muted", y: A.H - 34 }, options);
+  api.caption = (words, options) => (A.footing = A.make("text", { text: words, size: 22, color: "muted", y: A.H - 34 }, options));
+  /** What the picture shows, for people who cannot see it. It is no part of the picture: the app keeps it in the file. */
+  api.description = (words) => {
+    A.about = String(words ?? "").trim().slice(0, 2000);
+  };
 
   // --- Lines of code -------------------------------------------------------------------------------------------------------------------
   const KEYWORDS = /^(?:const|let|var|function|return|if|else|for|while|do|of|in|new|class|import|from|export|await|async|def|elif|print|pass|lambda|and|or|not|None|True|False|true|false|null|try|except|catch|finally|with|as|yield|break|continue|fn|pub|mut|match|struct|enum|impl|use|SELECT|FROM|WHERE|GROUP|ORDER|BY|JOIN|ON|AND|OR|LIMIT|AS)$/;

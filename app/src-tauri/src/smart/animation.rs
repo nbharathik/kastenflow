@@ -18,13 +18,15 @@ const CSS: &str = part!("frame.css");
 const PAGE_SLOT: &str = "<script id=\"page\" type=\"application/json\">";
 
 /// Each script the two pages name, by its name there.
-const SCRIPTS: [(&str, &str); 17] = [
+const SCRIPTS: [(&str, &str); 19] = [
     ("base", part!("base.js")),
     ("charts", part!("charts.js")),
     ("clock", part!("clock.js")),
     ("controls", part!("controls.js")),
     ("door", part!("door.js")),
     ("engine", part!("engine.js")),
+    ("faults", part!("faults.js")),
+    ("keys", part!("keys.js")),
     ("look", part!("look.js")),
     ("moves", part!("moves.js")),
     ("names", part!("names.js")),
@@ -47,14 +49,14 @@ fn whole(page: &str) -> String {
     );
     SCRIPTS.iter().fold(styled, |page, (name, code)| {
         page.replace(
-            &format!("<script src=\"{name}.js\"></script>"),
-            &format!("<script>{code}</script>"),
+            &format!(" src=\"{name}.js\"></script>"),
+            &format!(">{code}</script>"),
         )
     })
 }
 
-/// The outer page with the inner one in it. No `<` is left in the data that
-/// could end its element.
+/// The outer page with the inner one in it, still with `generator::NONCE` where
+/// its word goes. No `<` is left in the data that could end its element.
 pub fn page() -> &'static str {
     static PAGE: LazyLock<String> = LazyLock::new(|| {
         let inner = serde_json::Value::String(whole(FRAME))
@@ -84,7 +86,19 @@ mod tests {
         let (data, _) = rest.split_once("</script>").unwrap();
         let inner: String = serde_json::from_str(data).unwrap();
         assert_eq!(inner, whole(FRAME));
-        assert!(!inner.contains("<script src=") && !inner.contains("rel=\"stylesheet\""));
+        assert!(!inner.contains("rel=\"stylesheet\""));
+        // No script runs without the word, and no code holds the place for it.
+        for page in [page, inner.as_str()] {
+            assert!(page.contains("script-src 'nonce-{nonce}'"));
+            assert!(!page.contains("script-src 'unsafe-inline'"));
+        }
+        assert_eq!(
+            inner.matches("<script").count(),
+            inner.matches("<script nonce=\"{nonce}\">").count()
+        );
+        for (name, code) in SCRIPTS {
+            assert!(!code.contains("{nonce}"), "{name}");
+        }
         // Neither page may show another, whatever runs in it.
         assert!(page.contains("frame-src 'none'") && inner.contains("frame-src 'none'"));
     }

@@ -5,9 +5,9 @@
 // frame answers once with `result` or `error`. The window reads only messages of exactly those shapes, from the frame it made,
 // whose `id` is the run's; everything else is ignored. A frame is used for one run and then ended: a program that never ends is
 // cut off from outside when its time is up, and what one run left behind never reaches the next. Where the frame shares the window's
-// process nothing outside can act while a loop runs, so every loop also ends itself when that time is up.
+// process nothing outside can act while a program works, so every loop and function also ends itself when that time is up.
 
-import { guardLoops } from "@kasten-slides/animation/guard";
+import { guardCode } from "@kasten-slides/animation/guard";
 
 import { type FrameMessage, LINE_CHARS, MAX_SVG_CHARS, MOST_LINES, type RunOutcome, type RunRequest } from "./types";
 
@@ -87,10 +87,12 @@ function runOne(request: RunRequest, host: FrameHost, timers: Timers): Promise<R
     let sent = false;
     let settled = false;
 
+    // A line the parser cannot read would come without the guard, so the frame is only asked what is wrong with it.
+    const { code, unread, column } = guardCode(request.code);
     const send = () => {
       if (!frame || !ready || sent || settled) return;
       sent = true;
-      frame.post({ type: "run", id, code: guardLoops(request.code).code, limitMs: request.timeoutMs, inputs: request.inputs, theme: request.theme, ...(request.mode ? { mode: request.mode } : {}) });
+      frame.post({ type: "run", id, code, unread, limitMs: request.timeoutMs, inputs: request.inputs, theme: request.theme, ...(request.mode ? { mode: request.mode } : {}) });
     };
     const finish = (outcome: RunOutcome) => {
       if (settled) return;
@@ -120,7 +122,7 @@ function runOne(request: RunRequest, host: FrameHost, timers: Timers): Promise<R
         } else if (message.type === "result") {
           finish({ ok: true, svg: message.svg, ...(message.steps !== undefined ? { steps: message.steps } : {}), logs: message.logs, warnings: message.warnings });
         } else {
-          finish({ ok: false, error: { message: message.message, ...(message.line ? { line: message.line } : {}), ...(message.column ? { column: message.column } : {}) } });
+          finish({ ok: false, error: { message: message.message, ...(message.line ? { line: message.line } : {}), ...(message.line && message.column ? { column: column(message.line, message.column) } : {}) } });
         }
       })
       .then(
