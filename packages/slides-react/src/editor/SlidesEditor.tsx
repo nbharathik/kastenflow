@@ -2,6 +2,7 @@ import { DeckEngine, loadSlides } from "@kasten-slides/wasm";
 import { type JSX, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { defaultActions } from "./actions.ts";
+import { readyWhenNew } from "./canvas/ready.ts";
 import { SlideCanvas } from "./canvas/SlideCanvas.tsx";
 import { clearSelection, isBareBackground } from "./canvas/outside.ts";
 import { copyEvent, pasteEvent, useNativeClipboard } from "./clipboard/events.ts";
@@ -100,6 +101,7 @@ export function SlidesEditor({ text, host, actions, onSession, onError, theme, c
         const session = new EditorSession(DeckEngine.open(text), host, { onError });
         const ui = new EditorUi();
         if (startUi.current) applySnapshot(session, ui, startUi.current);
+        readyWhenNew(session);
         onSession?.(session, ui);
         return { session, ui };
       } catch (error) {

@@ -354,7 +354,7 @@ export class EditorSession {
   }
 
   /** Puts the words typed in the open text box or cell into the deck. */
-  private commitOpen(): void {
+  commitOpen(): void {
     for (const write of [...this.openWriters]) write();
   }
 

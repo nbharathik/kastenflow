@@ -12,7 +12,7 @@ import type { MountedEditor } from "./editor.ts";
 import { measureBox, onFontsLoaded } from "./fit.ts";
 import { type FormatState, linkAtSelection } from "./format-state.ts";
 import { type TextEditorHandle, createHandle } from "./handle.ts";
-import type { CellKeys } from "./keys.ts";
+import type { BoxKeys, CellKeys } from "./keys.ts";
 import type { TextPrefs } from "./prefs.ts";
 import { type CaretAt, type Session, restore, snapshotOf, startSession } from "./session.ts";
 import "./text.css";
@@ -20,7 +20,7 @@ import "./text.css";
 export type { FormatState, Tri } from "./format-state.ts";
 export type { TextEditorHandle } from "./handle.ts";
 export type { CaretAt } from "./session.ts";
-export type { CellKeys } from "./keys.ts";
+export type { BoxKeys, CellKeys } from "./keys.ts";
 
 export interface TextEditorProps {
   theme: Theme;
@@ -53,6 +53,8 @@ export interface TextEditorProps {
    * breaks the paragraph. Whether there are cell keys is decided when the editor is made; the functions called are always the newest.
    */
   cellKeys?: CellKeys;
+  /** For a box on a slide: Tab outside a list and Enter may go on to the next box (see `KeyHooks`). Decided when the editor is made, like `cellKeys`. */
+  boxKeys?: BoxKeys;
   handleRef?: Ref<TextEditorHandle>;
   className?: string;
 }

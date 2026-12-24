@@ -1,7 +1,8 @@
 // A text box made by the text tool, the T key, the Insert menu or the gallery starts empty and open for typing. It stays where it was put
 // even if it is closed with nothing typed (it shows a prompt and a faint outline in the editor, and the check of the deck reports it
 // while it is empty), as in Keynote. What is remembered here is only which box was made just now, so that the first words typed into it
-// are one step of undo with the box: one Undo takes the box and its words back together.
+// are one step of undo with the box: one Undo takes the box and its words back together. The same goes for a box that was opened by
+// typing a letter: the letter and the words after it are one step.
 
 import type { EditorSession } from "../session/session.ts";
 
@@ -11,13 +12,15 @@ interface Mark {
   slide: string;
   /** The count of changes to the deck just after it was made; the same count later means nothing has happened to the deck since. */
   revision: number;
+  /** The step of undo that made it, which the words join. */
+  step: string | undefined;
 }
 
 const marks = new WeakMap<EditorSession, Mark>();
 
-/** Notes that a text box has just been made and opened. */
+/** Notes that a text box has just been made and opened, or was given the letter that opens it. */
 export function markFresh(session: EditorSession, id: string): void {
-  marks.set(session, { id, slide: session.state.slideId, revision: session.state.revision });
+  marks.set(session, { id, slide: session.state.slideId, revision: session.state.revision, step: session.state.undoLabel });
 }
 
 /**
@@ -26,7 +29,7 @@ export function markFresh(session: EditorSession, id: string): void {
  */
 export function isUntouched(session: EditorSession, id: string, slide: string): boolean {
   const mark = marks.get(session);
-  return mark !== undefined && mark.id === id && mark.slide === slide && mark.revision === session.state.revision && session.state.undoLabel === "add_elements";
+  return mark !== undefined && mark.id === id && mark.slide === slide && mark.revision === session.state.revision && mark.step !== undefined && mark.step === session.state.undoLabel;
 }
 
 /**
