@@ -96,7 +96,7 @@ describe("board gestures", () => {
     const { board, toast, vault } = await setup();
     await vault.boardApply(BOARD, [{ kind: "remove", ids: ["t"] }]);
     await board.commit([{ kind: "text", id: "t", text: "Gone meanwhile" }]);
-    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/No node t/));
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/No node t/), "failed");
     expect(board.doc.nodes.some((n) => n.id === "t")).toBe(false);
     expect(board.history.canUndo).toBe(false);
     // The thing written on is gone, the words are not: they are on a sticky where it was.

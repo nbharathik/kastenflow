@@ -266,7 +266,7 @@ describe("an undo the file does not take", () => {
     await board.commit([move("t", 20, 20)]);
     vi.spyOn(vault, "boardApply").mockRejectedValueOnce(new Error("The disk is full"));
     await board.undo();
-    expect(toast).toHaveBeenCalledWith("The board was not changed: The disk is full");
+    expect(toast).toHaveBeenCalledWith("The board was not changed: The disk is full", "failed");
     expect(board.node("t")).toMatchObject({ x: 20, y: 20 });
     expect(board.store.getState()).toMatchObject({ canUndo: true, canRedo: false });
     await board.undo();
@@ -292,7 +292,7 @@ describe("an undo the file does not take", () => {
     await board.commit([{ kind: "color", ids: ["r"], color: "3" }]);
     await board.commit([{ kind: "text", id: "r", text: "https://example.com" }]);
     await board.undo();
-    expect(toast).toHaveBeenLastCalledWith(expect.stringContaining("Not a web address"));
+    expect(toast).toHaveBeenLastCalledWith(expect.stringContaining("Not a web address"), "failed");
     await board.undo();
     expect(toast).toHaveBeenLastCalledWith(expect.stringContaining("Not a board colour"));
     await board.undo();

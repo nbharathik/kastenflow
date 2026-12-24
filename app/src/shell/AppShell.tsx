@@ -159,8 +159,10 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useDesktopEvents();
   useFirstPage();
   useKeepSafeStep();
-  useEffect(() => keepPlaceInLists(), []);
-  useEffect(() => watchParts(), []);
+  useEffect(() => {
+    const stops = [keepPlaceInLists(), watchParts()];
+    return () => stops.forEach((stop) => stop());
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

@@ -58,7 +58,7 @@ export const ENTRIES: SettingEntry[] = [
       ["peek", "Open pages from views in", "A page picked in the calendar, a table, a board of cards or Tasks.", "peek center side full"],
       ["links", "Open links and sub-pages in", "A plain click on a link, a sub-page or a page in the sidebar. Ctrl, Shift and Alt clicks, and what a page chooses in its ••• menu, still win.", "same tab peek stack right"],
       ["right", "Open to the right", "What a page opened to the right does to the pane there.", "split replace add tab"],
-      ["keepTabs", "Keep recent tabs ready", "The last few tabs you used stay open out of sight, so coming back is instant and keeps your place, caret and whiteboard undo. More uses more memory; Off closes a tab's view when you leave it. Browser tabs are never kept.", "memory speed fast switch tabs cache keep alive background off"],
+      ["keepTabs", "Keep recent tabs ready", "The last few tabs you used stay open out of sight, so coming back is instant and keeps your place, caret and the undo of whiteboards, decks, diagrams and code. More uses more memory; Off closes a tab's view when you leave it. Browser tabs are never kept.", "memory speed fast switch tabs cache keep alive background off"],
     ],
     "Opening pages",
   ),
@@ -212,7 +212,7 @@ export const ENTRIES: SettingEntry[] = [
   ]),
   ...make("vault", [
     ["location", "Notes live in", "Every page is a Markdown file in this folder.", "folder path directory where"],
-    ["import", "Import notes", "From Obsidian, Notion, Heptabase, a folder of Markdown or a KastenFlow project bundle, as a project you can undo.", "obsidian notion heptabase markdown migrate bundle"],
+    ["import", "Import notes", "From Obsidian, Notion, Logseq, Roam, Evernote and other apps, or a folder of Markdown, as a project you can undo.", "obsidian notion logseq roam evernote bear apple notes heptabase markdown zip migrate bundle"],
     ["export", "Export a project", "A copy of one project as a folder outside the vault: its pages, whiteboards, decks, pictures, PDFs, tags and the works it cites. You see what goes in first. Credentials, history, chats and the trash never do. Import brings it back into any vault.", "bundle share send copy folder package give away", { only: "desktop" }],
     ["switch", "Switch vault", "Open another folder, or make a new vault; the window restarts on it.", "open another folder new vault change", { only: "desktop" }],
     ["copy", "Copy vault settings", "The vault's own settings (AI provider addresses, agent limits, the journal template) as text. Keys are never in it.", "config yaml export json", { only: "desktop" }],

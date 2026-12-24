@@ -17,7 +17,7 @@ import { create } from "zustand";
 import type { NoteMeta } from "../../lib/vault/types";
 import { flushOpenPage } from "./page/open-page";
 import { useWorkspace } from "./store";
-import { takeBack } from "./take-back";
+import { NotUndone, takeBack } from "./take-back";
 import { noteAt } from "./tree";
 
 /** How to take one thing back. */
@@ -181,8 +181,7 @@ export function undoValues(saved: NoteMeta, before: Record<string, unknown>, wri
 
 /** Undo for a change that is one commit: all of it goes back as a new commit, or, when a file changed since, none of it.
  * Undefined without a commit (history is off, or the browser preview). `then` runs once it is back, for what it has to
- * read again; without it the window's lists are read. `said` is what the person is told once it is back. A refusal
- * reaches the person as the sentence `takeBack` throws. */
+ * read again; without it the window's lists are read. `said` is what the person is told once it is back. */
 export function undoCommitted(commit: string | null | undefined, { said, then }: { said?: string; then?: () => unknown } = {}): { label: string; run: () => Promise<boolean> } | undefined {
   if (!commit) return undefined;
   return {
@@ -192,7 +191,13 @@ export function undoCommitted(commit: string | null | undefined, { said, then }:
       if (!client) return false;
       // Typing waiting to be written is a change like any other, so it is seen as one.
       await flushOpenPage();
-      await takeBack(client, commit);
+      try {
+        await takeBack(client, commit);
+      } catch (err) {
+        if (!(err instanceof NotUndone)) throw err;
+        toast(err.message, "failed");
+        return false;
+      }
       try {
         await (then ?? (await import("./reload")).reloadLists)();
       } catch {

@@ -1,11 +1,13 @@
 //! Files the app hands to the person: an exported deck goes to their
 //! Downloads folder. This is not the vault, so no vault op is involved; what
 //! it owes is the vault's manners: a file that is already there is never
-//! replaced, the name is made safe, and the size is bounded.
+//! replaced, a file appears whole or not at all, the name is made safe, and
+//! the size is bounded.
 
-use std::fs::OpenOptions;
-use std::io::{ErrorKind, Write};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager};
@@ -48,8 +50,45 @@ fn safe_name(name: &str) -> String {
 /// Writes `bytes` to a new file called `name` in `dir`, or `name (2)`,
 /// `name (3)` … when that is taken. The file is created, never opened over
 /// an existing one. Returns where it went.
-fn write_new(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<PathBuf> {
-    std::fs::create_dir_all(dir)?;
+fn write_new(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<PathBuf> {
+    write_with(dir, name, |file| file.write_all(bytes))
+}
+
+/// The same, with `write` filling the file. It is filled under a name of its
+/// own and gets its real one when it is whole: a full disk, or the app closed
+/// half-way, never leaves half a file that looks finished.
+fn write_with(
+    dir: &Path,
+    name: &str,
+    write: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<PathBuf> {
+    fs::create_dir_all(dir)?;
+    let part = part_name(dir);
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&part)?;
+    let written = write(&mut file).and_then(|()| file.sync_all());
+    // Closed before it is moved or taken away: Windows does neither to an open file.
+    drop(file);
+    let placed = written.and_then(|()| place(&part, dir, name));
+    if placed.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    placed
+}
+
+/// The name a file has while it is being written.
+fn part_name(dir: &Path) -> PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    dir.join(format!(".kastenflow-{}-{nanos}.part", std::process::id()))
+}
+
+/// Moves the finished file at `part` to `name` in `dir`, or to the first of
+/// `name (2)`, `name (3)` … that is free. Returns where it went.
+fn place(part: &Path, dir: &Path, name: &str) -> io::Result<PathBuf> {
     let name = safe_name(name);
     let (stem, ext) = match name.rsplit_once('.') {
         Some((stem, ext)) if !stem.is_empty() => (stem.to_owned(), format!(".{ext}")),
@@ -62,17 +101,32 @@ fn write_new(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<PathBuf> {
             format!("{stem} ({n}){ext}")
         };
         let path = dir.join(file);
-        match OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(mut open) => {
-                open.write_all(bytes)?;
-                open.flush()?;
-                return Ok(path);
-            }
+        match move_new(part, &path) {
+            Ok(()) => return Ok(path),
             Err(err) if err.kind() == ErrorKind::AlreadyExists => {}
             Err(err) => return Err(err),
         }
     }
     unreachable!("names run out only after u32::MAX files")
+}
+
+/// Moves `part` to `path` unless something is there. A rename would replace
+/// that; a hard link never does. On a drive without hard links (a USB stick)
+/// the name is taken with an empty file first, which the rename replaces.
+fn move_new(part: &Path, path: &Path) -> io::Result<()> {
+    match fs::hard_link(part, path) {
+        Ok(()) => {
+            let _ = fs::remove_file(part);
+            Ok(())
+        }
+        Err(err) if err.kind() == ErrorKind::AlreadyExists => Err(err),
+        Err(_) => {
+            drop(OpenOptions::new().write(true).create_new(true).open(path)?);
+            fs::rename(part, path).inspect_err(|_| {
+                let _ = fs::remove_file(path);
+            })
+        }
+    }
 }
 
 /// Keeps the request's body in the person's Downloads folder under the name
@@ -82,8 +136,15 @@ pub fn save_download(app: AppHandle, request: Request<'_>) -> Result<String, Str
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("The file's bytes did not arrive".into());
     };
-    if bytes.is_empty() || bytes.len() > MAX_BYTES {
-        return Err("The file is empty or too large to save this way".into());
+    if bytes.is_empty() {
+        return Err("The file is empty, so it was not saved".into());
+    }
+    if bytes.len() > MAX_BYTES {
+        return Err(format!(
+            "The file is {} MB, and at most {} MB can be saved at once. Save it in smaller parts.",
+            bytes.len() >> 20,
+            MAX_BYTES >> 20
+        ));
     }
     let name = request
         .headers()
@@ -107,7 +168,7 @@ mod tests {
     fn temp(name: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("kasten-downloads-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&dir);
         dir
     }
 
@@ -136,8 +197,26 @@ mod tests {
         assert_eq!(first.file_name().unwrap(), "Talk.pptx");
         assert_eq!(second.file_name().unwrap(), "Talk (2).pptx");
         assert_eq!(third.file_name().unwrap(), "Talk (3).pptx");
-        assert_eq!(std::fs::read(&first).unwrap(), b"one");
-        assert_eq!(std::fs::read(&second).unwrap(), b"two");
+        assert_eq!(fs::read(&first).unwrap(), b"one");
+        assert_eq!(fs::read(&second).unwrap(), b"two");
+    }
+
+    #[test]
+    fn a_file_that_could_not_be_written_whole_leaves_nothing_behind() {
+        let dir = temp("half");
+        let failed = write_with(&dir, "Talk.pdf", |file| {
+            file.write_all(b"half of it")?;
+            Err(ErrorKind::StorageFull.into())
+        });
+        assert_eq!(failed.unwrap_err().kind(), ErrorKind::StorageFull);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+        // And one that is written whole is alone in the folder, under its own name.
+        write_new(&dir, "Talk.pdf", b"all of it").unwrap();
+        let names: Vec<_> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(names, ["Talk.pdf"]);
     }
 
     #[test]

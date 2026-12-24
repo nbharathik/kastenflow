@@ -300,6 +300,20 @@ describe("a LaTeX session", () => {
     again.dispose();
   });
 
+  it("opens all the same when that save does not end", async () => {
+    useLatexPrefs.getState().set({ autoBuild: false });
+    const t = await started();
+    t.backend.saveSource.mockImplementationOnce(() => new Promise(() => {}));
+    t.session.edit(MAIN, typed("words that hang"));
+    t.session.dispose();
+    const again = new Session(t.backend, DOC);
+    const opening = again.start();
+    await vi.advanceTimersByTimeAsync(5000);
+    await opening;
+    expect(again.snapshot().open).toBe(MAIN);
+    again.dispose();
+  });
+
   it("reports a document that cannot be opened in a sentence", async () => {
     const fake = fakeBackend();
     fake.backend.files.mockRejectedValueOnce("That folder is not a LaTeX document");

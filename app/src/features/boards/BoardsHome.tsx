@@ -1,10 +1,11 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo } from "react";
 
 import { relativeTime } from "../../lib/dates";
 import type { BoardInfo, NoteMeta } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { Menu } from "../../shell/Menu";
 import { dragNotes } from "../workspace/drag";
+import { usePlaceState } from "../workspace/place-state";
 import { usePrefs } from "../workspace/prefs";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { BoardThumb } from "./BoardThumb";
@@ -39,9 +40,9 @@ export function BoardsHome() {
   const creating = useBoards((s) => s.creating);
   const draftProject = useBoards((s) => s.draftProject);
   const notes = useWorkspace((s) => s.notes);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = usePlaceState("query", "");
   // A project's home can ask for its boards only; the view takes that once, then clears it.
-  const [only, setOnly] = useState(() => useBoards.getState().onlyProject);
+  const [only, setOnly] = usePlaceState("only project", () => useBoards.getState().onlyProject);
   useEffect(() => void useBoards.getState().load(), []);
   useEffect(() => void useBoards.setState({ onlyProject: null }), []);
 

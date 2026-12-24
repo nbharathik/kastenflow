@@ -28,6 +28,7 @@ pub const CT_NOTES_MASTER: &str =
     "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml";
 pub const CT_NOTES_SLIDE: &str =
     "application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml";
+pub const CT_TAGS: &str = "application/vnd.openxmlformats-officedocument.presentationml.tags+xml";
 pub const CT_PRES_PROPS: &str =
     "application/vnd.openxmlformats-officedocument.presentationml.presProps+xml";
 pub const CT_VIEW_PROPS: &str =

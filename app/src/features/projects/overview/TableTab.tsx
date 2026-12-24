@@ -12,6 +12,7 @@ import { IconButton } from "../../../ui/Button";
 import { findInView } from "../../tags/model";
 import { TableView } from "../../tags/views/TableView";
 import { ViewBar } from "../../tags/ViewBar";
+import { usePlaceState } from "../../workspace/place-state";
 import { makeProjectPage } from "./overview-actions";
 import { tableNotes } from "./overview";
 
@@ -27,7 +28,7 @@ interface Props {
 }
 
 export function TableTab({ table, folder, projectTitle, notes, onChange, onDuplicate, onDelete }: Props) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = usePlaceState(`query ${table.name}`, "");
   const [renaming, setRenaming] = useState(false);
   const covered = useMemo(() => tableNotes(notes, table, folder), [notes, table, folder]);
   const shown = useMemo(() => findInView(covered, query), [covered, query]);

@@ -282,17 +282,17 @@ pub(crate) fn prepare(kasten: &Kasten, root: &Path, now: Instant) -> Result<Prep
         ));
     }
     let summary = ImportSummary {
-        kind: ImportKind::Bundle,
-        project: manifest.project.title.clone(),
-        project_path: format!("projects/{slug}/_project.md"),
         notes,
-        days: 0,
-        days_appended: 0,
         boards,
         files: other + outside.written,
         tags: outside.tags,
         warnings,
         conflicts,
+        ..ImportSummary::of(
+            ImportKind::Bundle,
+            manifest.project.title.clone(),
+            format!("projects/{slug}/_project.md"),
+        )
     };
     let message = format!(
         "import: KastenFlow bundle “{}” ({})",

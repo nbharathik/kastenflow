@@ -60,6 +60,14 @@ describe("tabs", () => {
     expect(places(l)).toEqual(["b.md", "c.md", "a.md"]);
   });
 
+  it("opens a new tab from a pinned one after the other pinned ones", () => {
+    let l = navigate(initialLayout(), page("a.md"));
+    for (const path of ["b.md", "c.md"]) l = openTab(l, page(path));
+    for (const { id } of focusedPane(l).tabs.slice(0, 2)) l = togglePin(l, l.focus, id);
+    l = selectTab(l, l.focus, focusedPane(l).tabs[0]!.id);
+    expect(places(openTab(l, page("new.md")))).toEqual(["a.md", "b.md", "new.md", "c.md"]);
+  });
+
   it("closes tabs, keeps pinned ones, and reopens the last closed", () => {
     let l = navigate(initialLayout(), page("a.md"));
     l = openTab(l, page("b.md"));

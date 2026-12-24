@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from
 import { boxOf } from "../../browser/bounds";
 import { useOccludes, useOcclusion } from "../../browser/occlusion";
 import { useShowing } from "../../browser/show";
+import { useNoticeLog } from "../notices";
 import { useWorkspace, type Toast } from "../store";
 import { say } from "../../../lib/say";
 import { placeOf, returnTo, type Place } from "../../../ui/place";
@@ -48,10 +49,12 @@ export function Toasts() {
   const browsing = useOcclusion((s) => Object.keys(s.areas).length > 0);
   // While a slide show fills the window nothing of the app's own shows over it: what arrives waits and is shown once the show ends.
   const presenting = useShowing((s) => s.count > 0);
+  // The list in the status bar has all of them, in the same corner.
+  const reading = useNoticeLog((s) => s.open);
   const stack = useRef<HTMLDivElement>(null);
   const hidden = useHidden();
   const [held, setHeld] = useState(false);
-  useOccludes(toasts.length > 0 && !presenting, () => (stack.current ? boxOf(stack.current.getBoundingClientRect()) : null));
+  useOccludes(toasts.length > 0 && !presenting && !reading, () => (stack.current ? boxOf(stack.current.getBoundingClientRect()) : null));
 
   // Each is said once, as it is shown.
   const heard = useRef(0);
@@ -62,7 +65,7 @@ export function Toasts() {
   }, [toasts, presenting]);
 
   // Nothing is held by a pointer or a focus that went with the last one.
-  const empty = toasts.length === 0 || presenting;
+  const empty = toasts.length === 0 || presenting || reading;
   useEffect(() => {
     if (empty) setHeld(false);
   }, [empty]);
@@ -86,7 +89,7 @@ export function Toasts() {
       onFocus={onFocus}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
     >
-      {presenting ? null : toasts.map((toast) => <ToastCard key={toast.id} toast={toast} held={held || hidden} giveBack={giveBack} />)}
+      {presenting || reading ? null : toasts.map((toast) => <ToastCard key={toast.id} toast={toast} held={held || hidden} giveBack={giveBack} />)}
     </div>
   );
 }
