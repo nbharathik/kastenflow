@@ -2,9 +2,6 @@
 //! open it, quick capture, back up now, get the latest, and quit, which
 //! writes open pages first as closing does.
 
-use std::sync::Arc;
-
-use kasten_core::Instant;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Wry};
@@ -90,7 +87,11 @@ fn chosen(app: &AppHandle, id: &str) {
     match id {
         "open" => crate::main_window::show_main(app),
         "capture" => crate::capture::show(app),
-        "backup" => back_up_now(app),
+        "backup" => {
+            if let Some(kasten) = app.state::<OpenVault>().kasten() {
+                crate::backup::from_tray::back_up(app, kasten);
+            }
+        }
         "latest" => {
             // The window writes open pages first, then gets the latest.
             crate::main_window::show_main(app);
@@ -99,50 +100,4 @@ fn chosen(app: &AppHandle, id: &str) {
         "quit" => crate::closing::quit_when_written(app),
         _ => {}
     }
-}
-
-/// Commits what is waiting, pushes to the confirmed remote and writes a
-/// backup file where a folder is set, off the menu's thread.
-fn back_up_now(app: &AppHandle) {
-    let Some(kasten) = app.state::<OpenVault>().kasten() else {
-        return;
-    };
-    let app = app.clone();
-    let _ = std::thread::Builder::new()
-        .name("kasten-backup-now".into())
-        .spawn(move || {
-            let failed = crate::crash::caught(|| Ok(back_up(&app, &kasten))).unwrap_or(true);
-            if failed {
-                crate::notify::tell(&app, crate::notify::Notice::BackupFailing);
-            }
-            let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
-        });
-}
-
-/// Backs up every way set up; true when one of them failed.
-fn back_up(app: &AppHandle, kasten: &Arc<kasten_core::Kasten>) -> bool {
-    let now = Instant::now();
-    let _ = kasten.commit_edits();
-    let _ = kasten.commit_external();
-    let mut failed = false;
-    use kasten_core::history::BackupState;
-    // Only a remote confirmed on this computer; one the vault's settings
-    // merely name waits for the person in Settings.
-    if !matches!(
-        kasten.backup_status(now.millis).state,
-        BackupState::Off | BackupState::Unconfirmed
-    ) {
-        failed |= kasten.push(now.millis).is_err();
-    }
-    let folder = app
-        .path()
-        .app_config_dir()
-        .ok()
-        .and_then(|dir| crate::backup::backup_folder(&AppSettings::load(&dir), kasten));
-    if let Some(folder) = folder {
-        failed |= kasten
-            .write_backup_file(&folder, &crate::backup::computer_name(), now)
-            .is_err();
-    }
-    failed
 }

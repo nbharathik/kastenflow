@@ -4,10 +4,9 @@
 
 import "../../dashboard/dashboard.css";
 
-import { useState } from "react";
-
 import type { NoteMeta, PropDef } from "../../../lib/vault/types";
 import { NoteTile } from "../../dashboard/NoteTiles";
+import { usePlaceState } from "../../workspace/place-state";
 import { addNote } from "../actions";
 import { useNoteHome } from "../home";
 import { ParentChip, useParentTitle } from "../sub-items";
@@ -39,7 +38,7 @@ function Tile({ note, defs }: { note: NoteMeta; defs: PropDef[] }) {
 export function GalleryView({ tag, schema, notes, project = null }: ViewProps) {
   const home = useNoteHome();
   const defs = rowDefs(schema);
-  const [limit, setLimit] = useState(PAGE);
+  const [limit, setLimit] = usePlaceState("gallery limit", PAGE);
   const more = notes.length - limit;
   return (
     <div className="kasten-tag-gallery">

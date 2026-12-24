@@ -1,34 +1,28 @@
-// Bringing notes in from Obsidian, Notion, Heptabase or a Markdown folder:
-// pick where from (with how to get the folder out), browse for, type or
-// paste the folder, or drop it on the window; look at what would come
-// across, then import it as one change, which the result can take back.
+// Bringing notes in from another app: pick where from (with how to get the
+// notes out), browse for, type or paste the folder or export file, or drop it
+// on the window; look at what would come across, then import it as one
+// change, which the result can take back. Either can be stopped on the way.
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { inTauri } from "../../lib/api";
-import type { ImportKind, ImportSummary, Imported } from "../../lib/vault/types";
+import type { ImportSummary, Imported } from "../../lib/vault/types";
+import { Button } from "../../ui/Button";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { FolderPicker } from "../vaults/FolderPicker";
-import { useWorkspace } from "../workspace/store";
 import { useImportRequest } from "./drop";
-import { KINDS, pathTip } from "./kinds";
-import { counts, planImport, runImport, undoImport, useUndoneImport } from "./run";
+import { PlanCard, ResultCard } from "./ImportCards";
+import { ImportWork } from "./ImportWork";
+import { KindPicker } from "./KindPicker";
+import { EXPORT_FILES, KINDS, pathTip } from "./kinds";
+import { cancelImport, planImport, runImport, undoImport, useUndoneImport } from "./run";
 
 import "./import.css";
-import { IconOrEmoji } from "../../ui/IconOrEmoji";
-import { Icon } from "../../ui/Icon";
 
-type Busy = "checking" | "importing" | "undoing" | null;
-
-const LABELS: Record<ImportKind, string> = {
-  obsidian: "an Obsidian vault",
-  markdown: "a Markdown folder",
-  notion: "a Notion export",
-  heptabase: "a Heptabase backup",
-  bundle: "a KastenFlow project bundle",
-};
+type Busy = "looking" | "importing" | "undoing" | null;
 
 export function ImportView() {
-  const [kind, setKind] = useState<ImportKind>("obsidian");
+  const [from, setFrom] = useState(KINDS[0]!.id);
   const [source, setSource] = useState("");
   const [project, setProject] = useState("");
   const [busy, setBusy] = useState<Busy>(null);
@@ -36,54 +30,75 @@ export function ImportView() {
   const [done, setDone] = useState<Imported | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  // Whether Cancel was pressed: read when the work ends, which may be before the next render.
+  const cancelled = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
   const requested = useImportRequest((s) => s.source);
   const undoneCommit = useUndoneImport((s) => s.commit);
-  const info = KINDS.find((k) => k.id === kind)!;
+  const info = KINDS.find((k) => k.id === from)!;
   // Taken back from the notice's Undo: the result card has nothing left to say.
   useEffect(() => {
     if (done?.commit && done.commit === undoneCommit) setDone(null);
   }, [done, undoneCommit]);
+  // Cancel is gone when it has worked: the keys go back to where the look began.
+  useEffect(() => {
+    if (stopped) field.current?.focus();
+  }, [stopped]);
   const options = { project: project.trim() || undefined };
 
-  const look = async (from: string) => {
-    if (!from.trim() || busy) return;
-    setBusy("checking");
+  const begin = (what: Busy) => {
+    cancelled.current = false;
+    setStopping(false);
+    setStopped(false);
     setError(null);
-    setPlan(null);
-    const found = await planImport(from, options);
-    setBusy(null);
-    if (found.ok) setPlan(found.value);
-    else setError(found.error);
+    setBusy(what);
   };
-  const check = (event?: FormEvent) => {
-    event?.preventDefault();
+  const failed = (why: string) => (cancelled.current ? setStopped(true) : setError(why));
+  const cancel = () => {
+    cancelled.current = true;
+    setStopping(true);
+    void cancelImport();
+  };
+
+  const look = async (path: string) => {
+    if (!path.trim() || busy) return;
+    begin("looking");
+    setPlan(null);
+    const found = await planImport(path, options);
+    setBusy(null);
+    if (!found.ok) return failed(found.error);
+    setPlan(found.value);
+    // The steps shown are those of what it turned out to be.
+    if (info.kind !== found.value.kind) setFrom(KINDS.findLast((k) => k.kind === found.value.kind)!.id);
+  };
+  const check = (event: FormEvent) => {
+    event.preventDefault();
     void look(source);
   };
-  // A folder picked with Browse, or dropped on the window, is looked at at once.
-  const lookAt = (from: string) => {
+  // What is picked with Browse, or dropped on the window, is looked at at once.
+  const lookAt = (path: string) => {
     setDone(null);
-    setSource(from);
-    void look(from);
+    setSource(path);
+    void look(path);
   };
   useEffect(() => {
     if (!requested) return;
     useImportRequest.setState({ source: null });
-    setKind("markdown");
     lookAt(requested);
   }, [requested]);
   const run = async () => {
-    setBusy("importing");
-    setError(null);
+    begin("importing");
     const imported = await runImport(source, options);
     setBusy(null);
-    if (!imported.ok) return setError(imported.error);
+    if (!imported.ok) return failed(imported.error);
     setDone(imported.value);
     setPlan(null);
   };
   const undo = async () => {
     if (!done?.commit) return;
-    setBusy("undoing");
-    setError(null);
+    begin("undoing");
     const undone = await undoImport(done.commit);
     setBusy(null);
     if (undone.ok) setDone(null);
@@ -99,66 +114,59 @@ export function ImportView() {
   const edit = (set: (value: string) => void) => (value: string) => {
     set(value);
     setPlan(null);
+    setStopped(false);
   };
 
   return (
-    <div className="kasten-import">
+    <ViewFrame width="page" className="kasten-import">
       <header className="kasten-import-head">
         <h1>Bring your notes in</h1>
-        <p>From Obsidian, Notion, Heptabase or any folder of Markdown. Everything arrives as one project, in one change you can undo.</p>
+        <p>From another app or a folder on this computer. Everything arrives as one project, in one change you can undo.</p>
       </header>
 
       {done ? (
-        <Result done={done} busy={busy} onUndo={undo} onAgain={again} />
+        <ResultCard done={done} undoing={busy === "undoing"} onUndo={() => void undo()} onAgain={again} />
       ) : (
         <>
-          <div className="kasten-import-kinds" role="radiogroup" aria-label="Where the notes are">
-            {KINDS.map((k) => (
-              <button key={k.id} type="button" role="radio" aria-checked={k.id === kind} className="kasten-import-kind" onClick={() => setKind(k.id)}>
-                <span className="kasten-import-kind-icon" aria-hidden="true">
-                  <IconOrEmoji icon={k.icon} />
-                </span>
-                <strong>{k.name}</strong>
-                <span>{k.brings}</span>
-              </button>
-            ))}
-          </div>
-
+          <KindPicker picked={info} disabled={busy !== null} onPick={setFrom} />
           {/* What was looked at is what gets imported: no edits while looking or importing. */}
           <form className="kasten-import-form" onSubmit={check} aria-busy={busy !== null}>
-            <ol className="kasten-import-steps" aria-label={`Getting the folder from ${info.name}`}>
-              {info.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
             <label className="kasten-import-field">
-              <span>Folder</span>
+              <span>Folder or file</span>
               <span className="kasten-import-pick">
-                <input value={source} onChange={(e) => edit(setSource)(e.target.value)} placeholder={info.example} spellCheck={false} autoComplete="off" disabled={busy !== null} />
+                <input ref={field} className="ui-field" value={source} onChange={(e) => edit(setSource)(e.target.value)} placeholder={info.example} spellCheck={false} autoComplete="off" disabled={busy !== null} />
                 {inTauri() && (
-                  <button type="button" className="kasten-import-quiet" disabled={busy !== null} onClick={() => setBrowsing(true)}>
+                  <Button size="lg" disabled={busy !== null} onClick={() => setBrowsing(true)}>
                     Browse…
-                  </button>
+                  </Button>
                 )}
               </span>
-              <small>{inTauri() ? `${pathTip()} Or drop the folder on the window.` : pathTip()}</small>
+              <small>{inTauri() ? `${pathTip()} Or drop it on the window.` : pathTip()}</small>
             </label>
             <label className="kasten-import-field">
               <span>Project</span>
-              <input value={project} onChange={(e) => edit(setProject)(e.target.value)} placeholder="Named after the folder" disabled={busy !== null} />
-              <small>The new project everything goes into. Journal days join your journal.</small>
+              <input className="ui-field" value={project} onChange={(e) => edit(setProject)(e.target.value)} placeholder="Named after the folder" disabled={busy !== null} />
+              <small>The project everything goes into. Journal days join your journal.</small>
             </label>
-            <button type="submit" className="kasten-import-look" disabled={!source.trim() || busy !== null}>
-              {busy === "checking" ? "Looking…" : "Look at the folder"}
-            </button>
+            <Button type="submit" size="lg" tone={plan ? "secondary" : "primary"} disabled={!source.trim() || busy !== null}>
+              See what would come in
+            </Button>
           </form>
 
-          {plan && <Plan plan={plan} busy={busy} onImport={() => void run()} />}
+          {busy && <ImportWork key={busy} label={busy === "looking" ? "Looking at your notes" : "Importing your notes"} stopping={stopping} onCancel={cancel} />}
+          {stopped && (
+            <p className="kasten-import-stopped" role="status">
+              Stopped. Nothing was changed.
+            </p>
+          )}
+          {plan && busy !== "importing" && <PlanCard plan={plan} busy={busy !== null} onImport={() => void run()} />}
           {browsing && (
             <FolderPicker
-              title="The folder to import"
+              title="Pick the folder or export file"
               start={source.trim() || undefined}
-              pickLabel="Look at it"
+              pickLabel="Look at"
+              files={EXPORT_FILES}
+              either
               onPick={(path) => {
                 setBrowsing(false);
                 lookAt(path);
@@ -173,94 +181,6 @@ export function ImportView() {
           {error}
         </p>
       )}
-    </div>
-  );
-}
-
-function Tiles({ summary }: { summary: ImportSummary }) {
-  const tiles: [number, string, string?][] = [
-    [summary.notes, "notes"],
-    [summary.days + summary.daysAppended, "journal days", summary.daysAppended ? `${summary.daysAppended} added to days you have` : undefined],
-    [summary.boards, "boards"],
-    [summary.files, "files"],
-    [summary.tags, "tags"],
-  ];
-  return (
-    <ul className="kasten-import-tiles">
-      {tiles
-        .filter(([n]) => n > 0)
-        .map(([n, label, note]) => (
-          <li key={label}>
-            <strong>{n}</strong>
-            <span>{label}</span>
-            {note && <small>{note}</small>}
-          </li>
-        ))}
-    </ul>
-  );
-}
-
-/** What did not come across as it was, then what a bundle's import settled because the vault had the same thing. */
-const thingsToKnow = (summary: ImportSummary): string[] => [...summary.warnings, ...(summary.conflicts ?? []).map((c) => `${c.what}: ${c.resolution}`)];
-
-/** `open`: shown unfolded, for what the person must see before importing (a bundle's clashes with what the vault has). */
-function Warnings({ warnings, open = false }: { warnings: string[]; open?: boolean }) {
-  if (warnings.length === 0) return null;
-  return (
-    <details className="kasten-import-warnings" open={open}>
-      <summary>
-        {warnings.length} thing{warnings.length === 1 ? "" : "s"} to know
-      </summary>
-      <ul>
-        {warnings.map((w) => (
-          <li key={w}>{w}</li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
-function Plan({ plan, busy, onImport }: { plan: ImportSummary; busy: Busy; onImport(): void }) {
-  return (
-    <section className="kasten-import-card" aria-label="What will come in">
-      <p className="kasten-import-found">
-        This is {LABELS[plan.kind]}. It becomes the project <strong>“{plan.project}”</strong>:
-      </p>
-      <Tiles summary={plan} />
-      {/* A bundle's clashes with what the vault has are shown before anything is written. */}
-      <Warnings warnings={thingsToKnow(plan)} open={(plan.conflicts?.length ?? 0) > 0} />
-      <div className="kasten-import-actions">
-        <button type="button" className="kasten-import-go" disabled={busy !== null} onClick={onImport}>
-          {busy === "importing" ? "Importing…" : `Import ${counts(plan)}`}
-        </button>
-        <span>Nothing changes until you import.</span>
-      </div>
-    </section>
-  );
-}
-
-function Result({ done, busy, onUndo, onAgain }: { done: Imported; busy: Busy; onUndo(): void; onAgain(): void }) {
-  const summary = done.summary;
-  return (
-    <section className="kasten-import-card is-done" aria-label="Imported">
-      <p className="kasten-import-found">
-        <Icon name="circle-check" className="mr-1 inline size-4 align-[-3px] text-success" /> Imported {counts(summary)} into <strong>“{summary.project}”</strong>.
-      </p>
-      <Tiles summary={summary} />
-      <Warnings warnings={thingsToKnow(summary)} />
-      <div className="kasten-import-actions">
-        <button type="button" className="kasten-import-go" onClick={() => useWorkspace.getState().openPath(summary.projectPath)}>
-          Open the project
-        </button>
-        {done.commit && (
-          <button type="button" className="kasten-import-quiet" disabled={busy !== null} onClick={onUndo}>
-            {busy === "undoing" ? "Undoing…" : "Undo the import"}
-          </button>
-        )}
-        <button type="button" className="kasten-import-quiet" onClick={onAgain}>
-          Import more
-        </button>
-      </div>
-    </section>
+    </ViewFrame>
   );
 }

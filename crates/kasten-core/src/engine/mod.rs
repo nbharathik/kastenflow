@@ -13,6 +13,7 @@ mod agent_policy;
 mod agent_refusals;
 mod agent_review;
 mod ai_actions;
+mod animations;
 mod annotations;
 mod asset_add;
 mod asset_files;
@@ -230,6 +231,9 @@ pub struct Kasten {
     /// Held while a backup file is written and older ones are removed, so
     /// two writes never remove each other's files.
     backup_turn: Mutex<()>,
+    /// Held while a push is under way (engine/push.rs): of two at once, one
+    /// would be told that the other moved the backup on.
+    push_turn: Mutex<()>,
     /// Notes' vectors for search by meaning, opened on first use.
     pub(crate) vectors: crate::vectors::Vectors,
     /// The vault's change counters (engine/revision.rs).
@@ -310,6 +314,7 @@ impl Kasten {
             state: Mutex::new(State::default()),
             agent_turn: Mutex::new(()),
             backup_turn: Mutex::new(()),
+            push_turn: Mutex::new(()),
             vectors: crate::vectors::Vectors::new(vectors),
             revisions: Mutex::new(Revision {
                 epoch: crate::time::Instant::now().millis,

@@ -46,9 +46,24 @@ describe("headings found by their text", () => {
   });
 });
 
+const handle = () => handleFor({ editor: { ctx: editor.ctx } } as unknown as Crepe, () => {}, () => {});
+
+describe("the caret of a page that comes back", () => {
+  it("is where it was put, and stays there once the page's lists are drawn", async () => {
+    editor.open("First line.\n\n## Plan\n\n- One\n- Two\n");
+    const at = findText(editor.doc, "First") + 3;
+    const page = handle();
+    expect(page.caret()).toBeNull();
+    page.placeCaret(at, false);
+    // A list item puts back, a frame after it is drawn, the selection it was drawn with.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(page.caret()).toBe(at);
+    expect(page.focused()).toBe(false);
+  });
+});
+
 describe("the handle's part for comments and highlights", () => {
   const PAGE = "Intro words here.\n\n---\n\n## Plan\n\nBook the guesthouse today.\n";
-  const handle = () => handleFor({ editor: { ctx: editor.ctx } } as unknown as Crepe, () => {}, () => {});
   const select = (words: string) => {
     const at = findText(editor.doc, words);
     editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, at, at + words.length)));

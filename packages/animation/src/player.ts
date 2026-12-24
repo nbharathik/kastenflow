@@ -151,7 +151,9 @@ export interface Player {
 /** How many messages a second a frame may send, and how long it may leave a question without an answer. */
 const FLOOD = 500;
 const PATIENCE = 5_000;
-const BUILD_PATIENCE = 12_000;
+const BUILD_PATIENCE = 20_000;
+/** The most that counts of the time between two beats: while this window was busy or the computer slept, nobody was kept waiting. */
+const BEAT = 1_000;
 
 export function createPlayer(options: PlayerOptions): Player {
   const { holder, file } = options;
@@ -216,19 +218,23 @@ export function createPlayer(options: PlayerOptions): Player {
   const asked = new Map<number, { done: (answer: Answer) => void; fail: (why: Error) => void }>();
   let asks = 0;
   let heard = performance.now();
-  let waitingSince: number | null = performance.now();
+  /** How long a question has been without an answer, or null when there is none. */
+  let waited: number | null = 0;
+  let last = performance.now();
   const beat = setInterval(() => {
     const now = performance.now();
-    if (waitingSince !== null && now - waitingSince > (state.phase === "loading" ? BUILD_PATIENCE : PATIENCE)) {
+    if (waited !== null) waited += Math.min(BEAT, now - last);
+    last = now;
+    if (waited !== null && waited > (state.phase === "loading" ? BUILD_PATIENCE : PATIENCE)) {
       fail({ kind: "stuck", line: null, message: "The animation stopped answering and was ended. It may be drawing more than this computer can keep up with." });
       return;
     }
     watch.runs(state.phase === "loading" || state.playing || asked.size > 0 || now - used < 2000);
-    if (state.phase === "ready" && waitingSince === null && now - heard > 1500) {
-      waitingSince = now;
+    if (state.phase === "ready" && waited === null && now - heard > 1500) {
+      waited = 0;
       post({ type: "ask", id: 0, want: [] });
     }
-  }, 1000);
+  }, BEAT);
 
   const load = async (): Promise<void> => {
     const { code, line } = withoutAwait(file.code);
@@ -239,6 +245,8 @@ export function createPlayer(options: PlayerOptions): Player {
     const data = letters.map((f) => ({ ...f, data: f.data.slice(0) }));
     const { at, play, events } = options.start ?? {};
     fit();
+    // Only now has the program something to do: the letters were this window's own work.
+    waited = 0;
     post(
       {
         type: "load",
@@ -328,7 +336,7 @@ export function createPlayer(options: PlayerOptions): Player {
     if (closed || e.source !== frame.contentWindow || !isObject(e.data) || typeof e.data.type !== "string") return;
     if (flooded()) return fail({ kind: "stuck", line: null, message: "The animation sent far too many messages and was ended." });
     heard = performance.now();
-    waitingSince = state.phase === "loading" && e.data.type !== "built" ? waitingSince : null;
+    if (state.phase !== "loading" || e.data.type === "built") waited = null;
     if (Object.hasOwn(told, e.data.type)) told[e.data.type]!(e.data);
   };
   window.addEventListener("message", hear);
@@ -390,7 +398,7 @@ export function createPlayer(options: PlayerOptions): Player {
     ask(want, at) {
       if (!ready()) return Promise.reject(Object.assign(new Error(state.fault?.message ?? "The animation is not ready."), { fault: state.fault }));
       const id = ++asks;
-      waitingSince ??= performance.now();
+      waited ??= 0;
       return new Promise((done, failed) => {
         asked.set(id, { done, fail: failed });
         post({ type: "ask", id, want, ...at });

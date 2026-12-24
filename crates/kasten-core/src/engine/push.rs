@@ -2,15 +2,25 @@
 //! its token, the record of how the last tries went, and the status shown.
 
 use std::fs;
+use std::sync::TryLockError;
 
 use serde::{Deserialize, Serialize};
 
 use super::Kasten;
-use crate::backup::BackupNotice;
+use crate::backup::{BackupNotice, NOT_CONFIRMED};
 use crate::error::{Error, Result};
 use crate::history::{BackupState, BackupStatus};
 
 const BACKUP_PATH: &str = ".kasten/cache/backup.json";
+
+/// `err` as the backup's status gives it. What git itself could not do here
+/// needs no "History:" in front.
+pub(super) fn words(err: &Error) -> String {
+    match err {
+        Error::Git(why) => why.clone(),
+        other => other.to_string(),
+    }
+}
 
 /// When the vault last reached its remote, kept in the cache.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -115,9 +125,18 @@ impl Kasten {
         }
     }
 
-    /// Pushes to the remote if a push is due; None when none is.
+    /// Pushes to the remote if a push is due; None when none is, or when one
+    /// is under way already (a first backup takes minutes), which sends the same.
     pub fn push_if_due(&self, now: u64) -> Option<Result<()>> {
-        self.push_due(now).then(|| self.push(now))
+        if !self.push_due(now) {
+            return None;
+        }
+        let _turn = match self.push_turn.try_lock() {
+            Ok(turn) => turn,
+            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            Err(TryLockError::WouldBlock) => return None,
+        };
+        Some(self.push_in_turn(now))
     }
 
     /// The remote the person confirmed on this computer. A vault's config
@@ -217,8 +236,13 @@ impl Kasten {
                 .is_none_or(|t| now >= t.saturating_add(backoff(state.backup.failures)))
     }
 
-    /// Pushes to the confirmed remote now.
+    /// Pushes to the confirmed remote now, after a push that is under way.
     pub fn push(&self, now: u64) -> Result<()> {
+        let _turn = self.push_turn.lock().unwrap_or_else(|p| p.into_inner());
+        self.push_in_turn(now)
+    }
+
+    fn push_in_turn(&self, now: u64) -> Result<()> {
         let Some(history) = self.history.get() else {
             return Err(Error::Invalid("This vault has no history yet".into()));
         };
@@ -226,9 +250,7 @@ impl Kasten {
             return Err(Error::Invalid("No backup remote is set up".into()));
         }
         let Some(url) = self.confirmed_remote() else {
-            return Err(Error::Invalid(
-                "The backup remote is not confirmed on this computer yet".into(),
-            ));
+            return Err(Error::Invalid(NOT_CONFIRMED.into()));
         };
         let token = self.git_token();
         // A backup someone rewrote takes no push: it would be refused, or
@@ -263,8 +285,9 @@ impl Kasten {
             Err(err) => {
                 record.failures += 1;
                 record.failing_since.get_or_insert(now);
-                record.last_error = Some(err.to_string());
-                record.behind = err.to_string().contains(crate::history::BEHIND);
+                let why = words(err);
+                record.behind = why.contains(crate::history::BEHIND);
+                record.last_error = Some(why);
                 record.refused = if record.behind { record.refused + 1 } else { 0 };
             }
         }
@@ -341,12 +364,49 @@ impl Kasten {
 
 #[cfg(test)]
 mod tests {
-    use super::backoff;
+    use super::*;
+    use crate::backup::BackUpNow;
 
     #[test]
     fn waits_double_after_each_failure_up_to_an_hour() {
         let minutes: Vec<u64> = (1..=9).map(|f| backoff(f) / 60_000).collect();
         assert_eq!(minutes, [2, 4, 8, 16, 32, 60, 60, 60, 60]);
         assert_eq!(backoff(u32::MAX), 60 * 60_000);
+    }
+
+    /// The scheduled push and one the person asks for can come together, as at
+    /// the first backup: both sending would tell one of them that the backup
+    /// has changes from another computer.
+    #[test]
+    fn two_pushes_take_turns() {
+        let base = std::env::temp_dir().join(format!(
+            "kasten-push-turns-{}",
+            crate::ulid_at(crate::Instant::now().millis)
+        ));
+        let k = Kasten::init(base.join("vault"), "Test").unwrap();
+        let remote = base.join("backup.git");
+        git2::Repository::init_bare(&remote).unwrap();
+        let url = remote.to_string_lossy().into_owned();
+        k.update_config(|config| {
+            config.git.remote = Some(url.clone());
+            Ok(())
+        })
+        .unwrap();
+        k.confirm_remote(Some(&url));
+        let now = crate::Instant::now().millis;
+        assert!(k.push_due(now));
+        let first = k.push_turn.lock().unwrap();
+        assert!(k.push_if_due(now).is_none(), "one is under way");
+        let answer = std::thread::scope(|scope| {
+            let asked = scope.spawn(|| k.back_up_now(now));
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            assert!(!asked.is_finished(), "it waits for the first");
+            drop(first);
+            asked.join().unwrap()
+        });
+        assert!(matches!(answer, BackUpNow::Done { .. }), "{answer:?}");
+        drop(k);
+        // Only the test's own folder under the system temp folder.
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

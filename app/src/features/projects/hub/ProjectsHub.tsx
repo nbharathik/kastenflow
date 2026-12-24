@@ -14,6 +14,7 @@ import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState
 import { inFocusedPane, modalOpen } from "../../../lib/keys";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { PointMenu } from "../../../shell/PointMenu";
+import { usePlaceState } from "../../workspace/place-state";
 import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { NextActionDialog } from "../../review-screens/project/NextActionDialog";
@@ -49,9 +50,9 @@ export function ProjectsHub() {
   const prefs = useHubPrefs((s) => s.prefs);
   const projectOrder = usePrefs((s) => s.projectOrder);
   const pinnedProjects = usePrefs((s) => s.pinnedProjects);
-  const [text, setText] = useState("");
-  const [archived, setArchived] = useState(false);
-  const [focus, setFocus] = useState<Focus | null>(null);
+  const [text, setText] = usePlaceState("text", "");
+  const [archived, setArchived] = usePlaceState("archived", false);
+  const [focus, setFocus] = usePlaceState<Focus | null>("focus", null);
   const [naming, setNaming] = useState(false);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   /** The project whose next action is being picked. */
