@@ -39,6 +39,8 @@ describe("pasting text", () => {
 
   it("puts the items of a list beside the item it is pasted in", () => {
     expect(paste("- one\n- ^\n- four", { text: "- two\n- three" })).toBe("- one\n- two\n- three\n- four");
+    expect(paste("- one^\n- four", { text: "- two\n- three" })).toBe("- one\n- two\n- three\n- four");
+    expect(paste("- one^ and\n- four", { text: "- two\n- three" })).toBe("- one\n- two\n- three\n- and\n- four");
   });
 
   it("makes a table of text lined up with tabs", () => {
@@ -115,6 +117,16 @@ describe("copying", () => {
     expect(copy).toContain('<input type="checkbox" disabled="" checked=""> done');
     expect(copy).toContain(">$x$</span>");
     expect(paste("^", { html: copy, text })).toBe(PAGE.trimEnd().replace("| - | - |", "| --- | --- |"));
+  });
+
+  it("keeps the number of a picked item, in the text and pasted back", () => {
+    editor.open("1. one\n2. two\n   1. under\n").caret("two");
+    editor.press("Escape");
+    const { dom, text } = copied(editor.view.state.selection);
+    expect(text).toBe("1. two\n   1. under");
+    const html = dom.innerHTML;
+    expect(paste("last\n\n^", { html, text })).toBe("last\n\n1. two\n   1. under");
+    expect(paste("1. a^\n2. b", { html, text })).toBe("1. a\n2. two\n   1. under\n3. b");
   });
 
   it("gives only the words of a piece of a line", () => {

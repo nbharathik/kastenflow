@@ -4,7 +4,7 @@
 
 import { schemaCtx, serializerCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
-import { DOMSerializer, type DOMOutputSpec, type Fragment, type Node, type Schema, type Slice } from "@milkdown/kit/prose/model";
+import { DOMSerializer, Fragment, Slice, type DOMOutputSpec, type Node, type Schema } from "@milkdown/kit/prose/model";
 
 import { withoutBlankLines } from "../content";
 import { withoutTaskSpace } from "../task-space";
@@ -44,6 +44,12 @@ const cell =
 export function copySerializer(schema: Schema): DOMSerializer {
   const nodes = { ...DOMSerializer.nodesFromSchema(schema), table_cell: cell("td"), table_header: cell("th") };
   return new CopySerializer(nodes, DOMSerializer.marksFromSchema(schema));
+}
+
+/** Picked items of a list go in a list of their kind: alone, a numbered item would come back as a dot and its Markdown as bare lines. */
+export function inTheirList(slice: Slice, list: Node): Slice {
+  if (slice.content.firstChild?.type.name !== "list_item" || !/_list$/.test(list.type.name) || slice.openStart > 0 || slice.openEnd > 0) return slice;
+  return new Slice(Fragment.from(list.type.create(list.attrs, slice.content)), 0, 0);
 }
 
 /** The Markdown of what was copied; words from one line, or code, are only themselves. */
