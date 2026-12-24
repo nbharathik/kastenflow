@@ -9,11 +9,13 @@ import { changedAt, type NoteInfo } from "../core/note";
 import { dayName } from "../core/vault";
 import type { Drawn } from "../engine/library";
 import { useApp, useSession, useToday } from "./context";
+import { FileRow } from "./FileRow";
 import { useDrawn } from "./JournalScreen";
 import { PageView, toHeading } from "./page/PageView";
 import { VaultPicture } from "./page/Picture";
 import { Button, Empty, Go, Group, Icon, NoteIcon, Row, Title } from "./parts";
 import { Screen } from "./Screen";
+import { Stuck } from "./Stuck";
 
 const COVERS: Record<string, string> = {
   "solid-red": "rgb(224 62 62)",
@@ -57,6 +59,7 @@ export function NoteScreen({ id, heading, shown }: { id: string; heading: string
     <Screen route={{ at: "note", id }} title={drawn ? <Title of={drawn.info.title} /> : ""} className="reading">
       {drawn ? (
         <article ref={body}>
+          <Stuck path={id} />
           <Head drawn={drawn} />
           {drawn.info.smart && (
             <div className="page">
@@ -136,16 +139,15 @@ function Head({ drawn: { info } }: { drawn: Drawn }) {
   );
 }
 
-/** A project's pages and boards, or the pages under a page. */
+/** A project's pages and files, or the pages under a page. */
 function Under({ note }: { note: NoteInfo }) {
   const vault = useSession((s) => s.vault);
-  const files = useSession((s) => s.files);
   const own = vault.at(note.path);
   const under = own ? vault.under(own) : [];
   const project = note.kind === "project" ? note.project : "";
-  const places = project ? [...files.keys()].filter((path) => path.startsWith(`projects/${project}/`) && /\.(?:deck|canvas|drawio)$/i.test(path)) : [];
+  const files = project ? vault.projectFiles(project) : [];
   const days = project ? vault.projectDays(project) : [];
-  if (under.length + places.length + days.length === 0) return null;
+  if (under.length + files.length + days.length === 0) return null;
   return (
     <>
       {under.length > 0 && (
@@ -155,10 +157,10 @@ function Under({ note }: { note: NoteInfo }) {
           ))}
         </Group>
       )}
-      {places.length > 0 && (
-        <Group name="Slides and whiteboards">
-          {places.map((path) => (
-            <Row key={path} to={{ at: "file", id: path }} icon={<Icon name={path.endsWith(".deck") ? "present" : "board"} className="soft" />} title={(path.split("/").pop() ?? path).replace(/\.[^.]+$/, "")} side="On your computer" />
+      {files.length > 0 && (
+        <Group name="Slides, whiteboards and files">
+          {files.map((file) => (
+            <FileRow key={file.path} file={file} />
           ))}
         </Group>
       )}

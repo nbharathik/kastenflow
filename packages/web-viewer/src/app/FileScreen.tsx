@@ -7,20 +7,22 @@ import { slideTitles } from "../core/deck";
 import { fileKind, fileTitle } from "../core/paths";
 import { sayTrouble } from "../github/errors";
 import { useApp, useSession } from "./context";
+import { OWN_KINDS } from "./FileRow";
 import { FILE_WORDS } from "./page/Embed";
 import { FILE_ICONS } from "./page/PageView";
 import { VaultPicture } from "./page/Picture";
-import { Button, Empty, Icon } from "./parts";
+import { Button, Empty, Group, Icon, Row } from "./parts";
 import { Screen } from "./Screen";
 
-/** Kinds that only KastenFlow opens; any other file can be saved and opened with the phone's own apps. */
-const OWN = new Set(["deck", "board", "diagram", "database"]);
 const LARGEST_DECK = 8_000_000;
 
 export function FileScreen({ id }: { id: string }) {
   const kind = fileKind(id);
   const entry = useSession((s) => s.files.get(id));
-  const title = fileTitle(id);
+  // A LaTeX document goes by its folder's name; its other sources are files like any.
+  const holds = useSession((s) => (kind === "latex" ? (s.vault.file(id)?.holds ?? "") : ""));
+  const title = holds.split("/").pop() || fileTitle(id);
+  const own = kind === "latex" ? holds !== "" : OWN_KINDS.has(kind);
   return (
     <Screen route={{ at: "file", id }} title={title}>
       {!entry ? (
@@ -34,13 +36,28 @@ export function FileScreen({ id }: { id: string }) {
           <div className="file-card">
             <Icon name={FILE_ICONS[kind]} />
             <h2>{title}</h2>
-            <p>{OWN.has(kind) ? `${FILE_WORDS[kind]}: open it in KastenFlow on your computer.` : `${FILE_WORDS[kind]}, ${sizeOf(entry.size)}`}</p>
-            {!OWN.has(kind) && <SaveCopy path={id} />}
+            <p>{own ? `${holds ? "LaTeX document" : FILE_WORDS[kind]}: open it in KastenFlow on your computer.` : `${FILE_WORDS[kind]}, ${sizeOf(entry.size)}`}</p>
+            {!own && <SaveCopy path={id} />}
           </div>
+          {holds && <Sources folder={holds} main={id} />}
           {kind === "deck" && entry.size < LARGEST_DECK && <Outline path={id} sha={entry.sha} />}
         </>
       )}
     </Screen>
+  );
+}
+
+/** What else lies in a LaTeX document's folder, its PDF first if it was kept there. */
+function Sources({ folder, main }: { folder: string; main: string }) {
+  const files = useSession((s) => s.files);
+  const inside = [...files.keys()].filter((path) => path !== main && path.startsWith(`${folder}/`)).sort((a, b) => Number(fileKind(b) === "pdf") - Number(fileKind(a) === "pdf") || (a < b ? -1 : 1));
+  if (inside.length === 0) return null;
+  return (
+    <Group name="Files">
+      {inside.map((path) => (
+        <Row key={path} to={{ at: "file", id: path }} icon={<Icon name={FILE_ICONS[fileKind(path)]} className="soft" />} title={path.slice(folder.length + 1)} />
+      ))}
+    </Group>
   );
 }
 

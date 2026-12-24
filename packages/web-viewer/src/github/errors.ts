@@ -15,6 +15,8 @@ export type Trouble =
   | "conflict"
   /** A file of that name is already there. */
   | "exists"
+  /** The repository's own rules do not let this file in. */
+  | "refused"
   /** GitHub itself had a fault. */
   | "server"
   | "odd";
@@ -47,12 +49,14 @@ export function sayTrouble(error: unknown): string {
       return "GitHub does not find this, or your token may not see it.";
     case "wait": {
       const until = error instanceof GitHubError ? error.until : 0;
-      return `GitHub allows a set number of requests an hour and they are used up. It goes on by itself${until > 0 ? ` at ${clock(until)}` : " in a while"}.`;
+      return `GitHub asks to wait a while. Try again${until > 0 ? ` at ${clock(until)}` : " later"}.`;
     }
     case "conflict":
       return "The notes changed on GitHub at the same moment. Trying again.";
     case "exists":
       return "This is already on GitHub.";
+    case "refused":
+      return "The rules of your repository on GitHub do not let this in.";
     case "server":
       return "GitHub has a fault right now. Try again in a while.";
     default:

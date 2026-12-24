@@ -106,6 +106,72 @@ describe("a session", () => {
     expect(next.get().status).toBe("out");
   });
 
+  it("does not bring back a line whose answer was lost and which the computer has taken in", async () => {
+    const session = open();
+    await session.signIn(account);
+    await settle(session);
+    hub.fail({ on: "PUT", lost: true });
+    const path = await session.capture("Ghost line", "2026-10-07");
+    await settle(session);
+    expect(session.get().waiting.has(path)).toBe(true);
+    hub.remove(path);
+    await session.refresh();
+    await settle(session);
+    expect(session.get().waiting.size).toBe(0);
+    expect(session.get().vault.at(path)).toBeUndefined();
+    const later = open();
+    await later.start();
+    expect(later.get().vault.at(path)).toBeUndefined();
+  });
+
+  it("shows in every open tab what one of them captured and sent", async () => {
+    const tabs: Session[] = [];
+    const tab = () => {
+      const session: Session = new Session({
+        own: new MemoryStore(disk.own),
+        pictures: new MemoryStore(disk.notes),
+        engine: () => new Library(new MemoryStore(disk.notes)),
+        github: (token) => new GitHub({ token, fetch: hub.fetch }),
+        gather: 0,
+        tell: (news) => news !== "out" && tabs.filter((other) => other !== session).forEach((other) => void other.hear(news)),
+      });
+      tabs.push(session);
+      return session;
+    };
+    const one = tab();
+    await one.signIn(account);
+    await settle(one);
+    const two = tab();
+    await two.start();
+    hub.offline = true;
+    const path = await one.capture("From the first tab");
+    await settle(one);
+    expect(two.get().waiting.has(path)).toBe(true);
+    hub.offline = false;
+    await one.refresh();
+    await settle(two);
+    expect([one.get().waiting.size, two.get().waiting.size]).toEqual([0, 0]);
+    expect(two.get().vault.at(path)).toBeDefined();
+    expect(hub.log.filter((line) => line.startsWith("PUT"))).toHaveLength(1);
+  });
+
+  it("keeps to the time GitHub gave, unless a person asks", async () => {
+    const session = open();
+    await session.signIn(account);
+    await settle(session);
+    hub.fail({ on: "PUT", status: 403, headers: { "retry-after": "600" } });
+    await session.capture("One");
+    await settle(session);
+    expect(session.get().sending).toBe("wait");
+    await session.capture("Two");
+    await session.refresh(false);
+    await settle(session);
+    expect(session.get().waiting.size).toBe(2);
+    expect(hub.log.filter((line) => line.startsWith("PUT"))).toHaveLength(1);
+    await session.refresh();
+    expect([session.get().waiting.size, session.get().sending]).toEqual([0, ""]);
+  });
+
   it("reads another branch without mixing the two", async () => {
     const session = open();
     await session.signIn(account);

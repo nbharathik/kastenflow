@@ -15,6 +15,8 @@ export interface NewCapture {
   day: string;
   /** When it was written, in milliseconds. */
   created: number;
+  /** The words as they were typed, to give back should GitHub not take the file. */
+  typed: string;
 }
 
 const FOLDER = "inbox/web";
@@ -50,7 +52,7 @@ export function makeCapture(text: string, options: { day?: string; now?: Date; i
   // A journal line is kept whole, so that it can be put into the day's page as it is.
   const kept = day ? `${text.replace(/\r\n?/g, "\n").replace(/^\s*\n/, "").trimEnd()}\n` : body;
   const time = stamp.slice(11, 19).replace(/:/g, "");
-  return { id, path: `${FOLDER}/${dayOf(now)}-${time}-${id}.md`, text: `${lines.join("\n")}\n${kept}`, day, created: now.getTime() };
+  return { id, path: `${FOLDER}/${dayOf(now)}-${time}-${id}.md`, text: `${lines.join("\n")}\n${kept}`, day, created: now.getTime(), typed: text };
 }
 
 /** The web address of a kept link: the only one in the text, alone on its line. */

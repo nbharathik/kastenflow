@@ -9,7 +9,7 @@ import { dayName } from "../core/vault";
 import type { Drawn } from "../engine/library";
 import { useApp, useSession, useToday } from "./context";
 import { PageView } from "./page/PageView";
-import { Empty, Go, Icon, Long, Row } from "./parts";
+import { Empty, Go, Icon, Long, Row, Unsent } from "./parts";
 import { Screen, StatusLine } from "./Screen";
 
 export function JournalScreen() {
@@ -104,12 +104,18 @@ function JournalPage({ note }: { note: NoteInfo }) {
 /** A captured line, whole, with the time it was written. */
 function Line({ note }: { note: NoteInfo }) {
   const drawn = useDrawn(note.path);
-  const waiting = useSession((s) => s.waiting.has(note.path));
+  const stuck = useSession((s) => s.waiting.get(note.path)?.stuck !== undefined);
   return (
     <li className="line">
       <div className="line-head">
         <time dateTime={note.created}>{note.created.slice(11, 16)}</time>
-        {waiting && <span className="waiting">Waiting to send</span>}
+        {stuck ? (
+          <Go to={{ at: "note", id: note.path }} className="line-stuck">
+            <Unsent path={note.path} />
+          </Go>
+        ) : (
+          <Unsent path={note.path} />
+        )}
       </div>
       {drawn ? <PageView page={drawn.page} path={note.path} whole /> : <p>{note.title}</p>}
     </li>
