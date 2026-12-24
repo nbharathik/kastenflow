@@ -9,13 +9,12 @@ import { slotUnder } from "../gallery/pictures.ts";
 import { shownSlide } from "../insert-composite.ts";
 import { isEmptyPrompt, slotToFill } from "../placement.ts";
 import type { EditorSession } from "../session/session.ts";
+import { itemsOf } from "./list-lines.ts";
 
 type TextElement = Extract<Element, { type: "text" }>;
 
 /** Slots whose words are one paragraph: several lines pasted there are one line, and a list goes in the text slot instead. */
 const ONE_LINE = /^(title|subtitle|number)$/;
-/** The mark at the start of a line of a list, as plain text has it: `- `, `* ` or a dot. */
-const MARK = /^(\s*)[-*•◦▪]\s+/;
 
 const emptyText = (element: Element | undefined): TextElement | undefined => (element?.type === "text" && !element.locked && isEmptyPrompt(element) ? element : undefined);
 
@@ -32,16 +31,11 @@ function slotFor(session: EditorSession, lines: number, at?: { x: number; y: num
   return picked ?? under ?? (at ? undefined : first());
 }
 
-/** The words as the paragraphs of a slot: items of its list, moved in as far as the lines were, when the slot makes a list. */
+/** The words as the paragraphs of a slot: items of its list, each as far in as its line was, when the slot makes a list. */
 function paragraphsOf(lines: readonly string[], slot: { list?: string | null; one: boolean }): Paragraph[] {
   if (slot.one) return [{ runs: [{ t: lines.map((line) => line.trim()).filter(Boolean).join(" ") }] }];
   if (!slot.list) return lines.map((line) => ({ runs: [{ t: line }] }));
-  return lines
-    .filter((line) => line.trim() !== "")
-    .map((line) => {
-      const level = Math.min(Math.floor((/^\s*/.exec(line)?.[0].replaceAll("\t", "  ").length ?? 0) / 2), 8);
-      return { runs: [{ t: line.replace(MARK, "").trim() }], list: slot.list, ...(level > 0 ? { level } : {}) } as Paragraph;
-    });
+  return itemsOf(lines).map(({ words, level, list }) => ({ runs: [{ t: words }], ...(list ? { list: list === "number" ? list : slot.list } : {}), ...(level > 0 ? { level } : {}) }) as Paragraph);
 }
 
 /** Puts the words on the shown slide and selects what holds them. One step of undo. Resolves to its id. */
