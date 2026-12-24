@@ -60,7 +60,7 @@ export function usePrefetch(load: Load, open?: string | null) {
   const latest = useRef({ load, open });
   latest.current = { load, open };
   const prefetcher = useMemo(() => createPrefetcher((id) => latest.current.load(id), (id) => id === latest.current.open), []);
-  useEffect(() => prefetcher.leave, [prefetcher]);
+  useEffect(() => () => prefetcher.leave(), [prefetcher]);
   return (id: string) => ({
     onPointerEnter: () => prefetcher.rest(id),
     onPointerLeave: prefetcher.leave,

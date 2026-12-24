@@ -86,8 +86,12 @@
   .ui-btn:hover {
     background: color-mix(in srgb, var(--color-canvas), var(--color-ink) 5%);
   }
-  .ui-btn:active {
+  /* A press shows in the same frame; only the way back takes its time. */
+  .ui-btn:active,
+  .ui-btn.is-quiet:active {
+    background: color-mix(in srgb, var(--color-canvas), var(--color-ink) 9%);
     translate: 0 0.5px;
+    transition-duration: 0s;
   }
   .ui-btn:disabled {
     opacity: 0.5;
@@ -102,6 +106,9 @@
   }
   .ui-btn.is-primary:hover {
     background: color-mix(in srgb, var(--color-accent), #000 10%);
+  }
+  .ui-btn.is-primary:active {
+    background: color-mix(in srgb, var(--color-accent), #000 16%);
   }
   .ui-btn.is-quiet {
     background: transparent;
@@ -144,6 +151,10 @@
   .ui-icon-btn[aria-expanded="true"] {
     background: var(--color-hover);
     color: var(--color-ink);
+  }
+  .ui-icon-btn:not(.is-primary):active {
+    background: var(--color-selected);
+    transition-duration: 0s;
   }
   .ui-icon-btn:disabled {
     opacity: 0.4;
@@ -247,7 +258,7 @@
       background-color var(--motion-fast) var(--ease-standard),
       color var(--motion-fast) var(--ease-standard);
   }
-  .ui-seg > button:hover {
+  .ui-seg > button:is(:hover, :active) {
     color: var(--color-ink);
   }
   /* As tall as the fields and selects beside it. */

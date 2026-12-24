@@ -74,7 +74,7 @@ const POPUP = '[role="menu"], [role="listbox"], [role="dialog"], [role="tree"], 
 const CONTROL = 'button, a[href], summary, [role="button"], [role="tab"], [role="switch"], [role="slider"], [role="separator"]';
 
 /** Turns an id (often a path) into one an element can have. */
-const domSafe = (id: string) => encodeURIComponent(id).replace(/[%.!'()*~]/g, "_");
+const domSafe = (id: string) => id.replace(/[\s%]/g, (c) => encodeURIComponent(c));
 
 /** A list's keys and what they are on. Made by useListKeys, given to RowList. */
 export class ListKeys {
@@ -310,7 +310,7 @@ export function useListKeys(options: ListOptions): ListKeys {
   // Read by the list as it draws, and by the keys later: always the last ones given.
   keys.options = options;
   // Before the first paint and before any key: what the keys move among is what was drawn.
-  useLayoutEffect(() => keys.reshape(shape), [keys, shape]);
+  useLayoutEffect(() => void keys.reshape(shape), [keys, shape]);
   // A view that keeps the peek or the picks itself tells the list when they change, not on each draw.
   useLayoutEffect(() => {
     if (peek !== undefined && peek !== keys.state.peek) keys.adopt({ peek });
