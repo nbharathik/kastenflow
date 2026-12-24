@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { Tooltips } from "../../ui/Tooltips";
 import { FieldsSection, IconsSection } from "./IconsSection";
 import { KitSection } from "./KitSection";
+import { BarsSection } from "./BarsSection";
 import { ListSection } from "./ListSection";
 import { MenusSection } from "./MenusSection";
 import { TokensSection } from "./TokensSection";
@@ -64,6 +65,7 @@ export function DesignPage() {
       <main className="design-main">
         <TokensSection names={names} css={css} />
         <ListSection />
+        <BarsSection />
         <KitSection />
         <MenusSection />
         <IconsSection />
