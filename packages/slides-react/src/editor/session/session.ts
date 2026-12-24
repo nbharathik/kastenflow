@@ -66,6 +66,8 @@ export class EditorSession {
   /** How the text box or table cell that is open puts the words typed so far into the deck: it registers while it is open. */
   private readonly openWriters = new Set<() => void>();
   private disposed = false;
+  /** The engine is let go: nothing of the deck can be read any more. */
+  private freed = false;
   private engine: DeckEngine;
   private stopListening: () => void = () => {};
   private readonly stopReferences: () => void;
@@ -353,6 +355,11 @@ export class EditorSession {
     return this.saver.flush();
   }
 
+  /** Whether the deck has changes that are not saved. Ask after `flush`: the words in an open text box are not counted before. */
+  get unsaved(): boolean {
+    return !this.freed && this.saver.unsaved;
+  }
+
   /** Puts the editor's version in the file even though the file changed. */
   overwrite(): Promise<void> {
     this.commitOpen();
@@ -428,6 +435,7 @@ export class EditorSession {
       for (const stop of this.disposers.splice(0)) stop();
       this.listeners.clear();
       this.openWriters.clear();
+      this.freed = true;
       this.engine.dispose();
     }
   }

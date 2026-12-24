@@ -111,6 +111,33 @@ describe("writing", () => {
     expect(await journal.read("decks/talk.deck")).toBeNull();
   });
 
+  it("has the last moments too when the editor is closed and its last save fails, and says so", async () => {
+    const { session, journal, host } = await setup();
+    const stop = follow(session, journal);
+    act(() => void session.slides.add({ layout: "blank" }));
+    const typed = session.core.save();
+    vi.spyOn(host, "save").mockRejectedValue(new Error("The disk is full"));
+    // As a closed tab does it: the session ends first, then what follows it; the pause before the journal is written has not passed.
+    const closed = session.dispose();
+    stop();
+    await vi.advanceTimersByTimeAsync(1);
+    await closed;
+    expect((await journal.read("decks/talk.deck"))?.text).toBe(typed);
+    expect(host.notices.join(" ")).toContain("could not be saved");
+  });
+
+  it("is empty after the editor is closed and its last save worked", async () => {
+    const { session, journal, host } = await setup();
+    const stop = follow(session, journal);
+    act(() => void session.slides.add({ layout: "blank" }));
+    const closed = session.dispose();
+    stop();
+    await vi.advanceTimersByTimeAsync(1);
+    await closed;
+    expect(host.saves).toHaveLength(1);
+    expect(await journal.read("decks/talk.deck")).toBeNull();
+  });
+
   it("names the deck by its id where the host does not say where it is kept", async () => {
     const { session } = await setup();
     delete (session.host as MemoryHost).deckPath;

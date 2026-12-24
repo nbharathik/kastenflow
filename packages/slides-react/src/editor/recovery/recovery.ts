@@ -57,6 +57,12 @@ export function follow(session: EditorSession, journal: RecoveryJournal, delay: 
   let dirty = false;
   let last = "";
   let stopped = false;
+  const put = (): void => {
+    const text = session.core.save();
+    if (text === last) return;
+    last = text;
+    void journal.write(key, { text, time: Date.now(), base }).catch(() => undefined);
+  };
 
   const check = (): void => {
     if (stopped) return;
@@ -71,18 +77,22 @@ export function follow(session: EditorSession, journal: RecoveryJournal, delay: 
     }
     dirty = true;
     timer = setTimeout(() => {
-      if (stopped) return;
-      const text = session.core.save();
-      if (text === last) return;
-      last = text;
-      void journal.write(key, { text, time: Date.now(), base }).catch(() => undefined);
+      if (!stopped) put();
     }, delay);
   };
   const stop = session.subscribe(check);
+  // The editor is closed and its last save was tried: what that could not write stays here, for the next time the deck is opened.
+  session.onDispose(() => {
+    if (!session.unsaved) return void journal.clear(key).catch(() => undefined);
+    put();
+    session.host.notify?.(`“${session.deck.title || "Untitled"}” could not be saved. Its last changes are kept on this computer: open it again to get them back.`);
+  });
   return () => {
     stopped = true;
     clearTimeout(timer);
     stop();
+    // The last moments too: the save made as the editor closes may fail.
+    if (session.unsaved) put();
   };
 }
 

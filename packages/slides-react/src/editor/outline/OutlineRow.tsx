@@ -54,11 +54,13 @@ export const OutlineRow = memo(function OutlineRow({ session, api, slide, index,
   // A slide with nothing on it has no title yet, and the first words typed make one.
   const blank = !title && canStartTitle(session.state.deck, slide);
   const titleDraft = useDraft(
+    session,
     storedTitle,
     (typed) => (title ? writeField(session, id, title.id, "title", typed) : blank && createTitle(session, id, typed)),
     () => readField(session, id, "title"),
   );
   const bodyDraft = useDraft(
+    session,
     storedBody,
     (typed) => body && writeField(session, id, body.id, "body", typed),
     () => readField(session, id, "body"),
