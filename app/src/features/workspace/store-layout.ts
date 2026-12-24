@@ -7,6 +7,7 @@ import { usePeek } from "../peek/store";
 import { settleStats } from "./note-stats";
 import { openKind, opensBesideStack } from "./open-kind";
 import { usePrefs } from "./prefs";
+import { moveTabTo, splitOff } from "./tab-moves";
 import * as tabs from "./tabs";
 import type { Layout, Place } from "./tabs";
 
@@ -73,7 +74,10 @@ export interface LayoutState {
   resizePanes(sizes: Readonly<Record<string, number>>): void;
   cycleTab(step: 1 | -1): void;
   togglePin(paneId: string, tabId: string): void;
-  moveTab(paneId: string, tabId: string, index: number): void;
+  /** Moves a tab to `index` in the pane `toPane` (its own, or another one, where it is then shown). */
+  moveTab(paneId: string, tabId: string, toPane: string, index: number): void;
+  /** Moves a tab out to a new pane, to the right of the pane `beside`. */
+  splitTab(paneId: string, tabId: string, beside: string): void;
   /** A browser tab went to an address: its place keeps it, with no step in its way back. */
   setWebUrl(tabId: string, url: string): void;
   openInStack(path: string): void;
@@ -204,8 +208,11 @@ export function layoutSlice(set: Set, get: Get) {
         const next = tabs.setWebUrl(get().layout, tabId, url);
         if (next !== get().layout) apply(next);
       },
-      moveTab(paneId: string, tabId: string, index: number) {
-        apply(tabs.moveTab(get().layout, paneId, tabId, index));
+      moveTab(paneId: string, tabId: string, toPane: string, index: number) {
+        apply(moveTabTo(get().layout, paneId, tabId, toPane, index));
+      },
+      splitTab(paneId: string, tabId: string, beside: string) {
+        apply(splitOff(get().layout, paneId, tabId, beside));
       },
       openInStack(path: string) {
         // The stack holds pages; a board opens beside the current pane instead.
