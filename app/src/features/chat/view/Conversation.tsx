@@ -21,7 +21,7 @@ import { useStopWithEscape } from "../keys";
 import { migrateDeckBindings } from "../binding/migrate";
 import { useChat } from "../store";
 import { ChangeSetBar } from "../changes/ChangeSetBar";
-import { type Thread } from "../thread";
+import { isEmptyThread, type Thread } from "../thread";
 import { useViewing } from "../unread";
 import { Composer, type ComposerHandle } from "./Composer";
 import { NoProvider, Welcome } from "./Empty";
@@ -31,6 +31,7 @@ import { AdoptFailed } from "./AdoptFailed";
 import { BindChip } from "./BindChip";
 import { ThreadMenu, newChat } from "./ThreadList";
 import { ArchiveButton, ThreadModel, ThreadTitle } from "./ThreadHead";
+import { NotKept } from "./NotKept";
 import { WaitingNotice } from "./WaitingNotice";
 import { WriteMenu } from "./WriteMenu";
 
@@ -85,6 +86,7 @@ export function Conversation({ id, variant, page, autoFocus = false, onClose, he
             <MessageList thread={thread} empty={none ? <NoProvider problem={problem} /> : <Welcome thread={thread} onPick={(text) => composer.current?.fill(text)} />} />
             <div className="kasten-chat-foot">
               <WaitingNotice thread={thread} />
+              <NotKept id={thread.id} />
               <ChangeSetBar thread={thread} />
               <Composer key={thread.id} ref={composer} id={thread.id} page={page} autoFocus={autoFocus} />
             </div>
@@ -135,7 +137,7 @@ function DockHead({ thread, onClose, extra }: { thread: Thread; onClose: () => v
         <BindChip thread={thread} />
       </div>
       {extra}
-      <button type="button" className="kasten-chat-icon-button" aria-label="New chat" title="New chat" disabled={thread.messages.length === 0} onClick={newChat}>
+      <button type="button" className="kasten-chat-icon-button" aria-label="New chat" title="New chat" disabled={isEmptyThread(thread)} onClick={newChat}>
         <Icon name="compose" className="size-4" />
       </button>
       <button

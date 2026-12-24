@@ -8,15 +8,18 @@ mod bundle;
 mod changes;
 mod fetch;
 mod folder;
+mod held;
 mod locks;
 mod log;
 pub(crate) mod merging;
 mod named;
+mod plain;
 mod push;
 mod remote;
 mod restage;
 mod start;
 mod trail;
+mod untrash;
 mod worktree;
 
 use std::path::{Path, PathBuf};

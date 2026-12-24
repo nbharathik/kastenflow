@@ -36,7 +36,7 @@ async function write(path: string, key: string, value: unknown): Promise<NoteFil
     if (named.length > 0) void filesChanged(named);
     return saved;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return null;
   }
 }

@@ -22,8 +22,8 @@ const page = read("features/pages/page/page.css");
 describe("the type scale", () => {
   const tokens = [...styles.matchAll(/--text-(\d+):\s*([\d.]+)(px|rem);/g)];
 
-  it("has the nine steps, each named by the pixels it comes to at a 16px root", () => {
-    expect(tokens.map((t) => Number(t[1]))).toEqual([11, 12, 13, 14, 16, 20, 24, 28, 40]);
+  it("has the twelve steps, each named by the pixels it comes to at a 16px root", () => {
+    expect(tokens.map((t) => Number(t[1]))).toEqual([11, 12, 13, 14, 15, 16, 17, 20, 24, 28, 30, 40]);
     for (const [, name, value, unit] of tokens) {
       expect(unit, `--text-${name}`).toBe("rem");
       expect(Number(value) * ROOT, `--text-${name}`).toBe(Number(name));

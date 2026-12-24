@@ -101,6 +101,9 @@ pub struct Health {
     /// Why `.kasten/config.yaml` as it is on disk is not in force (it does
     /// not parse): the settings from before stay until it is fixed.
     pub config_problem: Option<String>,
+    /// What went wrong with a file of the vault's own and was put right, or
+    /// waits for the person, in a sentence each to show them.
+    pub notices: Vec<String>,
 }
 
 /// A copy a conflict left: `name (conflict 2026-10-06 09-30).md`, or with a number after the time.
@@ -189,6 +192,7 @@ impl Kasten {
         // struct below would meet itself in the next call that takes the same lock.
         let unindexed = self.state().unindexed.len();
         let schema = self.index().schema();
+        let notices = self.notices();
         let pending = self.pending_edits().len();
         Health {
             revision: self.revision(),
@@ -230,6 +234,7 @@ impl Kasten {
                 .map(str::to_owned),
             format: self.config().format,
             config_problem: self.config_problem(),
+            notices,
         }
     }
 

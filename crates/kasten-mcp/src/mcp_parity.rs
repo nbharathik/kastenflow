@@ -27,7 +27,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Brings a note back from the trash, with its sub-pages. Name it by title or the path list_trash gives. It comes back where it was, or under a free name if that place is taken."
+        description = "Brings a note back from the trash, with its sub-pages; a project's page brings the whole project back. Name it by title or the path list_trash gives. It comes back where it was, or under a free name if that place is taken."
     )]
     async fn restore_note(
         &self,
@@ -86,7 +86,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Notes in the trash that can come back, newest first, with where each was. Use restore_note to bring one back.",
+        description = "Notes in the trash that can come back, newest first, with where each was. A project is one entry, and `project` counts what it holds. Use restore_note to bring one back.",
         annotations(read_only_hint = true)
     )]
     async fn list_trash(&self) -> CallToolResult {

@@ -1,12 +1,13 @@
 // Builds the website into _site: the page assembled from site/, its styles,
-// scripts and pictures, and the app's browser preview as the demo under
-// demo/. The Website workflow runs it; run it yourself to look first.
+// scripts and pictures, the app's browser preview as the demo under demo/,
+// and the phone viewer under app/. The Website workflow runs it; run it yourself to look first.
 //
 //   node scripts/build-site.mjs <owner/repository> [site URL] [--no-demo]
 //
 // The page's GitHub links name the repository, and its social preview needs
 // the site's own address (https://<owner>.github.io/<repository>).
-// --no-demo leaves the demo out, for a quick look at the page alone.
+// --no-demo leaves the demo and the viewer out, for a quick look at the page
+// alone.
 
 import { execFileSync, execSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -37,6 +38,29 @@ export function secureDemoPage(html) {
   return html.replace("<head>", `<head>\n    <meta http-equiv="Content-Security-Policy" content="${DEMO_CSP}" />`);
 }
 
+/**
+ * The phone viewer brings its own policy. It holds a person's token on an
+ * address it shares with the demo, so a page without the strict one is not
+ * published: scripts only of its own, no HTML from text, and GitHub's API as
+ * the only place it can send anything to.
+ */
+export function checkViewerPage(html) {
+  if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) throw new Error("the viewer's page has an inline script");
+  if (!/<meta name="referrer" content="no-referrer"/.test(html)) throw new Error("the viewer's page does not hold its address back");
+  const policies = [...html.matchAll(/http-equiv="Content-Security-Policy" content="([^"]+)"/g)].map((m) => m[1]);
+  if (policies.length !== 1) throw new Error("the viewer's page needs one policy");
+  const rules = new Map(policies[0].split(";").map((rule) => rule.trim().split(/\s+/)).map(([name, ...values]) => [name, values.join(" ")]));
+  const needed = { "default-src": "'none'", "script-src": "'self'", "style-src": "'self'", "connect-src": "https://api.github.com", "form-action": "'none'", "base-uri": "'none'", "require-trusted-types-for": "'script'" };
+  for (const [name, value] of Object.entries(needed)) if (rules.get(name) !== value) throw new Error(`the viewer's policy must say ${name} ${value}`);
+  for (const [name, value] of rules) if (/\*|unsafe|data:|https?:/.test(value) && name !== "connect-src") throw new Error(`the viewer's policy is too open: ${name} ${value}`);
+}
+
+/** Runs a pnpm command; on Windows pnpm is a .cmd shim, which Node starts only through a shell. */
+function pnpm(...args) {
+  if (process.platform === "win32") execSync(["pnpm", ...args].join(" "), { stdio: "inherit" });
+  else execFileSync("pnpm", args, { stdio: "inherit" });
+}
+
 /** Puts each `<!-- include <file> -->` in place. A section may include its own
  * parts, as the banner includes its views; `read(file)` gives a file's text. */
 export function includePartials(text, read, depth = 0) {
@@ -61,14 +85,14 @@ function main() {
 
   if (demo) {
     // A relative base serves the demo from any folder, such as /<repository>/demo/.
-    const vite = ["-C", "app", "exec", "vite", "build", "--base", "./", "--outDir", `../${out}/demo`, "--emptyOutDir"];
-    // On Windows pnpm is a .cmd shim, which Node starts only through a shell.
-    if (process.platform === "win32") execSync(["pnpm", ...vite].join(" "), { stdio: "inherit" });
-    else execFileSync("pnpm", vite, { stdio: "inherit" });
+    pnpm("-C", "app", "exec", "vite", "build", "--base", "./", "--outDir", `../${out}/demo`, "--emptyOutDir");
     // The demo holds only its own files, as the app does: GitHub Pages sends
     // no policy of its own, so the page carries one.
     const demoPage = join(out, "demo", "index.html");
     writeFileSync(demoPage, secureDemoPage(readFileSync(demoPage, "utf8")));
+
+    pnpm("-C", "packages/web-viewer", "exec", "vite", "build", "--outDir", `../../${out}/app`, "--emptyOutDir");
+    checkViewerPage(readFileSync(join(out, "app", "index.html"), "utf8"));
   }
 
   // The page: site/index.html with its sections put in place.
@@ -89,7 +113,7 @@ function main() {
   for (const file of readdirSync("docs/screenshots").filter((f) => f.endsWith(".webp"))) cpSync(join("docs/screenshots", file), join(out, "img", file));
   cpSync("app/src/ui/LICENSE-lucide.txt", join(out, "LICENSE-lucide.txt"));
 
-  console.log(`Built ${out} for ${home}/${demo ? "" : " (without the demo)"}`);
+  console.log(`Built ${out} for ${home}/${demo ? "" : " (without the demo and the viewer)"}`);
 }
 
 /** An SVG <symbol> for each of the app's icons the page or its scripts use

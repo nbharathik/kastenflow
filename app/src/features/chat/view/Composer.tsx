@@ -17,7 +17,7 @@ import { useWorkspace } from "../../workspace/store";
 import { sentOf, useAttachments } from "../attach-store";
 import { noteChip } from "../context";
 import { requestEdit } from "../edit-request";
-import { drafts } from "../message-drafts";
+import { DRAFT_CHANGED, drafts, giveBack } from "../message-drafts";
 import { chatModelFor } from "../prefs";
 import { useChat } from "../store";
 import { composerOf, lastQuestion, type ComposerThread } from "../thread";
@@ -96,6 +96,15 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
     // `change` only keeps this thread's draft, which `thread.id` names.
   }, [thread.id]);
 
+  // Words that did not go after all come back while the box is on screen.
+  useEffect(() => {
+    const on = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === thread.id) setText(drafts.get(thread.id) ?? "");
+    };
+    window.addEventListener(DRAFT_CHANGED, on);
+    return () => window.removeEventListener(DRAFT_CHANGED, on);
+  }, [thread.id]);
+
   useImperativeHandle(ref, () => ({
     fill(next) {
       change(next);
@@ -158,7 +167,8 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
     // What waits to go with it goes; if the message does not, it all comes back.
     const taken = useAttachments.getState().take(thread.id);
     if (!(await useChat.getState().send(thread.id, words, taken.map(sentOf)))) {
-      change(words);
+      // Before what was typed since, which stays.
+      giveBack(thread.id, words);
       useAttachments.getState().restore(thread.id, taken);
     }
   };

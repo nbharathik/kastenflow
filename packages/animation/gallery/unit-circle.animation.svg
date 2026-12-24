@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>The sine wave from a circle</title>
+<desc>A point goes round a circle. Its height, carried over to the right, draws the sine wave.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "The sine wave from a circle",
+  "description": "A point goes round a circle. Its height, carried over to the right, draws the sine wave.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [
+    {
+      "name": "A quarter turn",
+      "at": 0,
+      "seconds": 2.6
+    },
+    {
+      "name": "All the way round",
+      "at": 2.6,
+      "seconds": 5
+    }
+  ],
+  "still": {
+    "of": "158935122d0fc443",
+    "step": 0,
+    "time": 2.6
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("The height of the point draws the sine");
+const r = 110, middle = [200, 280], left = 380, wide = 500;
+const angle = value(0);
+const at = () => [middle[0] + r * Math.cos(angle.value), middle[1] - r * Math.sin(angle.value)];
+
+circle({ r, at: middle, color: "muted" });
+line([50, 280], [900, 280], { color: "line" });
+text("π", { x: left + wide / 2 - 18, y: 302, size: 20, color: "muted" });
+text("2π", { x: left + wide, y: 258, size: 20, color: "muted" });
+const wave = path([], { color: "accent", thickness: 4 });
+const arm = line(middle, middle, { color: "text" });
+const across = line(middle, middle, { color: "accent2", dash: true });
+const point = dot({ r: 9, color: "accent2" });
+
+always(() => {
+  const [x, y] = at();
+  point.moveTo(x, y);
+  arm.to = [x, y];
+  across.from = [x, y];
+  across.to = [left + (angle.value / (2 * Math.PI)) * wide, y];
+  wave.points = Array.from({ length: 121 }, (_, i) => (angle.value * i) / 120).map((a) => [left + (a / (2 * Math.PI)) * wide, 280 - r * Math.sin(a)]);
+});
+
+step("A quarter turn");
+play(angle.to(Math.PI / 2), { seconds: 2 });
+const high = formula("\\sin\\frac{\\pi}{2} = 1", { x: 520, y: 120, size: 30 });
+play(fadeIn(high));
+step("All the way round");
+play(fadeOut(high), angle.to(2 * Math.PI, 5, "linear"));
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="623.2" x="-311.6" y="12.07">The height of the point draws the sine</tspan></text></g><g transform="translate(200 280)"><path d="M-110 0A110 110 0 1 1 110 0A110 110 0 1 1 -110 0Z" fill="#64615c" fill-opacity="0.16" stroke="#64615c" stroke-linejoin="round" stroke-width="3"/></g><path d="M50 280L900 280" fill="none" stroke="#d6d4d0" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><g transform="translate(612 302)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="12.22" x="-6.11" y="7.1">π</tspan></text></g><g transform="translate(880 258)"><text fill="#64615c" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="24.48" x="-12.24" y="7.1">2π</tspan></text></g><path d="M380 280L381.04 278.56L382.08 277.12L383.13 275.68L384.17 274.24L385.21 272.81L386.25 271.37L387.29 269.93L388.33 268.5L389.38 267.07L390.42 265.64L391.46 264.22L392.5 262.79L393.54 261.37L394.58 259.95L395.63 258.54L396.67 257.13L397.71 255.72L398.75 254.32L399.79 252.92L400.83 251.53L401.88 250.14L402.92 248.76L403.96 247.38L405 246.01L406.04 244.64L407.08 243.28L408.13 241.93L409.17 240.58L410.21 239.24L411.25 237.9L412.29 236.58L413.33 235.26L414.38 233.95L415.42 232.64L416.46 231.35L417.5 230.06L418.54 228.78L419.58 227.51L420.63 226.25L421.67 225L422.71 223.76L423.75 222.53L424.79 221.3L425.83 220.09L426.88 218.89L427.92 217.7L428.96 216.51L430 215.34L431.04 214.18L432.08 213.04L433.13 211.9L434.17 210.77L435.21 209.66L436.25 208.56L437.29 207.47L438.33 206.4L439.38 205.33L440.42 204.28L441.46 203.24L442.5 202.22L443.54 201.21L444.58 200.21L445.63 199.22L446.67 198.25L447.71 197.3L448.75 196.36L449.79 195.43L450.83 194.51L451.88 193.62L452.92 192.73L453.96 191.86L455 191.01L456.04 190.17L457.08 189.35L458.13 188.54L459.17 187.75L460.21 186.97L461.25 186.21L462.29 185.47L463.33 184.74L464.38 184.03L465.42 183.33L466.46 182.65L467.5 181.99L468.54 181.34L469.58 180.72L470.63 180.1L471.67 179.51L472.71 178.93L473.75 178.37L474.79 177.83L475.83 177.31L476.88 176.8L477.92 176.31L478.96 175.84L480 175.38L481.04 174.95L482.08 174.53L483.13 174.13L484.17 173.75L485.21 173.38L486.25 173.04L487.29 172.71L488.33 172.4L489.38 172.11L490.42 171.84L491.46 171.59L492.5 171.35L493.54 171.14L494.58 170.94L495.63 170.76L496.67 170.6L497.71 170.46L498.75 170.34L499.79 170.24L500.83 170.15L501.88 170.08L502.92 170.04L503.96 170.01L505 170" fill="none" stroke="#0075de" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/><path d="M200 280L200 170" fill="none" stroke="#31302e" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><path d="M200 170L505 170" fill="none" stroke="#c2500a" stroke-dasharray="6 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><g transform="translate(200 170)"><path d="M-9 0A9 9 0 1 1 9 0A9 9 0 1 1 -9 0Z" fill="#c2500a" stroke="none"/></g><g transform="translate(520 120)"><g transform="translate(-61.11 -26.9) scale(0.03)"><path d="M295 -316Q295 -362 267 -388Q239 -414 190 -414Q98 -414 98 -349Q98 -336 100 -332Q109 -308 131 -297.5Q153 -287 199 -278Q256 -268 277 -256Q340 -226 358 -157Q359 -151 359 -133Q359 -62 316.5 -26Q274 10 198 10Q138 10 94 -26L86 -19L77 -10Q71 -4 65 1L54 11L46 11Q39 11 33 5L33 -74Q33 -138 33.5 -148.5Q34 -159 38 -161Q40 -162 54 -162Q67 -162 69.5 -160Q72 -158 75 -146Q83 -108 101 -77Q136 -26 198 -26Q295 -26 295 -104Q295 -133 277 -151Q261 -170 235 -178Q218 -182 187 -189Q131 -200 111 -210Q45 -241 34 -303Q33 -307 33 -318Q33 -433 174 -447Q178 -449 198 -447Q238 -447 268 -432L283 -424L292 -431Q305 -442 314 -448L322 -448Q329 -448 335 -442L335 -310L329 -304L301 -304Q295 -310 295 -316Z" fill="#31302e" transform="translate(0 1107.6)"/><path d="M131 -669Q156 -667 172 -651.5Q188 -636 188 -609Q188 -573 161 -558Q148 -549 129 -549Q88 -549 71 -589Q69 -595 69 -609Q69 -637 86.5 -653Q104 -669 131 -669ZM32 -431Q36 -431 108 -436.5Q180 -442 182 -442L185 -442L185 -62Q190 -52 197 -49.5Q204 -47 232 -46L255 -46L255 0L247 0Q236 -3 143 -3Q52 -3 34 0L26 0L26 -46L42 -46L53 -46Q95 -46 103 -60Q104 -62 104 -205Q104 -355 100 -365Q92 -385 41 -385L30 -385L30 -408Q30 -431 32 -431Z" fill="#31302e" transform="translate(394 1107.6)"/><path d="M27 -431Q31 -431 103.5 -436.5Q176 -442 178 -442L181 -442L181 -402Q181 -364 182 -364L183 -365Q237 -442 336 -442Q451 -438 463 -329Q464 -322 464 -190Q464 -62 465 -60Q473 -46 515 -46L526 -46L542 -46L542 0L534 0Q521 -3 422 -3Q323 -3 310 0L302 0L302 -46L318 -46L326 -46Q379 -46 379 -62Q380 -64 380 -200Q379 -335 378 -343Q371 -375 355.5 -389.5Q340 -404 308 -404Q263 -404 229 -370Q194 -335 188 -282Q188 -281 188 -263.5Q188 -246 187.5 -219Q187 -192 187 -168Q187 -153 187 -136.5Q187 -120 187.5 -107Q188 -94 188 -83.5Q188 -73 188 -66L188 -60Q196 -46 238 -46L249 -46L265 -46L265 0L257 0Q244 -3 145 -3Q46 -3 33 0L25 0L25 -46L41 -46L52 -46Q94 -46 102 -60L102 -68Q102 -77 102 -91Q102 -105 102.5 -122.5Q103 -140 103 -161.5Q103 -183 103 -203Q103 -234 102.5 -269.5Q102 -305 102 -328L102 -351Q99 -370 87.5 -376.5Q76 -383 43 -385L25 -385L25 -408Q25 -431 27 -431Z" fill="#31302e" transform="translate(672 1107.6)"/><path d="M110 -429Q82 -429 66 -447Q50 -465 50 -491Q50 -563 104.5 -614.5Q159 -666 235 -666Q321 -666 377.5 -619.5Q434 -573 447 -498Q449 -480 449 -465Q449 -407 414 -356Q386 -314 301 -241Q265 -210 201 -149L142 -93L218 -92Q375 -92 385 -97Q389 -98 395 -118Q399 -129 409 -186L409 -189L449 -189L449 -186L421 -3L421 0L50 0L50 -19Q50 -39 52 -42Q53 -44 136 -137Q245 -258 276 -297Q343 -388 343 -464Q343 -530 308.5 -574.5Q274 -619 212 -619Q154 -619 118 -567Q116 -563 112 -556Q109 -551 109 -550Q109 -549 114 -549Q139 -549 154.5 -531Q170 -513 170 -489Q170 -464 153.5 -446.5Q137 -429 110 -429Z" fill="#31302e" transform="translate(1567.6 1793.6)"/><path d="M0 0H605.9V40H0Z" fill="#31302e" transform="translate(1514.7 837.6)"/><path d="M431 -37Q431 -20 416.5 -5Q402 10 381 10Q366 10 360.5 6Q355 2 349 -10Q330 -54 330 -121Q330 -157 331 -169Q338 -238 362 -336Q367 -356 367 -358L269 -358L268 -354Q268 -353 266 -345.5Q264 -338 260.5 -323.5Q257 -309 254 -297Q188 -40 175 -17Q163 11 132 11Q109 11 100 -6Q98 -11 98 -22L98 -33L111 -61Q186 -219 220 -334L228 -358L196 -358Q156 -358 140.5 -355Q125 -352 103 -336Q79 -321 61 -295Q56 -287 53 -285.5Q50 -284 38 -284Q22 -284 19 -291Q18 -296 29 -314Q98 -419 164 -429Q171 -431 389 -431Q549 -431 553 -430Q573 -423 573 -402Q573 -371 541 -360Q535 -358 472 -358L408 -358L405 -341Q393 -269 393 -222Q393 -133 424 -61Q431 -43 431 -37Z" fill="#31302e" transform="translate(1514.7 430.6)"/><path d="M50 0L50 -533L200 -533L200 0L50 0ZM100 -50L150 -50L150 -483L100 -483L100 -50Z" fill="#31302e" transform="translate(2121.6 1107.3) scale(0.001)"/><path d="M56 -347Q56 -360 70 -367L707 -367Q722 -360 722 -347Q722 -336 708 -328L390 -327L72 -327Q56 -332 56 -347ZM56 -153Q56 -168 72 -173L708 -173Q709 -172 712.5 -169.5Q716 -167 717.5 -165.5Q719 -164 720.5 -160.5Q722 -157 722 -153Q722 -140 707 -133L70 -133Q56 -140 56 -153Z" fill="#31302e" transform="translate(2518.4 1107.6)"/><path d="M416 0Q399 -3 257 -3Q117 -3 100 0L88 0L88 -46L114 -46Q172 -46 189 -49Q197 -50 213 -61L213 -578Q211 -578 205 -575Q159 -557 102 -556L83 -556L83 -602L102 -602Q186 -605 242 -640Q260 -650 273 -663Q275 -666 285 -666Q295 -666 302 -660L302 -361L303 -61Q318 -46 368 -46L401 -46L427 -46L427 0L416 0Z" fill="#31302e" transform="translate(3574.2 1107.6)"/></g></g>
+</svg>

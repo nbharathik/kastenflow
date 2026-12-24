@@ -2,14 +2,16 @@
 // pause, attachments on a message, what finished out of sight, and threads
 // that outlive the window (saving, a reload, a chat the window did not know).
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LoadedThread, ThreadSummary } from "./agent-types";
+import { drafts, giveBack } from "./message-drafts";
 import { flushSaves, flushStream, useChat } from "./store";
 import { CLAUDE, resetChat, scriptedChat, type Scripted } from "./test-kit";
-import type { Answer, SentAttachment } from "./thread";
+import { threadTitle, type Answer, type SentAttachment } from "./thread";
 import type { ChatEvent } from "./types";
 import { useUnread } from "./unread";
+import { newChat } from "./view/ThreadList";
 
 let chat: Scripted;
 const store = () => useChat.getState();
@@ -19,6 +21,7 @@ const settle = () => new Promise<void>((done) => setTimeout(done, 0));
 
 beforeEach(async () => {
   localStorage.clear();
+  drafts.clear();
   useUnread.setState({ unseen: {}, viewing: {} });
   chat = scriptedChat([CLAUDE]);
   resetChat(chat);
@@ -369,5 +372,251 @@ describe("keeping a thread", () => {
     expect(thread(id).messages.map((m) => m.role)).toEqual(["user", "assistant"]);
     expect(last(id)).toMatchObject({ status: "done", parts: [{ kind: "text", text: "Done." }] });
     expect(thread(id).seq).toBe(2);
+  });
+});
+
+describe("Stop while a tool is at work", () => {
+  const grace = async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    return () => vi.advanceTimersByTimeAsync(9_000);
+  };
+  afterEach(() => vi.useRealTimers());
+
+  it("gives what waited for the next step back to the message box, before what is typed there now", async () => {
+    const id = store().start();
+    await store().send(id, "Tidy the deck");
+    chat.queueNext();
+    await store().send(id, "Also the footer");
+    chat.queueNext();
+    await store().send(id, "And the header");
+    drafts.set(id, "half a thought");
+    await store().stop(id);
+    chat.emit(ev({ chat: id, kind: "done", stopped: true }));
+    expect(thread(id).queued).toBeUndefined();
+    expect(drafts.get(id)).toBe("Also the footer\n\nAnd the header\n\nhalf a thought");
+  });
+
+  it("gives it back too when the backend never says that the turn ended", async () => {
+    const id = store().start();
+    await store().send(id, "Tidy the deck");
+    chat.queueNext();
+    await store().send(id, "Also the footer");
+    const pass = await grace();
+    await store().stop(id);
+    await pass();
+    expect(last(id).status).toBe("stopped");
+    expect(thread(id).queued).toBeUndefined();
+    expect(drafts.get(id)).toBe("Also the footer");
+  });
+
+  it("does not take a message for sent that was on its way when the answer was stopped", async () => {
+    const id = store().start();
+    await store().send(id, "Tidy the deck");
+    // The message is queued, Stop drops what waits, and only then does the answer to sending it arrive.
+    const send = chat.send.bind(chat);
+    let first = true;
+    chat.send = async (request) => {
+      chat.queueNext();
+      const turn = await send(request);
+      if (first) chat.emit(ev({ chat: id, kind: "queued", text: request.text, delivered: false }));
+      first = false;
+      chat.emit(ev({ chat: id, kind: "done", stopped: true }));
+      return turn;
+    };
+    expect(await store().send(id, "Also the footer")).toBe(false);
+    expect(thread(id).queued).toBeUndefined();
+    // Given back once, although both the end of the turn and the box itself give it back.
+    giveBack(id, "Also the footer");
+    expect(drafts.get(id)).toBe("Also the footer");
+    // The same without a word that it waited.
+    chat.send = send;
+    await store().send(id, "Start again");
+    chat.send = async (request) => {
+      chat.queueNext();
+      const turn = await send(request);
+      chat.emit(ev({ chat: id, turn: turn.turn, kind: "done", stopped: true }));
+      return turn;
+    };
+    expect(await store().send(id, "And the header")).toBe(false);
+  });
+
+  it("still says what the tool did when it ends later, so that can be undone", async () => {
+    const id = store().start();
+    await store().send(id, "Make a note");
+    chat.emit(ev({ chat: id, kind: "tool", tool: { id: "k1", name: "create_note", input: {} } }));
+    const pass = await grace();
+    await store().stop(id);
+    await pass();
+    expect(last(id)).toMatchObject({ status: "stopped" });
+    expect(thread(id).changed).toBe(false);
+    chat.emit(ev({ chat: id, kind: "toolResult", result: { id: "k1", ok: true, summary: "Made a note", paths: ["inbox/a.md"] } }));
+    chat.emit(ev({ chat: id, kind: "changes", changes: { id: "set-1", count: 1, paths: ["inbox/b.md"] } }));
+    chat.emit(ev({ chat: id, kind: "text", text: "Never shown" }));
+    chat.emit(ev({ chat: id, kind: "done", stopped: true }));
+    flushStream();
+    expect(last(id)).toMatchObject({ status: "stopped", parts: [{ kind: "tool", result: { ok: true, summary: "Made a note" } }] });
+    expect(thread(id)).toMatchObject({ changed: true, streaming: false, changes: { count: 1 } });
+  });
+
+  it("stops a turn that began after the person had given up on it", async () => {
+    const id = store().start();
+    const send = chat.send.bind(chat);
+    let begin: () => void = () => {};
+    chat.send = async (request) => {
+      await new Promise<void>((go) => (begin = go));
+      return send(request);
+    };
+    const going = store().send(id, "Write a long essay");
+    await settle();
+    const pass = await grace();
+    await store().stop(id);
+    await pass();
+    vi.useRealTimers();
+    expect(last(id).status).toBe("stopped");
+    begin();
+    await going;
+    // Once when Stop was pressed, and again now that there is a turn to stop.
+    expect(chat.stops).toEqual([id, id]);
+    expect(last(id)).toMatchObject({ status: "stopped", turn: "turn-1" });
+  });
+
+  it("keeps a message that Stop caught before it was sent as a stopped question, not a failed one", async () => {
+    const id = store().start();
+    let refuse: (err: Error) => void = () => {};
+    chat.send = () => new Promise((_, no) => (refuse = no));
+    const going = store().send(id, "One more thing");
+    await settle();
+    await store().stop(id);
+    refuse(new Error("Stopped before it was sent"));
+    await going;
+    expect(thread(id)).toMatchObject({ streaming: false, stopping: false });
+    expect(thread(id).messages[0]).toMatchObject({ text: "One more thing" });
+    expect(last(id)).toMatchObject({ status: "stopped", error: null });
+  });
+});
+
+describe("a message the backend queues although the answer had ended here", () => {
+  it("shows the answer as working again, so what it goes on to say is seen", async () => {
+    const id = store().start();
+    await store().send(id, "Tidy the deck");
+    chat.emit(ev({ chat: id, kind: "text", text: "On it. ", seq: 1 }));
+    // Stop did not reach the backend: the answer ended here, and goes on there.
+    chat.stop = async () => {
+      throw new Error("not reached");
+    };
+    await store().stop(id);
+    expect(last(id).status).toBe("stopped");
+    chat.queueNext();
+    expect(await store().send(id, "Also the footer")).toBe(true);
+    expect(thread(id)).toMatchObject({ streaming: true, queued: ["Also the footer"] });
+    expect(thread(id).messages).toHaveLength(2);
+    chat.emit(ev({ chat: id, kind: "queued", text: "Also the footer", delivered: true, seq: 2 }));
+    chat.emit(ev({ chat: id, kind: "text", text: "Both done.", seq: 3 }));
+    chat.emit(ev({ chat: id, kind: "done", seq: 4 }));
+    expect(thread(id).queued).toBeUndefined();
+    expect(last(id)).toMatchObject({ status: "done", parts: [{ text: "On it. " }, { kind: "steer" }, { text: "Both done." }] });
+  });
+
+  it("does not show a message as waiting that was taken up before the backend's answer came back", async () => {
+    const id = store().start();
+    await store().send(id, "Tidy the deck");
+    const send = chat.send.bind(chat);
+    chat.queueNext();
+    chat.send = async (request) => {
+      const turn = await send(request);
+      chat.emit(ev({ chat: id, kind: "queued", text: request.text, delivered: false }));
+      chat.emit(ev({ chat: id, kind: "queued", text: request.text, delivered: true }));
+      return turn;
+    };
+    expect(await store().send(id, "Also the footer")).toBe(true);
+    expect(thread(id).queued).toBeUndefined();
+    expect(last(id).parts).toEqual([{ kind: "steer", text: "Also the footer" }]);
+  });
+});
+
+describe("a chat that cannot be saved", () => {
+  it("says so, is tried again, and stops saying so once it is written", async () => {
+    const save = chat.saveUi;
+    chat.saveUi = async () => {
+      throw new Error("The chat could not be kept: No space left on device");
+    };
+    const id = store().start();
+    await store().send(id, "Tidy the deck");
+    await flushSaves();
+    expect(store().notKept).toEqual({ [id]: "The chat could not be kept: No space left on device" });
+    expect(chat.uis).toEqual([]);
+    chat.saveUi = save;
+    await flushSaves();
+    expect(store().notKept).toEqual({});
+    expect(chat.uis.at(-1)).toMatchObject({ chat: id, ui: { messages: [{ text: "Tidy the deck" }, {}] } });
+  });
+
+  it("keeps the name given to it just before it is put away", async () => {
+    const id = store().start();
+    await store().send(id, "Tidy the deck");
+    chat.emit(ev({ chat: id, kind: "done" }));
+    await flushSaves();
+    store().rename(id, "Deck tidy-up");
+    expect(await store().discard(id)).toBe(true);
+    expect(chat.uis.at(-1)!.ui).toMatchObject({ title: "Deck tidy-up" });
+  });
+
+  it("does not halve an emoji at the end of a long name", () => {
+    const id = store().start();
+    store().rename(id, `${"x".repeat(119)}😀😀`);
+    expect(thread(id).title).toBe(`${"x".repeat(119)}😀`);
+  });
+});
+
+describe("a new chat with nothing in it but a message written offline", () => {
+  const online = (value: boolean) => Object.defineProperty(navigator, "onLine", { value, configurable: true });
+
+  it("is kept and listed, so the words are there after the app was closed", async () => {
+    online(false);
+    try {
+      const id = store().start({ open: true });
+      expect(await store().send(id, "Ask about the trip")).toBe(true);
+      await flushSaves();
+      expect(chat.uis.at(-1)).toMatchObject({ chat: id, ui: { messages: [], offline: [{ text: "Ask about the trip" }] } });
+      expect(threadTitle(thread(id))).toBe("Ask about the trip");
+      // Another chat can be started beside it, and putting it away archives it.
+      newChat();
+      expect(store().active).not.toBe(id);
+      expect(await store().discard(id)).toBe(true);
+      expect(chat.archives).toEqual([id]);
+    } finally {
+      online(true);
+    }
+  });
+
+  it("is saved as empty once the words are removed, so they do not come back", async () => {
+    online(false);
+    try {
+      const id = store().start({ open: true });
+      await store().send(id, "Ask about the trip");
+      await flushSaves();
+      store().dropOffline(id);
+      await flushSaves();
+      expect((chat.uis.at(-1)!.ui as { offline?: unknown }).offline).toBeUndefined();
+    } finally {
+      online(true);
+    }
+  });
+});
+
+describe("a chat that could not be opened", () => {
+  it("is no longer called so once a second try brings it back", async () => {
+    chat.threadList = [summary({ id: "a" }), summary({ id: "b" })];
+    chat.loadErrors["a"] = { kind: "adoptFailed", reason: "damaged", message: "This chat could not be read." };
+    chat.loadErrors["b"] = { kind: "adoptFailed", reason: "newer", message: "Written by a newer KastenFlow." };
+    await store().loadSaved();
+    expect(await store().adopt("a")).toBe(false);
+    expect(await store().adopt("b")).toBe(false);
+    delete chat.loadErrors["a"];
+    chat.loads["a"] = loaded("a");
+    expect(await store().retryAdopt("a")).toBe(true);
+    expect(Object.keys(store().adoptFailures)).toEqual(["b"]);
+    // The failures are a field of the store, never loose in it.
+    expect("b" in store()).toBe(false);
   });
 });

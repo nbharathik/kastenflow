@@ -6,7 +6,7 @@
 import { closedTab, gone, handOn, openedFrom, pickedFrom, reachedFrom, reopened } from "./history";
 import { activeTab, currentTab, focusedPane, HOME, MAX_PANES, nextId, samePlace, withPane, withTab, type Layout, type Pane, type Place, type Tab } from "./layout";
 
-export { canGoBack, canGoForward, forgetPath, goBack, goForward, renamePath, trail } from "./history";
+export { canGoBack, canGoForward, forgetPath, forgetPaths, goBack, goForward, renamePath, trail } from "./history";
 export { activeTab, currentTab, focusedPane, HOME, MAX_PANES, samePlace } from "./layout";
 export type { ClosedTab, CoreViewId, Layout, Pane, Place, Step, Tab, ViewId } from "./layout";
 

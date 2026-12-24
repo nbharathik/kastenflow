@@ -8,8 +8,9 @@
 import type { Deck, Slide } from "@kasten-slides/wasm";
 import { type JSX, useEffect, useRef, useState } from "react";
 
-import { SlideView } from "../render/index.ts";
+import { ScaledSlide, SlideView } from "../render/index.ts";
 import type { ImageUrl } from "../render/index.ts";
+import { SlideBoundary } from "../render/Boundary.tsx";
 import type { pictureHandlers } from "./mirror.ts";
 import { type Plan, type Position, positionOf } from "./plan.ts";
 import "./slide-picker.css";
@@ -28,7 +29,7 @@ function slidesOf(plan: Plan): Slide[] {
   return plan.columns.flatMap((column) => column.slides);
 }
 
-/** A slide's picture, drawn once it is near the view. */
+/** A slide's picture at the width of its place, drawn once it is near the view. */
 function Thumb({ deck, plan, slide, imageUrl }: { deck: Deck; plan: Plan; slide: Slide; imageUrl: ImageUrl }): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(typeof IntersectionObserver === "undefined");
@@ -46,7 +47,13 @@ function Thumb({ deck, plan, slide, imageUrl }: { deck: Deck; plan: Plan; slide:
   }, [seen]);
   return (
     <div ref={box} className="ks-pv-thumb" style={{ aspectRatio: `${deck.size.w} / ${deck.size.h}` }}>
-      {seen ? <SlideView deck={deck} slide={slide} number={plan.numbers.get(slide.id) ?? 0} count={plan.count} mode="thumbnail" imageUrl={imageUrl} /> : null}
+      {seen ? (
+        <ScaledSlide size={deck.size}>
+          <SlideBoundary size={deck.size} on={[slide]}>
+            <SlideView deck={deck} slide={slide} number={plan.numbers.get(slide.id) ?? 0} count={plan.count} mode="thumbnail" imageUrl={imageUrl} />
+          </SlideBoundary>
+        </ScaledSlide>
+      ) : null}
     </div>
   );
 }

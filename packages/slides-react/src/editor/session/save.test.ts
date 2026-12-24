@@ -86,3 +86,21 @@ describe("flush", () => {
     expect(queue.isOwn("three")).toBe(true);
   });
 });
+
+describe("what is not saved", () => {
+  it("is what is neither in the file nor in the copy a conflict made", async () => {
+    const { state, queue } = setup();
+    expect(queue.unsaved).toBe(false);
+    state.text = "two";
+    expect(queue.unsaved).toBe(true);
+    const first = queue.flush();
+    await tick();
+    state.resolve[0]!({ status: "conflict", theirs: "theirs", copy: "talk (conflict).deck" });
+    await first;
+    expect(queue.unsaved).toBe(false);
+    // Saving is paused, so this is only in the editor.
+    state.text = "three";
+    await queue.flush();
+    expect(queue.unsaved).toBe(true);
+  });
+});

@@ -4,6 +4,7 @@
 
 import type { NoteMeta } from "../../../lib/vault/types";
 import { useWorkspace } from "../store";
+import { still } from "../undo";
 import { pageFor } from "./open-page";
 
 export async function setLocked(note: NoteMeta, locked: boolean): Promise<void> {
@@ -21,11 +22,12 @@ export async function setLocked(note: NoteMeta, locked: boolean): Promise<void> 
       ws.noteChanged((await ws.client.setMeta(note.path, "locked", value)).meta);
     } else return;
   } catch (err) {
-    return ws.toast(err instanceof Error ? err.message : String(err));
+    return ws.toast(err instanceof Error ? err.message : String(err), "failed");
   }
   const now = useWorkspace.getState().notes.find((n) => n.path === note.path) ?? note;
   ws.toast(locked ? "Locked: agents can read this page but not change it" : "Unlocked: agents can change this page again", {
     label: "Undo",
-    run: () => void setLocked(now, !locked),
+    run: () => setLocked(now, !locked),
+    fits: () => still(now, (n) => n.locked),
   });
 }

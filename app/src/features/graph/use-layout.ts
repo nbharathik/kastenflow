@@ -25,7 +25,7 @@ export interface LayoutRun {
 
 /**
  * `scope` names what the places belong to. `onFrame` is called whenever the
- * picture changes. A `round` above 0 starts from nothing: the shake button.
+ * picture changes. Another `round` starts from nothing: the shake button.
  * With `persist` off the places are not kept in storage (a small graph that
  * belongs to a page, not to a scope the person returns to).
  */
@@ -37,12 +37,18 @@ export function useLayout(model: Model, scope: string, onFrame: () => void, roun
   useEffect(() => {
     frame.current = onFrame;
   });
+  // What the effect below did last: it also runs each time the tab is shown again.
+  /** The round that was laid out from nothing. */
+  const shaken = useRef(0);
+  /** The scope whose layout has not settled yet: it goes on from where it was stopped. */
+  const underway = useRef<string | null>(null);
 
   useEffect(() => {
     if (!memory.current) memory.current = new Places(scope, persist);
     else memory.current.switchTo(scope);
     const kept = memory.current;
-    if (round > 0) kept.clear();
+    if (round !== shaken.current) kept.clear();
+    shaken.current = round;
     const ids = model.nodes.map((n) => n.id);
     const count = ids.length;
     if (count === 0) {
@@ -61,17 +67,19 @@ export function useLayout(model: Model, scope: string, onFrame: () => void, roun
     // Shown at once from what is known; the rest is placed beside its neighbours.
     places.current = new Layout(count, edges, { start: known > 0 ? start : null, seed, heat: 0 }).positions();
     frame.current();
-    if (known === count) {
+    if (known === count && underway.current !== scope) {
       setSettled(true);
       return;
     }
     setSettled(false);
+    underway.current = scope;
     let latest: Float32Array | null = null;
     const stop = runLayout({ count, edges, start: known > 0 ? start : null, seed, ticks: ticksFor(count), heat: known === 0 ? 1 : known / count > 0.5 ? 0.35 : 0.7 }, (tick) => {
       latest = tick.positions;
       places.current = tick.positions;
       frame.current();
       if (tick.settled) {
+        underway.current = null;
         kept.remember(ids, tick.positions);
         kept.save();
         setSettled(true);

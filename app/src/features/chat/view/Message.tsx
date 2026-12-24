@@ -22,11 +22,17 @@ import { AnswerActions } from "./AnswerActions";
 import { EmptyLine, FailureActions, PausedLine } from "./AnswerLines";
 import { AttachmentStrip } from "./AttachmentStrip";
 import { useChatLinks } from "./links";
+import { PartBoundary, plainWords } from "./PartBoundary";
 import { ToolRun } from "./ToolRun";
 import { clock, useElapsed } from "./use-elapsed";
 
 export const MessageRow = memo(function MessageRow({ message, thread, contextShown, enters = false }: { message: Message; thread: string; contextShown: boolean; enters?: boolean }) {
-  return message.role === "user" ? <Question message={message} thread={thread} contextShown={contextShown} enters={enters} /> : <AnswerView answer={message} thread={thread} enters={enters} />;
+  // One message that cannot be drawn shows its words; the others stay as they are.
+  return (
+    <PartBoundary of={message} name="message" words={() => plainWords(message)}>
+      {message.role === "user" ? <Question message={message} thread={thread} contextShown={contextShown} enters={enters} /> : <AnswerView answer={message} thread={thread} enters={enters} />}
+    </PartBoundary>
+  );
 });
 
 /** Whether the question with `id` can be asked another way: nothing is answering, the thread shows the

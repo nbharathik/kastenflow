@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppliedSetup, SetupInfo, SetupPlan, SetupTarget } from "../../../lib/vault/project-types";
-import type { VaultClient } from "../../../lib/vault/types";
+import type { Undone, VaultClient } from "../../../lib/vault/types";
 import { useWorkspace } from "../../workspace/store";
 import { derive } from "../../workspace/store-layout";
 import { initialLayout } from "../../workspace/tabs";
@@ -41,8 +41,10 @@ function fake(extra: Record<string, unknown> = {}) {
       const plan = planFor(id, target);
       return { projectPath: plan.projectPath, home: plan.home, written: plan.create, kept: [], commit: "abc123" };
     }),
-    undoCommit: vi.fn(async () => undefined),
+    undoCommit: vi.fn(async (commit: string): Promise<Undone> => ({ reverted: [commit], conflict: null })),
     create: vi.fn(async (draft: { title: string }) => fileOf(projectNote(draft.title.toLowerCase(), draft.title))),
+    // Undo looks first whether the project is still as it was made.
+    read: vi.fn(async (path: string) => fileOf(projectNote(path.split("/")[1]!, "Thesis"))),
     trash: vi.fn(async () => "trashed-1"),
     list: vi.fn(async () => []),
     ...extra,
@@ -152,6 +154,18 @@ describe("the New project dialog", () => {
     toasts().at(-1)!.action!.run();
     await waitFor(() => expect(client.undoCommit).toHaveBeenCalledWith("abc123"));
     await waitFor(() => expect(toasts().at(-1)?.text).toBe("Took “Thesis” back out"));
+  });
+
+  it("does not say the project is gone when Undo was refused", async () => {
+    fake({ undoCommit: vi.fn(async () => ({ reverted: [], conflict: { commit: "x", summary: "edit", path: "projects/thesis/pages/Plan.md", detail: "Edited since" } })) });
+    render(<NewProject onClose={() => {}} />);
+    fireEvent.click(await screen.findByRole("radio", { name: /Research/ }));
+    fireEvent.change(name(), { target: { value: "Thesis" } });
+    fireEvent.click(create());
+    await waitFor(() => expect(toasts().at(-1)?.text).toBe("Created “Thesis” from Research"));
+    toasts().at(-1)!.action!.run();
+    await waitFor(() => expect(toasts().at(-1)?.text).toBe("Not undone: projects/thesis/pages/Plan.md changed since (edited since)."));
+    expect(toasts().map((t) => t.text)).not.toContain("Took “Thesis” back out");
   });
 
   it("offers no Undo for a vault without history", async () => {

@@ -121,10 +121,11 @@ describe("the page menu", () => {
   it("opens the page in a side peek, and offers where its links open", () => {
     bar();
     fireEvent.click(screen.getByRole("button", { name: "Page options" }));
-    const labels = within(screen.getByRole("menu", { name: "Page options" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
-    expect(labels).toContain("Open in side peek");
+    fireEvent.click(within(screen.getByRole("menu", { name: "Page options" })).getByRole("menuitem", { name: "Open in" }));
+    const labels = within(screen.getByRole("menu", { name: "Open in" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
+    expect(labels).toContain("Side peek");
     expect(labels).toContain("Open links from this page in…");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Open in side peek" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Side peek" }));
     expect(usePeek.getState().peek).toEqual({ path: "projects/demo/pages/four.md", mode: "side" });
   });
 });

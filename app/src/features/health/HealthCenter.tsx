@@ -82,7 +82,7 @@ export function HealthCenter() {
     try {
       await useHealth.getState().check();
     } catch (err) {
-      useWorkspace.getState().toast(message(err));
+      useWorkspace.getState().toast(message(err), "failed");
     } finally {
       setChecking(false);
     }

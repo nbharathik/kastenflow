@@ -67,7 +67,7 @@ export function AgentSettings() {
       setConfig(next);
       toast("Saved the new limit");
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
 
@@ -162,7 +162,7 @@ function TokenButton() {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
   return (

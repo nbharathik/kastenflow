@@ -156,7 +156,8 @@ pub enum BoardChange {
         gap: Option<i64>,
         direction: Option<String>,
     },
-    /// Locks nodes against an agent's changes, or unlocks them.
+    /// Locks nodes against an agent's changes, or unlocks them, which a
+    /// person does and an agent does not (locks.rs).
     Lock { ids: Vec<String>, locked: bool },
 }
 
@@ -344,10 +345,15 @@ impl Canvas {
             BoardChange::Collapse { id, collapsed } => self.set_collapsed(id, *collapsed)?,
             BoardChange::Restore { nodes, edges } => self.restore(nodes, edges)?,
             BoardChange::Unlink { ids } => {
-                self.list_mut("edges").retain(|edge| {
-                    field(edge, "id").is_none_or(|id| !ids.iter().any(|gone| gone == id))
-                });
-                self.forget(&ids.iter().map(String::as_str).collect());
+                // Arrows only: under a node's id the board keeps its lock and its shape, and the node stays.
+                let gone: HashSet<&str> = ids
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|id| self.has_edge(id))
+                    .collect();
+                self.list_mut("edges")
+                    .retain(|edge| field(edge, "id").is_none_or(|id| !gone.contains(id)));
+                self.forget(&gone);
             }
             BoardChange::Shape {
                 shape,

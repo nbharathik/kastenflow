@@ -9,6 +9,7 @@ give each project its own.
 - [Choose a mode](#choose-a-mode)
 - [Autonomous mode, its time box and its mark](#autonomous-mode-its-time-box-and-its-mark)
 - [What no mode allows](#what-no-mode-allows)
+- [How the limits count](#how-the-limits-count)
 - [Checkpoints and going back](#checkpoints-and-going-back)
 - [Undo this chat's changes](#undo-this-chats-changes)
 - [Many changes at once: the batch tool](#many-changes-at-once-the-batch-tool)
@@ -22,6 +23,7 @@ give each project its own.
 | A change from the chat panel | Shown as a preview you apply | Shown as a preview you apply, unless that chat has **Apply directly** | Applied at once |
 | A big change (more than 40 % of a note's text removed, many notes in ten minutes, many trashed, many slides or board nodes removed) | Waits for you | Waits for you (you can **trust** a session for an hour to lift this) | Done at once |
 | Things that always wait (a rewrite sent for review, a tag's schema, templates, a deck, whiteboard or diagram sent to the trash, saving a project as a setup) | Wait | Wait | Done at once, marked as made in autonomous mode |
+| A whole project sent to the trash | Waits for you | Waits for you | Waits for you |
 | Locked notes, `.git` and `.kasten`, writes over 200 KB, permanent delete, emptying the trash | Never | Never | Never |
 
 Waiting means the change appears in **Review** with a before-and-after. Accept it
@@ -64,11 +66,36 @@ most trusting, it has a time limit and it is always visible.
 These hold in all three modes, and no agent can switch them off:
 
 - Locked pages (lock one from its menu with **Lock for agents**) are read-only.
+- What you lock on a whiteboard (**Lock against assistants**, in a node's menu)
+  stays as it is: no agent changes it, takes it off, unlocks it or puts its board
+  in the trash.
+- An agent cannot take back a session when that would change something you have
+  locked since. You still can, in History.
 - Nothing is ever permanently deleted: removal means the trash, which you can
   restore from. There is no tool to empty the trash.
+- A project goes to the trash with everything in it, so that is always your
+  choice: the request waits in Review and says what would go. A page in it that
+  is locked for agents stops the request.
 - Nothing can rewrite the vault's history, change `.kasten`, or write more than
   200 KB in one go.
-- A pasted picture or file is limited in size and number per session.
+- Pictures and files are limited in size and number.
+
+## How the limits count
+
+The limits on many changes (notes in ten minutes, notes trashed, slides or board
+nodes removed, pictures added) go by agent, not by connection:
+
+- An agent is known by the name it gives itself. When it connects again, starts
+  again or runs twice at once, it goes on with the same count. Claude Code in the
+  chat panel and Claude Code in a terminal are one agent.
+- Two different agents each have a count of their own. Together, all agents have
+  twice each limit, so a new name each time does not get one past it.
+- The chat with your own AI provider, smart pages and Studios count session by
+  session, since you start those yourself.
+- What you accept in Review does not count. What an agent did in a session you
+  trusted, or in autonomous mode, is not held against its other sessions.
+
+At most 100 changes of one agent wait in Review at a time.
 
 ## Checkpoints and going back
 

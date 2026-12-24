@@ -5,7 +5,7 @@
 
 use serde_json::{Map, Value};
 
-use super::plan::{Warn, Warnings};
+use super::warnings::{Warn, Warnings};
 use crate::frontmatter::{Front, rename_key, set_key, set_key_raw, split, yaml_list, yaml_ok};
 use crate::props::set_props;
 

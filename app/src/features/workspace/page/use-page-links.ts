@@ -56,7 +56,7 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
         if (!id) return toast("This page has no id to link to yet. Save it, then try again");
         void navigator.clipboard?.writeText(noteLink(id, text, nth)).then(
           () => toast("Copied the link to this heading"),
-          () => toast("The link could not be copied"),
+          () => toast("The link could not be copied", "failed"),
         );
       },
       askAbout: (block) => {
@@ -68,7 +68,7 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
         const { toast } = useWorkspace.getState();
         void navigator.clipboard?.writeText(text).then(
           () => toast(done),
-          () => toast("It could not be copied"),
+          () => toast("It could not be copied", "failed"),
         );
       },
       ...boardLinks(client, () => noteAt(useWorkspace.getState().notes, session.path)),

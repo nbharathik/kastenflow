@@ -175,6 +175,28 @@ pub async fn visibility(
     Ok(visibility_of(&reply.body))
 }
 
+/// Who can see the repository now, for deciding whether its backup goes on.
+/// Where GitHub no longer takes the sign-in it is asked again without one: a
+/// public repository shows itself to anybody. `Unknown` means that it shows
+/// nothing by that name, so it is not public. An error is no answer.
+pub async fn look(
+    http: &reqwest::Client,
+    ep: &Endpoints,
+    token: Option<&str>,
+    full: &str,
+) -> Result<Visibility, BackupError> {
+    let found = match visibility(http, ep, token, full).await {
+        Err(BackupError::SignedOut { .. } | BackupError::NoAccess { .. }) if token.is_some() => {
+            visibility(http, ep, None, full).await
+        }
+        found => found,
+    };
+    match found {
+        Err(BackupError::NotFound { .. }) => Ok(Visibility::Unknown),
+        found => found,
+    }
+}
+
 /// Makes the repository private (one call); answers what it is after.
 pub async fn make_private(
     http: &reqwest::Client,
@@ -375,6 +397,16 @@ pub async fn create_backup(
     let row = read_row(&reply.body)
         .filter(|row| valid_full_name(&row.full_name))
         .ok_or_else(|| BackupError::other("GitHub's answer named no repository"))?;
+    // It was asked for as private; notes never go to one that is not.
+    if row.visibility == Visibility::Public {
+        return Err(BackupError::PublicRepo {
+            message: format!(
+                "GitHub made {} as a public repository, so nothing was sent to it. Make it private on GitHub, then use it here",
+                row.full_name
+            ),
+            repo: row.full_name,
+        });
+    }
     // Marking it is a convenience: the backup works without it.
     let names = json!({ "names": [TOPIC] });
     let _ = send(

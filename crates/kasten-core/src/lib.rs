@@ -9,6 +9,8 @@
 //! commits it.
 
 pub mod agent;
+pub mod animation;
+mod aside;
 pub mod assets;
 mod atomic;
 pub mod backup;
@@ -41,6 +43,7 @@ mod hard_links;
 pub mod history;
 mod id;
 pub mod import;
+pub mod in_use;
 pub mod index;
 mod journal_path;
 pub mod latex;
@@ -70,6 +73,7 @@ mod skills_setup;
 mod slug;
 pub mod smart;
 pub mod sources;
+mod sqlite_file;
 pub mod structure;
 pub mod studio;
 mod survey;
@@ -86,6 +90,7 @@ mod vault;
 pub mod vectors;
 pub mod watch;
 
+pub use aside::keep_aside;
 pub use config::Config;
 pub use engine::DiagramPicture;
 pub use engine::MOST_JOURNAL_DAYS;
@@ -135,7 +140,9 @@ pub use survey::{Survey, SurveyedVault, survey};
 pub use synced::{home_folder, synced_by, synced_warning};
 pub use templated::{apply_template, journal_day};
 pub use time::Instant;
-pub use trash::{Trashed, list_trash, read_trashed, restore_board, restore_deck, restore_note};
+pub use trash::{
+    ProjectContents, Trashed, list_trash, read_trashed, restore_board, restore_deck, restore_note,
+};
 pub use vault::{FileStat, MOST_NOTE_BYTES, Vault};
 
 /// Version of the core crate, shown by every shell so bug reports can name it.

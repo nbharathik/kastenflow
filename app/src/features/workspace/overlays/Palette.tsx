@@ -28,6 +28,7 @@ import { byModified, matchTitles, score, searchKeys } from "./match";
 import { editorKeys } from "../../shortcuts/editor-keys";
 import { keyLabel, useKeys } from "../../shortcuts/store";
 import { meaningApi, type MeaningApi, type NearNote } from "../../meaning/client";
+import { fitsHere } from "./needs";
 
 /** Notes found by meaning for a query, while they are asked for, or why not. */
 interface ByMeaning {
@@ -250,6 +251,9 @@ function place(note: NoteMeta): string {
   return "";
 }
 
+/** A command's name to compare: "Add a paper…" is also "add a paper". */
+const plainName = (label: string) => label.toLowerCase().replace(/…$/, "").trim();
+
 function buildRows(notes: NoteMeta[], boards: readonly BoardInfo[], recent: string[], hits: Hit[], query: string, sources: readonly SourceInfo[] | null): Row[] {
   const { openPath, openJournal, create } = useWorkspace.getState();
   const { keymap } = useKeys.getState();
@@ -269,7 +273,7 @@ function buildRows(notes: NoteMeta[], boards: readonly BoardInfo[], recent: stri
     run: (how) => openPath(note.path, how),
   });
 
-  const scored = allCommands().filter((c) => !c.when || c.when()).map((c) => ({ c, s: Math.max(score(c.label, q), c.words ? score(c.words, q) / 2 : 0) }))
+  const scored = allCommands().filter(fitsHere).map((c) => ({ c, s: Math.max(score(c.label, q), c.words ? score(c.words, q) / 2 : 0) }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s);
   const toRow = ({ c }: (typeof scored)[number]): Row => ({ key: `cmd:${c.id}`, icon: lineIcon("chevron"), label: c.label, hint: keyLabel(keymap, c.id) || undefined, run: () => c.run() });
@@ -334,5 +338,7 @@ function buildRows(notes: NoteMeta[], boards: readonly BoardInfo[], recent: stri
   // A board named just so comes first; others follow the pages.
   const exact = boardRows.filter((r) => r.label.toLowerCase() === q.toLowerCase());
   const others = boardRows.filter((r) => !exact.includes(r));
-  return [...exact, ...byTitle, ...others, ...pdfRows(sources, q), ...tags, ...settingsRows(q), ...strong.slice(0, 5), ...inText, ...weak.slice(0, Math.max(0, 5 - strong.length)), ...extra, everything, keep];
+  // So does a command: its whole name typed out means that one, not the settings called the same.
+  const named = strong.filter((r) => plainName(r.label) === plainName(q));
+  return [...exact, ...named, ...byTitle, ...others, ...pdfRows(sources, q), ...tags, ...settingsRows(q), ...strong.filter((r) => !named.includes(r)).slice(0, 5), ...inText, ...weak.slice(0, Math.max(0, 5 - strong.length)), ...extra, everything, keep];
 }

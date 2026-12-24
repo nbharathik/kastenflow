@@ -214,6 +214,34 @@ fn removes_what_the_other_computer_moved_and_keeps_history_in_step() {
     assert!(clean(two.a.root()));
 }
 
+/// An edit wins over the trash, and a page whose project stayed in the trash
+/// would be out of sight: the project comes back with it, whole.
+#[test]
+fn a_project_trashed_here_comes_back_whole_when_the_other_computer_worked_in_it() {
+    let two = two_computers();
+    let project = "projects/photo-organiser/_project.md";
+    let new = NewNote {
+        project: Some("photo-organiser".into()),
+        ..page("Written on the laptop")
+    };
+    let new = two.b.create(&Actor::Human, &new, NOW).unwrap();
+    two.b.push(NOW.millis).unwrap();
+    two.a.trash(&Actor::Human, project, NOW).unwrap();
+
+    two.a.get_latest(at(1)).unwrap();
+
+    for path in [
+        project,
+        "projects/photo-organiser/boards/brainstorm.canvas",
+        "projects/photo-organiser/pages/photo-organiser-roadmap.md",
+        new.meta.path.as_str(),
+    ] {
+        assert!(two.a.root().join(path).is_file(), "{path}");
+    }
+    assert!(two.a.list_trash().unwrap().is_empty());
+    assert!(clean(two.a.root()));
+}
+
 #[test]
 fn history_asks_git_to_flush_its_files_and_allow_long_paths() {
     let t = dev_vault();

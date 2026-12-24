@@ -21,6 +21,7 @@ import type {
   FormulaIssue,
   GraphScope,
   ImportOptions,
+  ImportProgress,
   ImportSummary,
   Imported,
   NewNote,
@@ -49,8 +50,8 @@ import { dayMentionsIn } from "./day-mentions";
 import { dueAt } from "./day-times";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
-import { MemoryJournals } from "./memory-journals";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
+import { MemoryProjectTrash } from "./memory-project-trash";
 import { findUnderIn, planReplace } from "./memory-replace";
 import { setUpSkills } from "./memory-skills";
 import { appendUnder, parseSchema, propsBlock, replaceSection } from "./memory-extras";
@@ -82,7 +83,7 @@ const PREVIEW_BATCH = "Making many changes as one needs the desktop app; the bro
 
 const PREVIEW_IMPORT = "Importing reads a folder on your computer, so it needs the desktop app. The browser preview keeps its notes in the browser.";
 
-export class MemoryVault extends MemoryJournals implements VaultClient {
+export class MemoryVault extends MemoryProjectTrash implements VaultClient {
   /** Each note's to-dos, with the text they were read from. */
   private taskCache = new Map<string, { text: string; found: Omit<TaskRow, "path" | "title" | "icon">[] }>();
 
@@ -144,6 +145,12 @@ export class MemoryVault extends MemoryJournals implements VaultClient {
 
   async importNotes(_source: string, _options: ImportOptions): Promise<Imported> {
     throw new Error(PREVIEW_IMPORT);
+  }
+
+  async cancelImport(): Promise<void> {}
+
+  onImportProgress(_heard: (progress: ImportProgress) => void): () => void {
+    return () => {};
   }
 
   async clipUrl(_url: string): Promise<NoteFile> {

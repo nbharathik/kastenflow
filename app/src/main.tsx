@@ -54,7 +54,8 @@ const PresenterApp = lazy(() => import("./features/slides/PresenterApp"));
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has("design")) {
   // The design-system page (tokens and kit on one page): dev server only, so no production build holds it.
-  void import("./dev/design/DesignPage").then(({ DesignPage }) => createRoot(root).render(<DesignPage />));
+  if (new URLSearchParams(location.search).get("design") === "animations") void import("./dev/design/animations/AnimationsPage").then(({ AnimationsPage }) => createRoot(root).render(<AnimationsPage />));
+  else void import("./dev/design/DesignPage").then(({ DesignPage }) => createRoot(root).render(<DesignPage />));
 } else {
   createRoot(root).render(
     presenter ? (

@@ -9,10 +9,11 @@ use std::fs;
 use std::path::PathBuf;
 
 use slides_core::{Deck, Element, ListKind, ListStyle, Slide};
+use slides_pptx::import::{ImportOptions, import};
 use slides_pptx::{Options, export};
 
 use common::compare;
-use common::foreign::{all, fixture, sample, title, words};
+use common::foreign::{all, fixture, read, sample, title, words};
 
 /// Writes `exported-current.pptx`, this crate's export of the sample deck as decks are written
 /// now. Run it by hand when the way a deck is written changes:
@@ -38,6 +39,27 @@ fn our_own_export_of_the_sample_deck_comes_back_as_the_sample_deck() {
     assert!(imported.report.raw.is_empty());
     let diff = compare::compare(&sample(), &Options::default(), &imported, &|_| None);
     assert!(diff.is_empty(), "{}", diff.join("\n"));
+}
+
+#[test]
+fn an_export_names_its_slides_in_a_tag_and_an_older_one_in_its_notes() {
+    for name in ["exported-current.pptx", "exported.pptx"] {
+        let options = ImportOptions {
+            markers: true,
+            ..ImportOptions::default()
+        };
+        let file = read(&format!("fixtures/decks/pptx/{name}"));
+        let imported = import(&file, &options).unwrap_or_else(|e| panic!("{name}: {e}"));
+        for (want, got) in sample().slides.iter().zip(&imported.deck.slides) {
+            let marker = got.extra.get("pptxMarker");
+            assert_eq!(
+                marker.and_then(|m| m.get("slide")?.as_str()),
+                Some(want.id.as_str()),
+                "{name}"
+            );
+            assert!(!got.notes.contains("kasten"), "{name}: {}", got.notes);
+        }
+    }
 }
 
 #[test]

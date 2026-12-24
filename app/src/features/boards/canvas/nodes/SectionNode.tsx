@@ -11,7 +11,7 @@ import { Icon } from "../../../../ui/Icon";
 import { tint } from "../colors";
 import { useBoard, useBoardState } from "../context";
 import { insideCount } from "../model/sections";
-import { setText, toggleFold } from "../state/gestures";
+import { putText, setText, toggleFold } from "../state/gestures";
 import { LineEditor } from "./editors";
 import { Resizer, SideHandles, sameNode, type BoardNodeProps } from "./parts";
 
@@ -33,7 +33,7 @@ export const SectionNode = memo(function SectionNode({ id, data, selected }: Boa
             <Icon name="chevron" className={`size-3.5 transition-transform ${folded ? "" : "rotate-90"}`} />
           </button>
           {editing ? (
-            <LineEditor text={node.label ?? ""} label="Section name" placeholder="Section" onDone={(text) => (text === null ? board.store.setState({ editing: null }) : setText(board, id, text))} />
+            <LineEditor text={node.label ?? ""} label="Section name" placeholder="Section" onDone={(text) => (text === null ? board.store.setState({ editing: null }) : setText(board, id, text))} onPut={(text) => putText(board, id, text)} />
           ) : (
             <span className="kasten-section-label">{node.label || "Section"}</span>
           )}

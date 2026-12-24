@@ -98,7 +98,9 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
         Ok(process) => process,
         Err(err) => {
             return failed(crate::chat::cli::explain::start_failure(
-                agent, &err, &spec.cwd,
+                agent,
+                &err,
+                Some(&spec.cwd),
             ));
         }
     };

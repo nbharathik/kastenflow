@@ -11,9 +11,10 @@ import { motionMs } from "../../../../lib/motion";
 import { boxOf } from "../../../browser/bounds";
 import { useOccludes } from "../../../browser/occlusion";
 import type { BoardNode } from "../../../../lib/vault/types";
+import { askToTrash } from "../../../projects/trash/request";
 import { linkFor } from "../../../workspace/links";
 import { titleOf } from "../../../workspace/names";
-import { noteAt } from "../../../workspace/tree";
+import { noteAt, projectFolder } from "../../../workspace/tree";
 import { useBoard, useBoardState } from "../context";
 import { layout, removeFromBoard, restyleEdge, setCardSize, setColor, toggleFold, toggleLock, wrapInSection } from "../state/gestures";
 import { copySelection, duplicateSelection, hasCopied, pasteCopied } from "../state/clipboard";
@@ -315,6 +316,8 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
           label="Move note to trash…"
           danger
           onSelect={() => {
+            // A project takes all that is in it along: its own question says what.
+            if (projectFolder(single.file!)) return run(() => askToTrash(single.file!))();
             const meta = noteAt(board.deps.notes(), single.file!);
             setConfirm({ path: single.file!, title: meta ? titleOf(meta) : single.file! });
           }}

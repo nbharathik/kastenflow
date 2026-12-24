@@ -3,15 +3,21 @@
 //! feeds it events and carries out what it answers.
 //!
 //! A request is held while the page writes its waiting typing. It then
-//! happens when the page says it has written, or when the grace time runs
-//! out, whichever comes first. Asking the same thing again does it at once,
-//! as the way out of a page that never answers.
+//! happens when the page says it has written. When something could not be
+//! written, hiding goes ahead (the page stays loaded and tries again), but
+//! quitting and restarting wait for the person, who sees what is not saved.
+//! A page that says nothing at all is passed over once its grace time runs
+//! out, or when the same thing is asked again: a broken page never keeps the
+//! app open.
+
+use serde::Serialize;
 
 /// What happens once the page has written.
 ///
 /// Stronger ones win over weaker ones asked while a write is under way:
 /// quitting during a hide quits, and restarting during a quit restarts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Then {
     /// The window goes to the tray; the app keeps running.
     Hide,
@@ -27,8 +33,10 @@ enum Phase {
     #[default]
     Open,
     /// The page was asked to write, and `then` follows. `round` tells this
-    /// wait's grace time from an earlier one's.
-    Writing { then: Then, round: u32 },
+    /// wait's grace time from an earlier one's; `heard`: the page is at it.
+    Writing { then: Then, round: u32, heard: bool },
+    /// Something could not be written: `then` follows if the person says so.
+    Asking { then: Then },
     /// The app is ending: nothing is held any more.
     Ending,
 }
@@ -37,8 +45,17 @@ enum Phase {
 pub enum Event {
     /// The person or the app asks for `Then`.
     Asked(Then),
+    /// The page has the request and is writing.
+    Heard,
     /// The page says its typing is written.
     Written,
+    /// The page says something could not be written. Its words are kept on
+    /// this computer.
+    Unsaved,
+    /// The person goes ahead with what is not written.
+    Go,
+    /// The person stays.
+    Stay,
     /// The grace time of wait `round` is over.
     GraceOver(u32),
 }
@@ -47,10 +64,18 @@ pub enum Event {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
     Nothing,
-    /// Ask the page to write, and start wait `round`'s grace time.
+    /// Ask the page to write before `then`, and start wait `round`'s grace
+    /// time.
     AskPage {
         round: u32,
+        then: Then,
     },
+    /// The page is writing: start wait `round`'s longer grace time.
+    GiveTime {
+        round: u32,
+    },
+    /// Show the window and have the page ask the person about `Then`.
+    AskPerson(Then),
     /// Do it now.
     Do(Then),
 }
@@ -94,32 +119,63 @@ impl Flow {
     pub fn on(&mut self, event: Event) -> Step {
         match (self.phase, event) {
             (Phase::Open, Event::Asked(then)) => {
-                self.rounds = self.rounds.wrapping_add(1);
-                let round = self.rounds;
-                self.phase = Phase::Writing { then, round };
-                Step::held(Act::AskPage { round })
+                let round = self.wait(then, false);
+                Step::held(Act::AskPage { round, then })
             }
-            (Phase::Writing { then, round }, Event::Asked(asked)) => {
-                if asked == then {
+            (Phase::Writing { then, round, heard }, Event::Asked(asked)) => {
+                if asked == then && !heard {
                     // Asked again: the page had its chance.
                     self.finish(then)
                 } else {
                     self.phase = Phase::Writing {
                         then: then.max(asked),
                         round,
+                        heard,
                     };
                     Step::held(Act::Nothing)
                 }
             }
+            (Phase::Writing { then, .. }, Event::Heard) => {
+                let round = self.wait(then, true);
+                Step::held(Act::GiveTime { round })
+            }
             (Phase::Writing { then, .. }, Event::Written) => self.finish(then),
-            (Phase::Writing { then, round }, Event::GraceOver(over)) if over == round => {
+            // Hiding loses nothing: the page stays and tries again.
+            (
+                Phase::Writing {
+                    then: Then::Hide, ..
+                },
+                Event::Unsaved,
+            ) => self.finish(Then::Hide),
+            (Phase::Writing { then, .. }, Event::Unsaved) => {
+                self.phase = Phase::Asking { then };
+                Step::held(Act::AskPerson(then))
+            }
+            (Phase::Writing { then, round, .. }, Event::GraceOver(over)) if over == round => {
                 self.finish(then)
+            }
+            // The window can go while the question is open; it waits there.
+            (Phase::Asking { .. }, Event::Asked(Then::Hide)) => Step::held(Act::Do(Then::Hide)),
+            // Quitting asked for once more answers it.
+            (Phase::Asking { then }, Event::Asked(asked)) => self.finish(then.max(asked)),
+            (Phase::Asking { then }, Event::Written | Event::Go) => self.finish(then),
+            (Phase::Asking { .. }, Event::Stay) => {
+                self.phase = Phase::Open;
+                Step::held(Act::Nothing)
             }
             // Ending lets every request through; a late answer, or the
             // grace time of a wait already over, changes nothing.
             (Phase::Ending, Event::Asked(_)) => Step::passed(),
             _ => Step::held(Act::Nothing),
         }
+    }
+
+    /// Starts a wait for the page, and answers its round.
+    fn wait(&mut self, then: Then, heard: bool) -> u32 {
+        self.rounds = self.rounds.wrapping_add(1);
+        let round = self.rounds;
+        self.phase = Phase::Writing { then, round, heard };
+        round
     }
 
     fn finish(&mut self, then: Then) -> Step {
@@ -134,8 +190,8 @@ impl Flow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Act::{AskPage, Do, Nothing};
-    use Event::{Asked, GraceOver, Written};
+    use Act::{AskPage, AskPerson, Do, GiveTime, Nothing};
+    use Event::{Asked, Go, GraceOver, Heard, Stay, Unsaved, Written};
     use Then::{Hide, Quit, Restart};
 
     /// Runs `events` from a fresh flow and gives each answer.
@@ -148,12 +204,16 @@ mod tests {
         Step::held(act)
     }
 
+    fn asks(then: Then, round: u32) -> Act {
+        AskPage { round, then }
+    }
+
     #[test]
     fn a_request_waits_for_the_page_then_happens() {
         for then in [Hide, Quit, Restart] {
             assert_eq!(
                 run(&[Asked(then), Written]),
-                [held(AskPage { round: 1 }), held(Do(then))],
+                [held(AskPage { round: 1, then }), held(Do(then))],
                 "{then:?}"
             );
         }
@@ -164,7 +224,7 @@ mod tests {
         assert_eq!(
             run(&[Asked(Quit), GraceOver(1), Written]),
             [
-                held(AskPage { round: 1 }),
+                held(asks(Quit, 1)),
                 held(Do(Quit)),
                 // The late answer does nothing.
                 held(Nothing),
@@ -172,11 +232,91 @@ mod tests {
         );
     }
 
+    /// Slow saving is not a broken page: only a page that says nothing is passed over soon.
+    #[test]
+    fn a_page_that_is_writing_gets_more_time_and_is_not_cut_short() {
+        assert_eq!(
+            run(&[
+                Asked(Quit),
+                Heard,
+                GraceOver(1),
+                Asked(Quit),
+                Written,
+                GraceOver(2),
+            ]),
+            [
+                held(asks(Quit, 1)),
+                held(GiveTime { round: 2 }),
+                held(Nothing),
+                held(Nothing),
+                held(Do(Quit)),
+                held(Nothing),
+            ]
+        );
+        assert_eq!(
+            run(&[Asked(Quit), Heard, GraceOver(2)]),
+            [
+                held(asks(Quit, 1)),
+                held(GiveTime { round: 2 }),
+                held(Do(Quit)),
+            ]
+        );
+    }
+
+    #[test]
+    fn what_could_not_be_saved_stops_quitting_until_the_person_answers() {
+        for then in [Quit, Restart] {
+            for (answer, follows) in [
+                (Go, Do(then)),
+                // Trying again saved it.
+                (Written, Do(then)),
+                (Stay, Nothing),
+                // Trying again did not.
+                (Unsaved, Nothing),
+            ] {
+                let steps = run(&[Asked(then), Heard, Unsaved, GraceOver(2), answer]);
+                assert_eq!(steps[2..4], [held(AskPerson(then)), held(Nothing)]);
+                assert_eq!(steps[4], held(follows), "{then:?} {answer:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn after_staying_the_app_can_be_quit_again() {
+        assert_eq!(
+            run(&[Asked(Quit), Unsaved, Stay, Asked(Quit), Written])[3..],
+            [held(asks(Quit, 2)), held(Do(Quit))]
+        );
+    }
+
+    #[test]
+    fn hiding_goes_ahead_with_something_not_saved() {
+        assert_eq!(run(&[Asked(Hide), Heard, Unsaved])[2], held(Do(Hide)));
+    }
+
+    #[test]
+    fn with_the_question_open_the_window_can_be_hidden_and_quitting_again_quits() {
+        assert_eq!(
+            run(&[Asked(Quit), Unsaved, Asked(Hide), Asked(Quit), Asked(Quit)])[1..],
+            [
+                held(AskPerson(Quit)),
+                held(Do(Hide)),
+                held(Do(Quit)),
+                Step::passed(),
+            ]
+        );
+        // A restart (another vault, a new version) asked for meanwhile restarts.
+        assert_eq!(
+            run(&[Asked(Quit), Unsaved, Asked(Restart)])[2],
+            held(Do(Restart))
+        );
+    }
+
     #[test]
     fn asking_the_same_again_does_it_at_once() {
         assert_eq!(
             run(&[Asked(Quit), Asked(Quit)]),
-            [held(AskPage { round: 1 }), held(Do(Quit))]
+            [held(asks(Quit, 1)), held(Do(Quit))]
         );
     }
 
@@ -184,12 +324,12 @@ mod tests {
     fn a_stronger_request_takes_over_the_wait_and_a_weaker_one_joins_it() {
         assert_eq!(
             run(&[Asked(Hide), Asked(Quit), Written]),
-            [held(AskPage { round: 1 }), held(Nothing), held(Do(Quit))]
+            [held(asks(Hide, 1)), held(Nothing), held(Do(Quit))]
         );
         assert_eq!(
             run(&[Asked(Restart), Asked(Quit), Asked(Hide), GraceOver(1)]),
             [
-                held(AskPage { round: 1 }),
+                held(asks(Restart, 1)),
                 held(Nothing),
                 held(Nothing),
                 held(Do(Restart)),
@@ -202,7 +342,7 @@ mod tests {
         assert_eq!(
             run(&[Asked(Restart), Written, Asked(Quit), Asked(Quit)]),
             [
-                held(AskPage { round: 1 }),
+                held(asks(Restart, 1)),
                 held(Do(Restart)),
                 Step::passed(),
                 Step::passed(),
@@ -222,9 +362,9 @@ mod tests {
                 GraceOver(2),
             ]),
             [
-                held(AskPage { round: 1 }),
+                held(asks(Hide, 1)),
                 held(Do(Hide)),
-                held(AskPage { round: 2 }),
+                held(asks(Hide, 2)),
                 held(Nothing),
                 held(Do(Hide)),
             ]

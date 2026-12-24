@@ -1,0 +1,160 @@
+// What is typed stays, in order and in its place: rules that turn typed marks
+// into blocks never take the words after them, and a line that changes kind
+// keeps everything written in it.
+
+import { CellSelection } from "@milkdown/kit/prose/tables";
+import { TextSelection } from "@milkdown/kit/prose/state";
+import { describe, expect, it } from "vitest";
+
+import { useTestEditor } from "../../../test/editor";
+
+const editor = useTestEditor();
+const ctrlAlt = { ctrlKey: true, altKey: true };
+const RICH = "See [[Plan]], **bold**, [a site](https://a.org) and `code`";
+
+/** Types `lines` as a person does, Enter between them, into an empty page. */
+function typed(...lines: string[]): string {
+  editor.open("");
+  lines.forEach((line, i) => {
+    if (i > 0) editor.press("Enter");
+    editor.type(line);
+  });
+  return editor.save();
+}
+
+describe("words typed around a mark", () => {
+  it("follow a divider, with or without Enter or a space after it", () => {
+    editor.open("").type("---").type("next words");
+    expect(editor.save()).toBe("---\n\nnext words\n");
+    expect(typed("---", "next words")).toBe("---\n\nnext words\n");
+    editor.open("").type("--- next words");
+    expect(editor.save()).toBe("---\n\nnext words\n");
+    expect(typed("before", "---", "after")).toBe("before\n\n---\n\nafter\n");
+  });
+
+  it("stay below a divider typed in front of them", () => {
+    editor.open("words\n").caret("words").type("---").type("more ");
+    expect(editor.save()).toBe("---\n\nmore words\n");
+  });
+
+  it.each(["5 * 3 * 2 = 30", "2*3*4", "~5 min", "about ~5 min or ~6", "a ** b ** c", "a_b_c", "~a~ b", "x -- y", "C:\\a\\b"])("are not formatted: %s", (line) => {
+    editor.open("").type(line);
+    const marks: string[] = [];
+    editor.doc.descendants((n) => void n.marks.forEach((m) => marks.push(m.type.name)));
+    expect(marks).toEqual([]);
+    expect(editor.doc.textContent).toBe(line);
+    // The file says the same when it is opened again.
+    const saved = editor.save();
+    editor.open(saved);
+    expect(editor.doc.textContent).toBe(line);
+  });
+
+  it("are written without needless backslashes", () => {
+    expect(typed("~5 min")).toBe("~5 min\n");
+    expect(typed("5 * 3 * 2")).toBe("5 * 3 * 2\n");
+    expect(typed("run snake_case_name on items[0] now")).toBe("run snake_case_name on items[0] now\n");
+  });
+
+  it("are formatted when the marks hug them", () => {
+    expect(typed("an *open* and ~~old~~ **thing**")).toBe("an *open* and ~~old~~ **thing**\n");
+  });
+});
+
+describe("a callout typed as Obsidian writes it", () => {
+  it("becomes one, with its title and its fold", () => {
+    expect(typed("> [!tip] Look here", "Words")).toBe("> [!tip] Look here\n> Words\n");
+    expect(typed("> [!warning]- Later", "Words")).toBe("> [!warning]- Later\n> Words\n");
+  });
+});
+
+describe("Tab in a sentence", () => {
+  it("types no spaces", () => {
+    editor.open("One sentence\n").caret("sentence");
+    editor.press("Tab");
+    editor.press("Tab");
+    expect(editor.save()).toBe("One sentence\n");
+  });
+});
+
+describe("a line that changes kind keeps its links and formatting", () => {
+  it.each([
+    ["1", `# ${RICH}\n`],
+    ["7", `<details>\n<summary>${RICH}</summary>\n\n</details>\n`],
+    ["8", `\`\`\`\n${RICH}\n\`\`\`\n`],
+    ["4", `- [ ] ${RICH}\n`],
+  ])("with Ctrl+Alt+%s", (digit, expected) => {
+    editor.open(`${RICH}\n`).caret("See");
+    editor.press(digit, ctrlAlt);
+    expect(editor.save()).toBe(expected);
+  });
+
+  it("with several lines at once", () => {
+    editor.open(`${RICH}\n\nAnd *more*\n`).caret("See");
+    const { view } = editor;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(editor.doc, 1, editor.doc.content.size - 1)));
+    editor.press("8", ctrlAlt);
+    expect(editor.save()).toBe(`\`\`\`\n${RICH}\n\`\`\`\n\n\`\`\`\nAnd *more*\n\`\`\`\n`);
+  });
+});
+
+describe("with the caret in a table's cell", () => {
+  const TABLE = "| a | b |\n| - | - |\n| one | two |\n";
+  const start = () => editor.open(`${TABLE}\nAfter\n`).caret("one");
+
+  it("Ctrl+D copies the whole table", () => {
+    start().press("d", { ctrlKey: true });
+    expect(editor.types()).toEqual(["table", "table", "paragraph"]);
+  });
+
+  it("turning into another kind leaves the table alone", () => {
+    for (const digit of ["0", "1", "4", "5", "6", "7", "8"]) {
+      start().press(digit, ctrlAlt);
+      expect(editor.save()).toBe(`${TABLE}\nAfter\n`);
+    }
+  });
+
+  it("Escape picks the table, and Delete then takes it", () => {
+    start().press("Escape");
+    expect(editor.view.state.selection.toJSON()).toMatchObject({ type: "node", anchor: 0 });
+    editor.press("Delete");
+    expect(editor.save()).toBe("After\n");
+  });
+
+  it("Escape in cells picked together does too", () => {
+    start();
+    const cells: number[] = [];
+    editor.doc.descendants((n, pos) => void (n.type.name === "table_cell" && cells.push(pos)));
+    editor.view.dispatch(editor.view.state.tr.setSelection(CellSelection.create(editor.doc, cells[0]!, cells[1]!)));
+    editor.press("Escape");
+    expect(editor.view.state.selection.toJSON()).toMatchObject({ type: "node", anchor: 0 });
+  });
+
+  it("marks typed at a cell's start stay text", () => {
+    for (const mark of ["> ", "[] ", '" ', "# ", "- ", "1. ", "---"]) {
+      editor.open("| a | b |\n| - | - |\n|  | two |\n");
+      const cell = editor.view.dom.querySelector("td p, td")!;
+      editor.view.dispatch(editor.view.state.tr.setSelection(CellSelection.near(editor.doc.resolve(editor.view.posAtDOM(cell, 0)))));
+      editor.type(`${mark}x`);
+      expect(editor.types().filter((type) => type !== "paragraph"), mark).toEqual(["table"]);
+      expect(editor.doc.textContent, mark).toContain(`${mark}x`);
+    }
+  });
+});
+
+describe("Enter in a list", () => {
+  it("after a ticked to-do makes an open one", () => {
+    editor.open("- [x] done\n").caret("done", true);
+    editor.press("Enter").type("next");
+    expect(editor.save()).toBe("- [x] done\n- [ ] next\n");
+  });
+
+  it("keeps every letter typed after it", async () => {
+    editor.open("- one\n").caret("one", true);
+    for (const word of ["two", "three", "four"]) {
+      editor.press("Enter").type(word[0]!);
+      await new Promise((done) => requestAnimationFrame(done));
+      editor.type(word.slice(1));
+    }
+    expect(editor.save()).toBe("- one\n- two\n- three\n- four\n");
+  });
+});

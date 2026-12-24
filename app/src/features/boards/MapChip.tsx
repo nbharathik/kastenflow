@@ -31,7 +31,7 @@ export function MapChip({ path }: { path: string }) {
     setBusy(false);
     setAsking(false);
     void useBoards.getState().load();
-    if (trashed.length > 0) toast(`Moved ${trashed.length} extra ${trashed.length === 1 ? "copy" : "copies"} to the trash`, { label: "Undo", run: () => trashed.forEach((t) => void restore(t)) });
+    if (trashed.length > 0) toast(`Moved ${trashed.length} extra ${trashed.length === 1 ? "copy" : "copies"} to the trash`, { label: "Undo", run: () => Promise.all(trashed.map((t) => restore(t))) });
   };
 
   return (

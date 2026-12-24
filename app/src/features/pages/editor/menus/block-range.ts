@@ -11,6 +11,7 @@ import type { Mappable } from "@milkdown/kit/prose/transform";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
+import { isTitle } from "../blocks/titles";
 import { blockNear, blockUnit, outerUnit, type BlockAt } from "./units";
 
 /** Whether two positions between blocks bound a range of siblings. */
@@ -172,7 +173,7 @@ export function extendedBlocks(state: EditorState, dir: -1 | 1): Selection | nul
   const fixed = single ? (dir > 0 ? start : end) : forward ? start : end;
   const moving = single ? (dir > 0 ? end : start) : forward ? end : start;
   const next = moving + dir;
-  if (next < 0 || next > parent.childCount) {
+  if (next < 0 || next > parent.childCount || (dir < 0 && isTitle(parent.child(next)))) {
     // Past the edge: the unit around these blocks.
     const outer = depth === 0 ? null : outerUnit(doc, { pos: picked.from, node: parent.child(start) });
     return outer && NodeSelection.isSelectable(outer.node) ? NodeSelection.create(doc, outer.pos) : null;

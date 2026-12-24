@@ -76,6 +76,8 @@ interface Stored extends VaultLists {
   subItemsOpen: Record<string, string[]>;
   /** Pages tint what an agent wrote today, with Keep and Undo on hover. Off unless turned on in the page menu. */
   agentTint: boolean;
+  /** Single letters act in lists (J, K, X, C, S…). Off for people whose assistive tools send letters of their own. */
+  singleKeys: boolean;
 }
 
 export type PropsFold = "shown" | "folded" | "auto";
@@ -140,7 +142,37 @@ interface PrefsState extends Stored {
 
 const KEY = "kasten.prefs";
 /** What a window starts with. Changing one of these reaches people who already use the app only with a move in `prefs-version.ts`. */
-const DEFAULTS: Stored = { ...NO_LISTS, font: "default", textSize: "normal", pageWidth: "normal", spellcheck: true, accent: "blue", journalDays: true, peekMode: "full", newTabs: false, homeSections: null, homeFilter: "all", homeLayout: "list", calendarShow: CALENDAR_SHOW, weekStart: 1, sidebarWidth: SIDEBAR_WIDTH.initial, motion: "system", foldedSections: [], pageLinksOpen: "here", rightReplaces: false, plusOpensRight: false, sidebarShowCards: false, navPinned: null, moreViews: false, propsFold: "auto", propsFolded: {}, keepTabs: KEEP_DEFAULT, subItemsOpen: {}, agentTint: false };
+const DEFAULTS: Stored = {
+  ...NO_LISTS,
+  font: "default",
+  textSize: "normal",
+  pageWidth: "normal",
+  spellcheck: true,
+  accent: "blue",
+  journalDays: true,
+  peekMode: "full",
+  newTabs: false,
+  homeSections: null,
+  homeFilter: "all",
+  homeLayout: "list",
+  calendarShow: CALENDAR_SHOW,
+  weekStart: 1,
+  sidebarWidth: SIDEBAR_WIDTH.initial,
+  motion: "system",
+  foldedSections: [],
+  pageLinksOpen: "here",
+  rightReplaces: false,
+  plusOpensRight: false,
+  sidebarShowCards: false,
+  navPinned: null,
+  moreViews: false,
+  propsFold: "auto",
+  propsFolded: {},
+  keepTabs: KEEP_DEFAULT,
+  subItemsOpen: {},
+  agentTint: false,
+  singleKeys: true,
+};
 
 function load(): Stored {
   try {
@@ -182,16 +214,20 @@ function load(): Stored {
       propsFolded: foldChoices(saved.propsFolded),
       subItemsOpen: openRows(saved.subItemsOpen),
       agentTint: saved.agentTint === true,
+      singleKeys: saved.singleKeys !== false,
     };
   } catch {
     return DEFAULTS;
   }
 }
 
+/** The settings of `state`, without its actions and what belongs to a vault. */
+const settingsOf = (state: Stored): Partial<Stored> =>
+  Object.fromEntries((Object.keys(DEFAULTS) as (keyof Stored)[]).filter((key) => !(key in NO_LISTS)).map((key) => [key, state[key]]));
+
 function save(state: Stored): void {
-  const { font, textSize, pageWidth, spellcheck, accent, journalDays, peekMode, newTabs, homeSections, homeFilter, homeLayout, calendarShow, weekStart, sidebarWidth, motion, foldedSections, pageLinksOpen, rightReplaces, plusOpensRight, sidebarShowCards, navPinned, moreViews, propsFold, propsFolded, keepTabs, subItemsOpen, agentTint } = state;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...sharedLists(), font, textSize, pageWidth, spellcheck, accent, journalDays, peekMode, newTabs, homeSections, homeFilter, homeLayout, calendarShow, weekStart, sidebarWidth, motion, foldedSections, pageLinksOpen, rightReplaces, plusOpensRight, sidebarShowCards, navPinned, moreViews, propsFold, propsFolded, keepTabs, subItemsOpen, agentTint }));
+    localStorage.setItem(KEY, JSON.stringify({ ...sharedLists(), ...settingsOf(state) }));
   } catch {
     // Preferences fall back to their defaults next time.
   }

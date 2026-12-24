@@ -37,7 +37,7 @@ export default function WizardHost() {
         pickLabel="Restore here"
         onPick={(path) => {
           patch({ picker: null });
-          restoreFromGit(repo.cloneUrl, path).then(hide, (err) => useWorkspace.getState().toast(sentence(err)));
+          restoreFromGit(repo.cloneUrl, path).then(hide, (err) => useWorkspace.getState().toast(sentence(err), "failed"));
         }}
         onClose={() => patch({ picker: null })}
       />

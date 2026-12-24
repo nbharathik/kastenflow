@@ -2,8 +2,8 @@
 //! start one. Each maps to one kasten-core op.
 
 use kasten_core::{
-    AppliedSetup, Instant, NoteFile, ProjectState, ProjectSummary, SavedSetup, SetupGone,
-    SetupInfo, SetupPlan, SetupSource, SetupTarget, SkillsSetup,
+    AppliedSetup, Instant, NoteFile, ProjectContents, ProjectState, ProjectSummary, SavedSetup,
+    SetupGone, SetupInfo, SetupPlan, SetupSource, SetupTarget, SkillsSetup,
 };
 use tauri::State;
 
@@ -27,6 +27,16 @@ pub fn project_summaries(
     today: String,
 ) -> Result<Vec<ProjectSummary>, String> {
     state.run(|k| k.project_summaries(&today))
+}
+
+/// What goes to the trash with the project whose page is at `path`, counted:
+/// the window says it before anything moves.
+#[tauri::command(async)]
+pub fn project_contents(
+    state: State<'_, OpenVault>,
+    path: String,
+) -> Result<ProjectContents, String> {
+    state.run(|k| k.project_contents(&path))
 }
 
 /// The setups on offer: the built-in ones, then the ones saved from projects.

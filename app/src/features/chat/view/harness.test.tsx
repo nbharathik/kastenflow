@@ -88,6 +88,38 @@ describe("a message sent while it works", () => {
   });
 });
 
+describe("Stop with a message still waiting", () => {
+  it("puts its words back in the box, with what was typed since after them", async () => {
+    const { id, box } = await show();
+    await ask(box, "Tidy the deck");
+    chat.queueNext();
+    await ask(box, "Also fix the footer");
+    type(box, "and the");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Stop" })));
+    emit(id, { kind: "done", stopped: true });
+    expect(within(log()).queryByLabelText("Waiting to be sent")).toBeNull();
+    expect(box.value).toBe("Also fix the footer\n\nand the");
+  });
+});
+
+describe("a chat that cannot be saved", () => {
+  it("says so above the box, with a way to try at once, until it is saved", async () => {
+    const save = chat.saveUi;
+    chat.saveUi = async () => {
+      throw new Error("The chat could not be kept: No space left on device");
+    };
+    const { box } = await show();
+    await ask(box, "Tidy the deck");
+    const said = await screen.findByText(/This chat could not be saved/);
+    const line = said.closest("[role=alert]") as HTMLElement;
+    expect(line.textContent).toContain("No space left on device");
+    chat.saveUi = save;
+    await act(async () => fireEvent.click(within(line).getByRole("button", { name: "Try now" })));
+    expect(screen.queryByText(/This chat could not be saved/)).toBeNull();
+    expect(chat.uis.length).toBeGreaterThan(0);
+  });
+});
+
 describe("the plan", () => {
   const plan = [
     { id: "1", text: "Read the deck", status: "done" },

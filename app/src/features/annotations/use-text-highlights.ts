@@ -42,7 +42,7 @@ export interface HighlightsModel {
 }
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
-const toast = (err: unknown) => useWorkspace.getState().toast(errorText(err));
+const toast = (err: unknown) => useWorkspace.getState().toast(errorText(err), "failed");
 
 /** A highlight's place for the words picked: the quote, what stands around it and, on a page with sections, the section it is in. */
 function textAnchor(text: PageText | null, words: Words): TextAnchor {

@@ -84,6 +84,12 @@ fn nothing_but_the_given_environment_reaches_the_program() {
     for inherited in ["USERPROFILE=", "HOME=", "CARGO_", "APPDATA="] {
         assert!(!text.contains(inherited), "{inherited} leaked: {text}");
     }
+    // Added for every program: Windows must not look for one in the folder it runs in.
+    #[cfg(windows)]
+    assert!(
+        text.contains("NODEFAULTCURRENTDIRECTORYINEXEPATH=1"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -151,6 +157,62 @@ fn stop_ends_the_program_and_what_it_started() {
         "the helper was left running: the end came after {:?}",
         stopped.elapsed()
     );
+}
+
+/// Whether the process `pid` runs; one that has ended and waits to be
+/// collected does not.
+#[cfg(unix)]
+fn runs(pid: &str) -> bool {
+    let ps = std::process::Command::new("/bin/ps")
+        .args(["-o", "stat=", "-p", pid])
+        .output()
+        .unwrap();
+    let state = String::from_utf8_lossy(&ps.stdout).trim().to_owned();
+    !state.is_empty() && !state.starts_with('Z')
+}
+
+// On Windows the children of a program that has ended cannot be found by it any more.
+#[cfg(unix)]
+#[test]
+fn what_a_program_left_running_when_it_ended_by_itself_is_ended_too() {
+    // The helper lets go of both outputs, so only its number tells that it is there.
+    let script = "sleep 60 >/dev/null 2>&1 & echo $!";
+    let mut process = Process::start(&shell(script, scrubbed(std::env::vars_os(), &[]))).unwrap();
+    process.close_input();
+    let (out, _, code) = collect(&mut process);
+    assert_eq!(code, Some(0));
+    let helper = out[0].trim().to_owned();
+    assert!(
+        runs(&helper),
+        "the helper outlives the program that started it"
+    );
+    drop(process);
+    let dropped = Instant::now();
+    while runs(&helper) {
+        assert!(
+            dropped.elapsed() < Duration::from_secs(5),
+            "the helper was left running"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_helper_that_is_finishing_its_work_is_given_a_moment_to() {
+    let file = std::env::temp_dir().join(format!("kasten-agent-finishing-{}", std::process::id()));
+    let _ = std::fs::remove_file(&file);
+    let script = format!(
+        "(sleep 0.3; echo finished > '{}') >/dev/null 2>&1 &",
+        file.display()
+    );
+    let mut process = Process::start(&shell(&script, scrubbed(std::env::vars_os(), &[]))).unwrap();
+    process.close_input();
+    let (_, _, code) = collect(&mut process);
+    assert_eq!(code, Some(0));
+    drop(process);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "finished\n");
+    std::fs::remove_file(&file).unwrap();
 }
 
 #[test]

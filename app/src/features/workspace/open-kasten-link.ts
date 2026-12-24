@@ -57,6 +57,6 @@ export async function openKastenLink(href: string, how?: OpenHow): Promise<void>
     const gone = await open(link, client, how);
     if (gone) toast(gone);
   } catch (err) {
-    toast(err instanceof Error ? err.message : String(err));
+    toast(err instanceof Error ? err.message : String(err), "failed");
   }
 }

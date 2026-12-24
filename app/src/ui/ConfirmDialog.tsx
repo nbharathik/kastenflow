@@ -1,5 +1,6 @@
 // A question before a big step, such as emptying the trash: what happens,
-// the step's own button, and Cancel. Escape or a press outside cancels.
+// the step's own button, and Cancel. Cancel has the focus, so a key pressed
+// too soon changes nothing. Escape or a press outside cancels.
 
 import { useId, type ReactNode } from "react";
 
@@ -11,8 +12,7 @@ interface Props {
   children: ReactNode;
   /** The step's button, in its own words: "Empty trash". */
   confirm: string;
-  /** A step that is hard to take back: the button says so in red, and
-   * Cancel has the focus. */
+  /** A step that is hard to take back: the button says so in red. */
   danger?: boolean;
   /** Announced as an alert, for a question the person didn't ask for. */
   alert?: boolean;
@@ -30,7 +30,7 @@ export function ConfirmDialog({ title, children, confirm, danger, alert, busy, o
         {children}
       </div>
       <footer className="ui-dialog-foot">
-        <Button autoFocus={danger} onClick={onClose}>
+        <Button autoFocus onClick={onClose}>
           Cancel
         </Button>
         <Button tone={danger ? "danger" : "primary"} disabled={busy} onClick={onConfirm}>

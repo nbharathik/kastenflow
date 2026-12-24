@@ -5,6 +5,7 @@
 
 import type { Node } from "@milkdown/kit/prose/model";
 
+import { titleIn } from "../blocks/titles";
 import { parseWikiTarget } from "../links";
 
 export interface Section {
@@ -94,8 +95,8 @@ function plain(node: Node): string {
 
 /** What a block says of itself: a toggle its summary, a callout its title. */
 function textOf(node: Node): string {
-  const own = node.type.name === "toggle" ? String(node.attrs.summary) : node.type.name === "callout" ? String(node.attrs.title) : "";
-  return own.trim() || plain(node);
+  const title = titleIn(node);
+  return (title && plain(title)) || plain(node);
 }
 
 const clip = (text: string) => (text.length > LONGEST ? `${text.slice(0, LONGEST - 1)}…` : text);

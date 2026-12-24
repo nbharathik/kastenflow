@@ -3,6 +3,7 @@
 // diagram saved; a link in a diagram goes to the system's browser or a page.
 
 import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryVault } from "../workspace/preview/memory-vault";
@@ -16,7 +17,7 @@ const INSTALLED: EditorInfo = { version: "32.2.0", bytes: 48_235_802, url: "http
 const MISSING: EditorInfo = { ...INSTALLED, installed: false };
 const PAGE = () => `${window.location.origin}/diagrams-stub/index.html`;
 
-const withBox = (xml: string) => xml.replace("</root>", '<mxCell id="2" value="Box" vertex="1" parent="1"><mxGeometry x="10" y="10" width="80" height="40" as="geometry"/></mxCell></root>');
+const withBox = (xml: string, label = "Box") => xml.replace("</root>", `<mxCell id="2" value="${label}" vertex="1" parent="1"><mxGeometry x="10" y="10" width="80" height="40" as="geometry"/></mxCell></root>`);
 
 let vault: MemoryVault;
 let path: string;
@@ -127,6 +128,41 @@ describe("the editor's frame", () => {
     unmount();
     await waitFor(async () => expect((await vault.diagram(path)).xml).toContain('value="Box"'));
     expect(useDiagramHost.getState().editing).toEqual([]);
+  });
+
+  it("goes on with the same editor after its tab was hidden: every change is in the one file, and nobody made a copy", async () => {
+    await setup();
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <DrawioFrame file={file} title="Flow" />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    const frame = view.container.querySelector("iframe")!;
+    const sent: string[] = [];
+    vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation(((message: unknown) => void sent.push(String(message))) as Window["postMessage"]);
+    const win = frame.contentWindow;
+    const holds = (label: string) => waitFor(async () => expect((await vault.diagram(path)).xml).toContain(`value="${label}"`), { timeout: 4000 });
+    say({ event: "init" }, win);
+    say({ event: "load" }, win);
+    say({ event: "autosave", xml: withBox(file.xml, "First") }, win);
+
+    view.rerender(tab("hidden"));
+    await holds("First");
+    // Out of sight its pictures may be drawn by the hidden frame, which reads the file.
+    expect(useDiagramHost.getState().editing).toEqual([]);
+    // The editor tells of a change a moment after it was made, so the last one can come when the tab is hidden already.
+    say({ event: "autosave", xml: withBox(file.xml, "Late") }, win);
+    await holds("Late");
+    expect(sent.filter((message) => message.includes('"export"')), "a frame that is not shown cannot measure its words").toEqual([]);
+
+    view.rerender(tab("visible"));
+    expect(view.container.querySelector("iframe")).toBe(frame);
+    expect(useDiagramHost.getState().editing).toEqual([path]);
+    say({ event: "autosave", xml: withBox(file.xml, "Second") }, win);
+    await holds("Second");
+    expect((await vault.diagrams()).map((diagram) => diagram.path)).toEqual([path]);
+    await waitFor(() => expect(sent.filter((message) => message.includes('"export"')), "the picture is drawn once it can be").toHaveLength(1), { timeout: 4000 });
   });
 
   it("tells a render frame's owner when the picture was drawn", async () => {

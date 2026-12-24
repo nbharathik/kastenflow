@@ -1,4 +1,4 @@
-// Markdown files or a folder dropped on the window, where no page or board
+// Markdown files, an app's export or a folder dropped on the window, where no page or board
 // takes them: the desktop app copies them into its cache (the webview
 // gives no path to read them from) and opens Import on the copy, which
 // shows what would come in before anything does.
@@ -11,9 +11,11 @@ import { useWorkspace } from "../workspace/store";
 /** A folder Import should look at as soon as it shows. */
 export const useImportRequest = create<{ source: string | null }>(() => ({ source: null }));
 
-const NOTE = /\.(md|markdown)$/i;
+const NOTE = /\.(md|markdown|enex|zip|bear2bk)$/i;
+/** One file that holds many notes, which Import reads by itself. */
+const EXPORT = /\.(enex|zip|bear2bk)$/i;
 
-/** Whether a drop holds notes to import: a folder, or Markdown files. */
+/** Whether a drop holds notes to import: a folder, Markdown files, or an app's export. */
 export function carriesNotes(data: DataTransfer): boolean {
   if ([...(data.files ?? [])].some((file) => NOTE.test(file.name))) return true;
   return [...(data.items ?? [])].some((item) => item.kind === "file" && item.webkitGetAsEntry?.()?.isDirectory);
@@ -65,11 +67,13 @@ export function importDrop(data: DataTransfer): void {
     try {
       const { name, files } = await readDrop(entries);
       const staged = await Promise.all(files.map(async ({ rel, file }) => ({ rel, data: [...new Uint8Array(await file.arrayBuffer())] })));
-      const source = await stageDrop(name, staged);
+      const folder = await stageDrop(name, staged);
+      const only = files.length === 1 && EXPORT.test(files[0]!.rel) ? files[0]!.rel : null;
+      const source = only ? `${folder}/${only}` : folder;
       useImportRequest.setState({ source });
       go({ view: "import" });
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
   })();
 }

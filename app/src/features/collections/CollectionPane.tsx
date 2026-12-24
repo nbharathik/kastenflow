@@ -104,10 +104,10 @@ export function CollectionPane({ collection }: { collection: Collection }) {
       useWorkspace.getState().go({ view: "collections" });
       toast(`Moved the collection “${collection.name}” to the trash`, {
         label: "Undo",
-        run: () => void client.restoreCollection(trashed).then((back) => openCollection(back.path), (err: unknown) => toast(err instanceof Error ? err.message : String(err))),
+        run: async () => openCollection((await client.restoreCollection(trashed)).path),
       });
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
 

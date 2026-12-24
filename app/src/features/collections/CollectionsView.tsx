@@ -34,7 +34,7 @@ export function CollectionsView({ path }: { path?: string }) {
     try {
       openCollection((await client.createCollection(example.name, example.edits)).path);
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
 

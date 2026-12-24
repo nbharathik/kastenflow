@@ -37,7 +37,7 @@ export function ArchivedList({ rows, active, matches }: { rows: ArchivedRow[]; a
       const result = await useChat.getState().deleteArchived(rows.map((row) => row.id));
       if (result.skipped.length > 0) useWorkspace.getState().toast(skippedSentence(result.skipped));
     } catch (err) {
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     } finally {
       setBusy(false);
       setAsking(false);
@@ -79,7 +79,7 @@ export function ArchivedList({ rows, active, matches }: { rows: ArchivedRow[]; a
             <button type="button" aria-label={row.title} aria-current={row.id === active ? "true" : undefined} onClick={() => useChat.getState().open(row.id)}>
               <span className="kasten-chat-thread-title">{row.title}</span>
             </button>
-            <Menu label={`More for ${row.title}`} float buttonClass="kasten-chat-thread-more" items={[{ label: "Move back to the list", onSelect: () => void useChat.getState().unarchive(row.id) }]}>
+            <Menu label={`More for ${row.title}`} buttonClass="kasten-chat-thread-more" items={[{ label: "Move back to the list", onSelect: () => void useChat.getState().unarchive(row.id) }]}>
               <Icon name="more" className="size-4" />
             </Menu>
           </li>

@@ -88,7 +88,7 @@ export function TemplateGallery() {
       setMissing([]);
       useWorkspace.getState().toast(`Added ${added.length} template${added.length === 1 ? "" : "s"}`);
     } catch (err) {
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
 

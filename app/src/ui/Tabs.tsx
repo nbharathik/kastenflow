@@ -1,11 +1,12 @@
 // A tab strip: one tab is in the Tab order, the arrows, Home and End move
-// between them. The chosen tab has an ink underline.
+// between them. A tab is chosen as it is pressed. The chosen tab has an ink underline.
 
 import "./kit.css";
 
 import { useRef, type KeyboardEvent } from "react";
 
 import { Icon, type IconName } from "./Icon";
+import { usePress } from "./press";
 
 export interface TabItem<T extends string> {
   value: T;
@@ -23,6 +24,7 @@ interface TabsProps<T extends string> {
 
 export function Tabs<T extends string>({ label, value, tabs, onChange }: TabsProps<T>) {
   const list = useRef<HTMLDivElement>(null);
+  const press = usePress(onChange);
   const move = (event: KeyboardEvent, index: number) => {
     const last = tabs.length - 1;
     const to = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index + last) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? last : -1;
@@ -34,7 +36,7 @@ export function Tabs<T extends string>({ label, value, tabs, onChange }: TabsPro
   return (
     <div ref={list} role="tablist" aria-label={label} className="ui-tabs">
       {tabs.map((tab, i) => (
-        <button key={tab.value} type="button" role="tab" aria-selected={tab.value === value} tabIndex={tab.value === value ? 0 : -1} className="ui-tab" onClick={() => onChange(tab.value)} onKeyDown={(event) => move(event, i)}>
+        <button key={tab.value} type="button" role="tab" aria-selected={tab.value === value} tabIndex={tab.value === value ? 0 : -1} className="ui-tab" {...press(tab.value)} onKeyDown={(event) => move(event, i)}>
           {tab.icon && <Icon name={tab.icon} className="size-[15px]" />}
           {tab.label}
           {tab.count !== undefined && <span className="ui-tab-count">{tab.count}</span>}
