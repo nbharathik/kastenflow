@@ -1,8 +1,7 @@
 /* Picking rows, putting them in order by hand, and opening one beside the
    table: the checkbox and grip in the title cell (they show on hover, with the
    keyboard, or while rows are picked), the picked row's tint, the line where a
-   dragged row would land, and the bar that floats under the table. Tokens only,
-   so light and dark follow the theme. */
+   dragged row would land. Tokens only, so light and dark follow the theme. */
 
 .kasten-table-pick {
   flex: none;
@@ -91,24 +90,5 @@
 
   .kasten-table-cell:has(.kasten-table-add-sub) & {
     right: 34px;
-  }
-}
-
-/* The bar under the table takes no room of its own: it sticks to the bottom of
-   the window while rows are picked and opens its menus upward. */
-.kasten-table-bulk {
-  position: sticky;
-  bottom: 16px;
-  z-index: 30;
-  display: flex;
-  justify-content: center;
-  height: 0;
-  pointer-events: none;
-
-  & > div {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
   }
 }
