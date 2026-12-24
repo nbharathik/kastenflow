@@ -11,10 +11,14 @@ import { useWorkspace } from "../workspace/store";
 import { runGetLatest } from "./latest";
 import { tellDone, tellNotDone } from "./not-done";
 import { BUTTON, type RowComponent } from "./parts";
+import { pausedAsPublic } from "./popover-model";
+import { PublicChoice } from "./PublicChoice";
+import { useBackupStatus } from "./use-backup-status";
 
 export function LatestRow({ Row }: { Row: RowComponent }) {
   const client = useWorkspace((s) => s.client);
   const status = useVaultStatus((s) => s.status);
+  const backup = useBackupStatus((s) => s.status);
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   if (!client || !status?.history) return null;
@@ -22,6 +26,7 @@ export function LatestRow({ Row }: { Row: RowComponent }) {
   const remote = status.remote !== null;
   const confirmed = remote && status.backup.state !== "unconfirmed";
   const said = describeBackup(status);
+  const paused = pausedAsPublic(backup);
   const push = async () => {
     setBusy("push");
     try {
@@ -45,7 +50,12 @@ export function LatestRow({ Row }: { Row: RowComponent }) {
 
   return (
     <>
-      {remote && (
+      {remote && paused && (
+        <Row label="Backup paused" stacked>
+          <PublicChoice remote={backup?.repoUrl ?? status.remote} />
+        </Row>
+      )}
+      {remote && !paused && (
         <Row label={said.label} detail={said.detail}>
           <button type="button" className={BUTTON} disabled={busy !== null} onClick={() => void push()}>
             {busy === "push" ? "Pushing…" : confirmed ? "Back up now" : "Back up there"}

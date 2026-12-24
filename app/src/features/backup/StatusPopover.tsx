@@ -111,7 +111,7 @@ export function StatusPopover({ onClose, anchor }: { onClose: () => void; anchor
           {view.behind && <p className="text-warning">Another computer backed up changes this one does not have.</p>}
           <Problems view={view} busy={busy !== null} run={act} />
           <div className="flex flex-wrap gap-1.5 pt-1">
-            <Button size="sm" tone="primary" disabled={busy !== null} onClick={() => void guard("now", runBackUpNow)}>
+            <Button size="sm" tone={view.publicRepo ? "secondary" : "primary"} disabled={busy !== null} onClick={() => void guard("now", runBackUpNow)}>
               {busy === "now" ? "Backing up…" : "Back up now"}
             </Button>
             <Button size="sm" disabled={busy !== null} onClick={() => void guard("latest", () => runGetLatest())}>
