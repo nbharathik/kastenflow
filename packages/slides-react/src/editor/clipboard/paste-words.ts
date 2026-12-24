@@ -9,6 +9,7 @@ import { slotUnder } from "../gallery/pictures.ts";
 import { shownSlide } from "../insert-composite.ts";
 import { isEmptyPrompt, slotToFill } from "../placement.ts";
 import type { EditorSession } from "../session/session.ts";
+import { tooLong } from "./too-long.ts";
 
 type TextElement = Extract<Element, { type: "text" }>;
 
@@ -46,6 +47,7 @@ function paragraphsOf(lines: readonly string[], slot: { list?: string | null; on
 
 /** Puts the words on the shown slide and selects what holds them. One step of undo. Resolves to its id. */
 export function pasteWords(session: EditorSession, words: string, at?: { x: number; y: number }): string[] {
+  if (tooLong(session, words)) return [];
   const lines = words.replace(/\r\n?/g, "\n").split("\n");
   const slot = slotFor(session, lines.length, at);
   if (!slot) return session.clipboard.pasteText(words, at);

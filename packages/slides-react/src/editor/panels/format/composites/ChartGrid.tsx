@@ -3,7 +3,7 @@ import { type ClipboardEvent, useState } from "react";
 import { IconButton, TextButton } from "../../../ui/Button.tsx";
 import { NumberField } from "../../../ui/Fields.tsx";
 import { TextField } from "../controls.tsx";
-import { type ChartTable, MOST_CATEGORIES, MOST_SERIES, addCategory, addSeries, removeCategory, removeSeries, setCategory, setSeriesName, setValue, tableFromText } from "./chart-data.ts";
+import { type ChartTable, MOST_CATEGORIES, MOST_SERIES, addCategory, addSeries, leftOut, removeCategory, removeSeries, setCategory, setSeriesName, setValue, tableFromText } from "./chart-data.ts";
 
 interface ChartGridProps {
   table: ChartTable;
@@ -21,10 +21,15 @@ export function ChartGrid({ table, points = false, onChange }: ChartGridProps) {
   const [pasting, setPasting] = useState(false);
   const [typed, setTyped] = useState("");
   const [bad, setBad] = useState(false);
+  /** What of the last pasted table did not fit, in words. */
+  const [left, setLeft] = useState("");
 
   const replaceWith = (text: string): boolean => {
     const next = tableFromText(text, table);
-    if (next) onChange(next);
+    if (next) {
+      setLeft(leftOut(text));
+      onChange(next);
+    }
     return next !== null;
   };
 
@@ -88,6 +93,11 @@ export function ChartGrid({ table, points = false, onChange }: ChartGridProps) {
           Paste data
         </TextButton>
       </div>
+      {left ? (
+        <p className="ks-sp-hint" role="status">
+          {left}
+        </p>
+      ) : null}
       {pasting ? (
         <div className="ks-cs-chart-paste">
           <textarea

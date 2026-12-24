@@ -87,10 +87,16 @@ describe("a long text", () => {
   it("copied as rows of a spreadsheet becomes one table", async () => {
     editor.open("");
     paste({ "text/plain": Array.from({ length: 900 }, (_, i) => `Row ${i}\t${i * 7}\tSome words in a cell`).join("\n") });
+    // It too goes in a part at a time.
+    expect(bigPasteBusy(editor.view)).toBe(true);
+    expect(editor.doc.child(0).childCount).toBeLessThan(300);
     await settled();
     // The empty line after a table is the editor's.
     expect(editor.types()).toEqual(["table", "paragraph"]);
     expect(editor.doc.child(0).childCount).toBe(900);
+    expect(editor.doc.child(0).child(899).textContent).toBe("Row 8996293Some words in a cell");
+    undo(editor.view.state, editor.view.dispatch);
+    expect(editor.doc.textContent).toBe("");
   });
 
   it("joins the line it is pasted in, at both ends", async () => {

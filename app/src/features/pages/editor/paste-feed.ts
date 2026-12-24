@@ -34,6 +34,9 @@ export interface Feed {
 /** Lines of one paragraph are parted only when no block ends within this many times the size asked for, and a last block larger than
  * that does not go in at once. */
 const STRETCH = 4;
+/** A part that goes on with a list or a table is at least this share of what is there of it already. The window lays all of such a
+ * block out again for every part, so parts of one size would take the longer the more there is of it. */
+const SHARE = 1 / 30;
 
 /** `pasted`, a long text, read as Markdown. `empty` makes the paragraph the caret is left in when the text does not end in one that is short. */
 export function textFeed(codec: MarkdownCodec<Node>, pasted: string, empty: () => Node, size: number): Feed | null {
@@ -75,6 +78,8 @@ export function textFeed(codec: MarkdownCodec<Node>, pasted: string, empty: () =
 
   let { at, kind } = cut;
   let gap = first.tail;
+  /** Where the part begins that has the start of the block the next one goes on with. */
+  let began = 0;
   return {
     first: { nodes: first.nodes, joins: false, own: first },
     last: { nodes: lastNodes, joins: false, own: last },
@@ -83,7 +88,8 @@ export function textFeed(codec: MarkdownCodec<Node>, pasted: string, empty: () =
     next(size) {
       if (at >= end) return null;
       const joins = kind === "item";
-      const to = cutAfter(at, size);
+      const to = cutAfter(at, joins ? Math.max(size, (at - began) * SHARE) : size);
+      if (!joins) began = at;
       const part = read(at, Math.min(to.at, end));
       const units = part.units.map((u, i) => (i === 0 ? { ...u, gap: gap + u.gap } : u));
       gap = part.tail;
@@ -117,11 +123,13 @@ export function sliceFeed(codec: MarkdownCodec<Node>, slice: Slice, empty: () =>
   let end = nodes.length;
   const last = end > 1 && weights[end - 1]! < size * STRETCH && !(list(end - 1) && list(end - 2)) ? nodes[--end]! : null;
   let i = 0;
-  /** How much of the large block `nodes[i]` is handed out. */
+  /** How many children of the large block `nodes[i]` are handed out, and their weight. */
   let inside = 0;
-  const next = (size: number): Part | null => {
+  let handed = 0;
+  const next = (asked: number): Part | null => {
     if (i >= end) return null;
     const joins = inside > 0;
+    const size = Math.max(asked, handed * SHARE);
     const out: Node[] = [];
     let weight = 0;
     while (i < end && (weight < size || (out.length > 0 && inside === 0 && list(i) && list(i - 1)))) {
@@ -135,12 +143,14 @@ export function sliceFeed(codec: MarkdownCodec<Node>, slice: Slice, empty: () =>
       // A table has a row under its header from the start.
       while (inside < node.childCount && (weight < size || (!joins && children.length < 2))) {
         const child = node.child(inside++);
+        const heavy = weightOf(child);
         children.push(child);
-        weight += weightOf(child);
+        weight += heavy;
+        handed += heavy;
       }
       out.push(node.copy(Fragment.from(children)));
       if (inside < node.childCount) break;
-      inside = 0;
+      inside = handed = 0;
       i++;
     }
     return { nodes: out, joins, own: null };
