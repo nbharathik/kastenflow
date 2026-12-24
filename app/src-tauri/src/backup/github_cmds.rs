@@ -97,7 +97,7 @@ pub async fn github_repo_visibility(
 ) -> Result<Visibility, BackupError> {
     let secret = git_host::github_token(&chat).ok().map(|t| t.secret);
     let http = chat.http().map_err(BackupError::other)?;
-    let found = repos::visibility(&http, &Endpoints::github(), secret.as_deref(), &repo).await?;
+    let found = repos::look(&http, &Endpoints::github(), secret.as_deref(), &repo).await?;
     visibility::remember(&repo, found, None);
     settle(&app, &state, &repo, found);
     Ok(found)
@@ -146,7 +146,8 @@ pub async fn github_allow_public(
     let key = repo.to_lowercase();
     AppSettings::update(&dir, |s| s.public_ok.insert(key))
         .map_err(|e| BackupError::other(format!("Could not keep that choice: {e}")))?;
-    settle(&app, &state, &repo, visibility::last_visibility(&repo));
+    let known = visibility::known(&AppSettings::load(&dir), &repo);
+    settle(&app, &state, &repo, known);
     Ok(())
 }
 

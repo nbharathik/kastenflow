@@ -233,6 +233,12 @@ impl std::fmt::Display for BackupError {
     }
 }
 
+impl From<String> for BackupError {
+    fn from(message: String) -> BackupError {
+        BackupError::other(message)
+    }
+}
+
 impl From<BackupError> for String {
     fn from(err: BackupError) -> String {
         err.message()

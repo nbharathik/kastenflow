@@ -42,6 +42,9 @@ pub struct AppSettings {
     /// GitHub repositories (`owner/name`, lower case) the person said they
     /// want as a public backup; any other public one pauses pushing.
     pub public_ok: BTreeSet<String>,
+    /// GitHub repositories that were public when last looked at, so a start
+    /// without a connection keeps their backup paused.
+    pub public_seen: BTreeSet<String>,
     /// Closing the window keeps Kasten running in the tray (the default)
     /// rather than quitting. macOS keeps it in the Dock either way.
     pub keep_running: Option<bool>,
