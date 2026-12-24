@@ -24,11 +24,14 @@ const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disa
 export function Dialog({ title, onClose, children, footer, width = 420, side = false, clear = false }: DialogProps) {
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const before = useRef<ReturnType<typeof focusedNow> | undefined>(undefined);
 
   useEffect(() => {
     // What had the focus, and the editor the dialog is in: the opener may be gone when the dialog closes (a menu row, a button that
     // went with the menu), and then the keys must go back to the editor and not to the page.
-    const before = focusedNow();
+    // Looked for once: mounted a second time (a development build does), the focus is in the dialog itself.
+    if (before.current === undefined) before.current = focusedNow();
+    const from = before.current;
     const editor = editorOf(box.current) ?? lastEditorRoot();
     const first = box.current?.querySelector<HTMLElement>("[data-autofocus], input, textarea, select") ?? box.current?.querySelector<HTMLElement>(FOCUSABLE);
     first?.focus();
@@ -39,7 +42,7 @@ export function Dialog({ title, onClose, children, footer, width = 420, side = f
     const release = holdCover();
     return () => {
       release();
-      giveFocusBack(before, editor);
+      giveFocusBack(from, editor);
     };
   }, []);
 
