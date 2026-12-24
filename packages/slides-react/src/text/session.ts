@@ -112,7 +112,7 @@ export function startSession(input: SessionInput): Session {
     linkRequest: (current) => input.callbacks().onLinkRequest?.(current),
     escape: () => finish("escape"),
     ...(input.callbacks().cellKeys ? { cellKeys: { tab: (back: boolean) => input.callbacks().cellKeys?.tab(back), enter: () => input.callbacks().cellKeys?.enter() } } : {}),
-    ...(input.callbacks().boxKeys ? { boxKeys: { tab: (back: boolean) => input.callbacks().boxKeys?.tab(back) ?? false, enter: () => input.callbacks().boxKeys?.enter() ?? false } } : {}),
+    ...(input.callbacks().boxKeys ? { boxKeys: { tab: (back: boolean) => input.callbacks().boxKeys?.tab(back) ?? false, enter: () => input.callbacks().boxKeys?.enter() ?? false, undo: () => input.callbacks().boxKeys?.undo() ?? false } } : {}),
     blur(event) {
       if (keepsFocus(event.relatedTarget) || pressOnToolbar) return;
       finish("blur");

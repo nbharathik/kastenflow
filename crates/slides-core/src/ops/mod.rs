@@ -46,6 +46,7 @@ mod picture;
 mod present;
 mod replace;
 mod script_marks;
+mod seated;
 mod sections;
 mod slides;
 mod step_fx;

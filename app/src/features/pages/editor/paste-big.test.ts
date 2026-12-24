@@ -2,13 +2,13 @@
 // short one does, one undo takes all of it back, and a page that is saved or
 // left while it still goes in has every word of it.
 
-import { serializerCtx } from "@milkdown/kit/core";
+import { parserCtx, serializerCtx } from "@milkdown/kit/core";
 import { redo, undo } from "@milkdown/kit/prose/history";
 import type { Node } from "@milkdown/kit/prose/model";
 import { TextSelection } from "@milkdown/kit/prose/state";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { useTestEditor } from "../../../test/editor";
+import { findText, useTestEditor } from "../../../test/editor";
 import { BIG_PASTE_CHARS, bigPasteBusy, finishBigPaste, onBigPasteSettled } from "./paste-big";
 
 const editor = useTestEditor();
@@ -85,7 +85,11 @@ describe("a long text", () => {
   });
 
   it("copied as rows of a spreadsheet becomes one table", async () => {
+    const parser = editor.ctx.get(parserCtx);
+    let read = 0;
+    editor.ctx.set(parserCtx, (markdown) => ((read += markdown.length), parser(markdown)));
     editor.open("");
+    editor.ctx.set(parserCtx, parser);
     paste({ "text/plain": Array.from({ length: 900 }, (_, i) => `Row ${i}\t${i * 7}\tSome words in a cell`).join("\n") });
     // It too goes in a part at a time.
     expect(bigPasteBusy(editor.view)).toBe(true);
@@ -95,6 +99,13 @@ describe("a long text", () => {
     expect(editor.types()).toEqual(["table", "paragraph"]);
     expect(editor.doc.child(0).childCount).toBe(900);
     expect(editor.doc.child(0).child(899).textContent).toBe("Row 8996293Some words in a cell");
+    // What is written after it is saved without reading all of the table again.
+    editor.type("After it");
+    const lines = editor.save().trim().split("\n");
+    expect(lines).toHaveLength(903);
+    expect(lines.slice(-3)).toEqual(["| Row 899 | 6293 | Some words in a cell |", "", "After it"]);
+    expect(read).toBeLessThan(3000);
+    undo(editor.view.state, editor.view.dispatch);
     undo(editor.view.state, editor.view.dispatch);
     expect(editor.doc.textContent).toBe("");
   });
@@ -165,6 +176,22 @@ describe("the page while it goes in", () => {
     expect(editor.view.state.selection.$head.parent.textContent).toBe("End.");
     editor.type("!");
     expect(editor.save()).toBe(`Start.${text}\nEnd.!\n`);
+  });
+
+  it("keeps what is written meanwhile in the list that still goes on", async () => {
+    const items = Array.from({ length: 900 }, (_, i) => `- Item ${i} of a list that goes on`).join("\n");
+    const mine = `${items.replace("Item 1 ", "Item 1 (mine) ").replace("Item 2 of", "Item 2 **of**")}\n`;
+    editor.open("");
+    paste({ "text/plain": items });
+    await halfWay();
+    editor.caret("Item 1 ", true).type("(mine) ");
+    const { state } = editor.view;
+    const of = findText(state.doc, "Item 2 of") + "Item 2 ".length;
+    editor.view.dispatch(state.tr.addMark(of, of + 2, state.schema.marks.strong!.create()));
+    const halfway = editor.save();
+    await settled();
+    expect(editor.save()).toBe(mine);
+    expect(halfway).toBe(mine);
   });
 
   it("gets a turn between parts, of which none is large, and is saved once, at the end", async () => {
@@ -336,6 +363,16 @@ describe("formatted text", () => {
     expect(editor.save()).toBe(saved);
     expect(saved.match(/Paragraph \d+:/g)).toHaveLength(160);
     expect(saved.endsWith("\n\nUnder.\n")).toBe(true);
+  });
+
+  it("keeps two lists two, also when the second is long", async () => {
+    editor.open("");
+    paste({ "text/html": `<ul><li>Alone</li></ul><ul>${Array.from({ length: 900 }, (_, i) => `<li>Item ${i} of the list</li>`).join("")}</ul><p>After</p>`, "text/plain": "x" });
+    expect(bigPasteBusy(editor.view)).toBe(true);
+    await settled();
+    expect(editor.types()).toEqual(["bullet_list", "bullet_list", "paragraph"]);
+    editor.open(editor.save());
+    expect(editor.types()).toEqual(["bullet_list", "bullet_list", "paragraph"]);
   });
 
   it("puts a long table in by its rows, and a long list by its items", async () => {

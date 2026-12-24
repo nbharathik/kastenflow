@@ -86,7 +86,7 @@ pub fn is_nonce(text: &str) -> bool {
 }
 
 /// A new secret from the system's random numbers; there is no weaker fallback.
-fn new_nonce() -> Result<String, String> {
+pub(super) fn new_nonce() -> Result<String, String> {
     let mut bytes = [0u8; NONCE_BYTES];
     getrandom::fill(&mut bytes)
         .map_err(|e| format!("This page could not be started safely, because this computer would not give KastenFlow a secure random number ({e}). Try again."))?;

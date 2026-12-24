@@ -163,6 +163,22 @@ pub fn waits_for_a_look(settings: &AppSettings, remote: Option<&str>) -> bool {
         .is_some_and(|full| !allowed(settings, &full) && !not_public(&full))
 }
 
+/// Gives the engine the address confirmed on this computer: to send to at once,
+/// or to hold until the look at who can see it. A repository that was public
+/// when it was last looked at is not given at all: that one waits for the person.
+pub fn hand_over(settings: &AppSettings, kasten: &Kasten, remote: Option<&str>) {
+    let was_public = remote
+        .and_then(repo_of)
+        .is_some_and(|full| known(settings, &full) == Visibility::Public);
+    if !waits_for_a_look(settings, remote) {
+        kasten.confirm_remote(remote);
+    } else if was_public {
+        kasten.confirm_remote(None);
+    } else {
+        kasten.hold_remote(remote);
+    }
+}
+
 /// Goes on without an answer: the address confirmed on this computer is used
 /// as it is, unless the repository was public when it was last looked at.
 pub(super) fn go_on_without_an_answer(app: &AppHandle, kasten: &Kasten) {

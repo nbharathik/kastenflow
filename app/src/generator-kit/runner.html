@@ -2,11 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="script-src 'nonce-{nonce}'; frame-src 'none'; worker-src 'none'" />
     <title>Code picture</title>
   </head>
   <body>
-    <script src="kit.js"></script>
-    <script src="deck-kit.js"></script>
-    <script src="runner.js"></script>
+    <script nonce="{nonce}" src="kit.js"></script>
+    <script nonce="{nonce}" src="deck-kit.js"></script>
+    <script nonce="{nonce}" src="runner.js"></script>
   </body>
 </html>

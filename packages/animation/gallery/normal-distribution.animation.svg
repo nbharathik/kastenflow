@@ -33,7 +33,7 @@
     }
   ],
   "still": {
-    "of": "7181d7f6be4a411e",
+    "of": "223eeac28a441a09",
     "step": 3,
     "time": 1.2
   }
@@ -47,17 +47,18 @@ const curve = graph.plot(bell, { thickness: 4 });
 const reach = value(0);
 const area = graph.area(bell, { from: () => -reach.value, to: () => reach.value, color: "accent" });
 area.toBack();
-const says = text("", { x: 760, y: 130, size: 40, weight: 650, color: "accent" });
+// How much lies in the band: its area, added up from a thousand thin strips.
+const share = (r) => Array.from({ length: 1000 }, (_, i) => bell(((i + 0.5) * r) / 1000)).reduce((sum, h) => sum + h) * (r / 500);
+const says = text(() => `${(100 * share(reach.value)).toFixed(1)}%`, { x: 760, y: 130, size: 40, weight: 650, color: "accent" });
 const what = text("", { x: 760, y: 172, size: 20, color: "muted" });
 
 step("A bell curve");
 play(create(graph));
 play(create(curve));
-for (const [n, share, words] of [[1, 68.3, "one standard deviation"], [2, 95.4, "two standard deviations"], [3, 99.7, "three standard deviations"]]) {
+for (const [n, words] of [[1, "one standard deviation"], [2, "two standard deviations"], [3, "three standard deviations"]]) {
   step(`Within ${n}`);
   what.text = `within ${words}`;
-  if (n === 1) says.text = "0.0%";
-  play(reach.to(n), countTo(says, share), fadeIn(what), ...(n === 1 ? [fadeIn(says)] : []), { seconds: 1.2 });
+  play(reach.to(n), fadeIn(what), ...(n === 1 ? [fadeIn(says)] : []), { seconds: 1.2 });
 }
 ]]></kasten:code>
 </kasten:animation>

@@ -66,3 +66,10 @@ it in words for an agent.
 script run that way, so there it is served by the app's closed `smart` scheme (`app/src/features/animations/setup.ts`,
 `app/src-tauri/src/smart/animation.rs`). The page is two frames: the outer one holds the policy that lets the inner one load nothing
 and go nowhere, and hands messages on. The files of `runner/` are put into both by `src/runner-source.ts` and by the app in the same way.
+
+A script runs there only with the nonce of that one page, which both sides make anew for every frame. The frame gives it to the
+program's own script, hides it and then forbids every further script, because a page a program wrote into a frame of its own would have
+all the ways out again (Chromium lets a peer connection past the policy). `scripts/animation-walls.mjs` tries that in a browser.
+
+`guardedProgram` (`src/guard.ts`) writes a look at the clock into every loop and function before the program is sent; `guardCode` does the
+same for any other code and tells the line it could not read. Such code is never run.

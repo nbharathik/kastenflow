@@ -121,6 +121,7 @@
     const sim = { reads: new Set(), kept: [], held: false };
     const begin = () => {
       A.reading = sim.reads;
+      A.seedAt(0);
       try {
         return structuredClone(guarded(first));
       } finally {
@@ -136,21 +137,31 @@
       const steps = Math.min(120 * 600, Math.floor((L - from.L) / STEP + 1e-6));
       A.theirs = true;
       try {
+        const before = Math.round(from.L / STEP);
         for (let n = 1; n <= steps; n++) {
+          A.seedAt(before + n);
           const next = step(state, STEP, from.L + n * STEP);
           if (next && typeof next === "object" && next !== state) Object.assign(state, next);
-          if (n % 60 === 0) {
-            A.turn();
-            if (i === sim.kept.length - 1) sim.kept.push({ L: from.L + n * STEP, state: structuredClone(state) }), i++;
-          }
+          if (n % 60 === 0 && i === sim.kept.length - 1) sim.kept.push({ L: from.L + n * STEP, state: structuredClone(state) }), i++;
         }
       } finally {
         A.theirs = false;
       }
       return state;
     };
+    const kindle = () => sim.kept.length || sim.kept.push({ L: 0, state: begin() });
+    /** Works the states out as far as `L`, half a second at a time; false when `until` came first. */
+    sim.ahead = (L, until) => {
+      if (A.changed.size || sim.held) return true;
+      kindle();
+      for (let last = sim.kept.at(-1).L; last + 0.5 < L && sim.kept.length < 1200; last = sim.kept.at(-1).L) {
+        if (A.real.now() > until) return false;
+        at(last + 0.5);
+      }
+      return true;
+    };
     sim.update = (L, changed) => {
-      if (!sim.kept.length) sim.kept.push({ L: 0, state: begin() });
+      kindle();
       if (changed?.size) {
         const again = [...changed].some((v) => sim.reads.has(v));
         sim.held = again && [...changed].some((v) => sim.reads.has(v) && v.held);
@@ -179,11 +190,9 @@
     for (const child of thing.children) paintAll(child);
   };
 
-  /** Works out and draws the moment: story time `T` in the step `seg`, on the clock `L`. */
-  A.drawAt = (T, L, seg) => {
-    const started = A.real.now();
+  /** Every value as the story and what people did have it at a moment. */
+  const setAt = (T, L, seg) => {
     A.mode = "draw";
-    A.reseed(20240607);
     A.now = { T, L, seg };
     for (const thing of A.things) {
       if (thing.touched) {
@@ -199,8 +208,29 @@
       }
     }
     for (const thing of A.acted) for (const prop in thing.acts) if (thing.acts[prop][0].t0 <= L) thing.put(prop, A.valueAt(thing.acts[prop], L, 0));
+  };
+
+  /**
+   * Brings what goes on by itself (ordinary web code, simulations) as far as a moment, for no longer than `ms`: false when it is not
+   * there yet. So a jump over a long time leaves the window air, and what one moment may take stays short.
+   */
+  A.catchUp = (T, L, seg, ms) => {
+    const until = A.real.now() + ms;
+    setAt(T, L, seg);
+    try {
+      return (!A.webNow || A.runTo(L * 1000, until)) && A.sims.every((sim) => sim.ahead(L, until));
+    } finally {
+      A.mode = "still";
+    }
+  };
+
+  /** Works out and draws the moment: story time `T` in the step `seg`, on the clock `L`. */
+  A.drawAt = (T, L, seg) => {
+    const started = A.real.now();
+    setAt(T, L, seg);
     if (A.webNow) A.runTo(L * 1000);
     else A.clock.ms = L * 1000;
+    A.reseed(20240607);
     const changed = A.changed.size ? new Set(A.changed) : null;
     A.changed.clear();
     for (const sim of A.sims) sim.update(L, changed);
@@ -245,6 +275,8 @@
     A.refresh.clear();
     A.sims = [];
     A.warnings = [];
+    A.heading = A.footing = null;
+    A.about = "";
     A.webNow = false;
     api.center = [width / 2, height / 2];
     for (const node of [...document.head.childNodes]) if (!kept.has(node)) node.remove();

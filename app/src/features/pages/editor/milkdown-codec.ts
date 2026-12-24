@@ -22,6 +22,8 @@ export function topLevel(doc: Node): Node[] {
 }
 
 const blank = (n: Node) => n.type.name === "paragraph" && n.childCount === 0;
+/** Blocks that an empty line ends. Lists, quotes with one in them, code and HTML can go on after it. */
+const ENDED = new Set(["paragraph", "heading", "table"]);
 
 /** A block's place in the text, and which of the tree's children it is. */
 interface Span extends BlockRange {
@@ -97,6 +99,7 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
     eq: (a, b) => a.eq(b),
     typeOf: (n) => n.type.name,
     isBlank: blank,
+    ends: (n) => ENDED.has(n.type.name),
     contentOf: (n) => n.textBetween(0, n.content.size, "\n", (leaf) => JSON.stringify(leaf.attrs)),
     // A block the editor changed keeps the bytes of what did not change in it.
     refine: (change) => refine(change, write),

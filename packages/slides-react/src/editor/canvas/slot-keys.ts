@@ -1,6 +1,6 @@
 // The keys that go from one box of a slide to the next while writing, so a slide is written without the mouse: Tab and Shift+Tab outside a
 // list, and Enter in the title, which goes to the text under it. In a list Tab indents the item (Alt+Shift+Right does everywhere), and
-// Shift+Enter breaks a line in a title. In a box for code Tab writes spaces, and nothing typed there is corrected.
+// Shift+Enter breaks a line in a title. Undo in a box with nothing in it is the slide's. In a box for code Tab writes spaces, and nothing typed there is corrected.
 
 import type { Element } from "@kasten-slides/wasm";
 
@@ -62,6 +62,13 @@ export function slotProps(session: EditorSession, ui: EditorUi, element: Element
       return true;
     },
     enter: () => element.type === "text" && element.placeholder === "title" && toText(session, element.id),
+    // Enter in a title may have made this box: undo takes that back, and the box with it, as it would with the box closed.
+    undo: () => {
+      session.commitOpen();
+      session.stopEditing();
+      session.undo();
+      return true;
+    },
   };
   return code ? { boxKeys, prefs: () => CODE_PREFS } : { boxKeys };
 }

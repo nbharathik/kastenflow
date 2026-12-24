@@ -47,7 +47,7 @@ import { SelectionBar } from "./SelectionBar.tsx";
 import { type Keys, keysOf, useStagePointer } from "./stage-pointer.ts";
 import { useStageZoom } from "./stage-zoom.ts";
 import { TextLayer } from "./TextLayer.tsx";
-import { targetOf } from "./press-target.ts";
+import { isOnIt, targetOf } from "./press-target.ts";
 import { spendReady } from "./ready.ts";
 import { typeIntoSelection } from "./type-in.ts";
 import { playTransition } from "./transition-preview.ts";
@@ -173,6 +173,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const stagePointer = useStagePointer({ session, controller, stage, pan, glide, edge, held, toInfo });
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!isOnIt(event)) return;
     // A press while the slide is still gliding to its new size is a press on where it will be: let it arrive first.
     glide.settle();
     // The middle button, or Space held, pans: the stage does it.
@@ -351,8 +352,9 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
             track.left();
             setHover(null);
           }}
-          onDoubleClick={(event) => !(event.target instanceof HTMLElement && event.target.closest("[data-selbar]")) && controller.doubleClick({ ...toInfo(event as never), detail: 2 })}
+          onDoubleClick={(event) => isOnIt(event) && !(event.target instanceof HTMLElement && event.target.closest("[data-selbar]")) && controller.doubleClick({ ...toInfo(event as never), detail: 2 })}
           onContextMenu={(event) => {
+            if (!isOnIt(event)) return;
             event.preventDefault();
             if (controller.busy || (event.target instanceof HTMLElement && event.target.closest("[data-selbar]"))) return;
             const at = toInfo(event as never);

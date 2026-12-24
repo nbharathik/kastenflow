@@ -35,6 +35,8 @@ pub(super) struct State {
     /// The remote the person confirmed on this computer, the only one
     /// scheduled pushes go to.
     pub(super) confirmed_remote: Option<String>,
+    /// Nothing goes to that remote yet: the app looks first at who can see it.
+    pub(super) remote_on_hold: bool,
     /// The token for the remote's server, from the app's keychain; held
     /// in memory only.
     pub(super) git_token: Option<crate::history::GitToken>,

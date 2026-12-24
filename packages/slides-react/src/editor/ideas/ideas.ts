@@ -2,7 +2,7 @@
 // (a layout is a layout whether the theme made it or the person did, whether it came from My layouts or not). No model is asked;
 // the same slide always gives the same ideas. An idea is a list of operations that one undo takes back, and the slide as it would look.
 
-import type { DeckEngine, Deck, Element, Layout, Slide } from "@kasten-slides/wasm";
+import { type Deck, DeckEngine, type Element, type Layout, type Slide } from "@kasten-slides/wasm";
 
 import { type Content, contentOf, hasContent } from "./content.ts";
 
@@ -41,6 +41,29 @@ export function describeLayout(layout: Layout, size: { w: number; h: number }): 
   return layout.label;
 }
 
+/**
+ * The slide as it would look on a layout. Words go with their slot by themselves. A chart, a table or a picture in a slot has a box of its
+ * own, which the engine works out: it is asked, on a deck of this one slide.
+ */
+function onLayout(deck: Deck, slide: Slide): (layout: string) => Slide {
+  const simple = (layout: string): Slide => ({ ...slide, layout });
+  if (!slide.elements.some((element) => element.placeholder && element.type !== "text" && element.x != null)) return simple;
+  const alone = JSON.stringify({ ...deck, slides: [slide], sections: [] });
+  return (layout) => {
+    try {
+      const scratch = DeckEngine.open(alone);
+      try {
+        scratch.apply("set_layout", { slide: slide.id, layout });
+        return scratch.deck.slides[0] ?? simple(layout);
+      } finally {
+        scratch.dispose();
+      }
+    } catch {
+      return simple(layout);
+    }
+  };
+}
+
 /** The layouts the slide could move to, best first: every role that holds something must have a slot there. */
 function layoutIdeas(deck: Deck, slide: Slide, content: Content): Idea[] {
   if (content.usedRoles.length === 0) return [];
@@ -53,11 +76,12 @@ function layoutIdeas(deck: Deck, slide: Slide, content: Content): Idea[] {
       return { layout, score: filled - empty * 0.75 };
     })
     .sort((a, b) => b.score - a.score);
+  const previewOn = onLayout(deck, slide);
   return scored.map(({ layout }) => ({
     id: `layout:${layout.name}`,
     label: describeLayout(layout, deck.size),
     hint: `Use the "${layout.label}" layout`,
-    preview: { ...slide, layout: layout.name },
+    preview: previewOn(layout.name),
     operations: [step(["set_layout", { slide: slide.id, layout: layout.name }])],
   }));
 }

@@ -5,7 +5,7 @@
 // tests cannot see this. Start a preview first:
 //
 //   pnpm -C app dev --port 1420
-//   node scripts/keyboard-e2e.mjs [http://localhost:1420] [--only light|dark|narrow] [--part menus|dialogs|notices|parts]
+//   node scripts/keyboard-e2e.mjs [http://localhost:1420] [--only light|dark|narrow] [--part menus|dialogs|notices|parts] [--screen "New deck"]
 //
 // Results are printed; the exit code is 1 when a check fails. Pictures go to a
 // temporary folder whose name is printed. Needs Playwright with Chromium
@@ -58,8 +58,9 @@ async function openWindow({ theme, size }) {
 /** Every button that opens a menu or a small dialog, on the page and on each screen. */
 async function menus(page, run) {
   const done = new Set();
-  await walkScreen(page, "Page", done, check);
-  for (const screen of SCREENS) {
+  const one = value("--screen");
+  if (!one) await walkScreen(page, "Page", done, check);
+  for (const screen of one ? [one] : SCREENS) {
     await command(page, screen);
     await page.waitForTimeout(700);
     // An empty day is there to be written in: its text takes the keyboard as soon as it has loaded.

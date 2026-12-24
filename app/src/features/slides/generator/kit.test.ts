@@ -2,7 +2,7 @@
 // starters and an agent's code are made of, and the runner turns code into one answer message. They are served to the frame as
 // files, so they are read as text and evaluated the way the frame evaluates them.
 
-import { guardLoops } from "@kasten-slides/animation/guard";
+import { guardCode } from "@kasten-slides/animation/guard";
 import { CODE_PICTURE_STARTERS } from "@kasten-slides/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -206,6 +206,9 @@ describe("the runner", () => {
     expect(page).toContain('src="kit.js"');
     expect(page).toContain('src="runner.js"');
     expect(page).not.toMatch(/https?:|<link|<img|<iframe/);
+    // Only a script with the word of this one answer runs, so a page the code writes into a frame inside its own runs none.
+    expect(page).toContain("script-src 'nonce-{nonce}'");
+    expect(page.match(/<script/g)).toHaveLength(page.match(/<script nonce="\{nonce\}"/g)!.length);
   });
 
   it("says it is ready, runs the code it is handed and answers once with the SVG", async () => {
@@ -237,10 +240,24 @@ describe("the runner", () => {
     new Function("window", source("kit.js"))(window);
     const { heard, restore } = runner();
     try {
-      const code = guardLoops("let n = 0;\nwhile (true) n++;\nreturn kit.svg(10, 10, '');").code;
+      const code = guardCode("let n = 0;\nwhile (true) n++;\nreturn kit.svg(10, 10, '');").code;
       window.dispatchEvent(new MessageEvent("message", { data: { type: "run", id: "loop", code, inputs: {}, theme: {}, limitMs: 30 }, source: window }));
       await vi.waitFor(() => expect(heard.some((m) => m["type"] === "error")).toBe(true));
       expect(heard.find((m) => m["type"] === "error")).toMatchObject({ type: "error", id: "loop", line: 2, message: expect.stringContaining("did not come to an end") });
+    } finally {
+      restore();
+    }
+  });
+
+  it("ends a function that calls itself without an end", async () => {
+    new Function("window", source("kit.js"))(window);
+    const { heard, restore } = runner();
+    try {
+      const code = guardCode("const f = (n) => (n < 2 ? n : f(n - 1) + f(n - 2));\nreturn String(f(60));").code;
+      const run = (job: object) => window.dispatchEvent(new MessageEvent("message", { data: { type: "run", inputs: {}, theme: {}, limitMs: 30, ...job }, source: window }));
+      run({ id: "calls", code });
+      await vi.waitFor(() => expect(heard.some((m) => m["type"] === "error")).toBe(true));
+      expect(heard.find((m) => m["type"] === "error")).toMatchObject({ id: "calls", line: 1, message: expect.stringContaining("still working") });
     } finally {
       restore();
     }

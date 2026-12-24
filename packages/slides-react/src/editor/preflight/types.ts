@@ -1,5 +1,7 @@
 // What a check before an export or a presentation finds, and what it asks to be told.
 
+import type { ExportJob } from "../../export/job.ts";
+
 /** What the deck is about to become. */
 export type PreflightFormat = "pptx" | "pdf" | "png" | "markdown" | "html" | "present";
 
@@ -50,4 +52,6 @@ export interface PreflightOptions {
   network?: boolean;
   /** How the addresses are reached when `network` is on: true when something answers. The page's own `fetch` when left out. */
   reach?: (address: string) => Promise<boolean>;
+  /** The export this is the first part of: every picture is read to know that it is there, so it is told how far that is, and the check ends with it. */
+  job?: ExportJob;
 }

@@ -21,12 +21,13 @@ export interface Feed {
   /** The first blocks and the last ones: they go in at once, together, and join the line they are pasted in as a short paste does. */
   readonly first: Part;
   readonly last: Part;
-  /** How far the first and the last block are open to that line, as in a `Slice`. */
-  readonly open: { start: number; end: number };
+  /** How deep the first and the last block join that line, as in a `Slice`. */
+  readonly depth: { start: number; end: number };
   /** The next blocks between them, about `size` of them (in characters); null when that was all. */
   next(size: number): Part | null;
-  /** Whether the last part ended in the middle of a block, so that what is still to come cannot be written by itself. */
-  readonly midway: boolean;
+  /** How many of the blocks handed out last can only be written together with what is still to come: one that is not complete, and
+   * the lists right before it. */
+  readonly open: number;
   /** The Markdown of what is still to come. */
   rest(): Rest | null;
 }
@@ -83,8 +84,8 @@ export function textFeed(codec: MarkdownCodec<Node>, pasted: string, empty: () =
   return {
     first: { nodes: first.nodes, joins: false, own: first },
     last: { nodes: lastNodes, joins: false, own: last },
-    open: { start, end: openEnd },
-    midway: false,
+    depth: { start, end: openEnd },
+    open: 0,
     next(size) {
       if (at >= end) return null;
       const joins = kind === "item";
@@ -151,7 +152,8 @@ export function sliceFeed(codec: MarkdownCodec<Node>, slice: Slice, empty: () =>
       out.push(node.copy(Fragment.from(children)));
       if (inside < node.childCount) break;
       inside = handed = 0;
-      i++;
+      // Its end is a part of its own, so that the note is told of a large block by itself.
+      if (!list(i++) || !list(i)) break;
     }
     return { nodes: out, joins, own: null };
   };
@@ -161,10 +163,13 @@ export function sliceFeed(codec: MarkdownCodec<Node>, slice: Slice, empty: () =>
   return {
     first,
     last: { nodes: [last ?? empty()], joins: false, own: null },
-    open: { start: slice.openStart, end: last ? slice.openEnd : 1 },
+    depth: { start: slice.openStart, end: last ? slice.openEnd : 1 },
     next,
-    get midway() {
-      return inside > 0;
+    get open() {
+      if (inside === 0) return 0;
+      let from = i;
+      while (list(from) && list(from - 1)) from--;
+      return i - from + 1;
     },
     rest() {
       if (i >= end) return null;
