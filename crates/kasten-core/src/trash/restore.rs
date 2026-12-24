@@ -199,7 +199,7 @@ pub fn restore_animation(
     free: impl FnOnce(&str, &str) -> String,
 ) -> Result<Vec<(String, String)>> {
     use crate::animation::EXT;
-    let (when, original) = parts(vault, trashed, EXT)?;
+    let (_, original) = parts(vault, trashed, EXT)?;
     let source = vault.tracked_file(trashed)?;
     if !source.is_file() {
         return Err(Error::NotFound(trashed.to_owned()));
@@ -212,25 +212,16 @@ pub fn restore_animation(
     let (card_from, card_to) = (card(trashed)?, card(&to)?);
     let card_source = vault.tracked_file(&card_from).ok().filter(|p| p.is_file());
     let card_target = vault.file_of(&card_to, &[".json"])?;
-    let mut done = Rollback::default();
-    let mut moves = vec![(trashed.to_owned(), to.clone())];
-    let mut emptied = vec![source.clone()];
-    let moved = (|| -> Result<()> {
+    whole(vault, trashed, |done| {
         done.rename(&source, &vault.file_of(&to, &[EXT])?)?;
+        let mut moves = vec![(trashed.to_owned(), to.clone())];
         // A sidecar left at the new place says nothing of this file and is not written over.
         if let Some(card_source) = card_source.filter(|_| !card_target.exists()) {
             done.rename(&card_source, &card_target)?;
             moves.push((card_from, card_to));
-            emptied.push(card_source);
         }
-        Ok(())
-    })();
-    if let Err(err) = moved {
-        done.put_back();
-        return Err(err);
-    }
-    tidy(&vault.root().join(".trash").join(when), &emptied);
-    Ok(moves)
+        Ok(moves)
+    })
 }
 
 /// Puts a trashed diagram back with its picture, under a name that is free

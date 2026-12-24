@@ -257,7 +257,7 @@ fn reason(told: &str) -> Option<&str> {
     };
     lines()
         .find_map(|line| line.strip_prefix("error:").or(line.strip_prefix("fatal:")))
-        .or_else(|| lines().last())
+        .or_else(|| lines().next_back())
         .map(str::trim)
 }
 
