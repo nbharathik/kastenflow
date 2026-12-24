@@ -39,7 +39,7 @@ mod write;
 use std::sync::atomic::AtomicBool;
 
 use kasten_core::agent::Session;
-use kasten_core::{Error, Instant, Kasten};
+use kasten_core::{Error, Kasten};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -114,10 +114,8 @@ pub fn specs() -> Vec<ToolSpec> {
         .collect()
 }
 
-/// Today in UTC; the core has no time zone data, so agents pass their own day.
-pub(crate) fn today() -> String {
-    Instant::now().rfc3339()[..10].to_owned()
-}
+/// The day it is where the person's computer is.
+pub(crate) use kasten_core::today;
 
 pub(crate) fn as_json(value: impl Serialize) -> kasten_core::Result<Value> {
     serde_json::to_value(value).map_err(|e| Error::Invalid(e.to_string()))

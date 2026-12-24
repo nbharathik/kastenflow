@@ -3,6 +3,7 @@
 use super::Kasten;
 use crate::agent::AgentOp;
 use crate::frontmatter::split;
+use crate::repeat::repeat_of;
 
 /// A quoted name, shortened to one line.
 pub(super) fn quoted(text: &str) -> String {
@@ -96,7 +97,16 @@ impl Kasten {
                     })
                     .unwrap_or_else(|| format!("line {line}"));
                 let verb = if *done { "Tick" } else { "Untick" };
-                format!("{verb} the to-do {} on {}", quoted(&text), quoted(title))
+                let again = if *done && repeat_of(&text).is_some() {
+                    " and write its next one"
+                } else {
+                    ""
+                };
+                format!(
+                    "{verb} the to-do {} on {}{again}",
+                    quoted(&text),
+                    quoted(title)
+                )
             }
             AgentOp::AddComment { text, .. } => {
                 format!("Comment on {}: {}", quoted(title), quoted(text))

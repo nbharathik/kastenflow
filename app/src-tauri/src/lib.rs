@@ -86,6 +86,8 @@ pub(crate) const STACK_BYTES: usize = 8 << 20;
 pub fn run() {
     startup::begin();
     crash::install();
+    // Before anything reads or writes a day.
+    kasten_mcp::use_local_zone();
     // Tauri's own runtime, with roomy stacks. It lives as long as
     // the app: `app.run` never returns.
     let runtime = tokio::runtime::Builder::new_multi_thread()

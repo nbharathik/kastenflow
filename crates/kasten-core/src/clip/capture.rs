@@ -269,7 +269,7 @@ impl Kasten {
         now: Instant,
     ) -> Result<NoteFile> {
         let checked = capture.check()?;
-        let day = &now.rfc3339()[..10];
+        let day = &now.day();
         let project = match target {
             Target::Page { path, heading } => {
                 let heading = heading.as_deref().filter(|h| !h.trim().is_empty());

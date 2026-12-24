@@ -111,7 +111,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Adds Markdown to a day's journal, today (UTC) by default, creating the day if needed. With `project`, that project's journal."
+        description = "Adds Markdown to a day's journal, today by default, creating the day if needed. With `project`, that project's journal."
     )]
     async fn journal_append(
         &self,

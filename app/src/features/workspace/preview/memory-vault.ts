@@ -47,7 +47,7 @@ import type {
 } from "../../../lib/vault/types";
 import { splitCapture } from "./capture-split";
 import { dayMentionsIn } from "./day-mentions";
-import { dueAt } from "./day-times";
+import { dueAt } from "../../../lib/due";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
@@ -204,7 +204,7 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
     if (note.meta.kind === kind) return { ...note, moves: [], relinked: [] };
     const { prefix, body } = splitFrontmatter(note.text);
     const eol = eolOf(note.text);
-    this.put(path, setFrontmatterKey(setFrontmatterKey(prefix, "type", kind, eol), "updated", stamps(this.now()).rfc3339, eol) + body);
+    this.put(path, setFrontmatterKey(setFrontmatterKey(prefix, "type", kind, eol), "updated", stamps(this.now()).stamp, eol) + body);
     return this.move(path, note.meta.project);
   }
 

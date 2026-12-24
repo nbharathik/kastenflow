@@ -256,7 +256,7 @@ impl Kasten {
         let new = NewNote {
             kind: crate::ops::Kind::Card,
             title: crate::sources::one_line(&title).replace(['[', ']', '|'], ""),
-            date: now.rfc3339()[..10].to_owned(),
+            date: now.day(),
             project: project.map(str::to_owned),
             parent: None,
             template: None,

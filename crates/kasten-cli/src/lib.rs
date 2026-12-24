@@ -112,6 +112,11 @@ fn usage(program: &str) -> String {
 /// process's arguments.
 pub fn run(program: &'static str) -> ExitCode {
     let program = *PROGRAM.get_or_init(|| program);
+    // The day a note is made on is the person's, not UTC's.
+    kasten_core::use_zone(|at| {
+        jiff::Timestamp::from_second(at)
+            .map_or(0, |at| jiff::tz::TimeZone::system().to_offset(at).seconds())
+    });
     let raw: Vec<String> = std::env::args().skip(1).collect();
     if matches!(raw.first().map(String::as_str), Some("-V" | "--version")) {
         say!("{program} {}", kasten_core::VERSION);

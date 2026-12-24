@@ -115,6 +115,15 @@ export interface VaultEvents {
 }
 
 /** Every vault operation the app uses. Each maps to one kasten-core op. */
+/** A note after one of its to-dos was ticked or unticked. */
+export interface TaskSet {
+  note: NoteFile;
+  /** The next one of a to-do that repeats, when ticking wrote it. */
+  next: { line: number; due: string; at?: string | null } | null;
+  /** Whether unticking took the next one back. */
+  takenBack: boolean;
+}
+
 export interface VaultClient
   extends SourceOps,
     ImportOps,
@@ -152,6 +161,8 @@ export interface VaultClient
   read(path: string): Promise<NoteFile>;
   create(note: NewNote): Promise<NoteFile>;
   saveBody(path: string, body: string, baseHash: string): Promise<Saved>;
+  /** Ticks or unticks the to-do on `line` of the body (from 0), if the note is still as `baseHash` says. One that repeats gets its next one in the same change, or loses it again. */
+  setTask(path: string, line: number, done: boolean, baseHash: string): Promise<TaskSet>;
   /** The starter kits on offer. */
   kits(): Promise<KitInfo[]>;
   /** Adds a starter kit in one change that Undo takes back. */

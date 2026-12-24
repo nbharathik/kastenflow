@@ -192,7 +192,7 @@ impl Kasten {
             .split('/')
             .next()
             .unwrap_or(url);
-        let day = &now.rfc3339()[..10];
+        let day = &now.day();
         let article = crate::import::without_title(&clipped.markdown, &clipped.title);
         let body = format!("{article}\nClipped from [{host}]({url}) on {day}.\n");
         let title = crate::import::clean_title(&crate::sources::shortened(&clipped.title, 100, 90));

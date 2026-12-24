@@ -17,7 +17,7 @@ import type { MethodName } from "./with-drafts";
 
 /** About the one file their first argument names: what waits in it is saved first. */
 const PAGE = [
-  "append", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
+  "append", "setTask", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
   "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram",
   "addComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
 ] as const satisfies readonly MethodName[];

@@ -135,7 +135,7 @@ describe("editing table cells", () => {
     expect(cellOf(grid, "Write intro", "due").textContent).toMatch(/2026/);
     fireEvent.click(cellOf(grid, "Book flights", "due"));
     const input = screen.getByLabelText("due of Book flights") as HTMLInputElement;
-    expect(input.type).toBe("date");
+    expect(input.getAttribute("role")).toBe("combobox");
     fireEvent.change(input, { target: { value: "2026-10-05" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     await expect.poll(async () => (await propsOf(vault, FLIGHTS)).due).toBe("2026-10-05");
@@ -150,7 +150,7 @@ describe("editing table cells", () => {
     });
     fireEvent.click(cellOf(grid, "Book flights", "due"));
     const input = screen.getByLabelText("due of Book flights") as HTMLInputElement;
-    expect(input.value).toBe("2026-10-02");
+    expect(input.value).toMatch(/2026.*9:30/);
     fireEvent.change(input, { target: { value: "2026-10-05" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     await expect.poll(async () => (await propsOf(vault, FLIGHTS)).due).toBe("2026-10-05T09:30:00+02:00");

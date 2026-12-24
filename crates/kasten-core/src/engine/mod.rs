@@ -180,6 +180,7 @@ pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
+pub use parity::TaskSet;
 pub use placing::Placed;
 pub use project_summaries::{LastUpdate, LatestActivity, NextAction, ProjectSummary, TaskCounts};
 pub use projects::{HEALTHS as PROJECT_HEALTHS, ProjectState, STATUSES as PROJECT_STATUSES};

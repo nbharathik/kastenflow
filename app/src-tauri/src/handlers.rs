@@ -35,6 +35,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::notes::create_note,
         commands::notes::capture_note,
         commands::notes::save_note_body,
+        commands::notes::set_note_task,
         commands::notes::set_note_meta,
         commands::notes::trash_note,
         commands::notes::journal_day,

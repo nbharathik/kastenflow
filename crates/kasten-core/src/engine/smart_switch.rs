@@ -207,7 +207,7 @@ impl Kasten {
                     Some(word) => set_key_raw(parts.prefix, PROJECT_KEY, Some(word), eol),
                     None => set_key(parts.prefix, PROJECT_KEY, None, eol),
                 };
-                let prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+                let prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
                 still_readable(parts.prefix, &prefix)?;
                 write_atomic(
                     &vault.path_of(page)?,

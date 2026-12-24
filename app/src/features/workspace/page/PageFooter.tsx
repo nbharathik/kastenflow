@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
-import { relativeTime } from "../../../lib/dates";
+import { momentOf, readableDate, relativeTime } from "../../../lib/dates";
 import type { Backlink, NoteMeta, VaultClient } from "../../../lib/vault/types";
+import { localStamp } from "../../templates/template-vars";
 import { Disclosure } from "../../../ui/Disclosure";
 import { DayActivity } from "../../journal/DayActivity";
 import { iconOf, readable, titleOf } from "../names";
@@ -83,12 +84,12 @@ const KINDS: Record<string, string> = { page: "Page", card: "Card", journal: "Jo
 /** When the page was made and last changed, how long it is and where its file lives. */
 function Details({ note: listed }: { note: NoteMeta }) {
   const note = useLiveMeta(listed);
-  const made = note.created ? Date.parse(note.created) : NaN;
-  const changed = note.updated ? Date.parse(note.updated) : note.modified;
+  const made = momentOf(note.created);
+  const changed = momentOf(note.updated);
   const rows: [string, string][] = [
     ["Type", KINDS[note.kind] ?? note.kind],
-    ...(Number.isNaN(made) ? [] : ([["Created", when(made)]] as [string, string][])),
-    ["Edited", when(changed)],
+    ...(made === null ? [] : ([["Created", when(note.created!, made)]] as [string, string][])),
+    ["Edited", changed === null ? when(localStamp(new Date(note.modified)), note.modified) : when(note.updated!, changed)],
     ["Words", note.words.toLocaleString()],
     ["File", note.path],
   ];
@@ -104,9 +105,8 @@ function Details({ note: listed }: { note: NoteMeta }) {
   );
 }
 
-function when(millis: number): string {
-  return `${new Date(millis).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · ${relativeTime(millis)}`;
-}
+/** The day and time it was where the stamp was written, and how long ago. */
+const when = (stamp: string, millis: number) => `${readableDate(stamp)} · ${relativeTime(millis)}`;
 
 /** A value that changes when any note but `path` changes. */
 function useOthers(notes: NoteMeta[], path: string): NoteMeta[] {

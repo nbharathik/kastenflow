@@ -134,9 +134,9 @@ impl Kasten {
             return Err(Error::Invalid(NOT_CONFIRMED.into()));
         };
         let token = self.git_token();
-        let date = Instant { millis: now }.rfc3339();
+        let date = Instant { millis: now }.day();
         let name = history
-            .push_recovered(&url, token.as_ref(), &date[..10])
+            .push_recovered(&url, token.as_ref(), &date)
             .map_err(|err| crate::history::redacted(err, token.as_ref()))?;
         let mut record = self.state().backup.clone();
         record.recovered_branch = Some(name.clone());

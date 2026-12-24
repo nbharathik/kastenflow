@@ -247,7 +247,7 @@ pub fn set_meta(
     } else {
         set_key(parts.prefix, key, value, eol)
     };
-    prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     write_atomic(
         &vault.path_of(rel)?,
@@ -299,7 +299,7 @@ pub fn set_kind(vault: &Vault, rel: &str, kind: &str, now: Instant) -> Result<No
     let parts = split(&current.text);
     let eol = eol_of(&current.text);
     let mut prefix = set_key(parts.prefix, "type", Some(kind), eol);
-    prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     write_atomic(
         &vault.path_of(rel)?,

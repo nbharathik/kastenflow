@@ -5,8 +5,8 @@
 // `created:`, `updated:`, `after:`, `before:`) so both places mean the same.
 
 import type { BoardInfo, DeckInfo, NoteMeta } from "../../../lib/vault/types";
-import { dateFilterSpan, type DateFilter, type Span } from "../../library/date-filter";
-import { parseDate, type Query } from "../../library/filters";
+import { dateFilterSpan, type DateFilter } from "../../library/date-filter";
+import { passesDates, rowDates, type Query } from "../../library/filters";
 import { iconOf, titleOf } from "../../workspace/names";
 import { lineIcon } from "../../../ui/glyph";
 
@@ -27,6 +27,9 @@ export interface Item {
   /** Milliseconds: the note's own dates, else its file time. */
   updated: number;
   created: number | null;
+  /** The days they were where the note was written. */
+  updatedDay: string;
+  createdDay: string | null;
   /** Lower-case title, tags and excerpt, for finding as you type. */
   haystack: string;
   /** What a note's own kind says (`page`, `card`, `highlight`), for `type:`. */
@@ -54,16 +57,15 @@ function noteItem(note: NoteMeta): Item {
     title,
     icon: iconOf(note),
     tags,
-    updated: parseDate(note.updated) ?? parseDate(note.created) ?? note.modified,
-    created: parseDate(note.created),
+    ...rowDates(note),
     haystack: `${title}\n${tags.join(" ")}\n${note.excerpt}`.toLowerCase(),
     type: note.kind,
     note,
   };
 }
 
-const boardItem = (board: BoardInfo): Item => ({ key: board.path, kind: "board", capture: false, path: board.path, title: board.title, icon: lineIcon("board"), tags: [], updated: board.modified, created: null, haystack: board.title.toLowerCase(), type: "board", board });
-const deckItem = (deck: DeckInfo): Item => ({ key: deck.path, kind: "deck", capture: false, path: deck.path, title: deck.title, icon: lineIcon("present"), tags: [], updated: deck.modified, created: null, haystack: deck.title.toLowerCase(), type: "deck", deck });
+const boardItem = (board: BoardInfo): Item => ({ key: board.path, kind: "board", capture: false, path: board.path, title: board.title, icon: lineIcon("board"), tags: [], ...rowDates({ created: null, updated: null, modified: board.modified }), haystack: board.title.toLowerCase(), type: "board", board });
+const deckItem = (deck: DeckInfo): Item => ({ key: deck.path, kind: "deck", capture: false, path: deck.path, title: deck.title, icon: lineIcon("present"), tags: [], ...rowDates({ created: null, updated: null, modified: deck.modified }), haystack: deck.title.toLowerCase(), type: "deck", deck });
 
 /** Everything in the project at `folder`: its pages and cards (the project page itself left out), whiteboards and decks. */
 export function itemsOf(notes: readonly NoteMeta[], boards: readonly BoardInfo[], decks: readonly DeckInfo[], folder: string): Item[] {
@@ -84,8 +86,6 @@ export const NO_FILTERS: ItemFilters = { kind: "all", tag: null, updated: "any",
 
 export const hasFilters = (f: ItemFilters) => f.kind !== "all" || f.tag !== null || f.updated !== "any" || f.created !== "any";
 
-const within = (millis: number | null, span: Span): boolean => millis !== null && millis >= span.from && millis < span.to;
-
 export interface Context {
   query: Query;
   /** Paths the full-text search found for the typed words, once it has answered. */
@@ -101,15 +101,9 @@ export function filterItems(items: readonly Item[], filters: ItemFilters, { quer
   return items.filter((item) => {
     if (filters.kind !== "all" && item.kind !== filters.kind) return false;
     if (filters.tag !== null && !item.tags.includes(filters.tag)) return false;
-    if (updated && !within(item.updated, updated)) return false;
-    if (created && !within(item.created, created)) return false;
-    if (query.updated && !within(item.updated, query.updated)) return false;
-    if (query.created && !within(item.created, query.created)) return false;
-    if (query.on && !within(item.updated, query.on) && !within(item.created, query.on)) return false;
+    if (!passesDates(item, updated, created, query)) return false;
     if (query.tags.some((t) => !item.tags.includes(t))) return false;
     if (query.types.some((t) => item.type !== t && item.kind !== t)) return false;
-    if (query.after !== null && item.updated < query.after) return false;
-    if (query.before !== null && item.updated >= query.before) return false;
     return query.words.every((w) => item.haystack.includes(w)) || Boolean(hits?.has(item.path));
   });
 }

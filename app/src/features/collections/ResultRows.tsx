@@ -5,7 +5,7 @@ import "../dashboard/dashboard.css";
 
 import type { KeyboardEvent, MouseEvent } from "react";
 
-import { relativeTime } from "../../lib/dates";
+import { relativeTime, stampDay } from "../../lib/dates";
 import type { NoteMeta, PropDef } from "../../lib/vault/types";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { NoteTile } from "../dashboard/NoteTiles";
@@ -34,10 +34,7 @@ export interface RowsProps {
 const label = (key: string) => BUILT_IN[key] ?? key;
 
 function cell(note: NoteMeta, key: string, defs: ReadonlyMap<string, PropDef>): string {
-  if (key === "updated" || key === "created") {
-    const value = valueOf(note, key);
-    return typeof value === "string" && value ? value.slice(0, 10) : relativeTime(note.modified);
-  }
+  if (key === "updated" || key === "created") return stampDay(valueOf(note, key)) || relativeTime(note.modified);
   if (key === "modified") return relativeTime(note.modified);
   if (key === "project") return note.project ?? "";
   if (key === "type") return note.kind;

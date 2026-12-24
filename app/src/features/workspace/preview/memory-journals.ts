@@ -29,7 +29,7 @@ export class MemoryJournals extends MemoryReferences implements JournalOps {
     const folder = this.journalFolder(project);
     const path = `projects/${folder}/journal/${date.slice(0, 4)}/${date}.md`;
     if (this.data.files[path]) return this.get(path);
-    const stamp = stamps(this.now()).rfc3339;
+    const stamp = stamps(this.now()).stamp;
     let prefix = "";
     for (const [key, value] of [["id", newId(this.now())], ["title", date], ["type", "journal"], ["created", stamp], ["updated", stamp]] as const) prefix = setFrontmatterKey(prefix, key, value, "\n");
     return this.put(path, prefix);
@@ -44,7 +44,7 @@ export class MemoryJournals extends MemoryReferences implements JournalOps {
     const piece = markdown.trim() + eol;
     const named = title ? body.split(/\r?\n/).some((line) => /^#{1,6}[ \t]+/.test(line) && line.replace(/^#{1,6}[ \t]+/, "").trim() === title) : true;
     const added = named ? lead + piece : `${lead}${lead ? eol : ""}## ${title}${eol}${piece}`;
-    const next = setFrontmatterKey(prefix, "updated", stamps(this.now()).rfc3339, eol);
+    const next = setFrontmatterKey(prefix, "updated", stamps(this.now()).stamp, eol);
     return this.put(day.meta.path, next + added);
   }
 

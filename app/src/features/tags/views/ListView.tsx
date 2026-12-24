@@ -3,6 +3,7 @@
 
 import { useShallow } from "zustand/shallow";
 
+import { readableDate } from "../../../lib/dates";
 import type { NoteMeta, PropDef, TagSchema } from "../../../lib/vault/types";
 import { CALCULATED, CalculatedCue, ProblemChip } from "../formula/FormulaMark";
 import { formulaText, isFormula } from "../formula/rows";
@@ -18,12 +19,12 @@ import { ParentChip } from "../sub-items";
 import type { ViewProps } from "./types";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 
-/** A value as a short label: lists joined, dates as written, ticks as ✓. */
+/** A value as a short label: lists joined, dates in words, ticks as ✓. */
 export function shortValue(value: unknown, def: PropDef | undefined): string {
   if (value === null || value === undefined || value === "") return "";
   if (Array.isArray(value)) return value.join(", ");
   if (def?.type === "checkbox") return value === true || value === "true" ? "✓" : "";
-  return String(value);
+  return def?.type === "date" ? readableDate(value) : String(value);
 }
 
 /** A relation's note ids as the notes' titles, as the table's relation cell

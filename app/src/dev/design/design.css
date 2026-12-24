@@ -1,5 +1,10 @@
 /* The design-system page: layout only. Every colour, size and radius is a token. */
 
+/* This page is one long part: the window scrolls it. */
+#root:has(> * .design-page, > .design-page) {
+  overflow: visible;
+}
+
 .design-page {
   min-height: 100vh;
   background: var(--color-canvas);

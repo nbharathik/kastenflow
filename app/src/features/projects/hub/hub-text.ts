@@ -1,10 +1,10 @@
 // The short phrases a project card and row are made of. Pure.
 
+import { daysBetween, isoDay } from "../../../lib/dates";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
 
 const SAME_YEAR = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
 const OTHER_YEAR = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -14,8 +14,8 @@ export function agoShort(modified: number, now: number): string {
   const ms = Math.max(0, now - modified);
   if (ms < 45_000) return "just now";
   if (ms < HOUR) return `${Math.max(1, Math.round(ms / MINUTE))} min ago`;
-  if (ms < DAY) return `${Math.round(ms / HOUR)} h ago`;
-  const days = Math.round(ms / DAY);
+  const days = daysBetween(isoDay(new Date(modified)), isoDay(new Date(now)));
+  if (days <= 0) return `${Math.round(ms / HOUR)} h ago`;
   if (days === 1) return "yesterday";
   if (days < 7) return `${days} days ago`;
   const then = new Date(modified);

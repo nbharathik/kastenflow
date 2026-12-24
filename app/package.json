@@ -13,6 +13,7 @@
     "build": "node ../scripts/build-wasm.mjs --if-stale --install && tsc --noEmit && vite build",
     "typecheck": "node ../scripts/build-wasm.mjs --if-stale --install && tsc --noEmit",
     "test": "vitest run",
+    "test:days": "node ../scripts/test-days.mjs",
     "test:watch": "vitest",
     "tauri": "tauri",
     "tauri:test": "node ../scripts/test-launch.mjs"

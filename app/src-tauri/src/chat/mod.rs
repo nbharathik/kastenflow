@@ -86,7 +86,7 @@ pub struct ChatRequest {
     #[serde(default)]
     pub context: Vec<ContextChip>,
     /// The person's day, YYYY-MM-DD, for the prompt's "today" (an addition
-    /// to the contract); UTC's day when not given.
+    /// to the contract); today when not given.
     #[serde(default)]
     pub date: Option<String>,
     /// What the person set for the thread's model; checked against what the

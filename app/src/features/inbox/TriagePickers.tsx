@@ -3,10 +3,12 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { dayFrom, isDay, shortDay } from "../../lib/dates";
+import { dayFrom, shortDay } from "../../lib/dates";
+import { readTyped } from "../../lib/typed-day";
 import type { Collection } from "../../lib/vault/collection-types";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Picker, type PickerOption } from "../library/Picker";
+import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { joinCollection, deferCard } from "./triage-actions";
 import { joinTags, whyNotJoin } from "./join";
@@ -81,6 +83,7 @@ const LATER: readonly { key: Later; label: string }[] = [
 export function LaterAction({ card, open, onOpen, onClose, hint }: PickerProps) {
   const within = useRef<HTMLSpanElement>(null);
   const today = dayFrom(0);
+  const weekStart = usePrefs((s) => s.weekStart);
   const options: PickerOption[] = LATER.map(({ key, label }) => ({ key, label, detail: shortDay(laterDay(key, today)) }));
   const pick = (day: string) => {
     onClose();
@@ -92,14 +95,17 @@ export function LaterAction({ card, open, onOpen, onClose, hint }: PickerProps) 
       {open && (
         <Picker
           label="Put off until"
-          placeholder="Pick a time, or type a day like 2026-10-20…"
+          placeholder="Pick a time, or type a day: 2 oct, next friday…"
           options={options}
           within={within}
           onClose={onClose}
           onPick={(key) => pick(laterDay(key as Later, today))}
           create={{
-            label: (text) => (isDay(text) && text > today ? `Put off until ${shortDay(text)}` : null),
-            run: (text) => pick(text),
+            label: (text) => {
+              const day = readTyped(text, { weekStart })?.value;
+              return day && day > today ? `Put off until ${shortDay(day)}` : null;
+            },
+            run: (text) => pick(readTyped(text, { weekStart })!.value),
           }}
         />
       )}

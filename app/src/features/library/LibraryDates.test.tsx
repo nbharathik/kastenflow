@@ -77,9 +77,9 @@ describe("date filters", () => {
     expect(titles().sort()).toEqual(["Sunday note", "Wednesday note"]);
   });
 
-  it("take a month from the month field", () => {
+  it("take a month, stepping back from this one", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Created:/ }));
-    fireEvent.change(screen.getByLabelText("Created: a month"), { target: { value: "2026-08" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Created: a month" })).getByRole("button", { name: "Month before" }));
     expect(titles()).toEqual(["Old note"]);
     expect(stored().filters.created).toBe("month:2026-08");
     expect(screen.getByRole("button", { name: /^Created: Created: / }).textContent).toMatch(/2026/);
@@ -88,15 +88,20 @@ describe("date filters", () => {
   it("take a custom range, waiting while it is backwards", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Updated:/ }));
     const group = screen.getByRole("group", { name: "Updated: a range" });
-    fireEvent.change(within(group).getByLabelText("From"), { target: { value: "2026-09-21" } });
+    const type = (field: "from" | "to", text: string) => {
+      const input = within(group).getByRole("combobox", { name: `Updated ${field}` });
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.keyDown(input, { key: "Enter" });
+    };
+    type("from", "21 sep 2026");
     expect(titles()).toEqual(["Wednesday note"]);
     expect(stored().filters.updated).toBe("range:2026-09-21..");
-    fireEvent.change(within(group).getByLabelText("To"), { target: { value: "2026-09-22" } });
+    type("to", "2026-09-22");
     expect(titles()).toEqual([]);
     // An end before the start changes nothing yet.
-    fireEvent.change(within(group).getByLabelText("To"), { target: { value: "2026-09-01" } });
+    type("to", "2026-09-01");
     expect(stored().filters.updated).toBe("range:2026-09-21..2026-09-22");
-    fireEvent.change(within(group).getByLabelText("To"), { target: { value: "2026-09-23" } });
+    type("to", "2026-09-23");
     expect(titles()).toEqual(["Wednesday note"]);
   });
 

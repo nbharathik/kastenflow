@@ -202,7 +202,7 @@ pub(crate) fn plan(ctx: &Context, backup: &Backup, warnings: Warnings) -> Result
     let named = |id: &str| index.get(id).map(|&i| titles[i].clone());
     let path_of = |id: &str| index.get(id).map(|&i| paths[i].clone());
 
-    let now = ctx.now.rfc3339();
+    let now = ctx.now.stamp();
     for (i, (key, card)) in cards.iter().enumerate() {
         ctx.watch.step(ImportStage::Preparing, i, cards.len())?;
         let Some(over) = coming(&standings[i], &titles[i], &mut plan.warnings) else {
