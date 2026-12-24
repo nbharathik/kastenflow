@@ -9,6 +9,7 @@
 import "./find.css";
 
 import { editorViewCtx } from "@milkdown/kit/core";
+import { undo } from "@milkdown/kit/prose/history";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import type { Crepe } from "@milkdown/crepe";
 import { useEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
@@ -67,6 +68,8 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
   const [scope, setScope] = useState<Scope>("page");
   const [, changed] = useReducer((n: number) => n + 1, 0);
   const input = useRef<HTMLInputElement>(null);
+  /** Whether a replace was the last thing done here, with nothing typed since. */
+  const replaced = useRef(false);
   const under = scope === "sub" && subPages !== undefined;
   const results = useSubPageResults(subPages, under, query, options.matchCase, options.wholeWord);
   const sub = useSubPageReplace(subPages, query, options.matchCase, options.wholeWord, results);
@@ -107,8 +110,19 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
     writeFindOptions(next);
     setOptions(view, next);
   };
+  // A button that has nothing left to replace is switched off, and the focus would go with it.
+  const replace = (all: boolean, stay: boolean) => {
+    if (all) replaceAll(view, replacement);
+    else replaceCurrent(view, replacement);
+    replaced.current = true;
+    if (!stay) input.current?.focus();
+  };
   const keys = (event: ReactKeyboardEvent, enter: () => void) => {
-    if (event.key === "Escape") {
+    // Right after a replace, undo is for the page and not for the words in the field.
+    if (replaced.current && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      if (!undo(view.state, view.dispatch)) replaced.current = false;
+    } else if (event.key === "Escape") {
       event.preventDefault();
       close();
     } else if (event.key === "Enter" && !event.nativeEvent.isComposing) {
@@ -135,6 +149,7 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
           placeholder="Find in page"
           value={query}
           onChange={(e) => {
+            replaced.current = false;
             setText(e.target.value);
             setQuery(view, e.target.value);
           }}
@@ -179,10 +194,11 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
             placeholder="Replace with"
             value={replacement}
             onChange={(e) => {
+              replaced.current = false;
               setReplacement(e.target.value);
               sub.clearNote();
             }}
-            onKeyDown={(e) => keys(e, () => (under ? void sub.replaceAll(replacement) : replaceCurrent(view, replacement)))}
+            onKeyDown={(e) => keys(e, () => (under ? void sub.replaceAll(replacement) : replace(false, true)))}
           />
           {under ? (
             <button
@@ -196,10 +212,10 @@ export function FindBar({ view, find, onClose, subPages }: { view: EditorView; f
             </button>
           ) : (
             <>
-              <button type="button" className="ui-btn is-sm" disabled={matches.length === 0} onClick={() => replaceCurrent(view, replacement)}>
+              <button type="button" className="ui-btn is-sm" disabled={matches.length === 0} onClick={() => replace(false, matches.length > 1)}>
                 Replace
               </button>
-              <button type="button" className="ui-btn is-sm" disabled={matches.length === 0} onClick={() => replaceAll(view, replacement)}>
+              <button type="button" className="ui-btn is-sm" disabled={matches.length === 0} onClick={() => replace(true, false)}>
                 Replace all
               </button>
             </>

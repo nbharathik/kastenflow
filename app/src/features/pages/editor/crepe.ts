@@ -42,6 +42,7 @@ import { clipboardPlugin } from "./clipboard";
 import { pastedCells } from "./clipboard/cells";
 import { configureTextEscaping } from "./escaping";
 import { fileProviderCtx, type FileProvider } from "./files";
+import { keepFocus } from "./keep-focus";
 import { linkProviderCtx, type LinkProvider } from "./links";
 import { configureMarkdownStyle } from "./markdown-style";
 import { codeLanguagePicker } from "./menus/code-language";
@@ -177,6 +178,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pasteFiles)
     .use(pasteBig)
     .use(pasteLink)
+    .use(keepFocus)
     .use([clipboardPlugin, pastedCells].flat())
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
