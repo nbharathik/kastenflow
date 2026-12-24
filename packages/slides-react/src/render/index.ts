@@ -1,6 +1,7 @@
 export { SlideView } from "./SlideView.tsx";
 export type { SlideViewProps } from "./SlideView.tsx";
 export { SlideBoundary } from "./Boundary.tsx";
+export { citesWorks } from "./citations.ts";
 export { ScaledSlide } from "./ScaledSlide.tsx";
 export type { ScaledSlideProps } from "./ScaledSlide.tsx";
 export type { ImageUrl, SlideMode } from "./context.ts";

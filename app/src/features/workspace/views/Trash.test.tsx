@@ -85,6 +85,22 @@ describe("finding, picking and reading in the trash", () => {
     expect(screen.queryByRole("button", { name: /^Restore \d/ })).toBeNull();
   });
 
+  it("shows a project as one row with what it holds, and brings all of it back", async () => {
+    const vault = new MemoryVault({
+      "projects/trip/_project.md": "---\nid: 01TRIP\ntitle: Seaside trip\ntype: project\n---\n",
+      "projects/trip/pages/plan.md": "---\ntitle: Plan\n---\nTrain.\n",
+      "projects/trip/boards/map.canvas": '{"nodes":[],"edges":[]}',
+    });
+    await useWorkspace.getState().connect({ client: vault });
+    await useWorkspace.getState().trash("projects/trip/_project.md");
+    render(<Trash />);
+    await screen.findByText(/with 1 page and 1 board/);
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Restore" })));
+    await screen.findByText("The trash is empty.");
+    expect((await vault.boards()).map((b) => b.path)).toEqual(["projects/trip/boards/map.canvas"]);
+  });
+
   it("shows a page's text before it comes back", async () => {
     const vault = new MemoryVault(files);
     await useWorkspace.getState().connect({ client: vault });

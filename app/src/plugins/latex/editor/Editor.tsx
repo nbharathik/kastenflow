@@ -1,13 +1,15 @@
 // The source editor: one CodeMirror view for the open file. Each file keeps
 // its own state (so undo history stays with the file) while it is open in the
-// session. The owner hears changes through `hooks` and can replace the text
-// (after a merge, or when the disk's file is chosen) or move to a line through
-// the handle. A switch of light and dark reconfigures the theme in place.
+// session, and the view stays while its tab is only hidden. The owner hears
+// changes through `hooks` and can replace the text (after a merge, or when the
+// disk's file is chosen) or move to a line through the handle. A switch of
+// light and dark reconfigures the theme in place.
 
 import { EditorSelection, type EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
+import { useKept } from "../../../lib/use-kept";
 import { codemirrorTheme } from "../../../ui/codemirror-theme";
 import { createState, type EditorHooks, themeSlot } from "./setup";
 
@@ -43,25 +45,27 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor({ fileKey,
   const initialRef = useRef(initial);
   initialRef.current = initial;
 
+  useKept(
+    () => (view.current = new EditorView({ parent: host.current ?? undefined })),
+    (made) => {
+      made.destroy();
+      view.current = null;
+    },
+    [],
+  );
+
   useEffect(() => {
-    const created = new EditorView({ parent: host.current ?? undefined });
-    view.current = created;
-    const reflect = () => created.dispatch({ effects: themeSlot.reconfigure(codemirrorTheme()) });
+    const reflect = () => view.current?.dispatch({ effects: themeSlot.reconfigure(codemirrorTheme()) });
+    // It may have been switched while the tab was hidden.
+    reflect();
     const watch = new MutationObserver(reflect);
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    const cache = states.current;
-    return () => {
-      watch.disconnect();
-      created.destroy();
-      view.current = null;
-      cache.clear();
-      current.current = null;
-    };
+    return () => watch.disconnect();
   }, []);
 
   useEffect(() => {
     const v = view.current;
-    if (!v) return;
+    if (!v || current.current === fileKey) return;
     if (current.current !== null) states.current.set(current.current, v.state);
     current.current = fileKey;
     const known = states.current.get(fileKey);

@@ -165,7 +165,7 @@ export function ClipTool({ doc, path, scale, transformOf, onStop }: Props) {
       setClip(null);
       void context.reload();
     } catch (err) {
-      toast(`The figure could not be saved: ${err instanceof Error ? err.message : String(err)}`);
+      toast(`The figure could not be saved: ${err instanceof Error ? err.message : String(err)}`, "failed");
     } finally {
       setSaving(false);
     }

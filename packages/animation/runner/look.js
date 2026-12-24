@@ -1,0 +1,182 @@
+// What the app and an AI assistant see of a picture: the still of a moment as an SVG of its own, and a report of what stands where, so
+// that words outside the picture, words over words, small or pale words can be told in words.
+(() => {
+  "use strict";
+  const A = window.__anim;
+  const { round } = A;
+
+  const DROP = ["data-hit", "data-target", "data-w", "role", "tabindex", "aria-label", "aria-valuenow", "aria-valuemin", "aria-valuemax", "aria-valuetext", "aria-checked", "style", "id"];
+  /** The picture as SVG text without anything of the frame: what is hidden is left out, and each line of words keeps its width. */
+  const cleanCopy = () => {
+    const copy = A.root.cloneNode(true);
+    for (const node of [...copy.querySelectorAll('[display="none"],[data-hit]')]) node.remove();
+    for (const span of copy.querySelectorAll("tspan[data-w]")) {
+      // Fonts are not loaded in an SVG shown as a picture: with its length written in, a line has its place whatever font draws it.
+      if (Number(span.dataset.w) > 8) {
+        span.setAttribute("textLength", span.dataset.w);
+        span.setAttribute("lengthAdjust", "spacingAndGlyphs");
+      }
+    }
+    for (const node of copy.querySelectorAll("*")) {
+      for (const name of DROP) node.removeAttribute(name);
+      // In one order always, so the same picture is the same text however it was reached.
+      const names = node.getAttributeNames();
+      if (names.every((name, i) => !i || names[i - 1] < name)) continue;
+      const values = names.sort().map((name) => [name, node.getAttribute(name)]);
+      for (const [name] of values) node.removeAttribute(name);
+      for (const [name, value] of values) node.setAttribute(name, value);
+    }
+    for (const text of copy.querySelectorAll("text")) if (/^\s|\s{2}|\s$/.test(text.textContent)) text.setAttribute("xml:space", "preserve");
+    // A group that holds nothing any more, and one that says nothing.
+    for (const g of [...copy.querySelectorAll("g")].reverse()) {
+      if (!g.firstChild) g.remove();
+      else if (g.attributes.length === 0) g.replaceWith(...g.childNodes);
+    }
+    return copy;
+  };
+  const byLibrary = (node) => node === A.stage || node.nodeName === "SCRIPT" || node.nodeName === "STYLE";
+  /** Whether the program made a page of its own (HTML), beside the things of the library. */
+  A.hasPage = () => [...document.body.childNodes].some((n) => !byLibrary(n) && (n.nodeType === 1 || n.textContent.trim())) || [...A.stage.childNodes].some((n) => n !== A.root && !n.classList?.contains("layer"));
+
+  A.still = () => {
+    const layers = [...A.stage.querySelectorAll("canvas.layer")];
+    const pictures = layers.map((c) => `<image x="0" y="0" width="${A.W}" height="${A.H}" href="${c.toDataURL("image/png")}"/>`).join("");
+    const inside = new XMLSerializer().serializeToString(cleanCopy()).replace(/^<svg[^>]*>|<\/svg>$/g, "").replace(/ xmlns="[^"]*"/g, "");
+    const page = A.hasPage() ? pageText() : "";
+    return { svg: `${pictures}${page}${inside}`, plain: !page && !layers.length };
+  };
+  /** The program's own page as markup that stands by itself: its styles with it, its canvases as pictures. */
+  const pageText = () => {
+    const body = document.body.cloneNode(true);
+    const [mine, theirs] = [body.querySelectorAll("canvas"), document.body.querySelectorAll("canvas")];
+    mine.forEach((canvas, i) => {
+      const from = theirs[i];
+      if (from.classList.contains("layer")) return canvas.remove();
+      const image = document.createElement("img");
+      image.src = from.toDataURL("image/png");
+      image.setAttribute("style", `${from.getAttribute("style") ?? ""}`);
+      for (const c of from.classList) image.classList.add(c);
+      if (from.id) image.id = from.id;
+      canvas.replaceWith(image);
+    });
+    // Animations are held at this moment: their values are written in.
+    const [a, b] = [body.querySelectorAll("*"), document.body.querySelectorAll("*")];
+    const moving = new Set((document.getAnimations?.() ?? []).map((m) => m.effect?.target).filter(Boolean));
+    if (a.length === b.length) b.forEach((node, i) => {
+      if (!moving.has(node)) return;
+      const now = getComputedStyle(node);
+      a[i].setAttribute("style", `${node.getAttribute("style") ?? ""};animation:none;transition:none;transform:${now.transform};opacity:${now.opacity};color:${now.color};background-color:${now.backgroundColor};left:${now.left};top:${now.top};width:${now.width};height:${now.height}`);
+    });
+    body.querySelector("#things")?.remove();
+    for (const script of body.querySelectorAll("script")) script.remove();
+    const styles = [...document.head.querySelectorAll("style")].filter((s) => !s.dataset.own).map((s) => s.textContent).join("\n");
+    const holder = document.createElement("div");
+    holder.setAttribute("style", `position:relative;width:${A.W}px;height:${A.H}px;overflow:hidden;color:${A.css("text")};font-family:${A.theme.font}`);
+    if (styles) holder.appendChild(Object.assign(document.createElement("style"), { textContent: styles }));
+    holder.append(...body.childNodes);
+    return `<foreignObject x="0" y="0" width="${A.W}" height="${A.H}">${new XMLSerializer().serializeToString(holder)}</foreignObject>`;
+  };
+
+  // --- The report ------------------------------------------------------------------------------------------------------------------------------
+  const solid = (node) => {
+    let part = 1;
+    for (let n = node; n && n !== A.stage && n.nodeType === 1; n = n.parentNode) {
+      if (n.getAttribute("display") === "none") return 0;
+      part *= n.ownerSVGElement ? Number(n.getAttribute("opacity") ?? 1) : Number(getComputedStyle(n).opacity);
+    }
+    return part;
+  };
+  const lineOf = (node) => {
+    for (let n = node; n; n = n.parentNode) if (n.__thing) return n.__thing.line;
+    return null;
+  };
+  /** What is in the picture at this moment, in its own units. */
+  A.report = () => {
+    const frame = A.stage.getBoundingClientRect();
+    const k = A.W / (frame.width || 1);
+    const place = (r) => [round((r.left - frame.left) * k), round((r.top - frame.top) * k), round((r.right - frame.left) * k), round((r.bottom - frame.top) * k)];
+    const paper = A.rgba("background") ?? [255, 255, 255, 1];
+    const words = [];
+    const shapes = [];
+    let seen = 0;
+    const nodes = [...A.root.querySelectorAll("path,image,text")];
+    nodes.forEach((node, order) => {
+      if (node.hasAttribute("data-hit") || node.parentNode.__thing?.name === "tip") return;
+      const part = solid(node);
+      if (part < 0.05) return;
+      const box = place(node.getBoundingClientRect());
+      if (box[2] <= 0 || box[3] <= 0 || box[0] >= A.W || box[1] >= A.H) {
+        if (node.nodeName !== "text") return;
+      } else seen++;
+      if (node.nodeName !== "text") {
+        const fill = node.nodeName === "image" ? null : A.rgba(node.getAttribute("fill"));
+        if (fill) shapes.push({ order, box, colour: [fill[0], fill[1], fill[2], Number(node.getAttribute("fill-opacity") ?? 1) * part] });
+        return;
+      }
+      const said = node.textContent.trim();
+      if (!said || part < 0.4) return;
+      const m = node.getScreenCTM();
+      const size = Number(node.getAttribute("font-size")) * Math.hypot(m.a, m.b) * k;
+      for (const span of node.children.length ? [node] : []) {
+        // The room of the letters themselves, without the space between lines.
+        const h = box[3] - box[1];
+        const lines = new Set([...span.children].map((c) => c.getAttribute("y"))).size || 1;
+        const trim = Math.min(h * 0.16, (size * 0.25) / 1);
+        words.push({ text: said.slice(0, 60), box: [box[0], box[1] + trim, box[2], box[3] - trim], size: round(size), solid: round(part), lines, line: lineOf(node), order, weight: Number(node.getAttribute("font-weight") ?? 400), fill: A.rgba(node.getAttribute("fill")) });
+      }
+    });
+    for (const word of words) {
+      const mid = [(word.box[0] + word.box[2]) / 2, (word.box[1] + word.box[3]) / 2];
+      let ground = paper;
+      for (const shape of shapes) if (shape.order < word.order && mid[0] > shape.box[0] && mid[0] < shape.box[2] && mid[1] > shape.box[1] && mid[1] < shape.box[3]) ground = A.over(shape.colour, ground);
+      word.contrast = word.fill ? round(A.contrast(A.over([word.fill[0], word.fill[1], word.fill[2], 1], ground), ground)) : 21;
+      delete word.fill;
+      delete word.order;
+    }
+    if (A.hasPage()) {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement;
+        if (!parent || parent.closest("svg#things,script,style") || !node.textContent.trim()) continue;
+        const part = solid(parent);
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const r = range.getBoundingClientRect();
+        if (part < 0.4 || !r.width) continue;
+        const style = getComputedStyle(parent);
+        words.push({ text: node.textContent.trim().slice(0, 60), box: place(r), size: round(Number.parseFloat(style.fontSize) * k), solid: round(part), lines: 1, line: null, weight: Number(style.fontWeight) || 400, contrast: 21 });
+      }
+      seen += document.body.querySelectorAll("*").length > 2 ? 1 : 0;
+    }
+    // Whole things that are cut off by the edge. A curve or a line may run out of the picture on purpose, and so may what covers it all.
+    const out = [];
+    for (const thing of A.things) {
+      if (!["circle", "ellipse", "rect", "formula", "picture", "icon", "control"].includes(thing.kind) || !thing.node.isConnected || solid(thing.node) < 0.4) continue;
+      const [l, t, r, b] = thing.stageBox();
+      const over = Math.max(-l, -t, r - A.W, b - A.H);
+      if (over > 4 && r > 0 && b > 0 && l < A.W && t < A.H && !((l <= 0 && r >= A.W) || (t <= 0 && b >= A.H))) out.push({ name: `The ${thing.name ?? thing.kind}`, line: thing.line });
+    }
+    // A canvas layer counts as something to see when any of it is painted.
+    for (const canvas of A.stage.querySelectorAll("canvas")) {
+      const small = document.createElement("canvas");
+      small.width = 48;
+      small.height = 27;
+      const ctx = small.getContext("2d");
+      ctx.drawImage(canvas, 0, 0, 48, 27);
+      if (ctx.getImageData(0, 0, 48, 27).data.some((v, i) => i % 4 === 3 && v > 8)) seen++;
+    }
+    return { words, seen, out: out.slice(0, 20), cost: round(A.cost ?? 0) };
+  };
+  /** A short mark of what is drawn now: two moments with the same mark look the same. */
+  A.mark = () => {
+    let text = "";
+    try {
+      text = A.still().svg;
+    } catch {
+      return "";
+    }
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+    return `${h.toString(36)}-${text.length}`;
+  };
+})();

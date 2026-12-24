@@ -9,7 +9,8 @@
 //! (`env`), its command line and MCP config (`args`, `mcp`), the child process
 //! (`process`), what its output means (`claude`, `opencode`, `items`), the
 //! turn that turns that into chat events (`drive`), and the commands the
-//! window calls (`commands`, `detect`).
+//! window calls (`commands`, `detect`, which asks a program about itself in an
+//! `empty_folder`).
 
 pub mod approvals;
 pub mod args;
@@ -18,6 +19,7 @@ pub mod claude;
 pub mod commands;
 pub mod detect;
 pub mod drive;
+mod empty_folder;
 pub mod env;
 pub mod explain;
 pub mod items;

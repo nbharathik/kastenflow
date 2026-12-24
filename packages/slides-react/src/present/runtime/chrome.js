@@ -1,57 +1,19 @@
-// What a presentation has besides its slides: the keys, the laser pointer, the box that takes a slide number,
-// and the list of keys. It is written against reveal.js and the DOM alone, without
-// imports, so the presentation in the app and the exported web page (which pastes it in) behave alike.
+// What a presentation has besides its slides: what its keys do, the laser pointer, the black and the white screen, the box that takes a
+// slide number, and the list of keys. It is written against reveal.js and the DOM alone, with the table of keys beside it (keys.js), so
+// the presentation in the app and the exported web page (which pastes both in) behave alike.
 
-/**
- * The keys of a presentation, as the list in the show says them: the keys, and what they do. The editor's keyboard shortcuts and its
- * "Presenting" card read this same list, so the show and the help for it cannot differ.
- */
-export const SHOW_KEYS = [
-  ["→  Space", "Next step, then the next slide"],
-  ["←  Shift Space", "Back a step, then the slide before"],
-  ["↓  ↑", "Into and out of the backup slides"],
-  ["O", "Overview of all the slides"],
-  ["1 2 … Enter", "Go to a slide by its number"],
-  ["B", "Black screen"],
-  ["W", "White screen"],
-  ["L", "Laser pointer"],
-  ["F", "Full screen"],
-  ["?", "This list"],
-];
-
-/** The keys the show adds when it can draw on the slide (the app's show; the exported page cannot). */
-export const INK_KEYS = [
-  ["P", "Pen"],
-  ["H", "Highlighter"],
-  ["E", "Clear the ink on this slide"],
-];
-
-/** The keys the show adds when the presenter's view can be opened, and when the show can be left. */
-export const PRESENTER_KEY = ["S", "Presenter view"];
-export const LEAVE_KEY = ["Esc", "Close what is open, then leave"];
-
-/** The keys of the presenter's own window, which times the talk. */
-export const TIMER_KEYS = [
-  ["T", "Pause or start the timer"],
-  ["R", "Start the timer again"],
-];
+import { make, typingIn } from "./dom.js";
+import { INK_KEYS, LEAVE_KEY, PRESENTER_KEY, SHOW_KEYS, actionOf, isMove, showsAgain } from "./keys.js";
+import { attachToolbar } from "./toolbar.js";
 
 // How near the bottom edge the mouse must come to bring up the toolbar: 96 pixels, or 8% of the screen's height where that is
 // more (on a screen 2160 pixels high the toolbar is drawn larger, and the way to it is longer).
 const EDGE = 96;
 const EDGE_SHARE = 0.08;
 
-const DIGITS =[48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105];
-
-function make(doc, tag, className, text) {
-  const node = doc.createElement(tag);
-  node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 /**
- * Gives a running reveal.js the presentation's keys and tools.
+ * Gives a running reveal.js the presentation's keys and tools. reveal.js's own keys are to be off (config.js): it goes by the place of
+ * a key and not by its character, and drops every key but its own while the screen is black.
  *
  * @param {object} reveal a started reveal.js
  * @param {HTMLElement} host an empty element inside the deck's window to put the tools in
@@ -63,20 +25,18 @@ function make(doc, tag, className, text) {
  * @param {HTMLElement} [options.fullscreenTarget] what F fills when it is the page's own full screen
  * @param {boolean} [options.toolbar] show the mouse toolbar at the bottom left while the pointer moves; off when left out (the exported page has none)
  * @param {{ list(): Promise<{label: string, primary?: boolean, current?: boolean}[]>, swap(): void, moveTo(label: string): void, identify?(): void }} [options.screens] the displays the show may be on; the toolbar offers a menu of them
- * @param {{ keys?: [number[], (event: KeyboardEvent) => void][], tools?: [string, string, string, string, () => void][], escape?: () => boolean }} [options.extras] more keys and toolbar buttons (the app's pen and highlighter); `escape` returns true when it used the Esc
+ * @param {{ keys?: Record<string, () => void>, tools?: [string, string, string, string, () => void][], escape?: () => boolean }} [options.extras] what more keys do, by their action, and more toolbar buttons (the app's pen and highlighter); `escape` returns true when it used the Esc
  * @param {boolean} [options.zoomPictures] a click on a picture shows it large; on when left out
- * @returns {{ destroy(): void, laser(on?: boolean): boolean, white(on?: boolean): boolean, hints(on?: boolean): boolean, setPressed(id: string, on: boolean): void }}
+ * @param {(on: boolean) => void} [options.onWhite] called when the white screen comes and when it goes
+ * @returns {{ destroy(): void, laser(on?: boolean): boolean, white(on?: boolean): boolean, uncover(): boolean, hints(on?: boolean): boolean, fullscreen(): void, setPressed(id: string, on: boolean): void }}
  */
 export function attachChrome(reveal, host, options = {}) {
   const doc = host.ownerDocument;
   const win = doc.defaultView;
-  const bound = [];
   let laserOn = false;
   let typed = "";
   let typedTimer = 0;
   let hintsBox = null;
-  let screenMenu = null;
-  let laserButton = null;
   let toolbar = null;
 
   const dot = make(doc, "div", "ks-show-laser");
@@ -89,13 +49,8 @@ export function attachChrome(reveal, host, options = {}) {
   whiteBox.hidden = true;
   host.append(dot, jumpBox, whiteBox);
   const extras = options.extras ?? {};
-
-  const bind = (codes, run) => {
-    for (const code of codes) {
-      reveal.addKeyBinding(code, run);
-      bound.push(code);
-    }
-  };
+  // P is the pen where the show can draw; it goes back a slide where it cannot (the exported page).
+  const pen = Boolean(extras.keys?.pen);
 
   // The laser pointer: a red dot at the pointer, and no other pointer.
   const move = (event) => {
@@ -106,7 +61,7 @@ export function attachChrome(reveal, host, options = {}) {
     laserOn = on;
     (host.parentElement ?? host).classList.toggle("ks-show-laser-on", on);
     dot.hidden = true;
-    laserButton?.setAttribute("aria-pressed", String(on));
+    toolbar?.press("laser", on);
     if (on) win.addEventListener("pointermove", move);
     else win.removeEventListener("pointermove", move);
     return laserOn;
@@ -144,7 +99,10 @@ export function attachChrome(reveal, host, options = {}) {
       closeZoom();
     });
     host.append(zoomed);
-    told(image.closest("[data-el]")?.getAttribute("data-el") ?? null);
+    const id = image.closest("[data-el]")?.getAttribute("data-el") ?? null;
+    // Left on it for a presenter's window that comes while the picture is up.
+    if (id !== null) zoomed.dataset.picture = id;
+    told(id);
   };
   const pictures = options.zoomPictures === false ? null : reveal.getSlidesElement?.();
   pictures?.addEventListener("click", zoom);
@@ -153,16 +111,51 @@ export function attachChrome(reveal, host, options = {}) {
   const MOVED = ["slidechanged", "fragmentshown", "fragmenthidden", "overviewshown", "paused"];
   for (const type of MOVED) reveal.on?.(type, closeZoom);
 
-  // One screen at a time: the white one goes when the black one comes, and the black one when the white one comes.
+  // One screen at a time: the white one goes when the black one comes, and the black one when the white one comes. Nothing moves on by
+  // itself under either (reveal.js holds a talk that does while its black screen is up; here it is held for the white one).
+  let heldBack = false;
+  const blank = () => Boolean(reveal.isPaused?.()) || !whiteBox.hidden;
+  // The tools stay in reach over the empty screen, and the presenter's pointer does not show on it (present.css).
+  const covered = () => {
+    host.classList.toggle("is-blank", blank());
+    toolbar?.press("black", Boolean(reveal.isPaused?.()));
+    toolbar?.press("white", !whiteBox.hidden);
+  };
   const white = (on = whiteBox.hidden) => {
+    if (on === !whiteBox.hidden) return on;
     if (on) closeZoom();
     whiteBox.hidden = !on;
-    if (on && reveal.isPaused?.()) reveal.togglePause();
-    toolbar?.querySelector('[data-tool="white"]')?.setAttribute("aria-pressed", String(on));
+    // Said before the black screen goes, so that nobody is told of a slide that is not to be seen.
+    options.onWhite?.(on);
+    if (on && reveal.isPaused?.()) reveal.togglePause(false);
+    if (on && reveal.isAutoSliding?.()) {
+      heldBack = true;
+      reveal.toggleAutoSlide(false);
+    } else if (!on && heldBack) {
+      heldBack = false;
+      reveal.toggleAutoSlide(true);
+    }
+    covered();
     return on;
+  };
+  /** Brings the slide back from under a black or a white screen; says whether one was up. */
+  const uncover = () => {
+    if (!blank()) return false;
+    if (!whiteBox.hidden) white(false);
+    else reveal.togglePause(false);
+    return true;
   };
   const dropWhite = () => void white(false);
   reveal.on?.("paused", dropWhite);
+  reveal.on?.("paused", covered);
+  reveal.on?.("resumed", covered);
+  // A click on the empty screen brings the slide back, and is not also a click on what is under it (reveal.js does this for the black
+  // one). A swipe does not move the slides under it.
+  whiteBox.addEventListener("click", (event) => {
+    event.stopPropagation();
+    white(false);
+  });
+  reveal.getRevealElement?.()?.querySelector(".pause-overlay")?.setAttribute("data-prevent-swipe", "");
 
   // A slide number typed on the keys, gone to with Enter.
   const clearTyped = () => {
@@ -177,12 +170,14 @@ export function attachChrome(reveal, host, options = {}) {
     win.clearTimeout(typedTimer);
     typedTimer = win.setTimeout(clearTyped, 4000);
   };
+  // A slide asked for by its number is shown, as it begins, also from under a black or a white screen.
   const go = () => {
     const target = options.locate?.(Number(typed));
     clearTyped();
     if (target) {
       if (reveal.isOverview()) reveal.toggleOverview(false);
-      reveal.slide(target[0], target[1]);
+      reveal.slide(target[0], target[1], -1);
+      uncover();
     }
   };
 
@@ -212,52 +207,95 @@ export function attachChrome(reveal, host, options = {}) {
     else void (options.fullscreenTarget ?? doc.documentElement).requestFullscreen?.().catch(() => {});
   };
 
-  const advance = (event) => {
-    if (reveal.isOverview()) reveal.toggleOverview(false);
-    if (event.shiftKey) reveal.left();
-    else reveal.right();
-  };
-
-  bind([32], advance);
-  // A clicker's page keys and N and P mean the next slide and the last: never into the backup slides.
-  const nextSlide = () => reveal.right();
-  const prevSlide = () => reveal.left();
-  bind([34, 78], nextSlide);
-  // P is the pen where the show can draw; it goes back a slide where it cannot (the exported page).
-  const taken = new Set((extras.keys ?? []).flatMap(([codes]) => codes));
-  bind(taken.has(80) ? [33] : [33, 80], prevSlide);
-  for (const [codes, run] of extras.keys ?? []) bind(codes, run);
-  bind([87], () => white());
-  bind([40], (event) => {
-    if (reveal.hasVerticalSlides()) reveal.down({ skipFragments: !event.altKey });
-    else reveal.next({ skipFragments: event.altKey });
-  });
-  bind([38], (event) => {
-    if (reveal.hasVerticalSlides()) reveal.up({ skipFragments: !event.altKey });
-    else reveal.prev({ skipFragments: event.altKey });
-  });
-  bind([76], () => laser());
-  bind([70], fill);
-  // F5 starts a show elsewhere; inside one it must not reload the page the show is in.
-  bind([116], () => {});
-  bind([83], () => options.onPresenter?.());
-  // "/" alone is a clicker's black-screen button; with Shift it is "?".
-  bind([63, 191], (event) => (event.keyCode === 191 && !event.shiftKey ? reveal.togglePause() : hints()));
-  bind(DIGITS, (event) => type(String(event.keyCode >= 96 ? event.keyCode - 96 : event.keyCode - 48)));
-  bind([13], () => {
-    if (typed !== "") go();
-    else if (reveal.isOverview()) reveal.toggleOverview(false);
-  });
-  bind([27], () => {
-    if (screenMenu !== null) closeScreenMenu();
-    else if (zoomed !== null) closeZoom();
-    else if (!whiteBox.hidden) white(false);
+  const leave = () => {
+    if (toolbar?.closeMenu()) return;
+    if (zoomed !== null) closeZoom();
     else if (extras.escape?.()) return;
     else if (hintsBox !== null) hints(false);
     else if (typed !== "") clearTyped();
     else if (reveal.isOverview()) reveal.toggleOverview(false);
     else options.onExit?.();
-  });
+  };
+
+  // What each key does. Next and back never go into the backup slides: those are down and up, which go past the steps of a slide (and
+  // step like next and back in a deck that has none).
+  const last = () => Math.max((reveal.getHorizontalSlides?.() ?? []).length - 1, 0);
+  const run = {
+    next(event) {
+      // In the overview the space bar takes the slide it is on, and goes on from it.
+      if (event?.key === " " && reveal.isOverview()) reveal.toggleOverview(false);
+      reveal.right({ skipFragments: Boolean(event?.altKey) });
+    },
+    back(event) {
+      if (event?.key === " " && reveal.isOverview()) reveal.toggleOverview(false);
+      reveal.left({ skipFragments: Boolean(event?.altKey) });
+    },
+    down(event) {
+      if (reveal.hasVerticalSlides()) reveal.down({ skipFragments: !event.altKey });
+      else reveal.next({ skipFragments: event.altKey });
+    },
+    up(event) {
+      if (reveal.hasVerticalSlides()) reveal.up({ skipFragments: !event.altKey });
+      else reveal.prev({ skipFragments: event.altKey });
+    },
+    first: () => reveal.slide(0, 0, -1),
+    last: () => reveal.slide(last(), 0, -1),
+    go() {
+      if (typed !== "") go();
+      else if (reveal.isOverview()) reveal.toggleOverview(false);
+    },
+    overview: () => reveal.toggleOverview(),
+    black: () => reveal.togglePause(),
+    white: () => white(),
+    laser: () => laser(),
+    fullscreen: fill,
+    keys: () => hints(),
+    presenter: () => options.onPresenter?.(),
+    leave,
+    ...extras.keys,
+  };
+
+  const taken = (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  // While a black or a white screen is up, a key that would move the talk, or leave it, brings the slide back and does nothing else that
+  // time: the room looks at an empty screen, and nobody can see what would move under it. So is the key held down until it is let go.
+  // Heard before anything that is open under the screen (a panel, a link that has the focus).
+  let woke = "";
+  const onKeyFirst = (event) => {
+    const place = event.code || event.key;
+    if (!(event.repeat && place === woke)) {
+      woke = "";
+      const action = actionOf(event, pen);
+      if (!blank() || !showsAgain(action) || (action === "go" && typed !== "")) return;
+      uncover();
+      woke = place;
+    }
+    taken(event);
+  };
+  win.addEventListener("keydown", onKeyFirst, true);
+
+  const onKey = (event) => {
+    const action = actionOf(event, pen);
+    if (action === "reload") {
+      // A key that loads the page again would end the show. The exported page keeps the browser's own, but for F5, which starts a show elsewhere.
+      if (event.key === "F5" || options.onExit) event.preventDefault();
+      return;
+    }
+    if (action === null || typingIn(doc.activeElement)) return;
+    const figure = /^[0-9]$/.test(action);
+    if (!figure && action !== "auto" && !run[action]) return;
+    event.preventDefault();
+    // A key takes the talk in hand: it stops moving on by itself until A starts that again.
+    const moving = Boolean(reveal.isAutoSliding?.());
+    reveal.toggleAutoSlide?.(action === "auto" && !moving);
+    // A key held down goes on through the slides; it does not flick a screen on and off, or close one thing after another.
+    if (event.repeat && !isMove(action)) return;
+    if (figure) type(action);
+    else run[action]?.(event);
+  };
+  doc.addEventListener("keydown", onKey);
 
   // The arrows show while the pointer moves, and go when it rests.
   const stage = host.parentElement;
@@ -280,112 +318,58 @@ export function attachChrome(reveal, host, options = {}) {
   };
   win.addEventListener("pointermove", wake);
 
-  // The toolbar: the mouse's way to the keys. Each button runs what its key runs.
-  const closeScreenMenu = () => {
-    screenMenu?.remove();
-    screenMenu = null;
-    toolbar?.removeAttribute("data-open");
+  // The buttons of the toolbar. Those that move the talk bring the slide back first, as their keys do.
+  const shown = (move) => () => {
+    if (!uncover()) move();
   };
-  // A press anywhere but in the toolbar puts the menu away.
-  const outside = (event) => {
-    if (screenMenu !== null && !toolbar?.contains(event.target)) closeScreenMenu();
-  };
-  const openScreenMenu = async () => {
-    if (screenMenu !== null) return closeScreenMenu();
-    const screens = options.screens;
-    if (!screens || !toolbar) return;
-    const shown = await Promise.resolve(screens.list()).catch(() => []);
-    if (screenMenu !== null || !toolbar) return;
-    screenMenu = make(doc, "div", "ks-show-menu");
-    screenMenu.setAttribute("role", "menu");
-    screenMenu.setAttribute("aria-label", "Screen to show on");
-    const item = (text, run, checked) => {
-      const row = make(doc, "button", "ks-show-menu-item", text);
-      row.type = "button";
-      row.tabIndex = -1;
-      row.setAttribute("role", checked === undefined ? "menuitem" : "menuitemradio");
-      if (checked !== undefined) row.setAttribute("aria-checked", String(checked));
-      row.addEventListener("mousedown", (e) => e.preventDefault());
-      row.addEventListener("click", (e) => {
-        e.stopPropagation();
-        closeScreenMenu();
-        run();
-      });
-      screenMenu.append(row);
-    };
-    if (shown.length < 2) screenMenu.append(make(doc, "p", "ks-show-menu-note", "There is only one screen."));
-    else {
-      item("Swap screens", () => screens.swap());
-      shown.forEach((s, i) => item(`${i + 1}. ${s.label}${s.primary ? " (main)" : ""}`, () => screens.moveTo(s.label), Boolean(s.current)));
-      if (screens.identify) item("Identify screens", () => screens.identify());
-    }
-    toolbar.setAttribute("data-open", "");
-    toolbar.append(screenMenu);
-  };
-  const tools = [
-    ["previous", "‹", "Previous slide", "←", prevSlide],
-    ["next", "›", "Next slide", "→", nextSlide],
-    ["overview", "▦", "Overview of all the slides", "O", () => reveal.toggleOverview()],
-    ["laser", "●", "Laser pointer", "L", () => laser()],
-    ...(extras.tools ?? []),
-    ["black", "■", "Black screen", "B", () => reveal.togglePause()],
-    ["white", "□", "White screen", "W", () => white()],
-    ...(options.onPresenter ? [["presenter", "▤", "Presenter view", "S", () => options.onPresenter()]] : []),
-    ...(options.screens ? [["screen", "⇄", "Screen to show on", "", openScreenMenu]] : []),
-    ["fullscreen", "⛶", "Full screen", "F", fill],
-    ["keys", "?", "All keys", "?", () => hints()],
-    ...(options.onExit ? [["end", "✕", "End the show", "Esc", () => options.onExit()]] : []),
-  ];
   if (options.toolbar) {
-    toolbar = make(doc, "div", "ks-show-toolbar");
-    toolbar.setAttribute("role", "toolbar");
-    toolbar.setAttribute("aria-label", "Slide show tools");
-    for (const [id, glyph, label, key, run] of tools) {
-      const button = make(doc, "button", "ks-show-tool", glyph);
-      button.type = "button";
-      // Keys already do all of this; a focused button would also act on Space and Enter, which belong to the show.
-      button.tabIndex = -1;
-      button.dataset.tool = id;
-      button.setAttribute("aria-label", label);
-      button.title = key ? `${label} (${key})` : label;
-      button.addEventListener("mousedown", (e) => e.preventDefault());
-      button.addEventListener("click", (e) => {
-        e.stopPropagation();
-        run();
-      });
-      if (id === "laser") {
-        laserButton = button;
-        button.setAttribute("aria-pressed", String(laserOn));
-      }
-      toolbar.append(button);
-    }
-    host.append(toolbar);
-    win.addEventListener("pointerdown", outside, true);
+    toolbar = attachToolbar(
+      host,
+      [
+        ["previous", "‹", "Previous slide", "←", shown(run.back)],
+        ["next", "›", "Next slide", "→", shown(run.next)],
+        ["overview", "▦", "Overview of all the slides", "O", shown(run.overview)],
+        ["laser", "●", "Laser pointer", "L", run.laser],
+        ...(extras.tools ?? []),
+        ["black", "■", "Black screen", "B", run.black],
+        ["white", "□", "White screen", "W", run.white],
+        ...(options.onPresenter ? [["presenter", "▤", "Presenter view", "S", run.presenter]] : []),
+        ...(options.screens ? [["screen", "⇄", "Screen to show on", ""]] : []),
+        ["fullscreen", "⛶", "Full screen", "F", fill],
+        ["keys", "?", "All keys", "?", run.keys],
+        ...(options.onExit ? [["end", "✕", "End the show", "Esc", () => options.onExit()]] : []),
+      ],
+      options.screens,
+    );
+    toolbar.press("laser", laserOn);
+    covered();
   }
 
   return {
     laser,
     white,
+    uncover,
     hints,
     fullscreen: fill,
-    setPressed: (id, on) => void toolbar?.querySelector(`[data-tool="${id}"]`)?.setAttribute("aria-pressed", String(on)),
+    setPressed: (id, on) => toolbar?.press(id, on),
     destroy() {
       reveal.off?.("paused", dropWhite);
+      reveal.off?.("paused", covered);
+      reveal.off?.("resumed", covered);
+      win.removeEventListener("keydown", onKeyFirst, true);
+      doc.removeEventListener("keydown", onKey);
+      host.classList.remove("is-blank");
       for (const type of MOVED) reveal.off?.(type, closeZoom);
       pictures?.removeEventListener("click", zoom);
       pictures?.classList.remove("ks-show-zoomable");
       closeZoom();
       whiteBox.remove();
-      for (const code of bound) reveal.removeKeyBinding(code);
       win.removeEventListener("pointermove", move);
       win.removeEventListener("pointermove", wake);
       win.clearTimeout(restTimer);
       win.clearTimeout(typedTimer);
       hintsBox?.remove();
-      win.removeEventListener("pointerdown", outside, true);
-      // A screen list still on its way must not land on a toolbar that is gone: openScreenMenu looks at `toolbar` when it arrives.
-      screenMenu = null;
-      toolbar?.remove();
+      toolbar?.destroy();
       toolbar = null;
       stage?.classList.remove("is-pointing");
       dot.remove();

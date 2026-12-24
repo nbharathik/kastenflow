@@ -43,7 +43,7 @@ export interface Pane {
 }
 
 /** A closed tab: the place it showed, and what brings it back as it was (a layout an older version saved has the place alone). */
-export interface ClosedTab extends Place, Partial<Pick<Tab, "id" | "back" | "forward">> {}
+export interface ClosedTab extends Place, Partial<Pick<Tab, "id" | "back" | "forward" | "pinned">> {}
 
 export interface Layout {
   panes: Pane[];

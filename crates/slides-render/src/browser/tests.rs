@@ -134,6 +134,20 @@ fn names_on_path_are_tried_in_order_whatever_folder_they_are_in() {
     assert_eq!(found(&s), chromium, "chromium comes before google-chrome");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_file_in_the_folder_it_runs_in_is_not_a_browser_the_person_installed() {
+    let dir = Scratch::new("relative");
+    dir.program("bin/chromium");
+    let bin = dir.0.join("bin");
+    // The same folder, named from the one this test runs in.
+    let here = std::env::current_dir().unwrap_or_else(|e| panic!("{e}"));
+    let up = "../".repeat(here.components().count() - 1);
+    let relative = PathBuf::from(format!("{up}{}", &bin.display().to_string()[1..]));
+    assert!(is_program(&relative.join("chromium")), "{relative:?}");
+    assert_eq!(search(&[("PATH", &relative)]).on_path("chromium"), None);
+}
+
 #[test]
 fn a_file_that_cannot_be_run_is_not_a_browser() {
     let dir = Scratch::new("not-exec");

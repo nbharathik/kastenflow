@@ -3,6 +3,7 @@
 // snapshot of it and are told when there is a new one.
 
 import { makeCapture } from "../capture/file";
+import { filesIn, type FileInfo } from "../core/files";
 import { readNote, type NoteInfo } from "../core/note";
 import { Vault } from "../core/vault";
 import type { Opened } from "../engine/library";
@@ -34,6 +35,9 @@ export interface Snapshot {
   sending: "" | "now" | Trouble;
 }
 
+/** What another open tab on this device has done: signed out, changed what waits to be sent, or sent one of those. */
+export type News = "out" | "outbox" | { sent: string; sha: string };
+
 /** What the session needs of the world outside: real in the page, made up in the tests and for the sample notes. */
 export interface World {
   /** The token, the settings, the draft and what waits to be sent. */
@@ -44,8 +48,8 @@ export interface World {
   pictures: Store;
   engine: () => Engine;
   github: (token: string) => GitHub;
-  /** Tells the other open tabs that this device is signed out. */
-  left?: () => void;
+  /** Tells the other open tabs what happened in this one. */
+  tell?: (news: News) => void;
   sample?: boolean;
   now?: () => number;
   /** How long to gather new notes before the lists are made anew. */
@@ -54,28 +58,36 @@ export interface World {
 
 const QUIET: SyncState = { phase: "idle", done: 0, total: 0, until: 0, trouble: null, checked: 0 };
 const NOTHING: Snapshot = { status: "starting", sample: false, place: null, vault: new Vault([]), files: new Map(), sync: QUIET, waiting: new Map(), sending: "" };
-export const OWN_TABLES = ["state", "outbox"] as const;
+export const OWN_TABLES = ["state", "outbox", "drafts"] as const;
 
 export class Session {
   private snapshot: Snapshot;
   private readonly listeners = new Set<() => void>();
   private readonly notes = new Map<string, NoteInfo>();
   private readonly drafts = new Map<string, NoteInfo>();
+  private papers: FileInfo[] = [];
   private account: Account | null = null;
   private hub: GitHub | null = null;
   private engineNow: Engine | null = null;
   private reader: Reader | null = null;
   private outbox: Outbox;
+  private opened: Promise<void> = Promise.resolve();
   private listsAt: ReturnType<typeof setTimeout> | null = null;
+  /** GitHub asked to send nothing before this moment. */
+  private sendFrom = 0;
   readonly pictures: Pictures;
 
   constructor(private readonly world: World) {
     this.snapshot = { ...NOTHING, sample: world.sample ?? false };
     this.outbox = new Outbox({
       store: world.own,
-      changed: (waiting) => this.showWaiting(waiting),
+      changed: (waiting) => {
+        this.showWaiting(waiting);
+        this.world.tell?.("outbox");
+      },
       sent: async (capture, sha) => {
-        this.took(await this.engine.addSent({ path: capture.path, sha, text: capture.text }), []);
+        await this.showSent(capture, sha);
+        this.world.tell?.({ sent: capture.path, sha });
       },
     });
     this.pictures = new Pictures(world.pictures, async (sha) => {
@@ -94,7 +106,10 @@ export class Session {
     return (this.engineNow ??= this.world.engine());
   }
 
-  /** Opens what the device holds. Nothing here waits for the network. */
+  /**
+   * Opens what the device holds. Nothing here waits for the network, and one
+   * can capture before the notes are open: with many of them that takes a moment.
+   */
   async start(): Promise<void> {
     try {
       const account = await this.world.own.get<Account>("state", "account");
@@ -116,10 +131,14 @@ export class Session {
   private async enter(account: Account): Promise<void> {
     this.account = account;
     this.hub = this.world.github(account.token);
-    const [opened, waiting, checked] = await Promise.all([this.engine.open(), this.outbox.waiting(), this.world.own.get<number>("state", "checked")]);
-    this.startReader(account, opened, checked ?? 0);
+    const [waiting, checked] = await Promise.all([this.outbox.waiting(), this.world.own.get<number>("state", "checked")]);
     this.showWaiting(waiting);
-    this.show({ status: "in", place: placeOf(account), files: filesOf(opened.files) });
+    this.opened = this.engine.open().then((opened) => {
+      if (!this.account) return;
+      this.startReader(this.account, opened, checked ?? 0);
+    });
+    this.show({ status: "in", place: placeOf(account) });
+    await this.opened;
   }
 
   private startReader(account: Account, opened: Opened, checked: number): void {
@@ -132,7 +151,7 @@ export class Session {
       ...(this.world.now ? { now: this.world.now } : {}),
       hooks: {
         notes: (changed, removed) => this.took(changed, removed),
-        files: (files) => this.show({ files: filesOf(files) }),
+        files: (files) => this.showFiles(files),
         state: (sync) => {
           if (sync.checked && sync.checked !== this.snapshot.sync.checked) void this.world.own.write([{ table: "state", key: "checked", value: sync.checked }]).catch(() => undefined);
           this.show({ sync });
@@ -142,25 +161,70 @@ export class Session {
     this.reader = reader;
     this.notes.clear();
     for (const note of opened.notes) this.notes.set(note.path, note);
-    this.show({ vault: this.makeVault() });
+    this.showFiles(opened.files);
     reader.start(opened, checked);
   }
 
-  /** Sends what waits, then looks for what is new. It never throws: the snapshot says what went wrong. */
-  async refresh(): Promise<void> {
-    if (this.snapshot.status !== "in") return;
-    await Promise.all([this.send(), this.reader?.refresh().catch(() => undefined)]);
+  private showFiles(files: Entry[]): void {
+    this.papers = filesIn(files.map((file) => file.path));
+    this.show({ files: new Map(files.map((file) => [file.path, file])), vault: this.makeVault() });
   }
 
-  private async send(): Promise<void> {
-    if (!this.hub || !this.account || this.snapshot.waiting.size === 0) return;
+  /**
+   * Sends what waits and looks for what is new. It never throws: the snapshot
+   * says what went wrong. When nobody asked for it, it keeps to the time
+   * GitHub gave.
+   */
+  async refresh(asked = true): Promise<void> {
+    if (this.snapshot.status !== "in") return;
+    await Promise.all([this.send(asked), this.opened.then(() => this.reader?.refresh(asked)).catch(() => undefined)]);
+  }
+
+  private async send(asked = false): Promise<void> {
+    if (!this.hub || !this.account || this.snapshot.waiting.size === 0 || (!asked && this.now() < this.sendFrom)) return;
+    this.sendFrom = 0;
     this.show({ sending: "now" });
     try {
       await this.outbox.send(this.hub, this.account, this.account.branch);
       this.show({ sending: "" });
     } catch (error) {
+      if (error instanceof GitHubError && error.trouble === "wait") this.sendFrom = error.until;
       if (this.account) this.show({ sending: troubleOf(error) });
     }
+  }
+
+  /** Shows a capture GitHub has just taken, before the branch is read again. One it already had may be gone from there by now: only the branch can say. */
+  private async showSent({ path, text }: { path: string; text: string }, sha: string): Promise<void> {
+    if (sha) this.took(await this.engine.addSent({ path, sha, text }), []);
+    this.reader?.forget();
+    if (!sha) this.lookAgain().catch(() => undefined);
+  }
+
+  /** A look that starts after now, not one that may already have its answer. */
+  private async lookAgain(): Promise<void> {
+    await this.opened;
+    const { reader } = this;
+    await reader?.refresh(false).catch(() => undefined);
+    if (reader === this.reader) await reader?.refresh(false).catch(() => undefined);
+  }
+
+  /** What another tab did: both show the same notes and the same queue. */
+  async hear(news: Exclude<News, "out">): Promise<void> {
+    if (!this.account) return;
+    if (news !== "outbox") {
+      const capture = this.snapshot.waiting.get(news.sent);
+      return capture && this.showSent(capture, news.sha);
+    }
+    const waiting = await this.outbox.waiting();
+    this.showWaiting(waiting);
+    // What kept them waiting here is over when nothing waits.
+    if (waiting.length === 0 && this.snapshot.sending !== "now") this.show({ sending: "" });
+  }
+
+  /** Lets go of a capture GitHub does not take. */
+  async drop(path: string): Promise<void> {
+    const capture = this.snapshot.waiting.get(path);
+    if (capture) await this.outbox.drop(capture.id);
   }
 
   /** Keeps a thought: on this device before this comes back, on GitHub as soon as it can be. */
@@ -173,6 +237,7 @@ export class Session {
 
   /** Makes sure a note's text is here. False when it cannot be. */
   async fetchNote(path: string): Promise<boolean> {
+    await this.opened;
     return (await this.reader?.fetchNow(path)) ?? false;
   }
 
@@ -194,6 +259,7 @@ export class Session {
 
   /** Reads another branch of the same repository from now on. */
   async changeBranch(branch: string): Promise<void> {
+    await this.opened;
     if (!this.account || branch === this.account.branch) return;
     this.reader?.stop();
     this.account = { ...this.account, branch };
@@ -224,11 +290,12 @@ export class Session {
     this.listsAt = null;
     this.notes.clear();
     this.drafts.clear();
+    this.papers = [];
     // The token goes first, whatever happens to the rest.
     await this.world.own.destroy();
     await Promise.all([this.engine.destroy(), this.world.shared?.destroy()]);
     await this.world.pictures.destroy();
-    this.world.left?.();
+    this.world.tell?.("out");
     this.show({ ...NOTHING, status: "out", sample: this.snapshot.sample });
   }
 
@@ -256,7 +323,7 @@ export class Session {
   }
 
   private makeVault(): Vault {
-    return new Vault([...this.notes.values(), ...[...this.drafts.values()].filter((note) => !this.notes.has(note.path))]);
+    return new Vault([...this.notes.values(), ...[...this.drafts.values()].filter((note) => !this.notes.has(note.path))], this.papers);
   }
 
   private show(change: Partial<Snapshot>): void {
@@ -266,4 +333,3 @@ export class Session {
 }
 
 const placeOf = ({ owner, name, branch }: Account) => ({ owner, name, branch });
-const filesOf = (files: Entry[]) => new Map(files.map((file) => [file.path, file]));

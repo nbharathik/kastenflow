@@ -10,7 +10,10 @@ import { useKeys } from "../shortcuts/store";
 import { usePlugins } from "../../plugins/registry";
 import { toggleFoldOfOpenPage } from "./page/properties-fold";
 import { endStepping, isStepping, stepBack, stepForward, stepsBlocked } from "./step";
+import { goToPart } from "../../shell/parts";
+import { missing } from "./overlays/needs";
 import { useWorkspace } from "./store";
+import { redoLast, undoLast } from "./undo";
 
 function editable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -26,7 +29,23 @@ const KEY_ACTIONS: Record<string, () => void> = {
   "next-tab": () => useWorkspace.getState().cycleTab(1),
   "prev-tab": () => useWorkspace.getState().cycleTab(-1),
   "toggle-properties": toggleFoldOfOpenPage,
+  undo: () => void undoLast(),
+  redo: () => void redoLast(),
+  "next-part": () => goToPart(1),
+  "prev-part": () => goToPart(-1),
 };
+
+/** Text being typed in. A checkbox or a slider is an input too, but holds none. */
+const TEXT = 'textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="color"])';
+
+/** Whether Ctrl+Z belongs to what is being edited: text, a whiteboard or a deck, which each keep an undo of their own. With
+ * the focus on nothing, a board or a deck in front still has the key. */
+function undoesItself(target: EventTarget | null): boolean {
+  const el = target instanceof HTMLElement ? target : null;
+  if (el && (el.isContentEditable || el.matches(TEXT) || el.closest(".ks-editor, .kasten-board"))) return true;
+  const { place } = useWorkspace.getState();
+  return (!el || el === document.body) && Boolean(place.path) && (place.view === "boards" || place.view === "slides");
+}
 
 // The palette's commands are many files of code the first window does not
 // need to draw: they load in a quiet moment after it, or on the first key that
@@ -64,7 +83,16 @@ export function runFor(id: string): (() => void) | null {
     }
     return wait;
   }
-  commands ??= new Map(loaded.allCommands().map((c) => [c.id, c.run]));
+  commands ??= new Map(
+    loaded.allCommands().map((c) => [
+      c.id,
+      () => {
+        const why = missing(c);
+        if (why) useWorkspace.getState().toast(why);
+        else c.run();
+      },
+    ]),
+  );
   return commands.get(id) ?? null;
 }
 
@@ -89,8 +117,9 @@ export function actionFor(event: KeyboardEvent): (() => void) | null {
   // An open dialog keeps keys to itself; the key that opened the palette or
   // the shortcut sheet still closes it, and Back closes a center peek.
   if (isStep(id) ? stepsBlocked() : document.querySelector('[aria-modal="true"]') && !((id === "palette" && shell.paletteOpen) || (id === "shortcuts" && shell.shortcutsOpen))) return null;
-  // On macOS Option types characters and Option+arrow moves by word.
-  if (mac && editable(event.target) && /^(?:Alt|Shift)/.test(binding)) return null;
+  if ((id === "undo" || id === "redo") && undoesItself(event.target)) return null;
+  // On macOS Option types characters and Option+arrow moves by word. A function key types nothing.
+  if (mac && editable(event.target) && /^(?:Alt|Shift)/.test(binding) && !/F\d+$/.test(binding)) return null;
   return runFor(id);
 }
 

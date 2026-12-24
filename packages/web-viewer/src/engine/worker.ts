@@ -5,7 +5,8 @@
 import { DiskStore } from "../store/idb";
 import { DATABASES } from "../store/names";
 import { MemoryStore } from "../store/store";
-import { Library, LIBRARY_TABLES } from "./library";
+import { Library } from "./library";
+import { LIBRARY_TABLES } from "./library-tables";
 import { serve } from "./protocol";
 
 const scope = self as unknown as Record<string, unknown>;

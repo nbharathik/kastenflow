@@ -10,7 +10,7 @@ import { cssColor } from "../colors";
 import { useBoard, useBoardState } from "../context";
 import type { FlowEdge } from "../model/flow";
 import { LineEditor } from "../nodes/editors";
-import { restyleEdge } from "../state/gestures";
+import { putEdge, restyleEdge } from "../state/gestures";
 import { EdgeBar } from "./EdgeBar";
 import { markerId } from "./markers";
 
@@ -39,7 +39,7 @@ export const BoardEdge = memo(function BoardEdge(props: EdgeProps<FlowEdge>) {
         <EdgeLabelRenderer>
           <div className={`kasten-edge-label nodrag nopan${selected ? " is-selected" : ""}`} style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`, ...(colour ? { borderColor: colour } : {}) }}>
             {editing ? (
-              <LineEditor text={edge.label ?? ""} label="Connection label" placeholder="Label" onDone={(text) => (text === null ? board.store.setState({ editing: null }) : restyleEdge(board, id, { label: text }))} />
+              <LineEditor text={edge.label ?? ""} label="Connection label" placeholder="Label" onDone={(text) => (text === null ? board.store.setState({ editing: null }) : restyleEdge(board, id, { label: text }))} onPut={(text) => putEdge(board, id, { label: text })} />
             ) : (
               <span onDoubleClick={() => board.store.setState({ editing: id })}>{edge.label}</span>
             )}

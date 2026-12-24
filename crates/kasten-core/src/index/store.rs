@@ -33,7 +33,7 @@ fn remove(tx: &Transaction, path: &str) -> Result<Option<String>> {
             [path],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
-        .ok();
+        .optional()?;
     let Some((num, project)) = found else {
         return Ok(None);
     };

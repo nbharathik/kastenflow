@@ -2,8 +2,9 @@
 // starters and an agent's code are made of, and the runner turns code into one answer message. They are served to the frame as
 // files, so they are read as text and evaluated the way the frame evaluates them.
 
+import { guardLoops } from "@kasten-slides/animation/guard";
 import { CODE_PICTURE_STARTERS } from "@kasten-slides/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const sources = import.meta.glob("../../../generator-kit/*.{js,html}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const source = (name: string): string => {
@@ -227,6 +228,19 @@ describe("the runner", () => {
       expect(results).toHaveLength(1);
       expect(results[0]).toMatchObject({ type: "result", id: "r1", logs: ["rows 3"], warnings: [] });
       expect(String(results[0]!["svg"])).toContain("<svg");
+    } finally {
+      restore();
+    }
+  });
+
+  it("ends a loop that never comes to an end by itself, and names its line", async () => {
+    new Function("window", source("kit.js"))(window);
+    const { heard, restore } = runner();
+    try {
+      const code = guardLoops("let n = 0;\nwhile (true) n++;\nreturn kit.svg(10, 10, '');").code;
+      window.dispatchEvent(new MessageEvent("message", { data: { type: "run", id: "loop", code, inputs: {}, theme: {}, limitMs: 30 }, source: window }));
+      await vi.waitFor(() => expect(heard.some((m) => m["type"] === "error")).toBe(true));
+      expect(heard.find((m) => m["type"] === "error")).toMatchObject({ type: "error", id: "loop", line: 2, message: expect.stringContaining("did not come to an end") });
     } finally {
       restore();
     }

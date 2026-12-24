@@ -57,8 +57,6 @@ export interface LinkProvider {
   /** Creates a page called `title`, and opens it when `open` is set;
    * resolves to the page, or null when it was not made. */
   create?(title: string, open?: boolean): Promise<PageLink | null> | void;
-  /** The start of a page, for the card shown while hovering a link. */
-  preview?(target: string): Promise<PagePreview | null>;
   /** Copies a `kasten:` link to a heading of this page, the `nth` one with
    * that text (from 1), for "Copy link to this location". */
   copyLocation?(heading: { text: string; nth: number }): void;
@@ -280,13 +278,6 @@ export interface EmbeddedPage {
   markdown: string;
   /** Where the window loads a picture the page links to, as written in it. */
   url(src: string): string;
-}
-
-export interface PagePreview {
-  title: string;
-  icon?: string;
-  /** A few lines of the page as plain text. */
-  text: string;
 }
 
 export const NO_LINKS: LinkProvider = { pages: () => [], open: () => {} };

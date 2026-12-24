@@ -3,7 +3,7 @@
 
 import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { newDeck } from "../../test/engine.ts";
 import { viewOfHandle } from "../../text/handle.ts";
@@ -12,12 +12,16 @@ import { SlideCanvas } from "../canvas/SlideCanvas.tsx";
 import { table } from "../factory.ts";
 import { MemoryHost } from "../memory-host.ts";
 import { EditorSession } from "../session/session.ts";
+import { WRITE_DELAY } from "../text-ui/open-words.ts";
 import { EditorUi } from "../ui-state.ts";
 import { selectionAt } from "./cells.ts";
 
 type TableEl = Extract<Element, { type: "table" }>;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 beforeAll(() => {
   Object.assign(HTMLElement.prototype, { hasPointerCapture: () => false, setPointerCapture: () => {}, releasePointerCapture: () => {} });
@@ -100,7 +104,7 @@ describe("a double click on a table cell", () => {
 });
 
 describe("typing in a cell while the canvas draws again", () => {
-  it("commits nothing until the edit ends, then one step of undo holds all the words", async () => {
+  it("writes nothing while it goes on, then one step of undo holds all the words", async () => {
     const { session, ui, words, type, openCell, view } = await open();
     openCell(1, 1);
     const revision = session.state.revision;
@@ -164,6 +168,21 @@ describe("Escape in a cell", () => {
     expect(session.state.cells).toEqual(selectionAt(id, { row: 1, col: 1 }));
     expect(words()[1]).toEqual(["", "", ""]);
     expect(session.state.undoLabel).not.toBe("set_cells");
+  });
+
+  it("puts it away also when a pause had already written it, with no step of undo left", async () => {
+    const { session, words, press, type, openCell } = await open();
+    vi.useFakeTimers();
+    const label = session.state.undoLabel;
+    openCell(1, 1);
+    type("never");
+    act(() => void vi.advanceTimersByTime(WRITE_DELAY));
+    expect(words()[1]).toEqual(["", "never", ""]);
+    type(" ever");
+    press("Escape", { keyCode: 27 });
+    expect(words()[1]).toEqual(["", "", ""]);
+    expect(session.state.editing).toBeNull();
+    expect(session.state.undoLabel).toBe(label);
   });
 });
 

@@ -337,7 +337,7 @@ fn too_old_names_both_versions_and_what_to_run() {
 
 #[test]
 fn a_program_blocked_by_the_folder_says_which_folder_and_what_to_do() {
-    let folder = Path::new("C:\\Users\\a\\Notes");
+    let folder = Some(Path::new("C:\\Users\\a\\Notes"));
     let said = start_failure(Agent::ClaudeCode, "Access is denied. (os error 5)", folder);
     assert!(
         said.contains("C:\\Users\\a\\Notes") && said.contains("blocked"),
@@ -358,4 +358,12 @@ fn a_program_blocked_by_the_folder_says_which_folder_and_what_to_do() {
         other.contains("could not be started") && other.contains("boom"),
         "{other}"
     );
+    // A test runs in no folder of the person's, so none is named.
+    for err in ["os error 5", "os error 2", "boom"] {
+        let said = start_failure(Agent::OpenCode, err, None);
+        assert!(
+            said.starts_with("OpenCode ") && !said.contains("folder"),
+            "{said}"
+        );
+    }
 }

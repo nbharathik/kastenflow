@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 import { originFor, useLeaveGhost } from "../../../lib/presence";
 import { keepTabInside } from "../../../ui/focus-trap";
+import { openLayer, type Layer } from "../../../ui/layers";
+import { focusMovedOn, openedFrom, placeOf, returnTo, type Place } from "../../../ui/place";
 import { useOccludesElement } from "../../browser/occlusion";
 
 /** A popup fades out in this long (the fast step). */
@@ -12,6 +14,9 @@ interface PopupProps {
   /** "menu" for a list of actions; a dialog otherwise. */
   role?: "dialog" | "menu";
   className?: string;
+  style?: CSSProperties;
+  /** Whether its first control has the focus as it opens (the default), or the popup itself. */
+  firstFocused?: boolean;
   /** The button that toggles the popup; clicks on it are left to it. */
   anchor?: RefObject<HTMLElement | null>;
   onClose: () => void;
@@ -20,10 +25,13 @@ interface PopupProps {
 
 /** A small floating panel that closes on Escape or a click outside it.
  * The focus moves into it as it opens, stays inside a dialog while Tab is
- * pressed, and goes back to the button that opened it as it closes. */
-export function Popup({ label, role = "dialog", className = "", anchor, onClose, children }: PopupProps) {
+ * pressed, and goes back to the button that opened it as it closes, or to
+ * what is next to it when that is gone. Escape is for the top one alone. */
+export function Popup({ label, role = "dialog", className = "", style, firstFocused = true, anchor, onClose, children }: PopupProps) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
+  const layer = useRef<Layer | null>(null);
+  const place = useRef<Place | null>(null);
   // A browser tab's page beside the popup steps aside while it is open.
   useOccludesElement(ref);
   // It fades out as its parent takes it away.
@@ -45,14 +53,25 @@ export function Popup({ label, role = "dialog", className = "", anchor, onClose,
   }, [onClose]);
 
   useEffect(() => {
+    const mine = openLayer();
+    layer.current = mine;
+    return mine.close;
+  }, []);
+
+  useEffect(() => {
     const onDown = (event: PointerEvent) => {
       const target = event.target as Node;
+      // A menu or a dialog opened from this one is outside it on the page, but part of it to the person.
+      if (!layer.current?.isTop()) return;
       if (!ref.current?.contains(target) && !anchor?.current?.contains(target)) close.current();
     };
     const onKey = (event: KeyboardEvent) => {
       // Escape in a submenu closes that submenu (its own handler), not the menu around it.
       if (event.key === "Escape") {
-        if (!(document.activeElement as HTMLElement | null)?.closest?.("[data-menu-sub]")) close.current();
+        if (!layer.current?.isTop() || (document.activeElement as HTMLElement | null)?.closest?.("[data-menu-sub]")) return;
+        // Used up here: the dialog or side peek behind keeps its own Escape for the next press.
+        event.preventDefault();
+        close.current();
       } else if (role === "dialog" && ref.current?.contains(document.activeElement)) keepTabInside(event, ref.current);
     };
     document.addEventListener("pointerdown", onDown, true);
@@ -65,21 +84,23 @@ export function Popup({ label, role = "dialog", className = "", anchor, onClose,
 
   // In as it opens (a field that focuses itself keeps it), back as it closes.
   useEffect(() => {
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const root = ref.current;
+    // Looked for once: mounted a second time (a development build does), the focus is in the popup itself.
+    place.current ??= [...placeOf(anchor?.current), ...placeOf(document.activeElement).filter((el) => !root?.contains(el))];
+    const back = place.current;
+    if (root) openedFrom(root, back);
     if (root && !root.contains(document.activeElement)) {
-      (root.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled]), [tabindex='0']") ?? root).focus();
+      const first = firstFocused ? root.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled]), [tabindex='0']") : null;
+      (first ?? root).focus({ preventScroll: true });
     }
     return () => {
-      const now = document.activeElement;
-      if (now && now !== document.body && now.isConnected) return;
-      const back = anchor?.current ?? before;
-      if (back?.isConnected) back.focus();
+      if (!root?.isConnected && !focusMovedOn(root)) returnTo(back);
     };
-  }, [anchor]);
+    // Only as it opens and closes.
+  }, []);
 
   return (
-    <div ref={ref} role={role} aria-label={label} tabIndex={-1} className={`kasten-popup ${className}`}>
+    <div ref={ref} role={role} aria-label={label} tabIndex={-1} className={`kasten-popup ${className}`} style={style}>
       {children}
     </div>
   );

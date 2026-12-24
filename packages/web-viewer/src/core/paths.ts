@@ -5,8 +5,8 @@ import type { FileKind } from "../render/index";
 
 const stemOf = (path: string) => (path.split("/").pop() ?? path).replace(/\.md$/i, "");
 
-/** Whether the viewer may fetch and list `path` at all. Folders with a leading dot (`.kasten`, `.git`, `.trash`) are the app's own or hidden on purpose. */
-export const isVisible = (path: string): boolean => !path.split("/").some((part) => part.startsWith(".") || part === "node_modules") && !path.startsWith("templates/");
+/** Whether the viewer may fetch and list `path` at all. Folders with a leading dot (`.kasten`, `.git`, `.trash`) are the app's own or hidden on purpose, and `<page>.smart` holds the code of a page. */
+export const isVisible = (path: string): boolean => !path.split("/").some((part) => part.startsWith(".") || part.endsWith(".smart") || part === "node_modules") && !path.startsWith("templates/");
 
 export const isNote = (path: string): boolean => /\.md$/i.test(path);
 

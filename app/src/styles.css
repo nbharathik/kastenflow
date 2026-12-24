@@ -115,6 +115,10 @@
   --shadow-pop: 0 0 0 1px rgb(15 15 15 / 0.06), 0 3px 6px rgb(15 15 15 / 0.06), 0 9px 24px rgb(15 15 15 / 0.12);
   --shadow-modal: 0 0 0 1px rgb(15 15 15 / 0.05), 0 12px 32px rgb(15 15 15 / 0.12), 0 32px 80px rgb(15 15 15 / 0.14);
 
+  /* A line around a part that adds nothing to its size. */
+  --shadow-ring: inset 0 0 0 1px var(--color-line);
+  --shadow-ring-strong: inset 0 0 0 1px var(--color-line-strong);
+
   /* Spacing: a 4-point scale for gaps and padding written in CSS. */
   --space-1: 4px;
   --space-2: 8px;
@@ -289,6 +293,29 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+/* "Go to the page", the first Tab stop: out of sight until it has the focus. */
+.kasten-skip {
+  position: fixed;
+  top: 6px;
+  left: 6px;
+  z-index: var(--z-popover);
+  padding: 5px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--text-13);
+
+  &:not(:focus) {
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+}
+
+/* The window itself never scrolls: what is too long scrolls in its own part. */
+#root {
+  overflow: clip;
 }
 
 body {

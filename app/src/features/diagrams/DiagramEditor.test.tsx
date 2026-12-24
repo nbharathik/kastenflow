@@ -14,7 +14,7 @@ import { DiagramView } from "./DiagramView";
 import { setEditorBackend, useDiagramEditor, type EditorInfo } from "./editor";
 import { useDiagramHost } from "./host-store";
 import { showTemplates, encode } from "./protocol";
-import { useDiagrams } from "./store";
+import { diagramChanged, useDiagrams } from "./store";
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="81px" height="41px"><defs/><g/></svg>';
 const INSTALLED: EditorInfo = { version: "32.2.0", bytes: 48_235_802, url: "https://example.test/draw.war", installed: true, busy: false };
@@ -238,11 +238,54 @@ describe("without the editor", () => {
   });
 });
 
+describe("an editor that does not answer", () => {
+  it("is said to be silent after a while, and is started again on the file as it is then", async () => {
+    await setup(INSTALLED);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const first = await mount();
+      await act(() => vi.advanceTimersByTimeAsync(20_500));
+      const notice = screen.getByRole("alert");
+      expect(notice.textContent).toContain("The diagram editor does not answer");
+      const { hash, xml } = await vault.diagram(path);
+      await vault.saveDiagram(path, withBox(xml, "Theirs"), null, hash);
+      fireEvent.click(within(notice).getByRole("button", { name: "Try again" }));
+      const frame = await waitFor(() => {
+        const found = first.container.querySelector("iframe");
+        if (!found || found === first.frame) throw new Error("no new frame yet");
+        return found;
+      });
+      expect(screen.queryByRole("alert")).toBeNull();
+      const sent: string[] = [];
+      vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation(((message: unknown) => void sent.push(String(message))) as Window["postMessage"]);
+      await act(async () => {});
+      say({ event: "init" }, frame.contentWindow!);
+      expect(sent.at(-1)).toContain("Theirs");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("a diagram that cannot be opened", () => {
   it("says why, with no frame", async () => {
     await setup(INSTALLED);
     const { container } = render(<DiagramEditor path="library/Gone.drawio" />);
     expect((await screen.findByRole("alert")).textContent).toContain("This diagram cannot be opened");
     expect(container.querySelector("iframe")).toBeNull();
+  });
+
+  it("is not handed to the editor when only a part of its file is there, and opens once the rest has come", async () => {
+    await setup(INSTALLED);
+    const { xml } = await vault.diagram(path);
+    const read = vault.diagram.bind(vault);
+    vault.diagram = async (at) => ({ ...(await read(at)), xml: xml.slice(0, xml.length / 2) });
+    const view = render(<DiagramEditor path={path} />);
+    expect((await screen.findByRole("alert")).textContent).toContain("Its file is damaged, or not all of it is there. It was left as it is.");
+    expect(view.container.querySelector("iframe")).toBeNull();
+    vault.diagram = read;
+    act(() => diagramChanged(path));
+    await waitFor(() => expect(view.container.querySelector("iframe")).not.toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

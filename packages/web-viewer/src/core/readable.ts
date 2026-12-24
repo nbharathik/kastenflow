@@ -20,6 +20,11 @@ function withoutBlockMarks(line: string): string {
   }
 }
 
+/** `line` with its pictures as their captions and without its footnote marks: a list row has no use for a file's name or size. */
+export const captioned = (line: string): string => withoutPictures(line.includes("[^") ? line.replace(/\[\^[^\]\s]+\](?!:)/g, "") : line);
+
+const withoutPictures = (line: string): string => (line.includes("![") ? line.replace(/!\[[^\]\n]*\]\([^\s()]*(?:\s+"([^"\n]*)")?\)/g, (_, caption?: string) => caption ?? "") : line);
+
 const isWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
 
 /** The text of a run of Markdown: links by their words, code and formulas by their source, tags and marks gone. */

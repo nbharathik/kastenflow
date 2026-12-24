@@ -45,7 +45,11 @@ export function HistoryPanel({ session }: { session: EditorSession; ui: EditorUi
               aria-current={row.current ? "step" : undefined}
               tabIndex={row.current ? 0 : -1}
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => jumpTo(log, session, row.position)}
+              onClick={() => {
+                // What was typed a moment ago is a step too, before the others are counted.
+                session.commitOpen();
+                jumpTo(log, session, row.position);
+              }}
             >
               <span className="ks-hist-mark" aria-hidden="true">
                 {row.current ? <Icon name="check" size={13} /> : null}

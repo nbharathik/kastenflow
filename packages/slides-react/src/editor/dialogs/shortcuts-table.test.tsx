@@ -94,7 +94,7 @@ describe("Insert table", () => {
   it("is a grid of eight by eight, that says the size it points at", async () => {
     await mountDialogs({ dialog: "table" });
     expect(document.querySelectorAll(".ks-dg-cell")).toHaveLength(64);
-    expect(screen.getByRole("status").textContent).toBe("1 × 1");
+    expect(screen.getByRole("status").textContent).toBe("3 × 3");
     fireEvent.mouseEnter(cell(5, 3));
     expect(screen.getByRole("status").textContent).toBe("5 × 3");
     expect(document.querySelectorAll(".ks-dg-cell.is-in")).toHaveLength(15);
@@ -103,7 +103,7 @@ describe("Insert table", () => {
     expect(document.querySelectorAll(".ks-dg-cell.is-in")).toHaveLength(64);
   });
 
-  it("puts a table of that size in the middle of the slide, selects it, and closes", async () => {
+  it("puts a table of that size on the slide, opens its first cell, and closes", async () => {
     const kit = await mountDialogs({ dialog: "table" });
     fireEvent.mouseEnter(cell(5, 3));
     fireEvent.click(cell(5, 3));
@@ -112,8 +112,8 @@ describe("Insert table", () => {
     expect(made?.columns).toHaveLength(5);
     expect(made?.rows.every((r) => r.cells.length === 5)).toBe(true);
     expect(made?.headerRow).toBe(true);
-    // 5 columns of 160 by 3 rows of 44, centred on 960 by 540.
-    expect([made?.x, made?.y, made?.w, made?.h]).toEqual([80, 204, 800, 132]);
+    // 5 columns of 160 by 3 rows of 44, in the middle of what the margins of a blank slide leave.
+    expect([made?.x, made?.y, made?.w, made?.h]).toEqual([80, 196, 800, 132]);
     expect(kit.session.state.selection).toEqual([made?.id]);
     expect(kit.ui.state.dialog).toBeNull();
     expect(kit.errors).toEqual([]);
@@ -124,7 +124,7 @@ describe("Insert table", () => {
     fireEvent.click(cell(8, 8));
     const [made] = tables(kit);
     // Eight columns would be 1280 wide: the slide less a margin of 64 each side is 832. Eight rows of 44 fit.
-    expect([made?.x, made?.y, made?.w, made?.h]).toEqual([64, 94, 832, 352]);
+    expect([made?.x, made?.y, made?.w, made?.h]).toEqual([64, 86, 832, 352]);
   });
 
   it("takes the arrow keys and Enter", async () => {
@@ -133,17 +133,16 @@ describe("Insert table", () => {
     fireEvent.keyDown(grid, { key: "ArrowRight" });
     fireEvent.keyDown(grid, { key: "ArrowRight" });
     fireEvent.keyDown(grid, { key: "ArrowDown" });
-    expect(screen.getByRole("status").textContent).toBe("3 × 2");
+    expect(screen.getByRole("status").textContent).toBe("5 × 4");
     // Only the place the keys are at can be tabbed to.
-    expect(cell(3, 2).getAttribute("tabindex")).toBe("0");
+    expect(cell(5, 4).getAttribute("tabindex")).toBe("0");
     expect(cell(1, 1).getAttribute("tabindex")).toBe("-1");
     // They stop at the edges.
-    fireEvent.keyDown(grid, { key: "ArrowUp" });
-    fireEvent.keyDown(grid, { key: "ArrowUp" });
+    for (let i = 0; i < 5; i++) fireEvent.keyDown(grid, { key: "ArrowUp" });
     fireEvent.keyDown(grid, { key: "ArrowLeft" });
-    expect(screen.getByRole("status").textContent).toBe("2 × 1");
-    fireEvent.click(cell(2, 1));
-    expect(tables(kit)[0]?.columns).toHaveLength(2);
+    expect(screen.getByRole("status").textContent).toBe("4 × 1");
+    fireEvent.click(cell(4, 1));
+    expect(tables(kit)[0]?.columns).toHaveLength(4);
   });
 
   it("can be left with Cancel, putting nothing on the slide", async () => {

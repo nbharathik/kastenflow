@@ -8,6 +8,8 @@ import { createPortal } from "react-dom";
 import { useOccludes } from "../features/browser/occlusion";
 import { useLeaveGhost } from "../lib/presence";
 import { keepTabInside } from "./focus-trap";
+import { openLayer } from "./layers";
+import { focusMovedOn, openedFrom, placeOf, returnTo } from "./place";
 
 /** How long the modal takes to fade out (the base step, as ui.css). */
 const EXIT_MS = 140;
@@ -15,10 +17,6 @@ const EXIT_MS = 140;
 /** A press this soon after the modal opened is the second half of the
  * double-click that opened it, not a press outside. */
 const DOUBLE_CLICK_MS = 450;
-
-/** The modals open now, the latest on top: a key is for the top one alone (a dialog opened over another takes
- * Escape and keeps Tab inside itself, and the one beneath leaves both alone). */
-const open: symbol[] = [];
 
 interface ModalProps {
   /** The dialog's name, or `labelledBy`: the id of the heading that names it. */
@@ -42,7 +40,7 @@ export function Modal({ label, labelledBy, describedBy, role = "dialog", onClose
   const close = useRef(onClose);
   const opened = useRef(0);
   // Taken as the modal first renders, before a field inside takes focus.
-  const [before] = useState(() => document.activeElement as HTMLElement | null);
+  const [place] = useState(() => placeOf(document.activeElement));
   // A browser tab's page is drawn above the window: it steps aside while this is open.
   useOccludes();
   // The window and panel fade out as the parent takes the modal away.
@@ -56,10 +54,11 @@ export function Modal({ label, labelledBy, describedBy, role = "dialog", onClose
     // A field that asked for focus keeps it; otherwise the panel takes it.
     if (!panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true });
     const mine = panel.current;
-    const me = Symbol("modal");
-    open.push(me);
+    if (mine) openedFrom(mine, place);
+    const layer = openLayer();
     const onKey = (event: KeyboardEvent) => {
-      if (open.at(-1) !== me) return;
+      // A dialog or a menu opened over this one takes Escape and keeps Tab to itself.
+      if (!layer.isTop()) return;
       // Menus inside the panel close first; they stop the event.
       if (event.key === "Escape" && !event.defaultPrevented) {
         event.preventDefault();
@@ -70,13 +69,14 @@ export function Modal({ label, labelledBy, describedBy, role = "dialog", onClose
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      open.splice(open.indexOf(me), 1);
-      // Focus goes back to where it was only when it is still here (in the panel, or on nothing because the panel was
-      // taken away): a command that moved focus on purpose, as the palette's does, keeps what it chose.
-      const now = document.activeElement;
-      if (!now || now === document.body || mine?.contains(now)) before?.focus?.({ preventScroll: true });
+      layer.close();
+      // Mounted twice in a development build: the dialog is still here, and so is the focus in its field.
+      if (mine?.isConnected) return;
+      // Focus goes back to where it was, or next to it, only when it fell to nothing as the panel was taken away: a
+      // command that moved focus on purpose, as the palette's does, keeps what it chose.
+      if (!focusMovedOn(mine)) returnTo(place);
     };
-  }, [before]);
+  }, [place]);
 
   return createPortal(
     <div

@@ -2,7 +2,7 @@
 // nowhere else; every answer is asked for afresh and kept out of the
 // browser's own cache, which signing out could not empty.
 
-import { GitHubError } from "./errors";
+import { GitHubError, type Trouble } from "./errors";
 
 export const API = "https://api.github.com";
 
@@ -27,6 +27,9 @@ export interface RepoInfo extends Repo {
   private: boolean;
   defaultBranch: string;
 }
+
+/** The least time to wait when GitHub asks to slow down and does not say for how long. */
+const LEAST_WAIT = 60_000;
 
 /** What is left of GitHub's hourly limit, from the last answer. */
 export interface Allowance {
@@ -114,8 +117,10 @@ export class GitHub {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query: `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${parts.join(" ")}}}`, variables: { owner: repo.owner, name: repo.name } }),
     });
-    const { data, errors } = (await json(answer)) as { data?: { repository?: Record<string, { text?: string | null; isTruncated?: boolean } | null> | null }; errors?: { type?: string }[] };
-    if (errors?.some((error) => error.type === "RATE_LIMITED")) throw new GitHubError("wait", Number(answer.headers.get("x-ratelimit-reset") ?? 0) * 1000);
+    const { data, errors } = (await json(answer)) as { data?: { repository?: Record<string, { text?: string | null; isTruncated?: boolean } | null> | null }; errors?: { type?: string; message?: string }[] };
+    const least = this.now() + LEAST_WAIT;
+    if (errors?.some((error) => error.type === "RATE_LIMITED")) throw new GitHubError("wait", Math.max(least, Number(answer.headers.get("x-ratelimit-reset") ?? 0) * 1000));
+    if (errors?.some((error) => slowDown(error.message))) throw new GitHubError("wait", least);
     const files = data?.repository;
     if (!files) throw new GitHubError("odd");
     const out = new Map<string, string>();
@@ -177,8 +182,11 @@ export class GitHub {
     }
   }
 
+  private now(): number {
+    return (this.options.now ?? Date.now)();
+  }
+
   private async call(address: string, init: RequestInit = {}): Promise<Response> {
-    const now = this.options.now ?? Date.now;
     let answer: Response;
     try {
       answer = await this.options.fetch(API + address, {
@@ -197,25 +205,33 @@ export class GitHub {
     // Asking for many files at once is counted by itself.
     if (left !== null && address !== "/graphql") this.allowance = { left: Number(left), resets };
     if (answer.ok || answer.status === 304) return answer;
+    const message = await messageOf(answer);
     const later = Number(answer.headers.get("retry-after") ?? 0) * 1000;
-    if (answer.status === 429 || (answer.status === 403 && (left === "0" || later > 0))) {
-      throw new GitHubError("wait", later > 0 ? now() + later : Math.max(resets, now() + 60_000));
+    // Asked to slow down, GitHub may say so in words alone, with requests of the hour still left.
+    if (answer.status === 429 || (answer.status === 403 && (left === "0" || later > 0 || slowDown(message)))) {
+      throw new GitHubError("wait", later > 0 ? this.now() + later : Math.max(left === "0" ? resets : 0, this.now() + LEAST_WAIT));
     }
-    throw new GitHubError(await troubleIn(answer));
+    throw new GitHubError(troubleIn(answer.status, message));
   }
 }
 
-async function troubleIn(answer: Response) {
-  if (answer.status === 401) return "token";
-  if (answer.status === 403) return "forbidden";
+const slowDown = (message = ""): boolean => /rate limit|abuse detection/i.test(message);
+
+async function messageOf(answer: Response): Promise<string> {
+  const { message } = (await answer.json().catch(() => ({}))) as { message?: unknown };
+  return typeof message === "string" ? message : "";
+}
+
+function troubleIn(status: number, message: string): Trouble {
+  if (status === 401) return "token";
+  if (status === 403) return "forbidden";
   // An empty repository has no branch yet, and says 409 when it is read.
-  if (answer.status === 404) return "missing";
-  if (answer.status === 409) return "conflict";
-  if (answer.status === 422) {
-    const { message } = (await answer.json().catch(() => ({}))) as { message?: string };
-    return /sha/i.test(message ?? "") ? "exists" : "odd";
-  }
-  return answer.status >= 500 ? "server" : "odd";
+  if (status === 404) return "missing";
+  // A rule of the repository, such as one against secrets in files, will say no each time.
+  if ((status === 409 || status === 422) && /rule violation/i.test(message)) return "refused";
+  if (status === 409) return "conflict";
+  if (status === 422) return /sha/i.test(message) ? "exists" : "odd";
+  return status >= 500 ? "server" : "odd";
 }
 
 async function json(answer: Response): Promise<unknown> {

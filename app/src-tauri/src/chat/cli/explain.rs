@@ -61,11 +61,12 @@ pub fn too_old(agent: Agent, version: &str) -> Option<String> {
     })
 }
 
-/// What to say when the program could not be started in `folder` (the vault).
-pub fn start_failure(agent: Agent, err: &str, folder: &Path) -> String {
+/// What to say when the program could not be started: in `folder` (the vault),
+/// or, with none, in an empty folder of the app's own, which is not named as it
+/// can have nothing to do with it.
+pub fn start_failure(agent: Agent, err: &str, folder: Option<&Path>) -> String {
     let words = err.to_ascii_lowercase();
     let label = agent.label();
-    let place = folder.display();
     if [
         "access is denied",
         "permission denied",
@@ -75,9 +76,15 @@ pub fn start_failure(agent: Agent, err: &str, folder: &Path) -> String {
     .iter()
     .any(|w| words.contains(w))
     {
-        return format!(
-            "{label} was blocked from starting in {place}. Check that you may open that folder, that no security program is blocking {label}, then test again."
-        );
+        return match folder {
+            Some(folder) => format!(
+                "{label} was blocked from starting in {}. Check that you may open that folder, that no security program is blocking {label}, then test again.",
+                folder.display()
+            ),
+            None => format!(
+                "{label} was blocked from starting. Check that no security program is blocking it, then test again."
+            ),
+        };
     }
     if [
         "cannot find",
@@ -89,9 +96,21 @@ pub fn start_failure(agent: Agent, err: &str, folder: &Path) -> String {
     .iter()
     .any(|w| words.contains(w))
     {
-        return format!(
-            "{label} or the folder {place} could not be found. Check that the folder still exists and that the program's path in Settings is right, then test again."
-        );
+        return match folder {
+            Some(folder) => format!(
+                "{label} or the folder {} could not be found. Check that the folder still exists and that the program's path in Settings is right, then test again.",
+                folder.display()
+            ),
+            None => format!(
+                "{label} could not be found. Check that the program's path in Settings is right, then test again."
+            ),
+        };
     }
-    format!("{label} could not be started in {place}: {err}")
+    match folder {
+        Some(folder) => format!(
+            "{label} could not be started in {}: {err}",
+            folder.display()
+        ),
+        None => format!("{label} could not be started: {err}"),
+    }
 }

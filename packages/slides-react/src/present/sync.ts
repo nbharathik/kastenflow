@@ -34,6 +34,8 @@ export type PresentMessage =
   | { type: "state"; state: RevealState }
   /** The talk was started as a rehearsal: the presenter's view starts timing it. Said again with every deck, so a window that opens late hears it. */
   | { type: "rehearse" }
+  /** Something for the person presenting to know (a picture that is missing), which is not to stand in front of the audience. */
+  | { type: "note"; text: string }
   /** The show is alive: said every couple of seconds, so the presenter's window can tell a show that went away without a word. */
   | { type: "beat" }
   /** The presenter's window asks for the show to end. */
@@ -51,6 +53,8 @@ export interface PresentSync {
   /** Listens for what the other window says; returns how to stop. */
   subscribe(listener: (message: PresentMessage) => void): () => void;
   close(): void;
+  /** Brings the presenter's window to the front, for the show: it may be behind it, or have been put away. False when it is gone. Left out where it cannot be done. */
+  front?(): boolean | Promise<boolean>;
 }
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
@@ -69,6 +73,8 @@ export function readMessage(data: unknown): PresentMessage | null {
       return { type: message.type };
     case "screen":
       return typeof message.target === "string" && message.target !== "" ? { type: "screen", target: message.target } : null;
+    case "note":
+      return typeof message.text === "string" && message.text !== "" ? { type: "note", text: message.text } : null;
     case "look": {
       const look = readLook(message.look);
       return look ? { type: "look", look } : null;
@@ -137,6 +143,7 @@ function readState(value: unknown): RevealState | null {
     indexv: state.indexv,
     ...(isNumber(state.indexf) ? { indexf: state.indexf } : {}),
     ...(typeof state.paused === "boolean" ? { paused: state.paused } : {}),
+    ...(typeof state.white === "boolean" ? { white: state.white } : {}),
     ...(typeof state.overview === "boolean" ? { overview: state.overview } : {}),
   };
 }
@@ -144,8 +151,12 @@ function readState(value: unknown): RevealState | null {
 /** Two windows of the same address, joined by a named channel. */
 export function broadcastSync(name: string): PresentSync {
   const channel = new BroadcastChannel(`kasten-slides-present:${name}`);
+  let open = true;
   return {
-    post: (message) => channel.postMessage(message),
+    // A window says goodbye as it goes, which can be after its link was closed: nobody hears it then, and a closed channel would throw.
+    post: (message) => {
+      if (open) channel.postMessage(message);
+    },
     subscribe(listener) {
       const receive = (event: MessageEvent) => {
         const message = readMessage(event.data);
@@ -154,7 +165,10 @@ export function broadcastSync(name: string): PresentSync {
       channel.addEventListener("message", receive);
       return () => channel.removeEventListener("message", receive);
     },
-    close: () => channel.close(),
+    close: () => {
+      open = false;
+      channel.close();
+    },
   };
 }
 

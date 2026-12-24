@@ -88,9 +88,15 @@ it("knows days, and keeps moments in the person's own time", () => {
 
 it("tells a file by its path, and never shows what is private", () => {
   expect(["journal/2026/2026-01-01.md", "projects/a/journal/2026-01-01.md", "projects/a/_project.md", "projects/a/cards/x.md", "inbox/web/x.md", "library/x.md", "templates/x.md"].map(kindOf)).toEqual(["journal", "journal", "project", "card", "card", "page", "template"]);
-  expect([".kasten/trash/x.md", ".git/config", "library/.secret/x.md", "a/node_modules/x.md", "templates/x.md", ".gitignore"].filter(isVisible)).toEqual([]);
+  expect([".kasten/trash/x.md", ".git/config", "library/.secret/x.md", "a/node_modules/x.md", "templates/x.md", ".gitignore", "library/a.smart/index.html"].filter(isVisible)).toEqual([]);
   expect([nameOf("projects/a/_project.md"), projectOf("projects/a/_project.md"), projectOf("projects/x.md")]).toEqual(["a", "a", ""]);
   expect(["a.deck", "a.canvas", "tags/x.yaml", "x.yaml", "a.drawio.svg", "a.PDF"].map(fileKind)).toEqual(["deck", "board", "database", "other", "picture", "pdf"]);
+});
+
+it("knows a page that draws itself, which only the desktop app can show", () => {
+  const path = "projects/research/pages/conference-tracker.md";
+  expect(readNote(path, "sha", fixture(`smart/${path}`)).info.smart).toBe(true);
+  expect(note("library/a.md", "layout: sections").smart).toBe(false);
 });
 
 describe("where a link goes", () => {
@@ -136,7 +142,7 @@ describe("the lists", () => {
     note("library/loop1.md", "id: L1\ntitle: Loop 1\nparent: L2"),
     note("library/loop2.md", "id: L2\ntitle: Loop 2\nparent: L1"),
     note("recipes/soup.md", "title: Soup\ntags: [food]"),
-    note("inbox/web/w.md", "title: Went for a walk\ntype: card\njournal: 2026-10-06\ncreated: 2026-10-06T20:00:00+02:00"),
+    note("inbox/web/w.md", "title: Went for a walk\ntype: card\ncapture: web\njournal: 2026-10-06\ncreated: 2026-10-06T20:00:00+02:00"),
     note("inbox/t.md", "title: Call Sam\ntags: [task]\nprops: {status: Todo, due: 2026-10-05}"),
     note("journal/2026/2026-10-07.md", "title: 2026-10-07", "- [ ] Today [[2026-10-07]] 9:00\n- [ ] Later @2026-11-30\n- [ ] No day\n- [x] Done"),
   ]);

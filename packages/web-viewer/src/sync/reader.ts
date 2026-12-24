@@ -5,7 +5,7 @@
 import type { NoteInfo } from "../core/note";
 import type { Opened } from "../engine/library";
 import type { Engine } from "../engine/protocol";
-import type { Entry, GitHub, Repo } from "../github/client";
+import type { Entry, GitHub, Repo, TreeAnswer } from "../github/client";
 import { GitHubError, troubleOf, type Trouble } from "../github/errors";
 
 export interface SyncState {
@@ -48,6 +48,8 @@ const RESERVE = 150;
 const PACE = 80;
 /** Texts gathered before the notes on screen are renewed. */
 const BATCH = 60;
+/** Notes after which the search index is saved on the way, in case the page is closed before all are here. */
+const SAVE = 2000;
 
 export class Reader {
   private wanted = new Map<string, Entry>();
@@ -57,7 +59,9 @@ export class Reader {
   private state: SyncState = { phase: "idle", done: 0, total: 0, until: 0, trouble: null, checked: 0 };
   private bulk = true;
   private lastAsked = 0;
-  private waking: (() => void) | null = null;
+  private unsaved = 0;
+  /** Ends the wait of each lane that waits. */
+  private readonly waiting = new Set<() => void>();
 
   constructor(private readonly options: Options) {}
 
@@ -72,11 +76,19 @@ export class Reader {
     this.stopped.abort();
   }
 
-  /** Looks for what is new and fetches it. While it runs, a second call only hurries a wait along. */
-  refresh(): Promise<void> {
-    this.waking?.();
+  /**
+   * Looks for what is new and fetches it. While it runs, a second call only
+   * ends a wait: at once when a person asks, else no sooner than GitHub said.
+   */
+  refresh(asked = true): Promise<void> {
+    if (asked || this.state.until <= this.now()) this.wake();
     this.running ??= this.run().finally(() => (this.running = null));
     return this.running;
+  }
+
+  /** What is kept may say more than the branch holds: the next look reads the whole list, also when nothing changed since. */
+  forget(): void {
+    this.etag = "";
   }
 
   /** Fetches one note ahead of all others. False when it is not among what is missing. */
@@ -89,13 +101,13 @@ export class Reader {
   }
 
   private async run(): Promise<void> {
-    const { engine, hooks, repo, branch } = this.options;
+    const { engine, hooks } = this.options;
     try {
       this.say({ phase: "checking", done: 0, total: 0 });
-      const { entries, etag } = await this.options.github().tree(repo, branch, this.etag);
-      if (this.stopped.signal.aborted) return;
-      if (entries) {
-        const { files, wanted, removed } = await engine.setTree(entries, etag);
+      const answer = await this.look();
+      if (!answer) return;
+      if (answer.entries) {
+        const { files, wanted, removed, etag } = await engine.setTree(answer.entries, answer.etag);
         this.etag = etag;
         this.wanted = new Map(wanted.map((entry) => [entry.path, entry]));
         hooks.files(files);
@@ -106,6 +118,7 @@ export class Reader {
         this.say({ phase: "reading", total: this.wanted.size });
         await this.fetchAll();
         if (this.stopped.signal.aborted) return;
+        this.unsaved = 0;
         await engine.settle();
       }
       this.say({ phase: "idle", checked: this.now(), trouble: null });
@@ -113,6 +126,21 @@ export class Reader {
       if (this.stopped.signal.aborted) return;
       this.say({ phase: "idle", until: 0, trouble: troubleOf(error) });
       throw error;
+    }
+  }
+
+  /** The list of files, after however long GitHub asks to wait for it. Null when this reader was stopped meanwhile. */
+  private async look(): Promise<TreeAnswer | null> {
+    const { repo, branch } = this.options;
+    for (;;) {
+      try {
+        const answer = await this.options.github().tree(repo, branch, this.etag);
+        return this.stopped.signal.aborted ? null : answer;
+      } catch (error) {
+        if (this.stopped.signal.aborted) return null;
+        if (troubleOf(error) !== "wait") throw error;
+        await this.waitUntil((error as GitHubError).until, "checking");
+      }
     }
   }
 
@@ -208,16 +236,26 @@ export class Reader {
     for (const { entry } of fresh) this.wanted.delete(entry.path);
     this.say({ done: Math.max(0, this.state.total - this.wanted.size) });
     if (infos.length > 0) this.options.hooks.notes(infos, []);
+    if ((this.unsaved += infos.length) < SAVE) return;
+    this.unsaved = 0;
+    await this.options.engine.settle();
   }
 
   /** Holds every lane until `until`, or until the person asks again. */
-  private async waitUntil(until: number): Promise<void> {
+  private async waitUntil(until: number, then: "checking" | "reading" = "reading"): Promise<void> {
     const ms = Math.max(1000, until - this.now());
     this.say({ phase: "waiting", until: this.now() + ms, trouble: "wait" });
-    const woken = new Promise<void>((resolve) => (this.waking = resolve));
+    const woken = new Promise<void>((resolve) => this.waiting.add(resolve));
+    // One lane that may go on wakes the others too.
     await Promise.race([this.pause(ms), woken]);
-    this.waking = null;
-    if (!this.stopped.signal.aborted) this.say({ phase: "reading", until: 0, trouble: null });
+    this.wake();
+    if (!this.stopped.signal.aborted) this.say({ phase: then, until: 0, trouble: null });
+  }
+
+  private wake(): void {
+    const waiting = [...this.waiting];
+    this.waiting.clear();
+    waiting.forEach((go) => go());
   }
 
   /** Spaces single requests out. */

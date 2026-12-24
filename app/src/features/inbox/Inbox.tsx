@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { dayFrom } from "../../lib/dates";
 import { useWorkspace } from "../workspace/store";
@@ -22,10 +22,13 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
   const queue = useMemo(() => queueOf(notes, today), [notes, today]);
   const later = useMemo(() => deferredFrom(notes, today).length, [notes, today]);
   const [triage, setTriage] = useState(start);
-  // Going to the Inbox, or to its triage, from elsewhere in the window follows the place; stopping triage is the Inbox's own.
-  useEffect(() => {
+  // Going to the Inbox, or to its triage, from elsewhere in the window follows the place; starting and stopping triage is the Inbox's own,
+  // and is not forgotten when its tab is hidden and shown again.
+  const [place, setPlace] = useState(start);
+  if (place !== start) {
+    setPlace(start);
     setTriage(start);
-  }, [start]);
+  }
 
   return (
     <ViewFrame width="page" className="pb-24">

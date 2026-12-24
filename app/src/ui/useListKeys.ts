@@ -3,12 +3,15 @@
 //
 //   ↑ ↓ K J (← → in a gallery or board), Home, End, PgUp, PgDn   move
 //   Enter (with Ctrl, Alt or Shift: as a click with it)           open
-//   Space                                                         open beside, and the page follows
-//   X, Shift+↑ ↓, Ctrl+A                                          pick one, a run, all
+//   Space                                                         open beside, and the page follows; held, only a glance
+//   → ←                                                           open beside, close; on a group's header: unfold, fold
+//   X, Ctrl+Space, Shift+↑ ↓, Ctrl+A                              pick one, a run, all in sight
 //   Esc                                                           let go: picked, then beside, then the row
 //   C, /                                                          a new one, filter
 //   S D M T Del, Ctrl+K                                           act on what is picked, or on the current row
-//   ← →                                                           in a grouped list: to the header, fold, open
+//
+// In a list of to-dos Space ticks (`onTick`) and → is the way to open beside.
+// A held key goes on moving; whatever acts does it once for each press.
 //
 // The focus stays on the list itself and `aria-activedescendant` names the
 // current row (rather than moving the focus from row to row): a row scrolled
@@ -19,11 +22,11 @@
 // What it does is in list-core.ts; this file keeps the state where each row
 // can read its own part of it, and listens.
 
-import { useEffect, useId, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { usePrefs } from "../features/workspace/prefs";
 import { inFocusedPane, modalOpen, typingIn } from "../lib/keys";
-import { commandOf, EMPTY, findRow, goTo, pick, pickTo, run, settle, shapeOf, subjects, type ListAction, type ListCommand, type ListGroup, type ListLayout, type ListShape, type ListState } from "./list-core";
+import { commandOf, EMPTY, findRow, goTo, pick, pickTo, repeats, run, settle, shapeOf, subjects, type ListAction, type ListCommand, type ListGroup, type ListLayout, type ListShape, type ListState } from "./list-core";
 import { createPrefetcher, type Prefetcher } from "./usePrefetch";
 
 export type { ListAction, ListGroup, ListLayout, ListState } from "./list-core";
@@ -37,14 +40,16 @@ export interface ListOptions {
   layout?: ListLayout;
   /** Cards side by side in a gallery. */
   columns?: number;
-  /** The one list its view is about: its keys work before it has been clicked, while nothing else has the focus. */
+  /** The one list its view is about: its keys work before it has been clicked, while nothing else has the focus. Off unless said, as only one list on a screen may be it. */
   main?: boolean;
   onOpen?(id: string, event: OpenEvent): void;
-  /** Shows a row's page beside the list, or closes it (null). Without it Space is left alone. */
+  /** Shows a row's page beside the list, or closes it (null). Without it Space and → are left alone. */
   onPeek?(id: string | null): void;
   /** The row open beside, when the view keeps that itself. */
   peek?: string | null;
-  /** Rows can be picked: checkboxes, X, Shift+arrows and Ctrl+A. */
+  /** A list of to-dos: Space ticks them (every picked one, or else the current one) instead of opening beside. */
+  onTick?(ids: string[]): void;
+  /** Rows can be picked: checkboxes, X, Ctrl+Space, Shift+arrows and Ctrl+A. */
   pickable?: boolean;
   /** The picked rows, when the view keeps them itself. */
   picked?: readonly string[];
@@ -68,13 +73,17 @@ export interface ListOptions {
 const FOLLOW_MS = 120;
 /** Letters typed closer together than this are one word. */
 const TYPED_MS = 700;
+/** Space held longer than this was a glance: letting go closes the page beside. */
+const GLANCE_MS = 250;
+/** How long a view may take to show the page it was asked for. */
+const ANSWER_MS = 3000;
 
 /** A popup or a control with keys of its own, inside a list or its view. */
 const POPUP = '[role="menu"], [role="listbox"], [role="dialog"], [role="tree"], .kasten-popup';
 const CONTROL = 'button, a[href], summary, [role="button"], [role="tab"], [role="switch"], [role="slider"], [role="separator"]';
 
 /** Turns an id (often a path) into one an element can have. */
-const domSafe = (id: string) => encodeURIComponent(id).replace(/[%.!'()*~]/g, "_");
+const domSafe = (id: string) => id.replace(/[\s%]/g, (c) => encodeURIComponent(c));
 
 /** A list's keys and what they are on. Made by useListKeys, given to RowList. */
 export class ListKeys {
@@ -87,10 +96,21 @@ export class ListKeys {
     (id) => id === this.state.peek,
   );
   state: ListState = EMPTY;
+  /** What the keys move among: the rows on the page. */
   shape: ListShape = shapeOf([]);
+  /** The same for what is being drawn, a moment earlier: rows and headers read this one. */
+  drawn: ListShape = this.shape;
+  /** Whether the focus is in the list. It stays set when the part that had it is taken away. */
+  focused = false;
   private listeners = new Set<() => void>();
   private typed = { text: "", at: 0 };
   private follow: { timer?: ReturnType<typeof setTimeout>; at: number } = { at: -Infinity };
+  /** What the view was asked to show beside and has not answered yet, oldest first. */
+  private asked: { id: string | null; at: number }[] = [];
+  /** The key that last did something, while it is held. */
+  private held: string | null = null;
+  /** When Space opened the page beside, while it is held. */
+  private glance: number | null = null;
 
   constructor(
     readonly uid: string,
@@ -122,6 +142,15 @@ export class ListKeys {
     for (const listener of [...this.listeners]) listener();
   }
 
+  /** The view shows `id` beside. Where that only answers an earlier request, the list has moved on since and keeps to its own row. */
+  shown(id: string | null): void {
+    const now = performance.now();
+    this.asked = this.asked.filter((ask) => now - ask.at < ANSWER_MS);
+    const ask = this.asked.findIndex((ask) => ask.id === id);
+    this.asked = ask < 0 ? [] : this.asked.slice(ask + 1);
+    if (ask < 0 && id !== this.state.peek) this.adopt({ peek: id });
+  }
+
   /** The list is gone: nothing it planned happens. */
   stop(): void {
     clearTimeout(this.follow.timer);
@@ -133,6 +162,7 @@ export class ListKeys {
     clearTimeout(this.follow.timer);
     const say = () => {
       this.follow.at = performance.now();
+      if (this.options.peek !== undefined) this.asked.push({ id: this.state.peek, at: this.follow.at });
       this.options.onPeek?.(this.state.peek);
     };
     const wait = id === null ? 0 : FOLLOW_MS - (performance.now() - this.follow.at);
@@ -143,8 +173,9 @@ export class ListKeys {
   /** The rows changed. */
   reshape(shape: ListShape): void {
     if (shape === this.shape) return;
+    const was = this.shape;
     this.shape = shape;
-    const next = settle(this.state, shape);
+    const next = settle(this.state, shape, was);
     if (next !== this.state) this.set(next);
     else for (const listener of [...this.listeners]) listener();
   }
@@ -166,6 +197,16 @@ export class ListKeys {
   };
 
   focus = (): void => this.el?.focus({ preventScroll: true });
+
+  /** Puts the keys on a row whose own button was pressed. The page beside stays. */
+  stand(id: string): void {
+    if (id !== this.state.current && this.shape.at.has(id)) this.set({ ...this.state, current: id, place: this.shape.at.get(id)!, run: null });
+  }
+
+  /** Takes the focus back when what had it in the list is gone: a button in a row that moved to another group, or scrolled away. */
+  keepFocus(): void {
+    if (this.focused && (document.activeElement === null || document.activeElement === document.body)) this.focus();
+  }
 
   open(id: string, event: OpenEvent): void {
     if (this.shape.heads.has(id)) return this.fold(id);
@@ -234,6 +275,10 @@ export class ListKeys {
         return true;
       }
       default: {
+        if (command.type === "peek" && options.onTick && shape.where.has(state.current ?? "")) {
+          options.onTick(this.subjects());
+          return true;
+        }
         const paged = "to" in command && command.to.startsWith("page") ? this.page() : undefined;
         const can = { pick: options.pickable === true, peek: options.onPeek !== undefined, fold: options.onFold !== undefined };
         const done = run(state, shape, command, can, paged);
@@ -264,6 +309,9 @@ export class ListKeys {
 
   /** The one listener, on the document: after React's own handlers, before the window's shortcuts. */
   readonly onKey = (event: KeyboardEvent): void => {
+    if (!event.repeat) this.held = null;
+    // Still down since it did something, wherever the focus went: not a second row trashed, nor "ccc" in the field C opened.
+    else if (event.key === this.held) return event.preventDefault();
     if (!this.hears(event)) return;
     const target = event.target as Element;
     const command = commandOf(event, usePrefs.getState().singleKeys);
@@ -277,21 +325,45 @@ export class ListKeys {
         return this.focus();
       }
     }
+    const steady = repeats(command, this.shape.layout);
+    // Held since before it was this list's.
+    if (event.repeat && !steady) return event.preventDefault();
+    const { peek } = this.state;
     if (!this.press(command, event)) return;
     event.preventDefault();
+    if (!steady) this.held = event.key;
+    if (command.type === "peek" && peek === null && this.state.peek !== null) this.glance = performance.now();
     this.byKeys(true);
     // A new row or a filter puts the focus where it wants it.
     if (command.type === "go" || command.type === "extend" || command.type === "find") this.focus();
   };
 
+  readonly onKeyUp = (event: KeyboardEvent): void => {
+    if (event.key === this.held) this.held = null;
+    if (event.key !== " " || this.glance === null) return;
+    const long = performance.now() - this.glance > GLANCE_MS;
+    this.glance = null;
+    if (long && this.state.peek !== null) this.set({ ...this.state, peek: null });
+  };
+
   /** For a field above the list (a filter, a search): ↑ ↓ move in the list and Enter opens, while the letters go on into the field. Returns whether the key was one. */
-  readonly onFieldKey = (event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "preventDefault"> & { isComposing?: boolean }): boolean => {
+  readonly onFieldKey = (event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "preventDefault"> & { isComposing?: boolean; repeat?: boolean }): boolean => {
     if (event.isComposing || !/^(?:Arrow(?:Up|Down)|Page(?:Up|Down)|Enter)$/.test(event.key)) return false;
     const command = commandOf(event, false);
-    if (!command || command.type === "extend" || !this.press(command, event)) return false;
+    if (!command || command.type === "extend") return false;
+    if (!(event.repeat && command.type === "open") && !this.press(command, event)) return false;
     event.preventDefault();
-    this.byKeys(true);
+    this.lead();
     return true;
+  };
+
+  /** A field outside the list drives it: the current row shows although the focus is not in the list, until the field is left. */
+  readonly lead = (): void => {
+    this.byKeys(true);
+    const { el } = this;
+    if (!el || el.hasAttribute("data-led") || el.contains(document.activeElement)) return;
+    el.setAttribute("data-led", "");
+    document.activeElement?.addEventListener("blur", () => el.removeAttribute("data-led"), { once: true });
   };
 
   /** Whether the keyboard was used last: the current row then shows its ring, and the pointer's row does not light up as well. */
@@ -309,11 +381,12 @@ export function useListKeys(options: ListOptions): ListKeys {
 
   // Read by the list as it draws, and by the keys later: always the last ones given.
   keys.options = options;
+  keys.drawn = shape;
   // Before the first paint and before any key: what the keys move among is what was drawn.
-  useLayoutEffect(() => keys.reshape(shape), [keys, shape]);
+  useLayoutEffect(() => void keys.reshape(shape), [keys, shape]);
   // A view that keeps the peek or the picks itself tells the list when they change, not on each draw.
   useLayoutEffect(() => {
-    if (peek !== undefined && peek !== keys.state.peek) keys.adopt({ peek });
+    if (peek !== undefined) keys.shown(peek);
   }, [keys, peek]);
   useLayoutEffect(() => {
     if (picked && (picked.length !== keys.state.picked.size || picked.some((id) => !keys.state.picked.has(id)))) keys.adopt({ picked: new Set(picked), run: null });
@@ -321,8 +394,10 @@ export function useListKeys(options: ListOptions): ListKeys {
 
   useEffect(() => {
     document.addEventListener("keydown", keys.onKey);
+    document.addEventListener("keyup", keys.onKeyUp);
     return () => {
       document.removeEventListener("keydown", keys.onKey);
+      document.removeEventListener("keyup", keys.onKeyUp);
       keys.stop();
     };
   }, [keys]);
@@ -333,4 +408,20 @@ export function useListKeys(options: ListOptions): ListKeys {
 export function useListState<T>(keys: ListKeys, read: (state: ListState) => T): T {
   const get = () => read(keys.state);
   return useSyncExternalStore(keys.subscribe, get, get);
+}
+
+/** For the text field that filters or drives a list: spread it on the input. ↑ ↓ move in the list, Enter opens, the current row shows, and screen readers hear it while the focus stays in the field. */
+export function useListField(keys: ListKeys, popup: "listbox" | "grid" = "listbox") {
+  const current = useListState(keys, (s) => s.current);
+  const some = useListState(keys, () => keys.drawn.order.length > 0);
+  return {
+    role: "combobox",
+    "aria-autocomplete": "list",
+    "aria-haspopup": popup,
+    "aria-expanded": some,
+    "aria-controls": keys.uid,
+    "aria-activedescendant": current === null ? undefined : keys.domId(current),
+    onKeyDown: (event: ReactKeyboardEvent) => void keys.onFieldKey(event),
+    onFocus: keys.lead,
+  } as const;
 }

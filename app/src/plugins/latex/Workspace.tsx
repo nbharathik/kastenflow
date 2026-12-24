@@ -1,16 +1,21 @@
 // An open LaTeX document: toolbar, files, source, PDF preview and the status
-// line. The state lives in a `Session` (session.ts); this file draws it and
-// wires the keys, the palette's actions and the three panels' widths.
+// line. The state lives in a `Session` (session.ts), kept while the tab is
+// hidden; this file draws it and wires the keys, the palette's actions and the
+// three panels' widths.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { leaveEditor } from "../../features/workspace/page/leave-editor";
+import { registerWriter } from "../../features/workspace/page/open-page";
 import { useWorkspace } from "../../features/workspace/store";
+import { useKept } from "../../lib/use-kept";
 import { ResizeHandle } from "../../ui/ResizeHandle";
 import { registerActions } from "./actions";
 import { type LatexBackend, sentence } from "./backend";
 import "./assist.css";
 import { Banners } from "./Banners";
 import { latexSelection, runLatexAction } from "./chat";
+import type { AssistIndex } from "./completion/data";
 import { openInline } from "./inline/panel";
 import { useDiagnostics } from "./diagnostics";
 import { Editor, type EditorHandle } from "./editor/Editor";
@@ -25,27 +30,42 @@ import { Session } from "./session";
 import { StatusLine } from "./StatusLine";
 import { Toolbar } from "./Toolbar";
 import type { LatexDoc } from "./types";
-import { useAssist } from "./useAssist";
+import { indexOf, useAssist } from "./useAssist";
 import { useLatexChat } from "./useLatexChat";
 
 const nameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
 export function Workspace({ backend, doc, file }: { backend: LatexBackend; doc: LatexDoc; file: string }) {
-  const [session, setSession] = useState<Session | null>(null);
   const first = useRef(file);
+  // A document is its folder: a refreshed list gives a new object for the same document.
+  const open = useKept(
+    () => {
+      const session = new Session(backend, doc);
+      void session.start(first.current);
+      return { session, index: indexOf(session, backend), forget: registerWriter(session.writer) };
+    },
+    ({ session, index, forget }) => {
+      index.dispose();
+      void leaveEditor(session.writer, forget);
+      session.dispose();
+    },
+    [backend, doc.folder],
+  );
+  const session = open?.session;
+  const seen = useRef<Session | null>(null);
   useEffect(() => {
-    const made = new Session(backend, doc);
-    setSession(made);
-    void made.start(first.current);
-    // The window closing: what was typed in the last half second is saved too.
-    const leaving = () => void made.saveAll();
+    if (!session) return;
+    // The same document shown again: what happened while nobody looked is taken up.
+    if (seen.current === session) void session.catchUp(first.current);
+    seen.current = session;
+    // The tab hidden, or the window closing: what was typed in the last half second is saved too.
+    const leaving = () => void session.saveAll();
     window.addEventListener("pagehide", leaving);
     return () => {
       window.removeEventListener("pagehide", leaving);
-      made.dispose();
+      leaving();
     };
-    // A document is its folder: a refreshed list gives a new object for the same document.
-  }, [backend, doc.folder]);
+  }, [session]);
   // A link to another file of the same document while it is open.
   useEffect(() => {
     if (session && file !== first.current) {
@@ -53,11 +73,11 @@ export function Workspace({ backend, doc, file }: { backend: LatexBackend; doc: 
       void session.openFile(file);
     }
   }, [session, file]);
-  if (!session) return <div className="latex-view" aria-busy="true" />;
-  return <Body backend={backend} session={session} />;
+  if (!open) return <div className="latex-view" aria-busy="true" />;
+  return <Body backend={backend} session={open.session} index={open.index} />;
 }
 
-function Body({ backend, session }: { backend: LatexBackend; session: Session }) {
+function Body({ backend, session, index }: { backend: LatexBackend; session: Session; index: AssistIndex }) {
   const snap = useSyncExternalStore(session.subscribe, session.snapshot);
   const prefs = useLatexPrefs();
   const editor = useRef<EditorHandle>(null);
@@ -70,21 +90,29 @@ function Body({ backend, session }: { backend: LatexBackend; session: Session })
   const building = snap.requesting || snap.build.phase === "queued" || snap.build.phase === "running";
   const side = useRef<HTMLDivElement>(null);
   const sourceBox = useRef<HTMLDivElement>(null);
-  const assist = useAssist({ session, backend, editor, preview, open: snap.open, side, source: sourceBox });
+  const assist = useAssist({ session, index, backend, editor, preview, open: snap.open, side, source: sourceBox });
   const problems = useDiagnostics((s) => s.byDoc[doc.folder]);
   const chat = useLatexChat(editor, snap.open, doc.folder, doc.main);
 
-  // The editor follows the session when a merge or a choice changes a file's text.
+  // The editor follows the session when a merge or a choice changes a file's text. The save made as the tab is hidden can merge too, and
+  // React has emptied `editor` by then.
+  const follower = useRef<EditorHandle | null>(null);
+  useEffect(() => {
+    follower.current = editor.current ?? follower.current;
+  });
   useEffect(() => {
     session.onReplace = (path, text) => {
-      if (path === session.snapshot().open) editor.current?.replaceText(text);
-      else editor.current?.forget(path);
+      if (path === session.snapshot().open) follower.current?.replaceText(text);
+      else follower.current?.forget(path);
     };
   }, [session]);
 
+  const said = useRef(0);
   useEffect(() => {
-    if (snap.notice) say(snap.notice.text);
-    // Said once per notice.
+    // Said once per notice, not each time the tab is shown.
+    if (!snap.notice || snap.notice.n === said.current) return;
+    said.current = snap.notice.n;
+    say(snap.notice.text);
   }, [snap.notice?.n]);
 
   const exportPdf = async () => {

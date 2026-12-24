@@ -4,7 +4,9 @@
 //! is cut at 8 MiB), so a program that prints without end fills no memory and
 //! cannot hold up Stop. Ending it ends everything it started: on Windows with
 //! `taskkill /T /F`, elsewhere the process group (the same helpers as the
-//! LaTeX engines, which `plugins::latex::proc` holds).
+//! LaTeX engines, which `plugins::latex::proc` holds). What it left running
+//! when it ended by itself is ended too, except on Windows, where the programs
+//! of one that is gone cannot be told from others.
 
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -14,7 +16,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use crate::plugins::latex::proc::{kill_pids, kill_tree};
+use crate::plugins::latex::proc::{end_left_running, kill_pids, kill_tree};
 
 /// The longest line kept; the rest of a longer one is dropped.
 const MAX_LINE: usize = 8 * 1024 * 1024;
@@ -22,6 +24,9 @@ const MAX_LINE: usize = 8 * 1024 * 1024;
 const QUEUE: usize = 256;
 /// How long the last output is waited for once the program has ended.
 const DRAIN: Duration = Duration::from_millis(1500);
+/// How long what it left running has to end by itself: the MCP server it was
+/// given may be in the middle of a change to a note.
+const LEFT: Duration = Duration::from_secs(2);
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -67,7 +72,8 @@ enum Msg {
     Closed,
 }
 
-/// Processes running now, so that quitting the app can end them.
+/// Processes running now, or whose helpers may be, so that quitting the app can
+/// end them.
 static LIVE: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 
 fn live() -> MutexGuard<'static, Vec<u32>> {
@@ -149,6 +155,7 @@ pub struct Process {
     status: Option<Option<i32>>,
     exited_at: Option<Instant>,
     listed: bool,
+    killed: bool,
 }
 
 impl Process {
@@ -173,6 +180,9 @@ impl Process {
         {
             use std::os::windows::process::CommandExt;
             command.creation_flags(CREATE_NO_WINDOW);
+            // Windows looks for a program in the current folder first. That folder is the vault for a chat, and a
+            // file in it called `node.exe` must not be started by an npm shim, or by the agent, for the real one.
+            command.env("NoDefaultCurrentDirectoryInExePath", "1");
         }
         #[cfg(unix)]
         {
@@ -203,6 +213,7 @@ impl Process {
             status: None,
             exited_at: None,
             listed: true,
+            killed: false,
         })
     }
 
@@ -219,7 +230,6 @@ impl Process {
         {
             self.status = Some(status.code());
             self.exited_at = Some(Instant::now());
-            self.unlist();
         }
         self.status
     }
@@ -261,6 +271,7 @@ impl Transport for Process {
 
     fn kill(&mut self) {
         self.stdin = None;
+        self.killed = true;
         kill_tree(&mut self.child);
         self.unlist();
     }
@@ -271,6 +282,8 @@ impl Drop for Process {
         // Dropped while it still runs (the code watching it panicked): ended, and always collected.
         if self.status.is_none() {
             kill_tree(&mut self.child);
+        } else if !self.killed {
+            end_left_running(self.child.id(), LEFT);
         }
         self.unlist();
         let _ = self.child.wait();

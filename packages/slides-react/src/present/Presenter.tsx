@@ -10,6 +10,7 @@ import { SlideView } from "../render/index.ts";
 import type { ImageUrl } from "../render/index.ts";
 import { LaterPart, SlideBoundary } from "../render/Boundary.tsx";
 import type { InkStore } from "./ink/store.ts";
+import type { KeptTalk } from "./kept-talk.ts";
 import { LazyLiveLayer } from "./LazyLiveLayer.tsx";
 import type { MediaChannel } from "./media.ts";
 import { type Mirror, mirrorHandlers, pictureHandlers } from "./mirror.ts";
@@ -34,6 +35,7 @@ const InkKeys = lazy(async () => ({ default: (await import("./ink/PresenterInk.t
 const LayoutMenu = lazy(async () => ({ default: (await import("./presenter-layout/LayoutMenu.tsx")).LayoutMenu }));
 const PresenterToolbar = lazy(async () => ({ default: (await import("./PresenterToolbar.tsx")).PresenterToolbar }));
 const RehearsalBar = lazy(async () => ({ default: (await import("./RehearsalBar.tsx")).RehearsalBar }));
+const KeyList = lazy(async () => ({ default: (await import("./KeyList.tsx")).KeyList }));
 const Gallery = lazy(async () => ({ default: (await import("./SlidePicker.tsx")).Gallery }));
 const Overview = lazy(async () => ({ default: (await import("./SlidePicker.tsx")).Overview }));
 const Zoomed = lazy(async () => ({ default: (await import("./SlidePicker.tsx")).Zoomed }));
@@ -46,9 +48,11 @@ export interface PresenterProps {
   position: Position;
   /** The black screen is up on the audience's screen. */
   paused: boolean;
+  /** The white screen is up there. */
+  white?: boolean;
   /** When the talk began, in milliseconds. */
   since: number;
-  /** Asks for the audience to be taken to a position, and to have its black screen up or down. */
+  /** Asks for the audience to be taken to a position, and to have its black screen up, or its slide back from under a black or a white one. */
   onGo(position: Position, paused?: boolean): void;
   /** Escape was pressed with nothing else to put away: the show is to end. */
   onEnd?: () => void;
@@ -66,6 +70,11 @@ export interface PresenterProps {
   onZoom?: (element: string | null) => void;
   /** Where rehearsals are kept. With it the view can time a run-through; without it there are no rehearsal controls. */
   rehearsal?: RehearsalSetup;
+  /** Where the timer is kept, for a view that is made again in the middle of the talk. */
+  kept?: KeptTalk;
+  /** Something the presenter should know about the deck, said once and put away with a click. */
+  note?: string | null;
+  onNoteRead?: () => void;
   /** The ink on the slide: with it the view draws, shows the ink of the audience's screen, and has the pen, the highlighter and the laser. */
   ink?: InkStore;
   /** The videos' link to the audience's window: with it the slide's embeds and videos are live here (muted) and play together with that window's. */
@@ -92,7 +101,7 @@ export function stepText(deck: Deck, step: number, steps: number): string {
   return deck.present.stepLabel.replaceAll("{n}", String(step)).replaceAll("{total}", String(steps));
 }
 
-export function Presenter({ deck, imageUrl, position, paused, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, rehearsal, ink, media }: PresenterProps): JSX.Element {
+export function Presenter({ deck, imageUrl, position, paused, white = false, since, onGo, onEnd, onClose, onSwapScreens, onLook, mirror, zoomed = null, onZoom, rehearsal, kept, note, onNoteRead, ink, media }: PresenterProps): JSX.Element {
   const plan = useMemo(() => planOf(deck), [deck]);
   const spot = spotAt(plan, position);
   // The ink goes with the slide, as it does in the show.
@@ -100,12 +109,14 @@ export function Presenter({ deck, imageUrl, position, paused, since, onGo, onEnd
   useEffect(() => {
     ink?.setSlide(slideId);
   }, [ink, slideId]);
-  const [overview, setOverview] = useState(false);
-  const toggleOverview = useCallback(() => setOverview((open) => !open), []);
-  // Esc puts away the overview, a picture shown large, then the pen or the laser, before it asks to end the show.
+  // What is open over the view: every slide in a grid, or the list of keys.
+  const [over, setOver] = useState<"slides" | "keys" | null>(null);
+  const toggleOverview = useCallback(() => setOver((open) => (open === "slides" ? null : "slides")), []);
+  const toggleKeys = useCallback(() => setOver((open) => (open === "keys" ? null : "keys")), []);
+  // Esc puts away what is open, a picture shown large, then the pen or the laser, before it asks to end the show.
   const putDown = useCallback((): boolean => {
-    if (overview) {
-      setOverview(false);
+    if (over !== null) {
+      setOver(null);
       return true;
     }
     if (zoomed !== null && onZoom) {
@@ -117,7 +128,7 @@ export function Presenter({ deck, imageUrl, position, paused, since, onGo, onEnd
     ink.setTool(null);
     ink.setLaser(false);
     return true;
-  }, [ink, overview, zoomed, onZoom]);
+  }, [ink, over, zoomed, onZoom]);
   const inHand = useCallback((): boolean => {
     const held = ink?.getSnapshot();
     return held !== undefined && (held.tool !== null || held.laser);
@@ -127,7 +138,8 @@ export function Presenter({ deck, imageUrl, position, paused, since, onGo, onEnd
   const nextSpot = samePosition(ahead, position) ? null : spotAt(plan, ahead);
   // Timing a run-through: the same position that is on the screen, never a move of its own.
   const rehearsing = useRehearsal(deck, spot ? { slide: spot.slide.id, step: spot.step } : null, rehearsal);
-  const [watch, setWatch] = useState(() => stopwatchFrom(since));
+  const [watch, setWatch] = useState(() => kept?.read().watch ?? stopwatchFrom(since));
+  useEffect(() => kept?.keep({ watch }), [kept, watch]);
   const [size, setSize] = useState(savedSize);
   const root = useRef<HTMLDivElement>(null);
   const nowBox = useRef<HTMLElement>(null);
@@ -165,9 +177,14 @@ export function Presenter({ deck, imageUrl, position, paused, since, onGo, onEnd
   useEffect(() => {
     root.current?.focus({ preventScroll: true });
   }, []);
-  const { typed, endArmed } = usePresenterKeys({ plan, position, paused, onGo, onEnd, onResize: resize, onToggleTimer: toggleTimer, onResetTimer: resetTimer, onEscape: putDown, onOverview: toggleOverview });
+  const lookable = onLook ? { onWhite: (on: boolean) => onLook({ white: on }), onFullscreen: () => onLook({ fullscreen: true }) } : {};
+  const { typed, endArmed } = usePresenterKeys({ plan, position, paused, white, onGo, onEnd, onResize: resize, onToggleTimer: toggleTimer, onResetTimer: resetTimer, onEscape: putDown, onOverview: toggleOverview, onKeys: toggleKeys, open: over !== null, ...lookable });
 
-  const go = (key: Direction) => () => onGo(target(plan, position, key));
+  // While the audience looks at a black or a white screen, Back and Next bring the slide back first, as their keys do. A slide that is
+  // picked is shown.
+  const blank = paused || white;
+  const go = (key: Direction) => () => (blank ? onGo(position, false) : onGo(target(plan, position, key)));
+  const pick = useCallback((at: Position) => onGo(at, false), [onGo]);
   const stepLabel = spot && spot.steps > 0 ? stepText(deck, spot.step, spot.steps) : "No steps";
 
   // The two steps or slides after the next one, for the "Then" strip.
@@ -298,7 +315,20 @@ export function Presenter({ deck, imageUrl, position, paused, since, onGo, onEnd
             Press Esc again to end the show
           </span>
         ) : null}
-        <button type="button" className="ks-pv-button" aria-pressed={overview} onClick={toggleOverview} title="Every slide in a grid (G)">
+        {blank ? (
+          <span className="ks-pv-fact ks-pv-jump" role="status">
+            The audience sees a {paused ? "black" : "white"} screen
+          </span>
+        ) : null}
+        {note ? (
+          <span className="ks-pv-fact ks-pv-jump" data-fact="note">
+            <span role="status">{note}</span>
+            <button type="button" className="ks-pv-button is-small" onClick={onNoteRead}>
+              OK
+            </button>
+          </span>
+        ) : null}
+        <button type="button" className="ks-pv-button" aria-pressed={over === "slides"} onClick={toggleOverview} title="Every slide in a grid (G)">
           All slides
         </button>
         <LaterPart on={[slideId]}>
@@ -322,32 +352,32 @@ export function Presenter({ deck, imageUrl, position, paused, since, onGo, onEnd
         </main>
         {layout.gallery && toolsReady && !narrow ? (
           <LaterPart on={[slideId]}>
-            <Gallery deck={deck} plan={plan} imageUrl={imageUrl} current={slideId} onGo={onGo} />
+            <Gallery deck={deck} plan={plan} imageUrl={imageUrl} current={slideId} onGo={pick} />
           </LaterPart>
         ) : null}
       </div>
       <footer className="ks-pv-foot">
         <div className="ks-pv-controls">
-          <button type="button" className="ks-pv-button" onClick={go("left")} disabled={samePosition(target(plan, position, "left"), position)}>
+          <button type="button" className="ks-pv-button" onClick={go("left")} disabled={!blank && samePosition(target(plan, position, "left"), position)}>
             Back
           </button>
-          <button type="button" className="ks-pv-button is-primary" onClick={go("right")} disabled={samePosition(ahead, position)}>
+          <button type="button" className="ks-pv-button is-primary" onClick={go("right")} disabled={!blank && samePosition(ahead, position)}>
             Next
           </button>
-          <button type="button" className="ks-pv-button" aria-pressed={paused} onClick={() => onGo(position, !paused)}>
-            {paused ? "Show the slide" : "Black screen"}
+          <button type="button" className="ks-pv-button" aria-pressed={blank} onClick={() => onGo(position, !blank)}>
+            {blank ? "Show the slide" : "Black screen"}
           </button>
         </div>
         <LaterPart on={[slideId]}>
-          {toolsReady ? <PresenterToolbar plan={plan} position={position} paused={paused} watch={watch} initial={{ loop: deck.present.loop === true, auto: deck.present.autoAdvance ?? 0 }} onGo={onGo} onToggleTimer={toggleTimer} onResetTimer={resetTimer} onResize={resize} onLook={onLook} onSwapScreens={onSwapScreens} /> : null}
+          {toolsReady ? <PresenterToolbar plan={plan} position={position} paused={paused} white={white} watch={watch} initial={{ loop: deck.present.loop === true, auto: deck.present.autoAdvance ?? 0 }} onGo={onGo} onToggleTimer={toggleTimer} onResetTimer={resetTimer} onResize={resize} onLook={onLook} onSwapScreens={onSwapScreens} /> : null}
           {ink ? <InkTools store={ink} pickers always /> : null}
           {rehearsing ? <RehearsalBar rehearsing={rehearsing} /> : null}
         </LaterPart>
       </footer>
       <LaterPart on={[slideId]}>{ink ? <InkKeys store={ink} /> : null}</LaterPart>
-      {overview ? (
+      {over !== null ? (
         <LaterPart on={[slideId]}>
-          <Overview deck={deck} plan={plan} imageUrl={imageUrl} current={slideId} onGo={onGo} onClose={() => setOverview(false)} />
+          {over === "slides" ? <Overview deck={deck} plan={plan} imageUrl={imageUrl} current={slideId} onGo={pick} onClose={() => setOver(null)} /> : <KeyList ink={ink !== undefined} show={onLook !== undefined} onClose={() => setOver(null)} />}
         </LaterPart>
       ) : null}
       {rehearsing?.finished ? (

@@ -29,6 +29,8 @@ export interface NoteInfo {
   props: Record<string, string | string[]>;
   /** The web address it was kept from, or "". */
   url: string;
+  /** The page draws itself from its own code, which only the desktop app runs. */
+  smart: boolean;
   /** For a journal line captured on the web: the day it is meant for. */
   journal: string;
   excerpt: string;
@@ -43,7 +45,8 @@ export function readNote(path: string, sha: string, text: string): { info: NoteI
   const title = ownTitle || nameOf(path);
   const found = extract(body, ownTitle);
   const kind = kindOf(path);
-  const journal = textOf(front.journal);
+  // Only a capture says so. In any other note the key is the person's own.
+  const journal = path.startsWith("inbox/web/") && textOf(front.capture) === "web" ? textOf(front.journal) : "";
   const props: NoteInfo["props"] = {};
   if (isMap(front.props)) for (const [key, value] of Object.entries(front.props)) if (value !== null) props[key] = plain(value);
   const info: NoteInfo = {
@@ -62,6 +65,7 @@ export function readNote(path: string, sha: string, text: string): { info: NoteI
     updated: textOf(front.updated),
     props,
     url: textOf(front.url) || textOf(isMap(front.props) ? front.props.url : null),
+    smart: textOf(front.layout) === "smart",
     journal: isDay(journal) ? journal : "",
     excerpt: found.excerpt,
     links: found.links,

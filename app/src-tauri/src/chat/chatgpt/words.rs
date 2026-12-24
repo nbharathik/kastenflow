@@ -4,6 +4,8 @@
 
 use serde_json::Value;
 
+use crate::chat::errors;
+
 /// Where the person sees and sets how much of their plan apps may use.
 pub const USAGE_PAGE: &str = "ChatGPT, Settings, Usage";
 const SIGN_IN_AGAIN: &str = "Sign in with ChatGPT again in Settings, AI providers";
@@ -68,9 +70,12 @@ pub fn refused(provider: &str, status: u16, body: &str) -> String {
         403 if said.is_empty() => "ChatGPT refused this request".to_owned(),
         408 | 429 | 500..=599 if said.is_empty() => "Try again in a moment".to_owned(),
         408 | 429 | 500..=599 => format!("{said}. Try again in a moment"),
-        _ if said.is_empty() => body.trim().chars().take(300).collect(),
+        _ if said.is_empty() => errors::said(body),
         _ => said,
     });
+    if explanation.is_empty() {
+        return format!("{provider} answered {status}.");
+    }
     format!("{provider} answered {status}: {explanation}.")
 }
 
@@ -137,6 +142,16 @@ mod tests {
             refused("ChatGPT", 403, ""),
             "ChatGPT answered 403: ChatGPT refused this request."
         );
+        // A page is named by its title, and nothing said is not a pair of dots.
+        assert_eq!(
+            refused(
+                "ChatGPT",
+                404,
+                "<html><head><title>Not found</title></head><body>…"
+            ),
+            "ChatGPT answered 404: Not found."
+        );
+        assert_eq!(refused("ChatGPT", 404, ""), "ChatGPT answered 404.");
         // The fields alone, without an `error` around them.
         assert!(
             refused(

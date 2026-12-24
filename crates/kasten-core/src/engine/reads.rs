@@ -11,13 +11,13 @@ use crate::search::{Backlink, DayMention, Hit};
 impl Kasten {
     /// Notes about what the note at `path` is about, the most alike first.
     pub fn related(&self, path: &str, limit: usize) -> Result<Vec<crate::index::Related>> {
-        self.index().related(path, limit)
+        self.with_index(|index| index.related(path, limit))
     }
 
     /// Every note, from the index. AI actions are not among them: they are
     /// not notes to open or link, and `ai_actions` lists them.
     pub fn list(&self) -> Result<Vec<NoteMeta>> {
-        let mut notes = self.index().notes()?;
+        let mut notes = self.with_index(|index| index.notes())?;
         notes.retain(|note| note.kind != crate::note::AI_ACTION);
         Ok(notes)
     }
@@ -45,7 +45,7 @@ impl Kasten {
     }
 
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<Hit>> {
-        let mut hits = self.index().search(query, limit)?;
+        let mut hits = self.with_index(|index| index.search(query, limit))?;
         // With the LaTeX plugin on, the words of documents' .tex files are found too,
         // after the notes. A document that cannot be read only goes unfound.
         if hits.len() < limit && self.config().plugin_enabled("latex") {
@@ -68,22 +68,22 @@ impl Kasten {
 
     /// Notes whose links go to the note at `path`.
     pub fn backlinks(&self, path: &str) -> Result<Vec<Backlink>> {
-        self.index().backlinks(path)
+        self.with_index(|index| index.backlinks(path))
     }
 
     /// Notes naming `title` without linking it.
     pub fn mentions(&self, title: &str, path: &str) -> Result<Vec<Backlink>> {
-        self.index().mentions(title, path)
+        self.with_index(|index| index.mentions(title, path))
     }
 
     /// Notes that link each day from `from` to `to`, outside to-dos: the
     /// calendar's mentions.
     pub fn day_mentions(&self, from: &str, to: &str) -> Result<Vec<DayMention>> {
-        self.index().day_mentions(from, to)
+        self.with_index(|index| index.day_mentions(from, to))
     }
 
     pub fn tasks(&self) -> Result<Vec<TaskRow>> {
-        self.index().tasks()
+        self.with_index(|index| index.tasks())
     }
 
     /// The path of the note titled `title`, if any.
@@ -158,6 +158,6 @@ impl Kasten {
 
     /// Rebuilds the index from the files.
     pub fn reindex(&self) -> Result<usize> {
-        self.index().rebuild(&self.vault)
+        self.with_index(|index| index.rebuild(&self.vault))
     }
 }

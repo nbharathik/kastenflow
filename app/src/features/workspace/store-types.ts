@@ -5,13 +5,10 @@ import type { NewNote, NoteFile, NoteMeta, Renamed, VaultClient } from "../../li
 import type { DraftSpec } from "./drafts";
 import type { LayoutState, OpenHow } from "./store-layout";
 import type { Place } from "./tabs";
+import type { NoticeHow, Toast } from "./notices";
 import type { Connection } from "./vault";
 
-export interface Toast {
-  id: number;
-  text: string;
-  action?: { label: string; run: () => void };
-}
+export type { Toast } from "./notices";
 
 export type Draft = Omit<NewNote, "date"> & { date?: string };
 
@@ -68,6 +65,7 @@ export interface WorkspaceState extends LayoutState {
   /** Follows a note to its new path, with the sub-pages that moved along,
    * and reloads the list. */
   renamed(from: string, renamed: Renamed, moves?: readonly (readonly [string, string])[]): Promise<void>;
-  toast(text: string, action?: Toast["action"]): void;
+  /** Shows a notice (notices.ts): with an action, or `"failed"` for something that went wrong. */
+  toast(text: string, how?: NoticeHow): void;
   dismiss(id: number): void;
 }

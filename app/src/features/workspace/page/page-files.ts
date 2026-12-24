@@ -16,7 +16,7 @@ export function pageFiles(client: VaultClient, notePath: () => string, now: () =
         const path = await keepFile(client, file, now());
         return relativeLink(notePath(), path);
       } catch (err) {
-        useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+        useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
         throw err;
       }
     },

@@ -78,7 +78,7 @@
   min-width: 0;
   padding: var(--space-2);
   border-radius: var(--radius-md);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  box-shadow: var(--shadow-ring);
 }
 
 .design-cell > div {
@@ -105,7 +105,7 @@
   width: 32px;
   height: 32px;
   border-radius: var(--radius-sm);
-  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  box-shadow: var(--shadow-ring-strong);
 }
 
 .design-sample {
@@ -148,7 +148,7 @@
   height: 100%;
   border-radius: var(--radius-md);
   background: var(--color-panel);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  box-shadow: var(--shadow-ring);
 }
 
 .design-icon {
@@ -159,7 +159,7 @@
   padding: var(--space-2);
   border-radius: var(--radius-md);
   color: var(--color-ink);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  box-shadow: var(--shadow-ring);
 }
 
 .design-icon .design-name {
@@ -177,7 +177,7 @@
   width: 56px;
   height: 56px;
   background: var(--color-well);
-  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  box-shadow: var(--shadow-ring-strong);
 }
 
 .design-space {

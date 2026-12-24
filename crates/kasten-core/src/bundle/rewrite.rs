@@ -1,6 +1,6 @@
-//! Rewriting the text of files that come in from a bundle, so that what refers to a
-//! note, a folder, a file or a key keeps referring to it after the import settled a
-//! name that was taken. Each function changes only the references it is given.
+//! Rewriting the text of files that come in from a bundle, or back from the trash, so
+//! that what refers to a note, a folder, a file or a key keeps referring to it after a
+//! name that was taken was settled. Each function changes only the references it is given.
 
 use crate::import::link_path;
 
@@ -65,11 +65,27 @@ pub fn folder(text: &str, old: &str, new: &str) -> String {
     replace_paths(&plain, &link_path(&old), &link_path(&new), false)
 }
 
+/// `text` with the whole path `old` written as `new`, plain and with percent codes.
+fn path(text: &str, old: &str, new: &str) -> String {
+    let plain = replace_paths(text, old, new, true);
+    replace_paths(&plain, &link_path(old), &link_path(new), true)
+}
+
+/// `text` with the file `old` (a vault path) written as `new` wherever its path stands; a
+/// note's also without its ending, as `[[path]]` writes it. A title or a bare name does not
+/// say where a file is, and stays.
+pub fn moved(text: &str, old: &str, new: &str) -> String {
+    let out = path(text, old, new);
+    match (old.strip_suffix(".md"), new.strip_suffix(".md")) {
+        (Some(old), Some(new)) => path(&out, old, new),
+        _ => out,
+    }
+}
+
 /// `text` with the file `old` (a vault path) written as `new`: as a path, as a link
 /// writes it with percent codes, and as a bare name in `[[name]]` and `![[name|size]]`.
 pub fn file(text: &str, old: &str, new: &str) -> String {
-    let path = replace_paths(text, old, new, true);
-    let encoded = replace_paths(&path, &link_path(old), &link_path(new), true);
+    let encoded = path(text, old, new);
     let (old_name, new_name) = (
         old.rsplit('/').next().unwrap_or(old),
         new.rsplit('/').next().unwrap_or(new),
@@ -120,6 +136,19 @@ mod tests {
                 "assets/my fig-2.png"
             ),
             "![](../assets/my%20fig-2.png)"
+        );
+    }
+
+    #[test]
+    fn a_note_that_moved_is_renamed_with_and_without_its_ending() {
+        let text = "[[projects/trip/pages/plan|Plan]] [[projects/trip/pages/plan#Day 1]] \"projects/trip/pages/plan.md\" [[projects/trip/pages/plan-2]] [[plan]] ![[plan.md]]";
+        assert_eq!(
+            moved(
+                text,
+                "projects/trip/pages/plan.md",
+                "projects/trip/pages/plan-3.md"
+            ),
+            "[[projects/trip/pages/plan-3|Plan]] [[projects/trip/pages/plan-3#Day 1]] \"projects/trip/pages/plan-3.md\" [[projects/trip/pages/plan-2]] [[plan]] ![[plan.md]]"
         );
     }
 

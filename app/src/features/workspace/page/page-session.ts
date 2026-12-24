@@ -5,9 +5,11 @@
 
 import { localStamp } from "../../templates/template-vars";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
+import { readKeys } from "../../pages/page/page-meta";
 import type { NoteFile, Renamed, VaultClient } from "../../../lib/vault/types";
 import { mark } from "../../../lib/trace";
 import { merge3 } from "../preview/merge";
+import { passTyping } from "./open-page";
 
 export type HeaderKey = "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout";
 export type SaveState = "saved" | "edited" | "saving" | "failed";
@@ -31,6 +33,9 @@ export interface SessionEvents {
   /** Typing waits to be written, typed on the version `base`; or, with
    * null, none waits any more. */
   onUnsaved?(body: string | null, base: string): void;
+  /** Typed after this session ended, on the text `before`: the page was
+   * started again, and its old editor was on screen a moment longer. */
+  onLate?(before: string, typed: string): void;
   /** The file may differ from what the editor shows (a change on disk was
    * seen while saving, or a write brought one in) and nothing waits any
    * more: look at the file again. */
@@ -41,6 +46,15 @@ export interface SessionEvents {
  * say it, rather than for any other reason. */
 const missing = (err: unknown) => (err instanceof Error ? err.message : String(err)).startsWith("No note at ");
 
+/** The frontmatter keys a page is drawn from. What else the frontmatter says (a property, a tag) is shown from the lists. */
+const DRAWN = ["title", "icon", "cover", "font", "width", "text", "locked", "opens", "layout"] as const;
+
+/** What the page draws of its frontmatter, to tell two of them apart by. */
+function drawn(front: string): string {
+  const { values } = readKeys(front);
+  return JSON.stringify(DRAWN.map((key) => values[key] ?? null));
+}
+
 /** How long to wait before trying a failed save again, one per failure in a row. */
 export const RETRY_MS: readonly number[] = [2_000, 5_000, 15_000, 30_000];
 
@@ -50,6 +64,8 @@ export const SAVE_DELAY_MS = 300;
 export class PageSession {
   private hash: string;
   private savedBody: string;
+  /** The frontmatter as the page last saw it. */
+  private front: string;
   private body: string | null = null;
   /** The body being written right now: until it settles, the disk is about to differ from `savedBody`. */
   private inflight: string | null = null;
@@ -66,6 +82,8 @@ export class PageSession {
   private stopped = false;
   /** The words typed that the editor could not turn into Markdown, while they are not in the file. */
   private lost: string | null = null;
+  /** The text the editor last had, saved or not. */
+  private shown: string;
 
   constructor(
     private readonly client: VaultClient,
@@ -74,8 +92,11 @@ export class PageSession {
     private readonly events: SessionEvents,
     private readonly delay = SAVE_DELAY_MS,
   ) {
+    const { prefix, body } = splitFrontmatter(loaded.text);
     this.hash = loaded.hash;
-    this.savedBody = splitFrontmatter(loaded.text).body;
+    this.front = prefix;
+    this.savedBody = body;
+    this.shown = body;
     this.name = loaded.meta.title;
     this.noteId = loaded.meta.id;
   }
@@ -108,6 +129,21 @@ export class PageSession {
     return this.running || this.waiting;
   }
 
+  /** Whether something typed is not in the file: it waits, is being written, or could not be turned into Markdown. */
+  get unsaved(): boolean {
+    return this.busy || this.lost !== null;
+  }
+
+  /** Whether the last save failed (another try is on its way) or cannot be made at all, so asking again at once is no use. */
+  get failing(): boolean {
+    return this.retry !== null || this.lost !== null;
+  }
+
+  /** What the page is called, as the vault last said it. */
+  get called(): string {
+    return this.name;
+  }
+
   get currentHash(): string {
     return this.hash;
   }
@@ -118,14 +154,47 @@ export class PageSession {
    * page should reload instead. */
   adopt(note: NoteFile): boolean {
     if (note.meta.path !== this.notePath || this.busy) return false;
-    if (splitFrontmatter(note.text).body !== this.savedBody) return false;
+    const { prefix, body } = splitFrontmatter(note.text);
+    if (body !== this.savedBody) return false;
     this.hash = note.hash;
+    this.front = prefix;
     this.events.onNote(note);
     return true;
   }
 
+  /** Whether the page would show the same if it were started again on `note`: only what the panel and the lists show can differ. */
+  shows(note: NoteFile): boolean {
+    const { prefix, body } = splitFrontmatter(note.text);
+    return body === this.savedBody && drawn(prefix) === drawn(this.front);
+  }
+
+  /** The app moved or renamed the page's file from elsewhere (a drag in the sidebar): what is typed next goes to where it is now. */
+  moved(to: string): void {
+    this.notePath = to;
+  }
+
+  /** Gives up the typing that waits to the page as it starts again on `note`, joined with what the file says there: null when nothing
+   * waits, or when both changed the same lines. Those words stay here then, and this session's own save keeps them in a copy. */
+  handOver(note: NoteFile): string | null {
+    if (this.body === null) return null;
+    const theirs = splitFrontmatter(note.text).body;
+    const joined = merge3(this.savedBody, this.body, theirs) ?? (this.inflight === null ? null : merge3(this.inflight, this.body, theirs));
+    if (joined !== null) this.body = null;
+    return joined;
+  }
+
+  /** Typing done on the text `before`, joined with what this page shows; null when both changed the same lines. */
+  join(before: string, typed: string): string | null {
+    return merge3(before, typed, this.shown);
+  }
+
   editBody(body: string): void {
-    if (this.stopped) return;
+    const before = this.shown;
+    this.shown = body;
+    if (this.stopped) {
+      if (body !== before) this.events.onLate?.(before, body);
+      return;
+    }
     // The editor handed over a page it can write again: what it could not write before is not what it shows now.
     const lost = this.lost;
     this.lost = null;
@@ -250,15 +319,19 @@ export class PageSession {
         mark("save:written", this.notePath);
         const written = body;
         body = null;
-        if (saved.status === "merged") {
+        const { prefix, body: merged } = splitFrontmatter(saved.note.text);
+        // Joined with nothing the page shows (a property, a tag), it goes on as it is: only what it did not type is worth a new start.
+        if (saved.status === "merged" && (merged !== written || drawn(prefix) !== drawn(this.front))) {
           this.events.onNote(saved.note);
-          const merged = splitFrontmatter(saved.note.text).body;
+          // The last moments of typing are in the editor alone: they are part of what is typed meanwhile.
+          passTyping(this);
           // Typing done meanwhile is based on the editor's text: bring the
           // other side's lines into it too. If they overlap, keep the old
           // base so the next save merges in the core or keeps a copy.
           const pending = this.body === null ? null : merge3(written, this.body, merged);
           if (this.body !== null && pending === null) return this.events.onState("edited");
           this.hash = saved.note.hash;
+          this.front = prefix;
           this.savedBody = merged;
           this.body = null;
           this.stopped = true;
@@ -287,10 +360,13 @@ export class PageSession {
         this.hash = saved.note.hash;
         this.follow(saved.note);
         // As written: the vault may spell a rule on top of the page its own way.
-        this.savedBody = splitFrontmatter(saved.note.text).body;
+        this.front = prefix;
+        this.savedBody = merged;
         this.events.onNote(saved.note);
       }
       this.failures = 0;
+      if (this.retry) clearTimeout(this.retry);
+      this.retry = null;
       if (!this.waiting && this.lost === null) this.events.onUnsaved?.(null, this.hash);
       // Never "Saved" while words the editor could not write are still only in the crash copy.
       this.events.onState(this.waiting ? "edited" : this.lost !== null ? "failed" : "saved");
@@ -317,9 +393,12 @@ export class PageSession {
   /** Puts the typing done while a conflicting save was on its way into the copy that save made, the latest of it too: the copy is
    * a note of its own, so this cannot touch the change made outside. What is not written stays waiting. */
   private async keepInCopy(copy: string): Promise<void> {
-    // Typing can go on while the copy is written: look again until none is left, a few times at most.
-    for (let again = 0; again < 3 && this.body !== null; again++) {
+    // The last moments of typing are in the editor alone, and typing can go on while the copy is written: look again until none is
+    // left, a few times at most.
+    for (let again = 0; again < 5; again++) {
+      passTyping(this);
       const typed = this.body;
+      if (typed === null) return;
       try {
         const note = await this.client.read(copy);
         const done = await this.client.saveBody(note.meta.path, typed, note.hash);
@@ -337,8 +416,13 @@ export class PageSession {
    * keeps a copy) instead of overwriting it, and have the page look again. */
   private take(note: NoteFile): void {
     if (note.meta.id) this.noteId = note.meta.id;
-    if (splitFrontmatter(note.text).body === this.savedBody) this.hash = note.hash;
-    else this.recheck = true;
+    const { prefix, body } = splitFrontmatter(note.text);
+    if (body !== this.savedBody) {
+      this.recheck = true;
+      return;
+    }
+    this.hash = note.hash;
+    this.front = prefix;
   }
 
   /** Goes on at the note's path when a write answered from another one: a

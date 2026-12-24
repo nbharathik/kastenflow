@@ -3,27 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import {
-  HOME,
-  closePane,
-  closeTab,
-  currentTab,
-  focusedPane,
-  forgetPath,
-  goBack,
-  goForward,
-  initialLayout,
-  navigate,
-  openRight,
-  openTab,
-  openTabs,
-  renamePath,
-  reopenTab,
-  selectTab,
-  split,
-  type Layout,
-  type Place,
-} from "./tabs";
+import { closePane, closeTab, currentTab, focusedPane, forgetPath, goBack, goForward, HOME, initialLayout, navigate, openRight, openTab, openTabs, renamePath, reopenTab, selectTab, split, togglePin, type Layout, type Place } from "./tabs";
 
 const page = (path: string): Place => ({ view: "page", path });
 const shown = (layout: Layout) => currentTab(layout).place.path ?? currentTab(layout).place.view;
@@ -192,6 +172,23 @@ describe("What Back keeps", () => {
     for (let i = 0; i < 150; i++) l = navigate(l, page(`${i}.md`));
     expect(currentTab(l).back).toHaveLength(100);
     expect(currentTab(l).back.at(-1)).toEqual(page("148.md"));
+  });
+
+  it("brings the tabs of a closed pane back one by one, the one that was shown first, each with its steps and its pin", () => {
+    let l = navigate(split(project(), page("sub.md")), page("sub2.md"));
+    const right = l.focus;
+    l = openTab(openTab(l, { view: "calendar" }), page("last.md"));
+    const [sub, calendar] = l.panes[1]!.tabs;
+    l = selectTab(togglePin(l, right, calendar!.id), right, sub!.id);
+    l = closePane(l, right);
+    expect(open(l)).toEqual([["project.md"]]);
+    l = reopenTab(l);
+    expect(shown(l)).toBe("sub2.md");
+    expect(currentTab(l).back.map((s) => s.path)).toEqual(["project.md", "sub.md"]);
+    l = reopenTab(reopenTab(l));
+    expect(open(l)).toEqual([["calendar", "project.md", "sub2.md", "last.md"]]);
+    expect(focusedPane(l).tabs[0]!.pinned).toBe(true);
+    expect(reopenTab(l)).toBe(l);
   });
 
   it("reads a layout saved by an earlier version: steps in one tab, closed tabs as places", () => {

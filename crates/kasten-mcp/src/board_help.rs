@@ -15,7 +15,7 @@ Steps, in a sensible order:
 4. `fit` makes stickies tall enough for their words; or `resize` {id, width, height} (x and y may stay out). `align` {ids, how: left, centre, right, top, middle, bottom} and `distribute` {ids, axis} (three or more) tidy by hand. Size nodes before grouping them: a node that grows after its section was made crosses the section's edge.
 5. `group` {ids, label}: wraps nodes in a section with room for its label. Group last, after arranging and fitting; do not move or resize a node across a section's edge afterwards.
 6. `restyle` {ids, color}: 1 red, 2 orange, 3 yellow, 4 green, 5 cyan, 6 purple, or #rrggbb. Use colour to mean something (status, owner), at most four colours, and say what each means in a sticky.
-7. `lock` {ids, locked: true} on what is finished, so later steps leave it alone. Unlock only if the person asks, and change the node in a later call: an unlock takes effect after the call it is in.
+7. `lock` {ids, locked: true} on what the person wants kept as it is: later steps leave it alone. Only the person can unlock a node, from its menu on the board; ask them if a locked one has to change.
 
 Rules of layout. Keep 40 px between nodes and 80 px between rows of a tree. Read order is top to bottom, left to right: put the start top-left. One idea per sticky, under 25 words. Under 40 nodes on a board; split a bigger subject into sections or a second board. Prefer arrows between cards and stickies, not sections. Label an arrow when the relation is not obvious.
 

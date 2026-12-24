@@ -37,7 +37,7 @@ export async function runGetLatest(fromFile?: string): Promise<Latest | null> {
     toast(describeLatest(latest), copy ? { label: "Show", run: () => openPath(copy) } : undefined);
     return latest;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return null;
   } finally {
     void useVaultStatus.getState().refresh();

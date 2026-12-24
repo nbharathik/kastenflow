@@ -217,6 +217,9 @@ importers:
       '@codemirror/view':
         specifier: 6.43.13
         version: 6.43.13
+      '@kasten-slides/animation':
+        specifier: workspace:*
+        version: link:../packages/animation
       '@kasten-slides/react':
         specifier: workspace:*
         version: link:../packages/slides-react
@@ -294,6 +297,40 @@ importers:
         specifier: ^5.0.1
         version: 5.0.1(@types/node@24.13.6)(jsdom@30.1.1)(vite@8.3.0(@types/node@24.13.6)(jiti@2.7.0))
 
+  packages/animation:
+    dependencies:
+      '@codemirror/lang-javascript':
+        specifier: 6.2.5
+        version: 6.2.5
+      katex:
+        specifier: 0.18.7
+        version: 0.18.7
+    devDependencies:
+      '@types/node':
+        specifier: ^24.13.6
+        version: 24.13.6
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      jsdom:
+        specifier: ^30.1.1
+        version: 30.1.1
+      react:
+        specifier: ^19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: ^19.3.0
+        version: 19.3.0(react@19.3.0)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.0.1
+        version: 5.0.1(@types/node@24.13.6)(jsdom@30.1.1)(vite@8.3.0(@types/node@24.13.6)(jiti@2.7.0))
+
   packages/canvas:
     devDependencies:
       typescript:
@@ -366,6 +403,9 @@ importers:
       '@fontsource/tinos':
         specifier: ^5.3.0
         version: 5.3.0
+      '@kasten-slides/animation':
+        specifier: workspace:*
+        version: link:../animation
       '@kasten-slides/canvas':
         specifier: workspace:*
         version: link:../canvas

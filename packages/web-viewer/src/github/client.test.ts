@@ -49,7 +49,23 @@ describe("GitHub", () => {
     const error = await github.tree(repo, "kasten-sync").catch((e: unknown) => e as GitHubError);
     expect(troubleOf(error)).toBe("wait");
     expect(Math.abs((error as GitHubError).until - hub.resets)).toBeLessThan(1001);
-    expect(sayTrouble(error)).toMatch(/goes on by itself at \d\d:\d\d\./);
+    expect(sayTrouble(error)).toMatch(/Try again at \d\d:\d\d\./);
+  });
+
+  it("tells being asked to slow down from a token that may not", async () => {
+    const { hub, github } = setUp();
+    const ask = (message: string, status = 403) => {
+      hub.fail({ status, message });
+      return github.tree(repo, "kasten-sync").then(() => null, (e: unknown) => e as GitHubError);
+    };
+    // Only words say it: no time to wait, and requests of the hour still left.
+    const slow = await ask("You have exceeded a secondary rate limit. Please wait a few minutes before you try again.");
+    expect(troubleOf(slow)).toBe("wait");
+    expect(slow!.until - Date.now()).toBeGreaterThan(55_000);
+    expect(slow!.until - Date.now()).toBeLessThan(65_000);
+    expect(troubleOf(await ask("Resource not accessible by personal access token"))).toBe("forbidden");
+    expect(troubleOf(await ask("Repository rule violations found\n\nSecret detected in content", 409))).toBe("refused");
+    expect(troubleOf(await ask("is at 1234 but expected 5678", 409))).toBe("conflict");
   });
 
   it("finds out what a token opens and whether it may write", async () => {
@@ -66,7 +82,7 @@ describe("GitHub", () => {
 describe("what a person pastes", () => {
   it("takes only a token for one repository", () => {
     expect(checkToken(" github_pat_11ABCDEFG0123456789_abc\n")).toEqual({ ok: true, token: "github_pat_11ABCDEFG0123456789_abc" });
-    for (const bad of ["", "ghp_0123456789012345678901234567890123456", "gho_x", "0123456789012345678901234567890123456789", "hello"]) expect(checkToken(bad).ok, bad).toBe(false);
+    for (const bad of ["", `ghp_${"0".repeat(36)}`, "gho_x", "0123456789012345678901234567890123456789", "hello"]) expect(checkToken(bad).ok, bad).toBe(false);
   });
 
   it("reads a repository from its name or its address", () => {

@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { registerFlusher } from "../../workspace/page/open-page";
+import { registerWriter } from "../../workspace/page/open-page";
 import { type AuthorBackend, type Listing, asWriteRefused, sentence } from "./backend";
 import { RESTORED_LINE } from "./words";
 
@@ -200,6 +200,7 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
             const done = await backend.write(page, path, sent, file.hash);
             const now = store.current[path];
             if (!now) return;
+            unsaved.delete(unsavedKey(page, path));
             put(path, { saving: false, hash: done.hash, dirty: now.text !== sent, problem: null });
             if (live.current) saved.current();
           } catch (err) {
@@ -259,11 +260,14 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
     // The window closing saves what was typed in the last half second; so do the app's own moments of
     // writing (a tab left, a note moved).
     window.addEventListener("pagehide", leave);
-    const forget = registerFlusher(flush);
+    // Once the editor is left, what could not be saved is kept above, until the file is opened again and gets it back.
+    const waiting = () => Object.values(files.current).find((file) => file.dirty && !file.binary && (live.current || file.saving || unsaved.has(unsavedKey(page, file.path))));
+    const forget = registerWriter({ file: () => ({ path: page, title: waiting()?.path ?? INDEX }), flush, unsaved: () => waiting() !== undefined });
     return () => {
       window.removeEventListener("pagehide", leave);
-      forget();
+      // The last save is on its way as it is forgotten, so that it is waited for.
       leave();
+      forget();
     };
   }, [save, flush, page]);
 

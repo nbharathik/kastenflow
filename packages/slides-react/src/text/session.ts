@@ -7,7 +7,7 @@ import { AllSelection, Selection, TextSelection } from "prosemirror-state";
 
 import { type EditorHooks, type MountedEditor, mountEditor } from "./editor.ts";
 import type { FormatState } from "./format-state.ts";
-import type { CellKeys } from "./keys.ts";
+import type { BoxKeys, CellKeys } from "./keys.ts";
 import { type TextPrefs, textPrefs } from "./prefs.ts";
 import { wholeText, wordAt } from "./selection-info.ts";
 
@@ -25,6 +25,8 @@ export interface SessionCallbacks {
   onLinkRequest?: ((current: string | null) => void) | undefined;
   /** For a cell of a table (see `KeyHooks`). Whether the editor has them is decided when it is made; which ones are called is the newest. */
   cellKeys?: CellKeys | undefined;
+  /** For a box on a slide, in the same way. */
+  boxKeys?: BoxKeys | undefined;
 }
 
 export interface SessionInput {
@@ -110,6 +112,7 @@ export function startSession(input: SessionInput): Session {
     linkRequest: (current) => input.callbacks().onLinkRequest?.(current),
     escape: () => finish("escape"),
     ...(input.callbacks().cellKeys ? { cellKeys: { tab: (back: boolean) => input.callbacks().cellKeys?.tab(back), enter: () => input.callbacks().cellKeys?.enter() } } : {}),
+    ...(input.callbacks().boxKeys ? { boxKeys: { tab: (back: boolean) => input.callbacks().boxKeys?.tab(back) ?? false, enter: () => input.callbacks().boxKeys?.enter() ?? false } } : {}),
     blur(event) {
       if (keepsFocus(event.relatedTarget) || pressOnToolbar) return;
       finish("blur");
@@ -148,16 +151,11 @@ export function snapshotOf(editor: MountedEditor): Snapshot {
   return { anchor: selection.anchor, head: selection.head, everything: selection instanceof AllSelection, focused: editor.view.hasFocus() };
 }
 
-/** Puts a snapshot back. The document is the same, so the positions still mean the same places. */
+/** Puts a snapshot back. In a document that has changed since, a position that is no longer in the words goes to the nearest one that is. */
 export function restore(editor: MountedEditor, snapshot: Snapshot): void {
   const { view } = editor;
-  const size = view.state.doc.content.size;
-  const clamp = (pos: number): number => Math.min(Math.max(pos, 0), size);
-  try {
-    const { doc } = view.state;
-    view.dispatch(view.state.tr.setSelection(snapshot.everything ? new AllSelection(doc) : TextSelection.create(doc, clamp(snapshot.anchor), clamp(snapshot.head))));
-  } catch {
-    // A position that is not inside a paragraph: leave the caret at the start.
-  }
+  const { doc } = view.state;
+  const at = (pos: number) => doc.resolve(Math.min(pos, doc.content.size));
+  view.dispatch(view.state.tr.setSelection(snapshot.everything ? new AllSelection(doc) : TextSelection.between(at(snapshot.anchor), at(snapshot.head))));
   if (snapshot.focused) view.focus();
 }

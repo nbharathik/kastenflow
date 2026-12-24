@@ -28,7 +28,8 @@ export type EditorEvent =
   | { event: "autosave"; xml: string }
   | { event: "save"; xml: string; exit: boolean }
   | { event: "exit"; modified: boolean }
-  | { event: "export"; format: string; data: string | null; xml: string | null }
+  /** `asked`: the number the export was asked with. The editor sends the message it answers back with its answer. */
+  | { event: "export"; format: string; data: string | null; xml: string | null; asked?: number }
   | { event: "openLink"; href: string; target: string | null }
   | { event: "status"; message: string; modified: boolean }
   | { event: "template"; xml: string | null; name: string | null }
@@ -36,6 +37,12 @@ export type EditorEvent =
   | { event: "textContent"; text: string };
 
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
+/** The number of the export an answer is to, when the editor sent the message it answers back with it. */
+function askedIn(message: unknown): { asked?: number } {
+  const asked = typeof message === "object" && message !== null ? (message as Record<string, unknown>).asked : undefined;
+  return typeof asked === "number" ? { asked } : {};
+}
 
 /** One message from the editor, or null when it is not a message of the protocol. */
 export function parseEvent(data: unknown): EditorEvent | null {
@@ -66,7 +73,7 @@ export function parseEvent(data: unknown): EditorEvent | null {
     case "exit":
       return { event: "exit", modified: m.modified === true };
     case "export":
-      return { event: "export", format: text(m.format) ?? "", data: text(m.data), xml: text(m.xml) };
+      return { event: "export", format: text(m.format) ?? "", data: text(m.data), xml: text(m.xml), ...askedIn(m.message) };
     case "openLink": {
       const href = text(m.href);
       return href === null ? null : { event: "openLink", href, target: text(m.target) };
@@ -88,7 +95,7 @@ export function parseEvent(data: unknown): EditorEvent | null {
 export type EditorAction =
   | { action: "configure"; config: Record<string, unknown> }
   | { action: "load"; xml: string; autosave: 0 | 1; title?: string; dark?: 0 | 1 }
-  | { action: "export"; format: "xmlsvg" | "svg" | "png" | "xml"; embedImages?: boolean; border?: number; background?: string; scale?: number; transparent?: boolean; theme?: "light" | "dark" | "auto" }
+  | { action: "export"; format: "xmlsvg" | "svg" | "png" | "xml"; embedImages?: boolean; border?: number; background?: string; scale?: number; transparent?: boolean; theme?: "light" | "dark" | "auto"; asked?: number }
   | { action: "merge"; xml: string }
   /** Lays the selected cells out (the whole diagram when none is selected) with the editor's own layouts, one after the other. */
   | { action: "layout"; layouts: { layout: string; config?: Record<string, unknown> }[] }

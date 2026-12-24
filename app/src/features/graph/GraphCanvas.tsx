@@ -7,6 +7,7 @@ import "./graph.css";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, type RefObject } from "react";
 
+import type { Camera } from "./camera";
 import { GraphController, type Handlers, type Settings } from "./controller";
 import type { Model } from "./graph-model";
 
@@ -32,6 +33,8 @@ interface Props extends Settings {
 export const GraphCanvas = forwardRef<GraphCanvasHandle, Props>(function GraphCanvas({ model, places, handlers, label, colourBy, selected, nameAll, editable }, ref) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const control = useRef<GraphController | null>(null);
+  /** Where the person had the view as the tab was hidden: the controller made when it is shown again starts from there. */
+  const left = useRef<Camera | null>(null);
   // The controller is made once; it reads the latest handlers through this.
   const latest = useRef(handlers);
   useEffect(() => {
@@ -49,9 +52,10 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, Props>(function GraphCa
       createAt: (x, y) => latest.current.createAt(x, y),
       linkTo: (from, x, y) => latest.current.linkTo(from, x, y),
     };
-    const made = new GraphController(element, forward, () => places.current);
+    const made = new GraphController(element, forward, () => places.current, left.current);
     control.current = made;
     return () => {
+      left.current = made.view;
       made.destroy();
       control.current = null;
     };

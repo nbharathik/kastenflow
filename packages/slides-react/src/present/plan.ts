@@ -174,12 +174,14 @@ export const lastPosition = (plan: Plan): Position => ({ h: Math.max(plan.column
 
 export const samePosition = (a: Position, b: Position): boolean => a.h === b.h && a.v === b.v && a.f === b.f;
 
-/** What reveal.js calls a position. */
+/** What reveal.js calls a position. The white screen is the show's own, which reveal.js knows nothing of. */
 export interface RevealState {
   indexh: number;
   indexv: number;
   indexf?: number | undefined;
+  /** The black screen is up. */
   paused?: boolean | undefined;
+  white?: boolean | undefined;
   overview?: boolean | undefined;
 }
 

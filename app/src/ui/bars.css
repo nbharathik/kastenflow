@@ -8,9 +8,27 @@
     justify-content: center;
     pointer-events: none;
   }
+  /* In a narrow list the keys go first, then the words of what has an icon (PickBar.tsx measures it); only then does it take a second line. */
+  .ui-pickbar[data-tight] .ui-kbd {
+    display: none;
+  }
+  .ui-pickbar:is([data-tight="icons"], [data-tight="lines"]) .ui-pickbar-action > svg + .ui-pickbar-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ui-pickbar:is([data-tight="icons"], [data-tight="lines"]) .ui-pickbar-action:has(> svg) {
+    position: relative;
+    width: var(--control);
+    padding: 0;
+  }
   /* In the flow at the end of what scrolls: over the rows until the last one is reached, and then after it. */
   .ui-pickbar-place.is-foot {
     position: sticky;
+    /* In a scroller that is a flex column, a short list still has it at the foot of the view. */
+    margin-top: auto;
     bottom: 0;
     z-index: var(--z-float);
     padding: var(--space-3) var(--space-4) var(--space-5);
@@ -39,9 +57,10 @@
     color: var(--color-ink);
     font-size: var(--text-13);
     pointer-events: auto;
+    /* It comes at once and leaves softly. */
     transition:
-      opacity var(--motion-base) var(--ease-standard),
-      translate var(--motion-base) var(--ease-standard);
+      opacity var(--motion-fast) var(--ease-standard),
+      translate var(--motion-fast) var(--ease-standard);
   }
   @starting-style {
     .ui-pickbar {
@@ -80,6 +99,9 @@
   .ui-pickbar-action.is-quiet,
   .ui-pickbar-x {
     color: var(--color-muted);
+  }
+  .ui-pickbar-action.is-link {
+    color: var(--color-accent);
   }
   .ui-pickbar-action.is-danger,
   .ui-pickbar-action.is-danger > svg {
@@ -135,6 +157,90 @@
     height: var(--control-sm);
     flex-shrink: 0;
     padding: 0;
+  }
+
+  /* The one row under the tabs. */
+  .ui-panebar {
+    display: flex;
+    height: var(--bar-pane);
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+    padding: 0 10px;
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+  /* While its parts are measured each is as wide as it wants to be; nothing of this is painted. */
+  .ui-panebar[data-measuring] > * {
+    flex-shrink: 0;
+  }
+  .ui-panebar-path {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 2px;
+    margin-left: var(--space-1);
+  }
+  .ui-panebar-crumb {
+    display: flex;
+    min-width: 0;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 2px;
+  }
+  .ui-panebar[data-measuring] .ui-panebar-crumb {
+    flex-shrink: 0;
+  }
+  .ui-panebar-crumb > :is(button, span:not([aria-hidden])) {
+    display: flex;
+    min-width: 0;
+    height: var(--control-sm);
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+  }
+  /* Where you are is written out as long as there is room; what leads there is not. */
+  .ui-panebar-crumb > :not([aria-current], [aria-hidden]) {
+    max-width: 260px;
+  }
+  .ui-panebar-crumb:last-child {
+    flex-shrink: 9999;
+  }
+  .ui-panebar-crumb > button:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+  .ui-panebar-crumb > button:active {
+    background: var(--color-selected);
+  }
+  .ui-panebar-crumb > [aria-current] {
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+  .ui-panebar-crumb > [aria-hidden] {
+    color: var(--color-faint);
+  }
+  .ui-panebar-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-panebar-middle,
+  .ui-panebar-aside,
+  .ui-panebar-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+  }
+  .ui-panebar-actions > .ui-btn {
+    margin-right: var(--space-1);
+  }
+  .ui-panebar-text {
+    padding: 0 var(--space-1);
   }
 
   @media (forced-colors: active) {

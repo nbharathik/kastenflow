@@ -68,7 +68,7 @@ describe("organising projects in the sidebar", () => {
 
     expect(order(projects)).toEqual(["gamma", "alpha", "beta"]);
     expect(usePrefs.getState().projectOrder).toEqual(["gamma", "alpha", "beta"]);
-    expect(JSON.parse(localStorage.getItem("kasten.prefs")!).projectOrder).toEqual(["gamma", "alpha", "beta"]);
+    expect(JSON.parse(localStorage.getItem("kasten.window:Browser preview")!).projectOrder).toEqual(["gamma", "alpha", "beta"]);
     expect(projects.querySelector("[data-drop-line]")).toBeNull();
     expect(rowOf(projects, "gamma").className).not.toContain("opacity-40");
 

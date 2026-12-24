@@ -2,7 +2,7 @@
 
 import "./kit.css";
 
-import { useRef } from "react";
+import { useRef, type InputHTMLAttributes } from "react";
 
 import { Icon } from "./Icon";
 
@@ -13,14 +13,17 @@ interface SearchFieldProps {
   placeholder?: string;
   size?: "md" | "sm";
   className?: string;
+  /** More for the input itself: what `useListField` gives a field that drives a list. */
+  input?: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "size">;
 }
 
-export function SearchField({ value, onChange, placeholder = "Search", size = "md", className = "" }: SearchFieldProps) {
+export function SearchField({ value, onChange, placeholder = "Search", size = "md", className = "", input: more }: SearchFieldProps) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className={`ui-search${size === "sm" ? " is-sm" : ""} ${className}`}>
       <Icon name="search" className="size-[15px]" />
       <input
+        {...more}
         ref={input}
         type="text"
         value={value}
@@ -32,7 +35,7 @@ export function SearchField({ value, onChange, placeholder = "Search", size = "m
             event.preventDefault();
             event.stopPropagation();
             onChange("");
-          }
+          } else more?.onKeyDown?.(event);
         }}
       />
       {value && (
