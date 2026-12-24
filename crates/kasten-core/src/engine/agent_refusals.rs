@@ -167,10 +167,15 @@ impl Kasten {
                 let title = self.vault.read(path)?.meta.title;
                 self.no_locked_links(&title, path, "rename it")?;
             }
-            // Sub-pages go to the trash along with their page.
+            // Sub-pages go to the trash along with their page, and with a
+            // project all that is in its folder.
             AgentOp::Trash { path, .. } => {
-                for going in self.with_sub_pages(path)? {
-                    self.writable(&going)?;
+                let going = self.going_with(path)?;
+                for page in &going.files {
+                    self.writable(page)?;
+                }
+                if let Some(folder) = &going.project {
+                    self.project_writable(folder)?;
                 }
             }
             // Sub-pages go along, and links to what moves may be rewritten.

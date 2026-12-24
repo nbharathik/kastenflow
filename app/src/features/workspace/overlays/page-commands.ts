@@ -11,6 +11,7 @@ import { askPageOpens } from "../../../shell/PageOpens";
 import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
 import { homeItem, templateItems } from "../../projects/home-menu";
+import { movePageToTrash } from "../../projects/trash/request";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
 import { highlightSelection } from "../../annotations/highlight-registry";
@@ -59,7 +60,7 @@ export const PAGE_COMMANDS: Command[] = [
     words: "delete remove bin",
     run: () => {
       const note = openNote();
-      if (note && movable(note)) void workspace().trash(note.path);
+      if (note) movePageToTrash(note);
     },
   },
   { id: "rename-page", label: "Rename this page", words: "title name", run: renameOpenPage },

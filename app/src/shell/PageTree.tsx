@@ -3,6 +3,7 @@ import { memo, useMemo, useState, type DragEvent, type KeyboardEvent, type LiHTM
 import { startNewBoard, useBoards } from "../features/boards/store";
 import { useDiagrams } from "../features/diagrams/store";
 import { openOverview } from "../features/projects/overview/open";
+import { movePageToTrash } from "../features/projects/trash/request";
 import { startNewDeck, useDecks } from "../features/slides/store";
 import { dragNotes } from "../features/workspace/drag";
 import { HOLDS_PAGES } from "../features/workspace/page/new-page-home";
@@ -155,7 +156,7 @@ export const TreeRow = memo(function TreeRow({ note, depth = 0, extras }: { note
     return found && found.list.length > 1 ? (at > 0 ? 1 : 0) + (at < found.list.length - 1 ? 2 : 0) : 0;
   });
   const nestDrop = useNestDrop(note);
-  const { openPath, newPage, trash } = useWorkspace.getState();
+  const { openPath, newPage } = useWorkspace.getState();
   // While pages are picked (selection.ts), a click picks or unpicks.
   const picking = useSidebarSelection((s) => s.picked.length > 0);
   const picked = useSidebarSelection((s) => s.picked.includes(note.path));
@@ -290,8 +291,7 @@ export const TreeRow = memo(function TreeRow({ note, depth = 0, extras }: { note
                 ? [{ label: `Take out of “${titleOf(holder)}”`, icon: <Icon name="move-to" className="size-4" />, onSelect: () => void nestNote(note.path, null) }]
                 : []),
               ...(extras?.menu ?? []),
-              "divider",
-              { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => void trash(note.path) },
+              { foot: [{ label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => movePageToTrash(note) }] },
             ]}
           >
             <Icon name="more" className="size-4" />

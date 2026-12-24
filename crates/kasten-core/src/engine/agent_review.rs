@@ -48,7 +48,7 @@ impl Kasten {
                 let moved = tree.len();
                 (tree, moved)
             }
-            AgentOp::Trash { path, .. } => (self.with_sub_pages(path)?, 0),
+            AgentOp::Trash { path, .. } => (self.trash_touches(path)?, 0),
             // A page is built of many files; code edits are not counted as notes changed.
             AgentOp::SmartWrite { .. } | AgentOp::SmartDelete { .. } => (vec![], 0),
             // A saved script or note is not a note changed.
@@ -213,7 +213,7 @@ impl Kasten {
         };
         if let AgentOp::Trash { path, .. } = op {
             let max = limits.max_trash_per_session as usize;
-            let going = self.with_sub_pages(path)?.len();
+            let going = self.trash_touches(path)?.len();
             if trashed + going > max {
                 return Ok(Some(if going > 1 {
                     format!(

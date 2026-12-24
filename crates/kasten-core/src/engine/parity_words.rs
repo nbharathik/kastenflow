@@ -5,7 +5,7 @@ use crate::agent::AgentOp;
 use crate::frontmatter::split;
 
 /// A quoted name, shortened to one line.
-fn quoted(text: &str) -> String {
+pub(super) fn quoted(text: &str) -> String {
     let line = text.lines().next().unwrap_or("").trim();
     if line.chars().count() > 60 {
         let cut: String = line.chars().take(57).collect();
@@ -62,14 +62,7 @@ impl Kasten {
         let diagram = |path: &str| quoted(&crate::diagrams::title_of(path));
         match op {
             AgentOp::DuplicateNote { .. } => format!("Make a copy of {}", quoted(title)),
-            AgentOp::RestoreNote { path } => {
-                let name = self
-                    .list_trash()
-                    .ok()
-                    .and_then(|all| all.into_iter().find(|t| t.trashed == *path))
-                    .map_or_else(|| path.clone(), |t| t.title);
-                format!("Put {} back from the trash", quoted(&name))
-            }
+            AgentOp::RestoreNote { path } => self.restore_words(path),
             AgentOp::SetNoteMeta { key, value, .. } => match value {
                 Some(value) => format!("Set the {key} of {} to {value}", quoted(title)),
                 None => format!("Take the {key} off {}", quoted(title)),

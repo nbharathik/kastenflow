@@ -67,6 +67,21 @@
   font-weight: 500;
 }
 
+/* The rows that stay at a menu's foot (shell/MenuRows.tsx): the others scroll under them, from edge to edge. */
+.kasten-menu-foot {
+  position: sticky;
+  bottom: 0;
+  margin: 4px -4px -4px;
+  padding: 4px;
+  border-top: 1px solid var(--notion-line-soft);
+  background: var(--notion-menu-bg);
+}
+
+/* So a row that takes the focus never stops behind them. */
+.kasten-popup:has(> .kasten-menu-foot) {
+  scroll-padding-bottom: 48px;
+}
+
 .kasten-popup-empty {
   padding: 16px;
   color: var(--notion-text-2);

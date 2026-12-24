@@ -130,7 +130,11 @@ mod structure;
 mod structure_agent;
 mod tag_lists;
 mod tag_many;
+mod trash_agent;
+mod trashing;
 mod undo;
+mod undo_projects;
+mod unnamed;
 mod verify;
 mod verify_names;
 mod versions;
@@ -139,7 +143,7 @@ mod wake;
 mod walk_memo;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, OnceLock, RwLock};
+use std::sync::{Mutex, OnceLock, RwLock};
 
 use file_cache::FileCache;
 use state::State;
@@ -147,7 +151,7 @@ use state::State;
 use crate::config::{Config, FORMAT};
 use crate::error::{Error, Result};
 use crate::history::{Actor, History};
-use crate::index::Index;
+use crate::index::{InUse, Index};
 use crate::lock::WriteLock;
 use crate::vault::Vault;
 
@@ -274,20 +278,7 @@ impl Kasten {
                 config.format
             )));
         }
-        let index_path = vault.root().join(INDEX_PATH);
-        let mut index = match Index::open(&index_path) {
-            Ok(index) => index,
-            Err(_) => {
-                // A broken cache is only a cache: start it again.
-                let _ = std::fs::remove_file(&index_path);
-                Index::open(&index_path)?
-            }
-        };
-        if index.is_empty()? {
-            index.rebuild(&vault)?;
-        } else {
-            index.reconcile(&vault)?;
-        }
+        let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
         let history = OnceLock::new();
         if let Some(found) = History::open(vault.root())? {
             let _ = history.set(found);
@@ -376,8 +367,29 @@ impl Kasten {
         Ok(())
     }
 
-    pub(crate) fn index(&self) -> MutexGuard<'_, Index> {
-        self.index.lock().unwrap_or_else(|p| p.into_inner())
+    /// The index, for one call. When the call before met damage in its file,
+    /// it is made again from the notes first (index/usable.rs).
+    pub(crate) fn index(&self) -> InUse<'_> {
+        let index = self.index.lock().unwrap_or_else(|p| p.into_inner());
+        InUse::new(index, &self.vault)
+    }
+
+    /// Runs `run` on the index, and once more when it fails: damage it met is
+    /// mended by then, so a person sees their notes and not an error.
+    pub(crate) fn with_index<T>(&self, run: impl Fn(&mut Index) -> Result<T>) -> Result<T> {
+        // On a line of its own, which lets go of the index.
+        let first = run(&mut self.index());
+        match first {
+            Err(Error::Index(_)) => run(&mut self.index()),
+            done => done,
+        }
+    }
+
+    /// What to tell the person about the search index: that it was damaged
+    /// and made again, or why it is not kept on the disk. None when all is as
+    /// it should be.
+    pub fn index_notice(&self) -> Option<String> {
+        self.index().notice()
     }
 
     /// Runs one op under the write lock, indexes what it touched, and

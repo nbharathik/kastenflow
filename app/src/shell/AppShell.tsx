@@ -36,6 +36,7 @@ import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
 import { useExportRequest } from "../features/projects/export/request";
+import { useTrashRequest } from "../features/projects/trash/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
 import { usePaperDialog } from "../features/references/add-state";
@@ -64,6 +65,8 @@ const AllowGenerator = lazy(() => import("../features/slides/generator/AllowDial
 const ResearchOverlays = lazy(() => import("../features/references/ResearchOverlays"));
 // "Export a project" (a bundle in a folder) loads when it is asked for.
 const ExportProject = lazy(() => import("../features/projects/export/ExportProject"));
+// The question before a project goes to the trash, with all that would go.
+const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
 const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
 const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
@@ -121,6 +124,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const addingPaper = usePaperDialog((s) => s.request !== null);
   const comparing = useCompareDialog((s) => s.request !== null);
   const exporting = useExportRequest((s) => s.request !== null);
+  const trashing = useTrashRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
   useGlobalShortcuts();
@@ -270,6 +274,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {exporting && (
         <Suspense fallback={null}>
           <ExportProject />
+        </Suspense>
+      )}
+      {trashing && (
+        <Suspense fallback={null}>
+          <TrashProject />
         </Suspense>
       )}
       {savingSetup && (

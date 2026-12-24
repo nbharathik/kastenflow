@@ -4,6 +4,8 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import type { Trashed } from "../../../lib/vault/types";
 import { ConfirmDialog } from "../../../ui/ConfirmDialog";
 import { useBoards } from "../../boards/store";
+import { contentsWords } from "../../projects/trash/contents";
+import { kindIcon } from "../names";
 import { reloadLists } from "../reload";
 import { useWorkspace } from "../store";
 import { trashChanged, useTrashVersion } from "./trash-changed";
@@ -23,6 +25,12 @@ function when(stamp: string): string {
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** " · with 5 pages and 1 board": what went with it, and comes back with it. */
+function wentWith(item: Trashed): string {
+  const along = item.project ? contentsWords(item.project) : item.inside > 0 ? plural(item.inside, "sub-page") : "";
+  return along && ` · with ${along}`;
+}
 
 /** Empties the trash into history, which only the person can do; Undo
  * brings every file back. */
@@ -138,7 +146,7 @@ export function Trash() {
         </h1>
         {client?.emptyTrash && items && items.length > 0 && <EmptyTrash count={items.length} />}
       </div>
-      <p className="mt-1 text-14 text-muted">Pages and whiteboards you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages go and come back with it.</p>
+      <p className="mt-1 text-14 text-muted">Pages and whiteboards you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages, and everything in a project, go and come back with it.</p>
       {items && items.length > 0 && (
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <input
@@ -218,11 +226,16 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
                 <IconOrEmoji icon={lineIcon("filter")} />
               </span>
             )}
+            {item.project && (
+              <span aria-label="Project" className="mr-1.5">
+                <IconOrEmoji icon={kindIcon("project")} />
+              </span>
+            )}
             {item.title}
           </span>
           <span className="block truncate text-12 text-muted">
             {item.original} · {when(item.when)}
-            {item.inside > 0 && ` · with ${item.inside} sub-page${item.inside === 1 ? "" : "s"}`}
+            {wentWith(item)}
           </span>
         </span>
         {!board && !deck && !diagram && (

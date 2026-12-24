@@ -4,18 +4,11 @@
 // project goes to the trash.
 
 import type { SetupInfo } from "../../../lib/vault/project-types";
-import { useDecks } from "../../slides/store";
 import { flushOpenPage } from "../../workspace/page/open-page";
 import { reloadLists } from "../../workspace/reload";
 import { useWorkspace } from "../../workspace/store";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
-/** Reads every list that a setup may have added to. */
-async function reloadAll(): Promise<void> {
-  await reloadLists();
-  await useDecks.getState().load();
-}
 
 /** Makes the project and opens it; false when the core refused (the notice says why). */
 export async function createProject(choice: "blank" | SetupInfo, title: string): Promise<boolean> {
@@ -33,7 +26,7 @@ export async function createProject(choice: "blank" | SetupInfo, title: string):
       return true;
     }
     const applied = await client.applySetup(choice.id, { kind: "new", title: name });
-    await reloadAll();
+    await reloadLists();
     useWorkspace.getState().openPath(applied.home);
     const commit = applied.commit;
     toast(
@@ -44,7 +37,7 @@ export async function createProject(choice: "blank" | SetupInfo, title: string):
             run: () =>
               void client
                 .undoCommit(commit)
-                .then(reloadAll)
+                .then(reloadLists)
                 .then(
                   () => useWorkspace.getState().toast(`Took “${name}” back out`),
                   (err: unknown) => useWorkspace.getState().toast(message(err)),

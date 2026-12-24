@@ -50,7 +50,11 @@ export const useHealth = create<HealthState>()((set, get) => ({
     if (!client) return set({ activity: null });
     try {
       const activity = await client.vaultActivity();
-      if (ticket === latestActivity) set({ activity });
+      if (ticket !== latestActivity) return;
+      // The search index mends itself, and says so once.
+      const { notice } = activity.index;
+      if (notice && notice !== get().activity?.index.notice) useWorkspace.getState().toast(notice);
+      set({ activity });
     } catch {
       // Keep the last reading; the next beat tries again.
     }

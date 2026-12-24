@@ -25,6 +25,7 @@ import type {
   NoteFile,
   NoteMeta,
   Placed,
+  ProjectContents,
   RelatedNote,
   Renamed,
   Saved,
@@ -40,7 +41,7 @@ import type { BackupStatus, CommitInfo, Emptied, VaultConfig, VaultRestore, Vaul
 import type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView } from "./tag-types";
 
 // Notes: see note-types.ts.
-export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, RelatedNote, Renamed, Saved, TaskRow, Trashed } from "./note-types";
+export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, Trashed } from "./note-types";
 
 // History, backup, settings and the check: see status-types.ts.
 export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, Problem, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
@@ -170,7 +171,11 @@ export interface VaultClient
   convert(path: string, kind: "card" | "page"): Promise<Placed>;
   /** Copies a page beside itself as "<title> (copy)" with a new id. */
   duplicate(path: string): Promise<NoteFile>;
+  /** Moves a note, board, deck or diagram to the trash, a project's page
+   * with everything in the project's folder; resolves to where it went. */
   trash(path: string): Promise<string>;
+  /** What goes to the trash with the project whose page is at `path`. */
+  projectContents(path: string): Promise<ProjectContents>;
   /** The vault's day, or with `project` that project's day (made if new). */
   journal(date: string, project?: string | null): Promise<NoteFile>;
   applyTemplate(path: string, template: string, date: string): Promise<NoteFile>;

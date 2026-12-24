@@ -2,8 +2,8 @@
 // property, add or remove a tag, move to a project, add to a board, duplicate,
 // trash. Each action that a batch can carry is ONE batch: one commit, one
 // Undo in the notice. Duplicate and Trash go row by row (each its own core
-// op) with one notice and one Undo for all. More than five rows ask first,
-// for trash only.
+// op) with one notice and one Undo for all. More than five rows, or a project
+// among them, ask first, for trash only.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -12,9 +12,10 @@ import { ConfirmDialog } from "../../../../ui/ConfirmDialog";
 import { Icon } from "../../../../ui/Icon";
 import { PickAction, PickBar, PickDivider } from "../../../../ui/PickBar";
 import { lineIcon } from "../../../../ui/glyph";
-import { cleanTag, trashAll, type Done } from "../../../library/bulk";
+import { asksBeforeTrash, cleanTag, trashAll, type Done } from "../../../library/bulk";
 import { PAGES } from "../../../library/filters";
 import { Picker } from "../../../library/Picker";
+import { ProjectsTake } from "../../../projects/trash/ProjectsTake";
 import { iconOf, titleOf } from "../../../workspace/names";
 import { useWorkspace } from "../../../workspace/store";
 import { projects } from "../../../workspace/tree";
@@ -37,7 +38,6 @@ export interface SelectionBarProps {
   onKeepFirst(n: number): void;
 }
 
-const ASK_OVER = 5;
 const TOAST_ROOM = 44;
 const KEEP = 100;
 const rowsWord = (n: number) => `${n.toLocaleString()} ${n === 1 ? "row" : "rows"}`;
@@ -224,11 +224,12 @@ export function SelectionBar({ rows, shown, properties, onSelectAll, onClear, on
         </PickAction>
         <PickAction icon="copy" label="Duplicate" disabled={Boolean(busy)} onPress={() => void rowByRow("Duplicating", (d) => duplicateRows(d, rows))} />
         <PickDivider />
-        <PickAction icon="trash" label="Trash" danger disabled={Boolean(busy)} onPress={() => (n > ASK_OVER ? setAsking(true) : void rowByRow("Trashing", (d) => trashAll(d, paths)))} />
+        <PickAction icon="trash" label="Trash" danger disabled={Boolean(busy)} onPress={() => (asksBeforeTrash(paths) ? setAsking(true) : void rowByRow("Trashing", (d) => trashAll(d, paths)))} />
       </PickBar>
       {asking && (
         <ConfirmDialog title={`Move ${rowsWord(n)} to the trash?`} confirm="Move to trash" danger alert onConfirm={() => void rowByRow("Trashing", (d) => trashAll(d, paths))} onClose={() => setAsking(false)}>
-          They go to the vault's .trash folder with their paths kept, and each one can come back from Trash.
+          <ProjectsTake paths={paths} />
+          <p>They go to the vault's .trash folder with their paths kept, and each one can come back from Trash.</p>
         </ConfirmDialog>
       )}
     </>

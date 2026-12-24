@@ -43,6 +43,9 @@ pub struct IndexHealth {
     /// Files an op wrote that the index could not take yet.
     pub unindexed: usize,
     pub schema: u32,
+    /// What to tell the person about it: that it was damaged and made again,
+    /// or why it is not kept on the disk.
+    pub notice: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -189,6 +192,7 @@ impl Kasten {
         // struct below would meet itself in the next call that takes the same lock.
         let unindexed = self.state().unindexed.len();
         let schema = self.index().schema();
+        let notice = self.index_notice();
         let pending = self.pending_edits().len();
         Health {
             revision: self.revision(),
@@ -208,6 +212,7 @@ impl Kasten {
                 notes: indexed,
                 unindexed,
                 schema,
+                notice,
             },
             history: HistoryHealth {
                 on: self.has_history(),

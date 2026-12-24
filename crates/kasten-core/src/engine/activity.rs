@@ -18,6 +18,8 @@ use crate::history::{BackupState, BackupStatus};
 pub struct ActivityIndex {
     /// Files an op wrote that the index could not take yet.
     pub unindexed: usize,
+    /// What to tell the person about the index, if anything.
+    pub notice: Option<String>,
 }
 
 /// The fields of `Health` the status bar reads, in the same shapes.
@@ -46,12 +48,13 @@ impl Kasten {
             .filter(|status| status.state != BackupState::Off || status.last_written.is_some());
         // Each lock is taken and let go on its own line (see `health`).
         let unindexed = self.state().unindexed.len();
+        let notice = self.index_notice();
         Activity {
             backup: self.backup_status(now),
             backup_file,
             proposals: self.proposals().map_or(0, |p| p.len()),
             conflicts,
-            index: ActivityIndex { unindexed },
+            index: ActivityIndex { unindexed, notice },
         }
     }
 }

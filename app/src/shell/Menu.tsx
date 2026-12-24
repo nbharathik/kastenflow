@@ -11,7 +11,7 @@ import { menuItems, moveInMenu } from "../ui/menu-keys";
 import type { MenuEntry } from "./menu-types";
 import { MenuItems } from "./MenuRows";
 
-export type { MenuCustom, MenuEntry, MenuHeading, MenuItem, MenuSubmenu } from "./menu-types";
+export type { MenuCustom, MenuEntry, MenuFoot, MenuHeading, MenuItem, MenuSubmenu } from "./menu-types";
 export { MenuItems };
 
 interface MenuProps {
