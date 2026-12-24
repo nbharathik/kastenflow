@@ -9,6 +9,7 @@
 //! commits it.
 
 pub mod agent;
+pub mod animation;
 pub mod assets;
 mod atomic;
 pub mod backup;

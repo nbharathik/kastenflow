@@ -23,20 +23,21 @@ use crate::time::Instant;
 use crate::vault::Vault;
 
 pub use restore::{
-    restore_board, restore_collection, restore_deck, restore_diagram, restore_note,
-    restore_note_with_sub_pages, restore_smart_file,
+    restore_animation, restore_board, restore_collection, restore_deck, restore_diagram,
+    restore_note, restore_note_with_sub_pages, restore_smart_file,
 };
 
 /// What the trash holds: notes, boards, decks and diagrams (the source, and
 /// the picture that goes with it). Saved collections (`views/*.yaml`) go to
 /// it too, by their own path check, not by the ending alone: no other
 /// `.yaml` file can be trashed.
-const KINDS: [&str; 5] = [
+const KINDS: [&str; 6] = [
     ".md",
     ".canvas",
     ".deck",
     crate::diagrams::EXT,
     crate::diagrams::SIDECAR_EXT,
+    crate::animation::EXT,
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -83,6 +84,11 @@ fn title_of(original: &str, text: &str, meta: Option<&NoteMeta>) -> String {
     if original.ends_with(crate::diagrams::EXT) || original.ends_with(crate::diagrams::SIDECAR_EXT)
     {
         return crate::diagrams::title_of(original);
+    }
+    if crate::animation::is_path(original)
+        && let Ok(file) = crate::animation::read(text)
+    {
+        return file.title().to_owned();
     }
     if original.ends_with(".deck") {
         let name = original.rsplit('/').next().unwrap_or(original);
@@ -255,6 +261,12 @@ pub(crate) fn trash_collection(vault: &Vault, rel: &str, now: Instant) -> Result
     }
     let mut went = trash_kinds(vault, &[rel.to_owned()], now, &[".yaml"])?;
     Ok(went.remove(0))
+}
+
+/// Moves an animation and the sidecar that describes it (which is not listed
+/// apart) into one new trash folder; returns where each went.
+pub(crate) fn trash_animation(vault: &Vault, rels: &[String], now: Instant) -> Result<Vec<String>> {
+    trash_kinds(vault, rels, now, &[crate::animation::EXT, ".json"])
 }
 
 fn trash_kinds(

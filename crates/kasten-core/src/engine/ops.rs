@@ -223,6 +223,9 @@ impl Kasten {
                     .to_owned(),
             ));
         }
+        if crate::animation::is_path(path) {
+            return self.trash_animation(actor, path, now);
+        }
         self.apply(actor, "trash_note", false, now.millis, |vault| {
             let title = title_of(vault, path);
             let going = self.with_sub_pages(path)?;

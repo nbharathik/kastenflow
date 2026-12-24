@@ -14,6 +14,7 @@ mod agent_modes_stress;
 mod agent_parent_project;
 mod agent_templates;
 mod ai_actions;
+mod animations;
 mod asset_clips;
 mod asset_meta;
 mod asset_store;
