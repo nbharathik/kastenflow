@@ -22,7 +22,8 @@ import { currentBlock, editSelectedBlock, extendBlockSelection, moveBlock, selec
 import { pickedBlocks } from "./block-range";
 import type { BlockKind } from "./catalog";
 import { deleteRange, duplicateSelected, groupSelected, leaveRange, turnSelected } from "./range-keys";
-import { enterInTodo } from "./structure-keys";
+import { upToTitle } from "./leave-top";
+import { backspaceAtStart, deleteAtItemEnd, enterInTodo, newLine } from "./structure-keys";
 import { composing } from "../ui/ime";
 
 /** Ctrl+Alt+digit turns the block into Notion's kind for that digit. */
@@ -94,7 +95,7 @@ function bindings(ctx: Ctx): Record<string, Command> {
     "Mod-Shift-ArrowDown": moveBlock(1),
     "Alt-Shift-ArrowUp": moveBlock(-1),
     "Alt-Shift-ArrowDown": moveBlock(1),
-    ArrowUp: stepBlockSelection(-1),
+    ArrowUp: (state, dispatch, view) => stepBlockSelection(-1)(state, dispatch, view) || upToTitle(state, dispatch, view),
     ArrowDown: stepBlockSelection(1),
     // With blocks selected, Shift and an arrow grow the selection; in text they select text as usual.
     "Shift-ArrowUp": extendBlockSelection(-1),
@@ -102,9 +103,9 @@ function bindings(ctx: Ctx): Record<string, Command> {
     Escape: (state, dispatch, view) => leaveRange(state, dispatch, view) || selectCurrentBlock(state, dispatch, view),
     "Mod-Enter": flip,
     Enter: (state, dispatch, view) => enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
-    "Shift-Enter": enterInTitle,
-    Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInTitle(state, dispatch, view) || backspaceInToggle(state, dispatch, view),
-    Delete: (state, dispatch, view) => deleteRange(state, dispatch, view) || deleteInTitle(state, dispatch, view),
+    "Shift-Enter": (state, dispatch, view) => enterInTitle(state, dispatch, view) || newLine(state, dispatch, view),
+    Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInTitle(state, dispatch, view) || backspaceInToggle(state, dispatch, view) || backspaceAtStart(state, dispatch, view),
+    Delete: (state, dispatch, view) => deleteRange(state, dispatch, view) || deleteInTitle(state, dispatch, view) || deleteAtItemEnd(state, dispatch, view),
   };
   for (const [digit, kind] of Object.entries(DIGITS)) map[`Mod-Alt-${digit}`] = turnSelected(kind);
   return map;

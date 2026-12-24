@@ -1,0 +1,21 @@
+// Up on the first line of the page goes to its title, as Down in the title
+// comes back into the text.
+
+import { TextSelection, type Command, type EditorState } from "@milkdown/kit/prose/state";
+
+function onFirstLine(state: EditorState): boolean {
+  const { selection } = state;
+  if (!(selection instanceof TextSelection) || !selection.empty) return false;
+  for (let depth = selection.$from.depth - 1; depth >= 0; depth--) if (selection.$from.index(depth) > 0) return false;
+  return true;
+}
+
+/** Puts the caret at the end of the title. False when there is a line above, or no title to write in. */
+export const upToTitle: Command = (state, _dispatch, view) => {
+  if (!view || !onFirstLine(state) || !view.endOfTextblock("up")) return false;
+  const title = view.dom.closest(".kasten-page")?.querySelector<HTMLTextAreaElement>("textarea.kasten-page-title");
+  if (!title || title.readOnly || title.disabled) return false;
+  title.focus();
+  title.setSelectionRange(title.value.length, title.value.length);
+  return true;
+};

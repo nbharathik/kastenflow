@@ -9,8 +9,9 @@ import type { MarkdownCodec } from "../markdown/lossless";
 import { htmlBlockValue, type MdNode } from "./blocks/mdast";
 import { findToggles } from "./blocks/toggle";
 import { columnsEnabled, findColumns } from "./columns/remark";
+import { withoutBlankLines } from "./content";
+import { refine } from "./refine";
 import { withoutTaskSpace } from "./task-space";
-import { refineTable } from "./tables/refine";
 
 /** Top-level nodes of a document, in order. */
 export function topLevel(doc: Node): Node[] {
@@ -25,6 +26,8 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
   const parser = ctx.get(parserCtx);
   const remark = ctx.get(remarkCtx);
   const schema = ctx.get(schemaCtx);
+
+  const write = (nodes: Node[]) => serializer(schema.topNodeType.create(null, nodes.map(withoutTaskSpace).map(withoutBlankLines)));
 
   return {
     blockRanges(markdown) {
@@ -55,11 +58,11 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
     // A to-do's text never starts with a space on the page, as on the file (see task-space.ts), so what is
     // shown is what a save and a reopen give back.
     parse: (markdown) => topLevel(parser(markdown)).map(withoutTaskSpace),
-    serialize: (nodes) => serializer(schema.topNodeType.create(null, nodes.map(withoutTaskSpace))),
+    serialize: write,
     eq: (a, b) => a.eq(b),
     typeOf: (n) => n.type.name,
     isBlank: (n) => n.type.name === "paragraph" && n.childCount === 0,
-    // A table the editor changed keeps the bytes of what did not change in it.
-    refine: (source, node, written) => refineTable((md) => topLevel(parser(md)), source, node, written),
+    // A block the editor changed keeps the bytes of what did not change in it.
+    refine: (change) => refine(change, write),
   };
 }

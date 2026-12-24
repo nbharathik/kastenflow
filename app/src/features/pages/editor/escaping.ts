@@ -8,11 +8,12 @@
 // escaped; a `$$` at the start of a line still is, by remark-math's own rule.
 //
 // Tildes: likewise, only a `~` that would strike words through on the next load
-// is escaped, so `~5 min` is written as typed.
+// is escaped, so `~5 min` is written as typed. The same for `==`.
 
 import { remarkStringifyOptionsCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 
+import { highlightsIn, lineOf } from "./blocks/highlight";
 import { mathOpenings } from "./blocks/math-remark";
 import { citationRawRanges } from "./cite/scan";
 
@@ -77,6 +78,15 @@ export function strikingTildes(value: string, parent?: { children?: { type: stri
   return needed;
 }
 
+/** The `=` that would begin a highlight on the next load. */
+function highlightingSigns(value: string, parent?: { children?: { type: string; value?: string }[] }): Set<number> {
+  const line = lineOf(parent?.children ?? [{ type: "text", value }]);
+  const base = line.indexOf(value);
+  const needed = new Set<number>();
+  for (const { from, to } of highlightsIn(line)) for (const at of [from, to - 2]) if (at >= base && at < base + value.length) needed.add(at - base);
+  return needed;
+}
+
 /** Takes out backslashes that change nothing, so that what was typed is what the file says: a `*` with a space
  * on both sides, an `_` inside a word, a `[` whose `]` no address or name follows. */
 export function leaner(out: string): string {
@@ -98,6 +108,7 @@ function escapeText(value: string, state: SafeState, info: Record<string, unknow
   }
   out = escapeAt(value, out, "$", new Set(mathOpenings(value)));
   if (value.includes("~")) out = escapeAt(value, out, "~", strikingTildes(value, parent));
+  if (value.includes("==")) out = escapeAt(value, out, "=", highlightingSigns(value, parent));
   return leaner(out);
 }
 

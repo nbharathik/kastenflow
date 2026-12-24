@@ -27,7 +27,10 @@ import { toggleView } from "./blocks/toggle-view";
 import { remarkUnderline, underlineSchema } from "./blocks/underline";
 import { aloneLinks } from "./blocks/alone";
 import { dividerView } from "./blocks/divider-view";
-import { listItemSpacing } from "./blocks/list-item";
+import { configureCellBreaks, remarkCellBreaks } from "./blocks/cell-breaks";
+import { highlightSchema, remarkHighlight } from "./blocks/highlight";
+import { linkEndsAtItsEnd, linkInputRule } from "./blocks/link";
+import { emptyLine, listItemSpacing, remarkEmptyTodo } from "./blocks/list-item";
 import { listItemView } from "./blocks/list-item-view";
 import { wikiLinkView } from "./blocks/wikilink-view";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
@@ -51,6 +54,7 @@ import { bigPasteBusy, onBigPasteSettled, pasteBig } from "./paste-big";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
 import { templatePickerCtx } from "./template-pick";
+import { addresses } from "./menus/addresses";
 import { arrowRules, calloutInputRule, codeInputRule, configureInputRules, dividerInputRule, headingInputRule, markRules, numberedInputRule, quoteInputRule, todoInputRule, toggleInputRule, wikiLinkInputRule } from "./menus/shortcuts";
 import { tabKeys } from "./menus/structure-keys";
 import { slashMenu } from "./menus/slash";
@@ -134,6 +138,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
   crepe.editor
     .config(configureTextEscaping)
     .config(configureMarkdownStyle)
+    .config(configureCellBreaks)
     .config(configureInputRules)
     .config(configureUndoSteps)
     // Tab types no spaces: what it does is in menus/structure-keys.ts.
@@ -164,7 +169,9 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pasteLink)
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
-    .use([listItemSpacing, listItemView].flat())
+    .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
+    .use([linkEndsAtItsEnd, linkInputRule, addresses].flat())
+    .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView].flat())
     .use([dividerView, sectionsPlugin, smartDecorations].flat())
     .use([remarkCallout, calloutTitleSchema, calloutSchema, calloutView, wrapInCalloutCommand].flat())
     .use([remarkToggle, toggleTitleSchema, toggleTitleView, toggleSchema, toggleView, wrapInToggleCommand].flat())

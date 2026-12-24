@@ -20,10 +20,21 @@ export interface MarkdownCodec<N> {
    * editor adds to a document that would otherwise be empty. Defaults to
    * serializing it. */
   isBlank?(node: N): boolean;
-  /** Offered a block the editor changed: its old source (lines ended by `\n`), the node
-   * now, and the text the serializer wrote for it. Returns that text said in the old
-   * source's own bytes where it can, else null to keep the serializer's. Optional. */
-  refine?(source: string, node: N, written: string): string | null;
+  /** Offered a block the editor changed. Returns what `written` says in the old source's own bytes, once it has
+   * read that back and found it says the same; else null to keep the serializer's. Optional. */
+  refine?(change: Change<N>): string | null;
+}
+
+/** A block the editor changed, all lines ended by `\n`. */
+export interface Change<N> {
+  source: string;
+  /** What the source showed, and the block or blocks that stand there now. */
+  was: readonly N[];
+  now: readonly N[];
+  /** The text the serializer writes for them. */
+  written(): string;
+  /** Reads Markdown as the page does, with the note's definitions beside it. */
+  parse(markdown: string): N[];
 }
 
 export interface Unit<N> {

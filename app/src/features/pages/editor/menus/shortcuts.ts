@@ -129,6 +129,7 @@ export const markRules = [
   hugging(/(?<![\w:/*\\])\*\*(?![*\s])([^*]*[^*\s])\*\*$/, "strong", () => ({ marker: "*" })),
   hugging(/(?<![\w:/\\])__(?![_\s])([^_]*[^_\s])__$/, "strong", () => ({ marker: "_" })),
   hugging(/(?<![\w:/~\\])~~(?![~\s])((?:[^~]|~(?!~))*?[^~\s])~~$/, "strike_through"),
+  hugging(/(?<![=\\])==(?![=\s])((?:[^=]|=(?!=))*?[^=\s])==$/, "highlight"),
 ];
 
 const inCode = (state: EditorState, pos: number) => state.doc.resolve(pos).marks().some((m) => m.type.name === "inlineCode");
