@@ -4,13 +4,13 @@
 // the window's). No presenter's window: that is the editor's.
 
 import { claimShow, nothingToShow, openPresentation, readControls, readMatte, readToolbar, showScreen, showScreens } from "@kasten-slides/react";
-import type { Deck } from "@kasten-slides/wasm";
+import { type Deck, loadSlides } from "@kasten-slides/wasm";
 
 import type { VaultClient } from "../../lib/vault/types";
 import { kastenHost } from "./kasten-host";
 
-/** Opens a presentation of `deck` (the deck at `path`) from the slide at `start`. */
-export async function presentFrom(client: VaultClient, path: string, deck: Deck, start: number, notify: (message: string) => void): Promise<void> {
+/** Opens a presentation of `deck` (the deck at `path`) from the slide at `start`. `onLeft` is told the last slide shown when it is over. */
+export async function presentFrom(client: VaultClient, path: string, deck: Deck, start: number, notify: (message: string) => void, onLeft?: (slide: string) => void): Promise<void> {
   const nothing = nothingToShow(deck);
   if (nothing !== null) {
     notify(nothing);
@@ -20,14 +20,17 @@ export async function presentFrom(client: VaultClient, path: string, deck: Deck,
   const release = claimShow();
   if (!release) return;
   try {
-    await openShow(client, path, deck, start, notify);
+    await openShow(client, path, deck, start, notify, onLeft);
   } finally {
     release();
   }
 }
 
 /** Has the app get ready, then opens the show; when it cannot be opened the app is given everything back. */
-async function openShow(client: VaultClient, path: string, deck: Deck, start: number, notify: (message: string) => void): Promise<void> {
+async function openShow(client: VaultClient, path: string, deck: Deck, start: number, notify: (message: string) => void, onLeft?: (slide: string) => void): Promise<void> {
+  // No editor has loaded the engine for this deck: without it the code and the charts of a slide would come in after the rest, in front
+  // of the audience.
+  await loadSlides().catch(() => {});
   const host = kastenHost(client, path, "", notify);
   const moving = showScreens(host);
   const finished = await host.willPresent?.(deck);
@@ -49,9 +52,10 @@ async function openShow(client: VaultClient, path: string, deck: Deck, start: nu
       // The vault's pages: the ones the deck embeds are read through the host, and a link to one opens its panel.
       pages: host,
       ...(screen ? { fullscreen: screen.toggle } : {}),
-      onClosed: () => {
+      onClosed: (slide) => {
         finished?.();
         screen?.release();
+        if (slide !== null) onLeft?.(slide);
       },
     });
     close = presentation.close;
