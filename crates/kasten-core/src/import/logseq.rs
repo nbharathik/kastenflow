@@ -165,7 +165,7 @@ pub(crate) fn gather(root: &Path, loaded: Vec<Loaded>, warnings: &mut Warnings) 
         };
         let parts = split(&text);
         let (props, blocks) = read(parts.body);
-        if blocks.is_empty() && props.is_empty() && parts.prefix.is_empty() {
+        if !blocks.iter().any(Raw::has_words) && props.is_empty() && parts.prefix.is_empty() {
             warnings.add(Warn::EmptyPages, place);
             continue;
         }
