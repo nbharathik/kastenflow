@@ -1,6 +1,6 @@
-// The core's dates.rs in the browser preview: days that exist on the
-// calendar, and the 24-hour time that directly follows a day link or an
-// `@date` (`[[2026-10-07]] 09:00`, `@2026-10-07 9:05`).
+// The day a to-do names in its own words, as the core reads it (dates.rs):
+// days that exist on the calendar, and the 24-hour time that directly follows
+// a day link or an `@date` (`[[2026-10-07]] 09:00`, `@2026-10-07 9:05`).
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 

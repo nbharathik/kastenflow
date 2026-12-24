@@ -22,6 +22,8 @@ path = "src/main.rs"
 [dependencies]
 kasten-core.workspace = true
 serde_json.workspace = true
+# This computer's time zone, told to the core at the start.
+jiff = "0.2.37"
 
 [dev-dependencies]
 # Only to make a local bare repository to back up to in the tests; the same

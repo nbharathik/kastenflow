@@ -110,7 +110,13 @@ impl Kasten {
                         note.meta.title
                     )));
                 }
-                super::parity::tick_in_body(split(&note.text).body, *line, *done).map(|_| ())
+                super::parity::tick_in_body(
+                    split(&note.text).body,
+                    *line,
+                    *done,
+                    &crate::time::today(),
+                )
+                .map(|_| ())
             }
             AgentOp::AddComment { path, anchor, text } => {
                 a_note(path, "comments go on notes")?;

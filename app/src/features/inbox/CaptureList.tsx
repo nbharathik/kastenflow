@@ -8,6 +8,7 @@ import { openMenuHandlers } from "../../shell/open-menu";
 import { byDay, caughtAt } from "../workspace/capture";
 import { dragNotes } from "../workspace/drag";
 import { iconOf, titleOf } from "../workspace/names";
+import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { BoardAction, TagAction, TOOL } from "./CardActions";
 import { PickedBar } from "./PickedBar";
@@ -39,9 +40,9 @@ function rowButton(list: HTMLElement | null, path: string): HTMLElement | null {
  * or several picked at once. On a row, arrow keys (or J and K) move, X
  * picks, and T, B, M, P and D act as they do in triage. */
 export function CaptureList({ cards }: { cards: NoteMeta[] }) {
-  const [limit, setLimit] = useState(60);
+  const [limit, setLimit] = usePlaceState("captures limit", 60);
   const [open, setOpen] = useState<Open>(null);
-  const [picked, setPicked] = useState<readonly string[]>([]);
+  const [picked, setPicked] = usePlaceState<readonly string[]>("picked captures", []);
   const list = useRef<HTMLDivElement>(null);
   const clear = useCallback(() => setPicked([]), []);
   const toggle = (path: string) => setPicked((was) => (was.includes(path) ? was.filter((p) => p !== path) : [...was, path]));

@@ -27,17 +27,19 @@ export interface Loaded<N> {
   snapshot: Snapshot<N>;
 }
 
-/** Parses `body`, remembering each block's source. */
-export function loadMarkdown<N>(codec: MarkdownCodec<N>, body: string): Loaded<N> {
+/** Parses `body`, remembering each block's source. `beside` is definitions (link references, footnotes) that stand elsewhere, for a
+ * body that is part of a longer text. */
+export function loadMarkdown<N>(codec: MarkdownCodec<N>, body: string, beside = ""): Loaded<N> {
   const eol = detectEol(body);
-  const ranges = checkedRanges(codec, body);
+  // Read in one go, a text knows only the definitions in it.
+  const ranges = checkedRanges(codec, body, beside === "");
   if (!ranges) return wholeBodyFallback(codec, body, eol);
 
   const context = ranges
     .filter((r) => r.context)
     .map((r) => body.slice(r.start, r.end))
     .join("\n\n");
-  const parseBlock = contextualParser(codec, context);
+  const parseBlock = contextualParser(codec, [context, beside].filter(Boolean).join("\n\n"));
   const nodesOf = (r: BlockRange | ReadBlock<N>, src: string): N[] => {
     if ("nodes" in r) return r.nodes.filter((n) => !isBlank(codec, n));
     return r.context ? parseVisible(codec, src) : parseBlock(src);
@@ -76,10 +78,10 @@ export function rebaseSnapshot<N>(codec: MarkdownCodec<N>, snapshot: Snapshot<N>
 }
 
 /** Ranges must be ordered, disjoint and separated only by whitespace. */
-function checkedRanges<N>(codec: MarkdownCodec<N>, body: string): BlockRange[] | ReadBlock<N>[] | null {
+function checkedRanges<N>(codec: MarkdownCodec<N>, body: string, atOnce: boolean): BlockRange[] | ReadBlock<N>[] | null {
   let ranges: BlockRange[] | ReadBlock<N>[];
   try {
-    ranges = codec.read ? codec.read(body) : codec.blockRanges(body);
+    ranges = atOnce && codec.read ? codec.read(body) : codec.blockRanges(body);
   } catch {
     return null;
   }

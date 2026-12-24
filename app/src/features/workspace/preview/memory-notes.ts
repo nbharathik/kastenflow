@@ -6,7 +6,7 @@
 
 import { bodyUnder, splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey } from "../../pages/page/page-meta";
-import type { Backlink, Hit, MetaField, NewNote, NoteFile, NoteMeta, Renamed, Saved, Trashed } from "../../../lib/vault/types";
+import type { Backlink, Hit, MetaField, NewNote, NoteFile, NoteMeta, Renamed, Saved, TaskSet, Trashed } from "../../../lib/vault/types";
 import { isLayoutKey, LAYOUT_VALUES } from "../page/page-layout";
 import { dayAndTime, fillTemplate } from "../../templates/template-vars";
 import { relinkBoards } from "./board-extras";
@@ -14,7 +14,10 @@ import { isOldJournalTemplate } from "./journal-template";
 import { merge3 } from "./merge";
 import { metaFor } from "./note-meta";
 import { readStored, type PreviewStorage, type Stored } from "./stored";
+import { dayFrom } from "../../../lib/dates";
+import { tickBody } from "../../../lib/repeat";
 import { titleKey } from "../links";
+import { tasksIn } from "../tasks";
 import { backlinksIn, keepInFiles } from "./keep-links";
 import { contentHash, followsTitle, keyBlocks, newId, slugify, stamps, wikiLinks } from "./vault-text";
 
@@ -165,7 +168,7 @@ export class MemoryNotes {
     const text = fillTemplate(template, title, note.date, project ?? "", new Date(this.now()));
     const { prefix: start, body } = splitFrontmatter(text);
     const eol = eolOf(text);
-    const stamp = stamps(this.now()).rfc3339;
+    const stamp = stamps(this.now()).stamp;
     let prefix = start;
     const parent = note.parent ? this.parentId(note.parent) : null;
     const fields: [string, string | null][] = [
@@ -203,7 +206,7 @@ export class MemoryNotes {
     const parts = splitFrontmatter(current.text);
     // `updated` goes only into frontmatter that is there, not a byte order mark alone.
     const fenced = parts.prefix.replace(/^\uFEFF/, "") !== "";
-    const write = (text: string) => this.put(path, (fenced ? setFrontmatterKey(parts.prefix, "updated", stamps(this.now()).rfc3339, eolOf(current.text)) : parts.prefix) + bodyUnder(parts.prefix, text));
+    const write = (text: string) => this.put(path, (fenced ? setFrontmatterKey(parts.prefix, "updated", stamps(this.now()).stamp, eolOf(current.text)) : parts.prefix) + bodyUnder(parts.prefix, text));
     if (current.hash !== baseHash) {
       const base = this.bases.get(baseHash);
       const merged = base === undefined ? null : merge3(splitFrontmatter(base).body, body, parts.body);
@@ -212,6 +215,18 @@ export class MemoryNotes {
     }
     if (parts.body === bodyUnder(parts.prefix, body)) return { status: "unchanged", note: current };
     return { status: "written", note: write(body) };
+  }
+
+  async setTask(path: string, line: number, done: boolean, baseHash: string): Promise<TaskSet> {
+    const current = this.get(path);
+    if (current.hash !== baseHash) throw new Error(`“${current.meta.title}” changed meanwhile`);
+    const { body } = splitFrontmatter(current.text);
+    const tasks = tasksIn(body);
+    if (!tasks.some((t) => t.line === line)) throw new Error(`Line ${line} is not a to-do`);
+    const ticked = tickBody(body, tasks, line, done, dayFrom(0, new Date(this.now())));
+    if (!ticked) return { note: current, next: null, takenBack: false };
+    const { note } = await this.saveBody(path, ticked.body, baseHash);
+    return { note, next: ticked.next, takenBack: ticked.takenBack };
   }
 
   private conflictCopy(current: NoteFile, body: string): string {
@@ -238,7 +253,7 @@ export class MemoryNotes {
     const { prefix, body } = splitFrontmatter(current.text);
     const eol = eolOf(current.text);
     // The lock is a YAML boolean, `locked: true`, as the desktop writes it.
-    const next = setFrontmatterKey(setFrontmatterKey(prefix, key, value, eol, key === "locked"), "updated", stamps(this.now()).rfc3339, eol);
+    const next = setFrontmatterKey(setFrontmatterKey(prefix, key, value, eol, key === "locked"), "updated", stamps(this.now()).stamp, eol);
     return this.put(path, next + body);
   }
 
@@ -252,7 +267,7 @@ export class MemoryNotes {
     const before = await this.list();
     const { prefix, body } = splitFrontmatter(current.text);
     const eol = eolOf(current.text);
-    const text = setFrontmatterKey(setFrontmatterKey(prefix, "title", name, eol), "updated", stamps(this.now()).rfc3339, eol) + body;
+    const text = setFrontmatterKey(setFrontmatterKey(prefix, "title", name, eol), "updated", stamps(this.now()).stamp, eol) + body;
     const file = path.slice(path.lastIndexOf("/") + 1);
     const stem = file.replace(/\.md$/, "");
     let target = path;
@@ -327,7 +342,7 @@ export class MemoryNotes {
       const close = prefix.replace(/[\r\n]+$/, "").lastIndexOf("\n") + 1;
       prefix = prefix ? prefix.slice(0, close) + text + prefix.slice(close) : `---${eol}${text}---${eol}`;
     }
-    prefix = setFrontmatterKey(prefix, "updated", stamps(this.now()).rfc3339, eol);
+    prefix = setFrontmatterKey(prefix, "updated", stamps(this.now()).stamp, eol);
     return this.put(path, prefix + templateParts.body);
   }
 

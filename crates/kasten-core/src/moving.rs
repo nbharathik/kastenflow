@@ -278,7 +278,7 @@ pub fn duplicate_note(vault: &Vault, rel: &str, now: Instant) -> Result<NoteFile
         "\n"
     };
     let parts = split(&note.text);
-    let stamp = now.rfc3339();
+    let stamp = now.stamp();
     let mut prefix = parts.prefix.to_owned();
     for (key, value) in [
         ("id", ulid_at(now.millis)),

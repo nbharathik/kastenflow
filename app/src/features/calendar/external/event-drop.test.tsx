@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../../lib/store";
+import { shownDay } from "../../../lib/typed-day";
 import { DayList } from "../../journal/DayList";
 import { MiniCalendar } from "../../journal/MiniCalendar";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
@@ -162,8 +163,9 @@ describe("the Calendar's days", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Note for a day…" }));
     const form = within(await screen.findByRole("form", { name: "Make a note for a day" }));
     const day = form.getByLabelText("Day for the note") as HTMLInputElement;
-    expect(day.value).toBe(today);
+    expect(day.value).toBe(shownDay(today));
     fireEvent.change(day, { target: { value: tomorrow } });
+    fireEvent.blur(day);
     await act(async () => fireEvent.click(form.getByRole("button", { name: "Make note" })));
     await waitFor(async () => expect(await titled(vault, "Team standup")).toHaveLength(1));
     expect((await titled(vault, "Team standup"))[0]!.props.date).toBe(tomorrow);

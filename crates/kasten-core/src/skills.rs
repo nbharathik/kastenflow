@@ -258,7 +258,7 @@ impl Kasten {
             let new = NewNote {
                 kind: Kind::Page,
                 title: checked.title.clone(),
-                date: now.rfc3339()[..10].to_owned(),
+                date: now.day(),
                 project: Some(folder),
                 parent: None,
                 template: None,

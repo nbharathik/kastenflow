@@ -1,12 +1,14 @@
-// Ticking and adding to-dos from a dashboard. Each is one core op on the
+// Ticking, dating and adding to-dos from a dashboard. Each is one core op on the
 // note; a page open on it has its typing saved first and takes the change in
 // after, so the editor never saves over it (as the right panel does).
 
+import { dayFrom, shortDay } from "../../lib/dates";
+import { withDay, withoutDay } from "../../lib/repeat";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import type { NoteFile, TaskRow } from "../../lib/vault/types";
 import { flushPath, takeIn } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
-import { setTask, tasksIn } from "../workspace/tasks";
+import { setTaskText, tasksIn } from "../workspace/tasks";
 import { remember } from "../workspace/undo";
 import { useTaskRows } from "./task-rows";
 
@@ -23,18 +25,22 @@ function landed(note: NoteFile): void {
 }
 
 const CHANGED = "That to-do changed meanwhile; open the page to tick it";
+const MOVED = "That to-do changed meanwhile; open the page to change its day";
 
 /** Ticks a to-do, or unticks it. No notice says so, as the box does; Ctrl+Z takes it back all the same. */
 export async function tickTask(row: TaskRow): Promise<void> {
-  const words = await flip(row);
-  if (words === null) return;
+  const told = await flip(row);
+  if (told === null) return;
+  const { words, next } = told;
   const ticked = { ...row, done: !row.done };
   remember(`${row.done ? "Unticked" : "Ticked"} “${row.text}”`, { run: () => flip(ticked, words), again: () => flip(row, words) });
+  // A to-do that repeats: its next one is in the list below, or on a day the list does not show.
+  if (next) useWorkspace.getState().toast(`Comes back ${next === dayFrom(1) ? "tomorrow" : `on ${shortDay(next)}`}`);
 }
 
 /** Writes the other state of a to-do where it still stands as `row` has it, and gives back its words as they are in the
- * text; null when it changed meanwhile, or no longer says `words`. */
-async function flip(row: TaskRow, words?: string): Promise<string | null> {
+ * text, with the day of the next one when ticking wrote it; null when it changed meanwhile, or no longer says `words`. */
+async function flip(row: TaskRow, words?: string): Promise<{ words: string; next: string | null } | null> {
   const { client, toast } = useWorkspace.getState();
   if (!client) return null;
   try {
@@ -42,22 +48,57 @@ async function flip(row: TaskRow, words?: string): Promise<string | null> {
     const fresh = await client.read(row.path);
     const body = splitFrontmatter(fresh.text).body;
     const task = tasksIn(body).find((t) => t.line === row.line && t.done === row.done && (words === undefined || t.text === words));
-    const next = task ? setTask(body, task, !row.done) : null;
-    if (!task || next === null) {
+    if (!task) {
       toast(CHANGED, "failed");
       return null;
     }
     useTaskRows.getState().patch(row, !row.done);
-    const saved = await client.saveBody(fresh.meta.path, next, fresh.hash);
-    landed(saved.note);
-    if (saved.status === "conflict") {
-      toast(CHANGED, "failed");
-      return null;
-    }
-    return task.text;
+    const { note, next } = await client.setTask(fresh.meta.path, row.line, !row.done, fresh.hash);
+    landed(note);
+    return { words: task.text, next: next?.due ?? null };
   } catch (err) {
     toast(message(err), "failed");
     void useTaskRows.getState().load();
+    return null;
+  }
+}
+
+/** Gives a to-do another day, or takes its day away; Ctrl+Z gives the old one back. Only the words of its day change. */
+export async function setTaskDay(row: TaskRow, day: string | null): Promise<void> {
+  const words = await rewrite(row.path, row.line, null, (text) => (day === null ? withoutDay(text) : withDay(text, day)));
+  if (words === null) return;
+  const [before, after] = words;
+  if (before === after) return;
+  remember(`${day === null ? "Took the day off" : "Moved"} “${row.text}”`, {
+    run: () => rewrite(row.path, row.line, after, () => before),
+    again: () => rewrite(row.path, row.line, before, () => after),
+  });
+}
+
+/** Changes the text of the to-do on `line`, if it still says `words` (null for whatever it says). Gives back the text before and after, null when it moved. */
+async function rewrite(path: string, line: number, words: string | null, change: (text: string) => string | null): Promise<[string, string] | null> {
+  const { client, toast } = useWorkspace.getState();
+  if (!client) return null;
+  try {
+    await flushPath(path);
+    const fresh = await client.read(path);
+    const body = splitFrontmatter(fresh.text).body;
+    const task = tasksIn(body).find((t) => t.line === line && (words === null || t.text === words));
+    const next = task ? change(task.text) : null;
+    const saved = task && next !== null ? setTaskText(body, task, next) : null;
+    if (!task || next === null || saved === null) {
+      toast(MOVED, "failed");
+      return null;
+    }
+    const { status, note } = await client.saveBody(fresh.meta.path, saved, fresh.hash);
+    landed(note);
+    if (status === "conflict") {
+      toast(MOVED, "failed");
+      return null;
+    }
+    return [task.text, next];
+  } catch (err) {
+    toast(message(err), "failed");
     return null;
   }
 }

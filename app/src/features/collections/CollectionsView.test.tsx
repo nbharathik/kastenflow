@@ -176,7 +176,7 @@ describe("the collections place", () => {
     const [text, action] = toast.mock.calls.at(-1) as [string, { label: string; run(): void }];
     expect(text).toBe("Moved the collection “Reading queue” to the trash");
     expect(action.label).toBe("Undo");
-    act(() => action.run());
+    await act(async () => action.run());
     await waitFor(async () => expect((await vault.collections()).map((c) => c.name)).toEqual(["Reading queue"]));
     expect(go).toHaveBeenCalledWith({ view: "collections", path: "views/reading-queue.yaml" });
   });

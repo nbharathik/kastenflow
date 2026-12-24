@@ -28,6 +28,7 @@ pub const CT_NOTES_MASTER: &str =
     "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml";
 pub const CT_NOTES_SLIDE: &str =
     "application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml";
+pub const CT_TAGS: &str = "application/vnd.openxmlformats-officedocument.presentationml.tags+xml";
 pub const CT_PRES_PROPS: &str =
     "application/vnd.openxmlformats-officedocument.presentationml.presProps+xml";
 pub const CT_VIEW_PROPS: &str =
@@ -157,7 +158,15 @@ impl Package {
     /// relationships, then the rest as added.
     pub fn finish(self) -> Result<Vec<u8>, Error> {
         let types = self.content_types();
-        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        // Pictures are most of a file and go in as they are. With room for all of it from the start,
+        // what is written is not copied to a larger place again and again.
+        let room = self
+            .parts
+            .iter()
+            .map(|part| part.bytes.len() + 256)
+            .sum::<usize>()
+            + types.len();
+        let mut zip = ZipWriter::new(Cursor::new(Vec::with_capacity(room)));
         let stamp = DateTime::default();
         let options = |compress: bool| {
             SimpleFileOptions::default()

@@ -17,7 +17,7 @@ import type { MethodName } from "./with-drafts";
 
 /** About the one file their first argument names: what waits in it is saved first. */
 const PAGE = [
-  "append", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
+  "append", "setTask", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
   "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram",
   "addComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
 ] as const satisfies readonly MethodName[];
@@ -28,6 +28,7 @@ const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram
 /** May change any file: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
   "undoCommit", "undoSession", "acceptProposal", "acceptProposalHunks", "replaceUnder", "runBatch", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
+  "importNotes",
 ] as const satisfies readonly MethodName[];
 
 /** Put the vault back, or hand on more than one file: not without everything saved. */
@@ -42,6 +43,7 @@ const SAVES = [
   "setTagViews", "setTagProperties", "setConfig", "createCollection", "updateCollection", "renameCollection", "trashCollection",
   "addHighlight", "editHighlight", "removeHighlight", "highlightCard", "addReference", "updateReference", "replaceReference", "adoptBib",
   "rejectProposal", "setAgentPolicy", "renameSetup", "trashSetup",
+  "createAnimation", "editAnimation", "trashAnimation", "restoreAnimation",
 ] as const satisfies readonly MethodName[];
 
 /** Names of the client's calls: one it does not have does not compile. */
@@ -55,10 +57,11 @@ type Left = Names<
   | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"
   | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "clipUrl" | "trustSession" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
   | "importSource" | "readAsset" | "assets" | "asset" | "assetThumb" | "assetUsage" | "assetsUsage" | "saveDownload" | "readSource" | "sources"
-  | "highlights" | "allHighlights" | "planImport" | "importNotes" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"
+  | "highlights" | "allHighlights" | "planImport" | "cancelImport" | "onImportProgress" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"
   | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights"
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
   | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
+  | "animations" | "animation" | "animationKnown" | "allowAnimation"
 >;
 
 type Listed = (typeof PAGE | typeof MOVES | typeof ANY | typeof WHOLE | typeof SAVES)[number] | Left;

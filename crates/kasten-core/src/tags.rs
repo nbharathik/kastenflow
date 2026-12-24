@@ -127,14 +127,10 @@ pub fn load_schemas(vault: &Vault) -> Result<Vec<TagSchema>> {
     Ok(out)
 }
 
+/// A day on the calendar, with or without a time after it.
 fn is_date(s: &str) -> bool {
-    let b = s.as_bytes();
-    let day = b.len() >= 10
-        && b[..10].iter().enumerate().all(|(i, c)| match i {
-            4 | 7 => *c == b'-',
-            _ => c.is_ascii_digit(),
-        });
-    day && (b.len() == 10 || matches!(b[10], b'T' | b' '))
+    s.get(..10).is_some_and(crate::dates::is_real_day)
+        && matches!(s.as_bytes().get(10), None | Some(b'T' | b' '))
 }
 
 fn strings(value: &Value) -> Option<Vec<String>> {

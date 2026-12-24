@@ -75,7 +75,7 @@ export function NewRepo({ onUseExisting }: { onUseExisting: (repo: RepoRow) => v
       </label>
       <p role="status" className="kasten-wiz-note" data-state={isTaken ? "taken" : check}>
         {isTaken
-          ? "That name is taken — use the existing repo?"
+          ? "That name is taken. Use the repository that has it?"
           : check === "checking"
             ? "Checking the name…"
             : check === "free"

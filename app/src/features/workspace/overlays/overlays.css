@@ -319,7 +319,7 @@
   margin: 6px 0 4px;
   padding: 6px 8px;
   border-radius: var(--radius-md);
-  background: var(--color-well);
+  background: var(--color-hover);
   font-family: var(--font-mono);
   font-size: var(--text-12);
   white-space: pre-wrap;
@@ -350,7 +350,7 @@
   }
 
   & li + li {
-    box-shadow: 0 -1px 0 var(--color-line);
+    border-top: 1px solid var(--color-line);
     border-radius: 0;
   }
 

@@ -190,6 +190,40 @@ pub fn restore_collection(vault: &Vault, trashed: &str) -> Result<String> {
     restore_file(vault, trashed, ".yaml")
 }
 
+/// Puts a trashed animation back with the sidecar that went with it, under
+/// the name `free` gives for its folder and stem; returns every (trashed,
+/// restored) move, the animation's first.
+pub fn restore_animation(
+    vault: &Vault,
+    trashed: &str,
+    free: impl FnOnce(&str, &str) -> String,
+) -> Result<Vec<(String, String)>> {
+    use crate::animation::EXT;
+    let (_, original) = parts(vault, trashed, EXT)?;
+    let source = vault.tracked_file(trashed)?;
+    if !source.is_file() {
+        return Err(Error::NotFound(trashed.to_owned()));
+    }
+    let name = original.rsplit('/').next().unwrap_or(original);
+    let to = free(folder_of(original), &name[..name.len() - EXT.len()]);
+    let card = |path: &str| {
+        slides_assets::sidecar_path(path).ok_or_else(|| Error::InvalidPath(path.to_owned()))
+    };
+    let (card_from, card_to) = (card(trashed)?, card(&to)?);
+    let card_source = vault.tracked_file(&card_from).ok().filter(|p| p.is_file());
+    let card_target = vault.file_of(&card_to, &[".json"])?;
+    whole(vault, trashed, |done| {
+        done.rename(&source, &vault.file_of(&to, &[EXT])?)?;
+        let mut moves = vec![(trashed.to_owned(), to.clone())];
+        // A sidecar left at the new place says nothing of this file and is not written over.
+        if let Some(card_source) = card_source.filter(|_| !card_target.exists()) {
+            done.rename(&card_source, &card_target)?;
+            moves.push((card_from, card_to));
+        }
+        Ok(moves)
+    })
+}
+
 /// Puts a trashed diagram back with its picture, under a name that is free
 /// for both; returns where the source went and every (trashed, restored)
 /// move. A picture trashed on its own comes back alone.

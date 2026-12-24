@@ -5,6 +5,7 @@
 use serde_json::Value;
 
 use crate::dates::is_real_day;
+use crate::days::day_word;
 
 pub const MAX_NAME: usize = 100;
 pub const MAX_ICON: usize = 40;
@@ -22,10 +23,12 @@ pub const MAX_LIMIT: u64 = 5000;
 pub const WHEN_FIELDS: [&str; 3] = ["updated", "created", "on"];
 /// The spans of days a `when` can name; the app turns one into a range of
 /// days when it runs the collection.
-pub const WHEN_TOKENS: [&str; 9] = [
+pub const WHEN_TOKENS: [&str; 11] = [
     "today",
     "yesterday",
+    "tomorrow",
     "this-week",
+    "last-week",
     "last-7-days",
     "last-30-days",
     "this-month",
@@ -169,9 +172,12 @@ pub fn filter(value: &Value) -> Check {
                 "The filter on “{key}” needs a value of up to {MAX_VALUE} characters"
             ));
         }
-        let day = wanted.and_then(Value::as_str).and_then(|s| s.get(..10));
-        if matches!(op, "before" | "after") && !day.is_some_and(is_real_day) {
-            return Err(format!("“{op}” on “{key}” needs a day, such as 2026-10-01"));
+        let text = wanted.and_then(Value::as_str).unwrap_or_default();
+        let dated = text.get(..10).is_some_and(is_real_day) || day_word(text).is_some();
+        if matches!(op, "before" | "after") && !dated {
+            return Err(format!(
+                "“{op}” on “{key}” needs a day, such as 2026-10-01 or today"
+            ));
         }
     }
     Ok(())

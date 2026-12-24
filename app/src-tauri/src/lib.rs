@@ -23,12 +23,14 @@ mod framing;
 mod git_host;
 mod guard;
 mod handlers;
+mod import_zip;
 mod launch;
 mod main_window;
 mod mcp_setup;
 mod meaning;
 mod notify;
 mod open_vault;
+mod own_files;
 mod plugins;
 mod popups;
 mod poster;
@@ -84,6 +86,8 @@ pub(crate) const STACK_BYTES: usize = 8 << 20;
 pub fn run() {
     startup::begin();
     crash::install();
+    // Before anything reads or writes a day.
+    kasten_mcp::use_local_zone();
     // Tauri's own runtime, with roomy stacks. It lives as long as
     // the app: `app.run` never returns.
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -142,6 +146,7 @@ pub fn run() {
         .manage(diagrams::Editor::default())
         .manage(plugins::Payloads::default())
         .manage(smart::Runtime::default())
+        .manage(commands::imports::ImportStop::default())
         // The vault's own files, to the windows that show them. Left to Tauri, every web view would
         // be answered, a page in the browser tab among them.
         .register_asynchronous_uri_scheme_protocol(vault_files::SCHEME, vault_files::handler)

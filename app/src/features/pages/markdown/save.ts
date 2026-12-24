@@ -40,7 +40,7 @@ const MAX_WIDENING_PASSES = 64;
 export function saveMarkdown<N>(codec: MarkdownCodec<N>, snapshot: Snapshot<N>, current: readonly N[]): string {
   const parse = contextualParser(codec, snapshot.context);
   const planned = plan(codec, snapshot, current);
-  const order: Order<N> = new Map(snapshot.units.map((u, ui) => [u, ui]));
+  const order = numbered(snapshot.units);
   // With blocks moved, a block's own gap is right only after the block it followed.
   const gaps = planned.moved ? order : null;
   let { segments } = planned;
@@ -56,6 +56,13 @@ export function saveMarkdown<N>(codec: MarkdownCodec<N>, snapshot: Snapshot<N>, 
     segments = widen(segments, broken);
   }
   return render(snapshot, segments, true, gaps, write);
+}
+
+/** Each block's number in the source: one more than the block it was read after, two more when it did not stand beside the one
+ * before it (a paste brought one of them). */
+function numbered<N>(units: readonly Unit<N>[]): Order<N> {
+  let at = 0;
+  return new Map(units.map((u, ui) => [u, (at += ui > 0 && units[ui - 1]!.from !== u.from ? 2 : 1)]));
 }
 
 function plan<N>(codec: MarkdownCodec<N>, snapshot: Snapshot<N>, current: readonly N[]): { segments: Segment<N>[]; moved: boolean } {
@@ -205,11 +212,15 @@ function render<N>(
   const out: string[] = [];
   let last: "none" | "verbatim" | "fresh" = "none";
   let before: Unit<N> | null = null;
+  /** The block that the last piece was written afresh for. */
+  let was: Unit<N> | undefined;
   for (const seg of segments) {
     if (seg.kind === "verbatim") {
-      // With blocks moved, a block's own gap is the right one only after the block it followed.
-      const beside = order === null || (before !== null && order.get(seg.unit) === (order.get(before) ?? -2) + 1);
-      const gap = last === "none" ? lead : last === "fresh" || !beside ? ensureBlankLine(seg.unit.gap, eol) : seg.unit.gap;
+      // With blocks moved, or brought by a paste, a block's own gap is the right one only after the block it followed.
+      const beside = before?.from === seg.unit.from && (order === null || (before !== null && order.get(seg.unit) === (order.get(before) ?? -2) + 1));
+      // The rest of a list goes on with it, also when something was written in what is there of it.
+      const goesOn = seg.unit.joins === true && last === "fresh" && was?.from === seg.unit.from;
+      const gap = last === "none" ? lead : goesOn ? seg.unit.gap : last === "fresh" || !beside ? ensureBlankLine(seg.unit.gap, eol) : seg.unit.gap;
       out.push(gap + seg.unit.src);
       last = "verbatim";
       before = seg.unit;
@@ -221,9 +232,11 @@ function render<N>(
     out.push(gap + text);
     last = "fresh";
     before = null;
+    was = seg.was;
   }
   if (!whole) return out.join("");
-  const needsNewline = snapshot.units.length === 0 && last !== "none" && !snapshot.tail.endsWith("\n");
+  // A note that was empty when it was opened ends its first line; blocks a paste brought are not the note's own.
+  const needsNewline = last !== "none" && !snapshot.tail.endsWith("\n") && snapshot.units.every((u) => u.from !== undefined);
   return out.join("") + snapshot.tail + (needsNewline ? eol : "");
 }
 

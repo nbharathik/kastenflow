@@ -4,7 +4,7 @@
 
 import type { DayMention, NoteMeta } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
-import { isRealDay, timeAfter } from "./day-times";
+import { isRealDay, timeAfter } from "../../../lib/due";
 
 const DAY_LINK = /!?\[\[(\d{4}-\d{2}-\d{2})(?:[#|][^\]]*)?\]\]/g;
 const TASK = /^\s*[-*+]\s+\[[ xX]\]\s/;

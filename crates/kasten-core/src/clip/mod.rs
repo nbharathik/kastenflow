@@ -19,8 +19,8 @@ pub(crate) use address::note_url_key;
 pub use address::{front_url, site_of, url_key};
 pub use capture::{MAX_INPUT, Preview, TAG, Target, WebCapture};
 pub use dedupe::{CapturePreview, Existing};
-use html::{Element, parse};
-use writer::Writer;
+pub(crate) use html::{Element, Node, decode, parse};
+pub(crate) use writer::Writer;
 
 use crate::agent::is_invisible;
 use crate::engine::{Change, Kasten};
@@ -192,7 +192,7 @@ impl Kasten {
             .split('/')
             .next()
             .unwrap_or(url);
-        let day = &now.rfc3339()[..10];
+        let day = &now.day();
         let article = crate::import::without_title(&clipped.markdown, &clipped.title);
         let body = format!("{article}\nClipped from [{host}]({url}) on {day}.\n");
         let title = crate::import::clean_title(&crate::sources::shortened(&clipped.title, 100, 90));

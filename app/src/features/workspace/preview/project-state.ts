@@ -4,7 +4,7 @@
 
 import { PROJECT_HEALTHS, PROJECT_STATUSES, type ProjectStateChange } from "../../../lib/vault/project-types";
 import type { NoteMeta } from "../../../lib/vault/types";
-import { isRealDay } from "./day-times";
+import { isRealDay } from "../../../lib/due";
 
 /** The property each key of a change is stored under; `null` removes it. */
 export function stateProps(change: ProjectStateChange): Record<string, string | null> {

@@ -49,7 +49,7 @@ export function WeekGrid({ days, today, items, tasks, ranges, journals, mentions
     return col === firstFolded ? "less" : null;
   };
   return (
-    <div className={`kasten-cal-weekgrid${hours ? " is-hours" : ""}`} style={{ "--band": `${band}px` } as CSSProperties}>
+    <div className={`kasten-cal-weekgrid${hours ? " is-hours" : ""}`} data-keep-scroll="week" style={{ "--band": `${band}px` } as CSSProperties}>
       {week.map((day, col) => (
         <WeekColumn
           key={day}

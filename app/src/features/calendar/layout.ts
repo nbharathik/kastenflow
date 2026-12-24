@@ -4,6 +4,7 @@
 // task made on the calendar carries. Pure functions, unit tested.
 
 import { daysBetween, isoDay } from "../../lib/dates";
+import { isDoneIn } from "../../lib/done";
 import type { DayMention, NoteMeta, TagSchema, TaskRow } from "../../lib/vault/types";
 import { tagSwatch } from "../library/parts";
 import type { Swatch } from "../panel/properties/schemas";
@@ -113,10 +114,7 @@ export function briefRange(start: string, end: string, today: string): string {
 }
 
 /** Whether a note's status says it is finished. */
-export function isDone(note: NoteMeta): boolean {
-  const status = note.props.status;
-  return (typeof status === "string" && /^(done|completed?|finished)$/i.test(status.trim())) || note.props.done === true;
-}
+export const isDone = (note: NoteMeta): boolean => isDoneIn(note.props);
 
 const byTitle = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 

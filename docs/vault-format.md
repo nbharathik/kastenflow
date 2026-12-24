@@ -103,6 +103,7 @@ My notes/
     config.yaml                  as above
     backup-skip.yaml             files left out of the backup because they are over 100 MB
     proposals/                   agent edits waiting for review, JSON
+    imports/                     what each import brought in (see Imports)
     cache/                       index, search vectors, backup state (safe to delete)
     write.lock                   held while one program writes
   .gitignore                     ignores .kasten/cache/ and write.lock
@@ -110,7 +111,7 @@ My notes/
 
 A project is one folder: its page, its pages and cards, and its boards stay together, so it can be moved, shared or archived whole.
 
-A template in `templates/` fills these placeholders when a page starts from it: `{{title}}`, `{{project}}`, `{{date}}` (`2026-09-28`), `{{time}}` (`14:05`, the person's own time), `{{weekday}}` (`Monday`), `{{week}}` (`2026-W40`, the ISO week), `{{month}}` (`September`) and `{{year}}`. A page made without the person's time, as from the command line, gets the time in UTC, written `14:05 UTC`. `templates/journal.md` starts each journal day.
+A template in `templates/` fills these placeholders when a page starts from it: `{{title}}`, `{{project}}`, `{{date}}` (`2026-09-28`), `{{time}}` (`14:05`, the person's own time), `{{weekday}}` (`Monday`), `{{week}}` (`2026-W40`, the ISO week), `{{month}}` (`September`) and `{{year}}`. A page made without a time given, as from the command line, gets the time on this computer's clock. `templates/journal.md` starts each journal day.
 
 A file in `templates/ai/` is an **AI action**, not a page template: Markdown whose frontmatter has `type: ai-action`, a `title`, an `icon`, `needs` and `optional` (what the action reads: `selection`, `page`, `nearby`, `sources`, `pdf`, `highlights`, `project` or `journal`), `writes` (`none`, `insert` or `propose`), `where` (`editor`, `chat`, `pdf`) and `version`, and whose body is the instruction. KastenFlow ships five; a file named like one of them (`Compare sources.md` is `compare-sources`) replaces it, and any other is added. They are left out of lists, search, backlinks, the graph and the template gallery, and an agent can only propose changes to them.
 
@@ -166,6 +167,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `![[Login flow.drawio]]` | A diagram's picture, centred, alone on its line. Inside a sentence, `[[Login flow.drawio]]` is a link that opens the diagram. A file name alone finds the diagram when no other has that name; a path (`library/Login-flow.drawio`) always does |
 | `[[2026-10-02]]` | A link to that day's journal page; the calendar shows the note on that day, at the time written right after the link (`[[2026-10-02]] 14:30`, 24 hours) |
 | `- [ ] Call the bank @2026-10-02 14:30` | A to-do, due that day, and at that time if one follows (`[[2026-10-02]] 14:30` works too; `📅 2026-10-02` gives a day only). Only a day on the calendar counts: `2026-02-30` is plain text |
+| `- [ ] Water the plants every monday @2026-12-28` | A to-do that repeats. See [To-dos that repeat](#to-dos-that-repeat) below |
 | `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
@@ -274,9 +276,29 @@ sort: [{key: updated, dir: desc}]
 display: {type: list, limit: 200}
 ```
 
-- `query` is what the search box reads (words, `#tag`, `project:`, `under:`, `type:`). `when` names a day field (`updated`, `created` or `on`) and a span (`today`, `yesterday`, `this-week`, `last-7-days`, `last-30-days`, `this-month`, `last-month`, `this-year` or `next-7-days`), so it stays relative. `filter` and `sort` are a tag view's. `display` is a view `type` (a collection is drawn as a table, a list or a gallery), `columns` and a `limit`.
+- `query` is what the search box reads (words, `#tag`, `project:`, `under:`, `type:`). `when` names a day field (`updated`, `created` or `on`) and a span (`today`, `yesterday`, `tomorrow`, `this-week`, `last-week`, `last-7-days`, `last-30-days`, `next-7-days`, `this-month`, `last-month` or `this-year`), so it stays relative. A filter of a day takes the same words and `overdue`: `{key: deadline, op: is, value: next-7-days}`. See [Days](#days) below. `filter` and `sort` are a tag view's. `display` is a view `type` (a collection is drawn as a table, a list or a gallery), `columns` and a `limit`.
 - A change rewrites only the lines of the key it changes; comments and keys KastenFlow does not know stay. A file made by a newer version, or one that cannot be read, is listed with the reason and left as it is.
 - A person saves collections; an agent can read them. A collection moves to the trash and comes back like a page does.
+
+## Days
+
+A time stamp carries the writer's distance from UTC (`2026-12-24T23:30:00+13:00`), and the day it stands for is the day it was there: that note is on 24 December everywhere, also when it is read in another time zone. A stamp in UTC (ending in `Z`, as older versions wrote some) is read as the day it was on this computer. Files are never rewritten for this.
+
+The words for days mean the same in filters, collections, the search box (`updated:this-week`) and for agents:
+
+| Word | Days |
+|---|---|
+| `today`, `yesterday`, `tomorrow` | That day |
+| `this-week`, `last-week` | The whole week; it starts on the day chosen in Settings, and on Monday for agents and the command line |
+| `last-7-days`, `last-30-days`, `next-7-days` | Today and the 7 or 30 days before or after it |
+| `this-month`, `last-month`, `this-year` | The whole month or year |
+| `overdue` | Every day before today, for what is not done |
+
+### To-dos that repeat
+
+A to-do repeats when its line ends in plain words for it: `every day`, `every 3 days`, `every weekday`, `every monday`, `every monday and thursday`, `every 2 weeks`, `every month`, `every month on the 1st`. Only its day, a time and `#tags` may stand after them. Any other sentence with "every" in it is left alone.
+
+Ticking such a to-do keeps the done line and writes the next one under it, with the first of its days that is after today, in the same change. Unticking it takes the next one back, unless you changed that one. This is the same on a page, in Tasks, for agents and on the command line. Nothing else is written, so another editor shows ordinary to-dos.
 
 ## Projects
 
@@ -563,6 +585,17 @@ The files are yours to edit with anything. KastenFlow watches the folder and pic
 KastenFlow adds only its `.kasten/` folder, plus `.git/` if you turn history on.
 
 To bring such notes into KastenFlow's own layout instead, use Import in a KastenFlow vault. The notes become a project, and the original folder is not changed.
+
+## Imports
+
+Notes from another app come in as a project, in one change:
+
+- pages in `projects/<name>/pages/`, in folders as they were in the app, with `parent` set to the page of the folder they were in; whiteboards in `projects/<name>/boards/`; journal days in `journal/`, added under a heading **From <project>** to a day that is there already;
+- pictures and files in `assets/<name>/`, PDFs in `sources/`;
+- a Notion database as a tag schema in `tags/`, and each of its rows as a page with that tag;
+- a page called **Import report** in the project, which lists what was changed on the way and what could not come over.
+
+`.kasten/imports/<name>.json` remembers the import, so that the same folder can be imported again and only what is new comes in. It holds, for each thing in the folder, its name there, a hash of what it held, and where it went. A note that changed in the folder is brought up to date if nobody edited it in the vault, and is only named in the report if somebody did. What you removed from the vault stays removed. You can delete the file; the next import of the folder then starts a new project.
 
 ## Versions
 

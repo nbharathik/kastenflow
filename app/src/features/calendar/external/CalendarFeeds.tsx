@@ -20,7 +20,7 @@ const INPUT = "ui-field";
 const COLORS = ["blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "brown", "gray"] as const;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
-const toast = (text: string, how?: "failed") => useWorkspace.getState().toast(text, how);
+const toast = (...said: Parameters<ReturnType<typeof useWorkspace.getState>["toast"]>) => useWorkspace.getState().toast(...said);
 
 export function CalendarFeeds() {
   const calendars = useCalendars();

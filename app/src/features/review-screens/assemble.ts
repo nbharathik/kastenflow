@@ -3,7 +3,7 @@
 // summaries. Pure and read-only: assembling a review writes nothing and makes
 // nothing; the screen asks for a note only when told to.
 
-import { addDays, dateOf, isDay, isoDay, longDay, shortDay } from "../../lib/dates";
+import { addDays, dateOf, dayOf, isDay, isoDay, longDay, shortDay } from "../../lib/dates";
 import type { ProjectSummary } from "../../lib/vault/project-types";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import { whenRange } from "../collections/run";
@@ -79,11 +79,10 @@ export const REVISIT_AFTER_DAYS = 14;
 const hasTag = (note: NoteMeta, tag: string) => note.tags.some((t) => t.toLowerCase() === tag);
 const dayOfTime = (millis: number) => isoDay(new Date(millis));
 const within = (day: string, period: ReviewPeriod) => day >= period.from && day <= period.to;
-const dayOfString = (value: string | null): string | null => (value && isDay(value.slice(0, 10)) ? value.slice(0, 10) : null);
 
 /** The day a note was last made or edited: its own `updated`, else `created`, else its file's time. */
 function touched(note: NoteMeta): string {
-  return dayOfString(note.updated) ?? dayOfString(note.created) ?? dayOfTime(note.modified);
+  return dayOf(note.updated) ?? dayOf(note.created) ?? dayOfTime(note.modified);
 }
 
 const isDone = (note: NoteMeta) => typeof note.props.status === "string" && note.props.status.trim().toLowerCase() === "done";

@@ -17,7 +17,8 @@ use crate::{
 pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     guard::commands(tauri::generate_handler![
         // --- core / vault
-        closing::pages_written,
+        closing::closing_answer,
+        closing::ask::pages_saved,
         main_window::app_ready,
         startup::startup_marks,
         main_window::remember_theme,
@@ -34,6 +35,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::notes::create_note,
         commands::notes::capture_note,
         commands::notes::save_note_body,
+        commands::notes::set_note_task,
         commands::notes::set_note_meta,
         commands::notes::trash_note,
         commands::notes::journal_day,
@@ -58,6 +60,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::sources::highlight_card,
         commands::imports::plan_import,
         commands::imports::import_notes,
+        commands::imports::cancel_import,
         commands::imports::undo_commit,
         commands::replace::find_under,
         commands::replace::replace_under,
@@ -165,6 +168,15 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::boards::board_apply,
         commands::boards::boards_with,
         commands::boards::restore_board,
+        // --- animations: a picture file with a program in it
+        commands::animations::list_animations,
+        commands::animations::read_animation,
+        commands::animations::create_animation,
+        commands::animations::edit_animation,
+        commands::animations::trash_animation,
+        commands::animations::restore_animation,
+        commands::animations::animation_known,
+        commands::animations::animation_allow,
         commands::diagrams::list_diagrams,
         commands::diagrams::read_diagram,
         commands::diagrams::read_diagram_preview,

@@ -211,7 +211,7 @@ pub(super) fn fill(
     let text = raw
         .replace("{{project}}", &project)
         .replace("{{slug}}", &planned.folder)
-        .replace("{{date}}", &now.rfc3339()[..10]);
+        .replace("{{date}}", &now.day());
     // A deck's id is `d-` and eight lower-case characters: the tail of a made id.
     let text = replace_tokens(&text, "id8", |key| {
         let id = ids
@@ -236,7 +236,7 @@ pub(super) fn add_props(
     let parts = split(&current.text);
     let eol = eol_of(&current.text);
     let prefix = set_props(parts.prefix, add, eol)?;
-    let prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    let prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     write_atomic(
         &vault.path_of(path)?,

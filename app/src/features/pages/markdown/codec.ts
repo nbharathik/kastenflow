@@ -28,6 +28,8 @@ export interface MarkdownCodec<N> {
    * editor adds to a document that would otherwise be empty. Defaults to
    * serializing it. */
   isBlank?(node: N): boolean;
+  /** What the node holds (its words, pictures, links to pages), to tell one block from another. Optional. */
+  contentOf?(node: N): string;
   /** Offered a block the editor changed. Returns what `written` says in the old source's own bytes, once it has
    * read that back and found it says the same; else null to keep the serializer's. Optional. */
   refine?(change: Change<N>): string | null;
@@ -52,6 +54,10 @@ export interface Unit<N> {
   src: string;
   /** What the editor shows for it; empty for blocks it cannot display. */
   nodes: N[];
+  /** The large paste it came with (arrivals.ts); none for a block of the note as it was opened. */
+  from?: object;
+  /** It goes on with the block before it: more items of a list that is still being pasted. */
+  joins?: boolean;
 }
 
 export interface Snapshot<N> {

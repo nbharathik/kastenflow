@@ -7,28 +7,19 @@
 // on; one that has nothing to ask goes on at once and the person sees nothing. A presentation never asks: people are waiting for it, so it
 // starts, and what is missing is said to the person presenting (see present/start.ts).
 
+import type { ExportJob } from "../export/job.ts";
 import { showDeck } from "../present/custom-show.ts";
 import { nothingToShow } from "../present/plan.ts";
+import { makeFile } from "./exporting/make-file.ts";
 import { type ExportCheck, checkThen } from "./preflight/gate.ts";
 import type { SlidesHost } from "./host.ts";
 import type { Exported } from "./session/exporting.ts";
 import type { EditorSession } from "./session/session.ts";
 import type { EditorActions, EditorUi } from "./ui-state.ts";
 
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
-
 export function defaultActions(session: EditorSession, host: SlidesHost, ui?: EditorUi): EditorActions {
   const tell = (message: string): void => host.notify?.(message);
-  const hand = async (make: () => Promise<Exported> | Exported): Promise<void> => {
-    try {
-      const { file, warnings } = await make();
-      await host.deliver(file);
-      // Where the file went is for the host to say; what could not be written exactly is for the editor.
-      if (warnings.length > 0) tell(`${file.name}: ${plural(warnings.length, "thing")} could not be written exactly. ${warnings[0]?.message ?? ""}`);
-    } catch (error) {
-      tell(`The export failed: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  };
+  const hand = (make: (job: ExportJob) => Promise<Exported> | Exported): Promise<void> => makeFile(host, make, ui?.exporting);
   /** Looks the deck over for `format`, then does `go` (at once when there is nothing to look at). Without the window there is no one to ask. */
   const checked = (format: ExportCheck, go: () => void): void => {
     if (!ui) go();
@@ -55,15 +46,15 @@ export function defaultActions(session: EditorSession, host: SlidesHost, ui?: Ed
     },
     pdf(options) {
       // The dialog that asks for it has already looked the deck over.
-      unless(noPages(), () => void hand(() => session.exports.pdf(options)));
+      unless(noPages(), () => void hand((job) => session.exports.pdf(options, job)));
     },
     png(options) {
       // The slide being edited is drawn even when it is hidden.
-      unless(options.scope === "current" ? null : noPages(), () => checked("png", () => void hand(() => session.exports.png(options))));
+      unless(options.scope === "current" ? null : noPages(), () => checked("png", () => void hand((job) => session.exports.png(options, job))));
     },
     exportAs(format, options) {
-      if (format === "html") unless(nothingToShow(session.deck), () => checked(format, () => void hand(() => session.exports.html(options))));
-      else if (format === "pptx" || format === "markdown") checked(format, () => void hand(() => (format === "pptx" ? session.exports.pptx() : session.exports.markdown())));
+      if (format === "html") unless(nothingToShow(session.deck), () => checked(format, () => void hand((job) => session.exports.html(options, job))));
+      else if (format === "pptx" || format === "markdown") checked(format, () => void hand((job) => (format === "pptx" ? session.exports.pptx({}, job) : session.exports.markdown())));
       else tell(`Export as ${format} is not available here yet.`);
     },
   };

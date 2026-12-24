@@ -71,6 +71,9 @@ function guard<T>(run: () => T): T {
   }
 }
 
+/** The operations that put words on a slide, or make the box they are in. */
+const WRITES: ReadonlySet<OpName> = new Set<OpName>(["set_text", "set_rich_text", "add_elements", "set_layout"]);
+
 /**
  * A deck being edited. It keeps a plain copy of the deck up to date from the
  * changes each operation reports, so reading it costs nothing.
@@ -79,7 +82,7 @@ export class DeckEngine {
   private readonly raw: SlidesEngine;
   private current: Deck;
   private readonly listeners = new Set<Listener>();
-  /** A slide whose changes make steps of undo that anything may join with `applyIntoLast`, not only more of the same slide (the deck's name follows its first title so). */
+  /** A slide on which writing makes steps of undo that anything may join with `applyIntoLast`, not only more of the same slide (the deck's name follows its first title so). */
   openSlide: string | null = null;
 
   private constructor(raw: SlidesEngine) {
@@ -148,8 +151,9 @@ export class DeckEngine {
 
   /** Applies an operation by name. Throws a `SlidesError` and changes nothing if it cannot be done. */
   apply<K extends OpName>(op: K, input: OpMap[K]["input"]): Applied<K> {
-    // A step made of a batch holds the whole deck, so whatever comes next is covered by it.
-    if (this.openSlide !== null && (input as { slide?: unknown }).slide === this.openSlide) return this.applyBatch([[op, input]] as Parameters<DeckEngine["applyBatch"]>[0])[0] as Applied<K>;
+    // A step made of a batch holds the whole deck, so whatever comes next is covered by it. That copy takes time in a long deck, so only
+    // what writes words is done so, never a drag.
+    if (this.openSlide !== null && WRITES.has(op) && (input as { slide?: unknown }).slide === this.openSlide) return this.applyBatch([[op, input]] as Parameters<DeckEngine["applyBatch"]>[0])[0] as Applied<K>;
     const applied = JSON.parse(guard(() => this.raw.apply(op, JSON.stringify(input)))) as Applied<K>;
     this.take(applied.changes);
     return applied;

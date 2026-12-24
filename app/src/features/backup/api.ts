@@ -8,6 +8,7 @@ import { listen } from "@tauri-apps/api/event";
 
 import { inDemo } from "../../demo/flag";
 import { inTauri } from "../../lib/api";
+import type { CreatedBackup } from "../../lib/vault/backup-types";
 
 /** What Get latest did. */
 export interface Latest {
@@ -71,7 +72,7 @@ export const githubSignInCancel = () => invoke<void>("github_sign_in_cancel");
 /** Forgets the sign-in here; answers GitHub's page for taking access back. */
 export const githubSignOut = () => invoke<string | null>("github_sign_out");
 export const githubBackups = () => invoke<Repo[]>("github_backups");
-export const githubCreateBackup = (name: string) => invoke<Repo>("github_create_backup", { name });
+export const githubCreateBackup = (name: string) => invoke<CreatedBackup>("github_create_backup", { name });
 
 /** Calls `then` once a sign-in ends; returns how to stop listening. */
 export function onSignIn(then: (end: SignInEnd) => void): () => void {

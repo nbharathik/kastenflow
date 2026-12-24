@@ -1,27 +1,7 @@
 // Cell values as the table shows and sends them. The core checks every
 // value against the tag's schema; these only shape what is typed and read.
 
-import { dayOf } from "../../../panel/properties/values";
-
-// Formatters made once: a table draws hundreds of dates.
-const DAY = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
-const TIME = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-
-/** "2 Oct 2026", with the time when the value has one; odd text as written. */
-export function readableDate(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "";
-  const raw = String(value).trim();
-  const day = dayOf(raw);
-  if (!day) return raw;
-  const [y, m, d] = day.split("-").map(Number);
-  const date = new Date(y!, m! - 1, d!);
-  if (Number.isNaN(date.getTime())) return raw;
-  const text = DAY.format(date);
-  const time = /^\d{4}-\d{2}-\d{2}[T ](\d{2}):(\d{2})/.exec(raw);
-  if (!time) return text;
-  const at = new Date(y!, m! - 1, d!, Number(time[1]), Number(time[2]));
-  return `${text}, ${TIME.format(at)}`;
-}
+export { readableDate } from "../../../../lib/dates";
 
 /** A link as its host and path: "github.com/me/repo". */
 export function urlLabel(url: string): string {

@@ -1,11 +1,12 @@
 //! One request to GitHub's API: the token goes in a header to the address
-//! given and nowhere else, and a refusal comes back as a typed error. The
+//! given and nowhere else, and a refusal comes back as a typed error. A
+//! repository that was renamed or moved is followed to its new address. The
 //! API's base address is a value (`Endpoints`), so tests can ask a mock.
 
 use std::time::Duration;
 
 use reqwest::Method;
-use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, LINK};
+use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, LINK, LOCATION};
 use serde_json::Value;
 
 use super::endpoints::Endpoints;
@@ -13,6 +14,9 @@ use super::failure::{Rate, classify, offline};
 use crate::backup::contract::BackupError;
 
 const WAIT: Duration = Duration::from_secs(30);
+
+/// How often one request is sent on to another address.
+const HOPS: usize = 3;
 
 /// GitHub's answer, read.
 #[derive(Debug, Clone)]
@@ -58,6 +62,18 @@ pub fn enc(text: &str) -> String {
         .collect()
 }
 
+/// Where GitHub sends a request on to (a renamed repository's new address),
+/// which is to be repeated there as it is. Only an address of the same API: the
+/// token goes nowhere else.
+fn sent_on_to(response: &reqwest::Response, ep: &Endpoints) -> Option<String> {
+    if !matches!(response.status().as_u16(), 301 | 302 | 307 | 308) {
+        return None;
+    }
+    let to = response.headers().get(LOCATION)?.to_str().ok()?;
+    let rest = to.strip_prefix(&ep.api)?;
+    rest.starts_with('/').then(|| to.to_owned())
+}
+
 /// Sends one request. `token` None asks without signing in (public things
 /// only). Any status comes back as a `Reply`; only a request that got no
 /// answer is an error here.
@@ -70,20 +86,31 @@ pub async fn send(
     body: Option<&Value>,
     what: &str,
 ) -> Result<Reply, BackupError> {
-    let mut request = http
-        .request(method, format!("{}{path}", ep.api))
-        .header(ACCEPT, "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        .timeout(WAIT);
-    if let Some(token) = token {
-        request = request.header(AUTHORIZATION, format!("Bearer {token}"));
-    }
-    if let Some(body) = body {
-        request = request
-            .header(CONTENT_TYPE, "application/json")
-            .body(body.to_string());
-    }
-    let response = request.send().await.map_err(|e| offline(what, &e))?;
+    let mut url = format!("{}{path}", ep.api);
+    let mut hops = 0;
+    let response = loop {
+        let mut request = http
+            .request(method.clone(), &url)
+            .header(ACCEPT, "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .timeout(WAIT);
+        if let Some(token) = token {
+            request = request.header(AUTHORIZATION, format!("Bearer {token}"));
+        }
+        if let Some(body) = body {
+            request = request
+                .header(CONTENT_TYPE, "application/json")
+                .body(body.to_string());
+        }
+        let response = request.send().await.map_err(|e| offline(what, &e))?;
+        match sent_on_to(&response, ep) {
+            Some(next) if hops < HOPS => {
+                hops += 1;
+                url = next;
+            }
+            _ => break response,
+        }
+    };
     let status = response.status().as_u16();
     let rate = Rate::from_headers(response.headers());
     let next = response

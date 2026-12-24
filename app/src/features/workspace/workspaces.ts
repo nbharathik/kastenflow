@@ -107,15 +107,19 @@ export function currentArrangement(): Arrangement {
   };
 }
 
-/** Says what became of a set, with an Undo that puts back what `before` gives, or says so when another change came in between (null). */
-function say(text: string, before: (sets: readonly TabSet[]) => TabSet[] | null): void {
-  const { toast } = useWorkspace.getState();
-  const run = () => {
-    const sets = before(usePrefs.getState().tabSets);
-    if (sets) usePrefs.getState().set({ tabSets: sets });
-    else toast("The set was changed again since, so nothing was undone");
+/** The sets with a change made to them, or null when it no longer fits them, as another came in between. */
+type Change = (sets: readonly TabSet[]) => TabSet[] | null;
+
+/** Says what became of a set, with an Undo: `back` takes that out of the sets again, `again` makes it once more. */
+function say(text: string, back: Change, again: Change): void {
+  const { getState } = usePrefs;
+  const fits = (change: Change) => () => change(getState().tabSets) !== null;
+  const make = (change: Change) => () => {
+    const sets = change(getState().tabSets);
+    if (sets) getState().set({ tabSets: sets });
+    return sets;
   };
-  toast(text, { label: "Undo", run });
+  useWorkspace.getState().toast(text, { label: "Undo", run: make(back), fits: fits(back), again: make(again), fitsAgain: fits(again) });
 }
 
 const sameName = (a: TabSet) => (b: TabSet) => a.name.toLowerCase() === b.name.toLowerCase();
@@ -125,7 +129,9 @@ export function saveSet(set: TabSet): void {
   const { tabSets, set: change } = usePrefs.getState();
   const old = tabSets.find(sameName(set));
   change({ tabSets: withSet(tabSets, set) });
-  if (old) say(`Replaced the tab set “${old.name}”`, (sets) => (sets.includes(set) ? withSet(sets, old) : null));
+  if (!old) return;
+  const swap = (from: TabSet, to: TabSet): Change => (sets) => (sets.includes(from) ? withSet(sets, to) : null);
+  say(`Replaced the tab set “${old.name}”`, swap(set, old), swap(old, set));
 }
 
 /** Forgets a set, never its pages; Undo puts it back where it was. */
@@ -133,7 +139,11 @@ export function forgetSet(set: TabSet): void {
   const { tabSets, set: change } = usePrefs.getState();
   const at = tabSets.indexOf(set);
   change({ tabSets: withoutSet(tabSets, set.name) });
-  say(`Forgot the tab set “${set.name}”`, (sets) => (sets.some(sameName(set)) ? null : [...sets.slice(0, at), set, ...sets.slice(at)]));
+  say(
+    `Forgot the tab set “${set.name}”`,
+    (sets) => (sets.some(sameName(set)) ? null : [...sets.slice(0, at), set, ...sets.slice(at)]),
+    (sets) => (sets.includes(set) ? withoutSet(sets, set.name) : null),
+  );
 }
 
 /** The sets that belong to the project in this folder, for "Resume workspace" on its card and overview. */

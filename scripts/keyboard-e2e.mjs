@@ -5,7 +5,7 @@
 // tests cannot see this. Start a preview first:
 //
 //   pnpm -C app dev --port 1420
-//   node scripts/keyboard-e2e.mjs [http://localhost:1420] [--only light|dark|narrow] [--part menus|dialogs|notices|parts]
+//   node scripts/keyboard-e2e.mjs [http://localhost:1420] [--only light|dark|narrow] [--part menus|dialogs|notices|parts] [--screen "New deck"]
 //
 // Results are printed; the exit code is 1 when a check fails. Pictures go to a
 // temporary folder whose name is printed. Needs Playwright with Chromium
@@ -58,10 +58,21 @@ async function openWindow({ theme, size }) {
 /** Every button that opens a menu or a small dialog, on the page and on each screen. */
 async function menus(page, run) {
   const done = new Set();
-  await walkScreen(page, "Page", done, check);
-  for (const screen of SCREENS) {
+  const one = value("--screen");
+  if (!one) await walkScreen(page, "Page", done, check);
+  for (const screen of one ? [one] : SCREENS) {
     await command(page, screen);
     await page.waitForTimeout(700);
+    // An empty day is there to be written in: its text takes the keyboard as soon as it has loaded.
+    if (screen === "Journal") await page.waitForFunction(() => document.activeElement?.matches(".ProseMirror"));
+    if (/^New (?:whiteboard|deck)$/.test(screen)) {
+      // Its name is asked for first.
+      await until(page, (n) => n.name === "Title", 20_000);
+      await page.keyboard.type("Walked through");
+      await press(page, "Enter");
+      await page.waitForSelector(screen === "New deck" ? ".ks-stage" : ".kasten-board");
+      await page.waitForTimeout(1000);
+    }
     await page.screenshot({ path: join(shots, `${run}-${screen.replace(/\W+/g, "-")}.png`) });
     await walkScreen(page, screen, done, check);
   }
@@ -139,13 +150,14 @@ async function noticesAndUndo(page, run) {
   await toPageOptions(page);
   await choose(page, "d");
   await page.waitForSelector(".kasten-toast");
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: join(shots, `${run}-notice.png`) });
-  check("What was done is said once", (await heard(page)).filter((t) => t.startsWith("Made “")).length === 1, (await heard(page)).join(" | "));
   // F6 comes to the notices, and Escape goes back.
   await toNotice(page);
   const undo = await at(page);
   check("F6 comes to the notice", undo.name === "Undo", undo.name);
+  // It waits while the keyboard is on it.
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(shots, `${run}-notice.png`) });
+  check("What was done is said once", (await heard(page)).filter((t) => t.startsWith("Made “")).length === 1, (await heard(page)).join(" | "));
   await press(page, "Enter");
   await until(page, (n) => !n.lost && n.name !== "Undo", 3000);
   await page.waitForFunction(() => [...document.querySelectorAll(".kasten-toast")].some((t) => /Redo/.test(t.textContent)), null, { timeout: 8000 });
@@ -168,8 +180,8 @@ async function noticesAndUndo(page, run) {
   await intoText(page);
   await page.keyboard.type("Written after it was made. ");
   await page.waitForTimeout(2500);
-  await press(page, "F6");
-  while ((await at(page)).popup || (await page.evaluate(() => document.activeElement?.isContentEditable))) await press(page, "F6");
+  // Out of the text, which has an undo of its own, and not onto a notice, which would hold them all.
+  await toStart(page);
   await press(page, "Control+z");
   await page.waitForSelector(".kasten-toast.is-failed", { timeout: 8000 }).catch(() => {});
   await page.screenshot({ path: join(shots, `${run}-not-undone.png`) });
@@ -177,10 +189,12 @@ async function noticesAndUndo(page, run) {
   const left = await page.locator(".kasten-toast.is-failed").allInnerTexts();
   check("An undo that no longer fits is refused, and says so until it is closed", /changed since/.test(left.join()), left.join(" | "));
   await toNotice(page);
+  const on = await at(page);
+  check("F6 comes to what went wrong", on.name === "Dismiss", on.name);
   await press(page, "Escape");
   await page.waitForFunction(() => !document.querySelector(".kasten-toast.is-failed:not(.is-leaving)"), null, { timeout: 2000 }).catch(() => {});
   const closed = await until(page, (n) => !n.lost && n.name !== "Dismiss", 2000);
-  check("Escape closes the notice and goes back", !closed.lost && (await page.locator(".kasten-toast.is-failed:not(.is-leaving)").count()) === 0, closed.name);
+  check("Escape closes the notice and goes back", !closed.lost && (await page.locator(".kasten-toast.is-failed:not(.is-leaving)").count()) === 0, `${closed.name}; ${(await notices(page)).join(" | ")}`);
 
   const before = await at(page);
   await command(page, "Show the last notices");
@@ -190,7 +204,7 @@ async function noticesAndUndo(page, run) {
   check("The last notices can be read again", list.popup?.name === "Notices" && list.popup.inside, JSON.stringify(list.popup));
   await press(page, "Escape");
   const back = await until(page, (n) => !n.popup && !n.lost, 2000);
-  check("Their list closes with Escape", !back.popup && !back.lost, `${before.name} -> ${back.name}`);
+  check("Their list closes with Escape, back to where the keyboard was", back.id === before.id, `${before.name} -> ${back.name}`);
 }
 
 async function toNotice(page) {

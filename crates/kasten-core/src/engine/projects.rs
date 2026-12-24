@@ -212,7 +212,7 @@ impl Kasten {
             }
             let eol = eol_of(&current.text);
             let prefix = set_props(parts.prefix, &changes, eol)?;
-            let prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+            let prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
             still_readable(parts.prefix, &prefix)?;
             write_atomic(
                 &vault.path_of(page)?,

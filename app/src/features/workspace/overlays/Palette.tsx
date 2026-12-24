@@ -2,7 +2,8 @@ import "./overlays.css";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { isDay } from "../../../lib/dates";
+import { dayFrom, isDay } from "../../../lib/dates";
+import { withDays } from "../../../lib/day-words";
 import { useShell } from "../../../lib/store";
 import { mark } from "../../../lib/trace";
 import type { BoardInfo, Hit, NoteMeta, SourceInfo } from "../../../lib/vault/types";
@@ -11,6 +12,7 @@ import { iconOf, readable, titleOf } from "../names";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { lineIcon } from "../../../ui/glyph";
 import { Modal } from "../../../ui/Modal";
+import { usePrefs } from "../prefs";
 import { isArchived } from "../project-order";
 import { whereIfShared } from "../where";
 import { howFrom, useWorkspace, type OpenHow } from "../store";
@@ -75,7 +77,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
     if (!client || q.length < 2) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      client.search(q, 12).then(
+      client.search(withDays(q, dayFrom(0), usePrefs.getState().weekStart), 12).then(
         (result) => !cancelled && setFound({ query: q, hits: result }),
         () => !cancelled && setFound({ query: q, hits: [] }),
       );

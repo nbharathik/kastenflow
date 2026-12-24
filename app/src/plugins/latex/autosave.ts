@@ -25,6 +25,8 @@ export interface AutosaveOptions {
   /** Reads a file of the document: the copy a conflict made, to go on writing in it. */
   read?(path: string): Promise<SourceFile>;
   events: AutosaveEvents;
+  /** Keeps text that is nowhere on disk yet, with the hash of the version it was typed on; null once it is on disk. */
+  keep?(text: string | null, baseHash: string): void;
   delayMs?: number;
 }
 
@@ -75,6 +77,7 @@ export class Autosaver {
 
   edit(text: string): void {
     this.text = text;
+    this.keep();
     this.failedLast = false;
     if (this.gone) return;
     if (this.timer) clearTimeout(this.timer);
@@ -82,6 +85,12 @@ export class Autosaver {
       this.timer = null;
       void this.run();
     }, this.delayMs);
+  }
+
+  /** Takes up typing that was never saved: it is saved as typed on `baseHash`, so what changed in the file since is merged or a conflict. */
+  takeUp(text: string, baseHash: string): void {
+    this.base = baseHash;
+    this.edit(text);
   }
 
   /** Saves now and waits until nothing is left to save (or saving cannot go on). */
@@ -122,6 +131,7 @@ export class Autosaver {
     this.base = this.disk.hash;
     this.disk = null;
     this.copy = null;
+    this.keep();
     await this.flush();
   }
 
@@ -134,7 +144,12 @@ export class Autosaver {
     this.base = disk.hash;
     this.saved = disk.text;
     this.text = disk.text;
+    this.keep();
     return disk.text;
+  }
+
+  private keep(): void {
+    this.opts.keep?.(this.unsaved ? this.text : null, this.base);
   }
 
   private run(): Promise<void> {
@@ -165,6 +180,7 @@ export class Autosaver {
       if (result.status === "conflict") {
         this.disk = result.file;
         this.copy = { path: result.copy, text: sent };
+        this.keep();
         this.opts.events.conflict({ copy: result.copy, text: result.file.text });
         return;
       }
@@ -173,6 +189,7 @@ export class Autosaver {
           this.base = result.file.hash;
           this.saved = result.file.text;
           this.text = result.file.text;
+          this.keep();
           this.opts.events.merged(result.file.text);
         } else {
           // Typed since: keep the old base, so the next save merges again instead of writing over the other lines.
@@ -181,6 +198,7 @@ export class Autosaver {
       } else {
         this.base = result.file.hash;
         this.saved = result.file.text;
+        this.keep();
         this.opts.events.saved();
       }
     } while (this.again || this.dirty);
@@ -202,6 +220,7 @@ export class Autosaver {
       }
       // The person may have chosen meanwhile: then there is no copy to go on with.
       if (this.copy) this.copy = { path, text: sent };
+      this.keep();
     }
   }
 }

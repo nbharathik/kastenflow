@@ -9,11 +9,11 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
 import { milkdownCodec } from "../milkdown-codec";
-import { pasteTime } from "../paste-big";
 import { copiedText, copySerializer, inTheirList } from "./copy";
 import { asOneLine, fitted, holdsOneLine, isList } from "./fit";
 import { tabbedRows, tableOf } from "./tables";
 import { isOwnHtml, languageName, tidyHtml } from "./tidy-html";
+import { wordsAlone } from "./words-alone";
 
 /** The words alone: a paragraph for every paragraph, a line break for every line. */
 function plainLines(schema: Schema, text: string): Fragment {
@@ -78,8 +78,7 @@ export const clipboardPlugin = $prose((ctx) => {
         foreign = !isOwnHtml(html);
         return foreign ? tidyHtml(html) : html;
       },
-      // A big paste goes in piece by piece, each read as a small one is.
-      clipboardTextParser: (text, _$context, plain) => new Slice(plain && !pasteTime() ? plainLines(schema, text) : read(ctx, text), 0, 0),
+      clipboardTextParser: (text, _$context, plain) => new Slice(plain ? plainLines(schema, text) : read(ctx, text), 0, 0),
       // By now the editor has opened both ends as far as they go. A block dragged within the page keeps its own.
       transformPasted(slice, view, plain) {
         const list = slice.openStart === 0 && slice.openEnd === 0 && isList(slice.content.firstChild);
@@ -93,8 +92,7 @@ export const clipboardPlugin = $prose((ctx) => {
         if ($from.parent.type.spec.code) return false;
         const text = event.clipboardData?.getData("text/plain") ?? "";
         const language = text ? editorLanguage(event.clipboardData) : null;
-        const asked = (view as unknown as { input: { shiftKey: boolean } }).input.shiftKey;
-        if (language !== null && !asked) {
+        if (language !== null && !wordsAlone(view)) {
           pasteCode(view, text, language);
           return true;
         }

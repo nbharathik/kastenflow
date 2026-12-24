@@ -1,13 +1,18 @@
-//! Writing a plan, inside the engine's lock. Nothing is replaced: files are
-//! created new, and a journal day already here gets the imported day added
-//! under a heading. The paths written go into the import's one commit; an
-//! import that fails part way is put back, so it can be tried again.
+//! Writing a plan, inside the engine's lock. Files are created new, and a
+//! journal day already here gets the imported day added under a heading. Only
+//! what an earlier import of the same folder wrote, and nobody touched since,
+//! is written anew. The paths written go into the import's one commit; an
+//! import that fails or is stopped part way is put back, so it can be tried
+//! again.
 
 use std::fs;
 
-use super::plan::Plan;
+use super::again::ledger_text;
+use super::plan::{Plan, Written};
+use super::watch::{ImportStage, Watch};
 use crate::error::{Error, Result};
 use crate::frontmatter::{set_key, set_key_raw, split, yaml_list};
+use crate::note::content_hash;
 use crate::rollback::Rollback;
 use crate::sources::{Sidecar, sidecar_of};
 use crate::time::Instant;
@@ -23,12 +28,19 @@ fn file_of(vault: &Vault, path: &str) -> Result<std::path::PathBuf> {
     vault.file_of(path, &[&format!(".{ext}"), ""])
 }
 
-pub(crate) fn write(vault: &Vault, plan: &Plan, now: Instant) -> Result<Vec<String>> {
+pub(crate) fn write(
+    vault: &Vault,
+    plan: &Plan,
+    now: Instant,
+    watch: &Watch,
+) -> Result<Vec<String>> {
     let root = vault.root();
+    let head = plan.head.as_ref().ok_or_else(stale)?;
     let new = plan
         .notes
         .iter()
         .chain(&plan.boards)
+        .filter(|w| w.over.is_none())
         .map(|w| w.path.as_str())
         .chain(plan.copies.iter().map(|c| c.path.as_str()))
         .chain(
@@ -37,7 +49,7 @@ pub(crate) fn write(vault: &Vault, plan: &Plan, now: Instant) -> Result<Vec<Stri
                 .filter(|p| !p.reuse)
                 .map(|p| p.path.as_str()),
         );
-    if root.join(&plan.folder).exists() {
+    if root.join(&head.folder).exists() == plan.project_page.is_some() {
         return Err(stale());
     }
     for path in new {
@@ -46,17 +58,63 @@ pub(crate) fn write(vault: &Vault, plan: &Plan, now: Instant) -> Result<Vec<Stri
         }
     }
     let mut done = Rollback::default();
-    let written = write_all(vault, plan, now, &mut done);
+    let written = write_all(vault, plan, now, watch, &mut done);
     if written.is_err() {
         done.put_back();
     }
     written
 }
 
-fn write_all(vault: &Vault, plan: &Plan, now: Instant, done: &mut Rollback) -> Result<Vec<String>> {
+/// Writes one of the plan's texts: a new file, or one an import wrote before
+/// that is still as it left it.
+fn write_text(vault: &Vault, w: &Written, done: &mut Rollback) -> Result<()> {
+    let file = file_of(vault, &w.path)?;
+    match &w.over {
+        None => done.create(&file, w.text.as_bytes())?,
+        Some(hash) => {
+            let before = untouched(&file, hash)?;
+            done.write(&file, w.text.as_bytes(), Some(before))?;
+        }
+    }
+    Ok(())
+}
+
+/// What `file` holds, when it is what `hash` says.
+fn untouched(file: &std::path::Path, hash: &str) -> Result<Vec<u8>> {
+    let before = fs::read(file).map_err(|_| stale())?;
+    if content_hash(&String::from_utf8_lossy(&before)) == hash {
+        Ok(before)
+    } else {
+        Err(stale())
+    }
+}
+
+fn write_all(
+    vault: &Vault,
+    plan: &Plan,
+    now: Instant,
+    watch: &Watch,
+    done: &mut Rollback,
+) -> Result<Vec<String>> {
+    let head = plan.head.as_ref().ok_or_else(stale)?;
+    let total = plan.notes.len()
+        + plan.boards.len()
+        + plan.copies.len()
+        + plan.pdfs.len()
+        + plan.days.len();
+    let mut count = 0;
+    let mut step = || {
+        count += 1;
+        watch.step(ImportStage::Writing, count - 1, total)
+    };
     let mut paths = Vec::new();
+    for w in plan.project_page.iter().chain(&plan.report) {
+        write_text(vault, w, done)?;
+        paths.push(w.path.clone());
+    }
     for w in plan.notes.iter().chain(&plan.boards) {
-        done.create(&file_of(vault, &w.path)?, w.text.as_bytes())?;
+        step()?;
+        write_text(vault, w, done)?;
         paths.push(w.path.clone());
     }
     for w in &plan.tags {
@@ -67,11 +125,13 @@ fn write_all(vault: &Vault, plan: &Plan, now: Instant, done: &mut Rollback) -> R
         }
     }
     for c in &plan.copies {
-        done.create(&file_of(vault, &c.path)?, &fs::read(&c.from)?)?;
+        step()?;
+        done.create(&file_of(vault, &c.path)?, &c.from.read()?)?;
         paths.push(c.path.clone());
     }
     for pdf in plan.pdfs.iter().filter(|p| !p.reuse) {
-        done.create(&file_of(vault, &pdf.path)?, &fs::read(&pdf.from)?)?;
+        step()?;
+        done.create(&file_of(vault, &pdf.path)?, &pdf.from.read()?)?;
         let car = sidecar_of(&pdf.path)?;
         done.create(
             &file_of(vault, &car)?,
@@ -80,12 +140,16 @@ fn write_all(vault: &Vault, plan: &Plan, now: Instant, done: &mut Rollback) -> R
         paths.extend([pdf.path.clone(), car]);
     }
     for day in &plan.days {
+        step()?;
         let path = crate::journal_path::journal_path(None, &day.date)?;
         let file = vault.path_of(&path)?;
-        if day.exists {
+        if let Some(hash) = &day.over {
+            let before = untouched(&file, hash)?;
+            done.write(&file, day.text.as_bytes(), Some(before))?;
+        } else if day.exists {
             let before = fs::read(&file)?;
             let current = vault.read(&path)?;
-            let text = added(&current.text, &current.meta.tags, day, &plan.project, now);
+            let text = added(&current.text, &current.meta.tags, day, &head.project, now);
             done.write(&file, text.as_bytes(), Some(before))?;
         } else {
             done.create(&file, day.text.as_bytes())
@@ -96,6 +160,16 @@ fn write_all(vault: &Vault, plan: &Plan, now: Instant, done: &mut Rollback) -> R
         }
         paths.push(path);
     }
+    let ledger = vault.root().join(&head.ledger);
+    let text = ledger_text(plan);
+    if head.ledger_there {
+        let before = fs::read(&ledger).map_err(|_| stale())?;
+        done.write(&ledger, text.as_bytes(), Some(before))?;
+    } else {
+        done.create(&ledger, text.as_bytes())?;
+    }
+    paths.push(head.ledger.clone());
+    watch.step(ImportStage::Saving, total, total)?;
     Ok(paths)
 }
 
@@ -120,7 +194,7 @@ fn added(
     if all.len() > tags.len() {
         prefix = set_key_raw(&prefix, "tags", Some(&yaml_list(&all)), eol);
     }
-    prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
     let mut body = parts.body.to_owned();
     if !body.is_empty() && !body.ends_with('\n') {
         body.push_str(eol);

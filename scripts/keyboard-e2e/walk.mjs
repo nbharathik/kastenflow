@@ -12,6 +12,8 @@ function look() {
   };
   const inside = (box) => box.left >= -1 && box.top >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1;
   const popup = el.closest('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], .kasten-popup');
+  // A deck's menu is taller than the box it scrolls in.
+  const frame = popup?.closest(".ks-popover") ?? popup;
   const boxOf = (one) => {
     const { left, top, right, bottom } = one.getBoundingClientRect();
     return { left: Math.round(left), top: Math.round(top), right: Math.round(right), bottom: Math.round(bottom) };
@@ -28,7 +30,7 @@ function look() {
     opens: el.getAttribute("aria-haspopup"),
     expanded: el.getAttribute("aria-expanded"),
     submenu: el.getAttribute("role") === "menuitem" && el.getAttribute("aria-haspopup") === "menu",
-    popup: popup && { role: popup.getAttribute("role"), name: popup.getAttribute("aria-label") ?? "", inside: inside(popup.getBoundingClientRect()), box: boxOf(popup), opacity: getComputedStyle(popup).opacity },
+    popup: popup && { role: popup.getAttribute("role"), name: popup.getAttribute("aria-label") ?? "", inside: inside(frame.getBoundingClientRect()), box: boxOf(frame), opacity: getComputedStyle(frame).opacity },
     inside: inside(el.getBoundingClientRect()),
     // Nothing may ever scroll the window itself.
     scrolled: document.scrollingElement.scrollTop + document.body.scrollTop + (document.getElementById("root")?.scrollTop ?? 0),
@@ -58,6 +60,8 @@ export async function until(page, held, ms = 4000) {
 /** Goes down through a menu that has the focus: every entry once, each submenu in and out again. Returns what is wrong. */
 async function throughMenu(page, deep = true) {
   const wrong = [];
+  // A menu may start on itself, with no entry chosen yet.
+  if (await page.evaluate(() => document.activeElement?.getAttribute("role") === "menu")) await press(page, "ArrowDown");
   const first = await at(page);
   const seen = new Set();
   let now = first;
@@ -71,7 +75,7 @@ async function throughMenu(page, deep = true) {
       const sub = await until(page, (n) => n.id !== here.id && n.popup?.opacity === "1", 1500);
       if (sub.id === here.id) wrong.push(`the submenu “${here.name}” does not open with the right arrow`);
       else {
-        if (!sub.popup?.inside) wrong.push(`the submenu “${here.name}” is not inside the window`);
+        if (!sub.popup?.inside) wrong.push(`the submenu “${here.name}” is not inside the window (${JSON.stringify(sub.popup?.box)})`);
         wrong.push(...(await throughMenu(page, false)).map((w) => `in “${here.name}”: ${w}`));
         await press(page, "ArrowLeft");
         const back = await until(page, (n) => n.id === here.id, 1500);
@@ -132,8 +136,8 @@ export async function walkScreen(page, screen, done, check, { most = 170 } = {})
   let opened = 0;
   await toStart(page);
   for (let i = 0; i < most; i++) {
-    // Tab in the text of a page is the text's own; F6 goes on from there.
-    const writing = await page.evaluate(() => document.activeElement?.closest(".ProseMirror, .cm-editor, .kasten-board, .ks-editor") !== null);
+    // Tab in the text of a page, on a whiteboard and on a slide is their own; F6 goes on from there.
+    const writing = await page.evaluate(() => document.activeElement?.matches(".ProseMirror, .cm-content, .kasten-board, .ks-stage, .ks-stage *"));
     await press(page, writing ? "F6" : "Tab");
     const now = await at(page);
     if (now.lost) continue; // Past the last stop: the next Tab starts again at the first.
@@ -149,8 +153,9 @@ export async function walkScreen(page, screen, done, check, { most = 170 } = {})
   check(`${screen}: Tab goes through it`, stops.size > 3, `${stops.size} stops, ${opened} opened`);
 }
 
-/** A palette command by its name: Ctrl+K, the name, Enter. */
+/** A palette command by its name: Ctrl+K, the name, Enter. A deck has a search of its own on that key, so F6 leaves it first. */
 export async function command(page, label) {
+  for (let i = 0; i < 8 && (await page.evaluate(() => document.activeElement?.closest(".ks-editor") !== null)); i++) await press(page, "F6");
   await press(page, "Control+k");
   await until(page, (n) => n.popup?.name === "Search and commands");
   await page.keyboard.type(label, { delay: 5 });

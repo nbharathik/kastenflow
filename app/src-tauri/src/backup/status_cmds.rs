@@ -8,6 +8,7 @@ use kasten_core::history::https_origin;
 use kasten_core::{Instant, Kasten};
 use tauri::{AppHandle, Manager, State};
 
+use super::blocking;
 use super::contract::{
     BackupError, BackupStatus, LargeFile, LinkOutcome, Protection, SkippedFile, Visibility,
 };
@@ -72,25 +73,13 @@ fn status_of(app: &AppHandle, kasten: &Kasten) -> BackupStatus {
         .unwrap_or_default();
     let (seen, protection, allowed) = match &full {
         Some(full) => (
-            visibility::last_visibility(full),
+            visibility::known(&settings, full),
             visibility::last_protection(full),
             visibility::allowed(&settings, full),
         ),
         None => (Visibility::Unknown, Protection::default(), false),
     };
     status_from(&core, remote.as_deref(), seen, protection, allowed)
-}
-
-async fn blocking<T: Send + 'static>(
-    job: impl FnOnce() -> Result<T, BackupError> + Send + 'static,
-) -> Result<T, BackupError> {
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::crash::caught(|| job().map_err(|e| e.message()))
-    })
-    .await
-    .map_err(crate::crash::joined)
-    .map_err(BackupError::other)?
-    .map_err(BackupError::other)
 }
 
 /// The backup's status line.
@@ -100,7 +89,7 @@ pub async fn backup_status(
     state: State<'_, OpenVault>,
 ) -> Result<BackupStatus, BackupError> {
     let kasten = state.require().map_err(BackupError::other)?;
-    blocking(move || Ok(status_of(&app, &kasten))).await
+    blocking(move || Ok::<_, BackupError>(status_of(&app, &kasten))).await
 }
 
 /// Points the backup at a repository that already exists. A public GitHub
@@ -131,20 +120,21 @@ pub async fn backup_link_existing(
     if let Some(full) = visibility::repo_of(&url) {
         let http = chat.http().map_err(BackupError::other)?;
         let secret = token.as_ref().map(|t| t.secret.as_str());
-        let found = repos::visibility(
-            &http,
-            &git_host::endpoints::Endpoints::github(),
-            secret,
-            &full,
-        )
-        .await
-        .unwrap_or(Visibility::Unknown);
-        visibility::remember(&full, found, None);
         let dir = app
             .path()
             .app_config_dir()
             .map_err(|e| BackupError::other(e.to_string()))?;
-        if visibility::should_pause(found, visibility::allowed(&AppSettings::load(&dir), &full)) {
+        let settings = AppSettings::load(&dir);
+        let ep = git_host::endpoints::Endpoints::github();
+        let found = match repos::look(&http, &ep, secret, &full).await {
+            Ok(found) => {
+                visibility::remember(&full, found, None);
+                found
+            }
+            // GitHub could not be asked: what was last seen of it stands.
+            Err(_) => visibility::known(&settings, &full),
+        };
+        if visibility::should_pause(found, visibility::allowed(&settings, &full)) {
             return Err(BackupError::PublicRepo {
                 message: format!(
                     "{full} is a public repository, so anyone can read your notes. Make it private, or say you want a public backup"
@@ -180,16 +170,30 @@ pub async fn backup_link_existing(
 /// Saves this computer's full history to a safety branch on the backup
 /// (never forced); answers the branch's name.
 #[tauri::command]
-pub async fn backup_save_full_history(state: State<'_, OpenVault>) -> Result<String, BackupError> {
+pub async fn backup_save_full_history(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+) -> Result<String, BackupError> {
     let kasten = state.require().map_err(BackupError::other)?;
-    blocking(move || Ok(kasten.save_full_history_to_safety_branch(Instant::now().millis)?)).await
+    blocking(move || {
+        visibility::require_cleared(&app, &kasten)?;
+        Ok(kasten.save_full_history_to_safety_branch(Instant::now().millis)?)
+    })
+    .await
 }
 
 /// Carries on with the backup as it is now, after it was rewritten.
 #[tauri::command]
-pub async fn backup_carry_on(state: State<'_, OpenVault>) -> Result<CarryOn, BackupError> {
+pub async fn backup_carry_on(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+) -> Result<CarryOn, BackupError> {
     let kasten = state.require().map_err(BackupError::other)?;
-    blocking(move || Ok(kasten.carry_on_with_backup()?)).await
+    blocking(move || {
+        visibility::require_cleared(&app, &kasten)?;
+        Ok(kasten.carry_on_with_backup()?)
+    })
+    .await
 }
 
 #[cfg(test)]

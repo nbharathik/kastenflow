@@ -10,10 +10,10 @@ import type { Revision } from "../../../lib/vault/revision-types";
 import type { NoteFile, VaultEvents } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey } from "../../pages/page/page-meta";
+import { MemoryAnimations } from "./memory-animations";
 import { parseSchema, propsBlock } from "./memory-extras";
 import { isConflictCopy, previewHealth } from "./memory-health";
 import { eolOf } from "./memory-notes";
-import { MemoryPictures } from "./memory-pictures";
 import { Revisions, sign, type Signs } from "./memory-revision";
 import { checkName, idOf, infoOf, SAVED_PREFIX, saveSetup, sourceOf, type Saved, type SourceHost } from "./memory-saved-setups";
 import { appliedFrom, planSetup, setupInfos, type Planned } from "./memory-setups";
@@ -22,7 +22,7 @@ import { findTask, stateProps } from "./project-state";
 import { summarise } from "./project-summaries";
 import { stamps } from "./vault-text";
 
-export class MemoryProjects extends MemoryPictures {
+export class MemoryProjects extends MemoryAnimations {
   /** Made when first asked for or first written to (see `persist`). */
   private ledger?: Revisions;
 
@@ -87,7 +87,7 @@ export class MemoryProjects extends MemoryPictures {
     const { prefix, body } = splitFrontmatter(current.text);
     const block = propsBlock(merged, eol);
     const withProps = setFrontmatterKey(prefix, "props", block === null ? null : "\u0000", eol, true).replace("props: \u0000", `props:${block}`);
-    return this.put(path, setFrontmatterKey(withProps, "updated", stamps(this.now()).rfc3339, eol) + body);
+    return this.put(path, setFrontmatterKey(withProps, "updated", stamps(this.now()).stamp, eol) + body);
   }
 
   /** The setups saved from projects, for the session (inside the app they are files in the vault). */

@@ -111,7 +111,7 @@ pub(crate) fn rename_note_with(
     let parts = split(&current.text);
     let eol = eol_of(&current.text);
     let mut prefix = set_key(parts.prefix, "title", Some(title), eol);
-    prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     let source = vault.path_of(rel)?;
     done.write(

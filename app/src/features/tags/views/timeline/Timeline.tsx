@@ -195,6 +195,7 @@ export function Timeline({ tag, view, schema, notes, keys, onChange }: TimelineP
         <div
           ref={scroller}
           className="kasten-tl-scroll"
+          data-keep-scroll={`timeline ${tag}`}
           role="group"
           aria-label={`Timeline of notes tagged #${tag}`}
           // Once the person has scrolled or used the grid, it keeps its place when dates change.

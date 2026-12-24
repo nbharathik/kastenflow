@@ -11,6 +11,7 @@ import { Icon } from "../../ui/Icon";
 import { Segmented } from "../../ui/Segmented";
 import { useSources } from "../sources/store";
 import { openCompare } from "../sources/compare/compare-state";
+import { usePlaceState } from "../workspace/place-state";
 import { openAddPaper } from "./add-state";
 import { ReferencePanel } from "./ReferencePanel";
 import { RefTable, type Order } from "./RefTable";
@@ -35,12 +36,12 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export function ReferencesView() {
   const { bib, error, reload } = useBibliography();
   const pdfList = useSources((s) => s.list);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<RowFilter>("all");
-  const [order, setOrder] = useState<Order>({ by: "key", direction: "asc" });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = usePlaceState("query", "");
+  const [filter, setFilter] = usePlaceState<RowFilter>("filter", "all");
+  const [order, setOrder] = usePlaceState<Order>("order", { by: "key", direction: "asc" });
+  const [selectedId, setSelectedId] = usePlaceState<string | null>("picked", null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
-  const [limit, setLimit] = useState(PAGE);
+  const [limit, setLimit] = usePlaceState("limit", PAGE);
   const wanted = useReferenceRequests((s) => s.key);
 
   useEffect(() => {
@@ -134,7 +135,7 @@ export function ReferencesView() {
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-auto px-4 pb-6">
+        <div className="min-h-0 flex-1 overflow-auto px-4 pb-6" data-keep-scroll="references">
           {bib && rows.length === 0 ? (
             <Empty />
           ) : bib && shown.length === 0 ? (

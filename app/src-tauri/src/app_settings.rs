@@ -4,12 +4,14 @@
 //! window looked last. Nothing here reads or writes vault content.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::own_files;
 
 const FILE: &str = "settings.json";
 /// Vaults remembered in "Recent".
@@ -42,6 +44,9 @@ pub struct AppSettings {
     /// GitHub repositories (`owner/name`, lower case) the person said they
     /// want as a public backup; any other public one pauses pushing.
     pub public_ok: BTreeSet<String>,
+    /// GitHub repositories that were public when last looked at, so a start
+    /// without a connection keeps their backup paused.
+    pub public_seen: BTreeSet<String>,
     /// Closing the window keeps Kasten running in the tray (the default)
     /// rather than quitting. macOS keeps it in the Dock either way.
     pub keep_running: Option<bool>,
@@ -61,43 +66,43 @@ pub struct AppSettings {
     pub extension_port: Option<u16>,
 }
 
+/// The settings of a damaged file that still read, each on its own: one bad
+/// value must not cost the vault that was open or the backup's address.
+fn what_reads(bytes: &[u8]) -> AppSettings {
+    let Ok(Value::Object(all)) = serde_json::from_slice(bytes) else {
+        return AppSettings::default();
+    };
+    let reads = |settings: Map<String, Value>| {
+        serde_json::from_value::<AppSettings>(Value::Object(settings)).ok()
+    };
+    let good = all
+        .into_iter()
+        .filter(|(key, value)| reads(Map::from_iter([(key.clone(), value.clone())])).is_some())
+        .collect();
+    reads(good).unwrap_or_default()
+}
+
 impl AppSettings {
     /// The settings in `dir`, or the defaults when there are none or they
     /// cannot be read.
     pub fn load(dir: &Path) -> AppSettings {
-        fs::read_to_string(dir.join(FILE))
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+        own_files::load_or(&dir.join(FILE), what_reads)
     }
 
     /// Writes the settings to `dir`, replacing the file in one step, and
     /// flushed to disk first: a power cut leaves the old settings or the
     /// new ones, never an empty file.
     pub fn save(&self, dir: &Path) -> io::Result<()> {
-        use std::io::Write;
-        fs::create_dir_all(dir)?;
-        let text = serde_json::to_string_pretty(self).map_err(io::Error::other)?;
-        let temp = dir.join(format!("{FILE}.tmp"));
-        let mut file = fs::File::create(&temp)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        drop(file);
-        fs::rename(&temp, dir.join(FILE))?;
-        // The folder's entry for it too, where the system allows.
-        #[cfg(unix)]
-        if let Ok(folder) = fs::File::open(dir) {
-            let _ = folder.sync_all();
-        }
-        Ok(())
+        own_files::save(&dir.join(FILE), self)
     }
 
-    /// Changes the settings in `dir` and writes them if anything changed.
+    /// Changes the settings in `dir` and writes them if anything changed. An
+    /// error, and nothing written, when they cannot be read now.
     /// One change at a time, so two at once cannot lose either.
     pub fn update<T>(dir: &Path, change: impl FnOnce(&mut AppSettings) -> T) -> io::Result<T> {
         static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
         let _held = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-        let before = AppSettings::load(dir);
+        let before = own_files::to_change_or(&dir.join(FILE), what_reads)?;
         let mut after = before.clone();
         let out = change(&mut after);
         if after != before {
@@ -184,6 +189,7 @@ pub fn default_vault(documents: Option<PathBuf>, home: Option<PathBuf>) -> PathB
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir()
@@ -322,11 +328,43 @@ mod tests {
     }
 
     #[test]
-    fn unreadable_settings_fall_back_to_defaults() {
+    fn unreadable_settings_fall_back_to_defaults_and_are_kept() {
         let dir = scratch("broken");
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(FILE), "{ not json").unwrap();
         assert_eq!(AppSettings::load(&dir), AppSettings::default());
+        AppSettings::update(&dir, |s| s.choose("/notes/a")).unwrap();
+        assert_eq!(AppSettings::load(&dir).vault.as_deref(), Some("/notes/a"));
+        assert_eq!(
+            fs::read_to_string(dir.join("settings.unreadable.json")).unwrap(),
+            "{ not json"
+        );
+    }
+
+    #[test]
+    fn one_bad_value_does_not_cost_the_other_settings() {
+        let dir = scratch("one-bad");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join(FILE),
+            r#"{"vault": "/notes/a", "extensionPort": 700000, "remotes": {"/notes/a": "git@example.com:a.git"}}"#,
+        )
+        .unwrap();
+        AppSettings::update(&dir, |s| s.dark = Some(true)).unwrap();
+        let loaded = AppSettings::load(&dir);
+        assert_eq!(loaded.vault.as_deref(), Some("/notes/a"));
+        assert!(loaded.confirmed_remote("/notes/a").is_some());
+        assert_eq!((loaded.dark, loaded.extension_port), (Some(true), None));
+    }
+
+    #[test]
+    fn settings_out_of_reach_are_not_written_over() {
+        let dir = scratch("away");
+        // A folder in the file's place cannot be read, whoever asks.
+        fs::create_dir_all(dir.join(FILE)).unwrap();
+        let refused = AppSettings::update(&dir, |s| s.choose("/notes/a")).unwrap_err();
+        assert!(refused.to_string().contains("could not be read"));
+        assert!(dir.join(FILE).is_dir());
     }
 
     #[test]

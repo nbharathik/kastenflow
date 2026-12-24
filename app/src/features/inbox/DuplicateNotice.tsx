@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 
-import { stampDay } from "../../lib/dates";
+import { dayOf } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
@@ -35,8 +35,7 @@ export function useDuplicates(card: NoteMeta | undefined): NoteMeta[] | null {
 
 /** The day a card was caught: its `captured` property, else the day it was made. */
 export function capturedDay(note: Pick<NoteMeta, "props" | "created">): string | null {
-  const day = note.props.captured;
-  return typeof day === "string" && stampDay(day) ? day.slice(0, 10) : note.created && stampDay(note.created) ? note.created.slice(0, 10) : null;
+  return dayOf(note.props.captured) ?? dayOf(note.created);
 }
 
 const SHOWN = 3;

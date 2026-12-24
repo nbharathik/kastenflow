@@ -84,7 +84,7 @@ pub struct ImportOptions {
     pub title: Option<String>,
     /// What to call the deck when the file gives no title of its own (usually the file's name).
     pub name: Option<String>,
-    /// Keep, on each slide, the marker its notes carried (`extra.pptxMarker`), which a merge
+    /// Keep, on each slide, the marker an export gave its page (`extra.pptxMarker`), which a merge
     /// into an existing deck matches slides by.
     pub markers: bool,
     /// Read bar, line and pie charts as charts of the deck (which export as charts PowerPoint can edit) instead of keeping

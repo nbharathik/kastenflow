@@ -49,7 +49,7 @@ export class Imports {
 
   /** Reads a file. Throws a `SlidesError` in words for a person when it is not a presentation this can read. */
   read(bytes: Uint8Array, fileName: string, mode: ImportMode): ImportedPptx {
-    // A new version is matched to the deck by the markers an export puts in the notes.
+    // A new version is matched to the deck by the marker an export gives each slide.
     return importPptx(bytes, { name: titleOfFile(fileName) || undefined, markers: mode === "merge" });
   }
 

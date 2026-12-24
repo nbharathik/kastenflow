@@ -21,10 +21,16 @@ interface ChromeMenuClick {
 }
 
 declare const chrome: {
-  runtime: { onInstalled: ChromeEvent<() => void> };
+  runtime: {
+    onInstalled: ChromeEvent<() => void>;
+    onStartup: ChromeEvent<() => void>;
+    /** A listener that answers later returns true. */
+    onMessage: ChromeEvent<(message: unknown, sender: unknown, answer: (value: unknown) => void) => boolean>;
+    sendMessage(message: unknown): Promise<unknown>;
+  };
   storage: {
     local: {
-      get(keys: string[]): Promise<Record<string, unknown>>;
+      get(keys: string[] | null): Promise<Record<string, unknown>>;
       set(items: Record<string, unknown>): Promise<void>;
       remove(keys: string[]): Promise<void>;
     };
@@ -39,5 +45,6 @@ declare const chrome: {
   action: {
     setBadgeText(details: { text: string }): Promise<void>;
     setBadgeBackgroundColor(details: { color: string }): Promise<void>;
+    setTitle(details: { title: string }): Promise<void>;
   };
 };

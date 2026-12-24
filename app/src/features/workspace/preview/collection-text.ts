@@ -4,6 +4,8 @@
 // must pass. Inside the app the core does all of this.
 
 import { readFlow, writeFlow, type Flow } from "../../../lib/flow-yaml";
+import { dayOf } from "../../../lib/dates";
+import { dayWordOf } from "../../../lib/day-words";
 import { COLLECTION_LIMITS, WHEN_FIELDS, WHEN_TOKENS, type Collection, type CollectionEdits } from "../../../lib/vault/collection-types";
 import { setValue } from "./tag-yaml";
 import { contentHash } from "./vault-text";
@@ -50,7 +52,7 @@ export function checkValue(key: string, value: unknown): string | null {
         const wanted = entry.value;
         const fine = (typeof wanted === "string" && wanted.length <= 500 && plain(wanted)) || typeof wanted === "number" || typeof wanted === "boolean";
         if (!fine) return `The filter on “${k}” needs a value of up to 500 characters`;
-        if ((entry.op === "before" || entry.op === "after") && !(typeof wanted === "string" && /^\d{4}-\d{2}-\d{2}/.test(wanted))) return `“${entry.op}” on “${k}” needs a day, such as 2026-10-01`;
+        if ((entry.op === "before" || entry.op === "after") && dayOf(wanted) === null && dayWordOf(wanted) === null) return `“${entry.op}” on “${k}” needs a day, such as 2026-10-01 or today`;
       }
       return null;
     }

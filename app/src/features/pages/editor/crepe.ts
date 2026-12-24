@@ -58,9 +58,11 @@ import { setLocationCopier } from "./menus/location-link";
 import { mentionMenu } from "./menus/mention";
 import { placeholder } from "./menus/placeholder";
 import { fileLinks } from "./file-links";
+import { repeatTodo } from "./repeat-todo";
 import { bigPasteBusy, onBigPasteSettled, pasteBig } from "./paste-big";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
+import { linkPictures, onPicturesKept, pastePictures, picturesBusy } from "./paste-pictures";
 import { templatePickerCtx } from "./template-pick";
 import { addresses } from "./menus/addresses";
 import { arrowRules, calloutInputRule, codeInputRule, configureInputRules, dividerInputRule, headingInputRule, markRules, numberedInputRule, quoteInputRule, todoInputRule, toggleInputRule, wikiLinkInputRule } from "./menus/shortcuts";
@@ -179,6 +181,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(aiPlugin)
     .use(imageBlock)
     .use(pasteFiles)
+    .use(pastePictures)
     .use(pasteBig)
     .use(pasteLink)
     .use([keepFocus, typeAfterPicked])
@@ -187,7 +190,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
     .use([linkEndsAtItsEnd, linkInputRule, addresses].flat())
-    .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView].flat())
+    .use([emptyLine, remarkEmptyTodo, listItemSpacing, listItemView, repeatTodo].flat())
     .use([dividerView, sectionsPlugin, smartDecorations].flat())
     .use([remarkCallout, calloutTitleSchema, calloutSchema, calloutView, wrapInCalloutCommand].flat())
     .use([remarkToggle, toggleTitleSchema, toggleTitleView, toggleSchema, toggleView, wrapInToggleCommand].flat())
@@ -201,31 +204,30 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(tabKeys)
     .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
   const { onUpdate } = options;
-  // While a big paste goes in, piece by piece, the page is not written after each piece (each write is a pass
-  // over the whole page): it is written once, when the last piece is in.
-  let heldByPaste = false;
+  // While a large paste goes in a part at a time, or pictures that came with one are being kept, the page is not
+  // written after each step: it is written once, when all is in.
+  const arriving = (view: EditorView) => bigPasteBusy(view) || picturesBusy(view);
   if (onUpdate) {
     crepe.on((api) =>
       api.updated((ctx, doc) => {
-        if (bigPasteBusy(ctx.get(editorViewCtx))) heldByPaste = true;
-        else onUpdate(ctx, doc);
+        if (!arriving(ctx.get(editorViewCtx))) onUpdate(ctx, doc);
       }),
     );
   }
   await crepe.create();
-  page = crepe.editor.ctx.get(editorViewCtx);
-  if (onUpdate) {
-    const view = crepe.editor.ctx.get(editorViewCtx);
-    onBigPasteSettled(view, () => {
-      if (!heldByPaste) return;
-      heldByPaste = false;
-      onUpdate(crepe.editor.ctx, view.state.doc);
-    });
-  }
+  const view = crepe.editor.ctx.get(editorViewCtx);
+  page = view;
+  const arrived = () => {
+    if (arriving(view)) return;
+    linkPictures(view);
+    onUpdate?.(crepe.editor.ctx, view.state.doc);
+  };
+  onBigPasteSettled(view, arrived);
+  onPicturesKept(view, arrived);
   // The block menu's "Copy link to this location" asks the page, which knows what it is.
-  setLocationCopier(crepe.editor.ctx.get(editorViewCtx), options.links?.copyLocation);
+  setLocationCopier(view, options.links?.copyLocation);
   // So does "Ask AI": it opens the page's AI panel with the block as context.
-  setBlockAsker(crepe.editor.ctx.get(editorViewCtx), options.links?.askAbout);
-  setTableLinks(crepe.editor.ctx.get(editorViewCtx), options.links);
+  setBlockAsker(view, options.links?.askAbout);
+  setTableLinks(view, options.links);
   return crepe;
 }

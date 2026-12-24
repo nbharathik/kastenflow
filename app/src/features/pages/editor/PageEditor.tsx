@@ -26,6 +26,7 @@ import type { SubPageFind } from "./find/sub-pages";
 import { forwardLinks } from "./forward-links";
 import type { LinkProvider } from "./links";
 import { handleFor, type PageEditorHandle } from "./page-handle";
+import { finishBigPaste } from "./paste-big";
 import { setSmart } from "./sections/api";
 import { foldKeyCtx } from "./sections/key";
 import { openNote, type OpenNote } from "./session";
@@ -148,7 +149,10 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
       onChangeRef.current?.(body);
     };
     const flush = () => {
-      if (crepe && !disposed) send(crepe.editor.ctx.get(editorViewCtx).state.doc);
+      if (!crepe || disposed) return;
+      const view = crepe.editor.ctx.get(editorViewCtx);
+      finishBigPaste(view);
+      send(view.state.doc);
     };
     mark("open:editor");
     void createKastenCrepe(root, {
@@ -158,6 +162,8 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
       files: filesRef.current && {
         save: (file) => filesRef.current?.save(file) ?? Promise.reject(new Error("This page keeps no files")),
         url: (src) => filesRef.current?.url(src) ?? src,
+        // The page's own from when the editor was made: another page may be here by now.
+        late: filesRef.current.late,
       },
       agent: {
         accept: () => agentRef.current?.accept() ?? Promise.resolve(),

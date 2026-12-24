@@ -8,7 +8,7 @@ import { MemoryKits } from "./memory-kits";
 export class MemoryPictures extends MemoryKits {
   /** Kept in memory for this session only: files are too big for the
    * preview's local storage. */
-  private pictures = new MemoryAssets();
+  protected pictures = new MemoryAssets();
 
   protected override keeps(file: string): boolean {
     return this.pictures.has(file) || super.keeps(file);

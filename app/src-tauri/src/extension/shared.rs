@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::limit::Limits;
 use super::pairing::Pairing;
+use super::repeats::Repeats;
 use super::store::Store;
 
 /// The open vault, or why none is open.
@@ -28,6 +29,8 @@ pub(super) struct Shared {
     pub store: Mutex<Store>,
     pub pairing: Mutex<Pairing>,
     pub limits: Mutex<Limits>,
+    /// The clips that came in lately, to know one that is sent twice.
+    pub repeats: Mutex<Repeats>,
     /// The switch in Settings: while off, every request is refused.
     pub on: AtomicBool,
 }
@@ -47,6 +50,7 @@ impl Shared {
             store: Mutex::new(store),
             pairing: Mutex::new(pairing),
             limits: Mutex::new(limits),
+            repeats: Mutex::default(),
             on: AtomicBool::new(false),
         }
     }

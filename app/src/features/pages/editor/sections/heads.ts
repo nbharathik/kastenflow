@@ -20,6 +20,9 @@ export interface HeadSpec {
   first: boolean;
 }
 
+/** Marks a bar whose title changed after it was drawn: it may be used again for a section that has the title it was drawn with. */
+const RETITLED = "data-retitled";
+
 /** How to read a title bar's title again, and where its section starts, by the bar. */
 const refreshers = new WeakMap<HTMLElement, () => void>();
 const places = new WeakMap<HTMLElement, () => number | undefined>();
@@ -53,7 +56,9 @@ export function sectionHead(view: EditorView, getPos: () => number | undefined, 
     if (pos === undefined) return;
     const section = sectionAtDivider(view.state.doc, spec.first ? null : pos);
     const text = section ? sectionTitle(view.state.doc, section) : null;
-    if (text !== null && title.textContent !== text) title.textContent = text;
+    if (text === null) return;
+    if (title.textContent !== text) title.textContent = text;
+    head.toggleAttribute(RETITLED, text !== spec.title);
   });
   return head;
 }
@@ -88,4 +93,9 @@ export function refreshHeads(view: EditorView, at: number): void {
     }
   }
   if (found) refreshers.get(found)?.();
+}
+
+/** Reads again the titles that changed since their bars were drawn, once the cards were drawn anew and may have taken such a bar over. */
+export function refreshRetitled(view: EditorView): void {
+  for (const head of view.dom.querySelectorAll<HTMLElement>(`.kasten-sec-head[${RETITLED}]`)) refreshers.get(head)?.();
 }

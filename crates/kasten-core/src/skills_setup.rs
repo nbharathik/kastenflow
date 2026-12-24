@@ -103,7 +103,7 @@ impl Kasten {
         };
         self.ensure_skill_database(actor, &mut written, now)?;
 
-        let day = now.rfc3339()[..10].to_owned();
+        let day = now.day();
         let have: Vec<String> = self
             .skill_notes()?
             .iter()

@@ -26,7 +26,7 @@ pub(super) fn note_ref(note: &NoteFile) -> Value {
 }
 
 pub(super) fn day_of(now: Instant) -> String {
-    now.rfc3339()[..10].to_owned()
+    now.day()
 }
 
 /// The layout an agent's `add_to_board` asks for: positions, else a named layout.

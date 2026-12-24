@@ -18,7 +18,8 @@ use crate::note::{NoteMeta, meta_for};
 #[serde(rename_all = "camelCase")]
 pub struct Problem {
     /// `unreadable`, `frontmatter`, `duplicate-id`, `unresolved-link`,
-    /// `board`, `board-node`, `deck`, `deck-image`, `diagram`, `diagram-picture`, `git`, `remote`,
+    /// `board`, `board-node`, `deck`, `deck-image`, `diagram`, `diagram-picture`,
+    /// `animation` (one that cannot be read, or whose files are gone), `git`, `remote`,
     /// `synced` (the vault is in a folder a sync app copies), `name` (a name another computer
     /// can't hold), `case-twin` (two names that differ only in case), and the problems of the
     /// 1.2 sidecars and files: `comments-orphan` / `highlights-orphan` (a sidecar whose page is
@@ -271,6 +272,9 @@ impl Kasten {
                     .problems
                     .push(problem("diagram-picture", Some(&picture), err.to_string()));
             }
+        }
+        for (path, why) in self.animation_problems() {
+            report.problems.push(problem("animation", Some(&path), why));
         }
         if let Some(history) = self.history.get() {
             let (count, broken) = history.check_objects()?;
