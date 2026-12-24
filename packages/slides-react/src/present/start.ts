@@ -2,13 +2,16 @@
 // presenter's window if asked. The editor's default "present" action calls this, and a host that wants to do it another way
 // gives its own action instead.
 
+import type { Deck } from "@kasten-slides/wasm";
+
 import type { SlidesHost } from "../editor/host.ts";
 import type { EditorSession } from "../editor/session/session.ts";
 import { showDeck } from "./custom-show.ts";
 import { readMatte } from "./matte.ts";
-import { type Presentation, openPresentation, presenting } from "./open.tsx";
+import { type Presentation, claimShow, openPresentation } from "./open.tsx";
 import { openBroadcastPresenter } from "./open-presenter.ts";
 import { readControls, readToolbar } from "./options.ts";
+import { nothingToShow } from "./plan.ts";
 import { showScreen } from "./screen.ts";
 import type { ShowScreens } from "./runtime/chrome.js";
 import type { PresentSync } from "./sync.ts";
@@ -40,9 +43,24 @@ export function showScreens(host: SlidesHost): ShowScreens | undefined {
 export async function presentDeck(session: EditorSession, host: SlidesHost, from: "start" | "current", options: PresentOptions = {}): Promise<void> {
   // A custom show plays a deck of just its slides: everything after this sees the short deck.
   const deck = showDeck(session.deck, options.show);
+  const nothing = nothingToShow(deck);
+  if (nothing !== null) {
+    host.notify?.(nothing);
+    return;
+  }
   const start = from === "start" ? 0 : Math.max(0, deck.slides.findIndex((slide) => slide.id === session.state.slideId));
   // One talk at a time: asking again must not make the host get ready (and hold the window) for a show that never opens.
-  if (presenting()) return;
+  const release = claimShow();
+  if (!release) return;
+  try {
+    await openShow(deck, host, start, options);
+  } finally {
+    release();
+  }
+}
+
+/** Has the host get ready, then opens the show; when it cannot be opened the host is given everything back. */
+async function openShow(deck: Deck, host: SlidesHost, start: number, options: PresentOptions): Promise<void> {
   const imageUrl = (path: string): string | undefined => host.imageUrl(path);
   const moving = showScreens(host);
   const finished = await host.willPresent?.(deck);

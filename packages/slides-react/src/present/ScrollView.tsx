@@ -2,37 +2,15 @@
 // what a person reads, and the handout of the exported web page (`?view=scroll`).
 
 import type { Deck, Slide } from "@kasten-slides/wasm";
-import { type CSSProperties, type JSX, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type JSX, useEffect, useRef, useState } from "react";
 
-import { SlideView } from "../render/index.ts";
+import { ScaledSlide, SlideView } from "../render/index.ts";
 import type { ImageUrl } from "../render/index.ts";
+import { SlideBoundary } from "../render/Boundary.tsx";
 import { Notes } from "./notes.tsx";
 import { pageTheme } from "./page-theme.ts";
 import { planOf, stepsOf } from "./plan.ts";
 import "./scroll.css";
-
-/** A slide at the width of its frame: the frame's height follows, and the slide is scaled to fit. */
-export function Scaled({ deck, children }: { deck: Deck; children: ReactNode }): JSX.Element {
-  const frame = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  useLayoutEffect(() => {
-    const node = frame.current;
-    if (!node) return;
-    const measure = () => setScale(node.clientWidth > 0 ? node.clientWidth / deck.size.w : 1);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(measure);
-    watch.observe(node);
-    return () => watch.disconnect();
-  }, [deck.size.w]);
-  return (
-    <div ref={frame} className="ks-show-scroll-frame" style={{ aspectRatio: `${deck.size.w} / ${deck.size.h}`, "--ks-ratio": deck.size.w / Math.max(deck.size.h, 1) } as CSSProperties}>
-      <div className="ks-show-scroll-slide" style={{ width: deck.size.w, height: deck.size.h, transform: `scale(${scale})` }}>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 export interface ScrollViewProps {
   deck: Deck;
@@ -75,9 +53,11 @@ export function ScrollView({ deck, imageUrl, onExit }: ScrollViewProps): JSX.Ele
             Slide {plan.numbers.get(slide.id)}
             {slide.backup ? <span className="ks-show-scroll-badge">Backup</span> : null}
           </h2>
-          <Scaled deck={deck}>
-            <SlideView deck={deck} slide={slide} number={plan.numbers.get(slide.id) ?? 0} count={plan.count} step={stepsOf(slide) > 0 ? stepsOf(slide) : undefined} mode="present" imageUrl={imageUrl} />
-          </Scaled>
+          <ScaledSlide size={deck.size} className="ks-show-scroll-frame">
+            <SlideBoundary size={deck.size} on={[slide]}>
+              <SlideView deck={deck} slide={slide} number={plan.numbers.get(slide.id) ?? 0} count={plan.count} step={stepsOf(slide) > 0 ? stepsOf(slide) : undefined} mode="present" imageUrl={imageUrl} />
+            </SlideBoundary>
+          </ScaledSlide>
           {slide.notes && slide.notes.trim() !== "" ? <Notes markdown={slide.notes} /> : null}
         </article>
       ))}

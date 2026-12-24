@@ -110,7 +110,6 @@ export class Exports {
       if (!page) throw new Error(`Slide ${picture.number} could not be drawn. Use Print… and “Save as PDF” instead.`);
       pages.push(page);
     }
-    if (pages.length === 0) throw new Error("There are no slides to put in a PDF: every slide is hidden.");
     return {
       file: { name: fileNameOf(this.s.deck.title, "pdf"), bytes: pdfOf(pages, this.s.deck.size.w, this.s.deck.size.h), type: "application/pdf" },
       warnings: warnings.map((message) => ({ slide: null, element: null, message })),
