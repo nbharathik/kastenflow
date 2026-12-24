@@ -56,6 +56,8 @@ export interface Unit<N> {
   nodes: N[];
   /** The large paste it came with (arrivals.ts); none for a block of the note as it was opened. */
   from?: object;
+  /** It goes on with the block before it: more items of a list that is still being pasted. */
+  joins?: boolean;
 }
 
 export interface Snapshot<N> {
