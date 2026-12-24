@@ -4,6 +4,7 @@ import type { EditorSession } from "../session/session.ts";
 import { Icon } from "../ui/Icon.tsx";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditorValue } from "../useEditor.ts";
+import { useNews } from "../../use-kept.ts";
 import { isSelectAllKey } from "../select-all/dom.ts";
 import { type OutlineApi, OutlineRow } from "./OutlineRow.tsx";
 import { hasSelectedWords, selectAllText, selectedWords } from "./select.ts";
@@ -53,8 +54,9 @@ export function OutlineView({ session, ui }: { session: EditorSession; ui: Edito
   useEffect(() => ui.areas.register("outline", () => root.current && selectAllText(root.current)), [ui]);
 
   // Opening the outline shows the slide that was being edited.
+  const opening = useNews();
   useLayoutEffect(() => {
-    root.current?.querySelector(`[data-slide="${shown}"]`)?.scrollIntoView?.({ block: "nearest" });
+    if (opening()) root.current?.querySelector(`[data-slide="${shown}"]`)?.scrollIntoView?.({ block: "nearest" });
   }, []);
 
   const last = deck.slides[deck.slides.length - 1];

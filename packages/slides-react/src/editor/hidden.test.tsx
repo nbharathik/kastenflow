@@ -1,11 +1,14 @@
 // A deck whose tab is hidden and shown again, as a host does to keep recent tabs ready (React's <Activity>): it goes on where it was,
 // and nothing that was typed waits for the tab to come back.
 
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { undo as undoTyping } from "prosemirror-history";
+import { TextSelection } from "prosemirror-state";
 import { Activity } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { newDeck } from "../test/engine.ts";
+import { viewOfHandle } from "../text/handle.ts";
 import { shape } from "./factory.ts";
 import { installAuditEnvironment } from "./focus/audit-kit.tsx";
 import { MemoryHost } from "./memory-host.ts";
@@ -30,13 +33,15 @@ async function open() {
   host.recovery = journal;
   const told: { session: EditorSession | null; ui: EditorUi | null }[] = [];
   const tab = (mode: "visible" | "hidden", closed = false) => (
-    <Activity mode={mode}>{closed ? null : <SlidesEditor text={text} host={host} onSession={(session, ui) => told.push({ session, ui })} />}</Activity>
+    <Activity mode={mode}>{closed ? null : <SlidesEditor text={text} host={host} autoFocus focusKey={1} onSession={(session, ui) => told.push({ session, ui })} />}</Activity>
   );
   const view = render(tab("visible"));
   await waitFor(() => expect(view.container.querySelector(".ks-stage")).not.toBeNull(), { timeout: 30_000 });
   await act(async () => {});
   const go = async (mode: "visible" | "hidden", closed = false) => {
     view.rerender(tab(mode, closed));
+    // A browser takes the focus from a place that is hidden.
+    if (mode === "hidden") act(() => (document.activeElement as HTMLElement).blur());
     await act(async () => {});
   };
   return { session: told[0]!.session!, ui: told[0]!.ui!, told, host, journal, go, container: view.container };
@@ -58,6 +63,62 @@ describe("a deck in a tab that is hidden and shown again", () => {
     expect(container.querySelector(`[data-el="${id}"]`), "the slide is drawn").not.toBeNull();
     act(() => session.undo());
     expect(session.slide.elements.map((element) => element.id)).not.toContain(id);
+  });
+
+  it("gives the keys back to the speaker notes, not to the slide, with the caret where it was", async () => {
+    const { session, go, container } = await open();
+    const notes = () => container.querySelector<HTMLElement>(".ks-notes-text")!;
+    act(() => {
+      notes().focus();
+      notes().innerHTML = "<p>Note words</p>";
+      fireEvent.input(notes());
+    });
+    document.getSelection()!.collapse(notes().querySelector("p")!.firstChild, 4);
+    const words = notes().querySelector("p");
+    await go("hidden");
+    expect(session.slide.notes).toBe("Note words");
+    await go("visible");
+    expect(document.activeElement).toBe(notes());
+    expect(notes().querySelector("p"), "the words were not put in anew").toBe(words);
+    const { anchorNode, anchorOffset } = document.getSelection()!;
+    expect([anchorNode, anchorOffset]).toEqual([words!.firstChild, 4]);
+  });
+
+  it("gives the keys to the slide when nothing in the editor had them", async () => {
+    const { go, container } = await open();
+    act(() => (document.activeElement as HTMLElement).blur());
+    await go("hidden");
+    await go("visible");
+    expect(document.activeElement).toBe(container.querySelector(".ks-stage"));
+  });
+
+  it("keeps an open text box open, with its caret, what is selected in it and its own undo", async () => {
+    const { session, ui, go } = await open();
+    act(() => session.slides.add({ layout: "blank" }));
+    act(() => addTextBoxNow({ session, ui }));
+    const id = session.state.editing!;
+    act(() => ui.state.text!.insertText("One two"));
+    act(() => ui.state.text!.toggleBold());
+    act(() => ui.state.text!.insertText(" three"));
+    const view = viewOfHandle(ui.state.text!)!;
+    act(() => view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 4))));
+
+    await go("hidden");
+    expect(session.state.editing).toBe(id);
+    await go("visible");
+
+    expect(session.state.editing).toBe(id);
+    expect(viewOfHandle(ui.state.text!)).toBe(view);
+    expect(view.hasFocus()).toBe(true);
+    expect(ui.state.text!.selectedText()).toBe("One");
+    act(() => ui.state.text!.insertText("Four"));
+    expect(view.dom.textContent).toBe("Four two three");
+    act(() => void undoTyping(view.state, view.dispatch));
+    act(() => void undoTyping(view.state, view.dispatch));
+    expect(view.dom.textContent, "a step from before the tab was hidden").not.toContain("three");
+    // Left for real, it closes as ever.
+    act(() => view.dom.blur());
+    expect(session.state.editing).toBeNull();
   });
 
   it("writes what waits to be saved as it is hidden, the words in an open box too", async () => {

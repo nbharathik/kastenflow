@@ -402,7 +402,10 @@ export class EditorSession {
     probe.dispose();
     this.saver.markClean(text);
     this.host.synced?.(text);
-    return this.run(() => this.engine.apply("replace_deck", { deck })) !== undefined;
+    if (this.run(() => this.engine.apply("replace_deck", { deck })) === undefined) return false;
+    // The file holds it already: nothing waits to be saved.
+    if (this.engine.save() === text) this.patch({ saving: { status: "saved" } });
+    return true;
   }
 
   /** Replaces the deck with the text of a file (theirs after a conflict, or a change made outside). */

@@ -7,8 +7,9 @@ import { clearSelection, isBareBackground } from "./canvas/outside.ts";
 import { copyEvent, pasteEvent, useNativeClipboard } from "./clipboard/events.ts";
 import { dispatchKey } from "./commands/index.ts";
 import { Dialogs } from "./dialogs/Dialogs.tsx";
-import { focusHome, forgetEditor, noteEditor } from "./focus/home.ts";
+import { forgetEditor, noteEditor } from "./focus/home.ts";
 import { useOrphanKeys } from "./focus/orphan-keys.ts";
+import { useTakeKeys } from "./focus/take-keys.ts";
 import { watchFullScreen } from "./full-screen.ts";
 import type { SlidesHost } from "./host.ts";
 import { useChromeValue } from "./chrome/chrome.ts";
@@ -49,7 +50,7 @@ export interface SlidesEditorProps {
   className?: string;
   /** The editor takes the keys (the focus goes to the slide) as soon as it is shown: a deck that was just opened should not need a click before Delete or Ctrl+Z work. */
   autoFocus?: boolean;
-  /** Takes the keys again each time this changes to a new value that is not false, null or undefined: the host's way to say "this deck was just brought back" (its tab shown again, its pane focused). */
+  /** Takes the keys again each time this changes to a new value that is not false, null or undefined: the host's way to say "this deck is in use again" (its pane was focused). A tab that is shown again gives them back to the place that had them, when this or `autoFocus` asks for the keys at all. */
   focusKey?: unknown;
   /**
    * Whether this editor is the one in use, asked when a key or a clipboard event falls on the page itself (nothing has the focus). If it is, the key goes to the
@@ -190,12 +191,7 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
     noteEditor(element);
     return () => forgetEditor(element);
   }, []);
-  useEffect(() => {
-    if (autoFocus) focusHome(root.current);
-  }, [autoFocus]);
-  useEffect(() => {
-    if (focusKey) focusHome(root.current);
-  }, [focusKey]);
+  const keys = useTakeKeys(root, ui, autoFocus, focusKey);
 
   // Full screen: the page's own follows the mode, and leaving the editor (unmounting it) leaves full screen.
   useEffect(() => watchFullScreen(ui), [ui]);
@@ -234,8 +230,12 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
         // The editor whose own place took the focus is the one in use (an editor inside this one, the layout designer, is its own).
         if (event.target instanceof Element && event.target.closest(".ks-editor") === root.current) noteEditor(root.current);
         ui.areas.noteFocus(event.target);
+        keys.onFocus(event);
       }}
-      onBlur={(event) => ui.areas.noteBlur(event.target, event.relatedTarget)}
+      onBlur={(event) => {
+        ui.areas.noteBlur(event.target, event.relatedTarget);
+        keys.onBlur(event);
+      }}
     >
       {/* The bars, the slide and the panel in one column; the assistant and the deck notes in a tall one beside it, top to bottom. */}
       <div className="ks-frame">

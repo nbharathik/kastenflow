@@ -7,6 +7,7 @@ import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditorValue } from "../useEditor.ts";
 import { useUiState } from "../useUi.ts";
+import { useNews } from "../../use-kept.ts";
 import { ArchivedSection } from "./ArchivedSection.tsx";
 import { DragBadge } from "./DragBadge.tsx";
 import { FilmstripFrame, useFilmstripWidth } from "./FilmstripGrip.tsx";
@@ -122,8 +123,9 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
 
   // A slide that is shown from somewhere else is scrolled to; a section that hides it opens.
   const reveal = useRef(true);
+  const revealed = useNews();
   useLayoutEffect(() => {
-    reveal.current = true;
+    if (revealed(shown)) reveal.current = true;
   }, [shown]);
   useLayoutEffect(() => {
     const element = scroller.current;
@@ -139,9 +141,10 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
     if (top < element.scrollTop + bar + margin) element.scrollTop = Math.max(0, top - bar - margin);
     else if (top + entry.height > element.scrollTop + room - margin) element.scrollTop = top + entry.height - room + margin;
   }, [shown, layout]);
+  const unfolded = useNews();
   useEffect(() => {
     const section = sectionOf(session.state.deck, shown);
-    if (section && folded.has(section.startsAt)) toggleSection(section.startsAt);
+    if (unfolded(shown) && section && folded.has(section.startsAt)) toggleSection(section.startsAt);
   }, [shown]);
 
   // A tag that no slide has any more lists nothing: every slide comes back.

@@ -52,6 +52,8 @@ export interface SessionInput {
 
 export interface Session {
   editor: MountedEditor;
+  /** The box went out of sight with its tab, or came back. Hidden, it loses the focus without the person having left it. */
+  setHidden(hidden: boolean): void;
   /** Ends the session. Nothing is reported for it. */
   dispose(): void;
 }
@@ -81,6 +83,7 @@ export function place(editor: MountedEditor, where: "start" | "end" | "all" | Ca
 export function startSession(input: SessionInput): Session {
   let finished = false;
   let disposed = false;
+  let hidden = false;
   // A press on a toolbar button: some browsers do not focus a button, and then name nothing as the blur's target.
   let pressOnToolbar = false;
   const onPress = (event: MouseEvent): void => {
@@ -111,7 +114,7 @@ export function startSession(input: SessionInput): Session {
     escape: () => finish("escape"),
     ...(input.callbacks().cellKeys ? { cellKeys: { tab: (back: boolean) => input.callbacks().cellKeys?.tab(back), enter: () => input.callbacks().cellKeys?.enter() } } : {}),
     blur(event) {
-      if (keepsFocus(event.relatedTarget) || pressOnToolbar) return;
+      if (hidden || keepsFocus(event.relatedTarget) || pressOnToolbar) return;
       finish("blur");
     },
   };
@@ -126,6 +129,9 @@ export function startSession(input: SessionInput): Session {
 
   return {
     editor,
+    setHidden(now) {
+      hidden = now;
+    },
     dispose() {
       disposed = true;
       document.removeEventListener("mousedown", onPress, true);
