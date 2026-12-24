@@ -6,9 +6,10 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 
 import { useShell } from "../../lib/store";
 import { Button, IconButton } from "../../ui/Button";
+import { usePrefs } from "../workspace/prefs";
 import { commandHits, commandRowId } from "../workspace/views/settings/command-search";
 import { rowDomId } from "../workspace/views/settings/index";
-import { Block, Group, Row } from "../workspace/views/settings/parts";
+import { Block, Group, Row, Switch } from "../workspace/views/settings/parts";
 import { useSettingsView } from "../workspace/views/settings/view";
 import { KEY_SECTIONS, commandLabel } from "./catalog";
 import { CommandHits } from "./CommandHits";
@@ -32,6 +33,7 @@ export function ShortcutSettings() {
   }, [filter, keymap]);
 
   const changed = Object.keys(overrides).length;
+  const letters = usePrefs((s) => s.singleKeys);
   const sheetKey = keyLabel(keymap, "shortcuts");
   return (
     <Group title="Keyboard shortcuts" found={hits.length > 0}>
@@ -40,6 +42,7 @@ export function ShortcutSettings() {
           Show
         </Button>
       </Row>
+      <Switch id="shortcuts.letters" checked={letters} usual onChange={(singleKeys) => usePrefs.getState().set({ singleKeys })} />
       {hits.length > 0 && <CommandHits ids={hits} />}
       <Block id="shortcuts.editor" titled>
         <div className="kasten-set-filter">

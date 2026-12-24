@@ -4,6 +4,7 @@ import { useShell } from "../../../lib/store";
 import { KEY_SECTIONS, commandLabel, editorKeys } from "../../shortcuts/catalog";
 import { formatBinding, isMac } from "../../shortcuts/keymap";
 import { useKeys } from "../../shortcuts/store";
+import { usePrefs } from "../prefs";
 import { openSettingsAt } from "../views/settings/jump";
 import { EDITOR_SHORTCUTS } from "./commands";
 import { Icon } from "../../../ui/Icon";
@@ -18,6 +19,24 @@ const CLICKS: [string, string][] = [
   ["Alt+click", "Open it in a split"],
 ];
 
+/** The keys of a list (ui/useListKeys.ts); the letters can be turned off in Settings. */
+const LISTS: [string, string][] = [
+  ["↑ ↓", "Move"],
+  ["Enter", "Open"],
+  ["Space", "Open beside, and close it"],
+  ["Shift+↑ ↓", "Pick a run"],
+  ["Ctrl+A", "Pick all"],
+  ["Esc", "Let go of what is picked, then the page beside"],
+  ["Del", "Move to the trash"],
+];
+const LIST_LETTERS: [string, string][] = [
+  ["J K", "Move"],
+  ["X", "Pick"],
+  ["C", "Make a new one"],
+  ["/", "Filter"],
+  ["S D M T", "Set the status, the date, the place or a tag"],
+];
+
 /** The person's keys for the first two sections: commands with a key. */
 function keySections(keymap: Record<string, string[]>): Section[] {
   const mac = isMac();
@@ -30,11 +49,13 @@ function keySections(keymap: Record<string, string[]>): Section[] {
 /** Every shortcut on one sheet, as Notion's "Keyboard shortcuts". */
 export function ShortcutsHelp() {
   const keymap = useKeys((s) => s.keymap);
+  const letters = usePrefs((s) => s.singleKeys);
   const close = () => useShell.getState().setShortcuts(false);
   const [anywhere, tabs] = keySections(keymap);
   const sections: Section[] = [
     anywhere!,
     { title: tabs!.title, rows: [...tabs!.rows, ...CLICKS.map(([keys, action]): [string, string] => [editorKeys(keys), action])] },
+    { title: "In a list", rows: [...LISTS, ...(letters ? LIST_LETTERS : [])].map(([keys, action]): [string, string] => [editorKeys(keys), action]) },
     ...EDITOR_SHORTCUTS.map((section) => ({ ...section, rows: section.rows.map(([keys, action]): [string, string] => [editorKeys(keys), action]) })),
   ];
   return (
