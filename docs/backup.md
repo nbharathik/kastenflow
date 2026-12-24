@@ -21,7 +21,7 @@ or when it is safe.
 
 You can start from any of these:
 
-- the **Set up backup** button in the status bar, when backup is off;
+- **Backup off** in the status bar, then **Set up backup**;
 - the **Keep your notes safe** notice that appears after you create a vault, the
   card on Home while backup is off (**Not now** hides it for a week), or the
   line "History is on this computer only" in History (**Back it up**);
