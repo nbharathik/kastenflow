@@ -9,7 +9,34 @@
   "description": "A sorted row of numbers. To find 23, the middle number is looked at and the half that cannot hold it is left out, until it is found after three looks.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Ten numbers in order",
+      "at": 0,
+      "seconds": 1.05
+    },
+    {
+      "name": "Look at 16",
+      "at": 1.05,
+      "seconds": 2.2
+    },
+    {
+      "name": "Look at 56",
+      "at": 3.25,
+      "seconds": 2.4
+    },
+    {
+      "name": "Look at 23",
+      "at": 5.65,
+      "seconds": 1.6
+    }
+  ],
+  "still": {
+    "of": "fd60cb0526bed6d8",
+    "step": 3,
+    "time": 1.6
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[

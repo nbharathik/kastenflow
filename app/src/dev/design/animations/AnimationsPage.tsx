@@ -29,12 +29,8 @@ import {
 import { GALLERY, titleOf } from "@kasten-slides/animation/gallery";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { setUpAnimations } from "../../../features/animations/setup";
-
-setUpAnimations();
-
 /** What the drawing script of the gallery calls (`scripts/animation-gallery.mjs`). */
-const tools = { checkAnimation, editAnimation, filmKinds, filmOf, readAnimation, sayCheck, standalonePage, stepsOf, stillOf, stillSvg, wasRunning, writeAnimation, GALLERY };
+const tools = { checkAnimation, editAnimation, filmKinds, filmOf, readAnimation, sayCheck, standalonePage, stepsOf, stillOf, stillSvg, themeFromDeck, wasRunning, writeAnimation, GALLERY };
 (window as unknown as { animationTools: typeof tools }).animationTools = tools;
 
 type Look = { name: string; theme: AnimationTheme };
@@ -80,14 +76,16 @@ export function AnimationsPage() {
   const stop = useRef<AbortController | null>(null);
   const stage = useRef<Stage | null>(null);
   useEffect(() => void filmKinds().then(setFilms), []);
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-  }, [dark]);
 
   const deck = decks.find((d) => d.name === look);
   // `dark` is asked for because the page's own colours change with it.
   const theme = useMemo(() => deck?.theme ?? (look === "Page" ? { ...(dark ? DARK : LIGHT), ...pageTheme() } : LIGHT), [deck, look, dark]);
 
+  /** First the page, then the drawing: its colours are read from the page. */
+  const turnDark = (on: boolean) => {
+    document.documentElement.dataset.theme = on ? "dark" : "light";
+    setDark(on);
+  };
   const choose = (next: string) => {
     const found = GALLERY.find((g) => g.id === next)!;
     setId(next);
@@ -138,7 +136,7 @@ export function AnimationsPage() {
             </select>
           </label>
           <label>
-            <input type="checkbox" checked={dark} onChange={(e) => setDark(e.target.checked)} /> Dark
+            <input type="checkbox" checked={dark} onChange={(e) => turnDark(e.target.checked)} /> Dark
           </label>
           <label>
             <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Wait at each step

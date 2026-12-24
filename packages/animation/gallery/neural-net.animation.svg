@@ -9,7 +9,29 @@
   "description": "Two numbers enter a small network. They run along the connections to three neurons in the middle and on to one at the end, which gives the answer.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Two numbers come in",
+      "at": 0,
+      "seconds": 0.9
+    },
+    {
+      "name": "Each neuron adds up what reaches it",
+      "at": 0.9,
+      "seconds": 1.9
+    },
+    {
+      "name": "The last one gives the answer",
+      "at": 2.8,
+      "seconds": 1.9
+    }
+  ],
+  "still": {
+    "of": "ca276f582105a0bd",
+    "step": 2,
+    "time": 1.9
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[

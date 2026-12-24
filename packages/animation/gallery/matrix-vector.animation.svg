@@ -9,7 +9,29 @@
   "description": "Each row of the matrix is laid on the vector. Pairs are multiplied and added, and the sum is one number of the result.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Row 1",
+      "at": 0,
+      "seconds": 2.895
+    },
+    {
+      "name": "Row 2",
+      "at": 2.895,
+      "seconds": 2.94
+    },
+    {
+      "name": "Row 3",
+      "at": 5.835,
+      "seconds": 2.94
+    }
+  ],
+  "still": {
+    "of": "2dd89d24e410833d",
+    "step": 2,
+    "time": 2.94
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[

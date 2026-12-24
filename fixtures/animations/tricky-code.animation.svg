@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="640" height="360" viewBox="0 0 640 360" role="img">
+<title>5 &lt; 6 &amp; &quot;so on&quot;</title>
+<desc>Signs: &lt;b&gt; &amp; ]]&gt;</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "5 < 6 & \"so on\"",
+  "description": "Signs: <b> & ]]\u003e",
+  "width": 640,
+  "height": 360,
+  "loop": true,
+  "seconds": 4.5,
+  "inputs": [
+    {
+      "name": "sales",
+      "kind": "table",
+      "value": "month,sum\nJan,\"3 ]]\u003e 2\"\n",
+      "label": "Sales"
+    },
+    {
+      "name": "speed",
+      "kind": "number",
+      "value": "2"
+    },
+    {
+      "name": "photo",
+      "kind": "picture",
+      "asset": "assets/photo.png"
+    }
+  ],
+  "steps": [
+    {
+      "name": "Start",
+      "at": 0,
+      "seconds": 1.5,
+      "notes": "Say hello."
+    },
+    {
+      "name": "Then",
+      "at": 1.5,
+      "seconds": 0
+    }
+  ],
+  "still": {
+    "of": "0000000000000000",
+    "step": 1,
+    "time": 0
+  },
+  "ownKey": {
+    "kept": [
+      1,
+      2.5,
+      null,
+      true,
+      "ü"
+    ]
+  },
+  "z": "last"
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+new(]]]]><![CDATA[>);
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<!-- drawn by hand --><g transform="translate(0 0)"><path d="M0 0 L640 360" stroke="#31302e"/></g>
+</svg>

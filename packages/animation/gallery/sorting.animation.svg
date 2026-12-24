@@ -9,7 +9,49 @@
   "description": "Seven bars are put in order of height. Neighbours are compared, and swapped when the left one is taller, until all of them stand in order.",
   "width": 960,
   "height": 540,
-  "start": "auto"
+  "start": "auto",
+  "steps": [
+    {
+      "name": "Seven numbers",
+      "at": 0,
+      "seconds": 1.18
+    },
+    {
+      "name": "The largest goes to the end",
+      "at": 1.18,
+      "seconds": 4.1
+    },
+    {
+      "name": "Then the next: round 2",
+      "at": 5.28,
+      "seconds": 3.05
+    },
+    {
+      "name": "Then the next: round 3",
+      "at": 8.33,
+      "seconds": 2.35
+    },
+    {
+      "name": "Then the next: round 4",
+      "at": 10.68,
+      "seconds": 1.65
+    },
+    {
+      "name": "Then the next: round 5",
+      "at": 12.33,
+      "seconds": 1.3
+    },
+    {
+      "name": "Then the next: round 6",
+      "at": 13.63,
+      "seconds": 1
+    }
+  ],
+  "still": {
+    "of": "275a1db80c332f56",
+    "step": 6,
+    "time": 1
+  }
 }
 ]]></kasten:settings>
 <kasten:code language="js"><![CDATA[
