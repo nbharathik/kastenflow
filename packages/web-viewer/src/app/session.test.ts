@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Library } from "../engine/library";
 import { FakeGitHub } from "../fake/github";
@@ -13,7 +13,11 @@ let disk: { own: Map<string, Map<string, unknown>>; notes: Map<string, Map<strin
 
 const open = () => new Session({ own: new MemoryStore(disk.own), pictures: new MemoryStore(disk.notes), engine: () => new Library(new MemoryStore(disk.notes)), github: (token) => new GitHub({ token, fetch: hub.fetch }), gather: 0 });
 /** Lets what was started and not waited for come to its end. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+const settle = async (session?: Session) => {
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  if (session) await vi.waitFor(() => expect([session.get().sync.phase, session.get().sending === "now"]).toEqual(["idle", false]), { timeout: 5000 });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+};
 const left = () => [...disk.own, ...disk.notes].filter(([, rows]) => rows.size > 0).map(([table]) => table);
 
 beforeEach(() => {
@@ -22,12 +26,22 @@ beforeEach(() => {
 });
 
 describe("a session", () => {
+  it("takes a capture before the notes are open", async () => {
+    await open().signIn(account);
+    const never = new Promise<never>(() => undefined);
+    const session = new Session({ own: new MemoryStore(disk.own), pictures: new MemoryStore(disk.notes), engine: () => ({ open: () => never, addSent: () => never }) as never, github: (token) => new GitHub({ token, fetch: hub.fetch }), gather: 0 });
+    void session.start();
+    await vi.waitFor(() => expect(session.get().status).toBe("in"));
+    const path = await session.capture("Before anything else");
+    expect(session.get().waiting.has(path)).toBe(true);
+  });
+
   it("signs in, reads, and is there again after a reload without a connection", async () => {
     const first = open();
     await first.start();
     expect(first.get().status).toBe("out");
     await first.signIn(account);
-    await settle();
+    await settle(first);
     expect(first.get().vault.library.map((n) => n.title)).toEqual(["Harbour"]);
     hub.offline = true;
     const second = open();
@@ -42,10 +56,10 @@ describe("a session", () => {
   it("captures online and offline, shows it at once, and sends it once the connection is back", async () => {
     const session = open();
     await session.signIn(account);
-    await settle();
+    await settle(session);
     hub.offline = true;
     const path = await session.capture("Went for a walk", "2026-10-07");
-    await settle();
+    await settle(session);
     expect(session.get().waiting.has(path)).toBe(true);
     expect(session.get().sending).toBe("offline");
     expect(session.get().vault.lines.get("2026-10-07")).toHaveLength(1);
@@ -54,7 +68,7 @@ describe("a session", () => {
     expect(later.get().waiting.size).toBe(1);
     hub.offline = false;
     await later.refresh();
-    await settle();
+    await settle(later);
     expect(later.get().waiting.size).toBe(0);
     expect(later.get().vault.lines.get("2026-10-07")).toHaveLength(1);
     expect(hub.files.has(path)).toBe(true);
@@ -63,20 +77,20 @@ describe("a session", () => {
   it("keeps notes and captures through a token that has run out", async () => {
     const session = open();
     await session.signIn(account);
-    await settle();
+    await settle(session);
     hub.options.token = "github_pat_new";
     await session.capture("Still here");
     await session.refresh();
     expect([session.get().sync.trouble, session.get().sending, session.get().vault.library.length]).toEqual(["token", "token", 1]);
     await session.renewToken("github_pat_new");
-    await settle();
+    await settle(session);
     expect([session.get().sync.trouble, session.get().sending, session.get().waiting.size]).toEqual([null, "", 0]);
   });
 
   it("signs out leaving nothing behind, not even from work that was still under way", async () => {
     const session = open();
     await session.signIn(account);
-    await settle();
+    await settle(session);
     await session.capture("On its way");
     for (let i = 0; i < 200; i++) hub.set(`library/more${i}.md`, `More ${i}`);
     const busy = session.refresh();
@@ -95,12 +109,12 @@ describe("a session", () => {
   it("reads another branch without mixing the two", async () => {
     const session = open();
     await session.signIn(account);
-    await settle();
+    await settle(session);
     hub.options.branch = "main";
     hub.remove("library/a.md");
     hub.set("library/b.md", "---\ntitle: Station\n---\n");
     await session.changeBranch("main");
-    await settle();
+    await settle(session);
     expect(session.get().vault.library.map((n) => n.title)).toEqual(["Station"]);
   });
 });

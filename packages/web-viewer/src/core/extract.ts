@@ -3,7 +3,7 @@
 // ten thousand notes can be read on a phone.
 
 import { isDay, timeAfter } from "./dates";
-import { inlineText, readable } from "./readable";
+import { captioned, inlineText, readable } from "./readable";
 
 export interface NoteLink {
   /** A title or a path, without heading and alias. */
@@ -74,7 +74,7 @@ export function extract(body: string, title: string): Extract {
     else if (trimmed.startsWith("$$") && !(trimmed.length > 2 && trimmed.endsWith("$$"))) maths = true;
     else if (maths && trimmed.endsWith("$$")) maths = false;
     if (inMaths || !trimmed || trimmed.startsWith("|") || excerpt.length >= EXCERPT || isTagsOnly(trimmed)) continue;
-    const text = readable(line.slice(0, 4 * EXCERPT));
+    const text = readable(captioned(line.slice(0, 4 * EXCERPT)));
     if (!text) continue;
     const first = repeat;
     repeat = "";

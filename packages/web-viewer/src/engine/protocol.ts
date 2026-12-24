@@ -20,20 +20,27 @@ interface Port {
   addEventListener(type: "message", heard: (event: MessageEvent) => void): void;
 }
 
-/** Answers the calls that arrive, one after the other, so that no two change the notes at once. */
+/** These only read, so they pass by whatever is being taken in. */
+const READS = new Set<string>(["page", "embed", "search"]);
+
+/** Answers the calls that arrive: one after the other where they change the notes, at once where they only read what was opened. */
 export function serve(port: Port, library: Engine): void {
   let last: Promise<unknown> = Promise.resolve();
+  let opened = last;
   port.addEventListener("message", (event) => {
     const { id, name, given } = event.data as Call;
     if (!NAMES.has(name)) return;
-    last = last.then(async () => {
+    const answer = async () => {
       try {
         const value: unknown = await (library[name] as (...given: unknown[]) => Promise<unknown>).apply(library, given);
         port.postMessage({ id, value } satisfies Answer);
       } catch (error) {
         port.postMessage({ id, failed: error instanceof Error ? error.name : "Error" } satisfies Answer);
       }
-    });
+    };
+    if (READS.has(name)) return void opened.then(answer);
+    last = last.then(answer);
+    if (name === "open") opened = last;
   });
 }
 

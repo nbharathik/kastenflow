@@ -21,6 +21,7 @@ dev/perf/results/*.json
 /packages/slides-wasm/pkg/
 /packages/slides-dev/dist/
 /packages/slides-render-page/dist/
+/packages/web-viewer/dist/
 
 /dev/
 /CLAUDE.md

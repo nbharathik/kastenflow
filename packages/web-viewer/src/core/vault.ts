@@ -59,9 +59,11 @@ export class Vault {
   private readonly inProject = new Map<string, NoteInfo[]>();
   private readonly hidden = new Set<string>();
   private readonly byId = new Map<string, NoteInfo>();
+  private readonly byPath = new Map<string, NoteInfo>();
 
   constructor(readonly notes: readonly NoteInfo[]) {
     for (const note of notes) {
+      this.byPath.set(note.path, note);
       if (note.id && !this.byId.has(note.id)) this.byId.set(note.id, note);
       if (note.kind !== "project") continue;
       if (isArchived(note)) this.hidden.add(note.project);
@@ -96,6 +98,10 @@ export class Vault {
     this.library = loose.filter((note) => note.kind !== "journal").sort(byTitle);
     this.folders = folderTree(elsewhere);
     this.tags = [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || collator.compare(a.tag, b.tag));
+  }
+
+  at(path: string): NoteInfo | undefined {
+    return this.byPath.get(path);
   }
 
   /** Whether `note` lies above itself: two pages can each name the other as the page they lie under, and must still be listed. */
