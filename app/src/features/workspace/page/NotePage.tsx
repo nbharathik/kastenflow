@@ -187,7 +187,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const { marks, agent } = useAgentMarks(client, session, loaded.prefix + loaded.body === note.text);
 
   const { body: typed, onBody, onSaveFailed, editorReady, onReady } = usePageEditor({ loaded, session, journal, compact, headless, editor, bodyRoot });
-  const { header, freshPage, onHeader, onTitleDone } = usePageHeader(loaded, session, journal, editor);
+  const { header, freshPage, onHeader, onTitleDone, onTitlePaste } = usePageHeader(loaded, session, journal, editor);
   // A page kept from the web can be highlighted: marks over its words, kept beside it.
   const captured = !compact && !headless && isCaptured(live, loaded.prefix);
   // Only what reads the text draws again as it is typed: the section strip,
@@ -245,6 +245,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
             onChange={onHeader}
             onEnterBody={() => editor.current?.focusStart()}
             onTitleDone={journal ? undefined : onTitleDone}
+            onTitlePaste={onTitlePaste}
             titleReadOnly={journal || session.path.startsWith("templates/")}
             autoFocusTitle={freshPage && !journal && !compact}
             place={placeName !== null ? { label: placeName, onMove: () => useShell.getState().setMoving(session.path) } : undefined}
