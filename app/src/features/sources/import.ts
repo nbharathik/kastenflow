@@ -29,7 +29,7 @@ export async function importPdfs(files: readonly File[], how: OpenHow = "tab"): 
       if (file.size > MAX_PDF_BYTES) throw new Error(`it is over ${MAX_PDF_BYTES / 1024 / 1024} MB`);
       kept.push(await client.importSource(file.name, new Uint8Array(await file.arrayBuffer())));
     } catch (err) {
-      toast(`“${file.name}” was not imported: ${message(err)}`);
+      toast(`“${file.name}” was not imported: ${message(err)}`, "failed");
     }
   }
   if (kept.length > 0) {

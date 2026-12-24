@@ -49,7 +49,7 @@ export function AgentLimits() {
       setBudgets(next);
       toast("Saved the new limit");
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     }
   };
 

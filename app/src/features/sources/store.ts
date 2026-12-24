@@ -38,7 +38,7 @@ async function attempt<T>(what: string, op: (client: NonNullable<ReturnType<type
   try {
     return await op(client);
   } catch (err) {
-    toast(`${what}: ${message(err)}`);
+    toast(`${what}: ${message(err)}`, "failed");
     return null;
   }
 }

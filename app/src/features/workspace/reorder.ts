@@ -8,6 +8,7 @@ import { flushOpenPage, reloadOpenPage } from "./page/open-page";
 import { useWorkspace } from "./store";
 import { noteAt, treeOf } from "./tree";
 import { movedIds, steppedIds } from "./tree-order";
+import { still } from "./undo";
 
 /** The page `note` is a sub-page of and the sub-pages beside it in the order
  * shown (itself included), or null when it is not inside a page. */
@@ -31,7 +32,7 @@ async function store(holder: string, ids: string[]): Promise<NoteMeta | null> {
     reloadOpenPage(holder);
     return file.meta;
   } catch (err) {
-    ws.toast(message(err));
+    ws.toast(message(err), "failed");
     return null;
   }
 }
@@ -40,8 +41,16 @@ async function store(holder: string, ids: string[]): Promise<NoteMeta | null> {
  * order it had. */
 async function reorder(holder: NoteMeta, ids: string[], text: string): Promise<boolean> {
   const before = holder.childrenOrder ?? [];
-  if (!(await store(holder.path, ids))) return false;
-  useWorkspace.getState().toast(text, { label: "Undo", run: () => void store(holder.path, before) });
+  const saved = await store(holder.path, ids);
+  if (!saved) return false;
+  const order = (n: NoteMeta) => n.childrenOrder ?? [];
+  useWorkspace.getState().toast(text, {
+    label: "Undo",
+    run: async () => (await store(holder.path, before)) !== null,
+    fits: () => still(saved, order),
+    again: () => reorder({ ...holder, childrenOrder: before }, ids, text),
+    fitsAgain: () => still({ ...saved, childrenOrder: before }, order),
+  });
   return true;
 }
 

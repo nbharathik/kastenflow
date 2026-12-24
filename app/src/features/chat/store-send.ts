@@ -102,7 +102,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
         hooks.flush();
         trials.delete(id);
         if (working) {
-          useWorkspace.getState().toast(message(err));
+          useWorkspace.getState().toast(message(err), "failed");
           return false;
         }
         // The connection went while it was sent: the question is kept to go later, not shown as a failed answer.
@@ -149,7 +149,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
         hooks.flush();
         // It stays paused, and the person is told why it did not go on.
         update(id, () => before);
-        useWorkspace.getState().toast(message(err));
+        useWorkspace.getState().toast(message(err), "failed");
         return false;
       }
     },

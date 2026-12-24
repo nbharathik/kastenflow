@@ -20,6 +20,7 @@ import { clock } from "./group";
 import { message } from "./store";
 import { ClientBadge, Pill, QUIET } from "./ui";
 import { clientOf, count, splitSummary } from "./words";
+import { undoCommitted } from "../workspace/undo";
 
 /** Most files drawn at first for a commit that touched many. */
 const FIRST_FILES = 8;
@@ -132,13 +133,12 @@ function RestoreVault({ commit }: { commit: CommitInfo }) {
       await writeEverything();
       const done = await client.restoreVault(commit.id);
       await reloadLists();
-      const back = done.commit;
       toast(
         `Restored the vault to ${new Date(commit.time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`,
-        back ? { label: "Undo", run: () => void client.undoCommit(back).then(() => reloadLists()) } : undefined,
+        undoCommitted(done.commit),
       );
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     }
     setBusy(false);
     setAsking(false);

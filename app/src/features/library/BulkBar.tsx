@@ -90,7 +90,7 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
       onDone();
     } catch (err) {
       // The selection stays, so the action can be tried again.
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     } finally {
       setBusy(null);
     }

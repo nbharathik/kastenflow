@@ -13,6 +13,7 @@ import { Icon } from "../../../ui/Icon";
 import { EmptyState } from "../../../ui/States";
 import { ViewFrame } from "../../../ui/ViewFrame";
 import { useReveal } from "../../../ui/useReveal";
+import { undoCommitted } from "../undo";
 
 /** "20260924T080000Z" as a readable local time. */
 function when(stamp: string): string {
@@ -38,11 +39,14 @@ function EmptyTrash({ count }: { count: number }) {
       await reloadLists();
       trashChanged();
       const kept = emptied.kept.length ? `. ${plural(emptied.kept.length, "file")} stayed, since history doesn't hold them as they are` : "";
-      const commit = emptied.commit;
-      const undo = () => void client.undoCommit(commit!).then(() => reloadLists()).then(trashChanged, (err: unknown) => toast(err instanceof Error ? err.message : String(err)));
-      toast(`Emptied the trash${kept}`, commit ? { label: "Undo", run: undo } : undefined);
+      toast(`Emptied the trash${kept}`, undoCommitted(emptied.commit, {
+        then: async () => {
+          await reloadLists();
+          trashChanged();
+        },
+      }));
     } catch (err) {
-      toast(err instanceof Error ? err.message : String(err));
+      toast(err instanceof Error ? err.message : String(err), "failed");
     }
     setBusy(false);
     setAsking(false);
@@ -120,7 +124,7 @@ export function Trash() {
                 : vault.restore(trashed));
         back += 1;
       } catch (err) {
-        toast(err instanceof Error ? err.message : String(err));
+        toast(err instanceof Error ? err.message : String(err), "failed");
       }
     }
     setPicked(new Set());

@@ -17,11 +17,13 @@ import { loadRecent, MAX_RECENT, saveRecent } from "./recent";
 import { merged, patched, sameMeta, settledPresent, upserted } from "./note-list";
 import { dropStats, holdStats } from "./note-stats";
 import { usePeek } from "../peek/store";
+import { keepNotice, noticeOf, useNoticeLog, withNotice } from "./notices";
 import { usePrefs } from "./prefs";
 import { derive, layoutSlice, loadLayout } from "./store-layout";
 import { noteActions } from "./store-notes";
 import * as tabs from "./tabs";
 import { findByTitle, noteAt } from "./tree";
+import { forgetSteps, offered } from "./undo";
 import { withDrafts } from "./with-drafts";
 
 export type { Place, ViewId } from "./tabs";
@@ -45,7 +47,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     try {
       return await run(client);
     } catch (err) {
-      get().toast(message(err));
+      get().toast(message(err), "failed");
       return null;
     }
   }
@@ -107,6 +109,8 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       // New pages are drafts until written in: the client makes them then,
       // and the tabs follow each to its page.
       const client = vault ? withDrafts(vault, { onMade: (draft, note) => void get().renamed(draft, { note, relinked: [] }) }) : null;
+      // What could be undone belongs to the vault that was open.
+      forgetSteps();
       set({ client, problem: problem ?? null, choosing: Boolean(choose), ready: false });
       // Choosing another vault starts again: marks of an earlier connection are not this start's time.
       performance.clearMarks?.("kasten:connected");
@@ -229,10 +233,16 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       get().go({ view: "journal", path: `journal/${date.slice(0, 4)}/${date}.md` }, how);
     },
 
-    toast(text, action) {
-      const id = nextToast++;
+    toast(text, how) {
+      const notice = noticeOf(nextToast++, text, how, Date.now());
+      const asked = notice.action;
+      // Its Undo is also what Ctrl+Z takes back (undo.ts).
+      if (asked?.label === "Undo" && notice.step === undefined) Object.assign(notice, offered(text, asked));
+      keepNotice(notice);
       // The Toasts overlay dismisses it after a while (overlays/Toasts.tsx).
-      set((s) => ({ toasts: [...s.toasts.slice(-2), { id, text, action }] }));
+      const { shown, pushedOut } = withNotice(get().toasts, notice);
+      set({ toasts: shown });
+      if (pushedOut.some((t) => t.failed)) useNoticeLog.setState({ missed: true });
     },
 
     dismiss(id) {

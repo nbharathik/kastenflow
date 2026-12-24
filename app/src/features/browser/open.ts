@@ -32,7 +32,7 @@ export function openInBrowserTab(url: string): void {
 export function openInKastenTab(url: string): void {
   const { toast } = useWorkspace.getState();
   if (!/^https?:\/\//i.test(url) || !useBrowserPrefs.getState().enabled) {
-    openUrl(url).catch((err: unknown) => toast(err instanceof Error ? err.message : String(err)));
+    openUrl(url).catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "failed"));
     if (/^https?:\/\//i.test(url)) toast("Web tabs are off, so the page opened in your browser.");
     return;
   }

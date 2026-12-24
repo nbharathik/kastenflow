@@ -11,6 +11,7 @@ import { useWorkspace } from "../workspace/store";
 import { renderEntry } from "./bibtex";
 import { checkRaw } from "./raw";
 import type { RefRow } from "./rows";
+import { undoCommitted } from "../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -52,8 +53,7 @@ export function RawEdit({ row, bib, raw, onSaved }: Props) {
     setError(null);
     try {
       const saved = await client.replaceReference(entry.key, text.trim(), bib.managed.hash);
-      const commit = saved.commit;
-      toast(`Saved “${entry.key}”`, commit ? { label: "Undo", run: () => void client.undoCommit(commit).then(() => onSaved(), (err: unknown) => toast(message(err))) } : undefined);
+      toast(`Saved “${entry.key}”`, undoCommitted(saved.commit, { then: onSaved }));
       onSaved();
     } catch (err) {
       setError(message(err));

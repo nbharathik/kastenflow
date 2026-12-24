@@ -49,7 +49,7 @@ async function apply(page: PanelPage, edit: () => Promise<NoteFile>): Promise<No
     }
     return note;
   } catch (err) {
-    useWorkspace.getState().toast(errorText(err));
+    useWorkspace.getState().toast(errorText(err), "failed");
     return null;
   }
 }

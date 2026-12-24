@@ -109,7 +109,7 @@ describe("what a page does", () => {
     const toast = vi.spyOn(useWorkspace.getState(), "toast");
     handleEvent({ id: "t1", kind: "download", url: "https://a.example/file.zip" });
     expect(toast).toHaveBeenCalledTimes(1);
-    expect(toast.mock.calls[0]![1]!.label).toBe("Open in your browser");
+    expect(toast.mock.calls[0]![1]).toMatchObject({ label: "Open in your browser" });
   });
 });
 

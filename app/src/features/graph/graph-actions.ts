@@ -27,7 +27,7 @@ export function howToOpen(keys: Pick<Keys, "ctrlKey" | "metaKey" | "shiftKey" | 
 /** A missing page's title as the page is made: the index keeps links in lower case. */
 export const ghostTitle = (title: string): string => title.charAt(0).toUpperCase() + title.slice(1);
 
-const toast = (text: string) => useWorkspace.getState().toast(text);
+const toast = (text: string, how?: "failed") => useWorkspace.getState().toast(text, how);
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** The project a missing page should be made in: the one its linking pages are in, else `fallback`. */
@@ -77,7 +77,7 @@ export async function makeLinkedPage(source: GraphNode, project: string | null):
     useWorkspace.getState().noteChanged(saved.meta);
     filesChanged([path]);
   } catch (err) {
-    toast(`The page was made, but linking it from “${from.title}” failed: ${message(err)}`);
+    toast(`The page was made, but linking it from “${from.title}” failed: ${message(err)}`, "failed");
   }
   return made;
 }

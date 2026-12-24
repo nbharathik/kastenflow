@@ -17,6 +17,7 @@ import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
 import type { SmartBackend } from "./backend";
+import { undoCommitted } from "../workspace/undo";
 
 interface Props {
   pagePath: string;
@@ -134,7 +135,7 @@ function VersionFiles({ pagePath, backend, version, newest, changes, onRestored 
 
   const restore = async () => {
     setBusy(true);
-    const { toast, client } = useWorkspace.getState();
+    const { toast } = useWorkspace.getState();
     try {
       const done = await backend.restoreVersion(pagePath, version.id);
       onRestored();
@@ -143,11 +144,16 @@ function VersionFiles({ pagePath, backend, version, newest, changes, onRestored 
       else {
         toast(
           `Put the code back to ${versionTime(version.time)}`,
-          client ? { label: "Undo", run: () => void client.undoCommit(back).then(() => reloadLists()).then(onRestored, () => {}) } : undefined,
+          undoCommitted(back, {
+            then: async () => {
+              await reloadLists();
+              onRestored();
+            },
+          }),
         );
       }
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     }
     setBusy(false);
   };

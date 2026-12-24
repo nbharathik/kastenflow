@@ -236,7 +236,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  max-width: 340px;
+  max-width: min(400px, 100%);
   min-height: 32px;
   padding: 4px 4px 4px 12px;
   border: 1px solid var(--color-line);
@@ -257,7 +257,18 @@
     transform: translateX(8px);
   }
 
+  &.is-failed {
+    border-color: color-mix(in srgb, var(--color-danger) 45%, var(--color-line));
+  }
+
+  & .kasten-toast-mark {
+    flex-shrink: 0;
+    margin-right: 2px;
+    color: var(--color-danger);
+  }
+
   & .kasten-toast-text {
+    flex: 1;
     min-width: 0;
     padding: 2px 4px 2px 0;
     overflow-wrap: anywhere;
@@ -301,3 +312,82 @@
   }
 }
 
+/* The whole reason behind a failure, as it was given. */
+.kasten-toast-details {
+  overflow: auto;
+  max-height: 160px;
+  margin: 6px 0 4px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-well);
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The last notices, opened from the status bar. */
+.kasten-popup.kasten-notices {
+  right: 0;
+  bottom: calc(100% + 6px);
+  overflow: hidden auto;
+  width: 360px;
+  max-width: calc(100vw - 24px);
+  max-height: min(420px, calc(100vh - 60px));
+  padding: 6px;
+  outline: none;
+  overscroll-behavior: contain;
+  color: var(--color-ink);
+  font-size: var(--text-13);
+
+  & li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--radius-md);
+    overflow-wrap: anywhere;
+  }
+
+  & li + li {
+    box-shadow: 0 -1px 0 var(--color-line);
+    border-radius: 0;
+  }
+
+  & li > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  & li.is-failed > div {
+    color: var(--color-danger);
+  }
+
+  & li.is-failed .kasten-toast-details {
+    color: var(--color-ink);
+  }
+
+  & time {
+    flex-shrink: 0;
+    min-width: 58px;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+  }
+
+  & .kasten-toast-action {
+    flex-shrink: 0;
+    padding: 2px 7px;
+    border-radius: var(--radius-md);
+    color: var(--color-accent);
+    font-weight: 600;
+
+    &:hover {
+      background: var(--color-soft);
+    }
+  }
+}
+
+.kasten-notices-empty {
+  padding: 10px;
+  color: var(--color-muted);
+}

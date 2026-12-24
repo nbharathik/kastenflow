@@ -57,7 +57,7 @@ export async function addFiles(board: BoardController, files: readonly File[], a
       const [path, size] = await Promise.all([keepFile(board.deps.client, file), shape(file)]);
       kept.push({ path, size });
     } catch (err) {
-      board.deps.toast(err instanceof Error ? err.message : String(err));
+      board.deps.toast(err instanceof Error ? err.message : String(err), "failed");
     }
   }
   if (kept.length === 0) return [];

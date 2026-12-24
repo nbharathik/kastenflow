@@ -38,7 +38,18 @@ export async function runImport(source: string, options: ImportOptions): Promise
     const { notes, project } = done.value.summary;
     const commit = done.value.commit;
     // One notice for the whole import, with the Undo that takes all of it back.
-    useWorkspace.getState().toast(`Imported ${notes} note${notes === 1 ? "" : "s"} into “${project}”`, commit ? { label: "Undo", run: () => void undoImport(commit) } : undefined);
+    useWorkspace.getState().toast(
+      `Imported ${notes} note${notes === 1 ? "" : "s"} into “${project}”`,
+      commit
+        ? {
+            label: "Undo",
+            run: async () => {
+              const undone = await undoImport(commit);
+              if (!undone.ok) throw new Error(undone.error);
+            },
+          }
+        : undefined,
+    );
   }
   return done;
 }

@@ -116,7 +116,7 @@ export function useMapSync(board: BoardController, active = true): void {
         else if (!auto) toast(`The map already follows “${note.title}”`);
         if (result.cut && (moved > 0 || !auto)) toast("The page has more lines than a map follows: the map shows the first 80");
       } catch (err) {
-        toast(message(err));
+        toast(message(err), "failed");
       } finally {
         running.current = false;
         setBusy(false);

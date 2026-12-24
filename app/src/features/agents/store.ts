@@ -77,7 +77,7 @@ export const useAgentMode = create<AgentModeState>()((set, get) => ({
       set({ view, error: null });
       return true;
     } catch (err) {
-      useWorkspace.getState().toast(message(err));
+      useWorkspace.getState().toast(message(err), "failed");
       return false;
     }
   },

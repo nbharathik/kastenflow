@@ -17,7 +17,7 @@ import { createBoardStore, showDoc, startDrag, type BoardStore, type Drag } from
 export interface BoardDeps {
   client: Pick<VaultClient, "board" | "boardApply" | "createBoard" | "saveAsset" | "importDiagram">;
   notes(): readonly NoteMeta[];
-  toast(text: string): void;
+  toast(text: string, how?: "failed"): void;
   open(path: string, how: OpenHow): void;
   /** A new note, not opened. */
   create(draft: Draft): Promise<NoteFile | null>;
@@ -78,7 +78,7 @@ export class BoardController {
   private failed(err: unknown): void {
     if (err instanceof Dropped) return;
     // Only the step that failed is gone (an undo already took its entry off the stack); earlier steps stay.
-    this.deps.toast(`The board was not changed: ${message(err)}`);
+    this.deps.toast(`The board was not changed: ${message(err)}`, "failed");
   }
 
   /** Reads the board again after it changed on disk, when nothing is on

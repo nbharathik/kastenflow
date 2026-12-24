@@ -31,7 +31,7 @@ import { ProjectStateMenu } from "../state/StateChips";
 import { AllTab } from "./AllTab";
 import { CapturesTab } from "./CapturesTab";
 import { capturesOf, itemsOf } from "./items";
-import { addTable, MAX_TABLES, newTable, removeTable, replaceTable, type Overview } from "./overview";
+import { addTable, MAX_TABLES, newTable, overviewProp, readOverview, removeTable, replaceTable, type Overview } from "./overview";
 import { useSavedOverview } from "./overview-actions";
 import { useOverviewPrefs } from "./overview-prefs";
 import { TableTab } from "./TableTab";
@@ -126,11 +126,16 @@ function Loaded({ path }: { path: string }) {
     if (next === overview) return useWorkspace.getState().toast(`A project keeps up to ${MAX_TABLES} saved tables. Delete one first.`);
     changeTables(next, next.tables.at(-1)!.name);
   };
+  /** Whether the saved tables are these: an Undo puts back the whole list, so only while nothing else changed it. */
+  const sameTables = (was: Overview) => {
+    const now = useWorkspace.getState().notes.find((n) => n.path === path);
+    return now !== undefined && JSON.stringify(overviewProp(readOverview(now.props))) === JSON.stringify(overviewProp(was));
+  };
   const deleteTable = (name: string) => {
     const before = overview;
     changeTables(removeTable(overview, name));
     select("all");
-    useWorkspace.getState().toast(`Deleted the table “${name}”`, { label: "Undo", run: () => void save(before) });
+    useWorkspace.getState().toast(`Deleted the table “${name}”`, { label: "Undo", run: () => save(before), fits: () => sameTables(removeTable(before, name)) });
   };
 
   const newItems: MenuEntry[] = [
