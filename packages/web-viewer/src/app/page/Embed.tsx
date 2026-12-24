@@ -4,7 +4,7 @@
 import { useContext, useEffect, useState } from "react";
 
 import type { Page, Target } from "../../render/index";
-import { useApp } from "../context";
+import { useApp, useSession } from "../context";
 import { Icon } from "../parts";
 import { FILE_ICONS, HereContext, PageView, TargetLink } from "./PageView";
 
@@ -19,6 +19,7 @@ export function EmbedView({ target, heading, label }: { target: Target; heading:
   const { depth } = useContext(HereContext);
   const path = target.to === "note" ? target.path : "";
   const [page, setPage] = useState<Page | null>(null);
+  const smart = useSession((s) => s.vault.at(path)?.smart ?? false);
   const [cut, setCut] = useState(false);
   useEffect(() => {
     if (!path || depth >= DEEPEST) return;
@@ -34,6 +35,15 @@ export function EmbedView({ target, heading, label }: { target: Target; heading:
       gone = true;
     };
   }, [session, path, heading, depth]);
+  if (smart) {
+    return (
+      <TargetLink target={target} className="card-link">
+        <Icon name="layout" />
+        <span className="card-name">{label}</span>
+        <small>Smart page, on your computer</small>
+      </TargetLink>
+    );
+  }
   if (target.to === "file" || target.to === "tag") {
     const kind = target.to === "tag" ? "database" : target.kind;
     return (

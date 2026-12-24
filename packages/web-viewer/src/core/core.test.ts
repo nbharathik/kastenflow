@@ -88,9 +88,15 @@ it("knows days, and keeps moments in the person's own time", () => {
 
 it("tells a file by its path, and never shows what is private", () => {
   expect(["journal/2026/2026-01-01.md", "projects/a/journal/2026-01-01.md", "projects/a/_project.md", "projects/a/cards/x.md", "inbox/web/x.md", "library/x.md", "templates/x.md"].map(kindOf)).toEqual(["journal", "journal", "project", "card", "card", "page", "template"]);
-  expect([".kasten/trash/x.md", ".git/config", "library/.secret/x.md", "a/node_modules/x.md", "templates/x.md", ".gitignore"].filter(isVisible)).toEqual([]);
+  expect([".kasten/trash/x.md", ".git/config", "library/.secret/x.md", "a/node_modules/x.md", "templates/x.md", ".gitignore", "library/a.smart/index.html"].filter(isVisible)).toEqual([]);
   expect([nameOf("projects/a/_project.md"), projectOf("projects/a/_project.md"), projectOf("projects/x.md")]).toEqual(["a", "a", ""]);
   expect(["a.deck", "a.canvas", "tags/x.yaml", "x.yaml", "a.drawio.svg", "a.PDF"].map(fileKind)).toEqual(["deck", "board", "database", "other", "picture", "pdf"]);
+});
+
+it("knows a page that draws itself, which only the desktop app can show", () => {
+  const path = "projects/research/pages/conference-tracker.md";
+  expect(readNote(path, "sha", fixture(`smart/${path}`)).info.smart).toBe(true);
+  expect(note("library/a.md", "layout: sections").smart).toBe(false);
 });
 
 describe("where a link goes", () => {
