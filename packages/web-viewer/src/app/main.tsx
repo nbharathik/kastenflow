@@ -11,8 +11,11 @@ import type { Session } from "./session";
 import { keepPage } from "./update";
 import { makeSession } from "./world";
 import "./styles/base.css";
+import "./styles/frame.css";
 import "./styles/screens.css";
 import "./styles/page.css";
+import "./styles/blocks.css";
+import "./styles/wide.css";
 
 /** Between looks for what is new while the page is open and seen. */
 const OFTEN = 5 * 60_000;

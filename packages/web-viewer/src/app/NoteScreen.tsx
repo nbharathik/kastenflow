@@ -58,6 +58,15 @@ export function NoteScreen({ id, heading, shown }: { id: string; heading: string
       {drawn ? (
         <article ref={body}>
           <Head drawn={drawn} />
+          {drawn.info.smart && (
+            <div className="page">
+              <div className="card-link">
+                <Icon name="layout" />
+                <span className="card-name">Smart page</span>
+                <small>Open it on your computer</small>
+              </div>
+            </div>
+          )}
           <PageView page={drawn.page} path={id} />
           <Under note={drawn.info} />
           <Backlinks drawn={drawn} />

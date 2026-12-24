@@ -137,6 +137,8 @@ try {
   await shot("08-note-further");
   await page.goBack();
   await layer().locator(".results").waitFor();
+  await page.waitForTimeout(500);
+  check("after going back the list stands in its place", (await layer().boundingBox()).x === 0);
   check("Back leads to the search with its words", (await page.getByLabel("Search your notes").inputValue()) === "horizon lighthouse");
   await tab("Journal");
   await shot("09-journal");
