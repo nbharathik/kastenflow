@@ -22,7 +22,7 @@ import { BoardActions, BoardCrumbs } from "./BoardBar";
 import { useSmartLayout, useSmartPage } from "../features/pages/present/actions";
 import { Button, IconButton } from "../ui/Button";
 import { Icon } from "../ui/Icon";
-import { useAfter, WAIT_MS } from "../ui/Wait";
+import { useAfter } from "../ui/Wait";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
 import { lineIcon } from "../ui/glyph";
 import { Menu } from "./Menu";
@@ -175,9 +175,12 @@ function Breadcrumb({ note, notes }: { note: NoteMeta; notes: NoteMeta[] }) {
   );
 }
 
-/** No dot while saved. Unsaved work shows a still dot only once it has waited WAIT_MS; a failure shows a danger dot at once. */
+/** Saving is quick: only work that waits longer than this is said to be unsaved. */
+const UNSAVED_MS = 1000;
+
+/** No dot while saved. Unsaved work shows a still dot only once it has waited UNSAVED_MS; a failure shows a danger dot at once. */
 function SaveDot({ state }: { state: keyof typeof STATUS }) {
-  const late = useAfter(WAIT_MS);
+  const late = useAfter(UNSAVED_MS);
   if (state === "failed") return <span className="size-1.5 rounded-full bg-danger" aria-hidden="true" />;
   if (state === "saved" || !late) return null;
   return <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />;

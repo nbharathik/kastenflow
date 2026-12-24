@@ -28,6 +28,10 @@
     background: var(--color-hover);
     color: var(--color-ink);
   }
+  button.ui-chip:active {
+    background: var(--color-selected);
+    transition-duration: 0s;
+  }
   .ui-chip[aria-pressed="true"],
   .ui-chip.is-selected {
     background: var(--color-selected);
@@ -93,7 +97,7 @@
     font-size: var(--text-13);
     font-weight: 500;
   }
-  .ui-tab:hover {
+  .ui-tab:is(:hover, :active) {
     color: var(--color-ink);
   }
   .ui-tab[aria-selected="true"] {
@@ -139,10 +143,14 @@
   .ui-state.is-error .ui-state-icon {
     color: var(--color-danger);
   }
+  .ui-state-picture {
+    max-width: 200px;
+    margin-bottom: var(--space-2);
+  }
   .ui-state-title {
     color: var(--color-ink);
     font-size: var(--text-14);
-    font-weight: 600;
+    font-weight: 500;
   }
   .ui-state-text {
     font-size: var(--text-13);
