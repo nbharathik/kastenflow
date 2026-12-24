@@ -75,10 +75,10 @@ export function openTab(layout: Layout, place: Place, paneId = layout.focus): La
   return { ...withPane(layout, pane.id, (p) => ({ ...p, tabs: after(p, p.active, tab), active: tab.id })), focus: pane.id };
 }
 
-/** A pane's tabs with `tab` after the one `tabId`. */
+/** A pane's tabs with `tab` after the one `tabId`, or after the pinned ones when that one is pinned. */
 function after(pane: Pane, tabId: string, tab: Tab): Tab[] {
   const at = pane.tabs.findIndex((t) => t.id === tabId) + 1;
-  return [...pane.tabs.slice(0, at), tab, ...pane.tabs.slice(at)];
+  return pinnedFirst([...pane.tabs.slice(0, at), tab, ...pane.tabs.slice(at)]);
 }
 
 /** Pinned tabs sit first. */
@@ -158,7 +158,7 @@ export function reopenTab(layout: Layout): Layout {
   const tab = reopened(last, from);
   const closed = layout.closed.slice(0, -1);
   if (pane.tabs.some((t) => samePlace(t.place, tab.place))) return { ...openTab(layout, tab.place), closed };
-  return { ...withPane(layout, pane.id, (p) => ({ ...p, tabs: pinnedFirst(after(p, from.id, tab)), active: tab.id })), closed };
+  return { ...withPane(layout, pane.id, (p) => ({ ...p, tabs: after(p, from.id, tab), active: tab.id })), closed };
 }
 
 /** A new pane with `tab`, right of the one at `index`, of which it takes half the width. */
