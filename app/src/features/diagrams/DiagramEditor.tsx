@@ -60,13 +60,20 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
   const session = useRef<DrawioSession | null>(null);
   // The file the editor is writing: the one asked for, or the copy a conflict made, which the tab follows.
   const current = useRef("");
+  // The one last asked for and read.
+  const asked = useRef<string | null>(null);
 
   useEffect(() => {
     if (!info) void useDiagramEditor.getState().refresh();
   }, [info]);
 
   useEffect(() => {
-    if (!client || path === current.current) return;
+    if (!client) return;
+    // The tab is shown again, or has followed the editor to its copy: the editor has the diagram, with what is not saved yet and its undo.
+    if (path === asked.current || path === current.current) {
+      asked.current = path;
+      return;
+    }
     let gone = false;
     setFile(null);
     setProblem(null);
@@ -74,6 +81,7 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
     client.diagram(path).then(
       (read) => {
         if (gone) return;
+        asked.current = path;
         current.current = read.path;
         setFile({ path: read.path, xml: read.xml, hash: read.hash });
       },

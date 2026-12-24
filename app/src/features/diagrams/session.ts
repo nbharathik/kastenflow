@@ -90,6 +90,8 @@ export class DrawioSession {
   private inflight = 0;
   /** The editor was handed what the file says now (`adopt`) and has not said it has it. */
   private adopted = false;
+  /** Whether the frame can be seen. Out of sight it has no size, and a picture drawn then has its words in the wrong places. */
+  private seen = true;
 
   constructor(options: SessionOptions) {
     this.o = { saveAfterMs: 800, pictureAfterMs: 2000, exportWaitMs: 10_000, ...options };
@@ -176,6 +178,18 @@ export class DrawioSession {
   /** The frame is going away: nothing can be exported from it, so closing writes the source alone. */
   closing(): void {
     this.ready = false;
+  }
+
+  /** The tab was hidden: what is waiting is written, the source alone. The editor stays as it is, with its own undo, and is still heard. */
+  hidden(): Promise<void> {
+    this.seen = false;
+    return this.flush();
+  }
+
+  /** The tab is shown again: a picture that is out of date is drawn once the diagram has been still for a while, as after a change. */
+  shown(): void {
+    this.seen = true;
+    if (this.pictureStale) this.pictureTimer ??= setTimeout(() => void this.makePicture(), this.o.pictureAfterMs);
   }
 
   private changed(xml: string): void {
@@ -322,7 +336,7 @@ export class DrawioSession {
   private async makePicture(waitMs = this.o.exportWaitMs): Promise<void> {
     if (this.pictureTimer) clearTimeout(this.pictureTimer);
     this.pictureTimer = null;
-    if (!this.ready || this.done) return;
+    if (!this.ready || !this.seen || this.done) return;
     // The source kept with the picture is the one the editor sent as the diagram changed, never the export's own copy of it: the
     // editor writes that one compressed, whatever it was told, and the picture's source is a file people read.
     const drawn = this.latest;

@@ -3,7 +3,8 @@
 // A host keeps recent tabs ready by hiding them (React's <Activity>). Hiding a view cleans up every one of its effects, as closing it does,
 // but keeps its state, refs and memos; showing it runs the effects again over what was kept. So a thing that is held in state and freed by
 // an effect's cleanup comes back freed. The rule: what an effect frees, that same effect makes. What has to last while the view is only
-// hidden (undo, unsaved words, a place in a file) is held by `useKept`, which frees it when the view is really gone.
+// hidden (undo, unsaved words, a place in a file) is held by `useKept`, which frees it when the view is really gone. What is held must not
+// reach its elements through refs then: they stay in the page, but React empties the refs to them until the view is shown.
 
 import { type DependencyList, useEffect, useInsertionEffect, useRef, useState } from "react";
 
