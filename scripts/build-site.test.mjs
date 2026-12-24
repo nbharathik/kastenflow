@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { includePartials, secureDemoPage } from "./build-site.mjs";
+import { checkViewerPage, includePartials, secureDemoPage } from "./build-site.mjs";
 
 test("a partial can include other partials, and each is put in place trimmed", () => {
   const files = { "a.html": "<a><!-- include b.html --></a>\n", "b.html": "<b><!-- include c.html --></b>\n\n", "c.html": "<c></c>\n" };
@@ -29,4 +29,21 @@ test("the demo build refuses scripts its policy would block", () => {
 
 test("the demo build refuses a page where the policy cannot be inserted", () => {
   assert.throws(() => secureDemoPage("<html><body></body></html>"), /head/);
+});
+
+const VIEWER = `<html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'" /><meta name="referrer" content="no-referrer" /><script type="module" src="./assets/main.js"></script></head></html>`;
+
+test("the viewer is published only with a policy that keeps a token in", () => {
+  checkViewerPage(VIEWER);
+  const weaker = [
+    [/<meta http[^>]+>/, "", /one policy/],
+    ["https://api.github.com", "https://api.github.com https://example.com", /connect-src/],
+    ["https://api.github.com", "'self' https://api.github.com", /connect-src/],
+    ["script-src 'self'", "script-src 'self' 'unsafe-inline'", /script-src/],
+    ["img-src 'self' blob:", "img-src https:", /img-src/],
+    ["; require-trusted-types-for 'script'", "", /trusted-types/],
+    ["no-referrer", "origin", /address/],
+    ["</head>", "<script>1</script></head>", /inline script/],
+  ];
+  for (const [from, to, why] of weaker) assert.throws(() => checkViewerPage(VIEWER.replace(from, to)), why);
 });
