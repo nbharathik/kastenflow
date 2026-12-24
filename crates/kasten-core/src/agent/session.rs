@@ -6,6 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::counts::is_own_name;
 use crate::atomic::write_atomic;
 use crate::error::Result;
 use crate::history::Actor;
@@ -93,11 +94,19 @@ impl Session {
     /// says "routine: conference tracking"): the words kept, control
     /// characters and angle brackets gone, at most [`NAME_MAX`] characters.
     /// Two runs under one name are two sessions (their ids and start times
-    /// differ), which is what the digest and History show.
+    /// differ), which is what the digest and History show. The names of the
+    /// app's own agents are not for others to take: their limits are counted
+    /// apart, and History would say the app's chat made the change.
     pub fn named(name: &str, now: Instant) -> Session {
+        let name = clean_name(name);
+        let client = if is_own_name(&name) {
+            clean_name(&format!("outside {name}"))
+        } else {
+            name
+        };
         Session {
             id: ulid_at(now.millis),
-            client: clean_name(name),
+            client,
             started: now.millis,
         }
     }
@@ -111,12 +120,18 @@ impl Session {
     }
 }
 
-/// What a session changed lately, for the soft limits.
-#[derive(Debug, Clone, Default)]
+/// What a session changed lately, for the soft limits. The same is kept of
+/// each agent by name, whatever its sessions (counts.rs).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Tally {
-    /// Paths changed, with when.
+    /// Paths changed, with when: each path once, the last time.
     pub changed: Vec<(String, u64)>,
+    /// Notes sent to the trash since the session began.
+    #[serde(skip)]
     pub trashed: usize,
+    /// Notes sent to the trash, with when.
+    trash: Vec<(usize, u64)>,
     /// Slides taken out of decks (removed, or left empty), with when.
     slides: Vec<(usize, u64)>,
     /// Cards taken off boards (nodes removed), with when.
@@ -126,7 +141,30 @@ pub struct Tally {
 }
 
 /// How long anything is remembered: no window is longer.
-const MEMORY_MS: u64 = 3_600_000;
+pub(crate) const MEMORY_MS: u64 = 3_600_000;
+
+/// Drops what no window reaches back to, and what is so far ahead that the
+/// computer's clock was set back since: it would count for ever.
+fn forget_old<T>(entries: &mut Vec<(T, u64)>, now: u64) {
+    entries.retain(|(_, at)| now.abs_diff(*at) <= MEMORY_MS);
+}
+
+/// How many there were within `window` milliseconds before `now`.
+fn within(entries: &[(usize, u64)], now: u64, window: u64) -> usize {
+    entries
+        .iter()
+        .filter(|(_, at)| now.saturating_sub(*at) <= window)
+        .map(|(n, _)| *n)
+        .sum()
+}
+
+/// Notes `count` more at `now`.
+fn add(entries: &mut Vec<(usize, u64)>, count: usize, now: u64) {
+    if count > 0 {
+        entries.push((count, now));
+    }
+    forget_old(entries, now);
+}
 
 /// Whether changing `path` counts as changing a note: Kasten's own files do
 /// not, and neither do the files in `assets/` (pictures with their sidecars,
@@ -142,61 +180,59 @@ fn counts_as_a_note(path: &str) -> bool {
 impl Tally {
     pub fn record(&mut self, paths: &[String], now: u64) {
         for path in paths.iter().filter(|p| counts_as_a_note(p)) {
-            self.changed.push((path.clone(), now));
+            self.changed_at(path.clone(), now);
         }
         // Writing files into many smart pages is changing many pages.
         for page in paths
             .iter()
             .filter_map(|p| crate::companions::page_of_member(p))
         {
-            self.changed.push((page, now));
+            self.changed_at(page, now);
         }
         // Older entries no longer count for anything.
-        self.changed
-            .retain(|(_, at)| now.saturating_sub(*at) <= MEMORY_MS);
+        forget_old(&mut self.changed, now);
+    }
+
+    fn changed_at(&mut self, path: String, now: u64) {
+        self.changed.retain(|(p, _)| *p != path);
+        self.changed.push((path, now));
+    }
+
+    /// Notes that `count` notes were sent to the trash at `now`.
+    pub fn sent_to_trash(&mut self, count: usize, now: u64) {
+        self.trashed += count;
+        add(&mut self.trash, count, now);
+    }
+
+    /// Notes sent to the trash within `window` milliseconds before `now`.
+    pub fn trashed_lately(&self, now: u64, window: u64) -> usize {
+        within(&self.trash, now, window)
     }
 
     /// Notes that `count` slides were taken out of decks at `now`.
     pub fn took_out_slides(&mut self, count: usize, now: u64) {
-        if count > 0 {
-            self.slides.push((count, now));
-        }
-        self.slides
-            .retain(|(_, at)| now.saturating_sub(*at) <= MEMORY_MS);
+        add(&mut self.slides, count, now);
     }
 
     /// Slides taken out of decks within `window` milliseconds before `now`.
     pub fn slides_taken_out(&self, now: u64, window: u64) -> usize {
-        self.slides
-            .iter()
-            .filter(|(_, at)| now.saturating_sub(*at) <= window)
-            .map(|(n, _)| *n)
-            .sum()
+        within(&self.slides, now, window)
     }
 
     /// Notes that `count` cards were taken off boards at `now`.
     pub fn took_off_cards(&mut self, count: usize, now: u64) {
-        if count > 0 {
-            self.nodes.push((count, now));
-        }
-        self.nodes
-            .retain(|(_, at)| now.saturating_sub(*at) <= MEMORY_MS);
+        add(&mut self.nodes, count, now);
     }
 
     /// Cards taken off boards within `window` milliseconds before `now`.
     pub fn cards_taken_off(&self, now: u64, window: u64) -> usize {
-        self.nodes
-            .iter()
-            .filter(|(_, at)| now.saturating_sub(*at) <= window)
-            .map(|(n, _)| *n)
-            .sum()
+        within(&self.nodes, now, window)
     }
 
     /// Notes that a picture of `bytes` bytes was added at `now`.
     pub fn added_picture(&mut self, bytes: u64, now: u64) {
         self.pictures.push((bytes, now));
-        self.pictures
-            .retain(|(_, at)| now.saturating_sub(*at) <= MEMORY_MS);
+        forget_old(&mut self.pictures, now);
     }
 
     /// How many pictures, and how many bytes of them, were added within `window` milliseconds before `now`.
@@ -214,6 +250,25 @@ impl Tally {
             .filter(|(_, at)| now.saturating_sub(*at) <= window)
             .map(|(p, _)| p.as_str())
             .collect()
+    }
+
+    /// Forgets what counts for nothing at `now`; false when nothing is left.
+    pub(super) fn still_counts(&mut self, now: u64) -> bool {
+        forget_old(&mut self.changed, now);
+        forget_old(&mut self.pictures, now);
+        for entries in [&mut self.trash, &mut self.slides, &mut self.nodes] {
+            forget_old(entries, now);
+        }
+        *self != Tally::default()
+    }
+
+    /// Adds what `other` holds.
+    pub(super) fn join(&mut self, other: &Tally) {
+        self.changed.extend(other.changed.iter().cloned());
+        self.trash.extend(&other.trash);
+        self.slides.extend(&other.slides);
+        self.nodes.extend(&other.nodes);
+        self.pictures.extend(&other.pictures);
     }
 }
 
@@ -266,6 +321,11 @@ mod tests {
         assert_eq!(spoof.client, "eviltnegA x");
         for blank in ["", "   ", "\u{7}\n", "<>", " . , ", "\u{200B}\u{202E}"] {
             assert_eq!(Session::named(blank, now).client, "agent", "{blank:?}");
+        }
+        // The app's own agents keep their names to themselves, however they are written.
+        for taken in ["kasten-chat", "Kasten Chat", "Smart:library/x.md"] {
+            let client = Session::named(taken, now).client;
+            assert_eq!(client, format!("outside {taken}"));
         }
         // Two runs under one name are two sessions.
         let again = Session::named("routine: conference tracking", Instant { millis: 6 });

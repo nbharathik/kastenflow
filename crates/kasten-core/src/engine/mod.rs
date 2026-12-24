@@ -8,6 +8,7 @@ mod activity;
 mod agent;
 mod agent_assets;
 mod agent_checkpoints;
+mod agent_counts;
 mod agent_policy;
 mod agent_refusals;
 mod agent_review;
@@ -141,6 +142,7 @@ mod walk_memo;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock, RwLock};
 
+use agent_counts::Did;
 use file_cache::FileCache;
 use state::State;
 
@@ -217,6 +219,8 @@ pub struct Kasten {
     /// Held while an agent op is weighed against the soft limits and run,
     /// so ops sent together each count against what the ones before left.
     agent_turn: Mutex<()>,
+    /// The same between programs: each agent has a `kasten-mcp` of its own.
+    agents_lock: WriteLock,
     /// Held while a backup file is written and older ones are removed, so
     /// two writes never remove each other's files.
     backup_turn: Mutex<()>,
@@ -296,6 +300,7 @@ impl Kasten {
         let watch = live_config::ConfigWatch::new(vault.root());
         let kasten = Kasten {
             lock: WriteLock::new(vault.root()),
+            agents_lock: WriteLock::for_agents(vault.root()),
             vault,
             config: RwLock::new(config),
             config_watch: Mutex::new(watch),
@@ -450,19 +455,16 @@ impl Kasten {
             if !change.paths.is_empty() {
                 counted = Some(self.bump(&change.paths));
             }
-            if let Actor::Agent { session, .. } = actor {
-                let mut state = self.state();
-                let tally = state.tallies.entry(session.clone()).or_default();
-                tally.record(&change.paths, now);
-                if op == "trash_note" {
-                    // Every note that went, sub-pages too; not the comments and
-                    // highlights files that went with them.
-                    tally.trashed += change
-                        .paths
-                        .iter()
-                        .filter(|p| p.starts_with(".trash/") && !crate::companions::is_companion(p))
-                        .count();
-                }
+            self.count(actor, &Did::Changed(&change.paths), now);
+            if op == "trash_note" {
+                // Every note that went, sub-pages too; not the comments and
+                // highlights files that went with them.
+                let gone = change
+                    .paths
+                    .iter()
+                    .filter(|p| p.starts_with(".trash/") && !crate::companions::is_companion(p))
+                    .count();
+                self.count(actor, &Did::Trashed(gone), now);
             }
             if in_batch {
                 self.joins_batch(&change.paths);

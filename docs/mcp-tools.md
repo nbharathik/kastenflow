@@ -346,4 +346,5 @@ Until the vault has a deck, an outside AI is offered only the tools that start o
 the rest are offered once there is a deck. KastenFlow's own chat is offered all of them.
 
 Taking slides out of decks, or leaving them empty, waits for your review once more than 3
-are taken out in ten minutes (a limit you can change).
+are taken out in ten minutes (a limit you can change). Such limits count what an agent did
+in all its sessions together ([How the limits count](agents.md#how-the-limits-count)).
