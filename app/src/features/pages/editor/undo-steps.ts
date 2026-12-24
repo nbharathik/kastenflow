@@ -9,8 +9,6 @@ import { closeHistory, isHistoryTransaction } from "@milkdown/kit/prose/history"
 import { Plugin, PluginKey, type Transaction } from "@milkdown/kit/prose/state";
 import { ReplaceStep } from "@milkdown/kit/prose/transform";
 
-import { pasteTime } from "./paste-big";
-
 type Kind = "typing" | "break" | "deed";
 
 /** What a change is: letters typed or deleted in a line, a line broken with Enter, or anything else. */
@@ -45,11 +43,8 @@ const undoSteps = () =>
       apply(tr, alone) {
         if (!counts(tr)) return alone;
         const kind = kindOf(tr);
-        // The pieces of one big paste are one step.
-        const pasted = pasteTime();
-        if (pasted) tr.setTime(pasted.at);
-        if (pasted?.first !== false && (alone || kind !== "typing")) closeHistory(tr);
-        return kind === "deed" && !pasted;
+        if (alone || kind !== "typing") closeHistory(tr);
+        return kind === "deed";
       },
     },
   });

@@ -26,8 +26,9 @@ export interface Loaded<N> {
   snapshot: Snapshot<N>;
 }
 
-/** Parses `body` block by block, remembering each block's source. */
-export function loadMarkdown<N>(codec: MarkdownCodec<N>, body: string): Loaded<N> {
+/** Parses `body` block by block, remembering each block's source. `beside` is definitions (link references, footnotes) that stand
+ * elsewhere, for a body that is part of a longer text. */
+export function loadMarkdown<N>(codec: MarkdownCodec<N>, body: string, beside = ""): Loaded<N> {
   const eol = detectEol(body);
   const ranges = checkedRanges(codec, body);
   if (!ranges) return wholeBodyFallback(codec, body, eol);
@@ -36,7 +37,7 @@ export function loadMarkdown<N>(codec: MarkdownCodec<N>, body: string): Loaded<N
     .filter((r) => r.context)
     .map((r) => body.slice(r.start, r.end))
     .join("\n\n");
-  const parseBlock = contextualParser(codec, context);
+  const parseBlock = contextualParser(codec, [context, beside].filter(Boolean).join("\n\n"));
 
   const units: Unit<N>[] = [];
   let pos = 0;

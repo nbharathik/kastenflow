@@ -59,6 +59,7 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
     eq: (a, b) => a.eq(b),
     typeOf: (n) => n.type.name,
     isBlank: (n) => n.type.name === "paragraph" && n.childCount === 0,
+    contentOf: (n) => n.textBetween(0, n.content.size, "\n", (leaf) => JSON.stringify(leaf.attrs)),
     // A table the editor changed keeps the bytes of what did not change in it.
     refine: (source, node, written) => refineTable((md) => topLevel(parser(md)), source, node, written),
   };

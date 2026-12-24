@@ -1,39 +1,25 @@
 // The right-click menu: a click sends what was clicked to where the last capture
 // went, and says how it went on the toolbar button and, once, in the popup.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { LAST_RESULT, makeMenus, onMenuClick, type BackgroundEnv } from "../../../../../browser-extension/src/background";
+import { makeMenus, onMenuClick } from "../../../../../browser-extension/src/background";
 import type { PageRead } from "../../../../../browser-extension/src/env";
-import { READ, TAB, kasten, memory, type Answer, type Call } from "./kit";
+import type { Clip, Result } from "../../../../../browser-extension/src/waiting";
+import { READ, TAB, browser, kasten, kept, memory, type Answer, type Call, type Memory } from "./kit";
 
 const TOKEN = "tok-43-characters-long-0123456789abcdefghi";
 
 function setup(stored: Record<string, unknown> = { token: TOKEN }, answer?: (call: Call) => Answer | undefined, page: PageRead | null = READ) {
   const storage = memory(stored);
   const fake = kasten(answer);
-  const badges: [string, boolean][] = [];
-  const timers: { then: () => void; ms: number }[] = [];
-  const menus: { id: string; title: string; contexts: readonly string[] }[] = [];
-  const cleared: number[] = [];
-  const env: BackgroundEnv = {
-    storage,
-    read: () => Promise.resolve(page),
-    send: fake.send,
-    badge: (text, ok) => badges.push([text, ok]),
-    addMenu: (item) => menus.push(item),
-    clearMenus: () => {
-      cleared.push(menus.length);
-      menus.length = 0;
-      return Promise.resolve();
-    },
-    later: (then, ms) => timers.push({ then, ms }),
-  };
-  return { env, storage, fake, badges, timers, menus, cleared };
+  return { storage, fake, ...browser(storage, fake.send, page) };
 }
 
 const selection = { menuItemId: "kasten-selection", pageUrl: TAB.url, selectionText: "One idea per note." };
-const lastResult = (storage: { data: Record<string, unknown> }) => storage.data[LAST_RESULT] as { ok: boolean; text: string };
+const lastResult = (storage: Memory) => kept<Result>(storage, "said:").at(-1)!;
+/** The clip that waits. */
+const waiting = (storage: Memory) => kept<Clip>(storage, "clip:")[0]!;
 
 describe("the menu", () => {
   it("is made afresh each time: the old one cleared, then page, selection, link and picture", async () => {
@@ -52,10 +38,11 @@ describe("a click on the menu", () => {
     expect(fake.calls).toHaveLength(1);
     expect(fake.calls[0]).toMatchObject({ path: "/v1/capture", body: { url: TAB.url, title: "Slip-box basics", html: "<p>One idea per note.</p>", target: { kind: "project", project: "trip" } } });
     expect(fake.calls[0]!.headers["Authorization"]).toBe(`Bearer ${TOKEN}`);
-    expect(badges).toEqual([["✓", true]]);
+    expect(badges).toEqual([["✓", "good"]]);
     expect(timers.map((t) => t.ms)).toEqual([4000]);
     timers[0]!.then();
-    expect(badges.at(-1)).toEqual(["", true]);
+    await vi.waitFor(() => expect(badges.at(-1)).toEqual(["", "waits"]));
+    expect(kept(storage, "clip:")).toEqual([]);
     expect(lastResult(storage)).toMatchObject({ ok: true, text: "Sent to trip: Slip-box basics" });
   });
 
@@ -65,44 +52,48 @@ describe("a click on the menu", () => {
     expect(fake.calls[0]!.body).toMatchObject({ url: TAB.url, html: READ.html, target: { kind: "inbox" } });
   });
 
-  it("asks to pair when this browser is not paired, and sends nothing", async () => {
+  it("waits when this browser is not paired yet, and sends nothing", async () => {
     const { env, fake, badges, storage } = setup({});
     await onMenuClick(env, selection, TAB);
     expect(fake.calls).toEqual([]);
-    expect(badges).toEqual([["!", false]]);
-    expect(lastResult(storage)).toMatchObject({ ok: false });
-    expect(lastResult(storage).text).toContain("not paired");
+    expect(badges).toEqual([["1", "waits"]]);
+    expect(waiting(storage).request).toMatchObject({ url: TAB.url, html: "<p>One idea per note.</p>" });
   });
 
-  it("forgets a token Kasten does not know, and says so", async () => {
+  it("waits when Kasten does not know the token, which is forgotten", async () => {
     const { env, storage, badges } = setup({ token: TOKEN, vault: "Notes" }, () => ({ status: 401, body: { error: "This extension is not paired, or its pairing was revoked." } }));
     await onMenuClick(env, selection, TAB);
     expect(storage.data["token"]).toBeUndefined();
     expect(storage.data["vault"]).toBeUndefined();
-    expect(badges[0]).toEqual(["!", false]);
-    expect(lastResult(storage).text).toContain("revoked");
+    expect(badges).toEqual([["1", "waits"]]);
+    expect(waiting(storage).request.url).toBe(TAB.url);
   });
 
-  it("keeps the pairing when Kasten is closed, and says where it looked", async () => {
-    const { env, storage, badges } = setup({ token: TOKEN, port: 7500 }, () => "closed");
+  it("waits when Kasten is closed, and keeps the pairing", async () => {
+    const { env, storage, badges } = setup({ token: TOKEN }, () => "closed");
     await onMenuClick(env, selection, TAB);
     expect(storage.data["token"]).toBe(TOKEN);
-    expect(badges[0]).toEqual(["!", false]);
-    expect(lastResult(storage).text).toContain("127.0.0.1:7500");
+    expect(badges).toEqual([["1", "waits"]]);
+    expect(waiting(storage)).toMatchObject({ request: { url: TAB.url, title: "Slip-box basics" } });
   });
 
-  it("says why Kasten refused a capture, with what it said", async () => {
-    const { env, storage } = setup({ token: TOKEN }, () => ({ status: 422, body: { error: "That address cannot be kept: only web pages (http or https) are captured" } }));
+  it("keeps a capture that Kasten refused, with what it said, for the popup to show", async () => {
+    const { env, storage, badges } = setup({ token: TOKEN }, () => ({ status: 422, body: { error: "There is nothing to keep in that selection" } }));
     await onMenuClick(env, selection, TAB);
-    expect(lastResult(storage)).toMatchObject({ ok: false, text: "That address cannot be kept: only web pages (http or https) are captured" });
+    expect(badges[0]).toEqual(["!", "bad"]);
+    expect(waiting(storage)).toMatchObject({ held: "refused", why: "There is nothing to keep in that selection" });
   });
 
   it("says a page is saved already, and that the popup can keep another snapshot", async () => {
     const card = { path: "inbox/a.md", title: "Slip-box basics", captured: "2026-09-01" };
     const { env, storage, badges, fake } = setup({ token: TOKEN }, () => ({ status: 409, body: { error: "Already saved on 2026-09-01", existing: [card] } }));
+    await onMenuClick(env, { menuItemId: "kasten-page", pageUrl: TAB.url }, TAB);
+    expect(badges[0]).toEqual(["!", "bad"]);
+    expect(lastResult(storage).text).toBe("Already saved on 2026-09-01 as “Slip-box basics”. Nothing was sent: open the extension on that page to save another snapshot.");
+    expect(waiting(storage)).toBeUndefined();
+    // A selection is not in the page's card by itself, so it is kept until the person says.
     await onMenuClick(env, selection, TAB);
-    expect(badges[0]).toEqual(["!", false]);
-    expect(lastResult(storage).text).toBe("Already saved on 2026-09-01. Nothing was sent: open the extension to save another snapshot.");
+    expect(waiting(storage)).toMatchObject({ held: "saved", why: "Already saved on 2026-09-01 as “Slip-box basics”" });
     // The pairing stays, and the request did not ask for a snapshot.
     expect(storage.data["token"]).toBe(TOKEN);
     expect(fake.calls[0]!.body).not.toHaveProperty("again");
@@ -113,6 +104,33 @@ describe("a click on the menu", () => {
     await onMenuClick(env, { menuItemId: "kasten-page", pageUrl: "chrome://extensions" }, { id: 1, url: "chrome://extensions" });
     expect(fake.calls).toEqual([]);
     expect(lastResult(storage).text).toContain("Only web pages");
+  });
+
+  it("says when only the link of a page went, as the browser does not let a PDF be read", async () => {
+    const { env, storage, fake } = setup(undefined, undefined, null);
+    await onMenuClick(env, { menuItemId: "kasten-page", pageUrl: "https://example.com/a.pdf" }, { id: 7, url: "https://example.com/a.pdf", title: "a.pdf" });
+    expect(fake.calls[0]!.body).toEqual({ url: "https://example.com/a.pdf", title: "a.pdf", target: { kind: "inbox" } });
+    expect(lastResult(storage).text).toBe("Sent to Captures: a.pdf. Only its link went: the page's text could not be read.");
+  });
+
+  it("does not wait for good for a page that hangs: its link goes", async () => {
+    vi.useFakeTimers();
+    try {
+      const { env, storage, fake } = setup();
+      const sent = onMenuClick({ ...env, read: () => new Promise(() => {}) }, { menuItemId: "kasten-page", pageUrl: TAB.url }, TAB);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await sent;
+      expect(fake.calls[0]!.body).toEqual({ url: TAB.url, title: "Slip-box basics", target: { kind: "inbox" } });
+      expect(lastResult(storage).text).toContain("Only its link went");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("notes a page of which only the plain text went", async () => {
+    const { env, storage } = setup({ token: TOKEN }, undefined, { ...READ, html: `<p>${"x ".repeat(1_000_000)}</p>`, text: "Plain words." });
+    await onMenuClick(env, { menuItemId: "kasten-page", pageUrl: TAB.url }, TAB);
+    expect(lastResult(storage).text).toBe("Sent to Captures: Slip-box basics. The page was big, so only its plain text went.");
   });
 
   it("notes a page that was cut to fit", async () => {

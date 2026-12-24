@@ -4,7 +4,9 @@
 import type { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
+import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { Arrivals } from "../markdown/arrivals";
 import { loadMarkdown, rebaseSnapshot, saveMarkdown } from "../markdown/lossless";
 import { loadedBlocks, type LoadedBlock } from "../markdown/marked-blocks";
 import { loadFolds } from "./blocks/folds";
@@ -19,6 +21,10 @@ export interface OpenNote {
   readonly blocks: readonly LoadedBlock<Node>[];
 }
 
+/** The note open in each editor, for a large paste to tell what it brings. */
+const arrivals = new WeakMap<EditorView, Arrivals<Node>>();
+export const arrivalsIn = (view: EditorView): Arrivals<Node> | undefined => arrivals.get(view);
+
 /** Replaces the editor's document with `body`. Loading is not undoable. */
 export function openNote(crepe: Crepe, body: string): OpenNote {
   const ctx = crepe.editor.ctx;
@@ -30,8 +36,10 @@ export function openNote(crepe: Crepe, body: string): OpenNote {
   // Opening a page: the sections folded last time are folded again.
   view.dispatch(tr.setMeta("addToHistory", false).setMeta(LOAD_META, true));
   const snapshot = rebaseSnapshot(codec, loaded.snapshot, topLevel(view.state.doc));
+  const pasted = new Arrivals(codec, snapshot);
+  arrivals.set(view, pasted);
   return {
-    save: () => saveMarkdown(codec, snapshot, topLevel(ctx.get(editorViewCtx).state.doc)),
+    save: () => saveMarkdown(codec, pasted.snapshot, topLevel(ctx.get(editorViewCtx).state.doc)),
     blocks: loadedBlocks(snapshot),
   };
 }
