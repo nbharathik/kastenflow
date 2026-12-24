@@ -36,12 +36,8 @@ export function subPageFind(client: VaultClient, path: () => string): SubPageFin
       const done = await client.replaceUnder({ root: path(), ...request });
       const changed = done.notes.map(([notePath]) => notePath);
       await reloaded(changed);
-      const { toast } = useWorkspace.getState();
       const text = `Replaced ${noun(done.total, "match", "matches")} in ${noun(done.notes.length, "page", "pages")}`;
-      toast(
-        text,
-        undoCommitted(done.commit, { said: "Undid the replace", then: () => reloaded(changed) }),
-      );
+      useWorkspace.getState().toast(text, undoCommitted(done.commit, { said: "Undid the replace", then: () => reloaded(changed) }));
       return done;
     },
 

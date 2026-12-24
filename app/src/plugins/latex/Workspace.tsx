@@ -5,6 +5,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { leaveEditor } from "../../features/workspace/page/leave-editor";
+import { registerWriter } from "../../features/workspace/page/open-page";
 import { useWorkspace } from "../../features/workspace/store";
 import { useKept } from "../../lib/use-kept";
 import { ResizeHandle } from "../../ui/ResizeHandle";
@@ -40,10 +42,11 @@ export function Workspace({ backend, doc, file }: { backend: LatexBackend; doc: 
     () => {
       const session = new Session(backend, doc);
       void session.start(first.current);
-      return { session, index: indexOf(session, backend) };
+      return { session, index: indexOf(session, backend), forget: registerWriter(session.writer) };
     },
-    ({ session, index }) => {
+    ({ session, index, forget }) => {
       index.dispose();
+      void leaveEditor(session.writer, forget);
       session.dispose();
     },
     [backend, doc.folder],

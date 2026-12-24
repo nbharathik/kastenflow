@@ -16,7 +16,7 @@ import { titleOf } from "./names";
 import { putBack, spotOf } from "./placing";
 import { saveRecent } from "./recent";
 import { dropStats } from "./note-stats";
-import { flushOpenPage, reloadOpenPage } from "./page/open-page";
+import { flushAllFor, flushOpenPage, reloadOpenPage } from "./page/open-page";
 import { usePrefs } from "./prefs";
 import type { WorkspaceState } from "./store-types";
 import * as tabs from "./tabs";
@@ -115,9 +115,8 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       const title = board ? boardTitle(useBoards.getState().list, path) : deck ? deckTitle(useDecks.getState().list, path) : diagram ? titleOfPath(path) : (noteAt(get().notes, path)?.title ?? path);
       // Its sub-pages go with it, as in the core.
       const going = board || deck || diagram ? [path] : goingWith(get().notes, path);
-      // Typing waiting to be written goes into the note before it goes.
-      await flushOpenPage();
-      const trashed = await attempt((c) => c.trash(path));
+      // Typing waiting to be written goes into the note before it goes, and into every file of a project.
+      const trashed = await attempt((c) => flushAllFor(...going, ...(folder ? [folder] : [])).then(() => c.trash(path)));
       if (!trashed) return null;
       const gone = new Set(going);
       // A page of the project that was never written in goes too: it would be made in a project that is not there.
@@ -198,8 +197,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
 
     async rename(path, title) {
       const was = noteAt(get().notes, path)?.title;
-      await flushOpenPage();
-      const renamed = await attempt((c) => c.rename(path, title));
+      const renamed = await attempt((c) => flushAllFor(path).then(() => c.rename(path, title)));
       if (!renamed) return;
       await get().renamed(path, renamed);
       const left = leftBehind(renamed.notRelinked, get().notes);

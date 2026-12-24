@@ -118,7 +118,7 @@ describe("making the database", () => {
 
   it("offers Undo for the one commit, then shows the page and the lists again", async () => {
     const { meta } = await open();
-    const undo = vi.spyOn(client, "undoCommit").mockResolvedValue({ reverted: ["c0ffee"], conflict: null });
+    const undo = vi.spyOn(vault, "undoCommit").mockResolvedValue({ reverted: ["c0ffee"], conflict: null });
     await tableDatabaseLinks(client, session, () => meta).turnTableIntoDatabase!(plan, spot);
     reloaded = 0;
     toasts()[0]!.action!.run();
@@ -129,7 +129,7 @@ describe("making the database", () => {
 
   it("says when something changed since and nothing was taken back", async () => {
     const { meta } = await open();
-    vi.spyOn(client, "undoCommit").mockResolvedValue({ reverted: [], conflict: { commit: "x", summary: "edit", path: PATH, detail: "Edited since" } });
+    vi.spyOn(vault, "undoCommit").mockResolvedValue({ reverted: [], conflict: { commit: "x", summary: "edit", path: PATH, detail: "Edited since" } });
     await tableDatabaseLinks(client, session, () => meta).turnTableIntoDatabase!(plan, spot);
     toasts()[0]!.action!.run();
     await vi.waitFor(() => expect(toasts().map((t) => t.text)).toContain(`Not undone: ${PATH} changed since (edited since).`));

@@ -13,7 +13,7 @@ async function setup() {
     [BOARD]: JSON.stringify({ nodes: [], edges: [] }),
   });
   const toast = vi.fn();
-  const deps: BoardDeps = { client: vault, notes: () => [], toast, open: vi.fn(), create: vi.fn(), trash: vi.fn(), enter: vi.fn() };
+  const deps: BoardDeps = { client: vault, notes: () => [], toast, open: vi.fn(), create: vi.fn(), trash: vi.fn(), enter: vi.fn(), title: () => "Main" };
   const board = new BoardController(BOARD, await vault.board(BOARD), deps);
   return { vault, board, toast };
 }

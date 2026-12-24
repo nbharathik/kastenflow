@@ -10,7 +10,7 @@ import { openPaths } from "../../chat/open-pages";
 import { usePeek } from "../../peek/store";
 import { chipLabel } from "../../references/labels";
 import { buildRows } from "../../references/rows";
-import { pageFor, reloadOpenPage } from "../../workspace/page/open-page";
+import { flushPath, takeIn } from "../../workspace/page/open-page";
 import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
 import { sourceTitle, useSources } from "../store";
@@ -44,11 +44,10 @@ export async function addQuotation(path: string, paper: PaperRef, highlight: Hig
   if (!client) return false;
   try {
     // What is typed in the page is written first, so the change is made on the page as it is.
-    await pageFor(path)?.flush();
+    await flushPath(path);
     const saved = await client.append(path, quoteBlock(paper, highlight));
     useWorkspace.getState().noteChanged(saved.meta);
-    const open = pageFor(path);
-    if (open && !open.adopt(saved)) reloadOpenPage(path);
+    takeIn(saved);
     toast(`Added the quotation to “${saved.meta.title}”`, { label: "Open", run: () => useWorkspace.getState().openPath(path, "here") });
     return true;
   } catch (err) {

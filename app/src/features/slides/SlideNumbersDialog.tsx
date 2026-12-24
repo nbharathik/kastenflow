@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "../../ui/Button";
 import { Modal } from "../../ui/Modal";
 import { saveDecksWasStale } from "../../lib/vault/types";
+import { flushOpenPage } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { deckFilesChanged } from "./events";
 import { type NumberedDecks, decksWithNumbers, numbersMessage } from "./slide-numbers";
@@ -29,7 +30,8 @@ export function SlideNumbersDialog() {
     if (!client) return;
     setFound(null);
     if (!keepSaid) setError(null);
-    decksWithNumbers(client).then(setFound, (err: unknown) => setError(err instanceof Error ? err.message : String(err)));
+    // The decks are looked at as their files have them, so what is open is saved first.
+    void flushOpenPage().then(() => decksWithNumbers(client)).then(setFound, (err: unknown) => setError(err instanceof Error ? err.message : String(err)));
   };
   useEffect(() => {
     look();

@@ -6,6 +6,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { flushOpenPage } from "../workspace/page/open-page";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import type { EditorAction } from "./protocol";
@@ -163,6 +164,20 @@ describe("a save that fails", () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(await text()).toContain('value="later"');
     expect(useWorkspace.getState().toasts.at(-1)!.text).toBe("Saved “Login flow”");
+  });
+
+  it("still counts among what waits after the diagram was closed, and is written once by whatever saves that", async () => {
+    const session = await started();
+    const mend = broken();
+    session.handle({ event: "autosave", xml: withBox("left") });
+    await close(session);
+    expect(session.unsaved).toBe(false);
+    expect(await flushOpenPage()).toEqual([{ path, title: "Login flow" }]);
+    mend();
+    // Asked twice at once, as when the app is closing while “Try again” is pressed: a second try beside the first would make a copy.
+    expect(await Promise.all([flushOpenPage(), flushOpenPage()])).toEqual([[], []]);
+    expect(await text()).toContain('value="left"');
+    expect(await vault.diagrams()).toHaveLength(1);
   });
 
   it("does not put a change back over a file that changed since: it goes to a copy", async () => {

@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useGone } from "../../lib/use-kept";
 import { ErrorState } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
-import { registerFlusher } from "../workspace/page/open-page";
+import { registerWriter } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { useDeckFocus } from "./deck-focus";
 import { showDeckSaving } from "./deck-saving";
 import { deckUi, keepDeckUi, setLiveDeck } from "./deck-ui";
 import { onDeckFiles } from "./events";
+import { deckTitle, useDecks } from "./store";
 import { type KastenHost, kastenHost } from "./kasten-host";
 import { PagePickerHost } from "./PagePicker";
 import { DECK_ACTIONS } from "./deck-actions";
@@ -29,11 +30,11 @@ export function DeckView({ path }: { path: string }) {
   const loaded = read?.of === wanted ? read.loaded : null;
   const editing = useRef<{ session: EditorSession; of: object } | null>(null);
   // Quit, restart, a vault switch, a backup or a restore write the open pages first: the deck's waiting changes go with them, also while its tab is hidden.
-  const forgetFlusher = useRef<(() => void) | null>(null);
+  const forgetWriter = useRef<(() => void) | null>(null);
   const forgetSaving = useRef<(() => void) | null>(null);
   useGone(() => {
-    forgetFlusher.current?.();
-    forgetFlusher.current = null;
+    forgetWriter.current?.();
+    forgetWriter.current = null;
     forgetSaving.current?.();
     forgetSaving.current = null;
   });
@@ -103,8 +104,10 @@ export function DeckView({ path }: { path: string }) {
         onError={(message) => toast(message)}
         onSession={(session, ui) => {
           editing.current = session ? { session, of: wanted } : null;
-          forgetFlusher.current?.();
-          forgetFlusher.current = session ? registerFlusher(() => session.flush()) : null;
+          forgetWriter.current?.();
+          forgetWriter.current = session
+            ? registerWriter({ file: () => ({ path, title: deckTitle(useDecks.getState().list, path) }), flush: () => session.flush(), unsaved: () => session.unsaved })
+            : null;
           forgetSaving.current?.();
           forgetSaving.current = session ? showDeckSaving(path, session) : null;
           setLiveDeck(path, ui);

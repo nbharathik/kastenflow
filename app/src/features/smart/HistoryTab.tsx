@@ -13,6 +13,7 @@ import { describeChange } from "../review/change-words";
 import { DiffStats, DiffView } from "../review/DiffView";
 import { diffLines } from "../review/diff";
 import { authorOf, versionTime } from "../panel/history/versions";
+import { flushPath } from "../workspace/page/open-page";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
@@ -137,20 +138,16 @@ function VersionFiles({ pagePath, backend, version, newest, changes, onRestored 
     setBusy(true);
     const { toast } = useWorkspace.getState();
     try {
+      await flushPath(pagePath);
       const done = await backend.restoreVersion(pagePath, version.id);
       onRestored();
-      const back = done.commit;
-      if (back === null) toast("The code is already this version");
+      if (done.commit === null) toast("The code is already this version");
       else {
-        toast(
-          `Put the code back to ${versionTime(version.time)}`,
-          undoCommitted(back, {
-            then: async () => {
-              await reloadLists();
-              onRestored();
-            },
-          }),
-        );
+        const read = async () => {
+          await reloadLists();
+          onRestored();
+        };
+        toast(`Put the code back to ${versionTime(version.time)}`, undoCommitted(done.commit, { said: "The code is as it was before", then: read }));
       }
     } catch (err) {
       toast(message(err), "failed");

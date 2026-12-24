@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { useBoards } from "../../boards/store";
 import { newDraft } from "../../workspace/drafts";
-import { registerFlusher } from "../../workspace/page/open-page";
+import { registerWriter } from "../../workspace/page/open-page";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
 import { openPaths } from "../../workspace/tabs";
@@ -66,7 +66,15 @@ describe("moving a project to the trash", () => {
     const draft = newDraft({ kind: "page", title: "", project: "trip" });
     for (const path of [PLAN, BOARD, DECK, "library/packing.md", draft, "library/other.md"]) state().go({ view: "page", path }, "tab");
     state().openInStack(PLAN);
-    const stop = registerFlusher(async () => void (await vault.saveBody(PLAN, "Train at ten.\n", (await vault.read(PLAN)).hash)));
+    let waiting = true;
+    const stop = registerWriter({
+      file: () => ({ path: PLAN, title: "Plan" }),
+      flush: async () => {
+        if (waiting) await vault.saveBody(PLAN, "Train at ten.\n", (await vault.read(PLAN)).hash);
+        waiting = false;
+      },
+      unsaved: () => waiting,
+    });
     await ask();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Move to trash" })));
     await waitFor(() => expect(useTrashRequest.getState().request).toBeNull());
@@ -84,5 +92,15 @@ describe("moving a project to the trash", () => {
     expect((await vault.read("library/packing.md")).text).toBe(SEED["library/packing.md"]);
     await waitFor(() => expect(useBoards.getState().list.map((b) => b.path)).toEqual([BOARD]));
     expect((await vault.decks()).map((d) => d.path)).toEqual([DECK]);
+  });
+
+  it("stays where it is while something in it cannot be saved, and says what", async () => {
+    const stop = registerWriter({ file: () => ({ path: BOARD, title: "Route" }), flush: async () => {}, unsaved: () => true });
+    await ask();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Move to trash" })));
+    await waitFor(() => expect(useTrashRequest.getState().request).toBeNull());
+    stop();
+    expect(await vault.listTrash()).toEqual([]);
+    expect(state().toasts.at(-1)!.text).toContain("Route");
   });
 });

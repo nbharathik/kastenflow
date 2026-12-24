@@ -15,7 +15,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 vi.mock("@tauri-apps/api/core", () => ({ invoke: async (command: string) => void heard.steps.push(command) }));
 
 import { useWritesOnClose } from "./close-writes";
-import { registerFlusher, registerLastWrite } from "./open-page";
+import { registerLastWrite, registerWriter } from "./open-page";
 
 function Window() {
   useWritesOnClose();
@@ -38,8 +38,14 @@ const slow = (name: string) => async () => {
   heard.steps.push(name);
 };
 
+/** An editor with edits waiting until `flush` has written them. */
+function editor(flush: () => Promise<void>): () => void {
+  let waiting = true;
+  return registerWriter({ file: () => ({ path: "library/page.md", title: "Page" }), flush: () => flush().then(() => void (waiting = false)), unsaved: () => waiting });
+}
+
 it("answers once the pages and what else waits are written", async () => {
-  forget = [registerFlusher(slow("page")), registerLastWrite(slow("chat"))];
+  forget = [editor(slow("page")), registerLastWrite(slow("chat"))];
   render(<Window />);
   await vi.waitFor(() => expect(heard.closing).not.toBeNull());
   await heard.closing!();
@@ -47,7 +53,7 @@ it("answers once the pages and what else waits are written", async () => {
 });
 
 it("waits for the rest when one of them fails", async () => {
-  forget = [registerFlusher(() => Promise.reject(new Error("disk full"))), registerLastWrite(slow("chat"))];
+  forget = [editor(() => Promise.reject(new Error("disk full"))), registerLastWrite(slow("chat"))];
   render(<Window />);
   await vi.waitFor(() => expect(heard.closing).not.toBeNull());
   await heard.closing!();
