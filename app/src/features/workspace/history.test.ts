@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { , closePane, closeTab, currentTab, focusedPane, forgetPath, goBack, goForward, HOME, initialLayout, navigate, openRight, openTab, openTabs, renamePath, reopenTab, selectTab, split, togglePin, type Layout, type Place } from "./tabs";
+import { closePane, closeTab, currentTab, focusedPane, forgetPath, goBack, goForward, HOME, initialLayout, navigate, openRight, openTab, openTabs, renamePath, reopenTab, selectTab, split, togglePin, type Layout, type Place } from "./tabs";
 
 const page = (path: string): Place => ({ view: "page", path });
 const shown = (layout: Layout) => currentTab(layout).place.path ?? currentTab(layout).place.view;
