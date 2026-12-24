@@ -294,7 +294,7 @@ describe("an undo the file does not take", () => {
     await board.undo();
     expect(toast).toHaveBeenLastCalledWith(expect.stringContaining("Not a web address"), "failed");
     await board.undo();
-    expect(toast).toHaveBeenLastCalledWith(expect.stringContaining("Not a board colour"));
+    expect(toast).toHaveBeenLastCalledWith(expect.stringContaining("Not a board colour"), "failed");
     await board.undo();
     expect(await node("t")).toMatchObject({ x: 400, y: 0 });
     expect(await node("r")).toMatchObject({ url: "https://example.com", color: "3" });
