@@ -110,14 +110,24 @@ export class PageSession {
     return this.noteId;
   }
 
-  /** The typing that waits to be written, if any. */
-  get pendingBody(): string | null {
-    return this.body;
+  /** What is kept of the typing in case the app ends now: the words that cannot be written, else what waits to be. */
+  get keeps(): string | null {
+    return this.lost ?? this.body;
   }
 
   /** The title that was typed and is not saved, if any. */
   get typedTitle(): string | null {
     return this.title;
+  }
+
+  /** The page's words when the editor could not turn them into Markdown: they are all there is of what was typed. */
+  get lostWords(): string | null {
+    return this.lost;
+  }
+
+  /** Those words are kept elsewhere now, so this page has nothing left to save. */
+  giveUpWords(): void {
+    this.lost = null;
   }
 
   /** Where the note is now; a rename can move it. */
@@ -176,8 +186,8 @@ export class PageSession {
   /** The app moved or renamed the page's file from elsewhere (a drag in the sidebar): what is typed next goes to where it is now. */
   moved(to: string): void {
     this.notePath = to;
-    // What is kept of the typing that waits goes along.
-    if (this.body !== null) this.events.onUnsaved?.(this.body, this.hash);
+    // What is kept of the typing goes along.
+    if (this.keeps !== null) this.events.onUnsaved?.(this.keeps, this.hash);
   }
 
   /** Gives up the typing that waits to the page as it starts again on `note`, joined with what the file says there: null when nothing
@@ -376,7 +386,7 @@ export class PageSession {
       this.retry = null;
       if (!this.waiting && this.lost === null) this.events.onUnsaved?.(null, this.hash);
       // Typed meanwhile: it builds on what was just written, and a new page has its path now.
-      else if (this.body !== null) this.events.onUnsaved?.(this.body, this.hash);
+      else if (this.keeps !== null) this.events.onUnsaved?.(this.keeps, this.hash);
       // Never "Saved" while words the editor could not write are still only in the crash copy.
       this.events.onState(this.waiting ? "edited" : this.lost !== null ? "failed" : "saved");
     } catch (err) {
@@ -387,7 +397,7 @@ export class PageSession {
       if (body !== null && this.body === null) this.body = body;
       if (await this.recovered()) return;
       // A title that was not taken is kept beside the text, should the app end before the next try.
-      if (this.title !== null) this.events.onUnsaved?.(this.body ?? this.shown, this.hash);
+      if (this.title !== null) this.events.onUnsaved?.(this.keeps ?? this.shown, this.hash);
       this.events.onState("failed");
       this.events.onError(err instanceof Error ? err.message : String(err));
       this.tryAgainLater();

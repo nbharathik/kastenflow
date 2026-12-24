@@ -27,6 +27,8 @@ async function intoNewPage(client: VaultClient, left: Left, title: string): Prom
 /** Puts the words into their page. Null when it is not there any more, or another page has its place. */
 async function intoPage(client: VaultClient, left: Left): Promise<string | null> {
   const { path } = left;
+  // In place of the page they would take its headings, tables and links away.
+  if (left.words) return null;
   const note: NoteFile | null = await client.read(path).catch((err: unknown) => (missing(err) ? null : Promise.reject(err)));
   if (!note) return null;
   const how = toRestore(left, note, splitFrontmatter(note.text).body);

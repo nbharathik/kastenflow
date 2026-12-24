@@ -13,11 +13,11 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { nowAt } from "../drafts";
 import { settleStats } from "../note-stats";
 import { useWorkspace } from "../store";
-import { keepsTyping } from "./kept-typing";
-import { flushOpenPage, pageView, passTyping, registerPage, type PageView } from "./open-page";
+import { keepsTyping, leaveWords } from "./kept-typing";
+import { flushOpenPage, heldOpen, pageView, passTyping, registerPage, shareSaved, type PageView } from "./open-page";
 import { PageSession } from "./page-session";
 import { saveStates, type SaveStates } from "./save-state";
-import { forgetLegacy, keepUnsaved, legacyUnsavedFor, toRestore, unsavedFor, writeUnsavedNow } from "./unsaved";
+import { forgetLegacy, keepUnsaved, legacyUnsavedFor, setAside, toRestore, unsavedFor, writeUnsavedNow } from "./unsaved";
 
 export interface LoadedNote {
   note: NoteFile;
@@ -80,6 +80,7 @@ export function useNoteSession(client: VaultClient, path: string) {
     (last: PageSession | null, leaving: boolean) => {
       if (!last) return;
       retired.add(last);
+      if (client.kind !== "preview") leaveWords(last);
       const path = last.path;
       const done = last.close().then(() => {
         // The lists (dashboard, calendar, cards) take in the new counts now, not up to 2 s after.
@@ -108,8 +109,14 @@ export function useNoteSession(client: VaultClient, path: string) {
       let base = note;
       let restored = false;
       let retitled: string | undefined;
-      if (pending === null && !kept) {
+      // What another pane has typed in this page and not saved yet is not left over: it comes with that pane's save.
+      if (pending === null && !kept && !heldOpen(note.meta.path, session.current)) {
         let unsaved = unsavedFor(note.meta.path);
+        // Words that could not be written as the page never take its place: they stay among what was left.
+        if (unsaved?.words) {
+          setAside(note.meta.path, unsaved);
+          unsaved = null;
+        }
         // Typing kept before 1.2.5 names no vault: it is offered once, and only to the note whose id it carries.
         let legacy = false;
         if (!unsaved) {
@@ -139,11 +146,14 @@ export function useNoteSession(client: VaultClient, path: string) {
       }
       const next = new PageSession(client, note.meta.path, base, {
         onState: (state) => says.say(state),
-        onNote: (saved) => workspace.noteChanged(saved.meta),
+        onNote: (saved) => {
+          workspace.noteChanged(saved.meta);
+          shareSaved(next, saved);
+        },
         onRenamed: (from, renamed) => {
           // Typing that still waits to be written follows the note to its new path (it is written next, and
           // forgotten then), so a crash between the rename and that write loses nothing.
-          keepTyping(next.pendingBody, next.currentHash);
+          keepTyping(next.keeps, next.currentHash);
           void useWorkspace.getState().renamed(from, renamed);
         },
         onUnsaved: (body, hash) => keepTyping(body, hash),

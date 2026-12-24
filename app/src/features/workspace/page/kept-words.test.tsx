@@ -11,8 +11,8 @@ import { MemoryVault } from "../preview/memory-vault";
 import { useWorkspace } from "../store";
 import { KeptWords } from "./KeptWords";
 import { showKeptWords, tellKeptWords, useKeptWords } from "./kept-words";
-import { flushOpenPage } from "./open-page";
-import { keepUnsaved, leftUnsaved, nextRun, writeUnsavedNow, type Unsaved } from "./unsaved";
+import { flushOpenPage, unsavedNow } from "./open-page";
+import { keepUnsaved, leftUnsaved, nextRun, unsavedFor, writeUnsavedNow, type Unsaved } from "./unsaved";
 import { useNoteSession } from "./use-note-session";
 
 const PLAN = "library/plan.md";
@@ -159,5 +159,48 @@ describe("words left by an earlier run", () => {
     act(() => void notice.action!.run());
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
     vi.unstubAllGlobals();
+  });
+});
+
+describe("words the editor could not turn into the page's Markdown", () => {
+  const BODY = "Buy milk\n\nWalk\n";
+  const open = async () => {
+    const page = renderHook(() => useNoteSession(vault, PLAN));
+    await waitFor(() => expect(page.result.current.loaded?.body).toBe(BODY));
+    return page;
+  };
+
+  it("are set aside as the page is left, and never put in place of the page", async () => {
+    const first = await open();
+    act(() => first.result.current.session.current!.failEdit("Buy milk and a table", "This page could not be written"));
+    expect(unsavedFor(PLAN)).toMatchObject({ body: "Buy milk and a table", words: true });
+    first.unmount();
+    await waitFor(() => expect(notices()).toContain("“Plan” could not be saved as it was typed, so its words are kept on this computer"));
+    // Trying again would not help: they do not hold back an update or another vault.
+    expect(unsavedNow()).toEqual([]);
+
+    const second = await open();
+    second.result.current.session.current!.editBody("Buy milk\n\nRun\n");
+    await act(() => flushOpenPage());
+    expect(await bodyOf(PLAN)).toBe("Buy milk\n\nRun\n");
+    expect(leftUnsaved()).toMatchObject([{ path: PLAN, body: "Buy milk and a table" }]);
+
+    look();
+    await press("Open “Plan”");
+    expect(workspace().place.path).not.toBe(PLAN);
+    expect(await bodyOf(workspace().place.path!)).toContain("Buy milk and a table");
+    expect(await bodyOf(PLAN)).toBe("Buy milk\n\nRun\n");
+    expect(leftUnsaved()).toEqual([]);
+  });
+
+  it("stay in the list when a crash left them and the page is opened and typed in", async () => {
+    const { hash, meta } = await vault.read(PLAN);
+    left([PLAN, { title: "Plan", body: "Buy milk and a table", base: hash, id: meta.id, words: true }]);
+    const page = await open();
+    page.result.current.session.current!.editBody("Buy milk\n\nRun\n");
+    await act(() => flushOpenPage());
+    writeUnsavedNow();
+    expect(await bodyOf(PLAN)).toBe("Buy milk\n\nRun\n");
+    expect(leftUnsaved()).toMatchObject([{ path: PLAN, title: "Plan", body: "Buy milk and a table" }]);
   });
 });

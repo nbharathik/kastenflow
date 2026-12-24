@@ -211,9 +211,11 @@ export function keepNotSaved(): void {
   }
 }
 
-/** Whether an editor that is open has edits for `path` that are not in the file: they are that editor's to save, not left behind. */
-export const heldOpen = (path: string): boolean =>
-  [...open].some((e) => among(e.session.path, [path]) && e.session.unsaved) || [...writers].some((writer) => among(writer.file().path, [path]) && writer.unsaved());
+/** Whether an editor that is open (but for the page of `mine`) has edits for `path` that are not in the file: they are that editor's
+ * to save, not left behind. */
+export const heldOpen = (path: string, mine: PageSession | null = null): boolean =>
+  [...open].some((e) => e.session !== mine && among(e.session.path, [path]) && e.session.unsaved) ||
+  [...writers].some((writer) => among(writer.file().path, [path]) && writer.unsaved());
 
 /** The files something open has edits for that are not in them now. */
 export const unsavedNow = (): NotSaved[] => filesOf(holders(null).filter((one) => one.unsaved()));
@@ -235,6 +237,13 @@ export function passTyping(session: PageSession | null): void {
 export function takeIn(note: NoteFile): void {
   for (const entry of [...open]) {
     if (among(entry.session.path, [note.meta.path]) && !entry.session.adopt(note)) entry.reload();
+  }
+}
+
+/** Has the other panes open on a page show what one of them saved, and build on it: to them it is no change from outside the app. */
+export function shareSaved(by: PageSession, note: NoteFile): void {
+  for (const { session, reload } of [...open]) {
+    if (session !== by && session.currentHash !== note.hash && among(session.path, [note.meta.path]) && !session.adopt(note)) reload();
   }
 }
 

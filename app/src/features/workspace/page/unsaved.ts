@@ -30,7 +30,7 @@ export interface Unsaved {
   retitled?: string;
   /** What the page was going to be, for one that was never made. */
   draft?: DraftSpec;
-  /** These are words to copy, not the whole text of the file (a whiteboard's). */
+  /** These are words to copy, not the text of the file: a whiteboard's, or a page's that the editor could not turn into Markdown. */
   words?: boolean;
   at: number;
   /** When the person was first shown that it was left. Last in what is stored, where the sweep looks for it. */
@@ -57,10 +57,13 @@ const spelledKey = (path: string) => `${PREFIX}${fileRoot() ?? ""}\u0000${path}`
 /** Before 1.2.5 a draft was kept under its path alone, whatever the vault. */
 const legacyKey = (path: string) => `${PREFIX}${path}`;
 
+/** Ends the path in the key of words that were set aside. */
+const ASIDE = "\u0001";
+
 /** The path a stored key is about, when it is in this vault or in none (`legacyKey`). */
 function pathOf(at: string): string | null {
   if (!at.startsWith(PREFIX)) return null;
-  const rest = at.slice(PREFIX.length);
+  const rest = at.slice(PREFIX.length).split(ASIDE)[0]!;
   const cut = rest.indexOf("\u0000");
   if (cut < 0) return rest;
   return vaultKey(rest.slice(0, cut)) === vaultKey(fileRoot()) ? rest.slice(cut + 1) : null;
@@ -81,6 +84,19 @@ export function keepUnsaved(path: string, unsaved: Unsaved | null): void {
     if (large && idle) idle(() => writeUnsavedNow(), { timeout: LARGE_DELAY_MS });
     else writeUnsavedNow();
   }, large ? LARGE_DELAY_MS : DELAY_MS);
+}
+
+/** Sets words for `path` aside: among what was left (`leftUnsaved`), where what is typed in that file next does not take their place.
+ * Answers false when there was no room, and they are where they were. */
+export function setAside(path: string, unsaved: Unsaved): boolean {
+  try {
+    store(`${key(path)}${ASIDE}${unsaved.at}`, JSON.stringify(unsaved));
+  } catch {
+    return false;
+  }
+  keepUnsaved(path, null);
+  writeUnsavedNow();
+  return true;
 }
 
 const quota = (err: unknown) => err instanceof DOMException && (err.name === "QuotaExceededError" || err.code === 22 || err.name === "NS_ERROR_DOM_QUOTA_REACHED");
@@ -223,7 +239,7 @@ export function leftUnsaved(now = Date.now()): Left[] {
   const left: Left[] = [];
   for (const at of storedKeys()) {
     const path = at && pathOf(at);
-    if (!path || inHand.has(key(path)) || waiting.has(at)) continue;
+    if (!path || (inHand.has(key(path)) && !at.includes(ASIDE)) || waiting.has(at)) continue;
     try {
       const unsaved = read(at, now);
       if (unsaved) left.push({ ...unsaved, key: at, path });

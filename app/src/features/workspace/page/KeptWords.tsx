@@ -86,7 +86,7 @@ export function KeptWords() {
         Words that were not saved
       </h2>
       <div className="ui-dialog-body min-h-0">
-        <p>KastenFlow closed before these could be saved. They are only on this computer.</p>
+        <p>These could not be saved in the vault. They are only on this computer.</p>
         <ul className="min-h-0 overflow-y-auto">
           {list.map((left) => (
             <Entry key={left.key} left={left} />
