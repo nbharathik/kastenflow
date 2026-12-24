@@ -28,6 +28,7 @@ it("puts the actions that do not fit into More, where they still work", () => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 100 } as DOMRect);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(330);
   const find = vi.fn();
+  const off = vi.fn();
   render(
     <PaneBar
       back={step(false)}
@@ -37,12 +38,18 @@ it("puts the actions that do not fit into More, where they still work", () => {
         { id: "new", label: "New", icon: "plus", onSelect: vi.fn() },
         { id: "filter", label: "Filter", icon: "filter", onSelect: vi.fn() },
         { id: "find", label: "Find", icon: "search", onSelect: find },
+        { id: "empty", label: "Empty the trash", icon: "trash", disabled: true, onSelect: off },
       ]}
     />,
   );
   expect(screen.getByRole("button", { name: "New" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Find" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "More" }));
+  // One that is off is off there too, and the arrows pass it by.
+  const empty = screen.getByRole("menuitem", { name: "Empty the trash" });
+  expect(empty.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(empty);
+  expect(off).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("menuitem", { name: "Find" }));
   expect(find).toHaveBeenCalledOnce();
 });

@@ -8,14 +8,21 @@
     justify-content: center;
     pointer-events: none;
   }
-  .ui-pickbar-place:not(.is-inline) {
-    container-type: inline-size;
+  /* In a narrow list the keys go first, then the words of what has an icon (PickBar.tsx measures it); only then does it take a second line. */
+  .ui-pickbar[data-tight] .ui-kbd {
+    display: none;
   }
-  /* In a narrow list the keys go before the words wrap. */
-  @container (max-width: 560px) {
-    .ui-pickbar .ui-kbd {
-      display: none;
-    }
+  .ui-pickbar:is([data-tight="icons"], [data-tight="lines"]) .ui-pickbar-action > svg + .ui-pickbar-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ui-pickbar:is([data-tight="icons"], [data-tight="lines"]) .ui-pickbar-action:has(> svg) {
+    position: relative;
+    width: var(--control);
+    padding: 0;
   }
   /* In the flow at the end of what scrolls: over the rows until the last one is reached, and then after it. */
   .ui-pickbar-place.is-foot {
@@ -50,9 +57,10 @@
     color: var(--color-ink);
     font-size: var(--text-13);
     pointer-events: auto;
+    /* It comes at once and leaves softly. */
     transition:
-      opacity var(--motion-base) var(--ease-standard),
-      translate var(--motion-base) var(--ease-standard);
+      opacity var(--motion-fast) var(--ease-standard),
+      translate var(--motion-fast) var(--ease-standard);
   }
   @starting-style {
     .ui-pickbar {
@@ -187,12 +195,18 @@
   .ui-panebar-crumb > :is(button, span:not([aria-hidden])) {
     display: flex;
     min-width: 0;
-    max-width: 260px;
     height: var(--control-sm);
     align-items: center;
     gap: 6px;
     padding: 0 6px;
     border-radius: var(--radius-sm);
+  }
+  /* Where you are is written out as long as there is room; what leads there is not. */
+  .ui-panebar-crumb > :not([aria-current], [aria-hidden]) {
+    max-width: 260px;
+  }
+  .ui-panebar-crumb:last-child {
+    flex-shrink: 9999;
   }
   .ui-panebar-crumb > button:hover {
     background: var(--color-hover);
@@ -202,7 +216,6 @@
     background: var(--color-selected);
   }
   .ui-panebar-crumb > [aria-current] {
-    max-width: none;
     color: var(--color-ink);
     font-weight: 500;
   }

@@ -2,7 +2,7 @@
 // height. In a grouped list each group has a window of its own, so headers
 // still stick. The list's keys find a row that is not drawn through it.
 
-import { Fragment, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { useWindow } from "../lib/use-window";
 import { useRowList } from "./RowList";
@@ -19,6 +19,8 @@ interface RowWindowProps {
   /** One row. It is called for the rows in view as they change, so give it a memoised component. */
   children: (id: string) => ReactNode;
 }
+
+const nothing = () => () => {};
 
 export function RowWindow({ ids, height = 34, children }: RowWindowProps) {
   const keys = useRowList()?.keys;
@@ -37,7 +39,16 @@ export function RowWindow({ ids, height = 34, children }: RowWindowProps) {
     keys.windows.add(find);
     return () => void keys.windows.delete(find);
   }, [keys]);
+  // A group above that folds or grows moves this one, and neither scrolls nor resizes anything: looked at again whenever the list has changed.
+  const shape = () => keys?.drawn;
+  const drawn = useSyncExternalStore(keys ? keys.subscribe : nothing, shape, shape);
+  const { measure } = windowed;
+  useLayoutEffect(measure, [measure, drawn]);
   const { start, end } = windowed.range;
+  // The row with the focus may just have been scrolled out of what is drawn.
+  useLayoutEffect(() => {
+    keys?.keepFocus();
+  }, [keys, start, end]);
   return (
     <div ref={windowed.list} role="presentation" style={{ paddingTop: windowed.before, paddingBottom: windowed.after }}>
       {ids.slice(start, end).map((id) => (
