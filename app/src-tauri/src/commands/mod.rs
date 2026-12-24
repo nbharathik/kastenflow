@@ -3,6 +3,7 @@
 
 pub mod agent_modes;
 pub mod agents;
+pub mod animations;
 pub mod annotations;
 pub mod assets;
 pub mod batch;
