@@ -16,8 +16,9 @@ const pickBlock = (page: () => EditorView | null) => (code: CodeEditor) => {
     return at < 0;
   });
   if (at < 0) return false;
-  view.focus();
+  // The focus after the selection: with the caret still in the code, the page would hand it straight back.
   view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+  view.focus();
   return true;
 };
 
