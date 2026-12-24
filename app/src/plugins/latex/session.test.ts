@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { leftUnsaved, nextRun, unsavedFor, writeUnsavedNow } from "../../features/workspace/page/unsaved";
 import { useDiagnostics } from "./diagnostics";
 import { useLatexPrefs } from "./prefs";
 import { Session } from "./session";
@@ -262,6 +263,40 @@ describe("a LaTeX session", () => {
     land();
     await opening;
     expect(again.textOf(MAIN)).toBe(typed("the last words"));
+    again.dispose();
+  });
+
+  it("puts back what could not be saved the next time the app opens the document, and keeps nothing that is on disk", async () => {
+    useLatexPrefs.getState().set({ autoBuild: false });
+    const t = await started();
+    t.backend.saveSource.mockRejectedValue(new Error("disk full"));
+    const base = (await t.backend.source(MAIN)).hash;
+    t.session.edit(MAIN, typed("the last words"));
+    await vi.advanceTimersByTimeAsync(600);
+    writeUnsavedNow();
+    nextRun();
+    expect(leftUnsaved()).toMatchObject([{ path: MAIN, title: "main.tex", body: typed("the last words"), base }]);
+
+    const later = fakeBackend(t.disk);
+    const again = new Session(later.backend, DOC);
+    await again.start();
+    expect(again.textOf(MAIN)).toBe(typed("the last words"));
+    expect(again.snapshot().notice?.text).toMatch(/put back/);
+    await vi.advanceTimersByTimeAsync(500);
+    // As typed on the version it was typed on, whatever the file says now.
+    expect(later.backend.saveSource).toHaveBeenCalledWith(MAIN, base, typed("the last words"));
+    expect(unsavedFor(MAIN)).toBeNull();
+
+    // In the copy a conflict made it is on disk too, and so is what is typed after it.
+    later.state.saveAnswer = (path, _base, text) =>
+      path === MAIN ? { status: "conflict", copy: `${MAIN}.mine`, file: { path: MAIN, text: "theirs", hash: "h9" } } : { status: "written", file: { path, text, hash: "h10" } };
+    again.edit(MAIN, typed("mine"));
+    expect(unsavedFor(MAIN)).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(unsavedFor(MAIN)).toBeNull();
+    again.edit(MAIN, typed("mine and more"));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(unsavedFor(MAIN)).toBeNull();
     again.dispose();
   });
 

@@ -50,7 +50,7 @@ export function leaseBoard(path: string, load: () => Promise<BoardController>, o
     made.board.then(
       (board) => {
         if (entries.get(path) !== made) return;
-        made.forget = registerWriter({ file: () => ({ path, title: board.title }), flush: () => board.flush(), unsaved: () => board.unsaved });
+        made.forget = registerWriter({ file: () => ({ path, title: board.title }), flush: () => board.flush(), unsaved: () => board.unsaved, words: () => board.words.text() || null });
       },
       () => {
         if (entries.get(path) === made) entries.delete(path);

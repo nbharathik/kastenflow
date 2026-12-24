@@ -42,9 +42,9 @@ export interface SessionEvents {
   onRecheck?(): void;
 }
 
-/** Whether a read failed because the note is not there, as both vaults
+/** Whether a call failed because the file is not there, as both vaults
  * say it, rather than for any other reason. */
-const missing = (err: unknown) => (err instanceof Error ? err.message : String(err)).startsWith("No note at ");
+export const missing = (err: unknown) => /^No (?:note|board) at /.test(err instanceof Error ? err.message : String(err));
 
 /** The frontmatter keys a page is drawn from. What else the frontmatter says (a property, a tag) is shown from the lists. */
 const DRAWN = ["title", "icon", "cover", "font", "width", "text", "locked", "opens", "layout"] as const;
@@ -115,6 +115,11 @@ export class PageSession {
     return this.body;
   }
 
+  /** The title that was typed and is not saved, if any. */
+  get typedTitle(): string | null {
+    return this.title;
+  }
+
   /** Where the note is now; a rename can move it. */
   get path(): string {
     return this.notePath;
@@ -171,6 +176,8 @@ export class PageSession {
   /** The app moved or renamed the page's file from elsewhere (a drag in the sidebar): what is typed next goes to where it is now. */
   moved(to: string): void {
     this.notePath = to;
+    // What is kept of the typing that waits goes along.
+    if (this.body !== null) this.events.onUnsaved?.(this.body, this.hash);
   }
 
   /** Gives up the typing that waits to the page as it starts again on `note`, joined with what the file says there: null when nothing
@@ -368,6 +375,8 @@ export class PageSession {
       if (this.retry) clearTimeout(this.retry);
       this.retry = null;
       if (!this.waiting && this.lost === null) this.events.onUnsaved?.(null, this.hash);
+      // Typed meanwhile: it builds on what was just written, and a new page has its path now.
+      else if (this.body !== null) this.events.onUnsaved?.(this.body, this.hash);
       // Never "Saved" while words the editor could not write are still only in the crash copy.
       this.events.onState(this.waiting ? "edited" : this.lost !== null ? "failed" : "saved");
     } catch (err) {
@@ -377,6 +386,8 @@ export class PageSession {
       for (const [key, value] of header) if (!this.header.has(key)) this.header.set(key, value);
       if (body !== null && this.body === null) this.body = body;
       if (await this.recovered()) return;
+      // A title that was not taken is kept beside the text, should the app end before the next try.
+      if (this.title !== null) this.events.onUnsaved?.(this.body ?? this.shown, this.hash);
       this.events.onState("failed");
       this.events.onError(err instanceof Error ? err.message : String(err));
       this.tryAgainLater();
@@ -453,6 +464,7 @@ export class PageSession {
       this.failures = 0;
       if (this.retry) clearTimeout(this.retry);
       this.retry = null;
+      this.events.onUnsaved?.(null, this.hash);
       this.events.onState("failed");
       this.events.onError("This page was moved or deleted outside KastenFlow, so that change was not saved");
       return true;

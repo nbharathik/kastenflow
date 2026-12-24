@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { listKits, openVault, vaultChoices, type VaultChoices } from "../../lib/api";
 import type { KitInfo } from "../../lib/vault/types";
 import { BrandMark } from "../../ui/BrandMark";
-import { writeEverything } from "../workspace/page/before-exit";
+import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { Icon } from "../../ui/Icon";
 import { FolderPicker } from "./FolderPicker";
 import { askToKeepSafe } from "../backup/told-up-front";
@@ -62,8 +62,8 @@ export function VaultChooser({ problem, onCancel }: { problem?: string | null; o
     setBusy(label);
     setError(null);
     try {
-      // What was typed a moment ago stays with the vault it belongs to.
-      await writeEverything();
+      // What was typed a moment ago stays with the vault it belongs to; what cannot be saved keeps this one open.
+      await writeEverythingOrStop();
       const starter = create ? kits.find((k) => k.id === kit) : undefined;
       if (starter) openOnFirstRun(starter.home);
       if (create) askToKeepSafe();

@@ -154,6 +154,13 @@ again on the new computer. More ways to back up are under
 - Settings → History and backup has a **Vault health** card with a line for each area: saving and indexing, history and backup, changes made outside KastenFlow (conflict copies), proposed changes, references and files (broken links, missing pictures, damaged history; **Check now** runs the check), the pictures of diagrams, search by meaning, and whether the diagram editor and the browser, which some features need, are on. Looking at it changes nothing. A problem has a button to the item itself or to a preview of the repair, such as moving a conflict copy to the trash, making the page a broken link points to, or drawing a diagram's picture again; nothing is repaired until you confirm.
 - A board, a deck or a diagram shown in a page gets a small **Updated** chip when it changes while the page is open; click the chip to put it away.
 
+### When something cannot be saved
+
+What you type is saved as you go, and it is saved first whenever something else is about to change, move, export or hand on the page it is in. When a file cannot be written (the disk is full, the vault's folder is away), KastenFlow keeps trying and says which page it is.
+
+- **Quitting waits for the save.** When it cannot be made, KastenFlow names the page and asks: **Try again**, **Stay here**, or **Keep the words and quit**, which keeps them on this computer. An update and opening another vault stop there instead, and name the page.
+- **Words that were kept are offered when it next opens**, after a crash too: "Words from 2 pages were not saved last time", with **Look**. The list says where each is from and how it starts. **Open** puts the words back where they belong (in a copy beside the page when both changed the same lines), **Copy** copies them, and **Drop** lets them go, with **Undo**. Opening the page itself puts them back as well. **Words that were not saved** in the palette opens the list for as long as there is something in it.
+
 ## Projects
 
 A project is a folder with its own page; see [Your vault](#your-vault). The **Projects** page shows them all at once.
@@ -606,7 +613,8 @@ AI is optional, and you bring the model.
   Settings → Desktop shows the exact command.
 - **Closing the window keeps KastenFlow running** in the tray (or the Dock on
   a Mac), so capture, backups and any chat that is working carry on. The tray menu opens KastenFlow,
-  starts a quick capture, backs up now, gets the latest or quits. Turn
+  starts a quick capture, backs up now, gets the latest or quits. Quitting saves
+  what is open first, and asks when something [cannot be saved](#when-something-cannot-be-saved). Turn
   off **Keep running when the window closes** in Settings → Desktop to
   quit when the window closes.
 - **Notifications** say when a backup keeps failing, an update is
@@ -791,7 +799,7 @@ Backup (restoring a point in time is under History), and the status bar says how
 
 Pushes go only to a remote you set or confirmed on this computer, so a
 vault someone shares cannot send your notes elsewhere; a vault that names
-one waits for **Back up now**. Protect the remote's main branch against
+one waits until you choose **Back up there** in Settings → Backup. Protect the remote's main branch against
 force pushes and deletion: it is the one copy no local process can
 destroy.
 
@@ -802,7 +810,8 @@ destroy.
   the latest release once a day, and sends nothing else.
 - A new version shows in the status bar, with **What's new** listing the
   changes. **Install and restart** downloads it, checks its signature,
-  writes every open page and restarts into the new version. With
+  saves everything that is open and restarts into the new version. If
+  something cannot be saved, it stops and names it, and nothing is installed. With
   **Download new versions automatically** on, the download happens by
   itself and the status bar says **Restart to update**.
 - Where an update can't install itself, **Download** fetches the

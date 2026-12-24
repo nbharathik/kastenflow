@@ -10,9 +10,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { mark } from "../../../lib/trace";
 import type { NoteFile, VaultClient } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
-import { isDraft, nowAt } from "../drafts";
+import { nowAt } from "../drafts";
 import { settleStats } from "../note-stats";
 import { useWorkspace } from "../store";
+import { keepsTyping } from "./kept-typing";
 import { flushOpenPage, pageView, passTyping, registerPage, type PageView } from "./open-page";
 import { PageSession } from "./page-session";
 import { saveStates, type SaveStates } from "./save-state";
@@ -106,6 +107,7 @@ export function useNoteSession(client: VaultClient, path: string) {
       // version it was typed on, so its save joins the two or keeps a copy.
       let base = note;
       let restored = false;
+      let retitled: string | undefined;
       if (pending === null && !kept) {
         let unsaved = unsavedFor(note.meta.path);
         // Typing kept before 1.2.5 names no vault: it is offered once, and only to the note whose id it carries.
@@ -125,6 +127,7 @@ export function useNoteSession(client: VaultClient, path: string) {
         if (what === "restore" && unsaved) {
           base = { ...note, hash: unsaved.base };
           pending = unsaved.body;
+          retitled = unsaved.retitled;
           restored = true;
           if (legacy) {
             // Under its new key first, then the old one goes: it is never in neither.
@@ -138,19 +141,12 @@ export function useNoteSession(client: VaultClient, path: string) {
         onState: (state) => says.say(state),
         onNote: (saved) => workspace.noteChanged(saved.meta),
         onRenamed: (from, renamed) => {
-          if (!kept) {
-            keepUnsaved(from, null);
-            // Typing that still waits to be written follows the note to its new path (it is written next, and
-            // forgotten then), so a crash between the rename and that write loses nothing.
-            const waitingBody = next.pendingBody;
-            if (waitingBody !== null) keepUnsaved(renamed.note.meta.path, { body: waitingBody, base: next.currentHash, id: next.id, at: Date.now() });
-          }
+          // Typing that still waits to be written follows the note to its new path (it is written next, and
+          // forgotten then), so a crash between the rename and that write loses nothing.
+          keepTyping(next.pendingBody, next.currentHash);
           void useWorkspace.getState().renamed(from, renamed);
         },
-        onUnsaved: (body, hash) => {
-          // A draft's typing makes its page within moments; it has no path to keep it under.
-          if (!kept && !isDraft(next.path)) keepUnsaved(next.path, body === null ? null : { body, base: hash, id: next.id, at: Date.now() });
-        },
+        onUnsaved: (body, hash) => keepTyping(body, hash),
         onConflict: (copy, current) => {
           const ws = useWorkspace.getState();
           void ws.refresh();
@@ -200,6 +196,7 @@ export function useNoteSession(client: VaultClient, path: string) {
           });
         },
       });
+      const keepTyping = kept ? () => {} : keepsTyping(() => next);
       const says = saveStates(() => next.path);
       states.set(next, says);
       session.current = next;
@@ -235,6 +232,7 @@ export function useNoteSession(client: VaultClient, path: string) {
       );
       const { prefix, body } = splitFrontmatter(note.text);
       if (pending !== null) next.editBody(pending);
+      if (retitled !== undefined) next.rename(retitled);
       setLoaded({ note, prefix, body: pending ?? body, version: ++version.current, keep });
       mark("open:loaded", note.meta.path);
       setError(null);
