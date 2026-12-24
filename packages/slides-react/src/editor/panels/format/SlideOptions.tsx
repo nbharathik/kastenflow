@@ -11,7 +11,7 @@ import { applyLayout } from "./layout.ts";
 import { PanelSection } from "./PanelSection.tsx";
 import { stopAt, walkOptions } from "./roving.ts";
 import type { PanelProps } from "./types.ts";
-import { themeChoices } from "./themes.ts";
+import { isChosen, themeChoices } from "./themes.ts";
 import { ThemeStrip } from "./ThemeStrip.tsx";
 import { Wireframe } from "./Wireframe.tsx";
 import "./slide-options.css";
@@ -128,14 +128,14 @@ export function SlideOptions({ session, ui }: PanelProps) {
       <PanelSection id="theme" title="Theme">
         <div className="ks-sp-themes" role="listbox" aria-label="Theme" onKeyDown={(event) => walkOptions(event, 2)}>
           {themeChoices().map((choice, i, all) => {
-            const on = choice.name === theme.name;
+            const on = isChosen(choice, theme);
             return (
               <button
                 key={choice.name}
                 type="button"
                 role="option"
                 aria-selected={on}
-                tabIndex={stopAt(i, all.findIndex((c) => c.name === theme.name))}
+                tabIndex={stopAt(i, all.findIndex((c) => isChosen(c, theme)))}
                 className={`ks-btn ks-sp-theme${on ? " is-on" : ""}`}
                 onClick={() => !on && session.slides.applyTheme(choice.name)}
               >

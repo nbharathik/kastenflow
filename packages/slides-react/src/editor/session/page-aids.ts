@@ -80,7 +80,7 @@ export class PageAids {
     });
   }
 
-  setTableStyle(slideId: string, id: string, change: Partial<Pick<TableStyle, "bandedRows" | "firstColumn" | "lastRow">> & { preset?: string; headerRow?: boolean }): void {
+  setTableStyle(slideId: string, id: string, change: Partial<Pick<TableStyle, "bandedRows" | "firstColumn" | "lastRow">> & { highlightColumn?: number; highlightRow?: number; preset?: string; headerRow?: boolean }): void {
     this.s.run(() => this.s.core.apply("set_table_style", { slide: slideId, id, ...change }));
   }
 

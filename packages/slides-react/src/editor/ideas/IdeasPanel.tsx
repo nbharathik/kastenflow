@@ -14,14 +14,14 @@ const WIDTH = 124;
 
 /**
  * Design ideas for the slide on the canvas: other ways to lay out what it holds, each drawn small as it would look, and below them
- * the blocks that are ready to drop in (an agenda, a quote, a key number ...). A click does it, as one step of undo.
+ * the parts that are ready to put on it (an agenda, steps, a key number ...). A click does it, as one step of undo.
  */
 export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }): JSX.Element {
   const state = useEditor(session);
   const imageUrl = useImageUrl(session);
   const deck = useThumbDeck(state.deck);
   const slide = state.deck.slides.find((s) => s.id === state.slideId);
-  const ideas = useMemo(() => (slide ? designIdeas(state.deck, slide) : []), [state.deck, slide]);
+  const ideas = useMemo(() => (slide ? designIdeas(session.core, slide) : []), [session, state.deck, slide]);
   const number = Math.max(1, state.deck.slides.findIndex((s) => s.id === state.slideId) + 1);
 
   return (
@@ -52,9 +52,9 @@ export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }
           </div>
         )}
       </section>
-      <section aria-label="Ready-made blocks">
-        <h3 className="ks-ideas-head">Blocks</h3>
-        <p className="ks-ideas-note">Each one is dropped on the slide as a group, in the theme's colours, with words to write over.</p>
+      <section aria-label="Ready-made parts">
+        <h3 className="ks-ideas-head">Ready-made parts</h3>
+        <p className="ks-ideas-note">Put one on the slide in the theme's type and colours, and write over its words.</p>
         <ul className="ks-ideas-blocks">
           {BLOCKS.map((block) => (
             <li key={block.kind}>

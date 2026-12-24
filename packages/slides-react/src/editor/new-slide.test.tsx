@@ -93,9 +93,9 @@ describe("a new deck's second slide", () => {
     const thumbs = view.container.querySelectorAll(".ks-thumb .ks-slide");
     expect(thumbs).toHaveLength(2);
     expect(view.container.querySelectorAll('[data-el="master-number"]'), "no number on either slide").toHaveLength(0);
-    // Turned on in the deck's options, the number is drawn on both.
+    // Turned on in the deck's options, the number is drawn on the second; a title slide is slide 1 without saying so.
     act(() => session.slides.setSlideNumbers(true));
-    expect(view.container.querySelectorAll('[data-el="master-number"]')).toHaveLength(2);
+    expect(view.container.querySelectorAll('[data-el="master-number"]')).toHaveLength(1);
   });
 });
 

@@ -1,20 +1,29 @@
-// Doing an idea, and putting a block on the slide: each is one engine call, so each is one step of undo.
+// Doing an idea, and putting a ready-made part on the slide: each is one engine call, so each is one step of undo.
 
-import type { EditorSession } from "../session/session.ts";
+import type { Element } from "@kasten-slides/wasm";
+
 import { freeBox } from "../insert-composite.ts";
-import { type BlockKind, blockElement, blockSpec } from "./blocks.ts";
+import type { EditorSession } from "../session/session.ts";
+import { type BlockKind, blockSpec } from "./blocks.ts";
+import { isEmptySlot } from "./content.ts";
 import type { Idea } from "./ideas.ts";
 
 /** Lays the idea on the slide it was worked out for. Answers whether it was done. */
 export function applyIdea(session: EditorSession, idea: Idea): boolean {
-  const done = session.run(() => session.core.applyBatch(idea.operations));
-  return done !== undefined;
+  return session.run(() => session.core.applyBatch(idea.operations)) !== undefined;
 }
 
-/** Puts a block on the shown slide in the largest free place, selected; answers the id of the group. */
+/** Whether something other than the title is on the slide. A slot nobody filled is nothing. */
+const holdsMore = (elements: readonly Element[]): boolean => elements.some((element) => element.placeholder !== "title" && !isEmptySlot(element));
+
+/** Puts a part on the shown slide, selected: under the title when that room is free, else in the largest free place. Answers its id. */
 export function insertBlock(session: EditorSession, kind: BlockKind): string | undefined {
-  const spec = blockSpec(kind);
   const { w, h } = session.deck.size;
-  const box = freeBox(session, { w: Math.round(w * spec.size.w), h: Math.round(h * spec.size.h) });
-  return session.elements.insert([blockElement(kind, box, w)])[0];
+  const { size } = blockSpec(kind);
+  const area = holdsMore(session.slide.elements) ? { area: freeBox(session, { w: Math.round(w * size.w), h: Math.round(h * size.h) }) } : {};
+  const done = session.run(() => session.core.apply("add_part", { slide: session.slide.id, part: kind, ...area }));
+  if (!done) return undefined;
+  session.setTool("select");
+  session.select([done.output.id]);
+  return done.output.id;
 }

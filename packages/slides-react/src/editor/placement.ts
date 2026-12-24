@@ -75,6 +75,22 @@ export function cornerBox(size: { w: number; h: number }, corner: Corner, slide:
   return { x: Math.round(x), y: Math.round(slide.h - CORNER.bottom - size.h), w: size.w, h: size.h };
 }
 
+/**
+ * The corner itself or, when something small stands at the foot of the slide there (its number, the name of the talk),
+ * the place beside or over that; undefined when neither is free.
+ */
+function inCorner(size: { w: number; h: number }, obstacles: readonly Box[], slide: { w: number; h: number }, corner: Corner): Box | undefined {
+  const inTheWay = (box: Box): Box | undefined => obstacles.find((o) => crosses(inflate(o, 4), box));
+  const there = cornerBox(size, corner, slide);
+  const taken = inTheWay(there);
+  if (!taken) return there;
+  if (taken.y < slide.h * 0.8) return undefined;
+  const beside = { ...there, x: Math.round(corner === "bottom-right" ? taken.x - GAP / 2 - size.w : taken.x + taken.w + GAP / 2) };
+  const over = { ...there, y: Math.round(taken.y - GAP / 2 - size.h) };
+  const near = corner === "bottom-right" ? [beside, over] : [over, beside];
+  return near.find((box) => box.x >= 0 && box.x + box.w <= slide.w && box.y >= 0 && !inTheWay(box));
+}
+
 /** How far each element put over the others is moved from the one before it, so that it does not hide exactly behind it. */
 const CASCADE = 24;
 
@@ -86,8 +102,8 @@ const CASCADE = 24;
  */
 export function boxFor(size: { w: number; h: number }, obstacles: readonly Box[], slide: { w: number; h: number }, corner?: Corner): Box {
   if (corner) {
-    const there = cornerBox(size, corner, slide);
-    if (!obstacles.some((o) => crosses(inflate(o, 4), there))) return there;
+    const there = inCorner(size, obstacles, slide, corner);
+    if (there) return there;
   }
   const frame: Box = { x: MARGIN.x, y: MARGIN.y, w: slide.w - 2 * MARGIN.x, h: slide.h - 2 * MARGIN.y };
   const free = largestFree(

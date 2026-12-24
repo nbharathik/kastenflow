@@ -104,7 +104,7 @@ describe("the layouts of a deck in the New slide menu", () => {
     const { picker, session } = await menu();
     const option = within(picker).getByRole("option", { name: "Poster" });
     expect(option.textContent).toContain("Yours");
-    expect(within(picker).getByRole("option", { name: "Title + body" }).textContent).not.toContain("Yours");
+    expect(within(picker).getByRole("option", { name: "Text" }).textContent).not.toContain("Yours");
     expect(picker.querySelectorAll(".ks-lt .ks-slide")).toHaveLength(session.deck.theme.layouts.length);
     const thumb = option.querySelector(".ks-lt");
     expect(thumb?.querySelectorAll("[data-master]").length, "the stripe of the layout").toBeGreaterThan(0);
@@ -238,11 +238,11 @@ describe("the layout designer", () => {
 
   it("opens the layout on the editor's own canvas, its slots as boxes with what they ask for", async () => {
     const { root } = await designer();
-    expect(root.getAttribute("aria-label")).toBe("Edit layout Title + body");
+    expect(root.getAttribute("aria-label")).toBe("Edit layout Text");
     expect(root.textContent).toContain("1 slide follows it");
     expect(root.querySelector(".ks-slide")).toBeTruthy();
     expect(within(root).getByRole("button", { name: "Add slot" })).toBeTruthy();
-    expect(root.textContent).toContain("Click to add title");
+    expect(root.textContent).toContain("Click to add the one thing this slide says");
   });
 
   it("changes the layout and every slide that follows it when it is done, in one step, and leaves the words alone", async () => {
