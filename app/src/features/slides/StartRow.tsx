@@ -29,8 +29,8 @@ function WayFace({ icon, name, hint }: { icon: IconName; name: string; hint: str
 /**
  * "Start a new presentation": a blank one, one from a page or an outline, and a PowerPoint file brought in. Each card makes the deck at
  * once and opens it; the templates are not a strip here (they took much room), they are in the New deck form (a name, a shape, your own
- * templates) one press away. The deck is called "Untitled presentation" until it is named in the editor, so starting one never asks
- * a question first.
+ * templates) one press away. The deck takes its name from the title of its first slide until it is named in the editor, so starting one
+ * never asks a question first.
  */
 export function StartRow({ onGallery }: { onGallery(): void }) {
   const [making, setMaking] = useState<string | null>(null);

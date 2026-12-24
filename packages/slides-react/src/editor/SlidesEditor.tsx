@@ -24,6 +24,7 @@ import { RecoveryHost } from "./recovery/RecoveryHost.tsx";
 import { DeckFonts } from "./fonts/DeckFonts.tsx";
 import { EditorWebPreview } from "./preview/EditorWebPreview.tsx";
 import { EditorSession, type SessionOptions } from "./session/session.ts";
+import { followTitle } from "./titlebar/follow-title.ts";
 import { TitleBar } from "./titlebar/TitleBar.tsx";
 import { Toolbar } from "./toolbar/Toolbar.tsx";
 import { EditorUi, type EditorActions } from "./ui-state.ts";
@@ -100,6 +101,7 @@ export function SlidesEditor({ text, host, actions, onSession, onError, theme, c
       if (!loaded) return null;
       try {
         const session = new EditorSession(DeckEngine.open(text), host, { onError });
+        followTitle(session);
         const ui = new EditorUi();
         if (startUi.current) applySnapshot(session, ui, startUi.current);
         readyWhenNew(session);
