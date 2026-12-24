@@ -12,7 +12,9 @@ import { useWorkspace } from "../features/workspace/store";
 import { initialLayout } from "../features/workspace/tabs";
 import { useShell } from "../lib/store";
 import { AppShell } from "./AppShell";
-import { availableNav, defaultPinned, findNav, SETTINGS_NAV } from "./nav";
+import { choose, click, noRow, row, titles, unfold } from "./sidebar/test-tree";
+import { forgetTree } from "./sidebar/tree-state";
+import { availableNav, defaultPinned, findNav } from "./nav";
 
 const SEED = {
   "library/welcome.md": "---\nid: 01K5Y2WE1C0MEPAGE000000001\ntitle: Welcome\nicon: 👋\n---\nHello [[Roadmap]].\n",
@@ -45,8 +47,9 @@ async function renderShell() {
 
 beforeEach(() => {
   localStorage.clear();
+  forgetTree();
   // The sidebar's views as they are before anyone arranges them.
-  usePrefs.setState({ navPinned: null, moreViews: false, foldedSections: [] });
+  usePrefs.setState({ navPinned: null, sidebarSections: null, sidebarOff: null, foldedSections: [] });
   vault = new MemoryVault(SEED);
   useWorkspace.setState({ client: null, ready: false, notes: [], ...derive(initialLayout()), stack: [], stackOpen: false, recent: [], toasts: [] });
   useShell.setState({ sidebarOpen: true, focusMode: false, paletteOpen: false, shortcutsOpen: false, panels: [], sourceOpen: false });
@@ -80,51 +83,42 @@ describe("AppShell", () => {
     expect(screen.queryByRole("navigation", { name: "Sidebar" })).toBeNull();
   }, 30_000);
 
-  it("lists the pinned views in their order, and the rest under More views", async () => {
+  it("lists the pinned views in their order, and the rest in All views", async () => {
     const sidebar = await renderShell();
     const labels = () => [...sidebar.querySelectorAll("button")].map((b) => b.textContent ?? "");
     const pinned = defaultPinned().map((id) => findNav(id as never)!);
     const at = pinned.map((n) => labels().findIndex((l) => l.startsWith(n.label)));
     expect(at.every((p) => p >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    // The others wait behind "More views", which opens the list in place.
+    // The others are in "All views", which opens over the sidebar and leaves it as it is.
     expect(within(sidebar).queryByRole("button", { name: /^Card Library/ })).toBeNull();
-    const more = within(sidebar).getByRole("button", { name: "More views" });
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(more);
-    expect(more.getAttribute("aria-expanded")).toBe("true");
-    const list = within(sidebar).getByRole("group", { name: "All views" });
-    for (const item of availableNav()) expect(within(list).getByRole("button", { name: new RegExp(`^${item.label}`) }), item.label).toBeTruthy();
-    expect(within(sidebar).getByRole("button", { name: SETTINGS_NAV.label })).toBeTruthy();
+    fireEvent.click(within(sidebar).getByRole("button", { name: "All views" }));
+    const list = screen.getByRole("dialog", { name: "All views" });
+    for (const item of availableNav()) expect(within(list).getByRole("row", { name: new RegExp(`^${item.label}`) }), item.label).toBeTruthy();
   });
 
   it("shows projects, pages and sub-pages from the vault", async () => {
     const sidebar = await renderShell();
-    const projects = await within(sidebar).findByRole("region", { name: "Projects" });
-    expect(projects.textContent).toContain("Demo project");
-    fireEvent.click(within(projects).getByRole("button", { name: "Expand Demo project" }));
-    expect(projects.textContent).toContain("Roadmap");
-    const pages = within(sidebar).getByRole("region", { name: "Pages" });
-    expect(pages.textContent).toContain("Welcome");
-    expect(pages.textContent).not.toContain("Child page");
-    fireEvent.click(within(pages).getByRole("button", { name: "Expand Welcome" }));
-    expect(pages.textContent).toContain("Child page");
+    await screen.findByRole("treeitem", { name: "Demo project" });
+    await unfold("Demo project");
+    expect(titles("Projects")).toContain("Roadmap");
+    expect(titles("Pages")).toEqual(["Welcome"]);
+    await unfold("Welcome");
+    expect(titles("Pages")).toEqual(["Welcome", "Child page"]);
     expect(within(sidebar).getByRole("button", { name: /Inbox/ }).textContent).toContain("1");
   });
 
   it("draws every default icon as a line icon, never as its name", async () => {
     const sidebar = await renderShell();
-    await within(sidebar).findByRole("button", { name: "Welcome" });
-    fireEvent.click(within(sidebar).getByRole("button", { name: "More views" }));
-    const views = ["Inbox", "Card Library", "Tasks", "Tag Database", "Whiteboards", "Home"];
+    await screen.findByRole("treeitem", { name: "Welcome" });
+    const views = ["Inbox", "Card Library", "Tasks", "Tag Database", "Whiteboards"];
     for (const name of views) {
-      // A view that is open but not pinned also shows above the list.
-      fireEvent.click(within(sidebar).getAllByRole("button", { name: new RegExp(`^${name}`) })[0]!);
+      fireEvent.click(within(sidebar).getByRole("button", { name: "All views" }));
+      fireEvent.click(within(screen.getByRole("dialog", { name: "All views" })).getByText(name));
       await act(async () => {});
       expect(document.body.textContent, name).not.toMatch(/icon:[a-z]/);
     }
-    fireEvent.click(within(sidebar).getByRole("button", { name: "Welcome" }));
-    await act(async () => {});
+    await click("Welcome");
     expect(document.body.textContent).not.toMatch(/icon:[a-z]/);
   });
 
@@ -182,12 +176,11 @@ describe("AppShell", () => {
   });
 
   it("moves a page to the trash with Undo", async () => {
-    const sidebar = await renderShell();
-    const pages = await within(sidebar).findByRole("region", { name: "Pages" });
-    fireEvent.click(within(pages).getByRole("button", { name: "More for Welcome" }));
-    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: /Move to Trash/ })));
+    await renderShell();
+    await screen.findByRole("treeitem", { name: "Welcome" });
+    await choose("Welcome", /Move to Trash/);
     expect((await vault.list()).some((n) => n.path === "library/welcome.md")).toBe(false);
-    expect(within(sidebar).getByRole("region", { name: "Pages" }).textContent).not.toContain("Welcome");
+    expect(titles("Pages")).not.toContain("Welcome");
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Undo" })));
     expect((await vault.list()).some((n) => n.path === "library/welcome.md")).toBe(true);
   });
@@ -206,7 +199,7 @@ describe("AppShell", () => {
 
   it("adds a loose page to a new project from the top bar", async () => {
     const sidebar = await renderShell();
-    fireEvent.click(await within(sidebar).findByRole("button", { name: "Welcome" }));
+    fireEvent.click(await within(sidebar).findByRole("treeitem", { name: "Welcome" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add to project" }));
     const picker = await screen.findByRole("dialog", { name: "Move to" });
     fireEvent.change(within(picker).getByRole("textbox"), { target: { value: "Garden plans" } });
@@ -273,32 +266,26 @@ describe("AppShell", () => {
   });
 
   it("renames a page from the sidebar and updates links to it", async () => {
-    const sidebar = await renderShell();
-    const projects = await within(sidebar).findByRole("region", { name: "Projects" });
-    // Rows remember being open across the session, so it may be open already.
-    const expand = within(projects).queryByRole("button", { name: "Expand Demo project" });
-    if (expand) fireEvent.click(expand);
-    fireEvent.click(within(projects).getByRole("button", { name: "More for Roadmap" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Rename/ }));
-    const input = within(projects).getByRole("textbox", { name: "New title for Roadmap" });
+    await renderShell();
+    await screen.findByRole("treeitem", { name: "Demo project" });
+    await unfold("Demo project");
+    await choose("Roadmap", /Rename/);
+    const input = screen.getByRole("textbox", { name: "New title for Roadmap" });
     fireEvent.change(input, { target: { value: "Plan of record" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     expect((await vault.read("projects/demo/pages/plan-of-record.md")).text).toContain("title: Plan of record\n");
     expect((await vault.read("library/welcome.md")).text).toContain("Hello [[Plan of record]].");
-    expect(await within(projects).findByText("Plan of record")).toBeTruthy();
+    expect(await screen.findByRole("treeitem", { name: "Plan of record" })).toBeTruthy();
   });
 
   it("renames the open page from the sidebar in the pane it is open in", async () => {
-    const sidebar = await renderShell();
+    await renderShell();
     // Welcome on the left, Roadmap focused on the right.
     await act(async () => useWorkspace.getState().openPath("library/welcome.md"));
     await act(async () => useWorkspace.getState().openPath("projects/demo/pages/roadmap.md", "split"));
     await expect.poll(() => screen.queryAllByRole("textbox", { name: "Page title" }).length, { timeout: 20_000 }).toBe(2);
-    const projects = within(sidebar).getByRole("region", { name: "Projects" });
-    const expand = within(projects).queryByRole("button", { name: "Expand Demo project" });
-    if (expand) fireEvent.click(expand);
-    fireEvent.click(within(projects).getByRole("button", { name: "More for Roadmap" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Rename/ }));
+    // Its project is open, as it holds the open page.
+    await choose("Roadmap", /Rename/);
     const focused = document.activeElement as HTMLTextAreaElement;
     expect(focused.getAttribute("aria-label")).toBe("Page title");
     expect(focused.value).toBe("Roadmap");
@@ -314,18 +301,39 @@ describe("AppShell", () => {
   });
 
   it("resizes the sidebar from its edge, and remembers the width", async () => {
-    const nav = await renderShell();
-    const edge = within(nav).getByRole("separator", { name: "Resize the sidebar" });
-    expect(nav.style.width).toBe("240px");
-    fireEvent.keyDown(edge, { key: "End" });
-    expect(nav.style.width).toBe("440px");
+    await renderShell();
+    const edge = () => screen.getByRole("separator", { name: "Resize the sidebar" });
+    const width = () => edge().closest<HTMLElement>(".side-dock")!.style.getPropertyValue("--side-w");
+    expect(width()).toBe("240px");
+    fireEvent.keyDown(edge(), { key: "End" });
+    expect(width()).toBe("440px");
     expect(JSON.parse(localStorage.getItem("kasten.prefs")!).sidebarWidth).toBe(440);
     // Kept for the next start; a double-click goes back to the usual width.
     cleanup();
-    const again = await renderShell();
-    expect(again.style.width).toBe("440px");
-    fireEvent.doubleClick(within(again).getByRole("separator", { name: "Resize the sidebar" }));
-    expect(again.style.width).toBe("240px");
+    await renderShell();
+    expect(width()).toBe("440px");
+    fireEvent.doubleClick(edge());
+    expect(width()).toBe("240px");
+  });
+
+  it("brings a hidden sidebar out at the window's edge, over the page, until the pointer leaves it", async () => {
+    useShell.setState({ sidebarOpen: false });
+    render(<AppShell connect={async () => ({ client: vault })} />);
+    await screen.findByRole("region", { name: "Pane" });
+    const dock = document.querySelector<HTMLElement>(".side-dock")!;
+    const slide = dock.querySelector<HTMLElement>(".side-slide")!;
+    expect(screen.queryByRole("navigation", { name: "Sidebar" })).toBeNull();
+    fireEvent.pointerEnter(dock.querySelector(".side-edge")!);
+    await screen.findByRole("navigation", { name: "Sidebar" });
+    expect(dock.dataset.state).toBe("over");
+    // A click on a page there leaves it out.
+    fireEvent.pointerEnter(slide);
+    await screen.findByRole("treeitem", { name: "Welcome" });
+    await click("Welcome");
+    expect(dock.dataset.state).toBe("over");
+    fireEvent.pointerLeave(slide);
+    await waitFor(() => expect(dock.dataset.state).toBe("hidden"));
+    expect(useShell.getState().sidebarOpen).toBe(false);
   });
 
   it("explains when no vault is open", async () => {
@@ -334,9 +342,9 @@ describe("AppShell", () => {
   });
 
   it("goes from tab to tab with the arrow keys, Home and End", async () => {
-    const sidebar = await renderShell();
-    const pages = await within(sidebar).findByRole("region", { name: "Pages" });
-    fireEvent.click(within(pages).getByRole("button", { name: "Welcome" }), { ctrlKey: true });
+    await renderShell();
+    await screen.findByRole("treeitem", { name: "Welcome" });
+    await click("Welcome", "Pages", { ctrlKey: true });
     const tabs = screen.getAllByRole("tablist", { name: "Tabs" })[0]!;
     const tab = (name: RegExp) => within(tabs).getByRole("tab", { name });
     expect(tab(/Welcome/).getAttribute("aria-selected")).toBe("true");
@@ -350,9 +358,9 @@ describe("AppShell", () => {
   });
 
   it("opens pages in tabs, a split and the side stack", async () => {
-    const sidebar = await renderShell();
-    const pages = await within(sidebar).findByRole("region", { name: "Pages" });
-    fireEvent.click(within(pages).getByRole("button", { name: "Welcome" }), { ctrlKey: true });
+    await renderShell();
+    await screen.findByRole("treeitem", { name: "Welcome" });
+    await click("Welcome", "Pages", { ctrlKey: true });
     const tabs = screen.getAllByRole("tablist", { name: "Tabs" })[0]!;
     expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Home", "👋Welcome"]);
     // Views wear the sidebar's line icons; pages keep their own emoji.
@@ -367,7 +375,7 @@ describe("AppShell", () => {
     fireEvent.keyDown(window, { key: "ArrowRight", ctrlKey: true, altKey: true });
     expect(screen.getAllByRole("region", { name: "Pane" })).toHaveLength(2);
     // Shift+click opens a page in the side stack.
-    fireEvent.click(within(pages).getByRole("button", { name: "Welcome" }), { shiftKey: true });
+    await click("Welcome", "Pages", { shiftKey: true });
     const stack = await screen.findByRole("complementary", { name: "Side stack" }, { timeout: 20_000 });
     expect(within(stack).getByRole("article", { name: "Welcome" })).toBeTruthy();
     // Closing the last card closes the stack.
@@ -376,17 +384,14 @@ describe("AppShell", () => {
   });
 
   it("folds a sidebar section away, and remembers it", async () => {
-    const sidebar = await renderShell();
-    const pages = within(sidebar).getByRole("region", { name: "Pages" });
-    await within(pages).findByText("Welcome");
-    const heading = within(pages).getByRole("button", { name: "Pages" });
-    expect(heading.getAttribute("aria-expanded")).toBe("true");
-    await act(async () => fireEvent.click(heading));
-    expect(heading.getAttribute("aria-expanded")).toBe("false");
-    expect(within(pages).queryByText("Welcome")).toBeNull();
+    await renderShell();
+    await screen.findByRole("treeitem", { name: "Welcome" });
+    expect(row("Pages").getAttribute("aria-expanded")).toBe("true");
+    await click("Pages");
+    expect(row("Pages").getAttribute("aria-expanded")).toBe("false");
+    expect(noRow("Welcome")).toBe(true);
     expect(JSON.parse(localStorage.getItem("kasten.prefs")!).foldedSections).toEqual(["Pages"]);
-    await act(async () => fireEvent.click(heading));
-    expect(within(pages).getByText("Welcome")).toBeTruthy();
+    await click("Pages");
+    expect(row("Welcome")).toBeTruthy();
   });
 });
-

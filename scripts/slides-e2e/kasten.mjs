@@ -8,6 +8,12 @@ import { join } from "node:path";
 const LONG = { timeout: 20000 };
 const SAMPLE = "Tool use in language models";
 
+/** The Slides view, by the button at the foot of the sidebar. */
+async function openSlides(page) {
+  await page.getByRole("button", { name: "All views" }).click();
+  await page.getByRole("dialog", { name: "All views" }).getByText("Slides", { exact: true }).click();
+}
+
 export async function run({ browser, previewBase, shots, check }) {
   const base = await previewBase();
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 900 } });
@@ -27,7 +33,7 @@ export async function run({ browser, previewBase, shots, check }) {
     await page.goto(`${base}/?samples=dev`, { waitUntil: "load" });
     await page.getByRole("navigation", { name: "Sidebar" }).waitFor(LONG);
     await page.getByText("Opening your notes").waitFor({ state: "hidden", ...LONG });
-    await page.getByRole("navigation", { name: "Sidebar" }).getByText("Slides", { exact: true }).first().click();
+    await openSlides(page);
     await page.getByText(SAMPLE).first().waitFor(LONG);
     check("the Slides view lists the sample deck", true);
     await page.screenshot({ path: join(shots, "slides-home.png") });
@@ -75,7 +81,7 @@ export async function run({ browser, previewBase, shots, check }) {
 
   await step("makes a new deck", async () => {
     await page.keyboard.press("Escape");
-    await page.getByRole("navigation", { name: "Sidebar" }).getByText("Slides", { exact: true }).first().click();
+    await openSlides(page);
     await page.getByRole("button", { name: /new deck/i }).first().click();
     await page.getByLabel("Title").fill("Made in the acceptance run");
     await page.getByRole("button", { name: "Create" }).click();

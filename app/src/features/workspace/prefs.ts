@@ -64,8 +64,12 @@ interface Stored extends VaultLists {
   sidebarShowCards: boolean;
   /** The views pinned to the sidebar, in order, by their ids; null for the usual ones. */
   navPinned: string[] | null;
-  /** The sidebar's "More views" list is open. */
+  /** The sidebar's list of all the views stood open; kept for an earlier version, which shows it. */
   moreViews: boolean;
+  /** The sidebar's sections in the person's order, by title; null for the usual (shell/sidebar/sections.ts). */
+  sidebarSections: string[] | null;
+  /** The sidebar's sections that are turned off, by title; null for the usual. */
+  sidebarOff: string[] | null;
   /** Whether a page's properties show under its title: always, folded, or folded when there are more than five. */
   propsFold: PropsFold;
   /** Pages whose properties were folded (true) or unfolded (false) by hand, by note id. */
@@ -166,6 +170,8 @@ const DEFAULTS: Stored = {
   sidebarShowCards: false,
   navPinned: null,
   moreViews: false,
+  sidebarSections: null,
+  sidebarOff: null,
   propsFold: "auto",
   propsFolded: {},
   keepTabs: KEEP_DEFAULT,
@@ -209,6 +215,8 @@ function load(): Stored {
       sidebarShowCards: saved.sidebarShowCards === true,
       navPinned: Array.isArray(saved.navPinned) ? names(saved.navPinned) : null,
       moreViews: saved.moreViews === true,
+      sidebarSections: Array.isArray(saved.sidebarSections) ? names(saved.sidebarSections) : null,
+      sidebarOff: Array.isArray(saved.sidebarOff) ? names(saved.sidebarOff) : null,
       keepTabs: clampKeep(saved.keepTabs),
       propsFold: PROPS_FOLDS.includes(saved.propsFold as PropsFold) ? (saved.propsFold as PropsFold) : "auto",
       propsFolded: foldChoices(saved.propsFolded),

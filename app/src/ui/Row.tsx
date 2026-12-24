@@ -64,6 +64,14 @@ function flagsOf({ keys }: ListContext, id: string): number {
 
 const nothing = () => () => {};
 
+/** For a row that a view draws itself in a RowList: whether the keys are on it, and whether it is picked. It is drawn again only when that changes. */
+export function useRowState(id: string): { current: boolean; picked: boolean } {
+  const keys = useRowList()?.keys;
+  const read = () => (keys?.state.current === id ? CURRENT : 0) + (keys?.state.picked.has(id) ? PICKED : 0);
+  const flags = useSyncExternalStore(keys ? keys.subscribe : nothing, read, read);
+  return { current: (flags & CURRENT) !== 0, picked: (flags & PICKED) !== 0 };
+}
+
 export const Row = memo(function Row({ id, title, children, mark, detail, facts, actions, done, onOpen, size, active, className = "", ...rest }: RowProps) {
   const list = useRowList();
   const read = () => (list ? flagsOf(list, id) : 0);
