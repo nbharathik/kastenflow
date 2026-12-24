@@ -5,7 +5,7 @@
 //! in the theme and follows the theme where the file did.
 
 use slides_core::{
-    Align, Extra, ListKind, Paragraph, Run, Script, Text, TextFit, TextStyle, VAlign, list,
+    Align, ListKind, Paragraph, Run, Script, Text, TextFit, TextStyle, VAlign, list,
 };
 
 use super::body::BodyProps;
@@ -49,21 +49,9 @@ fn plain_base(styles: &StyleBook, name: &str) -> TextStyle {
         .or_else(|| styles.get("body"))
         .cloned()
         .unwrap_or_else(|| {
-            slides_core::themes::light()
-                .text_styles
+            slides_core::themes::plain_text_styles()
                 .remove("body")
-                .unwrap_or(TextStyle {
-                    size: DEFAULT_SIZE,
-                    color: "text1".to_owned(),
-                    font: "body".to_owned(),
-                    bold: false,
-                    italic: false,
-                    align: None,
-                    line_spacing: None,
-                    space_before: None,
-                    space_after: None,
-                    extra: Extra::new(),
-                })
+                .unwrap_or_else(|| TextStyle::new(DEFAULT_SIZE, "text1", "body"))
         })
 }
 

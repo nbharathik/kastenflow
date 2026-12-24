@@ -57,6 +57,7 @@ pub(crate) fn write_background(x: &mut Xml, cx: &mut Cx, background: &Background
 /// The slide part. `hidden` skips it when the show is played.
 pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     cx.ids.assign(&slide.elements);
+    cx.shared_scales = slides_core::text_fit::shared_scales(cx.deck, slide);
     if cx.step.is_some() {
         // What the layout draws behind the slide is behind its words too.
         let deck = cx.deck;
@@ -77,7 +78,9 @@ pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     write_tree_header(&mut x);
     write_all(&mut x, cx, &slide.elements, &Env::default());
     // The footer and the date go along the bottom, over the slide's own elements.
-    let footer = slides_core::footer_elements(cx.deck, slide);
+    // So is the name of the section, which a master cannot fill in.
+    let mut footer = slides_core::section_elements(cx.deck, slide);
+    footer.extend(slides_core::footer_elements(cx.deck, slide));
     if !footer.is_empty() {
         cx.ids.assign(&footer);
         write_all(&mut x, cx, &footer, &Env::default());

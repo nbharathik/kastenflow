@@ -174,6 +174,7 @@ pub fn convert(cx: &mut Cx, sp: &Node, out: &mut Vec<Element>) {
         out.push(Element::Shape(ShapeEl {
             base,
             shape: prst,
+            adjust: Vec::new(),
             text: text.filter(|t| !is_blank(t)),
             extra: slides_core::Extra::new(),
         }));

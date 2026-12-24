@@ -9,7 +9,6 @@ use crate::cx::Cx;
 use crate::elements::{Env, Ph, ph_of, write_all};
 use crate::rels;
 use crate::text::metrics::DEFAULT_INSETS;
-use crate::text::resolve;
 use crate::units::{emu, length};
 use crate::xml::{NS_A, NS_P, NS_R, Xml};
 
@@ -62,7 +61,6 @@ impl<'a> Slot<'a> {
 /// Writes one placeholder as a `p:sp`.
 pub fn write_slot(x: &mut Xml, cx: &mut Cx, slot: &Slot) {
     let id = cx.ids.fresh();
-    let style = resolve::style(&cx.deck.theme, slot.style);
     x.open("p:sp");
     x.open("p:nvSpPr");
     x.open("p:cNvPr")
@@ -107,7 +105,7 @@ pub fn write_slot(x: &mut Xml, cx: &mut Cx, slot: &Slot) {
             x,
             cx,
             &format!("a:lvl{}pPr", level + 1),
-            &style,
+            slot.style,
             slot.list.clone(),
             level,
         );

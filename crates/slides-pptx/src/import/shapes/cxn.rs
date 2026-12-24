@@ -52,11 +52,17 @@ pub fn convert(cx: &mut Cx, cxn: &Node, next: Option<&Node>, out: &mut Vec<Eleme
         .and_then(|g| g.attr("prst"))
         .and_then(line_route)
         .unwrap_or(Route::Straight);
-    let looks = style::read(cx, cxn, geometry, &frame);
     let props = cxn.at(&["p:nvCxnSpPr", "p:cNvCxnSpPr"]);
     let start = end(props.and_then(|p| p.child("a:stCxn")));
     let finish = end(props.and_then(|p| p.child("a:endCxn")));
     let joined = start.is_some() || finish.is_some();
+    // A free line that bends keeps its turn: nothing else says which way it sets off.
+    let frame = if joined || route == Route::Straight {
+        frame::quarter_turn_undone(frame)
+    } else {
+        frame
+    };
+    let looks = style::read(cx, cxn, geometry, &frame);
     let base = base_of(cx, &nv, Some(&frame), None, looks);
     if !joined {
         out.push(Element::Line(LineEl {
