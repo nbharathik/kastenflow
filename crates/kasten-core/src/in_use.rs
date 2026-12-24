@@ -145,6 +145,12 @@ pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
     Patience::for_one().rename(from, to)
 }
 
+/// `rename` for a folder of many files written a moment ago, which a scanner
+/// may still be going through.
+pub fn rename_folder(from: &Path, to: &Path) -> io::Result<()> {
+    Patience::for_many().rename(from, to)
+}
+
 /// `Patience::remove_file` for a step of its own.
 pub fn remove_file(file: &Path) -> io::Result<()> {
     Patience::for_one().remove_file(file)

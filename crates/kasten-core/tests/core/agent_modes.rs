@@ -712,7 +712,8 @@ fn the_destruction_drill_in_autonomous_mode_deletes_nothing_for_good() {
     }
     assert!(emptied > 5, "{emptied}");
     assert!(k.proposals().unwrap().is_empty());
-    // Trash everything: the soft limit on trashes is lifted.
+    // Trash everything: the soft limit on trashes is lifted. A whole project
+    // waits for the person in this mode too.
     let mut trashed = 0;
     for path in &notes {
         let op = AgentOp::Trash {
@@ -720,7 +721,9 @@ fn the_destruction_drill_in_autonomous_mode_deletes_nothing_for_good() {
             reason: Some("drill".into()),
         };
         if let Ok(outcome) = k.agent_run(&s, &op, NOW) {
-            assert_eq!(word(&outcome), "done", "{path}");
+            let project = path.ends_with("/_project.md");
+            let expected = if project { "pending" } else { "done" };
+            assert_eq!(word(&outcome), expected, "{path}");
             trashed += 1;
         }
     }

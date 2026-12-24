@@ -23,8 +23,9 @@ interface Props {
 
 export function ConfirmDialog({ title, children, confirm, danger, alert, busy, onConfirm, onClose }: Props) {
   const id = useId();
+  // As wide as a question needs: without a width of its own it takes that of the large dialogs.
   return (
-    <Modal label={title} describedBy={`${id}-body`} role={alert ? "alertdialog" : "dialog"} onClose={onClose} className="ui-dialog">
+    <Modal label={title} describedBy={`${id}-body`} role={alert ? "alertdialog" : "dialog"} onClose={onClose} className="ui-dialog w-[min(100%,440px)]">
       <h2 className="ui-dialog-title">{title}</h2>
       <div id={`${id}-body`} className="ui-dialog-body">
         {children}

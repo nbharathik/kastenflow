@@ -50,7 +50,7 @@ fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let written = file.write_all(bytes).and_then(|()| file.sync_all());
     drop(file);
     // A half-made file left by a failure is swept with the other old ones.
-    written.and_then(|()| std::fs::rename(&temp, path))
+    written.and_then(|()| crate::in_use::rename(&temp, path))
 }
 
 fn is_private(path: &Path) -> bool {

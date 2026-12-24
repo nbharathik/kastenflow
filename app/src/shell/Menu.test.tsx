@@ -8,10 +8,12 @@ import { besideButton } from "./menu-place";
 const box = (left: number, top: number, width: number, height: number) =>
   ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
 
-/** Lays out the menu's button at `button` and the open menu at 224 × 300 (jsdom has no layout). */
+/** Lays out the menu's button at `button` and the open menu at 224 × 300 (jsdom has no layout), drawn a little smaller while it grows in. */
 function layout(button: DOMRect) {
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(224);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(300);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-    if (this.getAttribute("role") === "menu") return box(0, 0, 224, 300);
+    if (this.getAttribute("role") === "menu") return box(4, 6, 215, 288);
     if (this.getAttribute("aria-label") === "More") return button;
     return box(0, 0, 0, 0);
   });

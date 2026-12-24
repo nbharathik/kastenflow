@@ -100,7 +100,7 @@ pub fn write_claude_config(
     let body = serde_json::to_string_pretty(&claude_config(server)).map_err(|e| e.to_string())?;
     std::fs::write(&temp, body)
         .map_err(|e| format!("The agent's settings could not be written: {e}"))?;
-    std::fs::rename(&temp, &target)
+    kasten_core::in_use::rename(&temp, &target)
         .map_err(|e| format!("The agent's settings could not be kept: {e}"))?;
     Ok(target)
 }

@@ -22,7 +22,7 @@ export async function connectVault(): Promise<Connection> {
   const info = await appInfo();
   // Only the browser preview loads its own vault's code.
   if (!info) return (await (preview ?? import("./preview/connect-preview"))).connectPreview();
-  if (!info.vault) return { client: null, choose: true };
+  if (!info.vault) return { client: null, choose: true, problem: info.problem ?? undefined };
   if (!info.vault.exists) return { client: null, choose: true, problem: `The vault folder ${info.vault.resolved} is not there any more. Open it from where it moved, or choose another.` };
   setFileRoot(info.vault.resolved);
   try {

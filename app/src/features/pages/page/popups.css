@@ -67,10 +67,11 @@
   font-weight: 500;
 }
 
-/* The rows that stay at a menu's foot (shell/MenuRows.tsx): the others scroll under them, from edge to edge. */
+/* The rows that stay at a menu's foot (shell/MenuRows.tsx): the others scroll under them, from edge to edge. The -4px are the menu's
+   own padding, which a sticky row stops at. */
 .kasten-menu-foot {
   position: sticky;
-  bottom: 0;
+  bottom: -4px;
   margin: 4px -4px -4px;
   padding: 4px;
   border-top: 1px solid var(--notion-line-soft);
