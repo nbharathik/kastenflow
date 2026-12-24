@@ -88,25 +88,30 @@ pub fn list(dir: &Path) -> Result<Vec<Folder>, String> {
     Ok(out)
 }
 
-/// The files in `dir` ending in `.ext`, hidden ones aside, newest first.
+/// The files in `dir` ending in `.ext` (or in one of several, as in
+/// `zip,json`), hidden ones aside, newest first.
 pub fn list_files(dir: &Path, ext: &str) -> Result<Vec<FileEntry>, String> {
     let entries = fs::read_dir(dir).map_err(|e| format!("Can't read {}: {e}", dir.display()))?;
-    let wanted = format!(".{}", ext.trim_start_matches('.').to_lowercase());
+    let wanted: Vec<String> = ext
+        .split(',')
+        .map(|ext| format!(".{}", ext.trim().trim_start_matches('.').to_lowercase()))
+        .collect();
     let mut out: Vec<FileEntry> = entries
         .flatten()
         .filter_map(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
             let meta = entry.metadata().ok().filter(|m| m.is_file())?;
-            (!name.starts_with('.') && name.to_lowercase().ends_with(&wanted)).then(|| FileEntry {
-                path: entry.path().display().to_string(),
-                bytes: meta.len(),
-                modified: meta
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map(|d| d.as_millis() as u64),
-                name,
-            })
+            (!name.starts_with('.') && wanted.iter().any(|ext| name.to_lowercase().ends_with(ext)))
+                .then(|| FileEntry {
+                    path: entry.path().display().to_string(),
+                    bytes: meta.len(),
+                    modified: meta
+                        .modified()
+                        .ok()
+                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map(|d| d.as_millis() as u64),
+                    name,
+                })
         })
         .collect();
     out.sort_by(|a, b| {

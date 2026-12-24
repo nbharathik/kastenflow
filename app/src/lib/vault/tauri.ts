@@ -27,6 +27,7 @@ import type {
   DayMention,
   BackupStatus,
   Emptied,
+  ImportProgress,
   ImportSummary,
   Imported,
   BoardAdded,
@@ -208,6 +209,11 @@ export function tauriVault(label: string): VaultClient {
     undoSession: (session) => invoke<Undone>("undo_session", { session }),
     planImport: (source, options) => invoke<ImportSummary>("plan_import", { source, options }),
     importNotes: (source, options) => invoke<Imported>("import_notes", { source, options }),
+    cancelImport: () => invoke("cancel_import"),
+    onImportProgress: (heard) => {
+      const stop = listen<ImportProgress>("import-progress", (e) => heard(e.payload));
+      return () => void stop.then((fn) => fn(), () => {});
+    },
     undoCommit: (commit) => invoke<Undone>("undo_commit", { commit }),
     findUnder: (root, spec, maxNotes) => invoke<NoteMatches[]>("find_under", { root, spec, maxNotes: maxNotes ?? null }),
     replaceUnder: (request) => invoke<Replaced>("replace_under", { request }),

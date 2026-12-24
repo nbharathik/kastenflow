@@ -8,6 +8,7 @@ change is saved in the vault's history.
 - [Use on another computer](#use-on-another-computer)
 - [Your vault](#your-vault)
 - [A tour of the app](#a-tour-of-the-app)
+- [Coming from another app](#coming-from-another-app)
 - [Projects](#projects)
 - [Slides](#slides)
 - [Diagrams](#diagrams)
@@ -153,13 +154,42 @@ again on the new computer. More ways to back up are under
 - In a menu, a letter goes to the entry that starts with it, → opens the menu beside an entry and ← closes it. Escape closes one thing at a time, and you are back where you were.
 - Ctrl+Z in a page, on a whiteboard or in a deck undoes your last edit there. Anywhere else it takes back the last thing you did in the window, such as a move, a rename or a ticked to-do, up to twenty of them; Ctrl+Shift+Z does it again where that is safe. If something changed since, it is left as it is and a notice says so. History still has every version.
 
-**Bring your notes.** KastenFlow imports an Obsidian vault or any Markdown folder, a Notion export, or a Heptabase backup. Pick the folder with Browse, or drop Markdown files or a folder on the window. Import shows what will come in first, and each import is one change you can undo. An Obsidian vault can also be opened as it is, with its folders kept as folders.
+**Bring your notes.** Choose **Import notes…** in the palette, or **Import…** in Settings → Vault. See [Coming from another app](#coming-from-another-app). An Obsidian vault can also be opened as it is, with its folders kept as folders.
 
 **Keep an eye on things.**
 - The status bar has one indicator for the state of your vault: **Saved** (with when it was last backed up), **Saving…**, **Indexing…**, **External changes** (another program changed files), **Proposed** (agent changes wait for your review), **Stale** or **Failed**; when more than one applies it shows the first and a `+` count. Click it to go to what needs a look: Review when changes wait for you, otherwise the health card below.
 - A notice at the bottom right says what was done, with **Undo** where there is one. One that says something went wrong stays until you close it, with **Try again** or **Details** where they help. The last twenty can be read again from the small ⓘ in the status bar, or with **Show the last notices** in the palette.
 - Settings → History and backup has a **Vault health** card with a line for each area: saving and indexing, history and backup, changes made outside KastenFlow (conflict copies), proposed changes, references and files (broken links, missing pictures, damaged history; **Check now** runs the check), the pictures of diagrams, search by meaning, and whether the diagram editor and the browser, which some features need, are on. Looking at it changes nothing. A problem has a button to the item itself or to a preview of the repair, such as moving a conflict copy to the trash, making the page a broken link points to, or drawing a diagram's picture again; nothing is repaired until you confirm.
 - A board, a deck or a diagram shown in a page gets a small **Updated** chip when it changes while the page is open; click the chip to put it away.
+
+## Coming from another app
+
+Import brings in notes from Obsidian, Notion, Logseq, Roam, Evernote, Bear, Apple Notes, Heptabase, another KastenFlow vault, or any folder of Markdown files. Choose the app, and the view says how to get your notes out of it. Then pick the folder or the export file with **Browse…**, paste its path, or drop it on the window. A zip file does not need unzipping.
+
+**Look first.** **See what would come in** shows how many pages, journal days, to-dos, pictures, files and whiteboards there are, where they will go, what will be changed on the way, and what cannot come over. Nothing is written until you press **Import**. The original is only read, never changed.
+
+**One change.** Everything arrives as one project, in one change that **Undo** takes back whole. A page called **Import report** in the project keeps the list of what was changed and what stayed behind. A large import shows how far it is, and **Cancel** stops it with nothing written.
+
+**Again later.** Import the same folder again and only what is new comes in, into the same project. A page that changed in the folder is brought up to date if you have not edited it here. If you have, yours stays, and the report names it. Pages you moved, renamed or put in the trash here stay as you left them. To bring everything in once more as a second project, give the project another name.
+
+**What becomes of what.**
+
+| From | What to know |
+|---|---|
+| Obsidian | Folders become pages with sub-pages, daily notes become journal days, canvases become whiteboards. Links, embeds, callouts and aliases work as before. A link to one block (`^id`) becomes a link to its page that shows the block's words. Dataview queries and comments (`%%`) stay as text. |
+| Notion | Export as Markdown & CSV. Pages keep their nesting, without the ids in their names. A database becomes a tag with its columns, and each row a page. Toggles and callouts stay. Dates you mentioned become links to days. |
+| Logseq | Journal days and pages, with `___` in a name as a folder. See the rule for outlines below. |
+| Roam | Export all as JSON. Daily notes become journal days; outlines follow the same rule. Pictures stay on Roam's servers, as links. |
+| Evernote | The `.enex` file of a notebook, or a folder of them. Pictures and files come along, with tags, dates, reminders and tasks. Encrypted text stays behind and is named. |
+| Bear | Export as TextBundle to keep the pictures. |
+| Apple Notes | A folder of notes exported as Markdown, HTML or text. |
+| Heptabase | A backup: cards, whiteboards with everything in its place, and journal days. |
+
+**Outlines from Logseq and Roam** are made into pages that read well, by one rule: each outermost bullet becomes a paragraph, and what is indented under it stays a list below it. A heading stays a heading, and a run of short bullets, to-dos or numbered steps stays a list. No words are lost. `key:: value` at the top of a page becomes a property. A `((block))` link becomes a link to its page that shows the block's words.
+
+**To-dos** become `- [ ]` and `- [x]`. A to-do under way (`DOING`, `NOW`, `[/]`) starts with "Doing:", one that waits with "Waiting:", and one that was cancelled is ticked and starts with "Cancelled:". A deadline becomes the to-do's date, or the scheduled day where there is no deadline, with its time.
+
+On the command line: `kastenflow import FOLDER` (add `--dry-run` to only look).
 
 ## Projects
 

@@ -51,7 +51,7 @@ export type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, 
 
 // Sources and highlights: see source-types.ts.
 export type { Highlight, HighlightColor, HighlightEdit, NewHighlight, PdfRect, SourceHighlights, SourceInfo, SourceOps } from "./source-types";
-export type { ImportConflict, ImportConflictKind, ImportKind, ImportOps, ImportOptions, ImportSummary, Imported } from "./import-types";
+export type { ImportConflict, ImportConflictKind, ImportKind, ImportOps, ImportOptions, ImportProgress, ImportSummary, Imported } from "./import-types";
 
 // Find and replace across a page and its sub-pages: see replace-types.ts.
 export type { Expected, FindSpec, MatchSample, NoteMatches, ReplaceOps, ReplaceRequest, Replaced } from "./replace-types";

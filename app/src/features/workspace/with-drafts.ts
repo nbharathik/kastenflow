@@ -156,6 +156,8 @@ const RULES = {
   highlightCard: "pass",
   planImport: "pass",
   importNotes: "pass",
+  cancelImport: "pass",
+  onImportProgress: "pass",
   undoCommit: "pass",
   findUnder: "pass",
   replaceUnder: "pass",
