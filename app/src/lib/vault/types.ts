@@ -11,6 +11,7 @@ import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardView } from
 import type { BundleOps } from "./bundle-types";
 import type { CollectionOps } from "./collection-types";
 import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, SaveDecksRequest } from "./deck-types";
+import type { AnimationOps } from "./animation-types";
 import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
 import type { HealthOps } from "./health-types";
@@ -51,7 +52,7 @@ export type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, 
 
 // Sources and highlights: see source-types.ts.
 export type { Highlight, HighlightColor, HighlightEdit, NewHighlight, PdfRect, SourceHighlights, SourceInfo, SourceOps } from "./source-types";
-export type { ImportConflict, ImportConflictKind, ImportKind, ImportOps, ImportOptions, ImportSummary, Imported } from "./import-types";
+export type { ImportConflict, ImportConflictKind, ImportKind, ImportOps, ImportOptions, ImportProgress, ImportSummary, Imported } from "./import-types";
 
 // Find and replace across a page and its sub-pages: see replace-types.ts.
 export type { Expected, FindSpec, MatchSample, NoteMatches, ReplaceOps, ReplaceRequest, Replaced } from "./replace-types";
@@ -77,6 +78,9 @@ export { saveDecksWasStale } from "./deck-types";
 
 // Diagrams (a `.drawio` source and its `.drawio.svg` picture): see diagram-types.ts.
 export type { DiagramFile, DiagramInfo, DiagramMoved, DiagramOps, DiagramPreview, DiagramSaved } from "./diagram-types";
+
+// Animations (a picture with a program in it): see animation-types.ts.
+export type { AnimationDoc, AnimationInfo, AnimationOps, NewAnimation } from "./animation-types";
 
 // The gallery's pictures: see asset-types.ts.
 export type { AddedAsset, AssetEdit, AssetInfo, AssetOps, AssetSourceName, AssetUsage, ClipRect, DeckUse, NewAsset, PdfClip, SlideUse, UsePlace } from "./asset-types";
@@ -118,6 +122,7 @@ export interface VaultClient
     ReplaceOps,
     GraphOps,
     DiagramOps,
+    AnimationOps,
     ProjectOps,
     CollectionOps,
     AnnotationOps,

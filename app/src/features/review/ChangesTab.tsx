@@ -1,11 +1,12 @@
 // Every commit, newest first and grouped by day, a hundred at a time; a
 // search and "You" or "Agents" narrow it down.
 
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo } from "react";
 
 import type { CommitInfo } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { Segmented } from "../../ui/Segmented";
+import { usePlaceState } from "../workspace/place-state";
 import { describeChange } from "./change-words";
 import { CommitRow } from "./CommitRow";
 import { groupByDay, undoneIds } from "./group";
@@ -49,9 +50,9 @@ interface ChangesProps {
 }
 
 export function ChangesTab({ commits, full, onOlder, preset = null }: ChangesProps) {
-  const [shown, setShown] = useState(PAGE);
-  const [query, setQuery] = useState("");
-  const [who, setWho] = useState<Who>(preset?.who ?? "all");
+  const [shown, setShown] = usePlaceState("changes limit", PAGE);
+  const [query, setQuery] = usePlaceState("changes query", "");
+  const [who, setWho] = usePlaceState<Who>("changes by", preset?.who ?? "all");
   useEffect(() => {
     if (preset) setWho(preset.who);
   }, [preset]);

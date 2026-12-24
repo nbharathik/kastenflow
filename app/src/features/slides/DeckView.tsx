@@ -5,6 +5,7 @@ import { useGone } from "../../lib/use-kept";
 import { ErrorState } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
 import { registerWriter } from "../workspace/page/open-page";
+import { keepUnsaved } from "../workspace/page/unsaved";
 import { useWorkspace } from "../workspace/store";
 import { useDeckFocus } from "./deck-focus";
 import { showDeckSaving } from "./deck-saving";
@@ -106,8 +107,10 @@ export function DeckView({ path }: { path: string }) {
           editing.current = session ? { session, of: wanted } : null;
           forgetWriter.current?.();
           forgetWriter.current = session
-            ? registerWriter({ file: () => ({ path, title: deckTitle(useDecks.getState().list, path) }), flush: () => session.flush(), unsaved: () => session.unsaved })
+            ? // The editor keeps what is not saved itself and offers it when the deck is opened again: it needs no words kept, only to be named.
+              registerWriter({ file: () => ({ path, title: deckTitle(useDecks.getState().list, path) }), flush: () => session.flush(), unsaved: () => session.unsaved, words: () => "" })
             : null;
+          if (session) keepUnsaved(path, null);
           forgetSaving.current?.();
           forgetSaving.current = session ? showDeckSaving(path, session) : null;
           setLiveDeck(path, ui);

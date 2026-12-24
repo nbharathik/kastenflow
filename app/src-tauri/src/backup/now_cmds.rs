@@ -7,31 +7,27 @@ use kasten_core::backup::{AutoPull, BackUpNow};
 use kasten_core::{Instant, Kasten};
 use tauri::{AppHandle, Emitter, State};
 
+use super::blocking;
 use super::contract::BackupError;
 use crate::closing::MAIN;
 use crate::commands::notes::OpenVault;
-
-async fn blocking<T: Send + 'static>(
-    job: impl FnOnce() -> Result<T, BackupError> + Send + 'static,
-) -> Result<T, BackupError> {
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::crash::caught(|| job().map_err(|e| e.message()))
-    })
-    .await
-    .map_err(crate::crash::joined)
-    .map_err(BackupError::other)?
-    .map_err(BackupError::other)
-}
+use crate::git_host::visibility;
 
 /// Backs up now and answers: done (how many changes went), nothing to do, or
-/// the reason nothing was sent.
+/// the reason nothing was sent. A GitHub repository is looked at first: one
+/// that became public gets nothing until the person decides (`PublicRepo`).
 #[tauri::command]
 pub async fn backup_now(
     app: AppHandle,
     state: State<'_, OpenVault>,
 ) -> Result<BackUpNow, BackupError> {
     let kasten = state.require().map_err(BackupError::other)?;
-    let answer = blocking(move || Ok(kasten.back_up_now(Instant::now().millis))).await?;
+    let asked = app.clone();
+    let answer = blocking(move || {
+        visibility::require_cleared(&asked, &kasten)?;
+        Ok::<_, BackupError>(kasten.back_up_now(Instant::now().millis))
+    })
+    .await?;
     let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
     Ok(answer)
 }
@@ -60,7 +56,7 @@ pub async fn backup_look_due(
     unsaved_edits: bool,
 ) -> Result<LookDue, BackupError> {
     let kasten = state.require().map_err(BackupError::other)?;
-    blocking(move || Ok(due(&kasten, unsaved_edits))).await
+    blocking(move || Ok::<_, BackupError>(due(&kasten, unsaved_edits))).await
 }
 
 /// Looks at the backup and, in the automatic setting, takes in what other
@@ -73,7 +69,9 @@ pub async fn backup_look(
     unsaved_edits: bool,
 ) -> Result<AutoPull, BackupError> {
     let kasten = state.require().map_err(BackupError::other)?;
-    let answer = blocking(move || Ok(kasten.auto_pull(Instant::now(), unsaved_edits)?)).await?;
+    let answer =
+        blocking(move || Ok::<_, BackupError>(kasten.auto_pull(Instant::now(), unsaved_edits)?))
+            .await?;
     if matches!(answer, AutoPull::Brought { .. }) {
         let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
     }

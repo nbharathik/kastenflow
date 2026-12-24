@@ -23,7 +23,9 @@ fn seen(k: &Kasten) -> [usize; 4] {
     [
         k.list().unwrap().len(),
         k.search("zettelkasten", 50).unwrap().len(),
-        k.backlinks("library/zettelkasten-method.md").unwrap().len(),
+        k.backlinks("projects/photo-organiser/cards/duplicate-score-for-photos.md")
+            .unwrap()
+            .len(),
         k.tasks().unwrap().len(),
     ]
 }
@@ -71,9 +73,12 @@ fn damage(file: &Path, table: &str) {
     fs::write(file, bytes).unwrap();
 }
 
+/// Something that happens to a file: its bytes, changed.
+type Harm = fn(&mut Vec<u8>);
+
 #[test]
 fn a_vault_opens_whatever_happened_to_its_index() {
-    let ways: [(&str, fn(&mut Vec<u8>)); 4] = [
+    let ways: [(&str, Harm); 4] = [
         ("not an index at all", |bytes| bytes.fill(b'x')),
         ("cut off half-way", |bytes| bytes.truncate(bytes.len() / 2)),
         ("overwritten in the middle", |bytes| {

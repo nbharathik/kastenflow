@@ -54,7 +54,12 @@ export function followTitle(session: EditorSession): () => void {
       const named = words;
       session.run(() => {
         if (!isMarked(title)) core.applyIntoLast("patch_elements", { slide: slide.id, patches: [{ id: title.id, patch: { [MARK]: true } }] });
-        core.applyIntoLast("set_title", { title: named });
+        try {
+          core.applyIntoLast("set_title", { title: named });
+        } catch {
+          // Words that came some other way than by writing (a slide put in place, say) made a step the name cannot join: it is one of its own.
+          core.apply("set_title", { title: named });
+        }
       });
     }
     open();

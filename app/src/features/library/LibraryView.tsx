@@ -12,6 +12,7 @@ import { useWorkspace } from "../workspace/store";
 import { projects } from "../workspace/tree";
 import { BulkBar } from "./BulkBar";
 import { searchedWords, usePageJump } from "../workspace/page/jump";
+import { usePlaceState } from "../workspace/place-state";
 import { CardGrid, type OpenEvent } from "./CardGrid";
 import { CardTable } from "./CardTable";
 import { useLibraryRequests } from "./request";
@@ -42,8 +43,8 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   const client = useWorkspace((s) => s.client);
   const notes = useWorkspace((s) => s.notes);
   const [prefs, setPrefs] = useLibraryPrefs();
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const [query, setQuery] = usePlaceState("query", "");
+  const [selected, setSelected] = usePlaceState<ReadonlySet<string>>("selected", () => new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
   // "Save as collection" asks for a name over the Library.
   const [saving, setSaving] = useState(false);
@@ -53,7 +54,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
   // "This week" and the week groups start on the day Settings → Calendar says.
   const weekStart = usePrefs((s) => s.weekStart);
   // Groups folded away, by key; they keep their heading and count.
-  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const [folded, setFolded] = usePlaceState<ReadonlySet<string>>("folded", () => new Set());
 
   // Typing stays instant; the list catches up a moment later if it must.
   const typed = useDeferredValue(query);
@@ -77,7 +78,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
 
   // Back to the first page whenever what is shown changes.
   const view = `${JSON.stringify(filters)}|${sort.key}|${sort.dir}|${group}|${typed}`;
-  const [paging, setPaging] = useState({ view, limit: PAGE });
+  const [paging, setPaging] = usePlaceState("paging", { view, limit: PAGE });
   const limit = paging.view === view ? paging.limit : PAGE;
   const drawn = useMemo(() => limitGroups(groups, limit), [groups, limit]);
   const visible = useMemo(() => shownRows(drawn), [drawn]);

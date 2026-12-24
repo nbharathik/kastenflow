@@ -26,8 +26,19 @@ describe("the scale a slide is shown at", () => {
     expect(fitScale({ w: 1370, h: 768 }, deck)).toBe(1.4223);
   });
 
-  it("never cuts a pixel off the slide, and leaves none of the screen's narrower side, whatever the screen", () => {
-    for (let w = 200; w <= 7680; w += 37) {
+  it("covers one dot more where the middle of the screen lies between two of its dots, so that no half dot stays open at the top or the left", () => {
+    // A window 969 px high, with bars at its sides; and one 1707 px wide, a third of a pixel wider than the slide's own shape.
+    expect(deck.h * (fitScale({ w: 1920, h: 969 }, deck) as number)).toBeGreaterThanOrEqual(970);
+    const both = fitScale({ w: 1707, h: 960 }, deck) as number;
+    expect(deck.w * both).toBeGreaterThanOrEqual(1708);
+    expect(deck.w * both).toBeLessThan(1709);
+    // What counts is the dots of the screen, not the pixels of the page: 775.2 px at 125% are 969 of them, and 1707 px at 200% are 3414.
+    expect(deck.h * 1.25 * (fitScale({ w: 1536, h: 775.2 }, deck, 0.05, 10, 1.25) as number)).toBeGreaterThanOrEqual(970);
+    expect(deck.w * 2 * (fitScale({ w: 1707, h: 960 }, deck, 0.05, 10, 2) as number)).toBeLessThan(3415);
+  });
+
+  it("never cuts a pixel off the slide on a screen of an even number of dots, and leaves none of the screen's narrower side", () => {
+    for (let w = 200; w <= 7680; w += 38) {
       for (const h of [480, 720, 900, 1080, 1200, 1440, 1600, 2160, 4320]) {
         const s = fitScale({ w, h }, deck, 0.01, 20);
         expect(s).not.toBeNull();
@@ -52,12 +63,12 @@ describe("the scale a slide is shown at", () => {
       for (const ratio of [1, 1.25, 1.5, 2]) {
         // The window's CSS size is the screen's pixels over the Windows scaling.
         const view = { w: screen.w / ratio, h: screen.h / ratio };
-        const s = fitScale(view, deck, 0.05, 10) as number;
+        const s = fitScale(view, deck, 0.05, 10, ratio) as number;
         const where = `${screen.name} at ${ratio * 100}%`;
         // One side is full: the slide is never a small one in the middle.
         const fullSide = Math.max((deck.w * s) / view.w, (deck.h * s) / view.h);
         expect(fullSide, where).toBeGreaterThanOrEqual(1 - 1e-9);
-        // And in device pixels it is not a pixel over the screen at either side.
+        // And in the screen's own dots it is not one over the screen at either side.
         const device = Math.max(deck.w * s * ratio - screen.w, deck.h * s * ratio - screen.h);
         expect(device, where).toBeLessThan(1);
       }
@@ -135,6 +146,17 @@ describe("keeping the slide inside the screen", () => {
     slides.style.transform = "translate(-50%, -50%) scale(2.67)";
     await settled();
     expect(slides.style.transform).toBe("translate(-50%, -50%) scale(2.67)");
+  });
+
+  it("asks the screen how many dots it has to a pixel", async () => {
+    vi.stubGlobal("devicePixelRatio", 1.25);
+    const { reveal, slides } = fakeReveal({ w: 1536, h: 775.2 });
+    const stop = keepFit(reveal, () => deck);
+    slides.style.transform = "translate(-50%, -50%) scale(1.44)";
+    await settled();
+    // 776 px, which are 970 dots.
+    expect(slides.style.transform).toBe("translate(-50%, -50%) scale(1.4371)");
+    stop();
   });
 
   it("follows a deck whose size changed", async () => {

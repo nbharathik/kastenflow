@@ -45,7 +45,7 @@ export const useVaultStatus = create<StatusState>()((set) => ({
 
 export type Tone = "off" | "ok" | "stale" | "failing";
 
-type Said = { tone: Tone; label: string; detail: string };
+export type Said = { tone: Tone; label: string; detail: string };
 
 /** How good a tone is, for taking the better of two copies: a copy that
  * fails still says more than none at all. */
@@ -68,7 +68,7 @@ function describeRemote(status: VaultStatus, now: number): Said {
       return {
         tone: "stale",
         label: "Backup waiting for you",
-        detail: `This vault's settings name ${status.remote ?? "a remote"}. Nothing is pushed there from this computer until you choose Back up now in Settings.`,
+        detail: `This vault's settings name ${status.remote ?? "a remote"}. Nothing is sent there from this computer until you choose Back up there in Settings, Backup.`,
       };
   }
 }

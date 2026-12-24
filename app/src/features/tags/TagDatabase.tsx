@@ -10,6 +10,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import type { TagView } from "../../lib/vault/types";
 import { CalendarView } from "../calendar/CalendarView";
 import { chipStyle, schemaOf, swatch } from "../panel/properties/schemas";
+import { usePlaceState } from "../workspace/place-state";
 import { useWorkspace } from "../workspace/store";
 import { addNote } from "./actions";
 import { AddExistingPages } from "./AddExistingPages";
@@ -89,7 +90,7 @@ export function TagDatabase({ tag }: { tag: string }) {
   // Calculated cells are worked out by the core and laid over the rows.
   const calculated = useFormulaRows(name, schema, carrying);
   const tagged = calculated.notes;
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = usePlaceState("query", "");
   const shown = useMemo(() => findInView(applyView(tagged, view, schema), query), [tagged, view, schema, query]);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);

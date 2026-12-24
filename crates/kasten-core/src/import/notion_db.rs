@@ -1,6 +1,9 @@
 //! A Notion database's columns as a tag's properties: each column's type
 //! read from its values (checkbox, number, date, URL, relation, select,
-//! multi-select or text), and each row's values as a note's `props`.
+//! multi-select or text), and each row's values as a note's `props`. A date
+//! that is a range gets a second property for its end.
+
+use std::collections::HashSet;
 
 use serde_json::{Map, Number, Value, json};
 
@@ -14,6 +17,15 @@ pub(crate) struct Column {
     pub key: String,
     pub kind: &'static str,
     pub options: Vec<String>,
+    /// For a date column with ranges: the key of the day each ends.
+    pub end: Option<String>,
+}
+
+/// A row's values, and those that say more than a property can hold.
+#[derive(Debug, Default)]
+pub(crate) struct RowValues {
+    pub props: Map<String, Value>,
+    pub inexact: Vec<String>,
 }
 
 /// A column name as a property key: `Due date` → `due_date`.
@@ -59,6 +71,52 @@ pub(crate) fn notion_date(text: &str) -> Option<String> {
         .next()
 }
 
+/// A date at the start of `text` as a mention writes it (`September 20, 2026
+/// 2:00 PM`): the day, the time, and how long it is.
+pub(crate) fn notion_moment(text: &str) -> Option<(String, Option<String>, usize)> {
+    let digits = text.find(|c: char| c.is_ascii_digit() || c == '\n')?;
+    let year = text[digits..].find(", ")? + digits + 2;
+    let end = year + 4;
+    let written = text.get(..end).filter(|_| digits <= 10)?;
+    let day = parse_day("MMMM D, YYYY", written).or_else(|| parse_day("MMM D, YYYY", written))?;
+    match clock(&text[end..]) {
+        Some((time, len)) => Some((day, Some(time), end + len)),
+        None => Some((day, None, end)),
+    }
+}
+
+/// A time after a date, ` 2:00 PM` or ` 14:00`, as `14:00`, and its length.
+fn clock(text: &str) -> Option<(String, usize)> {
+    let rest = text.strip_prefix(' ')?;
+    let (hour, after) = rest.split_once(':')?;
+    let minute = after.get(..2)?;
+    if hour.is_empty() || hour.len() > 2 {
+        return None;
+    }
+    let (hour, minute): (u32, u32) = (hour.parse().ok()?, minute.parse().ok()?);
+    let len = 1 + rest.find(':')? + 3;
+    let (hour, len) = match text.get(len..len + 3) {
+        Some(" AM") => (hour % 12, len + 3),
+        Some(" PM") => (hour % 12 + 12, len + 3),
+        _ => (hour, len),
+    };
+    (hour < 24 && minute < 60).then(|| (format!("{hour:02}:{minute:02}"), len))
+}
+
+/// The two ends of a range of dates.
+fn range(text: &str) -> (&str, Option<&str>) {
+    match text.split_once('→') {
+        Some((from, to)) => (from.trim(), Some(to.trim())),
+        None => (text.trim(), None),
+    }
+}
+
+/// Whether a date says an hour too.
+fn has_hour(text: &str) -> bool {
+    let (from, to) = range(text);
+    from.contains(':') || to.is_some_and(|to| to.contains(':'))
+}
+
 /// Notion's ids in a relation cell: `Title (Title%20<32 hex>.md), …`, or
 /// in a `notion.so` address: runs of exactly 32 hex digits.
 pub(crate) fn notion_ids(text: &str) -> Vec<String> {
@@ -99,20 +157,34 @@ const MULTIS: [&str; 5] = ["tags", "labels", "topics", "categories", "keywords"]
 
 /// The columns after the first, which is each row's title.
 pub(crate) fn columns(headers: &[String], rows: &[Vec<String>]) -> Vec<Column> {
+    let mut taken: HashSet<String> = HashSet::new();
+    let mut free = |key: String| {
+        (1..)
+            .map(|n| match n {
+                1 => key.clone(),
+                n => format!("{key}_{n}"),
+            })
+            .find(|key| taken.insert(key.clone()))
+            .unwrap_or(key)
+    };
+    let keys: Vec<String> = headers.iter().skip(1).map(|h| free(prop_key(h))).collect();
     headers
         .iter()
-        .enumerate()
         .skip(1)
-        .map(|(i, name)| {
+        .zip(keys)
+        .enumerate()
+        .map(|(i, (name, key))| {
+            let i = i + 1;
             let values: Vec<&str> = rows
                 .iter()
                 .filter_map(|r| r.get(i))
                 .map(|v| v.trim())
                 .filter(|v| !v.is_empty())
                 .collect();
-            let key = prop_key(name);
             let (kind, options) = kind_of(&key, &values);
+            let ranges = kind == "date" && values.iter().any(|v| range(v).1.is_some());
             Column {
+                end: ranges.then(|| free(format!("{key}_end"))),
                 name: name.trim().to_owned(),
                 key,
                 kind,
@@ -180,8 +252,9 @@ pub(crate) fn props(
     columns: &[Column],
     row: &[String],
     ids: impl Fn(&str) -> Option<String>,
-) -> Map<String, Value> {
-    let mut out = Map::new();
+) -> RowValues {
+    let mut found = RowValues::default();
+    let out = &mut found.props;
     for (i, column) in columns.iter().enumerate() {
         let raw = row.get(i + 1).map_or("", |v| v.trim());
         if raw.is_empty() {
@@ -211,8 +284,17 @@ pub(crate) fn props(
         if !value.is_null() {
             out.insert(column.key.clone(), value);
         }
+        if column.kind == "date" {
+            let to = range(raw).1.and_then(notion_date);
+            if let (Some(key), Some(to)) = (&column.end, to) {
+                out.insert(key.clone(), json!(to));
+            }
+            if has_hour(raw) {
+                found.inexact.push(format!("{} {raw}", column.name));
+            }
+        }
     }
-    out
+    found
 }
 
 /// The tag schema for a database: its columns, a table, a board by the
@@ -220,14 +302,17 @@ pub(crate) fn props(
 pub(crate) fn schema(columns: &[Column]) -> Value {
     let properties: Vec<Value> = columns
         .iter()
-        .map(|c| {
+        .flat_map(|c| {
             let mut entry = Map::new();
             entry.insert("key".to_owned(), json!(c.key));
             entry.insert("type".to_owned(), json!(c.kind));
             if !c.options.is_empty() {
                 entry.insert("options".to_owned(), json!(c.options));
             }
-            Value::Object(entry)
+            let end = c.end.iter().map(|key| json!({"key": key, "type": "date"}));
+            std::iter::once(Value::Object(entry))
+                .chain(end)
+                .collect::<Vec<_>>()
         })
         .collect();
     let mut views = vec![json!({"name": "All", "type": "table"})];

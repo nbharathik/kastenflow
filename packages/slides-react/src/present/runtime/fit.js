@@ -8,18 +8,29 @@
 const LAYOUT = /^translate\(-50%, -50%\) scale\(([\d.]+)\)/;
 
 /**
+ * A side of the screen, in pixels, as an even number of its own dots: one more where it is odd (a window 969 px high). The slide stands in
+ * the middle of the screen, and the middle of an odd number lies between two dots; the browser takes the second of them, which would leave
+ * half a dot open at the top or the left: a grey line beside a white slide.
+ */
+function evenDots(side, density) {
+  // A side is measured to a fraction, which must not count as a dot of its own.
+  const dots = Math.ceil(side * density - 0.02);
+  return (dots + (dots % 2)) / density;
+}
+
+/**
  * The scale at which a slide of `deck` units fills `view` pixels as far as it can without passing an edge: the narrower side's fit. Where
  * less than a pixel would be left over at the other side (a 16:9 slide on a screen of 1366 by 768) it fills that too: the sliver would be a
- * grey line down the edge of the slide, and what goes past the screen is less than that. Rounded up at the fourth decimal, for the same
- * reason. Null while the screen or the slide has no size.
+ * grey line down the edge of the slide, and what goes past the screen is hardly more than that. Rounded up at the fourth decimal, for the
+ * same reason. `density` is how many dots the screen has to a pixel. Null while the screen or the slide has no size.
  */
-export function fitScale(view, deck, min = 0.05, max = 10) {
+export function fitScale(view, deck, min = 0.05, max = 10, density = 1) {
   if (!(view.w > 0 && view.h > 0 && deck.w > 0 && deck.h > 0)) return null;
-  const across = view.w / deck.w;
-  const down = view.h / deck.h;
-  const whole = Math.min(across, down);
+  const whole = Math.min(view.w / deck.w, view.h / deck.h);
   const over = Math.max(view.w - deck.w * whole, view.h - deck.h * whole);
-  const wanted = over < 1 ? Math.max(across, down) : whole;
+  const across = evenDots(view.w, density) / deck.w;
+  const down = evenDots(view.h, density) / deck.h;
+  const wanted = over < 1 ? Math.max(across, down) : Math.min(across, down);
   // The small part taken off keeps a scale that is exact (2, for 1920 by 1080) from being rounded up by the way numbers are held.
   return Math.ceil(Math.min(Math.max(wanted, min), max) * 10000 - 1e-6) / 10000;
 }
@@ -28,9 +39,9 @@ export function fitScale(view, deck, min = 0.05, max = 10) {
  * The transform of the slides with the scale that fits, or null when it already is that, or has no layout in it (a slide at scale 1 has
  * none, and the overview has a transform of its own that is not touched).
  */
-export function fitTransform(transform, view, deck, min, max) {
+export function fitTransform(transform, view, deck, min, max, density) {
   const found = LAYOUT.exec(transform);
-  const fit = fitScale(view, deck, min, max);
+  const fit = fitScale(view, deck, min, max, density);
   if (!found || fit === null || Math.abs(Number(found[1]) - fit) < 1e-9) return null;
   return transform.replace(LAYOUT, `translate(-50%, -50%) scale(${fit})`);
 }
@@ -47,7 +58,7 @@ export function keepFit(reveal, deck) {
   const correct = () => {
     // Measured to the fraction: a window on a scaled display is not a whole number of pixels wide.
     const box = root.getBoundingClientRect();
-    const next = fitTransform(slides.style.transform, { w: box.width, h: box.height }, deck());
+    const next = fitTransform(slides.style.transform, { w: box.width, h: box.height }, deck(), undefined, undefined, window.devicePixelRatio || 1);
     if (next) slides.style.transform = next;
   };
   // Whenever reveal.js lays the slides out it sets the transform again; the correction follows at once, before anything is drawn.

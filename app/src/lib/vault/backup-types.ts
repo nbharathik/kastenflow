@@ -98,6 +98,8 @@ export interface RevokeLink {
 /** A repository made for the backup, with the lock on its branch. */
 export interface CreatedBackup extends RepoRow {
   protection: Protection;
+  /** Why the first backup into it did not go through, when it did not. The repository is this vault's all the same: backing up again is all that is left. */
+  problem: string | null;
 }
 
 export type LinkChoice = "pickAnother" | "createNew" | "restoreIntoNewFolder";

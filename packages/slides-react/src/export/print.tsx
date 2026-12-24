@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { nothingToShow } from "../present/plan.ts";
 import type { ImageUrl } from "../render/index.ts";
 import { SlideBoundary, SlideView } from "../render/index.ts";
+import { engineFor } from "../render/engine.ts";
 // Formulas must be drawn when the pages are, so KaTeX is loaded with this file.
 import "../render/math.ts";
 
@@ -88,7 +89,7 @@ function Pages({ deck, options, imageUrl }: { deck: Deck; options: PrintOptions;
           </div>
           {options.notes ? (
             <div className="ks-print-notes" style={{ top: 48 + deck.size.h * HANDOUT_SCALE + 32, bottom: 48 }}>
-              <h4>Speaker notes · slide {page.number}</h4>
+              <h4>Speaker notes, slide {page.number}</h4>
               {page.slide.notes ?? ""}
             </div>
           ) : null}
@@ -137,11 +138,21 @@ function layOut(deck: Deck, imageUrl: ImageUrl, options: PrintOptions): Layout {
   document.head.append(style);
   document.body.append(host);
   const root = createRoot(host);
+  let gone = false;
   // Drawn before anything is waited for: a large deck would else still be on its way when its pictures are looked for, and print blank.
-  flushSync(() => root.render(<Pages deck={deck} options={options} imageUrl={imageUrl} />));
+  const draw = (time: number): void => flushSync(() => root.render(<Pages key={time} deck={deck} options={options} imageUrl={imageUrl} />));
+  draw(1);
+  // Where no editor has loaded the engine yet, what it writes out (code, charts) is drawn once it is there.
+  const whole = async (): Promise<void> => {
+    const loaded = await engineFor(deck.slides);
+    if (gone) return;
+    if (loaded) draw(2);
+    await ready(host);
+  };
   return {
-    ready: ready(host),
+    ready: whole(),
     remove() {
+      gone = true;
       root.unmount();
       host.remove();
       style.remove();
@@ -155,7 +166,12 @@ function layOut(deck: Deck, imageUrl: ImageUrl, options: PrintOptions): Layout {
  */
 export async function mountPrintLayout(deck: Deck, imageUrl: ImageUrl, options: PrintOptions = DEFAULT_PRINT): Promise<() => void> {
   const layout = layOut(deck, imageUrl, options);
-  await layout.ready;
+  try {
+    await layout.ready;
+  } catch (err) {
+    layout.remove();
+    throw err;
+  }
   return layout.remove;
 }
 

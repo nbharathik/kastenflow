@@ -47,9 +47,10 @@ Private application paths reject symbolic links and Windows reparse points.
 These checks do not isolate the vault from programs running as the same user.
 
 Backup networking uses machine Git configuration, not configuration supplied
-by the vault. Included Git configuration is refused; put required helper
-settings directly in your machine configuration. Saved tokens remain scoped
-to their server and SSH agent authentication remains available.
+by the vault. A machine configuration that includes another file is not used at
+all: saved tokens and SSH keys go on working, and Git's credential helper is not
+asked. To use a helper, put its settings directly in your machine configuration.
+Saved tokens remain scoped to their server.
 
 ## AI and network access
 

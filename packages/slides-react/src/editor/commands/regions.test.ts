@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { REGION_ORDER, nextRegion, type RegionName } from "./regions.ts";
+import { REGION_ORDER, leavesRegions, nextRegion, type RegionName } from "./regions.ts";
 
 describe("the order of the regions", () => {
   it("runs from the toolbar to the filmstrip, the slide, the notes and the side panel", () => {
@@ -44,5 +44,15 @@ describe("nextRegion", () => {
   it("stays on the only region there is, and finds none when nothing is shown", () => {
     expect(nextRegion(["slide"], "slide", false)).toBe("slide");
     expect(nextRegion([], "slide", false)).toBeNull();
+  });
+});
+
+describe("leavesRegions", () => {
+  it("hands the focus on past the last region that shows, and back before the first", () => {
+    const shown: RegionName[] = ["toolbar", "slide"];
+    expect(leavesRegions(shown, "slide", false)).toBe(true);
+    expect(leavesRegions(shown, "slide", true)).toBe(false);
+    expect(leavesRegions(shown, "toolbar", true)).toBe(true);
+    expect(leavesRegions(shown, null, false)).toBe(false);
   });
 });

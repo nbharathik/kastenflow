@@ -4,6 +4,7 @@
 import { relativeTime } from "../../lib/dates";
 import type { BackupStatus } from "../../lib/vault/backup-types";
 import type { VaultStatus } from "../../lib/vault/types";
+import { describeBackup, type Said } from "../workspace/status";
 
 export interface Skipped {
   path: string;
@@ -35,6 +36,15 @@ export interface PopoverView {
   remote: string | null;
 }
 
+/** The repository is public and nobody said they want that, so nothing is sent. */
+export const pausedAsPublic = (backup: BackupStatus | null): boolean => backup?.visibility === "public" && backup.paused;
+
+/** What the status bar says of the backup: that it is paused comes before how old it is. */
+export function saidOf(vault: VaultStatus, backup: BackupStatus | null, now = Date.now()): Said {
+  if (!pausedAsPublic(backup)) return describeBackup(vault, now);
+  return { tone: "failing", label: "Backup paused", detail: "The backup is public, so anyone can read your notes. Nothing is backed up until you choose." };
+}
+
 const mb = (bytes: number) => `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`;
 
 export const changes = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
@@ -55,7 +65,7 @@ export function popoverView(vault: VaultStatus | null, backup: BackupStatus | nu
     waiting,
     verified,
     skipped,
-    publicRepo: backup?.visibility === "public" && backup.paused,
+    publicRepo: pausedAsPublic(backup),
     lostHistory: backup?.lostHistory ?? false,
     failing: state === "failing" ? (vault?.backup.lastError ?? "Backing up has been failing for a while") : null,
     behind: vault?.backup.behind === true,

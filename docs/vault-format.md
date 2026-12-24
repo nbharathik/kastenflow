@@ -103,6 +103,7 @@ My notes/
     config.yaml                  as above
     backup-skip.yaml             files left out of the backup because they are over 100 MB
     proposals/                   agent edits waiting for review, JSON
+    imports/                     what each import brought in (see Imports)
     cache/                       index, search vectors, backup state (safe to delete)
     write.lock                   held while one program writes
   .gitignore                     ignores .kasten/cache/ and write.lock
@@ -561,6 +562,17 @@ The files are yours to edit with anything. KastenFlow watches the folder and pic
 KastenFlow adds only its `.kasten/` folder, plus `.git/` if you turn history on.
 
 To bring such notes into KastenFlow's own layout instead, use Import in a KastenFlow vault. The notes become a project, and the original folder is not changed.
+
+## Imports
+
+Notes from another app come in as a project, in one change:
+
+- pages in `projects/<name>/pages/`, in folders as they were in the app, with `parent` set to the page of the folder they were in; whiteboards in `projects/<name>/boards/`; journal days in `journal/`, added under a heading **From <project>** to a day that is there already;
+- pictures and files in `assets/<name>/`, PDFs in `sources/`;
+- a Notion database as a tag schema in `tags/`, and each of its rows as a page with that tag;
+- a page called **Import report** in the project, which lists what was changed on the way and what could not come over.
+
+`.kasten/imports/<name>.json` remembers the import, so that the same folder can be imported again and only what is new comes in. It holds, for each thing in the folder, its name there, a hash of what it held, and where it went. A note that changed in the folder is brought up to date if nobody edited it in the vault, and is only named in the report if somebody did. What you removed from the vault stays removed. You can delete the file; the next import of the folder then starts a new project.
 
 ## Versions
 

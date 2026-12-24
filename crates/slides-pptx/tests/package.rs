@@ -161,9 +161,15 @@ fn a_deck_has_the_parts_a_presentation_needs() {
     assert_eq!(count("ppt/slideLayouts/"), deck.theme.layouts.len());
     assert_eq!(count("ppt/slides/"), deck.slides.len());
     assert_eq!(
-        count("ppt/notesSlides/"),
+        count("ppt/tags/"),
         deck.slides.len(),
-        "every slide has a marker line in its notes, so every slide has notes"
+        "every slide is named"
+    );
+    let with_notes = deck.slides.iter().filter(|s| !s.notes.is_empty()).count();
+    assert_eq!(
+        count("ppt/notesSlides/"),
+        with_notes,
+        "notes only where the deck has them"
     );
     let bare = package_with(
         &deck,
@@ -173,13 +179,9 @@ fn a_deck_has_the_parts_a_presentation_needs() {
             ..Options::default()
         },
     );
-    assert_eq!(
-        bare.parts
-            .keys()
-            .filter(|n| n.starts_with("ppt/notesSlides/") && !n.contains("_rels"))
-            .count(),
-        deck.slides.iter().filter(|s| !s.notes.is_empty()).count(),
-        "without markers, notes only where the deck has them"
+    assert!(
+        bare.parts.keys().all(|n| !n.starts_with("ppt/tags/")),
+        "no tags without markers"
     );
     assert_eq!(
         count("ppt/media/"),

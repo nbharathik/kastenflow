@@ -158,7 +158,7 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
             label={`Export or copy ${title}`}
             buttonClass="ui-icon-btn"
             items={[
-              { label: "Export as SVG", icon: <Icon name="download" className="size-4" />, onSelect: () => void downloadSvg(client!, shown, session.current).then((where) => useWorkspace.getState().toast(`Saved ${where}`), tell) },
+              { label: "Export as SVG", icon: <Icon name="download" className="size-4" />, onSelect: () => void downloadSvg(client!, shown).then((where) => useWorkspace.getState().toast(`Saved ${where}`), tell) },
               ...(installed
                 ? [
                     { label: "Export as PNG", icon: <Icon name="image" className="size-4" />, onSelect: () => void (session.current ? downloadPng(client!, shown, session.current).then((where) => useWorkspace.getState().toast(`Saved ${where}`), tell) : Promise.resolve()) },

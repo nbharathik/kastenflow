@@ -8,6 +8,7 @@ import type { TransitionKind } from "@kasten-slides/wasm";
 
 import type { PngOptions } from "../export/png.ts";
 import type { PrintOptions } from "../export/print.tsx";
+import { ExportWatch } from "./exporting/watch.ts";
 import { Areas } from "./select-all/areas.ts";
 import type { TextHandle } from "./text-handle.ts";
 import { LINT_BADGES_KEY, NEW_SLIDES_KEY, NEW_SLIDES_MODE_KEY, readChoice, readFlag, writeChoice, writeFlag } from "./ui-prefs.ts";
@@ -254,6 +255,8 @@ export class EditorUi {
   private asked: { zoom: number; shown: "fit" | number } | null = null;
   /** Where the focus last was in the editor, and the regions that select all of what they hold: what select all reads. */
   readonly areas = new Areas();
+  /** The file that is being made of the deck, one at a time: the title bar shows how far it is. */
+  readonly exporting = new ExportWatch();
   /**
    * True for the editor inside the layout designer, whose slide is a layout being drawn: what belongs to a slide of the deck (its own
    * layout, the theme, the transition) is not offered there. Set once, when the designer opens; it never changes while the editor lives.

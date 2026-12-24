@@ -86,9 +86,41 @@ fn reads_column_types_from_values() {
             ("stage", "select"),
         ]
     );
-    let values = props(&columns(&headers, &rows), &rows[0], |_| None);
+    let values = props(&columns(&headers, &rows), &rows[0], |_| None).props;
     assert_eq!(
         Value::Object(values),
         json!({"done": true, "rating": 4.5, "when": "2026-05-01", "link": "https://a.example", "priority": "1", "tags": ["x", "y"], "who": "Ann", "stage": "Idea"})
     );
+}
+
+#[test]
+fn keeps_both_ends_of_a_range_and_names_the_hours() {
+    let headers = vec!["Name".to_owned(), "When".to_owned(), "when".to_owned()];
+    let rows = cells(&[
+        &["A", "May 1, 2026 9:00 AM → May 3, 2026", "x"],
+        &["B", "May 9, 2026", ""],
+    ]);
+    let columns = columns(&headers, &rows);
+    let row = props(&columns, &rows[0], |_| None);
+    assert_eq!(
+        Value::Object(row.props),
+        json!({"when": "2026-05-01", "when_end": "2026-05-03", "when_2": "x"})
+    );
+    assert_eq!(row.inexact, ["When May 1, 2026 9:00 AM → May 3, 2026"]);
+}
+
+#[test]
+fn reads_mentioned_days() {
+    let moment = |text: &str| {
+        notion_moment(text).map(|(day, time, len)| (day, time, text[len..].to_owned()))
+    };
+    assert_eq!(
+        moment("September 20, 2026 2:05 PM, then"),
+        Some(("2026-09-20".into(), Some("14:05".into()), ", then".into()))
+    );
+    assert_eq!(
+        moment("Sep 2, 2026"),
+        Some(("2026-09-02".into(), None, String::new()))
+    );
+    assert_eq!(moment("ana about it, 2026"), None);
 }

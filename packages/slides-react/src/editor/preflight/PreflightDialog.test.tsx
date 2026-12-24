@@ -19,6 +19,7 @@ afterEach(() => {
 });
 
 const missing = { type: "image", id: "gone", src: "assets/gone.png", alt: "A picture", x: 100, y: 200, w: 100, h: 100 } as Element;
+const web = { type: "embed", id: "web", url: "https://example.com/", x: 400, y: 200, w: 200, h: 120 } as Element;
 const fine = { type: "text", id: "t", x: 100, y: 100, w: 300, h: 60, text: { paragraphs: [{ runs: [{ t: "Hello" }] }] } } as Element;
 
 async function open(elements: Element[]): Promise<Kit> {
@@ -67,13 +68,15 @@ describe("checkThen", () => {
 });
 
 describe("checkShow", () => {
-  it("says what a talk would miss, and presents from there; Cancel goes nowhere", async () => {
-    const here = await open([missing]);
+  it("says what a talk would miss and what it needs, and presents from there; Cancel goes nowhere", async () => {
+    const here = await open([missing, web]);
     const present = vi.fn();
     here.ui.actions = { present };
     await checkShow(here.session, here.ui);
     let box = await dialog("Before you present");
     expect(within(box).getByText(/gone\.png/)).toBeTruthy();
+    // No file is made, so nothing is said to change in one.
+    expect(within(box).getByRole("region", { name: "What the talk needs" }).textContent).toContain("they need a network");
     fireEvent.click(within(box).getByRole("button", { name: "Cancel" }));
     expect(present).not.toHaveBeenCalled();
     expect(here.ui.state.dialog).toBeNull();

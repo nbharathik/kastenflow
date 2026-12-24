@@ -1,18 +1,24 @@
 //! Quitting, restarting and hiding the window write the page's waiting
 //! typing first. The request is held and the page is asked to write what
-//! is waiting (features/workspace/page/close-writes.ts); it calls
-//! `pages_written` when that is done. A page that does not answer, busy or
-//! broken, never keeps the app open: after a few seconds it goes ahead
-//! anyway, and asking again goes ahead at once.
+//! is waiting (features/workspace/page/close-writes.ts); it says through
+//! `closing_answer` that it is at it, and then that all is written or that
+//! something is not. In that case the page shows the person what, before the
+//! app quits or restarts. A page that does not answer at all, busy or broken,
+//! never keeps the app open: after a few seconds it goes ahead anyway, and
+//! asking again goes ahead at once.
 //!
 //! `flow.rs` decides what each request does; this carries it out. Only the
-//! main window takes part: any other window closes on its own.
+//! main window takes part: any other window closes on its own. `ask.rs` is
+//! for a thread that goes on after the page has written (a backup from the
+//! tray, an update).
 
+pub mod ask;
 mod flow;
 
 use std::sync::Mutex;
 use std::time::Duration;
 
+use serde::Deserialize;
 use tauri::{AppHandle, Emitter, ExitRequestApi, Manager, Window, WindowEvent};
 
 use crate::app_settings::AppSettings;
@@ -23,11 +29,21 @@ use flow::{Act, Event, Flow};
 /// The label of the window the flow belongs to.
 pub const MAIN: &str = "main";
 
-/// The event the page writes its waiting typing on.
+/// The event the page writes its waiting typing on. It carries what follows:
+/// `hide`, `quit` or `restart`.
 const WRITE_NOW: &str = "kasten://closing";
 
-/// How long the page has to write before the app goes ahead anyway.
-const GRACE: Duration = Duration::from_secs(3);
+/// The event the page asks the person on, about what it could not write. It
+/// carries what follows: `quit` or `restart`.
+const ASK_PERSON: &str = "kasten://closing-asks";
+
+/// How long the page has to say it is writing before the app goes ahead
+/// anyway.
+const GRACE: Duration = Duration::from_secs(5);
+
+/// How long a page that is writing has to finish. It gives up sooner itself
+/// (`WAIT_MS` in before-exit.ts) and says that something is not written.
+const WRITING: Duration = Duration::from_secs(30);
 
 static FLOW: Mutex<Flow> = Mutex::new(Flow::new());
 
@@ -38,7 +54,9 @@ fn run(app: &AppHandle, event: Event) -> bool {
     let step = FLOW.lock().unwrap_or_else(|e| e.into_inner()).on(event);
     match step.act {
         Act::Nothing => {}
-        Act::AskPage { round } => ask_page(app, round),
+        Act::AskPage { round, then } => ask_page(app, round, then),
+        Act::GiveTime { round } => grace(app, round, WRITING),
+        Act::AskPerson(then) => ask_person(app, then),
         Act::Do(then) => carry_out(app, then),
     }
     step.hold
@@ -46,20 +64,34 @@ fn run(app: &AppHandle, event: Event) -> bool {
 
 /// Asks the page to write, and goes ahead after the grace time whatever it
 /// does.
-fn ask_page(app: &AppHandle, round: u32) {
-    if app.emit_to(MAIN, WRITE_NOW, ()).is_err() {
+fn ask_page(app: &AppHandle, round: u32, then: Then) {
+    if app.emit_to(MAIN, WRITE_NOW, then).is_err() {
         run(app, Event::Written);
         return;
     }
+    grace(app, round, GRACE);
+}
+
+/// Tells the flow when wait `round` has lasted for `time`.
+fn grace(app: &AppHandle, round: u32, time: Duration) {
     let app = app.clone();
     // Without a thread to wait on, the page's answer or a second request
     // still goes ahead.
     let _ = std::thread::Builder::new()
         .name("kasten-closing".into())
         .spawn(move || {
-            std::thread::sleep(GRACE);
+            std::thread::sleep(time);
             run(&app, Event::GraceOver(round));
         });
+}
+
+/// Brings the window forward, where the page asks what to do about what it
+/// could not write.
+fn ask_person(app: &AppHandle, then: Then) {
+    crate::main_window::show_main(app);
+    if app.emit_to(MAIN, ASK_PERSON, then).is_err() {
+        run(app, Event::Go);
+    }
 }
 
 fn carry_out(app: &AppHandle, then: Then) {
@@ -150,10 +182,32 @@ pub fn restart_when_written(app: &AppHandle) {
     run(app, Event::Asked(Then::Restart));
 }
 
-/// The page has written what was waiting: what was asked now happens.
+/// What the page says while the app closes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PageSays {
+    /// It has the request and is writing.
+    Writing,
+    /// Everything is written.
+    Written,
+    /// Something could not be written; its words are kept on this computer.
+    Unsaved,
+    /// The person goes ahead all the same.
+    Go,
+    /// The person stays.
+    Stay,
+}
+
 #[tauri::command]
-pub fn pages_written(app: AppHandle) {
-    run(&app, Event::Written);
+pub fn closing_answer(app: AppHandle, says: PageSays) {
+    let event = match says {
+        PageSays::Writing => Event::Heard,
+        PageSays::Written => Event::Written,
+        PageSays::Unsaved => Event::Unsaved,
+        PageSays::Go => Event::Go,
+        PageSays::Stay => Event::Stay,
+    };
+    run(&app, event);
 }
 
 #[cfg(test)]

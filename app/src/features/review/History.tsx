@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HistoryOnlyHere } from "../backup/told-up-front";
 import { TODAY_BY_AGENTS } from "./today-by-agents";
 import type { Checkpoint, CommitInfo, SessionInfo } from "../../lib/vault/types";
+import { usePlaceState } from "../workspace/place-state";
 import { useWorkspace } from "../workspace/store";
 import { ChangesTab } from "./ChangesTab";
 import { useSessionRequests } from "./session-request";
@@ -31,8 +32,8 @@ const TABS: { id: Tab; label: string }[] = [
 export function History() {
   const client = useWorkspace((s) => s.client);
   const notes = useWorkspace((s) => s.notes);
-  const [tab, setTab] = useState<Tab>("changes");
-  const [limit, setLimit] = useState(HISTORY_BATCH);
+  const [tab, setTab] = usePlaceState<Tab>("tab", "changes");
+  const [limit, setLimit] = usePlaceState("history limit", HISTORY_BATCH);
   const [commits, setCommits] = useState<CommitInfo[] | null>(null);
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);

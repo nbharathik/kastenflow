@@ -14,7 +14,7 @@ export interface ImportOptions {
   title?: string;
   /** What to call the deck when the file gives no title of its own: the file's name. */
   name?: string;
-  /** Keep the marker each slide's notes carried, which a new version of a deck is matched by. */
+  /** Keep the marker an export gave each slide, which a new version of a deck is matched by. */
   markers?: boolean;
 }
 

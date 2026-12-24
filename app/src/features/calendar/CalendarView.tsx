@@ -15,6 +15,7 @@ import { freeKey, inFocusedPane } from "../../lib/keys";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import { useNoteHome } from "../tags/home";
 import { notesWith } from "../tags/model";
+import { usePlaceState } from "../workspace/place-state";
 import { CALENDAR_SHOW, usePrefs } from "../workspace/prefs";
 import { howFromView, useWorkspace } from "../workspace/store";
 import { ActionsContext, type Adding, type CalendarActions, type Dragged } from "./actions";
@@ -104,7 +105,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const [chosenMode, setMode] = useState<Mode>(loadMode);
   // A tag database's calendar has no agenda of its own.
   const mode: Mode = scope && chosenMode === "agenda" ? "month" : chosenMode;
-  const [anchor, setAnchor] = useState(today);
+  const [anchor, setAnchor] = usePlaceState(`calendar day ${scope?.tag ?? ""}`, today);
   const [adding, setAdding] = useState<Adding | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
