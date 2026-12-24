@@ -1,0 +1,318 @@
+/* Lists: Row, RowGroup and RowList. Tokens only. A row's look comes from the
+   list it is in (`is-list`: 34px with a line under it; `is-nav`: 28px,
+   rounded, no lines), or from its own `size` when it stands alone. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .ui-list {
+    position: relative;
+    container-type: inline-size;
+    outline: none;
+  }
+  /* Room for the bar that floats over the end of the list while rows are picked. */
+  .ui-list[data-room][data-picking] {
+    padding-bottom: calc(var(--bar-pane) + var(--space-6) + var(--space-3));
+  }
+
+  .ui-row {
+    --row-h: var(--row-list);
+    position: relative;
+    display: flex;
+    height: var(--row-h);
+    align-items: center;
+    gap: 10px;
+    padding: 0 var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+    /* A row the keys come to is not left under a sticky header or the bar. */
+    scroll-margin: var(--row-group) 0 var(--row-list);
+    color: var(--color-ink);
+    font-size: var(--text-13);
+    line-height: 1.5;
+    text-align: left;
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background-color var(--motion-fast) var(--ease-standard);
+  }
+  .ui-list[data-room][data-picking] .ui-row {
+    scroll-margin-bottom: calc(var(--bar-pane) + var(--space-6) + var(--space-3));
+  }
+  .ui-list.is-nav .ui-row,
+  .ui-row.is-nav {
+    --row-h: var(--row-nav);
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+    border-bottom: 0;
+    border-radius: var(--radius-md);
+  }
+  .ui-row.is-two {
+    --row-h: var(--row-two);
+  }
+
+  /* One wash at a time: the pointer's while the pointer is in use, the ring while the keys are. */
+  .ui-list:not([data-by-keys]) .ui-row:hover,
+  :not(.ui-list) > .ui-row:hover {
+    background: var(--color-hover);
+  }
+  .ui-row[data-open] {
+    background: var(--color-selected);
+  }
+  .ui-row[data-picked],
+  .ui-list:not([data-by-keys]) .ui-row[data-picked]:hover {
+    background: var(--color-soft);
+  }
+  /* The press shows in the same frame. */
+  .ui-row:active:not(:has(:is(.ui-row-actions, .ui-row-pick, .ui-row-mark):active)) {
+    background: var(--color-selected);
+    transition-duration: 0s;
+  }
+  .ui-list[data-by-keys]:focus-within :is(.ui-row, .ui-group-head)[data-current] {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+    border-radius: var(--radius-md);
+  }
+
+  /* The checkbox: under the pointer, on the keyboard's row, and on every row once one is picked. */
+  .ui-row-pick {
+    display: grid;
+    width: 14px;
+    height: 100%;
+    flex-shrink: 0;
+    place-items: center;
+  }
+  /* Easier to hit than it looks. */
+  .ui-row-pick::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: calc(var(--space-4) + 14px + 5px);
+  }
+  .ui-row-check {
+    position: relative;
+    display: grid;
+    width: 14px;
+    height: 14px;
+    place-items: center;
+    border: 1.5px solid var(--color-faint);
+    border-radius: var(--radius-sm);
+    color: transparent;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  .ui-list[data-picking] .ui-row-check,
+  .ui-list:not([data-by-keys]) .ui-row:hover .ui-row-check,
+  .ui-list[data-by-keys]:focus-within .ui-row[data-current] .ui-row-check {
+    opacity: 1;
+  }
+  .ui-row-check[aria-checked="true"] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .ui-row-mark {
+    display: grid;
+    min-width: 14px;
+    flex-shrink: 0;
+    place-items: center;
+    color: var(--color-muted);
+  }
+
+  .ui-row-main {
+    display: flex;
+    min-width: 0;
+    height: 100%;
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    outline: none;
+    text-align: left;
+  }
+  /* On its own a row's title is its button, over the whole row; what else it holds lies above. */
+  button.ui-row-main::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .ui-row:has(> button.ui-row-main:focus-visible) {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+    border-radius: var(--radius-md);
+  }
+  .ui-row > :is(.ui-row-mark, .ui-row-actions) {
+    z-index: 1;
+  }
+  .ui-row > .ui-row-mark:not(:has(button)) {
+    pointer-events: none;
+  }
+
+  .ui-row-line {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .ui-row-title {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-list.is-nav .ui-row:not([data-open]) .ui-row-title,
+  .ui-row.is-nav:not([data-open]) .ui-row-title {
+    font-weight: 400;
+  }
+  .ui-row[data-done] .ui-row-title {
+    color: var(--color-faint);
+    font-weight: 400;
+  }
+
+  /* The facts give way before the title does: what does not fit goes to a
+     line of its own, out of sight, the first ones first. The last one (a
+     date, as a rule) stays until the row is really narrow. */
+  .ui-row-facts {
+    display: flex;
+    min-width: min-content;
+    height: 20px;
+    flex: 0 999 auto;
+    flex-flow: row-reverse wrap;
+    overflow: hidden;
+    column-gap: var(--space-4);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .ui-row-facts > span {
+    display: inline-flex;
+    height: 20px;
+    align-items: center;
+    gap: 5px;
+  }
+  @container (max-width: 260px) {
+    .ui-row-facts {
+      display: none;
+    }
+  }
+
+  .ui-row-detail {
+    overflow: hidden;
+    color: var(--color-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Actions keep their room; hidden ones are out of the Tab order too. */
+  .ui-row-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+    margin-right: -6px;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  .ui-list:not([data-by-keys]) :is(.ui-row, .ui-group-head):hover > .ui-row-actions,
+  :not(.ui-list, .ui-list *) > :is(.ui-row, .ui-group-head):hover > .ui-row-actions,
+  .ui-list:focus-within :is(.ui-row, .ui-group-head)[data-current] > .ui-row-actions,
+  :is(.ui-row, .ui-group-head):focus-within > .ui-row-actions,
+  .ui-row-actions:has([aria-expanded="true"]) {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  /* A group's header. */
+  .ui-group-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    height: var(--row-group);
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-panel);
+    color: var(--color-ink);
+    font-size: var(--text-13);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .ui-list.is-nav .ui-group-head {
+    height: var(--row-nav);
+    padding: 0 var(--space-2);
+    border-bottom: 0;
+    background: var(--color-canvas);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+  }
+  .ui-group-main {
+    min-width: 0;
+    height: 100%;
+    flex: 1;
+  }
+  .ui-group-fold {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    gap: var(--space-2);
+    outline-offset: var(--focus-inset);
+    text-align: left;
+  }
+  .ui-group-fold .ui-row-title {
+    flex: 0 1 auto;
+    font-weight: 600;
+  }
+  .ui-group-count {
+    color: var(--color-faint);
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-group-chevron {
+    color: var(--color-faint);
+    opacity: 0;
+    rotate: 90deg;
+    transition:
+      opacity var(--motion-fast) var(--ease-standard),
+      rotate var(--motion-base) var(--ease-standard);
+  }
+  .ui-group-head[data-folded] .ui-group-chevron {
+    rotate: 0deg;
+  }
+  .ui-group-head:is(:hover, :focus-within, [data-folded], [data-current]) .ui-group-chevron {
+    opacity: 1;
+  }
+
+  /* No pointer to rest on a row: everything it can do is there. */
+  @media (hover: none) {
+    .ui-row-check,
+    .ui-group-chevron,
+    .ui-row-actions {
+      visibility: visible;
+      opacity: 1;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .ui-row[data-picked],
+    .ui-row[data-open] {
+      border-bottom-color: Highlight;
+      box-shadow: inset 3px 0 0 Highlight;
+      forced-color-adjust: preserve-parent-color;
+    }
+    .ui-row-check[aria-checked="true"] {
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+      forced-color-adjust: none;
+    }
+  }
+}

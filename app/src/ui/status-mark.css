@@ -1,0 +1,83 @@
+/* The status marks (StatusMark.tsx). The colour is the mark's own; the tick
+   takes the page's, so it reads on the green in both themes. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .ui-status {
+    display: block;
+    flex-shrink: 0;
+    color: var(--color-faint);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: color var(--motion-base) var(--ease-standard);
+  }
+  .ui-status[data-status="doing"] {
+    color: var(--color-warning);
+  }
+  .ui-status[data-status="done"] {
+    color: var(--color-success);
+  }
+  .ui-status > * {
+    opacity: 0;
+    transition:
+      opacity var(--motion-base) var(--ease-standard),
+      stroke-dashoffset var(--motion-base) var(--ease-standard);
+  }
+  .ui-status-half,
+  .ui-status-full {
+    fill: currentColor;
+    stroke: none;
+  }
+  .ui-status-dots {
+    stroke-dasharray: 0.1 2.9;
+    stroke-width: 2;
+  }
+  .ui-status-tick {
+    stroke: var(--color-canvas);
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  .ui-status-cross {
+    stroke-width: 1.6;
+  }
+  .ui-status:not([data-status="someday"]) .ui-status-ring,
+  .ui-status[data-status="someday"] .ui-status-dots,
+  .ui-status[data-status="doing"] .ui-status-half,
+  .ui-status[data-status="done"] .ui-status-full,
+  .ui-status[data-status="done"] .ui-status-tick,
+  .ui-status[data-status="dropped"] .ui-status-cross {
+    opacity: 1;
+  }
+  .ui-status[data-status="done"] .ui-status-tick {
+    stroke-dashoffset: 0;
+  }
+
+  /* As a button it is easier to hit than the mark is large. */
+  .ui-status-button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+  }
+  .ui-status-button::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+  }
+  .ui-status-button:hover .ui-status:not([data-status="done"], [data-status="doing"]) {
+    color: var(--color-ink);
+  }
+
+  @media (forced-colors: active) {
+    .ui-status {
+      color: CanvasText;
+    }
+    .ui-status[data-status="done"] .ui-status-tick {
+      stroke: Canvas;
+    }
+  }
+}

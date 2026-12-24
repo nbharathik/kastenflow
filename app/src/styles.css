@@ -76,7 +76,7 @@
   --color-highlight-red: rgb(254 214 210);
 
   /* Type: one scale, named by its size in pixels at the usual 16px root.
-     Chrome is 12-14, page text 16, view titles 28 and page titles 40.
+     Chrome is 12-14, page text 15 or 16, headings 17 to 24, titles 28 to 40.
      Written in rem, so the sizes follow the root instead of staying fixed.
      Tailwind's own sizes are cleared so nothing falls between steps. */
   --text-*: initial;
@@ -84,10 +84,13 @@
   --text-12: 0.75rem;
   --text-13: 0.8125rem;
   --text-14: 0.875rem;
+  --text-15: 0.9375rem;
   --text-16: 1rem;
+  --text-17: 1.0625rem;
   --text-20: 1.25rem;
   --text-24: 1.5rem;
   --text-28: 1.75rem;
+  --text-30: 1.875rem;
   --text-40: 2.5rem;
 
   /* Corners stay small, on four steps: 4px controls and chips, 6px rows
@@ -131,6 +134,13 @@
   --row: 36px;
   /* A navigation, menu or palette row. */
   --row-nav: 28px;
+  /* One quiet line of a list, a group's header over such lines, and a line with a second one under it. */
+  --row-list: 34px;
+  --row-group: 32px;
+  --row-two: 64px;
+  /* The row under the tabs, and the tabs' own. */
+  --bar-pane: 40px;
+  --bar-tabs: 36px;
   /* Frames: a page's text column, a view, a wide view. */
   --frame-page: 708px;
   --frame-view: 1120px;
