@@ -62,9 +62,9 @@ export const SLASH_PLUGINS: Readonly<Record<string, Parity>> = {
 export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Copy link": "UI only: copies [[Title]] to the clipboard; an agent writes the link in its text",
   "Open links from this page in…": "UI only: where a click opens a page",
-  "Open in new tab": "UI only: windows and tabs",
-  "Open in split view": "UI only: windows and tabs",
-  "Open in side peek": "UI only: windows and tabs",
+  "New tab": "UI only: windows and tabs",
+  "Split view": "UI only: windows and tabs",
+  "Side peek": "UI only: windows and tabs",
   Duplicate: "tool exists: duplicate_note",
   "Move to…": "tool exists: move_note",
   "Save as template": "tool exists: create_template; waits for review",
@@ -102,7 +102,7 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Hide project home": "UI only: the way the project is shown",
   "Show project home": "UI only: the way the project is shown",
   "Ask AI about this page": "UI only: opens the assistant panel",
-  "Move to Trash": "tool exists: trash_note",
+  "Move to Trash": "tool exists: trash_note; a whole project waits for review",
 };
 
 /** Rows plugins add to the page menu while they are on (not read from the menu). */

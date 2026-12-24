@@ -30,4 +30,9 @@ export interface MenuCustom {
   id: string;
 }
 
-export type MenuEntry = MenuItem | MenuHeading | MenuSubmenu | MenuCustom | "divider";
+/** The last rows of a menu, which stay in view at its foot while the others scroll: the step that takes a thing away is never out of sight. */
+export interface MenuFoot {
+  foot: MenuItem[];
+}
+
+export type MenuEntry = MenuItem | MenuHeading | MenuSubmenu | MenuCustom | MenuFoot | "divider";

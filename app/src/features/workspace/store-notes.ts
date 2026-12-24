@@ -10,7 +10,8 @@ import { boardTitle, useBoards } from "../boards/store";
 import { deckTitle, useDecks } from "../slides/store";
 import { titleOfPath } from "../diagrams/names";
 import { useDiagrams } from "../diagrams/store";
-import { dropDraft, isDraft, madeOf, newDraft, nowAt } from "./drafts";
+import { usePeek } from "../peek/store";
+import { draftSpec, dropDraft, isDraft, madeOf, newDraft, nowAt } from "./drafts";
 import { titleOf } from "./names";
 import { putBack, spotOf } from "./placing";
 import { saveRecent } from "./recent";
@@ -20,7 +21,7 @@ import { usePrefs } from "./prefs";
 import type { WorkspaceState } from "./store-types";
 import * as tabs from "./tabs";
 import type { Layout } from "./tabs";
-import { noteAt, withSubPages } from "./tree";
+import { goingWith, noteAt, projectFolder } from "./tree";
 
 type SetState = (partial: Partial<WorkspaceState> | ((s: WorkspaceState) => Partial<WorkspaceState>)) => void;
 type GetState = () => WorkspaceState;
@@ -51,6 +52,13 @@ export function leftBehind(paths: string[] | undefined, notes: NoteMeta[]): stri
   const names = paths.slice(0, 3).map((p) => `“${noteAt(notes, p)?.title ?? p}”`);
   const more = paths.length > 3 ? ` and ${paths.length - 3} more` : "";
   return ` ${paths.length === 1 ? "A link" : "Links"} in ${names.join(", ")}${more} could not be updated, and still point${paths.length === 1 ? "s" : ""} at the old place.`;
+}
+
+/** Reads the lists of files that are not notes again, those of the kinds that changed; a project has any of them. */
+function loadFiles({ board = false, deck = false, diagram = false, folder }: { board?: boolean; deck?: boolean; diagram?: boolean; folder: boolean }): void {
+  if (board || folder) void useBoards.getState().load();
+  if (deck || folder) void useDecks.getState().load();
+  if (diagram || folder) void useDiagrams.getState().load();
 }
 
 /** The note actions, for the workspace store. */
@@ -103,14 +111,18 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       const deck = path.endsWith(".deck");
       // A diagram goes with its picture, which is not a page of its own.
       const diagram = path.endsWith(".drawio");
+      // A project's page takes all that is in the project's folder.
+      const folder = projectFolder(path);
       const title = board ? boardTitle(useBoards.getState().list, path) : deck ? deckTitle(useDecks.getState().list, path) : diagram ? titleOfPath(path) : (noteAt(get().notes, path)?.title ?? path);
       // Its sub-pages go with it, as in the core.
-      const going = board || deck || diagram ? [path] : withSubPages(get().notes, path);
+      const going = board || deck || diagram ? [path] : goingWith(get().notes, path);
       // Typing waiting to be written goes into the note before it goes.
       await flushOpenPage();
       const trashed = await attempt((c) => c.trash(path));
       if (!trashed) return null;
       const gone = new Set(going);
+      // A page of the project that was never written in goes too: it would be made in a project that is not there.
+      const lost = (at: string) => gone.has(nowAt(at)) || (folder !== null && (nowAt(at).startsWith(folder) || folder === `projects/${draftSpec(at)?.project}/`));
       // Counts still waiting for a gone page must not bring it back into the list.
       going.forEach((p) => dropStats(p));
       going.forEach((p) => usePrefs.getState().moveFavourite(p, null));
@@ -119,17 +131,16 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
         notes: s.notes.filter((n) => !gone.has(n.path)),
         recent: s.recent.filter((p) => !gone.has(p)),
       }));
-      apply(going.reduce((layout, p) => tabs.forgetPath(layout, p), get().layout));
-      for (const p of going) if (get().stack.includes(p)) get().closeInStack(p);
-      if (board) {
-        // The trashed board's controller (and its undo) goes now, not after its grace period:
-        // a board put back is read afresh instead of drawn from a stale copy.
-        rekeyBoard(path);
-        void useBoards.getState().load();
-      }
-      if (deck) void useDecks.getState().load();
-      if (diagram) void useDiagrams.getState().load();
-      const along = going.length === 2 ? " and its sub-page" : going.length > 2 ? ` and ${going.length - 1} sub-pages` : "";
+      apply(tabs.forgetPaths(get().layout, lost));
+      for (const p of get().stack.filter(lost)) get().closeInStack(p);
+      const peek = usePeek.getState();
+      if (peek.peek && lost(peek.peek.path)) peek.close();
+      // A trashed board's controller (and its undo) goes now, not after its grace period:
+      // a board put back is read afresh instead of drawn from a stale copy.
+      if (board) rekeyBoard(path);
+      if (folder) for (const b of useBoards.getState().list) if (b.path.startsWith(folder)) rekeyBoard(b.path);
+      loadFiles({ board, deck, diagram, folder: folder !== null });
+      const along = folder ? ", with everything in it," : going.length === 2 ? " and its sub-page" : going.length > 2 ? ` and ${going.length - 1} sub-pages` : "";
       if (!quiet) get().toast(`Moved “${title}”${along} to the trash`, { label: "Undo", run: () => void get().restore(trashed) });
       return trashed;
     },
@@ -166,9 +177,13 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       const note = await attempt((c) => c.restore(trashed));
       if (!note) return;
       upsert(note.meta);
-      // Sub-pages that went with it came back too.
+      // Sub-pages that went with it came back too, and all that was in a project.
       await get().refresh();
-      get().toast(`Restored “${note.meta.title}”`, { label: "Open", run: () => get().openPath(note.meta.path) });
+      const folder = projectFolder(note.meta.path);
+      if (folder) loadFiles({ folder: true });
+      // Another project may have taken its folder meanwhile: it is beside that one now.
+      const beside = folder && !trashed.endsWith(`/${note.meta.path}`) ? `, in the folder ${folder.slice("projects/".length, -1)}, as another project has its old one` : "";
+      get().toast(`Restored “${note.meta.title}”${beside}`, { label: "Open", run: () => get().openPath(note.meta.path) });
     },
 
     noteChanged(meta) {

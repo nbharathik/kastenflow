@@ -27,6 +27,13 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: () =>
         }
         if ("custom" in item) return <div key={`c${item.id}`}>{item.custom}</div>;
         if ("submenu" in item) return <SubmenuRow key={item.label} item={item} onPick={onPick} />;
+        if ("foot" in item) {
+          return (
+            <div key="foot" className="kasten-menu-foot">
+              <MenuItems items={item.foot} onPick={onPick} />
+            </div>
+          );
+        }
         return (
           <button
             key={item.label}

@@ -309,8 +309,11 @@ export function renamePath(layout: Layout, from: string, to: string): Layout {
 }
 
 /** Forgets a note that went to the trash: tabs showing it step back, or go home. */
-export function forgetPath(layout: Layout, path: string): Layout {
-  const keep = (place: Place) => place.path !== path;
+export const forgetPath = (layout: Layout, path: string): Layout => forgetPaths(layout, (p) => p === path);
+
+/** `forgetPath` for every path that `gone` picks out, such as all that was in a project. */
+export function forgetPaths(layout: Layout, gone: (path: string) => boolean): Layout {
+  const keep = (place: Place) => !place.path || !gone(place.path);
   return {
     ...layout,
     panes: layout.panes.map((p) => ({

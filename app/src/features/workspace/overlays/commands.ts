@@ -37,6 +37,7 @@ import { exportCurrentProject } from "../../projects/export/request";
 import { openCurrentOverview } from "../../projects/overview/open";
 import { setUpSkills } from "../../projects/skills/setup-skills";
 import { saveCurrentProjectAsSetup } from "../../projects/setups/request";
+import { trashCurrentProject } from "../../projects/trash/request";
 import { openSettingsAt } from "../views/settings/jump";
 import { openBackupWizard } from "../../backup/wizard";
 import { useVaultStatus } from "../status";
@@ -145,6 +146,8 @@ export const COMMANDS: Command[] = [
   { id: "stack-page", label: "Open this page in the side stack", words: "beside heptabase", run: () => onOpenPage((path) => workspace().openInStack(path)) },
   { id: "shortcuts", label: "Keyboard shortcuts", words: "help keys", run: () => shell().setShortcuts(true) },
   ...PAGE_COMMANDS,
+  // After "Go to Trash" and the page's own: what matches a search equally well keeps this order.
+  { id: "trash-project", label: "Move a project to the trash…", words: "delete remove bin project whole everything", run: () => trashCurrentProject() },
   ...SMART_AUTHOR_COMMANDS,
   ...BOARD_COMMANDS,
   ...AGENT_MODE_COMMANDS,

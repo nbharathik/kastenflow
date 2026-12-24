@@ -34,16 +34,20 @@ export function childrenOf(notes: readonly NoteMeta[], note: NoteMeta): NoteMeta
   return index.children.get(note.id) ?? EMPTY;
 }
 
+/** The folder of the project whose page is at `path`: `projects/<name>/`. */
+export const projectFolder = (path: string): string | null => /^(projects\/[^/]+\/)_project\.md$/.exec(path)?.[1] ?? null;
+
 /** The note at `path` and every sub-page below it, parents first: what
- * goes to the trash with it. */
-export function withSubPages(notes: readonly NoteMeta[], path: string): string[] {
+ * goes to the trash with it. A project's page takes every note in the
+ * project's folder, and the pages below those wherever they are filed. */
+export function goingWith(notes: readonly NoteMeta[], path: string): string[] {
   const root = notes.find((n) => n.path === path);
   if (!root) return [path];
-  const out = [root];
-  for (let i = 0; i < out.length; i++) {
-    for (const child of childrenOf(notes, out[i]!)) if (!out.includes(child)) out.push(child);
-  }
-  return out.map((n) => n.path);
+  const folder = projectFolder(path);
+  const out = new Set([root, ...(folder ? notes.filter((n) => n.path.startsWith(folder)) : [])]);
+  // What is added while the set is walked is walked too. Another project is never taken along.
+  for (const note of out) for (const child of childrenOf(notes, note)) if (!projectFolder(child.path)) out.add(child);
+  return [...out].map((n) => n.path);
 }
 
 /** A project's own pages and cards, sub-pages left to their parents. */

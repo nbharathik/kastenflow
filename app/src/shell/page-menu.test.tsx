@@ -10,35 +10,37 @@ import { PALETTE_IDS, pageMenuEntries } from "./page-menu";
 const note = (extra: Partial<NoteMeta>) => ({ path: "library/a.md", id: "a", title: "A", kind: "page", locked: false, tags: [], props: {}, ...extra }) as NoteMeta;
 const entries = (n: NoteMeta, smart = false) => pageMenuEntries({ note: n, smart, hasMap: false, sourceOpen: false, chooseOpens: () => {} });
 
-/** The menu as plain text: "-" a divider, "# x" a heading, "> x" a submenu, "  y" its rows. */
+/** The menu as plain text: "-" a divider, "# x" a heading, "> x" a submenu, "  y" its rows, "= x" a row that stays at the foot. */
 function outline(list: MenuEntry[], depth = ""): string[] {
   return list.flatMap((e) => {
     if (e === "divider") return ["-"];
     if ("heading" in e) return [`${depth}# ${e.heading}`];
     if ("custom" in e) return [`${depth}[${e.id}]`];
     if ("submenu" in e) return [`${depth}> ${e.label}`, ...outline(e.submenu, `${depth}  `)];
+    if ("foot" in e) return e.foot.map((row) => `= ${row.label}`);
     return [`${depth}${e.label}`];
   });
 }
 
 /** The labels of rows that do something (submenu parents and headings left out). */
 const labels = (list: MenuEntry[]): string[] =>
-  list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? labels(e.submenu) : [e.label]));
+  list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? labels(e.submenu) : "foot" in e ? labels(e.foot) : [e.label]));
 
 afterEach(cleanup);
 
 describe("the page menu's structure", () => {
   // Smart pages are off until a person turns the plugin on, so the default menu has no smart rows.
-  it("a note: icon rows, Page, View, Present & export, Ask AI, Trash; no Project, no smart rows", () => {
+  it("a note: its link, where to open it, its style, what is done to it, View, Present & export, Ask AI, and the trash at the foot; no Project, no smart rows", () => {
     expect(outline(entries(note({ path: "library/a.md" })))).toEqual([
       "Copy link",
-      "Open in new tab",
-      "Open in split view",
-      "Open in side peek",
-      "Open links from this page in…",
+      "> Open in",
+      "  New tab",
+      "  Split view",
+      "  Side peek",
+      "-",
+      "  Open links from this page in…",
       "-",
       "[style]",
-      "# Page",
       "Duplicate",
       "Move to…",
       "Save as template",
@@ -59,8 +61,7 @@ describe("the page menu's structure", () => {
       "  Print or save as PDF",
       "-",
       "Ask AI about this page",
-      "-",
-      "Move to Trash",
+      "= Move to Trash",
     ]);
   });
 

@@ -6,8 +6,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useBoards } from "../features/boards/store";
-import { addToBoard, moveTo, trashAll, announce, type BulkDeps, type Done } from "../features/library/bulk";
+import { addToBoard, asksBeforeTrash, moveTo, trashAll, announce, type BulkDeps, type Done } from "../features/library/bulk";
 import { Picker, type PickerOption } from "../features/library/Picker";
+import { ProjectsTake } from "../features/projects/trash/ProjectsTake";
 import { iconOf, titleOf } from "../features/workspace/names";
 import { nestable, nestNote, putBack, spotOf, type Spot } from "../features/workspace/placing";
 import { isArchived } from "../features/workspace/project-order";
@@ -18,9 +19,6 @@ import { IconButton } from "../ui/Button";
 import { useSidebarSelection } from "./selection";
 
 type Menu = "page" | "project" | "board";
-
-/** Past this many, the trash asks first, as the Card Library does. */
-const ASK_OVER = 5;
 
 const pages = (n: number) => `${n} ${n === 1 ? "page" : "pages"}`;
 
@@ -123,7 +121,7 @@ export function SelectionBar() {
         size="sm"
         label="Move to Trash"
         disabled={Boolean(busy)}
-        onClick={() => (chosen.length > ASK_OVER ? setAsking(true) : void run("Moving to the trash", (deps) => trashAll(deps, chosen)))}
+        onClick={() => (asksBeforeTrash(chosen) ? setAsking(true) : void run("Moving to the trash", (deps) => trashAll(deps, chosen)))}
       />
       <IconButton icon="close" size="sm" label="Done picking" onClick={() => useSidebarSelection.getState().clear()} />
       {menu === "page" && <Picker label="Put inside" placeholder="Find a page…" options={pageOptions} within={bar} onClose={() => setMenu(null)} onPick={putInside} />}
@@ -150,7 +148,8 @@ export function SelectionBar() {
       )}
       {asking && (
         <ConfirmDialog title={`Move ${pages(chosen.length)} to the trash?`} confirm="Move to trash" danger alert onConfirm={() => void run("Moving to the trash", (deps) => trashAll(deps, chosen))} onClose={() => setAsking(false)}>
-          They go to the vault's .trash folder with their sub-pages, and each one can come back from Trash.
+          <ProjectsTake paths={chosen} />
+          <p>They go to the vault's .trash folder with their sub-pages, and each one can come back from Trash.</p>
         </ConfirmDialog>
       )}
     </div>

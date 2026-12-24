@@ -7,6 +7,7 @@ import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { useExportRequest } from "../export/request";
+import { useTrashRequest } from "../trash/request";
 import { cardOf, mountHub, setup, titles } from "./hub-test-kit";
 import { at, garden, HOUR, NOW, photos, summary, trip } from "./test-support";
 
@@ -91,6 +92,16 @@ describe("the card's menu", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Archive project" }));
     await waitFor(() => expect(client.updateProps).toHaveBeenCalledWith("projects/photos/_project.md", { archived: true }));
     await waitFor(() => expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("Archived “Photo organiser”"));
+  });
+
+  it("offers the trash last, and asks before the project goes", async () => {
+    setup([photos]);
+    await mountHub();
+    open("Photo organiser");
+    expect(screen.getAllByRole("menuitem").at(-1)!.textContent).toBe("Move to Trash");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move to Trash" }));
+    expect(useTrashRequest.getState().request).toEqual({ path: "projects/photos/_project.md" });
+    useTrashRequest.getState().close();
   });
 
   it("makes a dated update from the Project update template, in the project, and opens it", async () => {
