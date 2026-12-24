@@ -1,0 +1,120 @@
+/* The day field's panel (DateField.tsx) and the month to pick from (DayPicker.tsx). */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .ui-days-panel {
+    position: fixed;
+    z-index: var(--z-popover);
+    width: 252px;
+    max-width: calc(100vw - 16px);
+    overflow-y: auto;
+    border-radius: var(--radius-lg);
+    background: var(--color-raised);
+    box-shadow: var(--shadow-pop);
+    color: var(--color-ink);
+    font: 400 var(--text-13) / 1.4 var(--font-sans);
+    text-align: left;
+    animation: kasten-pop-in var(--motion-base) var(--ease-standard);
+  }
+  .ui-days-panel[data-state="closing"] {
+    animation: kasten-leave var(--motion-fast) var(--ease-standard) forwards;
+  }
+
+  /* What was understood, at one height while it is typed. */
+  .ui-days-says {
+    display: flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--color-line);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+  }
+  .ui-days-says > span {
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+  .ui-days-says.is-unread {
+    color: var(--color-danger);
+  }
+
+  .ui-days-words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .ui-days {
+    padding: 8px 12px 4px;
+  }
+  .ui-days-head {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-bottom: 4px;
+  }
+  .ui-days-month {
+    flex: 1;
+    font-weight: 600;
+  }
+  .ui-days-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    justify-items: center;
+  }
+  .ui-days-names {
+    color: var(--color-muted);
+    font-size: var(--text-11);
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  .ui-day {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: var(--radius);
+    font-size: var(--text-12);
+    font-variant-numeric: tabular-nums;
+    outline: none;
+  }
+  .ui-day:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
+  .ui-day:focus-visible {
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+  .ui-day.is-other {
+    color: var(--color-muted);
+  }
+  .ui-day.is-today {
+    color: var(--color-accent);
+    font-weight: 700;
+  }
+  .ui-day.is-picked {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .ui-day:disabled {
+    opacity: 0.4;
+  }
+
+  .ui-days-foot {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 8px 8px;
+  }
+
+  /* Text in the field that is no day: said in the panel, and seen after it closed. */
+  input.is-unread {
+    color: var(--color-danger);
+    text-decoration: underline wavy;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+}

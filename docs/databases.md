@@ -64,6 +64,9 @@ sub-page), so the structure shows in the sidebar too.
   switches to **Match any**. (One switch for the whole list, not nested groups.)
 - **More filter conditions:** for number and formula properties, *is more than*, *is at
   least*, *is less than* and *is at most*.
+- **Filters by day:** type a day ("2 oct", "next friday") or take a word that moves with
+  today, such as *Today*, *This week*, *Next 7 days* or *Overdue* (what is done is never
+  overdue).
 - **Display options** (view bar): *Wrap cells* (up to two lines), *Freeze the title
   column* (it stays in place when you scroll sideways; on by default), *Show
   calculations*, and the row height, *Comfortable* or *Compact*.

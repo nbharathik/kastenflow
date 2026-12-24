@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 
 import { openUrl } from "../../../lib/api";
 import { isDay } from "../../../lib/dates";
+import { DateField } from "../../../ui/DateField";
 import { Icon } from "../../../ui/Icon";
 import { Popup } from "../../pages/page/Popup";
 import { whenText } from "./external";
@@ -128,7 +129,7 @@ export function EventPopover({ part, calendar, anchor, box: last, tone, onClose 
               void makeForDay();
             }}
           >
-            <input type="date" aria-label="Day for the note" required value={day} onChange={(change) => setDay(change.target.value)} />
+            <DateField label="Day for the note" value={day} clearable={false} onChange={(next) => next && setDay(next)} />
             <button type="submit" className="ui-btn is-primary" disabled={busy || !isDay(day)}>
               Make note
             </button>
