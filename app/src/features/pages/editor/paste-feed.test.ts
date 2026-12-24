@@ -1,12 +1,12 @@
 // A large paste is handed out in parts that give the same blocks as all of it.
 
-import type { Node } from "@milkdown/kit/prose/model";
+import { Fragment, Slice, type Node, type NodeType } from "@milkdown/kit/prose/model";
 import { schemaCtx } from "@milkdown/kit/core";
 import { describe, expect, it } from "vitest";
 
 import { useTestEditor } from "../../../test/editor";
 import { milkdownCodec } from "./milkdown-codec";
-import { textFeed, type Part } from "./paste-feed";
+import { sliceFeed, textFeed, type Feed, type Part } from "./paste-feed";
 
 const editor = useTestEditor();
 const empty = () => editor.ctx.get(schemaCtx).nodes.paragraph!.create();
@@ -49,6 +49,25 @@ describe("the parts of a long text", () => {
     const lines = parts(log, 300).all;
     expect(lines.length).toBeGreaterThan(10);
     expect(lines.map((part) => part.own?.units.map((u) => u.src).join("") ?? "").filter(Boolean).join("\n")).toBe(log);
+  });
+
+  it("grow with a long list or table they go on with, so that it is not drawn anew for every few rows", () => {
+    const sizes = (feed: Feed) => {
+      const all = [feed.first];
+      for (let part = feed.next(300); part; part = feed.next(300)) all.push(part);
+      return all.map((part) => part.nodes.reduce((n, node) => n + node.childCount, 0));
+    };
+    const { table, table_header_row, table_header, table_row, table_cell, paragraph } = editor.ctx.get(schemaCtx).nodes as Record<string, NodeType>;
+    const row = (type: NodeType, cell: NodeType, words: string) => type.create(null, [cell.create(null, paragraph!.create(null, type.schema.text(words)))]);
+    const rows = [row(table_header_row!, table_header!, "Name"), ...Array.from({ length: 2000 }, (_, i) => row(table_row!, table_cell!, `Row ${i}`))];
+    const inTable = sizes(sliceFeed(milkdownCodec(editor.ctx), new Slice(Fragment.from(table!.create(null, rows)), 0, 0), empty, 300)!);
+    const inList = sizes(feedOf(Array.from({ length: 2000 }, (_, i) => `* Item ${i} of it`).join("\n"), 300)!);
+    for (const [parts, all] of [[inTable, 2001], [inList, 2000]] as const) {
+      expect(parts.reduce((a, b) => a + b, 0)).toBe(all);
+      expect(parts.length).toBeLessThan(150);
+      // Still no more than a small share of it at once.
+      expect(Math.max(...parts)).toBeLessThan(all / 20);
+    }
   });
 
   it("have the last block of the text as their end, where the caret is left", () => {
