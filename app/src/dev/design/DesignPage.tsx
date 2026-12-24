@@ -42,6 +42,7 @@ export function DesignPage() {
     <div className="design-page">
       <header className="design-bar">
         <h1>KastenFlow design system</h1>
+        <a href="?design=animations">Animations</a>
         <label>
           Theme
           <select className="ui-field" style={{ width: "auto" }} value={theme} onChange={(e) => pickTheme(e.target.value as Theme)}>
