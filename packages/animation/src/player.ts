@@ -163,7 +163,7 @@ export function createPlayer(options: PlayerOptions): Player {
   frame.setAttribute("allow", "");
   frame.style.cssText = "position:absolute;left:0;top:0;border:0;background:transparent;color-scheme:normal;transform-origin:0 0";
   let state: PlayerState = { phase: "loading", step: 0, time: 0, carried: 0, playing: false, resting: true, steps: [], endless: false, web: true, controls: [], fault: null, warnings: [], logs: [], cost: 0 };
-  let release: void | (() => void);
+  let release: void | (() => void) = undefined;
   const inputs = { ...inputValues(file), ...options.inputs };
   let hold = options.hold !== false;
   let closed = false;
