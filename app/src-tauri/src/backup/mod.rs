@@ -6,6 +6,7 @@
 //! new computer. It is not live sync.
 
 pub mod contract;
+pub mod from_tray;
 pub mod github_cmds;
 pub mod now_cmds;
 pub mod restore;
@@ -19,6 +20,7 @@ use std::sync::Arc;
 use kasten_core::{BackupFile, Instant, Kasten, Latest};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use self::contract::BackupError;
 use crate::app_settings::AppSettings;
 use crate::closing::MAIN;
 use crate::commands::notes::OpenVault;
@@ -29,12 +31,18 @@ fn settings_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_config_dir().map_err(|e| e.to_string())
 }
 
-async fn blocking<T: Send + 'static>(
-    job: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(move || crate::crash::caught(job))
+/// Runs `job` off the async threads. Its error keeps its kind; a panic becomes
+/// an error with the problem's words.
+pub(crate) async fn blocking<T, E>(
+    job: impl FnOnce() -> Result<T, E> + Send + 'static,
+) -> Result<T, E>
+where
+    T: Send + 'static,
+    E: From<String> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(move || crate::crash::caught(|| Ok(job())))
         .await
-        .map_err(crate::crash::joined)?
+        .map_err(crate::crash::joined)??
 }
 
 pub use kasten_core::computer_name;
@@ -128,10 +136,17 @@ pub async fn backup_file_now(
 /// Gets the latest from the backup remote: the other computer's changes
 /// come in beside this one's, and nothing is overwritten or lost.
 #[tauri::command]
-pub async fn get_latest(app: AppHandle, state: State<'_, OpenVault>) -> Result<Latest, String> {
+pub async fn get_latest(
+    app: AppHandle,
+    state: State<'_, OpenVault>,
+) -> Result<Latest, BackupError> {
     let kasten = state.require()?;
-    let latest =
-        blocking(move || kasten.get_latest(Instant::now()).map_err(|e| e.to_string())).await?;
+    let asked = app.clone();
+    let latest = blocking(move || {
+        crate::git_host::visibility::require_cleared(&asked, &kasten)?;
+        Ok::<_, BackupError>(kasten.get_latest(Instant::now())?)
+    })
+    .await?;
     changed(&app, &latest);
     Ok(latest)
 }

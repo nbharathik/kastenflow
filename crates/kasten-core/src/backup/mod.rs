@@ -15,6 +15,7 @@ pub mod skip;
 pub mod status;
 pub mod verify;
 
+pub(crate) use answer::NOT_CONFIRMED;
 pub use answer::{BackUpNow, CarryOn, NotBackedUp};
 pub use auto_pull::{AutoPull, Held};
 pub use config::{BackupConfig, DEFAULT_FETCH_MINUTES, GetLatest};

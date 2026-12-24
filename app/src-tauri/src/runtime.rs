@@ -118,7 +118,8 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
     let started = std::thread::Builder::new()
         .name("kasten-backup".into())
         .spawn(move || {
-            let mut looks = crate::git_host::visibility::Looks::new();
+            let mut looks = crate::git_host::looks::Looks::new();
+            let mut public = crate::notify::Streak::default();
             let mut pushes = crate::notify::Streak::default();
             let mut files = crate::notify::Streak::default();
             let mut last = std::time::Instant::now();
@@ -128,7 +129,12 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                 let mark = pushing.work_mark();
                 // Who can see the backup repository: at the start, then daily.
                 if looks.due(pushing.config().git.remote.as_deref()) {
-                    crate::git_host::visibility::tick(&backup, &pushing, &mut looks);
+                    let paused = crate::git_host::looks::tick(&backup, &pushing, &mut looks);
+                    if public.failing(paused) {
+                        crate::notify::tell(&backup, crate::notify::Notice::BackupPublic);
+                    }
+                    // Whether backups wait or go on is in the status the window shows.
+                    let _ = backup.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
                 }
                 // The daily backup file, looked at once a minute at most.
                 if file_look.elapsed() >= FILE_LOOK
