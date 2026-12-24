@@ -84,6 +84,7 @@ fn ticking_a_to_do_that_repeats_writes_the_next_one_in_the_same_change() {
     in_zone(LOS_ANGELES, || {
         let temp = dev_vault();
         let k = Kasten::open(temp.vault.root()).unwrap();
+        k.start_history().unwrap();
         let made = page(&k, "Chores", None, None);
         let path = &made.meta.path;
         let body = "- [ ] Water the plants every monday @2026-12-21\n- [ ] Call\n";
@@ -92,6 +93,7 @@ fn ticking_a_to_do_that_repeats_writes_the_next_one_in_the_same_change() {
             .unwrap()
             .note()
             .clone();
+        k.commit_edits().unwrap();
         let before = commits(&k);
 
         let now = late(LOS_ANGELES);
