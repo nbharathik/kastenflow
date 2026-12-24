@@ -122,7 +122,7 @@ fn move_new(part: &Path, path: &Path) -> io::Result<()> {
         Err(err) if err.kind() == ErrorKind::AlreadyExists => Err(err),
         Err(_) => {
             drop(OpenOptions::new().write(true).create_new(true).open(path)?);
-            fs::rename(part, path).inspect_err(|_| {
+            kasten_core::in_use::rename(part, path).inspect_err(|_| {
                 let _ = fs::remove_file(path);
             })
         }

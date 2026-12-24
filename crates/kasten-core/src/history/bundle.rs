@@ -15,7 +15,7 @@ use serde::Serialize;
 use super::{History, keep_line_endings};
 use crate::error::{Error, Result};
 use crate::id::ulid_at;
-use crate::in_use::Patience;
+use crate::in_use::rename_folder;
 use crate::time::Instant;
 
 /// The longest header line read: a file that is not a bundle can't make
@@ -223,7 +223,7 @@ pub(super) fn into_place(work: &Path, target: &Path) -> Result<()> {
         // `remove_dir` removes only an empty folder.
         fs::remove_dir(target)?;
     }
-    Patience::for_many().rename(work, target).map_err(|err| {
+    rename_folder(work, target).map_err(|err| {
         if was_there {
             let _ = fs::create_dir(target);
         }
