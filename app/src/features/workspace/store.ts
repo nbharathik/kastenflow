@@ -23,6 +23,7 @@ import { noteActions } from "./store-notes";
 import * as tabs from "./tabs";
 import { findByTitle, noteAt } from "./tree";
 import { withDrafts } from "./with-drafts";
+import { withSaves } from "./with-saves";
 
 export type { Place, ViewId } from "./tabs";
 export type { OpenHow } from "./store-layout";
@@ -105,8 +106,9 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
 
     async connect({ client: vault, problem, choose }) {
       // New pages are drafts until written in: the client makes them then,
-      // and the tabs follow each to its page.
-      const client = vault ? withDrafts(vault, { onMade: (draft, note) => void get().renamed(draft, { note, relinked: [] }) }) : null;
+      // and the tabs follow each to its page. What waits in an open page is
+      // saved before anything else changes, moves or hands it on.
+      const client = vault ? withSaves(withDrafts(vault, { onMade: (draft, note) => void get().renamed(draft, { note, relinked: [] }) })) : null;
       set({ client, problem: problem ?? null, choosing: Boolean(choose), ready: false });
       // Choosing another vault starts again: marks of an earlier connection are not this start's time.
       performance.clearMarks?.("kasten:connected");

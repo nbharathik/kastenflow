@@ -1,0 +1,142 @@
+// The vault client as the window uses it, with what waits in the window saved
+// first. A page holds what is typed in it for a moment (the editor reports it
+// after a pause, and it is saved after a longer one), so a call that changes,
+// moves, copies or hands on that page from somewhere else would miss the last
+// words, or have them saved over it. Each such call has them saved first
+// (page/open-page.ts), and is not made when they cannot be. The pages open on a
+// file it changed take its answer in at once, so that their next save builds on
+// it, and a save asked for while a page is being moved goes to where it went.
+// The lists say which calls those are; the compiler names a call that is in
+// none of them when the client grows.
+
+import type { NoteFile, VaultClient } from "../../lib/vault/types";
+import { nowAt } from "./drafts";
+import { NotSavedError } from "./page/not-saved";
+import { flushAllFor, flushOpenPage, flushPath, pagesMoved, takeIn, track } from "./page/open-page";
+import type { MethodName } from "./with-drafts";
+
+/** About the one file their first argument names: what waits in it is saved first. */
+const PAGE = [
+  "append", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
+  "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram",
+  "addComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
+] as const satisfies readonly MethodName[];
+
+/** About the file their first argument names, and others with it (its sub-pages, the links to it): everything is saved first, that file for certain. */
+const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram", "moveDiagram"] as const satisfies readonly MethodName[];
+
+/** May change any file: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
+const ANY = [
+  "undoCommit", "undoSession", "acceptProposal", "acceptProposalHunks", "replaceUnder", "runBatch", "addTagToMany", "renameCitationKey", "saveDecks", "journalAppend",
+] as const satisfies readonly MethodName[];
+
+/** Put the vault back, or hand on more than one file: not without everything saved. */
+const WHOLE = ["restoreVault", "restoreToCheckpoint", "exportProject", "saveProjectSetup"] as const satisfies readonly MethodName[];
+
+/** An editor's own saves, and changes to files no page is open on: nothing is saved before them, but they are waited for. */
+const SAVES = [
+  "create", "saveBody", "setMeta", "rename", "journal", "capture", "restore", "restoreBoard", "restoreDeck", "restoreDiagram", "restoreCollection",
+  "createBoard", "addToBoard", "addSticky", "connect", "group", "boardApply",
+  "createDeck", "saveDeck", "createDeckTemplate", "saveLibraryLayout", "removeLibraryLayout", "saveBrandKit",
+  "createDiagram", "saveDiagram", "saveDiagramPreview", "saveAsset", "addAsset", "setAssetMeta",
+  "setTagViews", "setTagProperties", "setConfig", "createCollection", "updateCollection", "renameCollection", "trashCollection",
+  "addHighlight", "editHighlight", "removeHighlight", "highlightCard", "addReference", "updateReference", "replaceReference", "adoptBib",
+  "rejectProposal", "setAgentPolicy", "renameSetup", "trashSetup",
+] as const satisfies readonly MethodName[];
+
+/** Names of the client's calls: one it does not have does not compile. */
+type Names<Name extends MethodName> = Name;
+
+/** Reads, new things that touch no file here, and what takes long (the network, a whole vault): left as they are. */
+type Left = Names<
+  | "list" | "notesAt" | "read" | "search" | "backlinks" | "listTrash" | "readTrashed" | "emptyTrash" | "mentions" | "dayMentions" | "related" | "tasks"
+  | "history" | "version" | "missingTemplates" | "addStarterTemplates" | "kits" | "addKit" | "addTour" | "commitEdits" | "status" | "startHistory"
+  | "pushNow" | "getConfig" | "verify" | "noteStats" | "tagSchemas" | "tagFormulas" | "checkFormula" | "boards" | "board" | "boardsWith" | "decks" | "deck"
+  | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"
+  | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "clipUrl" | "trustSession" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
+  | "importSource" | "readAsset" | "assets" | "asset" | "assetThumb" | "assetUsage" | "assetsUsage" | "saveDownload" | "readSource" | "sources"
+  | "highlights" | "allHighlights" | "planImport" | "importNotes" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"
+  | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights"
+  | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
+  | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
+>;
+
+type Listed = (typeof PAGE | typeof MOVES | typeof ANY | typeof WHOLE | typeof SAVES)[number] | Left;
+/** Does not compile while a call is in none of the lists; the error names it. */
+const COMPLETE: [Exclude<MethodName, Listed>] extends [never] ? true : Exclude<MethodName, Listed> = true;
+void COMPLETE;
+
+type Call = (...args: unknown[]) => Promise<unknown>;
+
+/** Has everything saved, or stops with a sentence naming what could not be. */
+async function everything(): Promise<void> {
+  const left = await flushOpenPage();
+  if (left.length > 0) throw new NotSavedError(left);
+}
+
+/** What is done before each call that needs it; the first argument is the call's path where the list says so. */
+const FIRST = new Map<string, (path: string) => Promise<unknown>>([
+  ...PAGE.map((name) => [name, (path: string) => flushPath(path)] as const),
+  ...MOVES.map((name) => [name, (path: string) => flushAllFor(path)] as const),
+  ...ANY.map((name) => [name, () => flushOpenPage()] as const),
+  ...WHOLE.map((name) => [name, everything] as const),
+]);
+const WAITED = new Set<string>([...FIRST.keys(), ...SAVES]);
+/** The calls that can put a page's file somewhere else. */
+const MOVED = new Set<string>(["rename", "move", "moveToInbox", "nest", "convert"] satisfies MethodName[]);
+/** What an open page saves itself with. */
+const OWN_SAVE = new Set<string>(["saveBody", "setMeta"] satisfies MethodName[]);
+
+const has = <K extends string>(value: unknown, key: K): value is Record<K, unknown> => typeof value === "object" && value !== null && key in value;
+const isNote = (answer: unknown): answer is NoteFile => has(answer, "meta") && has(answer, "hash") && has(answer, "text");
+
+/** Where the files a call was about are after it: the one it named, and what moved with it. */
+function movesOf(from: string, answer: unknown): Map<string, string> {
+  const moves = new Map(has(answer, "moves") && Array.isArray(answer.moves) ? (answer.moves as [string, string][]) : []);
+  const note = has(answer, "note") ? answer.note : answer;
+  if (isNote(note)) moves.set(nowAt(from), note.meta.path);
+  return moves;
+}
+
+/** `client`, with the waiting edits a call depends on saved before it. */
+export function withSaves(client: VaultClient): VaultClient {
+  /** The moves asked for and not answered yet. What a page saves meanwhile waits for them, and goes to where its file went. */
+  let moving: Promise<Map<string, string>> | null = null;
+
+  const move = async (value: Call, args: unknown[]): Promise<unknown> => {
+    const work = track(value(...args));
+    const landed = work.then(
+      (answer) => movesOf(args[0] as string, answer),
+      () => new Map<string, string>(),
+    );
+    const before = moving;
+    const both = before ? Promise.all([before, landed]).then(([a, b]) => new Map([...a, ...b])) : landed;
+    moving = both;
+    void both.then(() => {
+      if (moving === both) moving = null;
+    });
+    const answer = await work;
+    pagesMoved(await landed);
+    return answer;
+  };
+
+  /** A save of an open page: `args[0]` is its path. */
+  const save = async (value: Call, args: unknown[]): Promise<unknown> => {
+    const moves = await moving!;
+    const path = args[0] as string;
+    return track(value(moves.get(nowAt(path)) ?? path, ...args.slice(1)));
+  };
+
+  const out: Record<string, unknown> = { ...client };
+  for (const [name, value] of Object.entries(client) as [string, Call][]) {
+    if (!WAITED.has(name)) continue;
+    const first = FIRST.get(name);
+    out[name] = async (...args: unknown[]) => {
+      if (first) await first(args[0] as string);
+      const answer = MOVED.has(name) ? await move(value, args) : moving && OWN_SAVE.has(name) ? await save(value, args) : await track(value(...args));
+      if (first && isNote(answer)) takeIn(answer);
+      return answer;
+    };
+  }
+  return out as unknown as VaultClient;
+}

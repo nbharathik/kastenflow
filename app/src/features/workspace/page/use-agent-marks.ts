@@ -11,7 +11,7 @@ import { showSession } from "../../review/session-request";
 import { useReview } from "../../review/store";
 import { count } from "../../review/words";
 import { useWorkspace } from "../store";
-import { reloadOpenPage } from "./open-page";
+import { flushPath, reloadOpenPage } from "./open-page";
 import type { PageSession } from "./page-session";
 
 const NONE: AgentMark[] = [];
@@ -50,14 +50,14 @@ export function useAgentMarks(client: VaultClient, session: PageSession, exact: 
   const agent = useMemo<AgentActions>(
     () => ({
       async accept() {
-        await session.flush();
+        await flushPath(session.path);
         await client.acceptAgentMarks(session.path);
         setMarks(await client.agentMarks(session.path));
         agentMarksChanged();
         useWorkspace.getState().toast("Accepted: the agent's writing on this page is kept as it stands");
       },
       async undo(id) {
-        await session.flush();
+        await flushPath(session.path);
         const undone = await client.undoSession(id);
         useWorkspace.getState().toast(undoneWords(undone));
         void useWorkspace.getState().refresh();

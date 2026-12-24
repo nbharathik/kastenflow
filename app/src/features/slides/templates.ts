@@ -6,6 +6,7 @@ import { DeckEngine, loadSlides } from "@kasten-slides/wasm";
 import type { Deck } from "@kasten-slides/wasm";
 
 import type { VaultClient } from "../../lib/vault/types";
+import { flushPath } from "../workspace/page/open-page";
 
 /** A template read from the vault: its path, text and hash, and the deck the text is. */
 export interface TemplateFile {
@@ -13,6 +14,12 @@ export interface TemplateFile {
   text: string;
   hash: string;
   deck: Deck;
+}
+
+/** The template's file, with what waits in an editor open on it saved first. */
+async function fileOf(client: VaultClient, path: string) {
+  await flushPath(path);
+  return client.deck(path);
 }
 
 /** Reads the template at `path`. */
@@ -23,7 +30,7 @@ export async function readTemplate(client: VaultClient, path: string): Promise<T
 
 /** The text of a new deck made of the template at `path`: its look, its shape, and with `examples` its slides. */
 export async function deckFromTemplate(client: VaultClient, path: string, title: string, examples: boolean): Promise<string> {
-  const [file] = await Promise.all([client.deck(path), loadSlides()]);
+  const [file] = await Promise.all([fileOf(client, path), loadSlides()]);
   const engine = DeckEngine.fromTemplate(file.text, title, examples);
   try {
     return engine.save();
@@ -36,7 +43,7 @@ export async function deckFromTemplate(client: VaultClient, path: string, title:
 export async function renameTemplate(client: VaultClient, path: string, title: string): Promise<void> {
   const name = title.trim();
   if (!name) return;
-  const [file] = await Promise.all([client.deck(path), loadSlides()]);
+  const [file] = await Promise.all([fileOf(client, path), loadSlides()]);
   const engine = DeckEngine.open(file.text);
   try {
     if (engine.deck.title === name) return;
@@ -50,7 +57,7 @@ export async function renameTemplate(client: VaultClient, path: string, title: s
 
 /** Saves a copy of the template under `title` as a template of its own, with an id of its own; answers its path. */
 export async function duplicateTemplate(client: VaultClient, path: string, title: string): Promise<string> {
-  const [file] = await Promise.all([client.deck(path), loadSlides()]);
+  const [file] = await Promise.all([fileOf(client, path), loadSlides()]);
   const engine = DeckEngine.fromTemplate(file.text, title.trim(), true);
   try {
     return await client.createDeckTemplate(title.trim(), engine.save());
