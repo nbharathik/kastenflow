@@ -29,8 +29,9 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: () =>
         if ("submenu" in item) return <SubmenuRow key={item.label} item={item} onPick={onPick} />;
         return (
           <button
-            key={item.label}
+            key={item.id ?? item.label}
             type="button"
+            title={item.title}
             role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
             aria-checked={item.checked}
             tabIndex={-1}
@@ -46,7 +47,7 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: () =>
             ) : (
               item.icon !== undefined && <span className="flex w-5 justify-center text-muted">{item.icon}</span>
             )}
-            <span className="flex-1 whitespace-nowrap">{item.label}</span>
+            <span className={`flex-1 ${item.title ? "max-w-80 truncate" : "whitespace-nowrap"}`}>{item.label}</span>
             {item.hint && <span className="whitespace-nowrap text-12 text-muted">{item.hint}</span>}
           </button>
         );

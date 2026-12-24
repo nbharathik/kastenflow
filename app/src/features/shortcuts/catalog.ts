@@ -6,8 +6,6 @@ import { allCommands } from "../workspace/overlays/commands";
 /** Commands only keys run; the palette has no row for them. */
 const KEY_ONLY: Record<string, string> = {
   palette: "Search and commands",
-  back: "Back",
-  forward: "Forward",
   "next-tab": "Next tab",
   "prev-tab": "Previous tab",
   "toggle-properties": "Fold or unfold this page's properties",

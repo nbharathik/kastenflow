@@ -30,6 +30,7 @@ import { pageMenuEntries } from "./page-menu";
 import { findNav } from "./nav";
 import { openMenuHandlers } from "./open-menu";
 import { PageOpensMenu, useAskedPageOpens } from "./PageOpens";
+import { StepButton } from "./StepButton";
 
 const iconButton = "ui-icon-btn";
 
@@ -37,8 +38,7 @@ const STATUS = { saved: "Saved", edited: "Edited", saving: "Saving…", failed: 
 
 /** Above each pane's view: back and forward, where you are, and the page's actions. */
 export function TopBar({ pane, first }: { pane: Pane; first: boolean }) {
-  const tab = activeTab(pane);
-  const place = tab.place;
+  const { place } = activeTab(pane);
   const notes = useWorkspace((s) => s.notes);
   const panes = useWorkspace((s) => s.layout.panes.length);
   const sidebarOpen = useShell((s) => s.sidebarOpen);
@@ -46,11 +46,6 @@ export function TopBar({ pane, first }: { pane: Pane; first: boolean }) {
   // The journal's day: its page's actions once it has one.
   const day = place.view === "journal" ? noteAt(notes, place.path ?? journalPath(isoDay(new Date()))) : undefined;
   const board = place.view === "boards" && place.path ? place.path : null;
-  // The buttons act on this pane: focus it first.
-  const inPane = (run: () => void) => () => {
-    useWorkspace.getState().focusPane(pane.id);
-    run();
-  };
 
   return (
     <header className="flex h-11 shrink-0 items-center gap-1 px-3">
@@ -59,12 +54,8 @@ export function TopBar({ pane, first }: { pane: Pane; first: boolean }) {
           <Icon name="sidebar" />
         </button>
       )}
-      <button type="button" aria-label="Back" title={keyTitle("Back", "back")} disabled={tab.back.length === 0} onClick={inPane(() => useWorkspace.getState().goBack())} className={iconButton}>
-        <Icon name="back" />
-      </button>
-      <button type="button" aria-label="Forward" title={keyTitle("Forward", "forward")} disabled={tab.forward.length === 0} onClick={inPane(() => useWorkspace.getState().goForward())} className={iconButton}>
-        <Icon name="forward" />
-      </button>
+      <StepButton pane={pane} way="back" />
+      <StepButton pane={pane} way="forward" />
       <div className="ml-1 flex min-w-0 flex-1 items-center gap-1 text-13">
         {note ? (
           <Breadcrumb note={note} notes={notes} />
