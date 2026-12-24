@@ -34,7 +34,7 @@
     -webkit-user-select: none;
     transition: background-color var(--motion-fast) var(--ease-standard);
   }
-  .ui-list[data-room][data-picking] .ui-row {
+  .ui-list[data-picking] .ui-row {
     scroll-margin-bottom: calc(var(--bar-pane) + var(--space-6) + var(--space-3));
   }
   .ui-list.is-nav .ui-row,
@@ -106,6 +106,10 @@
   .ui-list:not([data-by-keys]) .ui-row:hover .ui-row-check,
   .ui-list[data-by-keys]:focus-within .ui-row[data-current] .ui-row-check {
     opacity: 1;
+  }
+  /* Hidden, not only see-through: forced colours would paint the tick. */
+  .ui-row-check[aria-checked="false"] > svg {
+    visibility: hidden;
   }
   .ui-row-check[aria-checked="true"] {
     border-color: var(--color-accent);
@@ -304,9 +308,8 @@
   @media (forced-colors: active) {
     .ui-row[data-picked],
     .ui-row[data-open] {
-      border-bottom-color: Highlight;
-      box-shadow: inset 3px 0 0 Highlight;
-      forced-color-adjust: preserve-parent-color;
+      padding-left: calc(var(--space-4) - 3px);
+      border-left: 3px solid Highlight;
     }
     .ui-row-check[aria-checked="true"] {
       border-color: Highlight;

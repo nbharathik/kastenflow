@@ -263,6 +263,7 @@ export const ENTRIES: SettingEntry[] = [
   ]),
   ...make("shortcuts", [
     ["sheet", "All shortcuts on one sheet", "Every key on one page, to read.", "list cheat sheet help"],
+    ["letters", "Single-letter keys in lists", "In a list, J and K move, X picks, C makes a new one, and S, D, M and T act on it. Off, letters jump to a name instead; the arrows, Enter, Space and Esc always work.", "one letter vim j k x c list keyboard typing accidental"],
     ["editor", "Change a command's keys", "Click a key to change it. Keys need Ctrl, ⌘ or Alt, so typing never runs a command. Backspace removes a key and Escape cancels.", "keys keyboard shortcuts bindings hotkeys rebind record reset command", { jump: true }],
   ]),
   ...make("about", [

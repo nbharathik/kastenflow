@@ -31,6 +31,8 @@ interface PickBarProps {
   /** How many there are in all; offers "Pick all 40" while fewer are picked. */
   total?: number;
   onPickAll?: () => void;
+  /** In place of "Pick all 40". */
+  pickAllLabel?: string;
   /** Opens everything that can be done with them (Ctrl+K). */
   onAll?: () => void;
   onClear: () => void;
@@ -61,7 +63,7 @@ export function PickBar(props: PickBarProps) {
   return props.count > 0 ? <Bar {...props} /> : null;
 }
 
-function Bar({ label, count, says, total, onPickAll, onAll, onClear, clearLabel = "Let go", busy = false, place = "foot", lift = 0, bar, children }: PickBarProps) {
+function Bar({ label, count, says, total, onPickAll, pickAllLabel, onAll, onClear, clearLabel = "Let go", busy = false, place = "foot", lift = 0, bar, children }: PickBarProps) {
   const own = useRef<HTMLDivElement>(null);
   const box = bar ?? own;
   useLeaveGhost(box, EXIT_MS, true);
@@ -71,7 +73,7 @@ function Bar({ label, count, says, total, onPickAll, onAll, onClear, clearLabel 
     <div className={`ui-pickbar-place is-${place}`} style={lift > 0 ? { paddingBottom: lift } : undefined}>
       <div ref={box} role="toolbar" aria-label={label} aria-busy={busy || undefined} className={`ui-pickbar${small ? " is-inline" : ""}`}>
         <span className="ui-pickbar-count">{words}</span>
-        {onPickAll && !busy && total !== undefined && count < total && <PickAction label={`Pick all ${total.toLocaleString()}`} onPress={onPickAll} />}
+        {onPickAll && !busy && total !== undefined && count < total && <PickAction link label={pickAllLabel ?? `Pick all ${total.toLocaleString()}`} onPress={onPickAll} />}
         {children}
         {onAll && <PickAction label="All" quiet keys="Mod+K" disabled={busy} onPress={onAll} />}
         <button type="button" aria-label={clearLabel} title={`${clearLabel} (Esc)`} disabled={busy} className="ui-pickbar-x" onClick={onClear}>
@@ -94,6 +96,8 @@ interface PickActionProps {
   iconOnly?: boolean;
   danger?: boolean;
   quiet?: boolean;
+  /** In the accent, for picking the rest. */
+  link?: boolean;
   disabled?: boolean;
   onPress: () => void;
   /** For an action that opens a panel (a list to choose from): whether it is open. */
@@ -103,7 +107,7 @@ interface PickActionProps {
 }
 
 /** One action in the bar, with its key and the panel it opens. */
-export function PickAction({ label, keys, icon, iconOnly = false, danger, quiet, disabled, onPress, open, children }: PickActionProps) {
+export function PickAction({ label, keys, icon, iconOnly = false, danger, quiet, link, disabled, onPress, open, children }: PickActionProps) {
   return (
     <span className="ui-pickbar-slot">
       <button
@@ -114,7 +118,7 @@ export function PickAction({ label, keys, icon, iconOnly = false, danger, quiet,
         aria-expanded={open}
         disabled={disabled}
         onClick={onPress}
-        className={`ui-pickbar-action${danger ? " is-danger" : ""}${quiet ? " is-quiet" : ""}${iconOnly ? " is-icon" : ""}`}
+        className={`ui-pickbar-action${danger ? " is-danger" : ""}${quiet ? " is-quiet" : ""}${link ? " is-link" : ""}${iconOnly ? " is-icon" : ""}`}
       >
         {icon && <Icon name={icon} className="size-4" />}
         {!iconOnly && label}
