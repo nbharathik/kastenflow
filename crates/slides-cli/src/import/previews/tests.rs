@@ -32,7 +32,7 @@ mod unix {
     use super::*;
 
     /// A stand-in for LibreOffice: `body` runs with `$IN` (the file to convert) and `$OUT` (the folder for the result).
-    fn office(dir: &Path, body: &str) -> String {
+    fn office(dir: &Path, body: &str) -> PathBuf {
         let program = dir.join("fake-office");
         let script = format!(
             "#!/bin/sh\nIN=''\nOUT=''\nwhile [ $# -gt 0 ]; do\n  case \"$1\" in\n    --outdir) OUT=\"$2\"; shift ;;\n    -*) ;;\n    *) IN=\"$1\" ;;\n  esac\n  shift\ndone\n{body}\n"
@@ -40,7 +40,7 @@ mod unix {
         fs::write(&program, script).unwrap_or_else(|e| panic!("{e}"));
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755))
             .unwrap_or_else(|e| panic!("{e}"));
-        program.display().to_string()
+        program
     }
 
     fn mode(path: &Path) -> u32 {
@@ -131,13 +131,59 @@ mod unix {
     #[test]
     fn a_program_that_cannot_be_started_or_stops_badly_is_told_of() {
         let dir = private_folder("bad");
-        let said = draw_pdf("/no/such/office", &dir, b"x")
+        let said = draw_pdf(Path::new("/no/such/office"), &dir, b"x")
             .err()
             .unwrap_or_default();
         assert!(said.contains("cannot start /no/such/office"), "{said}");
         let office = office(&dir, "exit 3");
         let said = draw_pdf(&office, &dir, b"x").err().unwrap_or_default();
         assert!(said.contains("stopped with"), "{said}");
+    }
+
+    #[test]
+    fn a_program_that_opens_someone_s_file_gets_only_the_environment_it_needs() {
+        let dir = private_folder("env");
+        // The test itself runs with a dozen variables of Cargo's, in the folder of the package.
+        let office = office(&dir, "(pwd; env) > \"$OUT/import.pdf\"");
+        let told = draw_pdf(&office, &dir, b"x").unwrap_or_else(|e| panic!("{e}"));
+        let told = fs::read_to_string(told).unwrap_or_default();
+        let (at, env) = told.split_once('\n').unwrap_or_default();
+        assert!(!env.contains("CARGO"), "{env}");
+        assert!(env.contains("PATH=") && env.contains("SAL_USE_VCLPLUGIN=svp"));
+        assert_eq!(fs::canonicalize(at).ok(), fs::canonicalize(&dir).ok());
+    }
+
+    #[test]
+    fn a_program_that_takes_too_long_is_ended_with_what_it_started() {
+        let dir = private_folder("slow");
+        // Like soffice, a script that starts the real program and waits for it.
+        let office = office(&dir, "sleep 60 &\necho $! > \"$OUT/pid\"\nwait");
+        let child = command(&office, &dir)
+            .args(["--outdir"])
+            .arg(&dir)
+            .spawn()
+            .unwrap_or_else(|e| panic!("{e}"));
+        let said = wait(child, &office, Duration::from_millis(500))
+            .err()
+            .unwrap_or_default();
+        assert!(said.contains("took more than"), "{said}");
+        let pid = fs::read_to_string(dir.join("pid")).unwrap_or_default();
+        assert!(!pid.trim().is_empty(), "the script did not get to start it");
+        let until = Instant::now() + Duration::from_secs(5);
+        while runs(pid.trim()) {
+            assert!(Instant::now() < until, "{pid} still runs");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// Whether the process `pid` runs; one that has ended and waits to be collected does not.
+    fn runs(pid: &str) -> bool {
+        let ps = Command::new("/bin/ps")
+            .args(["-o", "stat=", "-p", pid])
+            .output()
+            .unwrap_or_else(|e| panic!("{e}"));
+        let state = String::from_utf8_lossy(&ps.stdout).trim().to_owned();
+        !state.is_empty() && !state.starts_with('Z')
     }
 
     #[test]
