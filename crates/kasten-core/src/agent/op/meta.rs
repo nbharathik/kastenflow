@@ -70,6 +70,8 @@ impl AgentOp {
             AgentOp::DuplicateDiagram { .. } => "duplicate_diagram",
             AgentOp::UndoSession { .. } => "undo_session",
             AgentOp::SaveProjectSetup { .. } => "save_project_setup",
+            AgentOp::MergeNotes { .. } => "merge_notes",
+            AgentOp::SplitPage { .. } => "split_page",
         }
     }
 
@@ -99,6 +101,8 @@ impl AgentOp {
             | AgentOp::RenameDiagram { path, .. }
             | AgentOp::MoveDiagram { path, .. }
             | AgentOp::DuplicateDiagram { path }
+            | AgentOp::SplitPage { path, .. }
+            | AgentOp::MergeNotes { into: path, .. }
             | AgentOp::EditDeck { path, .. } => Some(path),
             // The deck the saved file belongs to.
             AgentOp::DeckScript { deck, .. } => Some(deck),
@@ -246,6 +250,8 @@ impl AgentOp {
                 key.len() + fields.iter().map(|(k, v)| k.len() + v.len()).sum::<usize>()
             }
             AgentOp::RenameDiagram { title, .. } => title.len(),
+            AgentOp::MergeNotes { from, .. } => sum(from),
+            AgentOp::SplitPage { headings, .. } => sum(headings),
             AgentOp::SaveProjectSetup {
                 project,
                 slug,

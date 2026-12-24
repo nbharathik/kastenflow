@@ -78,7 +78,7 @@ fn after(moves: &[Move], path: &str) -> Option<String> {
 /// with the comments and highlights files that belong to them (which the
 /// trash does not list apart), and the folders that go with them whole: a
 /// smart page's code, a deck's saved scripts.
-fn with_companions(vault: &Vault, going: &[String]) -> (Vec<String>, Vec<String>) {
+pub(super) fn with_companions(vault: &Vault, going: &[String]) -> (Vec<String>, Vec<String>) {
     let mut files = going.to_vec();
     let mut folders = Vec::new();
     for page in going {

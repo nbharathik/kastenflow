@@ -53,6 +53,11 @@ pub fn describe(ops: &[AgentOp]) -> String {
             "reorder_children" => ("sub-page order", "sub-page orders"),
             "set_tag_views" => ("view change", "view changes"),
             "set_view_order" => ("row order", "row orders"),
+            "set_note_meta" => ("page setting", "page settings"),
+            "set_task" => ("to-do ticked or unticked", "to-dos ticked or unticked"),
+            "set_project_state" => ("project state", "project states"),
+            "add_comment" => ("comment", "comments"),
+            "resolve_comment" => ("comment resolved", "comments resolved"),
             "update_tag_schema" => ("tag schema", "tag schemas"),
             _ => ("board change", "board changes"),
         };

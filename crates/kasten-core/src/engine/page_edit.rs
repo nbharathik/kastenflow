@@ -204,7 +204,7 @@ impl Kasten {
         let told = if copy.is_some() {
             "The page was changed by something else while this edit was made, so the edit was not made; it was saved as a copy beside the page. Read the page again with read_page_blocks"
         } else {
-            "Block ids and hashes have changed: read_page_blocks again before the next edit_page"
+            "The blocks after the change have new ids; a block is still found by its hash"
         };
         Ok(json!({
             "path": note.meta.path,

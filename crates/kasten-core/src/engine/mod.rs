@@ -51,6 +51,7 @@ mod diagram_edit;
 mod diagram_picture;
 mod diagrams;
 mod digest;
+mod duplicates;
 mod edit;
 mod empty_trash;
 mod execute;
@@ -97,6 +98,8 @@ mod references;
 mod rename_note;
 mod replace;
 mod rescan;
+mod reshape;
+mod reshape_agent;
 mod restore;
 mod review;
 mod review_hunks;
@@ -487,7 +490,7 @@ impl Kasten {
                 counted = Some(self.bump(&change.paths));
             }
             self.count(actor, &Did::Changed(&change.paths), now);
-            if op == "trash_note" {
+            if op == "trash_note" || op == "merge_notes" {
                 // Every note that went, sub-pages too; not the comments and
                 // highlights files that went with them.
                 let gone = change

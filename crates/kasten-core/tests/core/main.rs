@@ -194,6 +194,7 @@ mod rename_rollback;
 mod replace;
 mod replace_refusals;
 mod rescan;
+mod reshape;
 mod restore;
 mod revision;
 mod rollback_ops;

@@ -9,6 +9,7 @@
 //! commits it.
 
 pub mod agent;
+pub mod alike;
 pub mod animation;
 mod aside;
 pub mod assets;

@@ -12,6 +12,8 @@
 
 mod apply;
 mod blocks;
+mod check;
+mod cuts;
 mod edits;
 mod lines;
 mod markers;
@@ -28,6 +30,9 @@ mod wrap;
 
 pub use apply::{Edited, MAX_STEPS, edit_body};
 pub use blocks::{Block, Kind, Page, TableSize};
+pub use check::{Changed, Findings, findings};
+pub use cuts::{Cut, MAX_CUTS, cuts};
+pub(crate) use cuts::{heading_key, headings_at, top_level};
 pub use steps::{BlockRef, PageStep, STEP_NAMES};
 pub use todo::Todo;
 
@@ -52,6 +57,19 @@ pub struct PageBlocks {
 /// The blocks of a page's text (frontmatter left out).
 pub fn blocks_of(text: &str) -> Vec<Block> {
     Page::parse(split(text).body).blocks
+}
+
+/// The whole text of each block of a page, in the order of `blocks_of`.
+pub fn whole_texts(text: &str) -> Vec<String> {
+    let page = Page::parse(split(text).body);
+    page.blocks
+        .iter()
+        .map(|block| {
+            page.body[block.at.start..block.at.end]
+                .trim_end()
+                .to_owned()
+        })
+        .collect()
 }
 
 /// `text` (a whole file) with the steps made on its body; the frontmatter and

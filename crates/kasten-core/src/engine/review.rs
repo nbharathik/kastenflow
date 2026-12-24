@@ -237,6 +237,9 @@ impl Kasten {
             | AgentOp::MoveDiagram { .. }
             | AgentOp::DuplicateDiagram { .. }
             | AgentOp::UndoSession { .. } => (None, None, self.parity_words(op, &title)),
+            AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => {
+                (None, None, self.reshape_words(op, &title))
+            }
             AgentOp::SaveProjectSetup { .. } => (None, None, self.setup_save_words(op)),
             AgentOp::CreateBoard { title, .. } => {
                 (None, None, format!("Create the board “{title}”"))
