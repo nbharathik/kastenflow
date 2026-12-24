@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeCapture } from "../capture/file";
 import type { NoteInfo } from "../core/note";
@@ -160,6 +160,49 @@ describe("GitHub's limits", () => {
     expect(seen.states.at(-1)).toMatchObject({ phase: "idle", trouble: null, done: 600 });
   }, 30_000);
 
+  it("waits at the very first request too, says until when, and goes on by itself", async () => {
+    hub.left = 0;
+    const { reader, notes, seen } = await open();
+    await reader.refresh();
+    expect(notes.size).toBe(4);
+    expect(waits).toHaveLength(1);
+    const waiting = seen.states.find((s) => s.phase === "waiting")!;
+    expect(waiting).toMatchObject({ trouble: "wait", total: 0 });
+    expect(waiting.until).toBeGreaterThanOrEqual(1_790_000_000_000 + 3_600_000);
+    expect(seen.states.at(-1)).toMatchObject({ phase: "idle", trouble: null });
+  });
+
+  it("asks again during a wait only when a person wants it, and then with every lane", async () => {
+    for (let i = 0; i < 400; i++) hub.set(`library/n${i}.md`, `Note ${i}`);
+    const until = clock + 3_600_000;
+    const github = new GitHub({ token: "github_pat_sample", fetch: hub.fetch, now: () => clock });
+    const engine = new Library(store, () => clock);
+    const states: SyncState[] = [];
+    const never = () => new Promise<void>(() => undefined);
+    const reader = new Reader({ engine, github: () => github, repo: { owner: "sam", name: "notes" }, branch: "kasten-sync", now: () => clock, pause: never, hooks: { notes: () => undefined, files: () => undefined, state: (s) => states.push(s) } });
+    reader.start(await engine.open(), 0);
+    hub.fail({ on: "/graphql", status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(until / 1000) }, times: 5 });
+    const done = reader.refresh();
+    await vi.waitFor(() => expect(hub.log.filter((l) => l.includes("/graphql"))).toHaveLength(5));
+    await vi.waitFor(() => expect(states.at(-1)).toMatchObject({ phase: "waiting", until }));
+    const asked = hub.log.length;
+    void reader.refresh(false);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(hub.log).toHaveLength(asked);
+    void reader.refresh();
+    await done;
+    expect(states.at(-1)).toMatchObject({ phase: "idle", done: 405 });
+  });
+
+  it("does not ask for more, one by one, when many at once are too many", async () => {
+    hub.fail({ on: "/graphql", status: 403, message: "You have exceeded a secondary rate limit" });
+    const { reader, notes } = await open();
+    await reader.refresh();
+    expect(notes.size).toBe(4);
+    expect(waits).toEqual([60_000]);
+    expect(hub.log.filter((line) => line.includes("/git/blobs/"))).toEqual([]);
+  });
+
   it("obeys when told to slow down, and tries a fault again", async () => {
     hub.fail({ on: "/graphql", status: 429, headers: { "retry-after": "7" } });
     hub.fail({ on: "/graphql", status: 502 });
@@ -198,6 +241,24 @@ it("shows a capture at once, even while GitHub still answers with the branch as 
   hub.remove(capture.path);
   await reader.refresh();
   expect(notes.has(capture.path)).toBe(false);
+});
+
+it("forgets a capture the computer took in at once, though GitHub says that nothing changed", async () => {
+  const { reader, engine, notes } = await open();
+  await reader.refresh();
+  const capture = makeCapture("Ghost line", { now: new Date(clock) });
+  (await engine.addSent({ path: capture.path, sha: "x", text: capture.text })).forEach((n) => notes.set(n.path, n));
+  reader.forget();
+  // Sent and taken away again before anybody looked: the branch is as it was.
+  await reader.refresh();
+  expect(notes.has(capture.path)).toBe(true);
+  clock += 130_000;
+  await reader.refresh();
+  expect(notes.has(capture.path)).toBe(false);
+  expect((await (await open()).engine.open()).notes.some((n) => n.path === capture.path)).toBe(false);
+  const before = hub.left;
+  await reader.refresh();
+  expect(hub.left).toBe(before);
 });
 
 it("leaves nothing behind", async () => {

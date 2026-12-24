@@ -4,6 +4,7 @@
 
 import { readBib, type Work } from "../core/bib";
 import { Directory } from "../core/directory";
+import { byFit, filesIn, namedBy, type FileInfo } from "../core/files";
 import { splitNote } from "../core/frontmatter";
 import { changedAt, readNote, type NoteInfo } from "../core/note";
 import { isNote, isVisible } from "../core/paths";
@@ -17,7 +18,7 @@ import { hasFilters, matches, parseQuery, snippet, titleBonus, type Piece } from
 import type { Change, Store } from "../store/store";
 
 /** Raised when notes are read in a new way: what is known of each is then read again from its text. */
-const READING = 1;
+const READING = 2;
 /** GitHub may answer with the branch as it was a moment ago; what was just sent stays shown this long. */
 const JUST_SENT = 120_000;
 /** Work that may take long is done in turns of this many milliseconds, so that a note opens in between. */
@@ -60,12 +61,23 @@ export interface Row {
   pieces: Piece[];
 }
 
+export interface Results {
+  rows: Row[];
+  /** Notes found beyond `rows`. */
+  more: number;
+  /** Files with such a name. */
+  files: FileInfo[];
+  /** Not while the index is still being opened: there may be more than was found. */
+  ready: boolean;
+}
+
 export class Library {
   private notes = new Map<string, NoteInfo>();
   private tree: TreeState = { etag: "", entries: [], sent: [] };
   private index = new SearchIndex();
   private directory: Directory | null = null;
   private vault: Vault | null = null;
+  private papers: FileInfo[] | null = null;
   private works: Map<string, Work> | null = null;
   private indexing: Promise<void> = Promise.resolve();
   private indexed = false;
@@ -138,12 +150,13 @@ export class Library {
   }
 
   /** Takes in the branch as it is now: forgets what is gone, and says what is new. */
-  async setTree(entries: Entry[], etag: string): Promise<{ files: Entry[]; wanted: Entry[]; removed: string[] }> {
+  async setTree(entries: Entry[], etag: string): Promise<{ files: Entry[]; wanted: Entry[]; removed: string[]; etag: string }> {
     const seen = entries.filter((entry) => isVisible(entry.path));
     const there = new Set(seen.map((entry) => entry.path));
     const sent = this.tree.sent.filter(({ entry, at }) => !there.has(entry.path) && this.now() - at < JUST_SENT);
     const all = [...seen, ...sent.map(({ entry }) => entry)];
-    this.tree = { etag, entries: all, sent };
+    // While something is shown that this answer did not hold, "nothing changed since" would keep it for ever.
+    this.tree = { etag: sent.length > 0 ? "" : etag, entries: all, sent };
     const paths = new Set(all.map((entry) => entry.path));
     const removed = [...this.notes.keys()].filter((path) => !paths.has(path));
     const gone = (await this.store.all<Kept>("texts")).filter((kept) => !paths.has(kept.path)).map((kept) => kept.path);
@@ -160,7 +173,7 @@ export class Library {
       ]),
     ]);
     this.changed();
-    return { files: this.files(), wanted: await this.wanted(), removed };
+    return { files: this.files(), wanted: await this.wanted(), removed, etag: this.tree.etag };
   }
 
   /** Texts that have arrived. Gives back what is now known of the notes among them. */
@@ -185,7 +198,7 @@ export class Library {
   /** A capture GitHub has just taken, shown at once. */
   async addSent(item: Kept): Promise<NoteInfo[]> {
     const entry: Entry = { path: item.path, sha: item.sha, size: item.text.length };
-    this.tree = { ...this.tree, entries: [...this.tree.entries.filter((e) => e.path !== item.path), entry], sent: [...this.tree.sent, { entry, at: this.now() }] };
+    this.tree = { etag: "", entries: [...this.tree.entries.filter((e) => e.path !== item.path), entry], sent: [...this.tree.sent, { entry, at: this.now() }] };
     await this.store.write([{ table: "state", key: "tree", value: this.tree }]);
     return this.add([item]);
   }
@@ -227,8 +240,7 @@ export class Library {
     return part === null ? null : readPage(part, await this.resolver(info, part));
   }
 
-  /** Not `ready` while the index is still being opened: there may be more than was found. */
-  async search(text: string, most: number): Promise<{ rows: Row[]; more: number; ready: boolean }> {
+  async search(text: string, most: number): Promise<Results> {
     const query = parseQuery(text);
     const vault = this.vaultNow();
     const title = (project: string) => vault.projectTitle(project);
@@ -245,7 +257,8 @@ export class Library {
         .sort((a, b) => b.score - a.score || changedAt(b.note) - changedAt(a.note))
         .map(({ note }) => note);
     } else if (hasFilters(query)) found = vault.shown.filter((note) => matches(query, note, title)).sort((a, b) => changedAt(b) - changedAt(a));
-    else return { rows: [], more: 0, ready: true };
+    else return { rows: [], more: 0, files: [], ready: true };
+    const files = hasFilters(query) ? [] : (this.papers ??= filesIn(this.files().map((file) => file.path))).filter((file) => namedBy(file, query.words) && !vault.isArchivedFile(file)).sort(byFit(query.words));
     const rows = await Promise.all(
       found.slice(0, most).map(async (note): Promise<Row> => {
         const kept = await this.store.get<Kept>("texts", note.path);
@@ -260,7 +273,7 @@ export class Library {
         };
       }),
     );
-    return { rows, more: Math.max(0, found.length - most), ready: this.indexed };
+    return { rows, more: Math.max(0, found.length - most), files, ready: this.indexed };
   }
 
   async destroy(): Promise<void> {
@@ -307,6 +320,7 @@ export class Library {
   private changed(): void {
     this.directory = null;
     this.vault = null;
+    this.papers = null;
     this.works = null;
   }
 

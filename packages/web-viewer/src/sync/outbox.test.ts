@@ -90,11 +90,60 @@ describe("captures waiting to be sent", () => {
     expect(await outbox.waiting()).toEqual([]);
   });
 
+  it("sends the others when GitHub does not take one, and says which", async () => {
+    const { outbox, send } = open();
+    const bad = makeCapture("A secret");
+    await outbox.keep(bad);
+    await outbox.keep(makeCapture("Good one"));
+    await outbox.keep(makeCapture("Good two", { day: "2026-10-07" }));
+    hub.fail({ on: bad.id, status: 409, message: "Repository rule violations found", times: 2 });
+    await send();
+    expect(kept()).toHaveLength(2);
+    expect(await outbox.waiting()).toMatchObject([{ id: bad.id, stuck: "refused", typed: "A secret" }]);
+    // It never holds up a later one, and goes once GitHub takes it.
+    await outbox.keep(makeCapture("Later"));
+    await open().send();
+    expect(kept()).toHaveLength(3);
+    await open().send();
+    expect(kept()).toHaveLength(4);
+    expect(await outbox.waiting()).toEqual([]);
+  });
+
+  it("goes past one whose branch keeps moving, and never sends a lost one twice", async () => {
+    const { outbox, send } = open();
+    const [lost, next] = [makeCapture("Lost"), makeCapture("Next")];
+    await outbox.keep(lost);
+    hub.fail({ on: "PUT", lost: true });
+    await failure(send());
+    hub.remove(lost.path);
+    await outbox.keep(next);
+    hub.fail({ on: "/commits", status: 409 });
+    await send();
+    expect(kept()).toEqual([next.path]);
+    await send();
+    expect(kept()).toEqual([next.path]);
+    expect(await outbox.waiting()).toEqual([]);
+  });
+
+  it("lets go only of what GitHub refused", async () => {
+    const { outbox, send } = open();
+    const [bad, good] = [makeCapture("Bad", { now: new Date(1000) }), makeCapture("Good", { now: new Date(2000) })];
+    await outbox.keep(bad);
+    await outbox.keep(good);
+    hub.fail({ on: bad.id, status: 422, message: "Repository rule violations found" });
+    hub.fail({ on: good.id, status: 502 });
+    expect(await failure(send())).toBe("server");
+    await outbox.drop(good.id);
+    await outbox.drop(bad.id);
+    expect((await outbox.waiting()).map((c) => c.id)).toEqual([good.id]);
+  });
+
   it.each([
     ["token", { status: 401 }],
     ["forbidden", { status: 403, message: "Resource not accessible by personal access token" }],
     ["wait", { status: 403, headers: { "retry-after": "30" } }],
     ["wait", { status: 429 }],
+    ["wait", { status: 403, message: "You have exceeded a secondary rate limit" }],
     ["server", { status: 502 }],
     ["missing", { status: 404 }],
   ] as const)("keeps everything when GitHub says no (%s)", async (trouble, fault) => {

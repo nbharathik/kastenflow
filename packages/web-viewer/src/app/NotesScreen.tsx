@@ -2,10 +2,12 @@
 // tags and other folders, each a list of its own.
 
 import { dayOf } from "../core/dates";
+import { byName, type FileInfo } from "../core/files";
 import { changedAt, type NoteInfo } from "../core/note";
-import { dayName, type Folder } from "../core/vault";
+import { dayName, type Folder, type Vault } from "../core/vault";
 import { useApp, useSession, useToday } from "./context";
-import { Empty, Go, Group, Icon, Long, NoteIcon, Row, Title } from "./parts";
+import { FileRow } from "./FileRow";
+import { Empty, Go, Group, Icon, Long, NoteIcon, Row, Title, Unsent } from "./parts";
 import type { ListName } from "./routes";
 import { Screen, StatusLine } from "./Screen";
 
@@ -22,19 +24,26 @@ export function NoteRow({ note, place = false }: { note: NoteInfo; /** Say where
       icon={<NoteIcon note={note} />}
       title={<Title of={note.title} />}
       under={note.excerpt || undefined}
-      side={waiting ? <span className="waiting">Waiting to send</span> : place && vault.placeOf(note) ? vault.placeOf(note) : at ? dayName(dayOf(new Date(at)), today) : undefined}
+      side={waiting ? <Unsent path={note.path} /> : place && vault.placeOf(note) ? vault.placeOf(note) : at ? dayName(dayOf(new Date(at)), today) : undefined}
     />
   );
 }
 
-function Peek({ name, id, notes, place }: { name: string; id: ListName; notes: readonly NoteInfo[]; place?: boolean }) {
-  if (notes.length === 0) return null;
+/** A note, or a file that stands beside the notes. */
+type Item = NoteInfo | FileInfo;
+const ItemRow = ({ item }: { item: Item }) => ("sha" in item ? <NoteRow note={item} /> : <FileRow file={item} />);
+
+/** The library's pages with its slides, whiteboards and papers among them. */
+const libraryOf = (vault: Vault): Item[] => (vault.libraryFiles.length === 0 ? vault.library : [...vault.library, ...vault.libraryFiles].sort(byName));
+
+function Peek({ name, id, items }: { name: string; id: ListName; items: readonly Item[] }) {
+  if (items.length === 0) return null;
   return (
-    <Group name={name} count={notes.length > PEEK ? notes.length : undefined}>
-      {notes.slice(0, PEEK).map((note) => (
-        <NoteRow key={note.path} note={note} place={place} />
+    <Group name={name} count={items.length > PEEK ? items.length : undefined}>
+      {items.slice(0, PEEK).map((item) => (
+        <ItemRow key={item.path} item={item} />
       ))}
-      {notes.length > PEEK && (
+      {items.length > PEEK && (
         <li>
           <Go to={{ at: "list", id }} className="row more">
             Show all
@@ -69,7 +78,7 @@ export function NotesScreen() {
           </button>
         </Empty>
       )}
-      <Peek name="Inbox" id="inbox" notes={vault.inbox} />
+      <Peek name="Inbox" id="inbox" items={vault.inbox} />
       {recent.length > 0 && vault.shown.length > PEEK && (
         <Group name="Recent">
           {recent.map((note) => (
@@ -86,7 +95,7 @@ export function NotesScreen() {
           </Long>
         </Group>
       )}
-      <Peek name="Library" id="library" notes={vault.library} />
+      <Peek name="Library" id="library" items={libraryOf(vault)} />
       {vault.folders.length > 0 && (
         <Group name="Folders">
           {vault.folders.map((folder) => (
@@ -106,8 +115,9 @@ export function NotesScreen() {
           </div>
         </section>
       )}
-      {(vault.chats.length > 0 || vault.archived.length > 0) && (
+      {vault.files.length + vault.chats.length + vault.archived.length > 0 && (
         <Group name="More">
+          {vault.files.length > 0 && <Row to={{ at: "list", id: "files" }} icon={<Icon name="attach" className="soft" />} title="PDFs and other files" side={vault.files.length} />}
           {vault.chats.length > 0 && <Row to={{ at: "list", id: "chats" }} icon={<Icon name="chat" className="soft" />} title="Chats" side={vault.chats.length} />}
           {vault.archived.length > 0 && <Row to={{ at: "list", id: "archived" }} icon={<Icon name="archive" className="soft" />} title="Archived projects" side={vault.archived.length} />}
         </Group>
@@ -118,17 +128,17 @@ export function NotesScreen() {
 
 const FolderRow = ({ folder }: { folder: Folder }) => <Row to={{ at: "folder", id: folder.path }} icon={<Icon name="folder" className="soft" />} title={folder.name} side={folder.count} />;
 
-const NAMES: Record<ListName, string> = { inbox: "Inbox", library: "Library", recent: "Recent", chats: "Chats", archived: "Archived projects" };
+const NAMES: Record<ListName, string> = { inbox: "Inbox", library: "Library", recent: "Recent", chats: "Chats", archived: "Archived projects", files: "PDFs and other files" };
 
 export function ListScreen({ id }: { id: ListName }) {
   const vault = useSession((s) => s.vault);
-  const notes = id === "recent" ? vault.recent(200) : vault[id];
+  const items: readonly Item[] = id === "recent" ? vault.recent(200) : id === "library" ? libraryOf(vault) : vault[id];
   return (
     <Screen route={{ at: "list", id }} title={NAMES[id]}>
       <StatusLine />
-      {notes.length === 0 && <Empty icon={id === "inbox" ? "inbox" : "page"} title="Nothing here" />}
+      {items.length === 0 && <Empty icon={id === "inbox" ? "inbox" : "page"} title="Nothing here" />}
       <ul className="rows">
-        <Long items={notes}>{(note) => <NoteRow key={note.path} note={note} />}</Long>
+        <Long items={items}>{(item) => <ItemRow key={item.path} item={item} />}</Long>
       </ul>
     </Screen>
   );
@@ -148,7 +158,7 @@ export function FolderScreen({ id }: { id: string }) {
       {!folder && <Empty icon="folder" title="This folder is not here any more" />}
       <ul className="rows">
         {folder?.folders.map((inner) => <FolderRow key={inner.path} folder={inner} />)}
-        <Long items={folder?.notes ?? []}>{(note) => <NoteRow key={note.path} note={note} />}</Long>
+        <Long items={[...(folder?.notes ?? []), ...(folder?.files ?? [])].sort(byName)}>{(item) => <ItemRow key={item.path} item={item} />}</Long>
       </ul>
     </Screen>
   );
