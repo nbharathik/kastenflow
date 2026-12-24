@@ -52,17 +52,32 @@ function setAttrs(type: string, attrs: Record<string, unknown>) {
   view().dispatch(state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs }));
 }
 
+/** Writes `text` in place of the first title there is. */
+function retitle(text: string) {
+  const { state } = view();
+  let at = { from: -1, to: -1 };
+  state.doc.descendants((node, p) => {
+    if (at.from < 0 && node.type.name.endsWith("_title")) at = { from: p + 1, to: p + 1 + node.content.size };
+    return at.from < 0;
+  });
+  view().dispatch(state.tr.insertText(text, at.from, at.to));
+}
+
 describe("callouts", () => {
   it("turn a [!kind] quote into a callout with its body", () => {
     const [callout] = parse("> [!tip] Idea\n> Use image hashes.");
     expect(callout?.type.name).toBe("callout");
-    expect(callout?.attrs).toEqual({ kind: "tip", fold: "", title: "Idea" });
-    expect(callout?.textContent).toBe("Use image hashes.");
+    expect(callout?.attrs).toEqual({ kind: "tip", fold: "" });
+    expect(callout?.firstChild?.type.name).toBe("callout_title");
+    expect(callout?.firstChild?.textContent).toBe("Idea");
+    expect(callout?.lastChild?.textContent).toBe("Use image hashes.");
   });
 
-  it("keep the title as raw Markdown and the fold marker", () => {
+  it("read the title as text, with its formatting, and keep the fold marker", () => {
     const [callout] = parse("> [!info]- **Bold** title\n> body");
-    expect(callout?.attrs).toEqual({ kind: "info", fold: "-", title: "**Bold** title" });
+    expect(callout?.attrs).toEqual({ kind: "info", fold: "-" });
+    expect(callout?.firstChild?.textContent).toBe("Bold title");
+    expect(callout?.firstChild?.firstChild?.marks[0]?.type.name).toBe("strong");
     expect(serialize([callout!])).toBe("> [!info]- **Bold** title\n> body");
   });
 
@@ -79,7 +94,10 @@ describe("callouts", () => {
 
   it("save a title change as the header line only", () => {
     const body = "> [!tip] Idea\n> Use image hashes.\n";
-    const saved = editAndSave(body, () => setAttrs("callout", { title: "Better idea", kind: "warning" }));
+    const saved = editAndSave(body, () => {
+      setAttrs("callout", { kind: "warning" });
+      retitle("Better idea");
+    });
     expect(saved).toBe("> [!warning] Better idea\n> Use image hashes.\n");
   });
 
@@ -98,21 +116,43 @@ describe("toggles", () => {
   it("turn details into a toggle with its summary and body", () => {
     const [node] = parse(toggle);
     expect(node?.type.name).toBe("toggle");
-    expect(node?.attrs).toEqual({ open: false, summary: "Toggle title" });
-    expect(node?.textContent).toBe("Body with bold.");
+    expect(node?.attrs).toEqual({ open: false });
+    expect(node?.firstChild?.textContent).toBe("Toggle title");
+    expect(node?.child(1).textContent).toBe("Body with bold.");
     expect(serialize([node!])).toBe(toggle);
   });
 
   it("read the one-line form and the open attribute", () => {
     const [node] = parse("<details open><summary>Open</summary>\n\nx\n\n</details>");
-    expect(node?.attrs).toEqual({ open: true, summary: "Open" });
+    expect(node?.attrs).toEqual({ open: true });
+    expect(node?.firstChild?.textContent).toBe("Open");
   });
 
   it("nest", () => {
     const [outer] = parse("<details>\n<summary>Outer</summary>\n\n<details>\n<summary>Inner</summary>\n\ndeep\n\n</details>\n\n</details>");
     expect(outer?.type.name).toBe("toggle");
-    expect(outer?.firstChild?.type.name).toBe("toggle");
-    expect(outer?.firstChild?.attrs.summary).toBe("Inner");
+    expect(outer?.child(1).type.name).toBe("toggle");
+    expect(outer?.child(1).firstChild?.textContent).toBe("Inner");
+  });
+
+  it("hold links, formatting and formulas in the title, and other apps' tags read as formatting", () => {
+    const md = "<details>\n<summary>**Plan** for [[Trip|the trip]], $x^2$ and [a site](https://a.org)</summary>\n\nx\n\n</details>";
+    const [node] = parse(md);
+    const kinds: string[] = [];
+    node!.firstChild!.forEach((n) => void kinds.push(n.isText ? n.marks.map((m) => m.type.name).join() || "text" : n.type.name));
+    expect(kinds).toEqual(["strong", "text", "wiki_link", "text", "math_inline", "text", "link"]);
+    expect(serialize([node!])).toBe(md);
+    const [github] = parse("<details>\n<summary><b>Click me</b> &amp; see</summary>\n\nx\n\n</details>");
+    expect(github!.firstChild!.textContent).toBe("Click me & see");
+    expect(github!.firstChild!.firstChild!.marks[0]!.type.name).toBe("strong");
+  });
+
+  it("read a title that looks like a list or a heading as the words it is", () => {
+    for (const title of ["1. First", "# Not a heading", "- dash", "> quote", "a_b_c"]) {
+      const [node] = parse(`<details>\n<summary>${title}</summary>\n\nx\n\n</details>`);
+      expect(node!.firstChild!.textContent).toBe(title);
+      expect(parse(serialize([node!]))[0]!.firstChild!.textContent).toBe(title);
+    }
   });
 
   it("leave an unclosed details block as raw HTML", () => {
@@ -123,7 +163,7 @@ describe("toggles", () => {
 
   it("count as one block, so editing inside rewrites only the toggle", () => {
     const body = `* star  bullet\n\n${toggle}\n\nAfter   it.\n`;
-    const saved = editAndSave(body, () => setAttrs("toggle", { summary: "Renamed" }));
+    const saved = editAndSave(body, () => retitle("Renamed"));
     expect(saved).toBe(`* star  bullet\n\n${toggle.replace("Toggle title", "Renamed")}\n\nAfter   it.\n`);
   });
 

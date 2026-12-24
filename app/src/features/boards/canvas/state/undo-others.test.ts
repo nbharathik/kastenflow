@@ -29,7 +29,7 @@ async function setup(more: { nodes?: object[]; edges?: object[] } = {}) {
     }),
   });
   const toast = vi.fn();
-  const deps = { client: vault, notes: () => [], toast, open: vi.fn(), create: async () => null, trash: async () => {}, enter: vi.fn() } as BoardDeps;
+  const deps = { client: vault, notes: () => [], toast, open: vi.fn(), create: async () => null, trash: async () => {}, enter: vi.fn(), title: () => "Plan" } as BoardDeps;
   const board = new BoardController(BOARD, await vault.board(BOARD), deps);
   /** Somebody else's change, which the window has not heard of yet. */
   const other = (...changes: BoardChange[]) => vault.boardApply(BOARD, changes);

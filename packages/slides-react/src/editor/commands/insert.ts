@@ -1,6 +1,7 @@
-import { fitted, image } from "../factory.ts";
 import { pickFiles, readImage } from "../files.ts";
 import { pastedName } from "../gallery/files.ts";
+import { type Picture, insertPictures } from "../gallery/pictures.ts";
+import { FALLBACK_SIZE } from "../gallery/place.ts";
 import { addShapeNow, addTextBoxCentred, addTextBoxNow } from "../quick-add/add.ts";
 import { LINES, SHAPE_GROUPS } from "../shapes.ts";
 import type { Command, CommandContext } from "./types.ts";
@@ -9,28 +10,23 @@ import type { Command, CommandContext } from "./types.ts";
 export interface ImageFilesOptions {
   /** `pasted` or `file` (the default is left to the host); recorded with the image. */
   source?: "pasted" | "file";
-  /** The middle of the first picture, in slide units, when they are dropped; otherwise the middle of the slide. */
+  /** Where the pointer was, in slide units, when they are dropped or pasted there; without it they go where there is room for them. */
   at?: { x: number; y: number };
 }
 
 /**
- * Stores each image file with the host and places it on the slide, fitted and centred (or centred on the
- * drop), one after another a little apart. The same picture kept before is the same image: the host says so.
+ * Stores each image file with the host and puts the pictures on the slide (see `gallery/pictures.ts`), in one step of undo. The same
+ * picture kept before is the same image: the host says so.
  */
 export async function insertImageFiles({ session }: Pick<CommandContext, "session">, files: File[], options: ImageFilesOptions = {}): Promise<void> {
-  const size = session.deck.size;
-  const elements = [];
-  for (const [i, file] of files.entries()) {
+  const pictures: Picture[] = [];
+  for (const file of files) {
     const read = await readImage(file);
     const name = options.source === "pasted" ? pastedName(file, new Date()) : read.name;
     const path = await session.host.addImage(name, read.bytes, options.source ? { source: options.source } : undefined);
-    const box = fitted(read.size ?? { w: 640, h: 400 }, size);
-    const middle = options.at ?? { x: box.x + box.w / 2, y: box.y + box.h / 2 };
-    const x = Math.min(Math.max(Math.round(middle.x - box.w / 2), 0), Math.max(size.w - box.w, 0));
-    const y = Math.min(Math.max(Math.round(middle.y - box.h / 2), 0), Math.max(size.h - box.h, 0));
-    elements.push(image(path, { ...box, x: x + i * 16, y: y + i * 16 }, read.name.replace(/\.[^.]+$/, "")));
+    pictures.push({ path, size: read.size ?? FALLBACK_SIZE, alt: read.name.replace(/\.[^.]+$/, "") });
   }
-  if (elements.length > 0) session.elements.insert(elements);
+  insertPictures(session, pictures, options.at);
 }
 
 // The keys of Insert are single letters, so they are for when the slide has the keys ("stage"): not in a text box, a field, the

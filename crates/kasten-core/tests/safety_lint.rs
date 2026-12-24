@@ -172,11 +172,6 @@ const RULES: &[Rule] = &[
                 "a file the backup's history removed, only while it holds what this vault's last commit does, so history keeps it",
             ),
             (
-                "crates/kasten-core/src/engine/mod.rs",
-                1,
-                "the search index, rebuilt from the files",
-            ),
-            (
                 "crates/kasten-core/src/engine/undo.rs",
                 1,
                 "a file the undone commit made and nothing changed since; its text stays in that commit",
@@ -192,14 +187,14 @@ const RULES: &[Rule] = &[
                 "lock files Kasten made",
             ),
             (
+                "crates/kasten-core/src/in_use.rs",
+                4,
+                "the retry for a file another program has open: it deletes nothing by itself, and each of its callers is in this list",
+            ),
+            (
                 "crates/kasten-core/src/rollback.rs",
                 1,
                 "a file the failed op itself made",
-            ),
-            (
-                "crates/kasten-core/src/vectors/store.rs",
-                1,
-                "the search-by-meaning cache, rebuilt from the notes",
             ),
             (
                 "app/src-tauri/src/plugins/clean.rs",

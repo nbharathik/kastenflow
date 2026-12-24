@@ -52,7 +52,7 @@ export function FieldsForm({ row, bib, onSaved }: Props) {
     setError(null);
     try {
       const saved = await client.updateReference(entry.key, changes, bib.managed.hash);
-      toast(`Saved “${entry.key}”`, undoCommitted(saved.commit, { then: onSaved }));
+      toast(`Saved “${entry.key}”`, undoCommitted(saved.commit, { said: `Took back the change to “${entry.key}”`, then: onSaved }));
       onSaved();
     } catch (err) {
       setError(message(err));

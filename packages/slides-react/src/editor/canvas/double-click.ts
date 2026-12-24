@@ -4,6 +4,7 @@ import { cropMode } from "../aids/crop-mode.ts";
 import { croppable } from "../commands/crop.ts";
 import { isCompositeType } from "../composite-kinds.ts";
 import { requestFieldFocus } from "../field-focus.ts";
+import { choosePicture } from "../gallery/choose.ts";
 import type { EditorSession } from "../session/session.ts";
 import { editCellAt } from "../table/pointer.ts";
 import type { EditorUi } from "../ui-state.ts";
@@ -34,6 +35,7 @@ export function doubleClickAt(session: EditorSession, ui: EditorUi, zoom: number
     session.enterGroup(id, child ?? undefined);
     return;
   }
+  if (choosePicture(session, ui, id)) return;
   // A double click on a picture crops it.
   if (element?.type === "image") {
     session.select([id]);

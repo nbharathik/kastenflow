@@ -143,6 +143,12 @@
       if (moving) {
         dot.set("x", () => X(at()[0]));
         dot.set("y", () => Y(at()[1]));
+        // As a curve does, it ends where the axes end.
+        dot.set("drawn", () => {
+          const [p, q] = at();
+          const inside = (v, range) => v >= Math.min(...range) - 1e-6 && v <= Math.max(...range) + 1e-6;
+          return inside(p, xs) && inside(q, ys) ? 1 : 0;
+        });
       }
       return dot;
     };

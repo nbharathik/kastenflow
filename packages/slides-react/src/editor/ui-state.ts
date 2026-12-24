@@ -3,6 +3,7 @@
 // format in hand. Commands change it through these methods, so a menu, a key
 // and a button all do the same thing.
 
+import type { Room } from "./chrome/room.ts";
 import type { TransitionKind } from "@kasten-slides/wasm";
 
 import type { PngOptions } from "../export/png.ts";
@@ -139,8 +140,12 @@ export interface UiState {
   readonly notesOpen: boolean;
   readonly snap: boolean;
   readonly filmstripOpen: boolean;
+  /** What makes way for the slide while the editor is narrow (see `chrome/room.ts`). */
+  readonly room: Room;
   /** The images drawer, beside the filmstrip. */
   readonly galleryOpen: boolean;
+  /** The empty picture slot the drawer was opened to fill, after which it closes; null when it was opened for itself. */
+  readonly gallerySlot: string | null;
   readonly paint: PaintFormat | null;
   /** The format picked up by Copy format (Ctrl+Alt+C), kept until something else is picked up, to be laid on what is selected (Ctrl+Alt+V). */
   readonly heldFormat: PaintFormat | null;
@@ -173,7 +178,9 @@ const INITIAL: UiState = {
   notesOpen: true,
   snap: true,
   filmstripOpen: true,
+  room: { foldFilmstrip: false, panelOver: false },
   galleryOpen: false,
+  gallerySlot: null,
   paint: null,
   heldFormat: null,
   text: null,
@@ -374,13 +381,25 @@ export class EditorUi {
     this.patch({ snap: !this.current.snap });
   }
 
+  /** Shows or hides the filmstrip. One that made way for the panel in a narrow window is shown in the panel's place. */
   toggleFilmstrip(): void {
+    if (this.current.filmstripOpen && this.current.room.foldFilmstrip) return this.openPanel(null);
     this.patch({ filmstripOpen: !this.current.filmstripOpen });
+  }
+
+  setRoom(room: Room): void {
+    const now = this.current.room;
+    if (room.foldFilmstrip !== now.foldFilmstrip || room.panelOver !== now.panelOver) this.patch({ room });
   }
 
   /** Opens or closes the images drawer; `open` says which, without it the drawer is switched. */
   toggleGallery(open?: boolean): void {
-    this.patch({ galleryOpen: open ?? !this.current.galleryOpen });
+    this.patch({ galleryOpen: open ?? !this.current.galleryOpen, gallerySlot: null });
+  }
+
+  /** Opens the images drawer to choose a picture for the empty slot `id`; a drawer that was open already stays open afterwards. */
+  openGalleryFor(id: string): void {
+    this.patch({ galleryOpen: true, gallerySlot: this.current.galleryOpen && this.current.gallerySlot === null ? null : id });
   }
 
   setPaint(paint: PaintFormat | null): void {

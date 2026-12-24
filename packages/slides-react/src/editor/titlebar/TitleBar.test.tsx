@@ -99,13 +99,13 @@ describe("the deck's name", () => {
 });
 
 describe("where saving stands", () => {
-  it("says Saved with a tick when there is nothing to save, and Unsaved changes after an edit", async () => {
+  it("says Saved with a tick when there is nothing to save, and Saving after an edit", async () => {
     const { session } = await setup();
     const status = screen.getByRole("status");
     expect(status.textContent).toBe("Saved");
     expect(status.querySelector("svg")).toBeTruthy();
     act(() => void session.slides.add());
-    expect(screen.getByRole("status").textContent).toBe("Unsaved changes");
+    expect(screen.getByRole("status").textContent).toBe("Saving…");
     expect(screen.getByRole("status").querySelector("svg")).toBeNull();
     await act(async () => session.flush());
     expect(screen.getByRole("status").textContent).toBe("Saved");

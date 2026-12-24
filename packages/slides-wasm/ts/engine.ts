@@ -79,6 +79,8 @@ export class DeckEngine {
   private readonly raw: SlidesEngine;
   private current: Deck;
   private readonly listeners = new Set<Listener>();
+  /** A slide whose changes make steps of undo that anything may join with `applyIntoLast`, not only more of the same slide (the deck's name follows its first title so). */
+  openSlide: string | null = null;
 
   private constructor(raw: SlidesEngine) {
     this.raw = raw;
@@ -146,6 +148,8 @@ export class DeckEngine {
 
   /** Applies an operation by name. Throws a `SlidesError` and changes nothing if it cannot be done. */
   apply<K extends OpName>(op: K, input: OpMap[K]["input"]): Applied<K> {
+    // A step made of a batch holds the whole deck, so whatever comes next is covered by it.
+    if (this.openSlide !== null && (input as { slide?: unknown }).slide === this.openSlide) return this.applyBatch([[op, input]] as Parameters<DeckEngine["applyBatch"]>[0])[0] as Applied<K>;
     const applied = JSON.parse(guard(() => this.raw.apply(op, JSON.stringify(input)))) as Applied<K>;
     this.take(applied.changes);
     return applied;

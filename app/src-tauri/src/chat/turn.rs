@@ -281,7 +281,9 @@ impl Turn<'_> {
             if let Err(pause) = meter.round() {
                 return Ending::paused(pause);
             }
-            self.steer(messages);
+            if self.steer(messages) {
+                self.checkpoint(messages, plan);
+            }
             self.make_room(model, messages, plan, &mut room).await;
             let n = meter.took_round();
             self.emit(EventKind::Round, |e| {

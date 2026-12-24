@@ -3,10 +3,11 @@
 // transaction, so it undoes in one step.
 
 import { lift, setBlockType, wrapIn } from "@milkdown/kit/prose/commands";
-import type { Node } from "@milkdown/kit/prose/model";
+import { Fragment, type Node, type Schema } from "@milkdown/kit/prose/model";
 import { liftListItem } from "@milkdown/kit/prose/schema-list";
 import { EditorState, Selection, TextSelection, type Command, type Transaction } from "@milkdown/kit/prose/state";
 
+import { isBlankBody, titleIn } from "../blocks/titles";
 import type { BlockKind } from "./catalog";
 import { sourceText } from "./source-text";
 
@@ -86,25 +87,28 @@ function retypeListItem(kind: "bullet" | "numbered" | "todo"): Command {
   };
 }
 
-/** A block's text for a toggle's title, its links and maths written out as
- * in Markdown (`[[Plan]]`, `$x^2$`) rather than dropped. */
-export function titleOf(block: Node): string {
-  return block.textBetween(0, block.content.size, " ", (leaf) => {
-    if (leaf.type.name === "wiki_link") return `${leaf.attrs.embed ? "!" : ""}[[${String(leaf.attrs.value)}]]`;
-    if (leaf.type.name !== "math_inline") return " ";
-    const dollars = "$".repeat(Number(leaf.attrs.dollars) || 1);
-    return `${dollars}${String(leaf.attrs.value)}${dollars}`;
+/** Text as a title holds it: on one line. */
+function oneLine(schema: Schema, content: Fragment): Fragment {
+  const kids: Node[] = [];
+  content.forEach((node) => {
+    if (node.type.name === "hardbreak") kids.push(schema.text(" ", node.marks));
+    else kids.push(node.isText && node.text!.includes("\n") ? schema.text(node.text!.replace(/\n/g, " "), node.marks) : node);
   });
+  return Fragment.fromArray(kids);
 }
 
-/** Replaces the text block with a toggle titled with its text, caret in the body. */
+/** A toggle titled with `title`, holding `body` or an empty line. */
+export function toggleOf(schema: Schema, title: Fragment, body: readonly Node[] = [], open = false): Node {
+  const { toggle, toggle_title, paragraph } = schema.nodes;
+  return toggle!.create({ open }, [toggle_title!.create(null, oneLine(schema, title)), ...(body.length > 0 ? body : [paragraph!.create()])]);
+}
+
+/** Replaces the text block with a toggle titled with its text, the caret where it was in it. */
 const replaceWithToggle: Command = (state, dispatch) => {
-  const nodes = state.schema.nodes;
   const { $from } = state.selection;
-  const toggle = nodes.toggle!.create({ open: false, summary: titleOf($from.parent) }, nodes.paragraph!.create());
   const start = $from.before();
-  const tr = state.tr.replaceWith(start, $from.after(), toggle);
-  tr.setSelection(TextSelection.create(tr.doc, start + 2));
+  const tr = state.tr.replaceWith(start, $from.after(), toggleOf(state.schema, $from.parent.content));
+  tr.setSelection(TextSelection.create(tr.doc, start + 2 + $from.parentOffset));
   dispatch?.(tr);
   return true;
 };
@@ -196,7 +200,7 @@ function commandsFor(state: EditorState, kind: BlockKind): Command[] | null {
       commands.push(toParagraph, wrapIn(nodes.blockquote!));
       break;
     case "callout":
-      commands.push(toParagraph, wrapIn(nodes.callout!, { kind: "tip", fold: "", title: "" }));
+      commands.push(toParagraph, wrapIn(nodes.callout!, { kind: "tip", fold: "" }));
       break;
     case "toggle":
       commands.push(replaceWithToggle);
@@ -216,13 +220,6 @@ export function turnInto(kind: BlockKind): Command {
   };
 }
 
-/** The text a container shows above its body: a callout's title or a toggle's summary. */
-function heading(node: Node): string {
-  if (node.type.name === "callout") return String(node.attrs.title);
-  if (node.type.name === "toggle") return String(node.attrs.summary);
-  return "";
-}
-
 /** Replaces the callout, toggle or quote at `pos` with its body, keeping a
  * non-empty title as the first paragraph; the caret goes to the first block. */
 export function unwrapContainer(pos: number): Command {
@@ -230,9 +227,9 @@ export function unwrapContainer(pos: number): Command {
     const node = state.doc.nodeAt(pos);
     if (!node || !["callout", "toggle", "blockquote"].includes(node.type.name)) return false;
     const blocks: Node[] = [];
-    const title = heading(node);
-    if (title !== "") blocks.push(state.schema.nodes.paragraph!.create(null, state.schema.text(title)));
-    node.forEach((child) => void blocks.push(child));
+    const title = titleIn(node);
+    if (title && title.content.size > 0) blocks.push(state.schema.nodes.paragraph!.create(null, title.content));
+    if (blocks.length === 0 || !isBlankBody(node)) node.forEach((child) => void (child !== title && blocks.push(child)));
     const tr = state.tr.replaceWith(pos, pos + node.nodeSize, blocks);
     tr.setSelection(Selection.near(tr.doc.resolve(pos + 1)));
     dispatch?.(tr);

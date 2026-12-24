@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::odd_answer::{is_page, one_line, page_title};
 use super::retry::status_passes;
 
 /// What kind of failure ended an answer.
@@ -125,7 +126,7 @@ pub fn meaning(code: &str) -> Option<Meaning> {
 }
 
 /// The `code` and `type` of an error body.
-fn codes(body: &str) -> [String; 2] {
+pub(super) fn codes(body: &str) -> [String; 2] {
     let parsed: Value = serde_json::from_str(body).unwrap_or(Value::Null);
     let error = if parsed["error"].is_object() {
         &parsed["error"]
@@ -223,8 +224,12 @@ pub fn classify(status: u16, body: &str) -> FailKind {
     }
 }
 
-/// The provider's own words in an error's body, if it has any.
-fn said(body: &str) -> String {
+/// The most of a provider's own words that is shown.
+const SAID: usize = 600;
+
+/// The provider's own words in an error's body, if it has any: never the
+/// code of a web page, whose title says as much.
+pub(super) fn said(body: &str) -> String {
     let parsed: Option<Value> = serde_json::from_str(body).ok();
     let words = parsed.as_ref().and_then(|v| {
         [
@@ -238,17 +243,27 @@ fn said(body: &str) -> String {
         .find_map(Value::as_str)
         .map(str::to_owned)
     });
-    let words = words.unwrap_or_else(|| body.trim().chars().take(300).collect());
-    words.trim().trim_end_matches('.').to_owned()
+    let words = words.unwrap_or_else(|| match is_page(body) {
+        true => page_title(body).unwrap_or_default(),
+        false => one_line(body, 300),
+    });
+    match words.char_indices().nth(SAID) {
+        Some((at, _)) => format!("{}…", words[..at].trim()),
+        None => words.trim().trim_end_matches('.').to_owned(),
+    }
 }
 
 /// A refused request in words, with what the person can do about it.
 pub fn http_error(provider: &str, status: u16, body: &str) -> String {
     let said = said(body);
-    let said = if said.is_empty() {
-        String::new()
-    } else {
-        format!(": {said}")
+    // A page is often called by its status ("502 Bad Gateway"), which is said already.
+    let said = match said
+        .strip_prefix(&status.to_string())
+        .unwrap_or(&said)
+        .trim()
+    {
+        "" => String::new(),
+        words => format!(": {words}"),
     };
     let hint = match status {
         401 | 403 => ". Check the API key in Settings",

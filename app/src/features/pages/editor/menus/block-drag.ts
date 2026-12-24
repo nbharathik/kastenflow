@@ -9,7 +9,7 @@
 import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { nudge, scrollerOf, SLOP, swallowClick } from "../../../../ui/pointer-drag";
-import { carryFolds } from "../blocks/toggle-view";
+import { carryFolds } from "../blocks/folds";
 import { columnProbe } from "../columns/probe";
 import { el } from "../ui/dom";
 import { blocksIn, type BlocksAt } from "./block-range";

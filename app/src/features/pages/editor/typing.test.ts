@@ -60,6 +60,13 @@ describe("words typed around a mark", () => {
   });
 });
 
+describe("a callout typed as Obsidian writes it", () => {
+  it("becomes one, with its title and its fold", () => {
+    expect(typed("> [!tip] Look here", "Words")).toBe("> [!tip] Look here\n> Words\n");
+    expect(typed("> [!warning]- Later", "Words")).toBe("> [!warning]- Later\n> Words\n");
+  });
+});
+
 describe("Tab in a sentence", () => {
   it("types no spaces", () => {
     editor.open("One sentence\n").caret("sentence");
@@ -72,6 +79,7 @@ describe("Tab in a sentence", () => {
 describe("a line that changes kind keeps its links and formatting", () => {
   it.each([
     ["1", `# ${RICH}\n`],
+    ["7", `<details>\n<summary>${RICH}</summary>\n\n</details>\n`],
     ["8", `\`\`\`\n${RICH}\n\`\`\`\n`],
     ["4", `- [ ] ${RICH}\n`],
   ])("with Ctrl+Alt+%s", (digit, expected) => {

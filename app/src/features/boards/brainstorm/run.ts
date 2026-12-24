@@ -10,6 +10,7 @@ import { create } from "zustand";
 import { useChat } from "../../chat/store";
 import type { Brainstormed, BrainstormRequest } from "../../chat/types";
 import { showSession } from "../../review/session-request";
+import { flushPath } from "../../workspace/page/open-page";
 import { useWorkspace } from "../../workspace/store";
 import type { BoardController } from "../canvas/state/controller";
 import { boardFilesChanged } from "../events";
@@ -51,6 +52,7 @@ export async function brainstorm(board: BoardController, request: Omit<Brainstor
   useBrainstorms.setState((s) => ({ running: { ...s.running, [path]: true }, errors: without(s.errors, path) }));
   const { toast, filesChanged } = useWorkspace.getState();
   try {
+    await flushPath(path);
     const done = await useChat.getState().ensure().brainstorm({ ...request, board: path });
     void filesChanged(done.cards);
     await board.refresh();

@@ -3,11 +3,11 @@
 
 import { type Deck, type Element, type Slide, expandComposite } from "@kasten-slides/wasm";
 
-import { citedOrder, holdsCitation } from "../render/citations.ts";
+import { citedOrder, citesWorks, holdsCitation } from "../render/citations.ts";
 
 /** The deck with each citation as the group it is drawn as, under the same id; the deck itself when it cites nothing. */
 export function withCitationsWritten(deck: Deck): Deck {
-  if (!deck.slides.some((slide) => holdsCitation(slide.elements))) return deck;
+  if (!citesWorks(deck)) return deck;
   const order = citedOrder(deck);
   const write = (elements: readonly Element[], slide: Slide): Element[] =>
     elements.map((element) => {

@@ -1,10 +1,10 @@
 // Ticking and adding to-dos from a dashboard. Each is one core op on the
-// note; a page open on it writes its typing first and reloads after, so
-// the editor never saves over the change (as the right panel does).
+// note; a page open on it has its typing saved first and takes the change in
+// after, so the editor never saves over it (as the right panel does).
 
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import type { NoteFile, TaskRow } from "../../lib/vault/types";
-import { pageFor, reloadOpenPage } from "../workspace/page/open-page";
+import { flushPath, takeIn } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { setTask, tasksIn } from "../workspace/tasks";
 import { remember } from "../workspace/undo";
@@ -15,13 +15,14 @@ export const TODO_HEADING = "To-dos";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** Takes in a write to the note at `path`: the list, and a page open on it. */
-function landed(path: string, note: NoteFile): void {
+/** Takes in a write to a note: the list, and the pages open on it. */
+function landed(note: NoteFile): void {
   useWorkspace.getState().noteChanged(note.meta);
-  const page = pageFor(path);
-  if (page && !page.adopt(note)) reloadOpenPage(path);
+  takeIn(note);
   void useTaskRows.getState().load();
 }
+
+const CHANGED = "That to-do changed meanwhile; open the page to tick it";
 
 /** Ticks a to-do, or unticks it. No notice says so, as the box does; Ctrl+Z takes it back all the same. */
 export async function tickTask(row: TaskRow): Promise<void> {
@@ -37,18 +38,22 @@ async function flip(row: TaskRow, words?: string): Promise<string | null> {
   const { client, toast } = useWorkspace.getState();
   if (!client) return null;
   try {
-    await pageFor(row.path)?.flush();
+    await flushPath(row.path);
     const fresh = await client.read(row.path);
     const body = splitFrontmatter(fresh.text).body;
     const task = tasksIn(body).find((t) => t.line === row.line && t.done === row.done && (words === undefined || t.text === words));
     const next = task ? setTask(body, task, !row.done) : null;
     if (!task || next === null) {
-      toast("That to-do changed meanwhile; open the page to tick it", "failed");
+      toast(CHANGED, "failed");
       return null;
     }
     useTaskRows.getState().patch(row, !row.done);
     const saved = await client.saveBody(fresh.meta.path, next, fresh.hash);
-    landed(row.path, saved.note);
+    landed(saved.note);
+    if (saved.status === "conflict") {
+      toast(CHANGED, "failed");
+      return null;
+    }
     return task.text;
   } catch (err) {
     toast(message(err), "failed");
@@ -77,10 +82,10 @@ export async function addTodo(path: string, text: string): Promise<boolean> {
   if (!client || !words) return false;
   const line = `- [ ] ${words}`;
   try {
-    await pageFor(path)?.flush();
+    await flushPath(path);
     const { body } = splitFrontmatter((await client.read(path)).text);
     const saved = hasHeading(body, TODO_HEADING) ? await client.append(path, line, TODO_HEADING) : await client.append(path, `## ${TODO_HEADING}\n\n${line}`, null);
-    landed(path, saved);
+    landed(saved);
     return true;
   } catch (err) {
     toast(message(err), "failed");

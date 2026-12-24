@@ -33,6 +33,7 @@ fn record(id: &str, updated: u64, status: Status) -> Record {
         system: "The system prompt".to_owned(),
         day: "2026-09-24".to_owned(),
         messages: vec![Message::User("Hello".to_owned())],
+        queue: vec![],
         plan: vec![],
         seq: 3,
         change_set: None,

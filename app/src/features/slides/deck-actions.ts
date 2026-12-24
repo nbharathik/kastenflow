@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { inTauri } from "../../lib/api";
 import type { VaultClient } from "../../lib/vault/types";
+import { flushPath } from "../workspace/page/open-page";
 import { goToSlides } from "./return-to-slides";
 import { useSlideNumbers } from "./slide-numbers-state";
 
@@ -23,6 +24,8 @@ export async function setWindowFullScreen(on: boolean): Promise<void> {
 export async function renameDeck(client: VaultClient, path: string, title: string): Promise<void> {
   const name = title.trim();
   if (!name) return;
+  // It may be open, with edits that are not in its file yet.
+  await flushPath(path);
   const [file] = await Promise.all([client.deck(path), loadSlides()]);
   const engine = DeckEngine.open(file.text);
   try {
@@ -37,6 +40,7 @@ export async function renameDeck(client: VaultClient, path: string, title: strin
 
 /** Saves a copy of the deck at `path`, every slide of it, under `title` and with an id of its own, in the same project; answers its path. */
 export async function duplicateDeck(client: VaultClient, path: string, title: string, project: string | null | undefined): Promise<string> {
+  await flushPath(path);
   const [file] = await Promise.all([client.deck(path), loadSlides()]);
   const engine = DeckEngine.fromTemplate(file.text, title.trim(), true);
   try {

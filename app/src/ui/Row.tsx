@@ -28,7 +28,7 @@ export interface RowProps extends Omit<HTMLAttributes<HTMLDivElement>, "title" |
   mark?: ReactNode;
   /** A second line under the title; the row is then taller. */
   detail?: ReactNode;
-  /** Quiet facts at the right, in the order read. In a narrow row the first ones go first. */
+  /** Quiet facts at the right, in the order read. In a narrow row the first ones go first; the last one keeps its place. */
   facts?: ReactNode;
   /** Small buttons (IconButton size="sm"). */
   actions?: ReactNode;
@@ -42,12 +42,14 @@ export interface RowProps extends Omit<HTMLAttributes<HTMLDivElement>, "title" |
   active?: boolean;
 }
 
-/** Shows the whole title in a tooltip, only when it is cut. */
+/** Shows the whole of a title or a fact in a tooltip, only where it is cut. */
 export function tipIfCut(event: PointerEvent<HTMLElement>): void {
-  const title = event.currentTarget.querySelector<HTMLElement>("[data-cuts]");
-  if (!title || title.dataset.tipTitle !== undefined) return;
-  if (title.scrollWidth > title.clientWidth) title.title = title.textContent ?? "";
-  else title.removeAttribute("title");
+  for (const part of event.currentTarget.querySelectorAll<HTMLElement>("[data-cuts]")) {
+    if (part.dataset.tipTitle !== undefined) continue;
+    const cut = [part, ...part.children].some((el) => el.scrollWidth > el.clientWidth && el.clientWidth > 0);
+    if (cut) part.title = part.textContent ?? "";
+    else part.removeAttribute("title");
+  }
 }
 
 const CURRENT = 1;
@@ -56,8 +58,8 @@ const OPEN = 4;
 
 /** A row's own part of its list's state in one number, so it is drawn again only when that changes: three flags, then its place. */
 function flagsOf({ keys }: ListContext, id: string): number {
-  const { state, shape } = keys;
-  return (state.current === id ? CURRENT : 0) + (state.picked.has(id) ? PICKED : 0) + (state.peek === id ? OPEN : 0) + 8 * ((shape.at.get(id) ?? -1) + 1);
+  const { state, drawn } = keys;
+  return (state.current === id ? CURRENT : 0) + (state.picked.has(id) ? PICKED : 0) + (state.peek === id ? OPEN : 0) + 8 * ((drawn.at.get(id) ?? -1) + 1);
 }
 
 const nothing = () => () => {};
@@ -70,8 +72,9 @@ export const Row = memo(function Row({ id, title, children, mark, detail, facts,
   const grid = list?.as === "grid";
   const cell = grid ? "gridcell" : undefined;
   const pickable = grid && list.keys.options.pickable === true;
-  // Last first: the row lays them out from its right edge, and what does not fit falls off the far end.
-  const kept = Children.toArray(facts).reverse();
+  // The last fact (a date, as a rule) has a place of its own. The others are laid out from the right, so last first: what does not fit falls off the far end.
+  const kept = Children.toArray(facts).map((fact) => (typeof fact === "string" ? <span key={fact}>{fact}</span> : fact));
+  const last = kept.pop();
 
   const text = (
     <>
@@ -81,9 +84,16 @@ export const Row = memo(function Row({ id, title, children, mark, detail, facts,
         </span>
         {kept.length > 0 && (
           <span className="ui-row-facts">
-            {kept.map((fact, i) => (
-              <span key={i}>{fact}</span>
+            {kept.reverse().map((fact, i) => (
+              <span key={i} className="ui-row-fact" data-cuts="">
+                {fact}
+              </span>
             ))}
+          </span>
+        )}
+        {last !== undefined && (
+          <span className="ui-row-fact is-last" data-cuts="">
+            {last}
           </span>
         )}
       </span>

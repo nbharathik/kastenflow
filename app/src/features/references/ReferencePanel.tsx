@@ -91,7 +91,10 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
     try {
       const done = await client.adoptBib(row.file, keys, bib.managed.hash);
       const skipped = done.skipped.length > 0 ? ` ${plural(done.skipped.length, "was", "were")} left out: ${done.skipped[0]!.why}` : "";
-      toast(`Copied ${plural(done.added.length, "reference")} into ${MANAGED_BIB}.${skipped}`, undoCommitted(done.commit, { then: onChanged }));
+      toast(
+        `Copied ${plural(done.added.length, "reference")} into ${MANAGED_BIB}.${skipped}`,
+        undoCommitted(done.commit, { said: `Took the ${done.added.length === 1 ? "reference" : "references"} back out`, then: onChanged }),
+      );
       onChanged();
       if (done.added.includes(entry.key)) onSelectKey(entry.key);
     } catch (err) {

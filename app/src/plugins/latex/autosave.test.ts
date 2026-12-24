@@ -128,6 +128,33 @@ describe("autosave", () => {
     expect(saver.dirty).toBe(false);
   });
 
+  it("what is typed after a conflict goes to the copy, so that nothing is in the editor alone", async () => {
+    const COPY = "p/a/main (conflict 1).tex";
+    const disk: Record<string, SourceFile> = { [COPY]: { path: COPY, text: "mine\n", hash: "c1" } };
+    const save = vi.fn(async (path: string, base: string, text: string): Promise<SourceSaved> => {
+      if (path !== COPY) return { status: "conflict", copy: COPY, file: file("theirs\n", "hD") };
+      if (base !== disk[COPY]!.hash) throw new Error("not the copy as it is");
+      disk[COPY] = { path, text, hash: `${base}+` };
+      return { status: "written", file: disk[COPY]! };
+    });
+    const events: AutosaveEvents = { saved: vi.fn(), merged: vi.fn(), conflict: vi.fn(), failed: vi.fn() };
+    const saver = new Autosaver({ file: file("one\n", "h0"), save, read: async (path) => disk[path]!, delayMs: 500, events });
+    saver.edit("mine\n");
+    await saver.flush();
+    expect(saver.unsaved).toBe(false);
+    saver.edit("mine\nmore\n");
+    expect(saver.unsaved).toBe(true);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(disk[COPY]!.text).toBe("mine\nmore\n");
+    saver.edit("mine\nmore\nstill\n");
+    await saver.flush();
+    expect(disk[COPY]!.text).toBe("mine\nmore\nstill\n");
+    expect(saver.unsaved).toBe(false);
+    // The choice is still open, and the file on disk was not touched.
+    expect(saver.conflicted).toBe(true);
+    expect(save.mock.calls.filter(([path]) => path !== COPY)).toHaveLength(1);
+  });
+
   it("a failed save says why, stays dirty, and tries again on the next edit", async () => {
     let fail = true;
     const { save, saver, events } = setup((_b, t) => {

@@ -14,6 +14,8 @@ export interface MenuItem {
   danger?: boolean;
   /** A switch: shown ticked or not, read out as on or off. */
   checked?: boolean;
+  /** Shown but off: greyed, passed by the arrows, and a click does nothing. */
+  disabled?: boolean;
   onSelect: () => void;
 }
 

@@ -5,6 +5,7 @@
 import type { Deck } from "@kasten-slides/wasm";
 
 import type { SlidesHost } from "../editor/host.ts";
+import { runPreflight } from "../editor/preflight/preflight.ts";
 import type { EditorSession } from "../editor/session/session.ts";
 import { showDeck } from "./custom-show.ts";
 import { readMatte } from "./matte.ts";
@@ -15,6 +16,7 @@ import { nothingToShow } from "./plan.ts";
 import { showScreen } from "./screen.ts";
 import type { ShowScreens } from "./runtime/chrome.js";
 import type { PresentSync } from "./sync.ts";
+import { troubleWords } from "./troubles.ts";
 
 export interface PresentOptions {
   /** The slides one at a time (the default), or the whole deck as one page with its notes. */
@@ -52,15 +54,30 @@ export async function presentDeck(session: EditorSession, host: SlidesHost, from
   // One talk at a time: asking again must not make the host get ready (and hold the window) for a show that never opens.
   const release = claimShow();
   if (!release) return;
+  let tell: (note: string) => void;
   try {
-    await openShow(deck, host, start, options);
+    // The editor is on the last slide shown when the show is over, wherever it began.
+    tell = await openShow(deck, host, start, options, (slide) => session.goTo(slide));
   } finally {
     release();
   }
+  // Looked over once the show is up, so that nothing stands between the person and the audience: a picture that is gone is said to the
+  // person presenting. A check that cannot be made says nothing.
+  void runPreflight(session, host, "present", { lint: false }).then(
+    ({ errors, warnings }) => {
+      const words = troubleWords([...errors, ...warnings], deck);
+      if (words !== null) tell(words);
+    },
+    () => {},
+  );
 }
 
-/** Has the host get ready, then opens the show; when it cannot be opened the host is given everything back. */
-async function openShow(deck: Deck, host: SlidesHost, start: number, options: PresentOptions): Promise<void> {
+/**
+ * Has the host get ready, then opens the show; when it cannot be opened the host is given everything back. `onLeft` is told the last slide
+ * shown. Gives what says something to the person presenting: in their window, or, where there is none, through the host (which keeps what it
+ * is told until the show is over).
+ */
+async function openShow(deck: Deck, host: SlidesHost, start: number, options: PresentOptions, onLeft: (slide: string) => void): Promise<(note: string) => void> {
   const imageUrl = (path: string): string | undefined => host.imageUrl(path);
   const moving = showScreens(host);
   const finished = await host.willPresent?.(deck);
@@ -69,13 +86,18 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
   // The screen is the host's to fill; the show ends with it when the person leaves full screen some other way.
   const screen = showScreen(host.fillScreen?.bind(host), () => presentation?.close(), host.toggleFullScreen?.bind(host));
 
-  // The presenter's window: opened on the host's terms, else as a browser window. It may be asked for again (the S key) once the
-  // presentation is up: with a window already open, or being opened, that asks for nothing.
+  // The presenter's window: opened on the host's terms, else as a browser window. The S key asks for it too, once the presentation is up:
+  // a window that is open already is brought to the front, one that has gone is opened again and joins in where the talk is.
   let opening = false;
   const openLink = async (): Promise<void> => {
-    if (link || opening) return;
+    if (opening) return;
     opening = true;
     try {
+      if (link) {
+        if (!link.front || (await link.front()) || closed) return;
+        closeLink();
+        presentation?.update({ sync: null });
+      }
       const made = host.openPresenter ? await host.openPresenter() : openBroadcastPresenter();
       if (!made) {
         host.notify?.("The presenter view could not be opened. Allow this page to open a window and try again.");
@@ -130,12 +152,13 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
       // The host's own pages: the ones a deck embeds are read through it, and a link to one opens its panel.
       pages: host,
       ...(screen ? { fullscreen: screen.toggle } : {}),
-      onClosed: () => {
+      onClosed: (slide) => {
         closed = true;
         finished?.();
         screen?.release();
         link?.post({ type: "bye" });
         closeLink();
+        if (slide !== null) onLeft(slide);
       },
     });
   } catch (error) {
@@ -146,4 +169,9 @@ async function openShow(deck: Deck, host: SlidesHost, start: number, options: Pr
     closeLink();
     throw error;
   }
+  return (note) => {
+    // The show has it for a presenter's window that opens later, too.
+    presentation?.update({ note });
+    if (!link) host.notify?.(note);
+  };
 }

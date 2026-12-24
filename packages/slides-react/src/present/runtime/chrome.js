@@ -99,7 +99,10 @@ export function attachChrome(reveal, host, options = {}) {
       closeZoom();
     });
     host.append(zoomed);
-    told(image.closest("[data-el]")?.getAttribute("data-el") ?? null);
+    const id = image.closest("[data-el]")?.getAttribute("data-el") ?? null;
+    // Left on it for a presenter's window that comes while the picture is up.
+    if (id !== null) zoomed.dataset.picture = id;
+    told(id);
   };
   const pictures = options.zoomPictures === false ? null : reveal.getSlidesElement?.();
   pictures?.addEventListener("click", zoom);

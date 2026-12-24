@@ -25,9 +25,8 @@ const MOST: Duration = Duration::from_millis(100);
 /// Whether `err` means that another program has the file.
 fn held(err: &io::Error) -> bool {
     if cfg!(windows) {
-        // Access denied, sharing violation, lock violation. The first is also
-        // what a folder with an open file in it answers.
-        matches!(err.raw_os_error(), Some(5 | 32 | 33))
+        // Sharing violation, lock violation.
+        matches!(err.raw_os_error(), Some(32 | 33))
     } else {
         // What a network drive answers for the same.
         matches!(
@@ -35,6 +34,13 @@ fn held(err: &io::Error) -> bool {
             io::ErrorKind::ResourceBusy | io::ErrorKind::ExecutableFileBusy
         )
     }
+}
+
+/// "Access denied" from Windows, which is what a rename or a delete answers
+/// for a folder with an open file in it, and for a file another program is
+/// deleting. It is also the answer when a person may not change the file.
+fn denied(err: &io::Error) -> bool {
+    cfg!(windows) && err.raw_os_error() == Some(5)
 }
 
 /// Whether the file is marked read-only, which Windows refuses to replace or
@@ -53,10 +59,15 @@ fn in_words(err: &io::Error, path: &Path) -> io::Error {
     } else {
         format!("“{name}”")
     };
+    let rights = if denied(err) {
+        ". If nothing has it open, your account may not change it"
+    } else {
+        ""
+    };
     io::Error::new(
         err.kind(),
         format!(
-            "{what} is open in another program, such as a viewer, a virus scanner or a sync tool. Close it there, or wait a moment, and try again"
+            "{what} is open in another program, such as a viewer, a virus scanner or a sync tool. Close it there, or wait a moment, and try again{rights}"
         ),
     )
 }
@@ -78,8 +89,14 @@ impl Patience {
     }
 
     /// Runs `step` until it is not refused because `path` is in use, or the
-    /// waiting is used up.
-    fn try_for(&mut self, path: &Path, mut step: impl FnMut() -> io::Result<()>) -> io::Result<()> {
+    /// waiting is used up. "Access denied" is only taken for that when the
+    /// step `changes` something: for a read it means what it says.
+    fn try_for<T>(
+        &mut self,
+        path: &Path,
+        changes: bool,
+        mut step: impl FnMut() -> io::Result<T>,
+    ) -> io::Result<T> {
         let mut wait = FIRST;
         loop {
             #[cfg(test)]
@@ -87,7 +104,7 @@ impl Patience {
             #[cfg(not(test))]
             let tried = step();
             match tried {
-                Err(err) if held(&err) && !read_only(path) => {
+                Err(err) if held(&err) || (changes && denied(&err) && !read_only(path)) => {
                     if self.left.is_zero() {
                         return Err(in_words(&err, path));
                     }
@@ -106,16 +123,20 @@ impl Patience {
         // The file that is replaced is the one a person knows: what replaces
         // it may have a passing name.
         let named = if to.exists() { to } else { from };
-        self.try_for(named, || fs::rename(from, to))
+        self.try_for(named, true, || fs::rename(from, to))
     }
 
     pub(crate) fn remove_file(&mut self, file: &Path) -> io::Result<()> {
-        self.try_for(file, || fs::remove_file(file))
+        self.try_for(file, true, || fs::remove_file(file))
     }
 
     /// Removes an empty folder, and only an empty one.
     pub(crate) fn remove_dir(&mut self, dir: &Path) -> io::Result<()> {
-        self.try_for(dir, || fs::remove_dir(dir))
+        self.try_for(dir, true, || fs::remove_dir(dir))
+    }
+
+    fn read(&mut self, file: &Path) -> io::Result<Vec<u8>> {
+        self.try_for(file, false, || fs::read(file))
     }
 }
 
@@ -127,6 +148,17 @@ pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
 /// `Patience::remove_file` for a step of its own.
 pub fn remove_file(file: &Path) -> io::Result<()> {
     Patience::for_one().remove_file(file)
+}
+
+/// The bytes of a file that may be locked for a moment, None when there is no
+/// file. For the settings a program starts with, where giving up means going
+/// on without them.
+pub fn read_if_there(file: &Path) -> io::Result<Option<Vec<u8>>> {
+    match Patience::for_one().read(file) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(err),
+    }
 }
 
 /// Another program holding files, for tests: there is none to ask for it on

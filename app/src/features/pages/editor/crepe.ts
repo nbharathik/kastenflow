@@ -1,6 +1,7 @@
 // Kasten's page editor: Milkdown Crepe with Kasten's wiki-links, the
 // escaping fix, and Notion's blocks and menus.
 
+import type { Extension } from "@codemirror/state";
 import { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
@@ -12,14 +13,14 @@ import { agentActionsCtx, agentMarks, type AgentActions } from "./blocks/agent-m
 import { aiPlugin } from "./ai/ai";
 import { findPlugin } from "./find/find";
 import { citePlugin } from "./cite/decorate";
-import { calloutSchema, remarkCallout, wrapInCalloutCommand } from "./blocks/callout";
+import { calloutSchema, calloutTitleSchema, remarkCallout, wrapInCalloutCommand } from "./blocks/callout";
 import { calloutView } from "./blocks/callout-view";
 import { imageBlock } from "./blocks/image-block";
 import { mathBlockInputRule, mathBlockSchema, mathInlineInputRule, mathInlineSchema, mathKeymap } from "./blocks/math";
 import { remarkKastenMath, remarkMathSyntax } from "./blocks/math-remark";
 import { mathBlockView, mathEditing, mathInlineView } from "./blocks/math-view";
 import { bgColorSchema, remarkColor, textColorSchema } from "./blocks/color";
-import { remarkToggle, toggleSchema, wrapInToggleCommand } from "./blocks/toggle";
+import { remarkToggle, toggleSchema, toggleTitleSchema, toggleTitleView, wrapInToggleCommand } from "./blocks/toggle";
 import { columns } from "./columns";
 import { setTableLinks, tables } from "./tables";
 import { toggleView } from "./blocks/toggle-view";
@@ -50,7 +51,7 @@ import { bigPasteBusy, onBigPasteSettled, pasteBig } from "./paste-big";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
 import { templatePickerCtx } from "./template-pick";
-import { arrowRules, codeInputRule, configureInputRules, dividerInputRule, headingInputRule, markRules, numberedInputRule, quoteInputRule, todoInputRule, toggleInputRule, wikiLinkInputRule } from "./menus/shortcuts";
+import { arrowRules, calloutInputRule, codeInputRule, configureInputRules, dividerInputRule, headingInputRule, markRules, numberedInputRule, quoteInputRule, todoInputRule, toggleInputRule, wikiLinkInputRule } from "./menus/shortcuts";
 import { tabKeys } from "./menus/structure-keys";
 import { slashMenu } from "./menus/slash";
 import { buildToolbar } from "./menus/toolbar";
@@ -82,16 +83,17 @@ export interface KastenCrepeOptions {
   onSmartPage?: () => void;
 }
 
-/** The token-built code theme, loaded on demand; without it Crepe keeps its own. */
-async function codeTheme() {
+/** The token-built code theme and colours, loaded on demand; without them Crepe keeps its own. */
+async function codeTheme(): Promise<Extension | null> {
   try {
-    return (await import("../../../ui/codemirror-theme")).codemirrorTheme();
+    const [{ codemirrorTheme }, { codeColours }] = await Promise.all([import("../../../ui/codemirror-theme"), import("./blocks/code-colours")]);
+    return [codemirrorTheme(), codeColours];
   } catch {
     return null;
   }
 }
 
-const noUploads =() => Promise.reject(new Error("This editor keeps no files; paste a link instead."));
+const noUploads = () => Promise.reject(new Error("This editor keeps no files; paste a link instead."));
 
 /** Creates and mounts the editor under `root`. */
 export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeOptions = {}): Promise<Crepe> {
@@ -164,8 +166,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
     .use([listItemSpacing, listItemView].flat())
     .use([dividerView, sectionsPlugin, smartDecorations].flat())
-    .use([remarkCallout, calloutSchema, calloutView, wrapInCalloutCommand].flat())
-    .use([remarkToggle, toggleSchema, toggleView, wrapInToggleCommand].flat())
+    .use([remarkCallout, calloutTitleSchema, calloutSchema, calloutView, wrapInCalloutCommand].flat())
+    .use([remarkToggle, toggleTitleSchema, toggleTitleView, toggleSchema, toggleView, wrapInToggleCommand].flat())
     .use(columns)
     .use(tables)
     .use([remarkColor, textColorSchema, bgColorSchema].flat())
@@ -174,7 +176,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     // The slash menu sees keys before the Notion keymap, so Esc closes it first.
     .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)
-    .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
+    .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
   const { onUpdate } = options;
   // While a big paste goes in, piece by piece, the page is not written after each piece (each write is a pass
   // over the whole page): it is written once, when the last piece is in.

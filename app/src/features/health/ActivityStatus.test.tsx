@@ -87,9 +87,9 @@ describe("the activity indicator in the status area", () => {
     expect(indicator().getAttribute("title")).toContain("over a day old");
   });
 
-  it("says once, in a toast, that the search index was made again", async () => {
+  it("says once, in a toast, what was put right", async () => {
     const notice = "The search index was damaged, so it was made again from your notes. Nothing was lost";
-    answer(report({ index: { notes: 1, unindexed: 0, schema: 1, notice } }));
+    answer(report({ notices: [notice] }));
     useWorkspace.setState({ toasts: [] });
     await act(() => useHealth.getState().refreshActivity());
     await act(() => useHealth.getState().refreshActivity());

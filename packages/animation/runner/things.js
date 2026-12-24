@@ -189,8 +189,9 @@
       this.set(p[1], this.now[p[1]] + y);
       return this;
     }
+    /** To a place on the picture, whatever it is a part of. */
     moveTo(x, y) {
-      const p = A.pair(x, y);
+      const p = A.within(this.parent, A.pair(x, y));
       const b = this.box();
       return this.moveBy(p[0] - (b[0] + b[2]) / 2, p[1] - (b[1] + b[3]) / 2);
     }
@@ -298,6 +299,15 @@
 
   A.pair = (x, y) => (x instanceof Thing ? x.point("center") : Array.isArray(x) ? x : x !== null && typeof x === "object" ? [x.x, x.y] : [x, y]);
 
+  /** A place on the picture as the parts of `group` count it: a group that was moved or turned has moved what is in it. */
+  A.within = (group, [x, y]) => {
+    if (!group) return [x, y];
+    const [a, b] = A.within(group.parent, [x, y]);
+    const m = group.matrix(false);
+    const det = m[0] * m[3] - m[1] * m[2] || 1;
+    const [u, v] = [a - m[4], b - m[5]];
+    return [(m[3] * u - m[2] * v) / det, (m[0] * v - m[1] * u) / det];
+  };
   /** Makes `child` a part of `parent`; it keeps its place. */
   A.adopt = (parent, child) => {
     const from = child.parent ? child.parent.children : null;

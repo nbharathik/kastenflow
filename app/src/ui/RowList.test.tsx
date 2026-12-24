@@ -1,7 +1,8 @@
 // The list as a person meets it: the keys act on the current row, rest while
 // something else has them, and the pointer opens and picks.
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useCallback, useMemo, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePrefs } from "../features/workspace/prefs";
@@ -9,7 +10,8 @@ import { PickAction, PickBar } from "./PickBar";
 import { Row } from "./Row";
 import { RowGroup } from "./RowGroup";
 import { RowList } from "./RowList";
-import { useListKeys, useListState, type ListOptions } from "./useListKeys";
+import { RowWindow } from "./RowWindow";
+import { useListField, useListKeys, useListState, type ListOptions } from "./useListKeys";
 
 const onOpen = vi.fn();
 const onNew = vi.fn();
@@ -124,4 +126,241 @@ it("a group folds from its header and by the arrows", () => {
   key("ArrowLeft");
   key("ArrowLeft");
   expect(onFold).toHaveBeenCalledTimes(2);
+});
+
+describe("a key that is held", () => {
+  it("moves on, but acts once, and types nothing into a field that opened", () => {
+    const trash = vi.fn();
+    render(<List actions={{ trash }} />);
+    enter();
+    key("ArrowDown");
+    key("ArrowDown", { repeat: true });
+    expect(current()).toBe("Cat");
+    key("Delete");
+    key("Delete", { repeat: true });
+    expect(trash).toHaveBeenCalledTimes(1);
+    key("c");
+    expect(key("c", { repeat: true }, screen.getByLabelText("Somewhere else"))).toBe(false);
+    expect(onNew).toHaveBeenCalledTimes(1);
+  });
+
+  it("Space held for a moment is a glance, and a short press leaves the page open", () => {
+    vi.useFakeTimers();
+    try {
+      const onPeek = vi.fn();
+      render(<List onPeek={onPeek} />);
+      enter();
+      key(" ");
+      vi.advanceTimersByTime(100);
+      fireEvent.keyUp(grid(), { key: " " });
+      expect(onPeek.mock.calls).toEqual([["Ant"]]);
+      key(" ");
+      key(" ");
+      vi.advanceTimersByTime(400);
+      key(" ", { repeat: true });
+      fireEvent.keyUp(grid(), { key: " " });
+      expect(onPeek.mock.lastCall).toEqual([null]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+it("a late answer of the view does not take the page beside back to an earlier row", () => {
+  vi.useFakeTimers();
+  try {
+    let beside: string | null = null;
+    function Slow() {
+      const [peek, setPeek] = useState<string | null>(null);
+      beside = peek;
+      const onPeek = useCallback((id: string | null) => void setTimeout(() => setPeek(id), 90), []);
+      return <List rows={ROWS} peek={peek} onPeek={onPeek} />;
+    }
+    render(<Slow />);
+    enter();
+    key(" ");
+    for (let i = 0; i < 4; i++) {
+      act(() => void vi.advanceTimersByTime(30));
+      key("ArrowDown");
+    }
+    act(() => void vi.advanceTimersByTime(600));
+    expect(current()).toBe("e");
+    expect(beside).toBe("e");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+const ROWS = ["a", "b", "c", "d", "e", "f"];
+
+it("Space ticks in a list of to-dos: what is picked, or else the current one", () => {
+  const onTick = vi.fn();
+  render(<List onTick={onTick} onPeek={vi.fn()} />);
+  enter();
+  key(" ");
+  expect(onTick).toHaveBeenLastCalledWith(["Ant"]);
+  key("x");
+  key("ArrowDown", { shiftKey: true });
+  key(" ");
+  expect(onTick).toHaveBeenLastCalledWith(["Ant", "Bee"]);
+});
+
+it("the main list answers before it has the focus, and any other only with it", () => {
+  const { unmount } = render(<List />);
+  key("ArrowDown", {}, document.body);
+  expect(current()).toBeUndefined();
+  unmount();
+  render(<List main />);
+  key("ArrowDown", {}, document.body);
+  expect(current()).toBe("Ant");
+});
+
+describe("the focus", () => {
+  it("comes back to the list when the bar goes with the button that had it, and Escape there lets go", () => {
+    render(<List />);
+    enter();
+    key("x");
+    const x = screen.getByRole("button", { name: "Let go" });
+    x.focus();
+    fireEvent.click(x);
+    expect(document.activeElement).toBe(grid());
+    key("x");
+    const again = screen.getByRole("button", { name: /Status/ });
+    again.focus();
+    key("Escape", {}, again);
+    expect(picked()).toEqual([]);
+    expect(document.activeElement).toBe(grid());
+  });
+
+  it("comes back when a row's own button takes the row to another group, and the row has the keys", () => {
+    function Groups() {
+      const [done, setDone] = useState<string[]>([]);
+      const rows = useMemo(() => [{ id: "todo", items: ["Ant", "Bee", "Cat"].filter((id) => !done.includes(id)) }, { id: "done", items: done }], [done]);
+      const keys = useListKeys({ rows });
+      return (
+        <RowList label="Animals" keys={keys}>
+          {rows.map((group) => (
+            <RowGroup key={group.id} id={group.id} name={group.id}>
+              {group.items.map((id) => (
+                <Row key={id} id={id} title={id} mark={<button type="button" onClick={() => setDone([id])}>{`Finish ${id}`}</button>} />
+              ))}
+            </RowGroup>
+          ))}
+        </RowList>
+      );
+    }
+    render(<Groups />);
+    const finish = screen.getByRole("button", { name: "Finish Bee" });
+    finish.focus();
+    fireEvent.click(finish);
+    expect(document.activeElement).toBe(grid());
+    expect(current()).toBe("Bee");
+  });
+});
+
+it("a field drives a listbox: the current row is named on the field and shown until it is left", () => {
+  function Find() {
+    const keys = useListKeys({ rows: ["Ant", "Bee"], onOpen });
+    return (
+      <>
+        <input aria-label="Find" {...useListField(keys)} />
+        <RowList label="Animals" keys={keys} as="listbox">
+          <Row id="Ant" title="Ant" />
+          <Row id="Bee" title="Bee" />
+        </RowList>
+      </>
+    );
+  }
+  render(<Find />);
+  const field = screen.getByRole("combobox");
+  const list = screen.getByRole("listbox");
+  act(() => field.focus());
+  key("ArrowDown", {}, field);
+  key("ArrowDown", {}, field);
+  expect(field.getAttribute("aria-controls")).toBe(list.id);
+  expect(field.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option", { selected: true }).id);
+  expect(list.hasAttribute("data-led") && list.hasAttribute("data-by-keys")).toBe(true);
+  key("Enter", {}, field);
+  expect(onOpen.mock.lastCall![0]).toBe("Bee");
+  act(() => field.blur());
+  expect(list.hasAttribute("data-led")).toBe(false);
+});
+
+describe("long lists with a window in each group", () => {
+  const ROW = 34;
+  const HEAD = 32;
+  let view = 340;
+  const watchers = new Set<() => void>();
+  /** Where things are in a page that is not laid out: rows of one height under each other. */
+  const height = (el: Element): number =>
+    el.matches(".ui-row") ? ROW : el.matches(".ui-group-head") ? HEAD : (parseFloat((el as HTMLElement).style.paddingTop) || 0) + (parseFloat((el as HTMLElement).style.paddingBottom) || 0) + [...el.children].reduce((sum, c) => sum + height(c), 0);
+  const top = (el: Element): number => {
+    const parent = el.parentElement;
+    if (!parent || el.matches("[data-scroll-root]")) return 0;
+    let y = top(parent) + (parseFloat(parent.style.paddingTop) || 0);
+    for (let before = el.previousElementSibling; before; before = before.previousElementSibling) y += height(before);
+    return y;
+  };
+
+  beforeEach(() => {
+    view = 340;
+    watchers.clear();
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return { top: top(this), bottom: top(this) + height(this), left: 0, right: 0, width: 0, height: height(this), x: 0, y: top(this) } as DOMRect;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => view);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private tell: () => void) {
+          watchers.add(tell);
+        }
+        observe() {}
+        disconnect() {
+          watchers.delete(this.tell);
+        }
+      },
+    );
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const ids = (name: string, n: number) => Array.from({ length: n }, (_, i) => `${name}${i}`);
+  const early = ids("a", 120);
+  const late = ids("b", 500);
+  function Two() {
+    const [folded, setFolded] = useState(false);
+    const rows = useMemo(() => [{ id: "early", items: early, folded }, { id: "late", items: late }], [folded]);
+    const keys = useListKeys({ rows, onFold: (_, shut) => setFolded(shut) });
+    return (
+      <div data-scroll-root="">
+        <RowList label="Animals" keys={keys}>
+          {rows.map((group) => (
+            <RowGroup key={group.id} id={group.id} name={group.id}>
+              <RowWindow ids={group.items}>{(id) => <Row id={id} title={id} />}</RowWindow>
+            </RowGroup>
+          ))}
+        </RowList>
+      </div>
+    );
+  }
+  const drawn = (name: string) => document.querySelectorAll(`.ui-row[data-row^="${name}"]`).length;
+
+  it("draws the next group's rows as soon as the one above it is folded", () => {
+    render(<Two />);
+    expect(drawn("b")).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: /early/ }));
+    expect(drawn("a")).toBe(0);
+    expect(drawn("b")).toBeGreaterThan(10);
+    expect(document.querySelector('[data-row="b0"]')).not.toBeNull();
+  });
+
+  it("draws more rows when the pane grows and the window does not", () => {
+    render(<Two />);
+    const before = drawn("a");
+    view = 1200;
+    act(() => watchers.forEach((tell) => tell()));
+    expect(drawn("a")).toBeGreaterThanOrEqual(before + 20);
+  });
 });

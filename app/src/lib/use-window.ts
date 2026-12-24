@@ -15,6 +15,8 @@ export interface Windowed<E extends HTMLElement = HTMLUListElement> {
   range: { start: number; end: number };
   /** Scrolls row `index` into view and draws it, ahead of the scroll event that would. */
   reveal(index: number): void;
+  /** Looks again at which rows are in view, for a change that this cannot see: something above the list grew or went. */
+  measure(): void;
   /** Blank space where the rows before and after the range would be, in pixels. */
   before: number;
   after: number;
@@ -43,13 +45,13 @@ export function useWindow<E extends HTMLElement = HTMLUListElement>(count: numbe
 
   const measure = useCallback(() => {
     const el = list.current;
-    if (!el) return;
+    if (!el || !enabled) return;
     const scroller = scrollerOf(el);
     const height = scroller?.clientHeight || FALLBACK_VIEW;
     const first = Math.floor(((scroller?.scrollTop ?? 0) - offsetIn(el, scroller)) / rowHeight);
     const next = clamp(first - OVERSCAN, first + Math.ceil(height / rowHeight) + OVERSCAN);
     setRange((was) => (was.start === next.start && was.end === next.end ? was : next));
-  }, [clamp, rowHeight]);
+  }, [clamp, enabled, rowHeight]);
 
   useLayoutEffect(() => {
     if (!enabled) return;
@@ -57,7 +59,11 @@ export function useWindow<E extends HTMLElement = HTMLUListElement>(count: numbe
     const scroller = scrollerOf(list.current);
     scroller?.addEventListener("scroll", measure, { passive: true });
     window.addEventListener("resize", measure);
+    // The pane may grow without the window, and what stands above the list may push it down: every box round the list tells.
+    const watch = new ResizeObserver(measure);
+    for (let box: HTMLElement | null = list.current; box; box = box === scroller ? null : box.parentElement) watch.observe(box);
     return () => {
+      watch.disconnect();
       scroller?.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);
     };
@@ -81,8 +87,8 @@ export function useWindow<E extends HTMLElement = HTMLUListElement>(count: numbe
     [clamp, rowHeight, visible, coveredTop, coveredBottom],
   );
 
-  if (!enabled) return { list, range: { start: 0, end: count }, reveal, before: 0, after: 0 };
+  if (!enabled) return { list, range: { start: 0, end: count }, reveal, measure, before: 0, after: 0 };
   const end = Math.min(range.end, count);
   const start = Math.min(range.start, end);
-  return { list, range: { start, end }, reveal, before: start * rowHeight, after: (count - end) * rowHeight };
+  return { list, range: { start, end }, reveal, measure, before: start * rowHeight, after: (count - end) * rowHeight };
 }

@@ -4,10 +4,11 @@ import { useEffect, useRef } from "react";
 
 import { openUrl } from "../../lib/api";
 import { useKept } from "../../lib/use-kept";
-import { registerFlusher } from "../workspace/page/open-page";
+import { registerWriter } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { editorPage, originOf, useDiagramEditor } from "./editor";
 import { useDiagramHost } from "./host-store";
+import { titleOfPath } from "./names";
 import { encode, frameUrl, fromFrame, outsideLink, pageLink, parseEvent, type EditorUi } from "./protocol";
 import { DrawioSession, type EditorStatus } from "./session";
 import { useAppDark } from "./useAppDark";
@@ -33,10 +34,11 @@ export interface FrameProps {
   onDone?(ok: boolean): void;
 }
 
-/** What goes on as long as the frame does: the session, and how to stop hearing the frame and being asked to write. */
+/** What goes on as long as the frame does: the session, how to stop hearing the frame, and how to stop being asked to write. */
 interface Conversation {
   session: DrawioSession;
-  stop(): void;
+  deafen(): void;
+  forget(): void;
 }
 
 /** A link in a diagram: a web or mail address opens in the system's browser, a `[[Page]]` opens that page; anything else does nothing. */
@@ -95,20 +97,21 @@ export function DrawioFrame({ file, mode = "edit", scale, ui, hidden, title, onS
         session.handle(parseEvent(event.data));
       };
       window.addEventListener("message", onMessage);
-      const forget = mode === "edit" ? registerFlusher(() => session.flush()) : () => {};
-      const stop = () => {
-        window.removeEventListener("message", onMessage);
-        forget();
-      };
-      return { session, stop };
+      const writer = { file: () => ({ path: session.path, title: titleOfPath(session.path) }), flush: () => session.flush(), unsaved: () => session.unsaved };
+      const forget = mode === "edit" ? registerWriter(writer) : () => {};
+      return { session, deafen: () => window.removeEventListener("message", onMessage), forget };
     },
     (last) => {
       if (!last) return;
-      last.stop();
+      last.deafen();
       callbacks.current.onSession?.(null);
       // What is waiting is written; there is no frame left to draw the picture.
       last.session.closing();
-      void last.session.flush().finally(() => last.session.dispose());
+      // It is waited for until then: what could not be written goes on as a change that was left (left-unsaved.ts).
+      void last.session.flush().finally(() => {
+        last.session.dispose();
+        last.forget();
+      });
     },
     [page, client, mode, file.path],
   );

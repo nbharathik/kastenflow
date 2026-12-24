@@ -15,7 +15,6 @@ import { DeckTree } from "./DeckTree.tsx";
 import { inkExtras } from "./ink/extras.ts";
 import { InkTools } from "./ink/InkTools.tsx";
 import { InkStore } from "./ink/store.ts";
-import { keepFit } from "./fit-scale.ts";
 import { createMediaLink } from "./media.ts";
 import { readKeepInk, readPictureZoom, writeKeepInk } from "./options.ts";
 import { type Matte, matteColor } from "./matte.ts";
@@ -24,6 +23,7 @@ import { installRevealCss } from "./reveal-css.ts";
 import { attachChrome } from "./runtime/chrome.js";
 import type { Chrome, ShowScreens } from "./runtime/chrome.js";
 import { revealConfig } from "./runtime/config.js";
+import { keepFit } from "./runtime/fit.js";
 import { animateMorph, matchSlides } from "./runtime/morph.js";
 import { transitionListener } from "./runtime/transitions.js";
 import { ScrollView } from "./ScrollView.tsx";
@@ -54,6 +54,10 @@ export interface PresentModeProps {
   onPresenter?: () => void;
   /** The talk is a rehearsal: the presenter's window is told, with the deck, to start timing it. This window shows nothing of it. */
   rehearse?: boolean;
+  /** When the talk began, in milliseconds; now when left out. A show that is put up again after it threw is still the same talk. */
+  since?: number;
+  /** Something for the person presenting to know: it goes to their window, and is not shown here. */
+  note?: string | null;
   /** What the F key does, where the host has a better full screen than the page's own. */
   fullscreen?: () => void;
   /** The slides one at a time (the default), or the deck as one page that scrolls, with its notes. */
@@ -78,7 +82,7 @@ export { BEAT_MS, imagesOf };
 /** The events of reveal.js that change where the person is. */
 const MOVES = ["ready", "slidechanged", "fragmentshown", "fragmenthidden", "overviewshown", "overviewhidden", "paused", "resumed"] as const;
 
-function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, rehearse, fullscreen, matte = "black", controls = false, toolbar = false, screens, pages }: PresentModeProps): JSX.Element {
+function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, rehearse, since: began, note, fullscreen, matte = "black", controls = false, toolbar = false, screens, pages }: PresentModeProps): JSX.Element {
   const plan = useMemo(() => planOf(deck), [deck]);
   // One store for the whole show: an edit of the deck makes a new plan, and the show stays where it is (kept inside the new plan).
   const [store] = useState(() => new PresentStore(startPosition(plan, start)));
@@ -90,7 +94,7 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
   const stage = useRef<HTMLDivElement>(null);
   const tools = useRef<HTMLDivElement>(null);
   const applying = useRef(false);
-  const since = useRef(Date.now());
+  const since = useRef(began ?? Date.now());
   // Ink and videos: each window keeps its own and tells the other what changes (through the link, which may come and go).
   const [ink] = useState(() => {
     const made = new InkStore({
@@ -254,7 +258,7 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
   );
 
   // The presenter's window: the deck when it comes, then where the talk is and what changed in the deck (useShowSync.ts).
-  useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, applying, media, ink, latest });
+  useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, since, applying, media, ink, latest });
 
   // The slide is whole and centred at its own proportions whatever the screen is; what is left round it is the matte.
   const bars = useMemo(() => matteColor(deck, matte), [deck.theme, matte]);

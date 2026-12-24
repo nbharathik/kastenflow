@@ -21,6 +21,8 @@ const settle = async (session?: Session) => {
 const left = () => [...disk.own, ...disk.notes].filter(([, rows]) => rows.size > 0).map(([table]) => table);
 
 beforeEach(() => {
+  // All tabs of these tests live in one process, where one that never ends would keep the browser's lock for every test after it.
+  vi.stubGlobal("navigator", {});
   hub = new FakeGitHub({ "library/a.md": "---\ntitle: Harbour\n---\nThe lighthouse ![](../assets/p.png)", "assets/p.png": "PNG" });
   disk = { own: new Map(), notes: new Map() };
 });
