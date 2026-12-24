@@ -87,6 +87,19 @@ function highlightingSigns(value: string, parent?: { children?: { type: string; 
   return needed;
 }
 
+/** The dollars that would open a formula on the next load, with what stands beside the text in its line. */
+function openingDollars(value: string, parent?: { children?: { type: string; value?: string }[] }): Set<number> {
+  const said = (child: { type: string; value?: string }) => {
+    if (child.type === "text") return child.value ?? "";
+    return child.type === "inlineMath" ? "$" + (child.value ?? "") + "$" : "\u0000";
+  };
+  const line = (parent?.children ?? [{ type: "text", value }]).map(said).join("");
+  const base = line.indexOf(value);
+  // The same words twice in a line cannot be told apart: they are looked at alone.
+  if (base < 0 || line.indexOf(value, base + 1) >= 0) return new Set(mathOpenings(value));
+  return new Set(mathOpenings(line).map((at) => at - base));
+}
+
 /** Takes out backslashes that change nothing, so that what was typed is what the file says: a `*` with a space
  * on both sides, an `_` inside a word, a `[` whose `]` no address or name follows. */
 export function leaner(out: string): string {
@@ -106,7 +119,7 @@ function escapeText(value: string, state: SafeState, info: Record<string, unknow
   } finally {
     state.unsafe = unsafe;
   }
-  out = escapeAt(value, out, "$", new Set(mathOpenings(value)));
+  if (value.includes("$")) out = escapeAt(value, out, "$", openingDollars(value, parent));
   if (value.includes("~")) out = escapeAt(value, out, "~", strikingTildes(value, parent));
   if (value.includes("==")) out = escapeAt(value, out, "=", highlightingSigns(value, parent));
   return leaner(out);
