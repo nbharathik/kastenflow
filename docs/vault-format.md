@@ -33,6 +33,7 @@ ai:
 
 - `name` is the vault's name, shown in the app and in backup file names.
 - `format` says which version of this document the files follow. KastenFlow does not open a vault with a newer format than it knows. It gives the reason and changes nothing, so an older app cannot damage a newer vault. A config without `format` is format 1.
+- A config that is damaged (a slip while editing it by hand, say) does not keep the vault from opening. The last version in the vault's history that reads is in force until the file is fixed. When there is none, the usual settings are, with agents asking before every change. The app says so. A setting changed in the app then goes to a new `config.yaml`, and the damaged one is kept beside it as `config.unreadable.yaml`.
 - `git.remote` is the backup remote's address (`https://`, SSH or a folder), or `null` for none. It holds no password: tokens stay in the OS keychain. KastenFlow pushes to it only once it is confirmed on each computer, `git.push_delay_seconds` after the last change and at least every `git.push_interval_minutes` while there is something to push. Backup files to a folder are set on each computer, not here.
 - `guardrails` are the limits on AI agents, the same in the app, the chat and MCP:
   - `max_removed_fraction`: an edit that removes more than this share of a note's text waits for review as a proposal;
@@ -505,7 +506,7 @@ Each picture also has a small JSON companion file in a hidden `.meta` folder bes
 
 ## Editing outside KastenFlow
 
-The files are yours to edit with anything. KastenFlow watches the folder and picks changes up. It indexes them, and it saves them in history as edits made outside the app. The index in `.kasten/cache/` is rebuilt from the files whenever it is missing or out of date.
+The files are yours to edit with anything. KastenFlow watches the folder and picks changes up. It indexes them, and it saves them in history as edits made outside the app. The index in `.kasten/cache/` is rebuilt from the files whenever it is missing, damaged or out of date.
 
 ## Other folders
 

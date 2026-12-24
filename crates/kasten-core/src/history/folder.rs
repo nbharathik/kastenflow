@@ -78,12 +78,15 @@ pub(super) fn exclude_local(root: &Path) -> std::io::Result<()> {
     add_lines(&root.join(".git/info/exclude"), LOCAL_FILES.lines())
 }
 
-/// Adds the ignore lines `file` lacks, keeping what it holds.
+/// Adds the ignore lines `file` lacks, keeping what it holds byte for byte,
+/// also when it is no UTF-8 text (Windows tools write other encodings). One
+/// that cannot be read is an error, not an empty file.
 pub(super) fn add_lines<'a>(
     file: &Path,
     lines: impl Iterator<Item = &'a str>,
 ) -> std::io::Result<()> {
-    let existing = std::fs::read_to_string(file).unwrap_or_default();
+    let mut held = crate::in_use::read_if_there(file)?.unwrap_or_default();
+    let existing = String::from_utf8_lossy(&held);
     let missing: String = lines
         .filter(|l| !existing.lines().any(|e| e.trim() == *l))
         .map(|l| format!("{l}\n"))
@@ -94,10 +97,9 @@ pub(super) fn add_lines<'a>(
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let sep = if existing.is_empty() || existing.ends_with('\n') {
-        ""
-    } else {
-        "\n"
-    };
-    crate::atomic::write_atomic(file, format!("{existing}{sep}{missing}").as_bytes())
+    if !held.is_empty() && !held.ends_with(b"\n") {
+        held.push(b'\n');
+    }
+    held.extend_from_slice(missing.as_bytes());
+    crate::atomic::write_atomic(file, &held)
 }
