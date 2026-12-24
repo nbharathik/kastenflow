@@ -7,6 +7,7 @@ import type { Slide } from "@kasten-slides/wasm";
 import { type JSX, memo, useMemo } from "react";
 
 import type { ImageUrl } from "../render/index.ts";
+import { SlideBoundary } from "../render/Boundary.tsx";
 import { type Plan, type Position, stepFor, stepsOf } from "./plan.ts";
 import { type Arrivals, arrivalsOf, sectionAttributes } from "./section.ts";
 import { StepSlide } from "./StepSlide.tsx";
@@ -45,9 +46,14 @@ interface SectionProps {
 const Section = memo(function Section({ slide, step, drawn, live, ready, plan, imageUrl, arrivals }: SectionProps): JSX.Element {
   const { deck } = plan;
   const attributes = sectionAttributes(slide, arrivals.arrival(slide), arrivals.run(slide));
+  // The section and its steps stay whatever happens to the drawing, so that reveal.js and its keys go on past a slide that throws.
   return (
     <RevealSlide {...attributes}>
-      {drawn ? <StepSlide deck={deck} slide={slide} number={plan.numbers.get(slide.id) ?? 0} count={plan.count} step={step} live={live} ready={ready} imageUrl={imageUrl} /> : null}
+      {drawn ? (
+        <SlideBoundary size={deck.size} on={[slide, step]}>
+          <StepSlide deck={deck} slide={slide} number={plan.numbers.get(slide.id) ?? 0} count={plan.count} step={step} live={live} ready={ready} imageUrl={imageUrl} />
+        </SlideBoundary>
+      ) : null}
       <Markers steps={stepsOf(slide)} />
     </RevealSlide>
   );
