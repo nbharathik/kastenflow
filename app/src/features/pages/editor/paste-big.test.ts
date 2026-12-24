@@ -1,170 +1,332 @@
-// A 1 MB paste goes into a page in pieces: no piece is large, the window gets
-// a turn between pieces, nothing is lost or reordered, and no piece holds the
-// page for more than 200 ms.
+// A large paste goes into a page a part at a time. It gives the same page as a
+// short one does, one undo takes all of it back, and a page that is saved or
+// left while it still goes in has every word of it.
 
+import { serializerCtx } from "@milkdown/kit/core";
+import { redo, undo } from "@milkdown/kit/prose/history";
+import type { Node } from "@milkdown/kit/prose/model";
 import { TextSelection } from "@milkdown/kit/prose/state";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { useTestEditor } from "../../../test/editor";
-import { BIG_PASTE_CHARS, PIECE_CHARS, bigPasteBusy, onBigPasteSettled, pasteInPieces, piecesOf } from "./paste-big";
+import { BIG_PASTE_CHARS, bigPasteBusy, finishBigPaste, onBigPasteSettled } from "./paste-big";
 
 const editor = useTestEditor();
-afterEach(() => vi.restoreAllMocks());
-// jsdom has no ClipboardEvent, which the editor makes for a paste it is given as text.
-beforeAll(() => {
-  vi.stubGlobal("ClipboardEvent", class extends Event {});
-});
+// jsdom has no ClipboardEvent, which the editor makes for a paste it is given as HTML.
+beforeAll(() => void vi.stubGlobal("ClipboardEvent", class extends Event {}));
 afterAll(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  // Another page: whatever still goes in ends.
+  editor.open("");
+});
 
-/** About 1 MB of notes: paragraphs, some lists and code fences. */
-function megabyte(): string {
-  const parts: string[] = [];
-  let size = 0;
-  for (let i = 0; size < 1_000_000; i++) {
-    const part =
-      i % 7 === 3
-        ? `\`\`\`text\nline ${i} of a code block\n\nstill code ${i}\n\`\`\`\n`
-        : i % 5 === 2
-          ? `- item ${i} one\n- item ${i} two\n- item ${i} three\n`
-          : `Paragraph ${i}: ${"words that fill a line of notes and then some more ".repeat(6)}\n`;
-    parts.push(part);
-    size += part.length + 1;
-  }
-  return parts.join("\n");
+function paste(data: Record<string, string>, files: unknown[] = []) {
+  const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { files, getData: (type: string) => data[type] ?? "" } });
+  editor.view.dom.dispatchEvent(event);
+  return event;
+}
+const turn = () => new Promise<void>((done) => setTimeout(done, 0));
+const settled = () => vi.waitFor(() => expect(bigPasteBusy(editor.view)).toBe(false), { timeout: 50_000, interval: 5 });
+/** Waits until a part has landed after the first; the paste is still going then. */
+async function halfWay() {
+  const { size } = editor.doc.content;
+  await vi.waitFor(() => expect(editor.doc.content.size).toBeGreaterThan(size), { timeout: 50_000, interval: 1 });
+  expect(bigPasteBusy(editor.view)).toBe(true);
 }
 
-describe("pieces of a big paste", () => {
-  it("join back into the text, cut only at blank lines outside code fences", () => {
-    const text = megabyte();
-    const pieces = piecesOf(text);
-    expect(pieces.join("")).toBe(text);
-    expect(pieces.length).toBeGreaterThan(30);
-    for (const piece of pieces.slice(0, -1)) {
-      expect(piece.length).toBeGreaterThanOrEqual(PIECE_CHARS);
-      expect(piece.endsWith("\n\n") || piece.endsWith("\n\n\n")).toBe(true);
-      // A fence opened in a piece is closed in it.
-      expect((piece.match(/^```/gm) ?? []).length % 2).toBe(0);
-    }
+/** Notes a little longer than what goes in at once, with every kind of block, as the app writes them. */
+function notes(name = "Paragraph", size = BIG_PASTE_CHARS * 1.8): string {
+  const blocks: string[] = [];
+  let length = 0;
+  for (let i = 0; length < size; i++) {
+    const block =
+      i % 9 === 1 ? `## Heading ${i}`
+      : i % 9 === 2 ? `- One ${i}\n- Two\n  - Under two\n- Three`
+      : i % 9 === 3 ? `\`\`\`js\nconst a = ${i};\n\nconst b = a;\n\`\`\``
+      : i % 9 === 4 ? `- [ ] Open ${i}\n- [x] Done`
+      : i % 9 === 5 ? `> Quoted ${i}\n>\n> twice`
+      : i % 9 === 6 ? `<details><summary>Toggle ${i}</summary>\n\nInside it.\n\nMore of it.\n\n</details>`
+      : i % 9 === 7 ? `1. First ${i}\n2. Second`
+      : `${name} ${i} with **bold**, *slant*, \`code\` and [a link](https://example.com/${i}). ${"Words to fill the line. ".repeat(24).trim()}`;
+    blocks.push(block);
+    length += block.length + 2;
+  }
+  return `${blocks.join("\n\n")}\n`;
+}
+
+/** The document without what the editor adds to it (the ids of headings). */
+const shape = (doc: Node) => JSON.stringify(doc.toJSON(), (key, value: unknown) => (key === "id" ? undefined : value));
+
+describe("a long text", () => {
+  it("is read as Markdown, as a short one is", async () => {
+    const text = notes();
+    const opened = shape(editor.open(text).doc);
+    editor.open("");
+    expect(paste({ "text/plain": text }).defaultPrevented).toBe(true);
+    expect(bigPasteBusy(editor.view)).toBe(true);
+    await settled();
+    expect(shape(editor.doc)).toBe(opened);
+    expect(editor.save()).toBe(text);
   });
 
-  it("stay small when the text has no blank line at all (a log)", () => {
-    const log = Array.from({ length: 40_000 }, (_, i) => `2026-10-29 12:00:${i % 60} INFO line ${i}`).join("\n");
-    const pieces = piecesOf(log);
-    expect(pieces.join("")).toBe(log);
-    expect(Math.max(...pieces.map((p) => p.length))).toBeLessThan(PIECE_CHARS * 4 + 200);
+  it("joins the line it is pasted in, at both ends", async () => {
+    const text = notes().trim();
+    editor.open("Before. And after.\n\nThe end.\n").caret("Before.", true);
+    paste({ "text/plain": `Start.\n\n${text}\n\nFinish.` });
+    await settled();
+    expect(editor.save()).toBe(`Before.Start.\n\n${text}\n\nFinish. And after.\n\nThe end.\n`);
+    // The caret is after the last word pasted.
+    const { $head } = editor.view.state.selection;
+    expect($head.parent.textBetween(0, $head.parentOffset)).toBe("Finish.");
   });
 
-  it("do not cut inside a code fence, however long", () => {
-    const code = `\`\`\`\n${"x = 1\n\n".repeat(30_000)}\`\`\`\n`;
-    expect(piecesOf(code)).toEqual([code]);
+  it("finds the addresses of links that stand at its end", async () => {
+    const text = `Read [the guide][guide] first.\n\n${notes()}\nAnd [the guide][guide] again.\n\n[guide]: https://example.com/guide\n`;
+    editor.open("");
+    paste({ "text/plain": text });
+    await settled();
+    const links: string[] = [];
+    editor.doc.descendants((node) => void (node.isText && node.text === "the guide" && links.push(String(node.marks.find((m) => m.type.name === "link")?.attrs.href))));
+    expect(links).toEqual(["https://example.com/guide", "https://example.com/guide"]);
+    expect(editor.save()).toBe(text);
+  });
+
+  it("keeps one long list one list", async () => {
+    const items = Array.from({ length: 900 }, (_, i) => `- Item ${i} of a list that goes on`);
+    editor.open("");
+    paste({ "text/plain": `Before\n\n${items.join("\n")}\n\nAfter` });
+    await settled();
+    expect(editor.types()).toEqual(["paragraph", "bullet_list", "paragraph"]);
+    expect(editor.doc.child(1).childCount).toBe(900);
+    expect(editor.save()).toBe(`Before\n\n${items.join("\n")}\n\nAfter\n`);
+  });
+
+  it("with lines ended the Windows way reads the same, and is written with the line ends of the page", async () => {
+    const text = notes().replace(/\n/g, "\r\n");
+    editor.open("");
+    paste({ "text/plain": text });
+    await settled();
+    expect(editor.save()).toBe(text.replace(/\r/g, ""));
+    editor.open("One.\r\n\r\nTwo.\r\n").caret("One.", true);
+    paste({ "text/plain": text });
+    await settled();
+    expect(editor.save().replace(/\r\n/g, "")).not.toMatch(/[\r\n]/);
+  });
+
+  it("goes in in one go when it is short, comes with files, or goes into code", () => {
+    editor.open("Start.\n\n```js\nsource\n```\n").caret("Start.", true);
+    paste({ "text/plain": "short" });
+    paste({ "text/plain": notes() }, [{}]);
+    expect(bigPasteBusy(editor.view)).toBe(false);
+    editor.caret("source");
+    paste({ "text/plain": notes() });
+    expect(bigPasteBusy(editor.view)).toBe(false);
   });
 });
 
-describe("pasting 1 MB into a page", () => {
-  it("lands whole, in order, with a turn for the window between pieces and no slice over 200 ms", async () => {
-    const text = megabyte();
-    expect(text.length).toBeGreaterThan(BIG_PASTE_CHARS * 5);
-    editor.open("Start.\n\nEnd.\n");
-    editor.caret("Start.", true);
-    const { view } = editor;
+describe("the page while it goes in", () => {
+  it("leaves the caret where it is put meanwhile, and lands where it was pasted", async () => {
+    const text = notes();
+    editor.open("Start.\n\nEnd.\n").caret("Start.", true);
+    paste({ "text/plain": `\n${text}` });
+    await halfWay();
+    editor.caret("End.", true);
+    await settled();
+    expect(editor.view.state.selection.$head.parent.textContent).toBe("End.");
+    editor.type("!");
+    expect(editor.save()).toBe(`Start.${text}\nEnd.!\n`);
+  });
 
-    const slices: number[] = [];
-    const real = view.pasteText.bind(view);
+  it("gets a turn between parts, of which none is large, and is saved once, at the end", async () => {
+    editor.open("Start.\n").caret("Start.", true);
     const sizes: number[] = [];
-    vi.spyOn(view, "pasteText").mockImplementation((piece: string, event?: ClipboardEvent) => {
-      const began = performance.now();
-      const done = real(piece, event);
-      slices.push(performance.now() - began);
-      sizes.push(piece.length);
-      return done;
+    const dispatch = editor.view.dispatch.bind(editor.view);
+    vi.spyOn(editor.view, "dispatch").mockImplementation((tr) => {
+      if (tr.getMeta("addToHistory") === false && tr.docChanged) sizes.push(tr.doc.content.size - tr.before.content.size);
+      dispatch(tr);
     });
-    const turn = vi.fn(async () => {});
-    await pasteInPieces(view, text, turn);
-
-    expect(slices.length).toBe(piecesOf(text).length);
-    expect(turn).toHaveBeenCalledTimes(slices.length - 1);
-    expect(Math.max(...sizes)).toBeLessThan(PIECE_CHARS * 4 + 200);
-    // The words are all there, in order, between the page's own two lines.
-    const saved = editor.save();
-    expect(saved.startsWith("Start.")).toBe(true);
-    expect(saved.trimEnd().endsWith("End.")).toBe(true);
-    expect(saved.indexOf("Paragraph 0:")).toBeLessThan(saved.indexOf("Paragraph 1:"));
-    const last = /Paragraph (\d+):/g;
-    let lastSeen = -1;
-    for (const m of saved.matchAll(last)) lastSeen = Math.max(lastSeen, Number(m[1]));
-    expect(lastSeen).toBeGreaterThan(1000);
-    // No single slice held the page for 200 ms. jsdom on a busy machine (the whole suite runs beside this) is
-    // several times slower than the window, so the typical slice is held to the budget and the worst to a looser one.
-    const sorted = [...slices].sort((a, b) => a - b);
-    expect(sorted[Math.floor(sorted.length / 2)]!).toBeLessThan(200);
-    expect(sorted.at(-1)!).toBeLessThan(2000);
-  }, 120_000);
-
-  it("keeps its place when the caret goes elsewhere between pieces, and gives the caret back", async () => {
-    const text = Array.from({ length: 6 }, (_, i) => `Piece ${i} ${"words ".repeat(4000)}\n\n`).join("");
-    expect(piecesOf(text).length).toBeGreaterThan(3);
-    editor.open("Start.\n\nEnd.\n");
-    editor.caret("Start.", true);
-    const { view } = editor;
-    let turns = 0;
-    await pasteInPieces(view, text, async () => {
-      // The person clicks in the page's last line while the rest still comes in.
-      if (++turns === 1) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.doc.content.size - 2)));
-    });
-    const saved = editor.save();
-    const order = [0, 1, 2, 3, 4, 5].map((i) => saved.indexOf(`Piece ${i} `));
-    expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(order[0]).toBeGreaterThan(saved.indexOf("Start."));
-    expect(saved.indexOf("End.")).toBeGreaterThan(order[5]!);
-    // The caret is back where the person put it: in the last line, not at the end of the paste.
-    const $head = view.state.selection.$head;
-    expect($head.parent.textContent).toContain("End.");
-  }, 120_000);
-
-  it("saves once at the end, not after every piece", async () => {
-    const text = Array.from({ length: 5 }, (_, i) => `Piece ${i} ${"words ".repeat(4000)}\n\n`).join("");
-    editor.open("Start.\n");
-    editor.caret("Start.", true);
-    const seen: boolean[] = [];
-    const stop = onBigPasteSettled(editor.view, () => seen.push(bigPasteBusy(editor.view)));
-    let during = 0;
-    await pasteInPieces(editor.view, text, async () => {
-      during += bigPasteBusy(editor.view) ? 1 : 0;
-    });
+    const ends: boolean[] = [];
+    const stop = onBigPasteSettled(editor.view, () => ends.push(bigPasteBusy(editor.view)));
+    paste({ "text/plain": notes("Paragraph", BIG_PASTE_CHARS * 4) });
+    await settled();
+    await turn();
     stop();
-    expect(during).toBeGreaterThan(2);
+    expect(sizes.length).toBeGreaterThan(1);
+    expect(Math.max(...sizes)).toBeLessThan(BIG_PASTE_CHARS * 2.5);
+    expect(ends).toEqual([false]);
+  });
+});
+
+describe("taking it back", () => {
+  it("is one undo, however long it took and whatever was typed elsewhere meanwhile", async () => {
+    // Every change comes a second after the one before it, which the history takes for something else done.
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => (now += 1000));
+    editor.open("Above.\n\nUnder.\n").caret("Above.", true);
+    paste({ "text/plain": notes() });
+    await halfWay();
+    editor.caret("Under.", true).type("!");
+    await settled();
+    const pasted = editor.doc.childCount;
+    editor.run(undo);
+    expect(editor.save()).toContain("\nUnder.\n");
+    expect(editor.doc.childCount).toBe(pasted);
+    editor.run(undo);
+    expect(editor.save()).toBe("Above.\n\nUnder.\n");
+  });
+
+  it("half-way ends it, and redo lets it go on", async () => {
+    const text = notes();
+    editor.open("");
+    paste({ "text/plain": text });
+    await halfWay();
+    editor.run(undo);
     expect(bigPasteBusy(editor.view)).toBe(false);
-    expect(seen).toEqual([false]);
-  }, 120_000);
+    for (let i = 0; i < 5; i++) await turn();
+    expect(editor.doc.textContent).toBe("");
+    editor.run(redo);
+    await settled();
+    expect(editor.save()).toBe(text);
+  });
 
-  it("is taken over by the page's paste handler only when it is plain text and big", async () => {
-    const paste = (data: Record<string, string>, files: unknown[] = []) => {
-      const event = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { files, getData: (type: string) => data[type] ?? "" } });
-      editor.view.dom.dispatchEvent(event);
-    };
-    editor.open("Start.\n");
-    const spy = vi.spyOn(editor.view, "pasteText");
-    // Small, or with HTML, or with files: the editor's own paste, which does not go through pasteText.
-    paste({ "text/plain": "short" });
-    paste({ "text/plain": "x".repeat(BIG_PASTE_CHARS + 1), "text/html": "<p>x</p>" });
-    paste({ "text/plain": "x".repeat(BIG_PASTE_CHARS + 1) }, [{}]);
-    expect(spy).not.toHaveBeenCalled();
-    // Big plain text: taken over, and lands piece by piece.
-    paste({ "text/plain": `${"A paragraph of plain words.\n\n".repeat(6000)}` });
-    // Room enough for a busy machine: every piece is a turn of the page's editor in jsdom.
-    await vi.waitFor(() => expect(spy.mock.calls.length).toBe(piecesOf("A paragraph of plain words.\n\n".repeat(6000)).length), { timeout: 45_000 });
-  }, 60_000);
-
-  it("stops quietly when the page goes away between pieces", async () => {
-    editor.open("Start.\n");
+  it("by deleting it all half-way ends it too", async () => {
+    editor.open("Above.\n\nUnder.\n").caret("Above.", true);
+    paste({ "text/plain": notes() });
+    await halfWay();
     const { view } = editor;
-    view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
-    const spy = vi.spyOn(view, "pasteText");
-    let calls = 0;
-    await pasteInPieces(view, megabyte(), async () => {
-      if (++calls === 2) Object.defineProperty(view, "isDestroyed", { value: true, configurable: true });
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, view.state.doc.content.size - 1)).deleteSelection());
+    expect(bigPasteBusy(view)).toBe(false);
+    for (let i = 0; i < 5; i++) await turn();
+    expect(editor.doc.textContent).toBe("");
+  });
+});
+
+describe("a page saved while it goes in", () => {
+  it("has all of the text", async () => {
+    const text = notes();
+    editor.open("Above.\n\nUnder.\n").caret("Above.", true);
+    paste({ "text/plain": `\n\n${text}` });
+    await halfWay();
+    const saved = editor.save();
+    await settled();
+    expect(saved).toBe(`Above.${text}\nUnder.\n`);
+    expect(editor.save()).toBe(saved);
+  });
+
+  it("has all of a long list", async () => {
+    const text = Array.from({ length: 900 }, (_, i) => `- Item ${i} of a list that goes on`).join("\n");
+    editor.open("");
+    paste({ "text/plain": text });
+    await halfWay();
+    expect(editor.save()).toBe(`${text}\n`);
+    await settled();
+    expect(editor.save()).toBe(`${text}\n`);
+  });
+
+  it("has all of it where it goes into a toggle", async () => {
+    editor.open("<details><summary>Toggle</summary>\n\nInside.\n\n</details>\n").caret("Inside.", true);
+    paste({ "text/plain": `One.\n\n${"Words of a paragraph that goes on.\n\n".repeat(900)}Last.` });
+    await halfWay();
+    // The toggle is written as one: the rest goes in at once.
+    finishBigPaste(editor.view);
+    expect(bigPasteBusy(editor.view)).toBe(false);
+    expect(editor.doc.child(0).type.name).toBe("toggle");
+    expect(editor.doc.child(0).textContent).toMatch(/^ToggleInside\.One\..*Last\.$/);
+    expect(editor.save().match(/Words of/g)).toHaveLength(900);
+    expect(editor.save()).toMatch(/\n\nLast\.\n\n<\/details>\n$/);
+  });
+});
+
+describe("what comes after", () => {
+  it("is quick to save: the pasted blocks are not written afresh each time", async () => {
+    const serializer = editor.ctx.get(serializerCtx);
+    let written = 0;
+    editor.ctx.set(serializerCtx, (doc) => {
+      written += doc.content.size;
+      return serializer(doc);
     });
-    expect(spy.mock.calls.length).toBe(2);
-    Object.defineProperty(view, "isDestroyed", { value: false, configurable: true });
-  }, 120_000);
+    editor.open("Above.\n\nUnder.\n");
+    editor.ctx.set(serializerCtx, serializer);
+    editor.caret("Above.", true);
+    paste({ "text/plain": notes() });
+    await settled();
+    written = 0;
+    editor.caret("Under.", true).type("!");
+    expect(editor.save()).toContain("Under.!");
+    expect(written).toBeLessThan(3000);
+  });
+
+  it("takes two large pastes at once, each where it was put", async () => {
+    const [one, two] = [notes("First"), notes("Second")];
+    editor.open("Above.\n\nUnder.\n").caret("Above.", true);
+    paste({ "text/plain": `\n${one}` });
+    await halfWay();
+    editor.caret("Under.", true);
+    paste({ "text/plain": `\n${two}` });
+    await settled();
+    expect(editor.save()).toBe(`Above.${one}\nUnder.${two}`);
+    editor.run(undo);
+    expect(editor.save()).toBe(`Above.${one}\nUnder.\n`);
+    editor.run(undo);
+    expect(editor.save()).toBe("Above.\n\nUnder.\n");
+  });
+});
+
+/** `n` paragraphs and lists as a word processor puts them on the clipboard. */
+function formatted(n: number): string {
+  const part = (i: number) =>
+    i % 5 === 2 ? `<ul><li><p>Item ${i} one</p></li><li><p>Item ${i} two</p></li></ul>` : `<p class="MsoNormal">Paragraph ${i}: ${"words that fill a line ".repeat(8)}<b>bold ${i}</b></p>`;
+  return `<html><body><!--StartFragment--><div class="WordSection1">${Array.from({ length: n }, (_, i) => part(i)).join("\n")}</div><!--EndFragment--></body></html>`;
+}
+
+describe("formatted text", () => {
+  it("goes in in parts, and gives what it gives in one go", async () => {
+    const html = formatted(200);
+    // `pasteText` and `pasteHTML` of the view are the editor's own way, in one go.
+    editor.open("Above. Rest.\n\nUnder.\n").caret("Above.", true);
+    editor.view.pasteHTML(html, new ClipboardEvent("paste"));
+    const whole = shape(editor.doc);
+    editor.open("Above. Rest.\n\nUnder.\n").caret("Above.", true);
+    expect(paste({ "text/html": html, "text/plain": "x" }).defaultPrevented).toBe(true);
+    expect(bigPasteBusy(editor.view)).toBe(true);
+    expect(editor.doc.childCount).toBeLessThan(150);
+    await settled();
+    expect(shape(editor.doc)).toBe(whole);
+    editor.run(undo);
+    expect(editor.save()).toBe("Above. Rest.\n\nUnder.\n");
+  });
+
+  it("is all in a page that is saved half-way", async () => {
+    editor.open("Above.\n\nUnder.\n").caret("Above.", true);
+    paste({ "text/html": formatted(200), "text/plain": "x" });
+    await halfWay();
+    finishBigPaste(editor.view);
+    const saved = editor.save();
+    await settled();
+    expect(editor.save()).toBe(saved);
+    expect(saved.match(/Paragraph \d+:/g)).toHaveLength(160);
+    expect(saved.endsWith("\n\nUnder.\n")).toBe(true);
+  });
+
+  it("puts a long table in by its rows, and a long list by its items", async () => {
+    const row = (r: number) => `<tr>${Array.from({ length: 5 }, (_, c) => `<td>r${r} c${c}</td>`).join("")}</tr>`;
+    const list = `<ul>${Array.from({ length: 400 }, (_, i) => `<li>Item ${i} of the list</li>`).join("")}</ul>`;
+    editor.open("");
+    paste({ "text/html": `<p>Before</p><table><tbody>${Array.from({ length: 150 }, (_, r) => row(r)).join("")}</tbody></table>${list}<p>After</p>`, "text/plain": "x" });
+    expect(editor.types()).toEqual(["paragraph", "table", "paragraph"]);
+    const rows = editor.doc.child(1).childCount;
+    expect(rows).toBeLessThan(100);
+    // Saved now, it has all of the table and the list, though neither can be written by halves.
+    finishBigPaste(editor.view);
+    const saved = editor.save();
+    await settled();
+    expect(editor.types()).toEqual(["paragraph", "table", "bullet_list", "paragraph"]);
+    expect(editor.doc.child(1).childCount).toBe(150);
+    expect(editor.doc.child(2).childCount).toBe(400);
+    expect(saved).toBe(editor.save());
+    expect(saved.match(/^\| r\d+ c0/gm)).toHaveLength(150);
+    editor.run(undo);
+    expect(editor.doc.textContent).toBe("");
+  });
 });
