@@ -59,7 +59,7 @@ describe("changing a project's state", () => {
     expect(toasts()[0]!.action?.label).toBe("Undo");
   });
 
-  it("takes it back with Undo, and offers to do it again", async () => {
+  it("takes it back with Undo, which offers to do it again", async () => {
     const { setProjectState } = setup();
     await changeProjectState(projectNote("trip", "Trip"), { status: "Paused" });
     toasts()[0]!.action!.run();

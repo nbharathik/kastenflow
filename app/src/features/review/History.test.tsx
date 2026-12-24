@@ -235,7 +235,7 @@ describe("History", () => {
     expect(within(panel).getByText(/lifts this session's soft limits/).textContent).toContain("The refusals stay");
     await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Trust for an hour" })));
     expect(trust).toHaveBeenCalledWith("S1", 60);
-    expect(await screen.findByText(/soft limits are lifted, the refusals still apply/)).toBeTruthy();
+    expect(await screen.findByText(/soft limits are lifted, the refusals still apply/, { selector: ".kasten-toast-text" })).toBeTruthy();
     expect(within(panel).getByText(/Trusted until/)).toBeTruthy();
   });
 });
