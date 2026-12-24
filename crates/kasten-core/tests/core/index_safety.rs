@@ -23,7 +23,9 @@ fn seen(k: &Kasten) -> [usize; 4] {
     [
         k.list().unwrap().len(),
         k.search("zettelkasten", 50).unwrap().len(),
-        k.backlinks("library/zettelkasten-method.md").unwrap().len(),
+        k.backlinks("projects/photo-organiser/cards/duplicate-score-for-photos.md")
+            .unwrap()
+            .len(),
         k.tasks().unwrap().len(),
     ]
 }

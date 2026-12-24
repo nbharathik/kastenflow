@@ -199,6 +199,12 @@ fn assert_same(now: &BTreeMap<String, Vec<u8>>, before: &BTreeMap<String, Vec<u8
     assert_eq!(names(now, before), Vec::<String>::new(), "new or changed");
 }
 
+/// What a check of the vault finds wrong, in words.
+fn problems(k: &Kasten) -> Vec<String> {
+    let found = k.verify().unwrap().problems;
+    found.iter().map(|p| format!("{p:?}")).collect()
+}
+
 fn head(k: &Kasten) -> (String, String) {
     let log = k.log(None, 1).unwrap();
     (log[0].id.clone(), log[0].summary.clone())
@@ -209,6 +215,7 @@ fn a_project_goes_whole_in_one_change_and_comes_back_byte_for_byte() {
     let (t, k) = open();
     let root = t.vault.root();
     let before = snapshot(root);
+    let sound = problems(&k);
     let was = head(&k).0;
 
     let trashed = k.trash(&H, PAGE, NOW).unwrap();
@@ -259,13 +266,7 @@ fn a_project_goes_whole_in_one_change_and_comes_back_byte_for_byte() {
     assert!(k.list_trash().unwrap().is_empty());
     assert!(!stamp.exists());
     assert!(k.list().unwrap().iter().any(|n| n.path == PLAN));
-    assert!(
-        k.verify().unwrap().problems.iter().all(|p| !p
-            .path
-            .as_deref()
-            .unwrap_or_default()
-            .contains("toolbim"))
-    );
+    assert_eq!(problems(&k), sound);
 }
 
 #[test]
