@@ -10,10 +10,10 @@ import { PickAction, PickBar } from "../../ui/PickBar";
 import { Row } from "../../ui/Row";
 import { RowGroup } from "../../ui/RowGroup";
 import { RowList } from "../../ui/RowList";
-import { RowWindow } from "../../ui/RowWindow";
 import { SearchField } from "../../ui/SearchField";
 import { STATUSES, STATUS_NAMES, StatusButton, StatusMark, type Status } from "../../ui/StatusMark";
-import { useListKeys, useListState, type ListGroup, type ListKeys } from "../../ui/useListKeys";
+import { useListField, useListKeys, useListState, type ListGroup, type ListKeys } from "../../ui/useListKeys";
+import { LongFacts, Many, Picker, ToDos, TwoWindows } from "./ListMore";
 import { Section } from "./Section";
 
 interface Task {
@@ -94,12 +94,11 @@ function Tasks() {
     textOf: (id) => byId.get(id)?.title ?? "",
     onMenu: (id, at) => setSaid(`Menu for ${byId.get(id)?.title} at ${Math.round(at.x)}, ${Math.round(at.y)}`),
   });
+  const field = useListField(keys, "grid");
   return (
     <>
       <div className="design-row" id="design-find">
-        <div onKeyDown={(event) => keys.onFieldKey(event)}>
-          <SearchField value={find} onChange={setFind} placeholder="Filter the tasks" />
-        </div>
+        <SearchField value={find} onChange={setFind} placeholder="Filter the tasks" input={field} />
         <span className="design-value" aria-live="polite">
           {said}. Beside: {beside ? byId.get(beside)?.title : "nothing"}
         </span>
@@ -117,22 +116,6 @@ function Tasks() {
         <TaskBar keys={keys} onStatus={step} onTrash={trash} />
       </div>
     </>
-  );
-}
-
-const MANY = Array.from({ length: 5000 }, (_, i) => `Line ${(i + 1).toLocaleString()}`);
-const Line = memo(function Line({ id }: { id: string }) {
-  return <Row id={id} title={id} mark={<Icon name="page" className="size-4" />} facts={<span>today</span>} />;
-});
-
-function Many() {
-  const keys = useListKeys({ rows: MANY, pickable: true, textOf: (id) => id });
-  return (
-    <div className="design-frame" style={{ height: 204 }}>
-      <RowList label="5,000 lines" keys={keys}>
-        <RowWindow ids={MANY}>{(id) => <Line id={id} />}</RowWindow>
-      </RowList>
-    </div>
   );
 }
 
@@ -178,7 +161,7 @@ function States() {
 export function ListSection() {
   const [status, setStatus] = useState<Status>("todo");
   return (
-    <Section id="lists" title="Lists" note="Row, RowGroup, StatusMark, PickBar and useListKeys. Tab into a list, then use the keys: arrows or J K, Enter, Space, X, Shift with the arrows, Ctrl+A, Esc, C, /, S and Del.">
+    <Section id="lists" title="Lists" note="Row, RowGroup, StatusMark, PickBar and useListKeys. Tab into a list, then use the keys: arrows or J K, Enter, Space (or hold it), left and right, X or Ctrl+Space, Shift with the arrows, Ctrl+A, Esc, C, /, S and Del.">
       <h3>StatusMark: every state at 14 and 16 px, and one that changes as it is pressed</h3>
       <div className="design-row" style={{ gap: 16 }}>
         {([14, 16] as const).map((size) => STATUSES.map((s) => <StatusMark key={`${s}${size}`} status={s} size={size} />))}
@@ -189,8 +172,16 @@ export function ListSection() {
       <States />
       <h3>A grouped list with everything on. Drag its corner to make it narrow.</h3>
       <Tasks />
-      <h3>5,000 rows in a window</h3>
+      <h3>To-dos: Space ticks, and the right arrow opens beside</h3>
+      <ToDos />
+      <h3>Long facts at 300, 420 and 620 px: they are cut or go before the title does</h3>
+      <LongFacts />
+      <h3>5,000 rows in a window, with the bar over the pane and rows fetched ahead</h3>
       <Many />
+      <h3>Two groups with a window each, and a page beside that takes 90 ms to come</h3>
+      <TwoWindows />
+      <h3>A listbox under a field that keeps the focus, for results and pickers</h3>
+      <Picker />
       <h3>28 px, for a sidebar</h3>
       <Small />
       <h3>Rows on their own, and with a second line</h3>
