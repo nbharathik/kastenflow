@@ -48,7 +48,7 @@ export interface Stage {
   next(): boolean;
   /** The step before, as it stands at its end; false at the first. */
   back(): boolean;
-  goTo(step: number, time?: number, options?: { play?: boolean; end?: boolean }): void;
+  goTo(step: number, time?: number, options?: { play?: boolean; carried?: number; end?: boolean }): void;
   send(event: AnimationEvent): void;
   pointer: Player["pointer"];
   ask(want: Want[]): Promise<Answer>;
@@ -247,7 +247,7 @@ export function createStage(options: StageOptions): Stage {
     goTo(step, time, more) {
       if (state.phase === "live" && player) return player.goTo(step, time, more);
       if (state.waits) return;
-      left = { ...left, at: { step, time: more?.end ? (file.settings.steps?.[step]?.seconds ?? 0) : (time ?? 0) } };
+      left = { ...left, at: { step, time: more?.end ? (file.settings.steps?.[step]?.seconds ?? 0) : (time ?? 0), carried: more?.carried } };
       wantsPlay = more?.play ?? false;
       wake();
     },

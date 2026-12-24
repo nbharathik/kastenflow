@@ -94,8 +94,9 @@ export interface Answer extends Moment {
 }
 export type Want = "still" | "report" | "mark" | "again" | "state";
 
-/** Where the frame's page comes from. The app sets one that uses its own closed scheme; elsewhere the page is written into the frame. */
-export type FrameSource = (frame: HTMLIFrameElement) => void;
+/** Where the frame's page comes from. The app sets one that uses its own closed scheme; elsewhere the page is written into the frame.
+ * What it gives back is called when the frame ends. */
+export type FrameSource = (frame: HTMLIFrameElement) => void | (() => void);
 let source: FrameSource = (frame) => {
   frame.srcdoc = runnerPage();
 };
@@ -162,6 +163,7 @@ export function createPlayer(options: PlayerOptions): Player {
   frame.setAttribute("allow", "");
   frame.style.cssText = "position:absolute;left:0;top:0;border:0;background:transparent;color-scheme:normal;transform-origin:0 0";
   let state: PlayerState = { phase: "loading", step: 0, time: 0, carried: 0, playing: false, resting: true, steps: [], endless: false, web: true, controls: [], fault: null, warnings: [], logs: [], cost: 0 };
+  let release: void | (() => void);
   const inputs = { ...inputValues(file), ...options.inputs };
   let hold = options.hold !== false;
   let closed = false;
@@ -338,6 +340,7 @@ export function createPlayer(options: PlayerOptions): Player {
     window.removeEventListener("message", hear);
     sizes?.disconnect();
     frame.remove();
+    release?.();
     for (const wait of asked.values()) wait.fail(Object.assign(new Error(state.fault?.message ?? "The animation was closed."), { fault: state.fault }));
     asked.clear();
   }
@@ -350,7 +353,7 @@ export function createPlayer(options: PlayerOptions): Player {
   frame.addEventListener("load", () => {
     if (++loads > most) fail({ kind: "program", line: null, message: "The animation tried to leave its place and was ended." });
   });
-  source(frame);
+  release = source(frame);
   holder.appendChild(frame);
   sizes?.observe(holder);
   fit();
