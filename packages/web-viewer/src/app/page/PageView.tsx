@@ -378,7 +378,7 @@ function Mention({ target, label }: { target: Target; label: string }) {
   const emoji = target.to === "note" && target.icon && !target.icon.startsWith("icon:") && !/[A-Za-z0-9/.]/.test(target.icon) ? target.icon : "";
   return (
     <TargetLink target={target} className="mention">
-      {icon ? <Icon name={icon} /> : emoji ? <span aria-hidden="true">{emoji} </span> : null}
+      {icon ? <Icon name={icon} /> : emoji ? <span className="mention-emoji" aria-hidden="true">{emoji}</span> : null}
       {isDay(label) ? <time dateTime={label}>{noon(label).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</time> : label}
     </TargetLink>
   );

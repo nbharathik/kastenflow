@@ -19,12 +19,15 @@ export function EmbedView({ target, heading, label }: { target: Target; heading:
   const { depth } = useContext(HereContext);
   const path = target.to === "note" ? target.path : "";
   const [page, setPage] = useState<Page | null>(null);
+  const [cut, setCut] = useState(false);
   useEffect(() => {
     if (!path || depth >= DEEPEST) return;
     let gone = false;
     const show = async () => {
       const found = (await session.engine.embed(path, heading)) ?? ((await session.fetchNote(path)) ? await session.engine.embed(path, heading) : null);
-      if (!gone && found) setPage(found.blocks.length > MOST ? { ...found, blocks: found.blocks.slice(0, MOST), footnotes: [] } : found);
+      if (gone || !found) return;
+      setCut(found.blocks.length > MOST);
+      setPage(found.blocks.length > MOST ? { ...found, blocks: found.blocks.slice(0, MOST), footnotes: [] } : found);
     };
     show().catch(() => undefined);
     return () => {
@@ -47,6 +50,12 @@ export function EmbedView({ target, heading, label }: { target: Target; heading:
         {label}
       </TargetLink>
       {page && <PageView page={page} path={path} depth={depth + 1} whole />}
+      {cut && (
+        <TargetLink target={target} className="embed-rest">
+          Open the note for the rest
+        </TargetLink>
+      )}
+      {target.to === "nowhere" && <p className="soft">Not in your notes</p>}
     </div>
   );
 }
