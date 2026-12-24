@@ -15,6 +15,8 @@ const START = { row: 3, column: 3 };
 const COLUMN_WIDTH = 160;
 const ROW_HEIGHT = 44;
 const MARGIN = 64;
+/** The least of a column, and of a row: one line of its words and the room round them. */
+const LEAST = { w: 60, h: 40 };
 
 const cells = Array.from({ length: SIZE * SIZE }, (_, i) => ({ row: Math.floor(i / SIZE) + 1, column: (i % SIZE) + 1 }));
 
@@ -30,7 +32,7 @@ export function TableDialog({ session, onClose }: DialogProps): JSX.Element {
     const slide = session.deck.size;
     const w = Math.min(slide.w - 2 * MARGIN, columns * COLUMN_WIDTH);
     const h = Math.min(slide.h - 2 * MARGIN, rows * ROW_HEIGHT);
-    const id = insertPlaced(session, table(rows, columns, { x: 0, y: 0, w, h }), { w, h }, { slots: "block", fit: "wide" });
+    const id = insertPlaced(session, table(rows, columns, { x: 0, y: 0, w, h }), { w, h }, { slots: "block", fit: "wide", least: { w: columns * LEAST.w, h: rows * LEAST.h } });
     onClose();
     if (id) session.startEditingCell(selectionAt(id, { row: 0, col: 0 }));
   };
