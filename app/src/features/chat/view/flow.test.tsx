@@ -3,6 +3,7 @@
 // writing while offline, and a rate limit.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readFileSync } from "node:fs";
@@ -25,8 +26,13 @@ async function show() {
   await useWorkspace.getState().connect({ client: new MemoryVault({}) });
   await store().loadProviders();
   const id = store().start({ open: true });
-  render(<Conversation id={id} variant="full" page={null} />);
-  return { id, box: screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement };
+  const tab = (mode: "visible" | "hidden") => (
+    <Activity mode={mode}>
+      <Conversation id={id} variant="full" page={null} />
+    </Activity>
+  );
+  const view = render(tab("visible"));
+  return { id, box: screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement, turnTab: (mode: "visible" | "hidden") => view.rerender(tab(mode)) };
 }
 
 async function send(box: HTMLElement, text: string) {
@@ -98,6 +104,31 @@ describe("scrolling", () => {
     scroller().scrollTop = 990;
     fireEvent.scroll(scroller());
     expect(screen.queryByRole("button", { name: /New below/ })).toBeNull();
+  });
+
+  it("stays where you were reading when its tab is hidden and shown again, and marks only what came meanwhile", async () => {
+    layout();
+    const { id, box, turnTab } = await show();
+    const up = () => {
+      scroller().scrollTop = 100;
+      fireEvent.scroll(scroller());
+    };
+    await send(box, "One");
+    act(() => chat.emit({ chat: id, turn: "turn-1", kind: "done" }));
+    up();
+    turnTab("hidden");
+    turnTab("visible");
+    expect(scroller().scrollTop).toBe(100);
+    expect(screen.queryByRole("button", { name: /New below/ })).toBeNull();
+
+    await send(box, "Two");
+    up();
+    turnTab("hidden");
+    act(() => chat.emit({ chat: id, turn: "turn-2", kind: "text", text: "Said while nobody looked." }));
+    act(() => chat.emit({ chat: id, turn: "turn-2", kind: "done" }));
+    turnTab("visible");
+    expect(scroller().scrollTop).toBe(100);
+    expect(screen.getByRole("button", { name: /New below/ })).toBeTruthy();
   });
 
   it("brings the bottom into view when you send, smoothly, or at once with motion off", async () => {
