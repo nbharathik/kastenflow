@@ -55,7 +55,8 @@ impl Kasten {
         {
             return self.writable(source);
         }
-        // Boards, decks and diagrams have no lock: the folders and the file being there are all that is asked.
+        // Decks and diagrams have no lock, and a board has them on its nodes (board_refusals.rs): the folders and the file being
+        // there are all that is asked.
         if let Some(ext) = [".canvas", ".deck", crate::diagrams::EXT]
             .into_iter()
             .find(|e| path.ends_with(e))
@@ -167,11 +168,16 @@ impl Kasten {
                 let title = self.vault.read(path)?.meta.title;
                 self.no_locked_links(&title, path, "rename it")?;
             }
-            // Sub-pages go to the trash along with their page.
+            // Sub-pages go to the trash along with their page, and a board's
+            // locked nodes with their board.
             AgentOp::Trash { path, .. } => {
                 for going in self.with_sub_pages(path)? {
                     self.writable(&going)?;
                 }
+                self.no_locked_nodes(path)?;
+            }
+            AgentOp::BoardChanges { board, changes, .. } => {
+                self.board_lock_refusals(board, changes)?;
             }
             // Sub-pages go along, and links to what moves may be rewritten.
             AgentOp::Move { path, .. } => {

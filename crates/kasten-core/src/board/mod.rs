@@ -19,6 +19,7 @@ mod extras;
 mod files;
 mod geometry;
 mod lint;
+mod locks;
 mod outline;
 mod picture;
 mod removals;

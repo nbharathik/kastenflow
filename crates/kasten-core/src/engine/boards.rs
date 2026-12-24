@@ -191,9 +191,9 @@ impl Kasten {
         self.apply(actor, "board_apply", true, now.millis, |vault| {
             let mut canvas = board::read_board(vault, path)?;
             // Nodes may be named by their words; an agent's batch keeps off
-            // what is locked.
-            let by_agent = matches!(actor, Actor::Agent { .. });
-            let made = canvas.apply_with(changes, now, &title_of, by_agent)?;
+            // what is locked, also one that a person accepted: a node may have
+            // been locked since it was sent.
+            let made = canvas.apply_with(changes, now, &title_of, actor.is_agent())?;
             board::write_board(vault, path, &canvas)?;
             let board = BoardView::with_titles(path, &canvas, title_of);
             let n = changes.len();

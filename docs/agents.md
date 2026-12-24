@@ -65,6 +65,11 @@ most trusting, it has a time limit and it is always visible.
 These hold in all three modes, and no agent can switch them off:
 
 - Locked pages (lock one from its menu with **Lock for agents**) are read-only.
+- What you lock on a whiteboard (**Lock against assistants**, in a node's menu)
+  stays as it is: no agent changes it, takes it off, unlocks it or puts its board
+  in the trash.
+- An agent cannot take back a session when that would change something you have
+  locked since. You still can, in History.
 - Nothing is ever permanently deleted: removal means the trash, which you can
   restore from. There is no tool to empty the trash.
 - Nothing can rewrite the vault's history, change `.kasten`, or write more than

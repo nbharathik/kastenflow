@@ -186,7 +186,7 @@ have selected in the app right now.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `undo_session` | yes | Takes back every change of a session, newest first, keeping edits you made since. |
+| `undo_session` | yes | Takes back every change of a session, newest first, keeping edits you made since. Refused when it would change something that is locked now. |
 
 ## Whiteboards
 
@@ -198,7 +198,7 @@ have selected in the app right now.
 | `add_to_board` | yes | Puts notes on a whiteboard as cards, in a grid, clustered by tag, or at given positions. |
 | `connect` | yes | Draws an arrow between two nodes, with an optional label. |
 | `group_on_board` | yes | Gathers nodes into a titled section. |
-| `board_edit` | yes | Changes a whiteboard with steps: add a sticky, a web link, a section or a shape; reword a sticky, shape, section or link; give a shape another outline; move, resize, remove; take arrows off; restyle; edge style; show a note's card as title or in full; fold a section; line nodes up, space them evenly, lay them out as a grid, columns or tree, make stickies as tall as their words need; lock nodes against assistants (a layout never moves a locked node, or a section that holds one). Taking many cards or arrows off at once waits for your review. |
+| `board_edit` | yes | Changes a whiteboard with steps: add a sticky, a web link, a section or a shape; reword a sticky, shape, section or link; give a shape another outline; move, resize, remove; take arrows off; restyle; edge style; show a note's card as title or in full; fold a section; line nodes up, space them evenly, lay them out as a grid, columns or tree, make stickies as tall as their words need; lock nodes against assistants (a layout never moves a locked node, or a section that holds one; only you can unlock it). Taking many cards or arrows off at once waits for your review. |
 
 ## Diagrams
 
