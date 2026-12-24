@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
+import { DeckEngine } from "@kasten-slides/wasm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { Progress } from "../../export/job.ts";
 import { newDeck } from "../../test/engine.ts";
 import { MemoryHost } from "../memory-host.ts";
 import { EditorSession } from "./session.ts";
 
 // jsdom cannot draw an SVG into a canvas, so the browser's part is a stand-in that hands back three bytes.
-vi.mock("../../export/raster.ts", async (original) => ({ ...(await original<typeof import("../../export/raster.ts")>()), rasterize: vi.fn(async () => Uint8Array.from([137, 80, 78])) }));
+vi.mock("../../export/raster.ts", async (original) => ({
+  ...(await original<typeof import("../../export/raster.ts")>()),
+  rasterize: vi.fn(async () => Uint8Array.from([137, 80, 78])),
+  rasterizeJpeg: vi.fn(async () => Uint8Array.from([255, 216, 255])),
+}));
 
 afterEach(() => vi.clearAllMocks());
 
@@ -57,5 +63,45 @@ describe("exporting slides as PNG", () => {
     const { warnings, file } = await session.exports.png({ scope: "all", scale: 1, steps: "final" });
     expect(warnings.some((w) => /slide 1/.test(w.message))).toBe(true);
     expect(file.name).toBe("Warned.png");
+  });
+});
+
+describe("exporting a PowerPoint file", () => {
+  it("says so when the memory runs out, and leaves the deck as it can be edited", async () => {
+    const session = await sessionOf("Tool use", 2);
+    const raw = vi.spyOn(DeckEngine.prototype, "exportPptx").mockImplementation(() => {
+      throw new WebAssembly.RuntimeError("unreachable");
+    });
+    // An engine that was stopped in the middle of its work cannot be let go of either.
+    const free = vi.spyOn(DeckEngine.prototype, "dispose").mockImplementation(() => {
+      throw new Error("attempted to take ownership of Rust value while it was borrowed");
+    });
+    await expect(session.exports.pptx()).rejects.toThrow("There was not enough memory to write this file.");
+    raw.mockRestore();
+    free.mockRestore();
+    session.slides.add({ layout: "blank" });
+    expect(session.deck.slides).toHaveLength(3);
+    const { file } = await session.exports.pptx();
+    expect(file.name).toBe("Tool use.pptx");
+    expect([...file.bytes.subarray(0, 2)]).toEqual([0x50, 0x4b]);
+  });
+});
+
+describe("exporting slides as a PDF", () => {
+  it("has a page for each slide, and says how far it is", async () => {
+    const session = await sessionOf("Tool use", 3);
+    const told: Progress[] = [];
+    const { file } = await session.exports.pdf({ steps: "final" }, { progress: (now) => told.push(now) });
+    expect(file.name).toBe("Tool use.pdf");
+    expect(new TextDecoder("latin1").decode(file.bytes).match(/\/Type \/Page /g)).toHaveLength(3);
+    expect(told.filter((now) => now.total > 0)).toEqual([1, 2, 3].map((done) => ({ doing: "Drawing the slides", done, total: 3 })));
+    expect(told.at(-1)?.doing).toBe("Writing the file");
+  });
+
+  it("is not made with a slide missing", async () => {
+    const { rasterizeJpeg } = await import("../../export/raster.ts");
+    vi.mocked(rasterizeJpeg).mockResolvedValueOnce(Uint8Array.from([255, 216, 255])).mockResolvedValueOnce(null);
+    const session = await sessionOf("Tool use", 3);
+    await expect(session.exports.pdf()).rejects.toThrow("Slide 2 could not be drawn. Use Print… and “Save as PDF” instead.");
   });
 });

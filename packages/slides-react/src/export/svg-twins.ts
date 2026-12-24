@@ -2,6 +2,7 @@
 // the exporter looks for `<path>.png` and then `<stem>.png`. Icons, SVG code pictures and standalone SVGs have no such file, so this
 // finds the one the host keeps or draws one with the browser; an SVG it cannot draw stays a grey box in the file, with a warning.
 
+import { type ExportJob, eachOf } from "./job.ts";
 import { loadImage, pixelsOf, toPng } from "./raster.ts";
 
 /** The longest side of the PNG drawn from an SVG, in pixels: sharp when the slide shows it large, small enough to keep the file light. */
@@ -82,43 +83,38 @@ export const redrawAsPng: BitmapRaster = async (bytes) => {
  * Turns into PNG each picture in `found` that PowerPoint would show as a grey box or not at all (WebP, BMP, AVIF), under the same
  * name: the exporter tells a picture's kind from its bytes. One the browser cannot read is left, and the file says so.
  */
-export async function officePictures(found: Map<string, Uint8Array>, raster: BitmapRaster = redrawAsPng): Promise<void> {
-  await Promise.all(
-    [...found]
-      .filter(([, bytes]) => !officeHolds(bytes))
-      .map(async ([path, bytes]) => {
-        const png = await raster(bytes).catch(() => null);
-        if (png) found.set(path, png);
-      }),
-  );
+export async function officePictures(found: Map<string, Uint8Array>, raster: BitmapRaster = redrawAsPng, job: ExportJob = {}): Promise<void> {
+  const redraw = async ([path, bytes]: [string, Uint8Array]): Promise<void> => {
+    const png = await raster(bytes).catch(() => null);
+    if (png) found.set(path, png);
+  };
+  await eachOf([...found].filter(([, bytes]) => !officeHolds(bytes)), "Converting the pictures", redraw, job);
 }
 
 /**
  * Puts in `found` a PNG for each SVG in it that has none: the one the host keeps beside it, or one drawn from the SVG. A picture the
  * browser cannot draw is left as it is.
  */
-export async function svgTwins(found: Map<string, Uint8Array>, read: (path: string) => Promise<Uint8Array | undefined>, raster: SvgRaster = rasterizeSvg): Promise<void> {
-  const svgs = [...found].filter(([path]) => /\.svg$/i.test(path));
-  await Promise.all(
-    svgs.map(async ([path, bytes]) => {
-      const stem = path.replace(/\.svg$/i, "");
-      const twins = [`${path}.png`, `${stem}.png`];
-      if (twins.some((twin) => found.has(twin))) return;
-      try {
-        for (const twin of twins) {
-          const png = await read(twin);
-          if (png) {
-            found.set(twin, png);
-            return;
-          }
+export async function svgTwins(found: Map<string, Uint8Array>, read: (path: string) => Promise<Uint8Array | undefined>, raster: SvgRaster = rasterizeSvg, job: ExportJob = {}): Promise<void> {
+  const twin = async ([path, bytes]: [string, Uint8Array]): Promise<void> => {
+    const stem = path.replace(/\.svg$/i, "");
+    const twins = [`${path}.png`, `${stem}.png`];
+    if (twins.some((name) => found.has(name))) return;
+    try {
+      for (const name of twins) {
+        const png = await read(name);
+        if (png) {
+          found.set(name, png);
+          return;
         }
-        const { w, h } = svgSizeOf(new TextDecoder().decode(bytes));
-        const scale = SIDE / Math.max(w, h);
-        const drawn = await raster(bytes, Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
-        if (drawn) found.set(twins[0]!, drawn);
-      } catch {
-        // An SVG that cannot be drawn is a grey box in the file, and a warning.
       }
-    }),
-  );
+      const { w, h } = svgSizeOf(new TextDecoder().decode(bytes));
+      const scale = SIDE / Math.max(w, h);
+      const drawn = await raster(bytes, Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
+      if (drawn) found.set(twins[0]!, drawn);
+    } catch {
+      // An SVG that cannot be drawn is a grey box in the file, and a warning.
+    }
+  };
+  await eachOf([...found].filter(([path]) => /\.svg$/i.test(path)), "Drawing the icons", twin, job);
 }
