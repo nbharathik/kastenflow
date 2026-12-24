@@ -45,8 +45,7 @@ describe("playing a transition on the canvas", () => {
 
   it("brings the slide in from the side for slide", () => {
     playTransition(page(), "slide", 0.5, null, slide(), theme);
-    expect(frames(0)[0]).toMatchObject({ translate: "30% 0", opacity: 0 });
-    expect(frames(0)[1]).toMatchObject({ translate: "0 0", opacity: 1 });
+    expect(frames(0)).toEqual([{ translate: "100% 0%" }, { translate: "0% 0%" }]);
     expect(options(0).duration).toBe(500);
   });
 

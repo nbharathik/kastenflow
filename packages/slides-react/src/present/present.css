@@ -57,6 +57,18 @@
   perspective: none;
 }
 
+/* reveal.js marks every slide but the current one `hidden`, and still counts on the slides near it being laid out: the one that goes
+   while the new one arrives, the one a morph measures, all of them in the overview. The host's reset may say
+   `[hidden] { display: none !important }`; it says so in the layer `base`, where an important rule wins over every later layer and over
+   rules in none, so the answer to it has to be in that layer too. A slide reveal.js has put away itself stays away, but for the one
+   that goes (transitions.js). */
+@layer base {
+  .ks-show .reveal .slides section[hidden]:not([style*="display: none"]),
+  .ks-show .reveal .slides section.ks-show-going {
+    display: block !important;
+  }
+}
+
 /* The slide is its own; reveal.js gives it a place to be and nothing else. */
 .ks-show .reveal .slides section {
   text-align: left;

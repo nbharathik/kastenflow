@@ -62,6 +62,8 @@ const Section = memo(function Section({ slide, step, drawn, live, ready, plan, i
 export interface DeckTreeProps {
   plan: Plan;
   position: Position;
+  /** Where the audience was on the slide before this one, which stays drawn, at the step it was on, while the new one arrives. */
+  before: Position | null;
   /** The overview is up: every slide is drawn. */
   overview: boolean;
   /** Where the drawing ahead is centred; it may lag behind the position, so that getting to a slide is not held up by the ones near it. */
@@ -70,22 +72,23 @@ export interface DeckTreeProps {
 }
 
 /** The slides and stacks, in order. */
-export function DeckTree({ plan, position, overview, around, imageUrl }: DeckTreeProps): JSX.Element {
+export function DeckTree({ plan, position, before, overview, around, imageUrl }: DeckTreeProps): JSX.Element {
   const arrivals = useMemo(() => arrivalsOf(plan), [plan]);
   const everything = overview || plan.columns.length <= SHORT_DECK;
 
   const columns = plan.columns.map((column, h) => {
     const sections = column.slides.map((slide, v) => {
       const here = h === position.h && v === position.v;
+      const going = !overview && !here && before !== null && h === before.h && v === before.v;
       // The column on the screen is drawn whole; the ones near it, at their top; the rest when they come near.
-      const drawn = here || everything || h === position.h || (Math.abs(h - around) <= DRAW_AHEAD && v === 0);
+      const drawn = here || going || everything || h === position.h || (Math.abs(h - around) <= DRAW_AHEAD && v === 0);
       // The slides one move away (along the row, or down and up a column) have their videos mounted already.
       const ready = !here && !overview && ((h === position.h && Math.abs(v - position.v) === 1) || (v === 0 && Math.abs(h - position.h) === 1));
       return (
         <Section
           key={slide.id}
           slide={slide}
-          step={stepFor(plan, position, h, v)}
+          step={stepFor(plan, going ? before : position, h, v)}
           drawn={drawn}
           live={here && !overview}
           ready={ready}

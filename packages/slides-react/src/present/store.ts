@@ -6,6 +6,8 @@ import { samePosition } from "./plan.ts";
 
 export interface PresentSnapshot {
   position: Position;
+  /** Where it was on the slide before this one: that slide is still on view while the new one arrives. Null at the start. */
+  before: Position | null;
   /** The overview of all slides is up. */
   overview: boolean;
   /** The black screen is up. */
@@ -19,7 +21,7 @@ export class PresentStore {
   private readonly listeners = new Set<() => void>();
 
   constructor(position: Position) {
-    this.current = { position, overview: false, paused: false, white: false };
+    this.current = { position, before: null, overview: false, paused: false, white: false };
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -30,10 +32,11 @@ export class PresentStore {
   getSnapshot = (): PresentSnapshot => this.current;
 
   /** Takes a new state; nothing is told when it is the one held already. Returns whether it changed. */
-  set(next: PresentSnapshot): boolean {
+  set(next: Omit<PresentSnapshot, "before">): boolean {
     const now = this.current;
+    const moved = now.position.h !== next.position.h || now.position.v !== next.position.v;
     if (samePosition(now.position, next.position) && now.overview === next.overview && now.paused === next.paused && now.white === next.white) return false;
-    this.current = next;
+    this.current = { ...next, before: moved ? now.position : now.before };
     for (const listener of [...this.listeners]) listener();
     return true;
   }

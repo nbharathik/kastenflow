@@ -184,7 +184,7 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
     };
     for (const type of MOVES) instance.on(type, commit);
     instance.on("autoanimate", animateMorph as unknown as EventListener);
-    // The transitions reveal.js has no name for (push, wipe, cover ...) are played from the slide the person arrives on.
+    // reveal.js cuts from slide to slide, and the transition of the slide the person arrives on is played over the cut.
     const arrives = transitionListener() as unknown as EventListener;
     instance.on("slidechanged", arrives);
     const made = attachChrome(instance, tools.current as HTMLElement, {
@@ -273,7 +273,7 @@ function SlideShow({ deck, start, imageUrl, onExit, onSlide, sync, onPresenter, 
     >
       <PresentContext.Provider value={context}>
         <RevealDeck className="ks-show-reveal" config={config} onReady={ready}>
-          <DeckTree plan={plan} position={snapshot.position} overview={snapshot.overview} around={around} imageUrl={imageUrl} />
+          <DeckTree plan={plan} position={snapshot.position} before={snapshot.before} overview={snapshot.overview} around={around} imageUrl={imageUrl} />
         </RevealDeck>
       </PresentContext.Provider>
       <div ref={tools} className="ks-show-chrome" />

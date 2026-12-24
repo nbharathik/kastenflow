@@ -100,8 +100,10 @@ function startShow() {
     }
     return known;
   }
-  function showLayers(play) {
+  function showLayers(play, going) {
     reveal.getSlides().forEach(function (section) {
+      // The slide that goes stays at the step it was on while the new one arrives.
+      if (section === going) return;
       var layers = section.querySelectorAll(":scope > .ks-show-layer");
       if (layers.length === 0) return;
       var step = Math.min(section.querySelectorAll(":scope > .fragment.visible").length, layers.length - 1);
@@ -136,14 +138,14 @@ function startShow() {
   }
 
   ["slidechanged", "fragmentshown", "fragmenthidden", "sync"].forEach(function (type) {
-    reveal.on(type, function () {
-      showLayers(type !== "sync");
+    reveal.on(type, function (event) {
+      showLayers(type !== "sync", type === "slidechanged" ? event.previousSlide : null);
       wake();
     });
   });
   addEventListener("online", wake);
   reveal.on("autoanimate", morph.animateMorph);
-  // The transitions reveal.js has no name for (push, wipe, cover ...): reveal.js cuts and these play over the cut.
+  // reveal.js cuts from slide to slide, and the transition of the slide that arrives is played over the cut.
   reveal.on("slidechanged", transitions.transitionListener());
   reveal.initialize().then(function () {
     showLayers(false);

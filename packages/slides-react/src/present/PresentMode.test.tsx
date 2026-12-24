@@ -126,6 +126,24 @@ describe("presenting in reveal.js", () => {
     expect(seen()).toEqual([]);
   });
 
+  it("keeps the slide that was left drawn, at the step it was on, for the time the new one takes to arrive, in a long deck too", async () => {
+    const shape = { type: "shape", id: "late", shape: "rect", x: 0, y: 0, w: 10, h: 10, stepStates: { 0: "hidden", 1: "normal" } } as unknown as Slide["elements"][number];
+    const many = Array.from({ length: 30 }, (_, i) => slide(`s${i + 1}`, i === 0 ? { steps: 1, elements: [shape] } : {}));
+    await show(deckOf(...many));
+    const drawn = (id: string) => host.querySelector(`[data-slide="${id}"] .ks-slide`) !== null;
+    expect([drawn("s1"), drawn("s20")]).toEqual([true, false]);
+    await key(50, "2");
+    await key(48, "0");
+    await key(13, "Enter");
+    await wait();
+    expect(present()).toBe("s20");
+    expect([drawn("s1"), drawn("s2"), drawn("s20")]).toEqual([true, false, true]);
+    expect(host.querySelector('[data-slide="s1"] [data-el="late"]')).toBeNull();
+    await key(39, "ArrowRight");
+    await wait();
+    expect(drawn("s1")).toBe(false);
+  });
+
   it("leaves on Esc, and Esc first puts away the overview", async () => {
     const onExit = await show(deckOf(slide("a"), slide("b")));
     await key(79, "o");
@@ -173,11 +191,12 @@ describe("presenting in reveal.js", () => {
     await show(deckOf(slide("a"), slide("b", { transition: { kind: "fade", duration: 1 } }), slide("c", { transition: { kind: "morph", duration: 0.8 } })));
     const attrs = (id: string) => {
       const section = host.querySelector(`[data-slide="${id}"]`);
-      return { transition: section?.getAttribute("data-transition"), animate: section?.hasAttribute("data-auto-animate"), id: section?.getAttribute("data-auto-animate-id"), duration: section?.getAttribute("data-auto-animate-duration") };
+      return { transition: section?.getAttribute("data-transition"), fx: section?.getAttribute("data-ks-fx"), animate: section?.hasAttribute("data-auto-animate"), id: section?.getAttribute("data-auto-animate-id"), duration: section?.getAttribute("data-auto-animate-duration") };
     };
-    expect(attrs("a")).toMatchObject({ transition: "none", animate: false });
-    expect(attrs("b")).toMatchObject({ transition: "fade", animate: true, id: "morph-b" });
-    expect(attrs("c")).toMatchObject({ transition: "fade", animate: true, id: "morph-b", duration: "0.8" });
+    // reveal.js cuts, and the runtime plays the transition over the cut.
+    expect(attrs("a")).toMatchObject({ transition: "none", fx: null, animate: false });
+    expect(attrs("b")).toMatchObject({ transition: "none", fx: "fade", animate: true, id: "morph-b" });
+    expect(attrs("c")).toMatchObject({ transition: "none", fx: "fade", animate: true, id: "morph-b", duration: "0.8" });
   });
 
   it("follows the presenter's window, and tells it where the audience is", async () => {
