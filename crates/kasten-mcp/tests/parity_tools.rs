@@ -328,7 +328,10 @@ fn list_tasks_takes_the_words_of_a_day_and_set_task_tells_the_next_of_one_that_r
     assert_eq!(next["line"], json!(row["line"].as_u64().unwrap() + 1));
     // The next Monday from today, however late it was ticked.
     let day = next["due"].as_str().unwrap();
-    assert!(day > "2026-06-01" && day >= kasten_core::today().as_str(), "{ticked}");
+    assert!(
+        day > "2026-06-01" && day >= kasten_core::today().as_str(),
+        "{ticked}"
+    );
     let after = k.read(p["path"].as_str().unwrap()).unwrap().text;
     assert!(
         after.contains(&format!(
