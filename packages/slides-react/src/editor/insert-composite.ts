@@ -1,29 +1,70 @@
-// Putting something new on the shown slide: where it goes, and the one
-// operation that adds it. A menu, the insert palette and a dialog all come here.
+// Putting something new on the shown slide: where it goes is `placement.ts`'s
+// answer, and this makes the one step of undo that puts it there. A menu, the
+// insert palette, a paste, a drop and a dialog all come here.
 
 import type { Element } from "@kasten-slides/wasm";
 
 import { toEmbedUrl } from "../embed/embed-url.ts";
 import { type CompositeKind, type Source, compositeSpec, embedSize, newComposite } from "./composite-kinds.ts";
 import { addEmbedPoster } from "./embed-poster.ts";
-import { type Corner, boxFor, masterBoxes, occupiedBy } from "./placement.ts";
+import { type PlaceHow, type PlaceOn, type Placed, placeNew } from "./placement.ts";
 import type { EditorSession } from "./session/session.ts";
 import type { Box } from "./session/types.ts";
 
-/** Where on the shown slide an element of this size goes: the middle of the largest place nothing is in, or the `corner` if it is free. */
-export function freeBox(session: EditorSession, size: { w: number; h: number }, corner?: Corner): Box {
-  const { deck } = session;
+/** The shown slide, for `placement.ts`. */
+export function shownSlide(session: EditorSession): PlaceOn {
+  const { deck, state } = session;
   const { layout, elements } = session.slide;
-  return boxFor(size, [...occupiedBy(deck.theme, layout, elements, deck.size), ...masterBoxes(deck.theme, layout, deck.size)], deck.size, corner);
+  return { theme: deck.theme, layout, elements, size: deck.size, selection: state.selection };
+}
+
+/** Where on the shown slide an element of this size goes when it takes no slot. */
+export const freeBox = (session: EditorSession, size: { w: number; h: number }): Box => placeNew({ ...shownSlide(session), selection: [] }, size).box;
+
+export interface InsertHow extends PlaceHow {
+  /** The middle of it, where the pointer was: it stays there, whatever is free. */
+  at?: { x: number; y: number } | undefined;
 }
 
 /**
- * Adds an element to the shown slide, on top, in the largest free place, at the
- * size given (shrunk if the place is small). It is selected afterwards, and the
- * whole is one step of undo. Resolves to its id.
+ * Adds an element to the shown slide, where `placeNew` says: in the empty slot
+ * it suits, or in the free place, at the size given (shrunk if the place is
+ * small). It is selected afterwards, and the whole is one step of undo.
+ * Resolves to its id.
  */
-export function insertPlaced(session: EditorSession, element: Element, size: { w: number; h: number }, corner?: Corner, at?: { x: number; y: number }): string | undefined {
-  return session.elements.insert([{ ...element, ...(at ? centredAt(session, size, at) : freeBox(session, size, corner)) } as Element])[0];
+export function insertPlaced(session: EditorSession, element: Element, size: { w: number; h: number }, how: InsertHow = {}): string | undefined {
+  if (how.at) return session.elements.insert([{ ...element, ...centredAt(session, size, how.at) } as Element])[0];
+  return putIn(session, placeNew(shownSlide(session), size, how), (box) => element.type === "table" ? tableIn(element, box) : ({ ...element, ...box }) as Element);
+}
+
+/** Puts what `make` makes of the box in the place: in the slot's stead when the place is an empty slot, in one step of undo. Resolves to its id. */
+export function putIn(session: EditorSession, place: Placed, make: (box: Box) => Element): string | undefined {
+  const element = make(place.box);
+  const { slot } = place;
+  if (!slot) return session.elements.insert([element])[0];
+  const slide = session.state.slideId;
+  const at = session.slide.elements.findIndex((e) => e.id === slot.id) + 1;
+  // A group is where its parts are, so it cannot stand for the slot; anything else does, and a change of layout moves it as it moves the slot.
+  const filled = element.type === "group" ? element : ({ ...element, placeholder: slot.role } as Element);
+  const done = session.run(() =>
+    session.core.applyBatch([
+      ["add_elements", { slide, elements: [filled], at }],
+      ["delete_elements", { slide, ids: [slot.id] }],
+    ]),
+  );
+  const ids = (done?.[0]?.output as { ids?: string[] } | undefined)?.ids ?? [];
+  if (ids.length > 0) {
+    session.setTool("select");
+    session.select(ids);
+  }
+  return ids[0];
+}
+
+/** A table made for one box, in another: its columns share the width again. */
+function tableIn(element: Extract<Element, { type: "table" }>, box: Box): Element {
+  const width = element.columns.reduce((sum, column) => sum + column, 0) || 1;
+  const height = element.rows.reduce((sum, row) => sum + (row.height ?? 0), 0) || 1;
+  return { ...element, ...box, columns: element.columns.map((column) => (column * box.w) / width), rows: element.rows.map((row) => ({ ...row, height: ((row.height ?? 0) * box.h) / height })) } as Element;
 }
 
 /** A box of this size with its middle at a point of the slide (where the pointer was), kept on the slide. */
@@ -42,10 +83,10 @@ function centredAt(session: EditorSession, size: { w: number; h: number }, at: {
 export function insertComposite(session: EditorSession, kind: CompositeKind, source?: Source, at?: { x: number; y: number }): string | undefined {
   const link = (kind === "embed" || kind === "video") && source?.address ? toEmbedUrl(source.address) : null;
   if (kind === "embed" || (kind === "video" && link?.kind === "video")) {
-    const id = insertPlaced(session, newComposite("embed", source), embedSize(false, link?.kind === "video"), undefined, at);
+    const id = insertPlaced(session, newComposite("embed", source), embedSize(false, link?.kind === "video"), { slots: "block", at });
     if (id !== undefined && source?.address && link?.kind === "video") void addEmbedPoster(session, id, source.address);
     return id;
   }
   const spec = compositeSpec(kind);
-  return insertPlaced(session, newComposite(kind, source), spec.size, spec.corner, at);
+  return insertPlaced(session, newComposite(kind, source), spec.size, { slots: kind === "code" ? "code" : spec.small ? "none" : "block", fit: spec.fit ?? "contain", corner: spec.corner, at });
 }

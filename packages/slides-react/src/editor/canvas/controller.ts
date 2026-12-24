@@ -18,6 +18,7 @@ import {
 } from "@kasten-slides/canvas";
 
 import { snapAidsOf } from "../aids/snap-aids.ts";
+import { choosePicture } from "../gallery/choose.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { Placement } from "../session/elements.ts";
 import type { Place } from "../table/cells.ts";
@@ -407,7 +408,8 @@ export class CanvasController {
       // A click on an empty slot, or on a locked element, that went nowhere selects it (with Shift or Ctrl it is added or taken away, as
       // for any element). The click after it, on the slot now selected, is the one to write in it.
       if (!g.moved && g.click !== null) {
-        this.session.select([g.click], g.extend ? "toggle" : "replace");
+        // A picture slot has no words to click into: its click is the choice of a picture.
+        if (g.extend || !choosePicture(this.session, this.ui, g.click)) this.session.select([g.click], g.extend ? "toggle" : "replace");
       } else {
         this.lastClick = null;
         this.session.select(state.ids);

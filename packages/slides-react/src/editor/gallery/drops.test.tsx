@@ -6,7 +6,7 @@ import type { HostImage } from "../host.ts";
 import type { EditorSession } from "../session/session.ts";
 import { IMAGE_MIME, droppedImage, startImageDrag } from "./drag.ts";
 import { useImageDrops } from "./drops.ts";
-import { coverCrop } from "./place.ts";
+import { coverCrop } from "./crop.ts";
 import { dragAt, mountGallery, transfer } from "./test-kit.tsx";
 
 afterEach(cleanup);

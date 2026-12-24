@@ -16,6 +16,7 @@ import { useUiState } from "../useUi.ts";
 import { CropLayer } from "../aids/CropLayer.tsx";
 import { GuideLayer } from "../aids/GuideLayer.tsx";
 import { TableEdges } from "../aids/TableEdges.tsx";
+import { choosePicture } from "../gallery/choose.ts";
 import { useImageDrops } from "../gallery/drops.ts";
 import { StepChip } from "../panels/steps/StepChip.tsx";
 import { gridOf, originOf, selectionAt } from "../table/cells.ts";
@@ -23,8 +24,9 @@ import { CellLayer } from "../table/CellLayer.tsx";
 import { CellOutline } from "../table/CellOutline.tsx";
 import { tableKeys } from "../table/keys.ts";
 import "./canvas.css";
+import { useCodeSlot } from "./code-slot.ts";
 import { openContextMenuAt } from "./context-menu.ts";
-import { CanvasController, type PointerInfo, type Target } from "./controller.ts";
+import { CanvasController, type PointerInfo } from "./controller.ts";
 import { CommentMarkers } from "../comments/CommentMarkers.tsx";
 import { DiagramBadges } from "./DiagramBadges.tsx";
 import { DistanceLabels, useAltHeld } from "./DistanceLabels.tsx";
@@ -45,6 +47,8 @@ import { SelectionBar } from "./SelectionBar.tsx";
 import { type Keys, keysOf, useStagePointer } from "./stage-pointer.ts";
 import { useStageZoom } from "./stage-zoom.ts";
 import { TextLayer } from "./TextLayer.tsx";
+import { targetOf } from "./press-target.ts";
+import { spendReady } from "./ready.ts";
 import { typeIntoSelection } from "./type-in.ts";
 import { playTransition } from "./transition-preview.ts";
 import { useLive } from "./useLive.ts";
@@ -52,19 +56,6 @@ import { useLive } from "./useLive.ts";
 export { withOverrides };
 
 const PADDING = 48;
-
-const targetOf = (element: EventTarget | null): Target => {
-  if (!(element instanceof Element)) return { kind: "surface" };
-  const handle = element.closest<HTMLElement>("[data-handle]")?.dataset.handle;
-  if (handle) return { kind: "handle", handle: handle as never };
-  if (element.closest("[data-rotate]")) return { kind: "rotate" };
-  const end = element.closest<HTMLElement>("[data-end]")?.dataset.end;
-  if (end === "start" || end === "end") return { kind: "end", end };
-  // The move handle: of the block whose id it carries, or of the selection when it carries none.
-  const move = element.closest<HTMLElement>("[data-move]");
-  if (move) return { kind: "move", id: move.dataset.move || null };
-  return { kind: "surface" };
-};
 
 /** The slide on its stage: drawn by the renderer, with the selection, handles and guides over it, and the text editor when a box is open. */
 export function SlideCanvas({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
@@ -149,6 +140,8 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
     wasEditing.current = state.editing !== null;
   }, [state.editing]);
 
+  useCodeSlot(session, state.editing);
+
   // A fixed zoom is what the person asked for; "fit" is only what fits, so the toolbar can say what it is.
   useEffect(() => {
     ui.setFitZoom(fit);
@@ -202,6 +195,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
       return;
     }
     stage.current?.focus({ preventScroll: true });
+    spendReady(session);
     // Anywhere else a press ends the edit, and goes on as a press on the slide: on empty space it clears the selection, on another
     // block it selects that one. (The state read here is the one drawn last, so the live one is asked, not `state`.)
     if (session.state.editing !== null) session.stopEditing();
@@ -248,6 +242,8 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
       // Inside a group, Escape goes up one level (and selects the group left); at the top it clears the selection.
       if (state.inside.length > 0) return took(() => session.leaveGroup());
       if (state.selection.length > 0) return took(() => session.select([]));
+      // A blank slide just added waits for its title: Escape makes letters the tools again.
+      if (spendReady(session)) return event.preventDefault();
       // Nothing left to cancel: the way out of the slide for the keyboard is the filmstrip, at its current slide. In full screen the key is
       // what leaves it, and with no filmstrip shown there is nowhere to go, so it goes on. Moving the focus cancels nothing, so the key is
       // not claimed: a host that listens for an Escape the editor did not need still hears it.
@@ -280,6 +276,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
     } else if ((event.key === "Enter" || event.key === "F2") && state.selection.length === 1) {
       event.preventDefault();
       const only = session.scope.find((e) => e.id === state.selection[0]);
+      if (choosePicture(session, ui, only?.id)) return;
       if (only && (only.type === "text" || only.type === "shape") && !only.locked) session.startEditing(only.id);
       // Enter on a group goes into it, as a double click does, and takes the first thing it holds.
       else if (only?.type === "group" && event.key === "Enter") session.enterGroup(only.id, only.children[0]?.id);

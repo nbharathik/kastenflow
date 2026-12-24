@@ -9,7 +9,8 @@ import { Plugin } from "prosemirror-state";
 import { backspaceStart, enter, indent, moveParagraphs, setAlign, softBreak, toggleList } from "./block-commands.ts";
 import { linkAtSelection } from "./format-state.ts";
 import { type Command, clearFormatting, toggleFlag, toggleScript } from "./mark-commands.ts";
-import { type EditorContext, wholeText } from "./selection-info.ts";
+import { attrsOf } from "./schema.ts";
+import { type EditorContext, selectedParagraphs, wholeText } from "./selection-info.ts";
 
 /** What the editor's keys ask of whoever hosts it. */
 export interface KeyHooks {
@@ -24,6 +25,8 @@ export interface KeyHooks {
    * to another cell, and Shift+Enter is the paragraph break. The other keys are the text's.
    */
   cellKeys?: CellKeys;
+  /** For a box on a slide: Tab and Enter may go on to the next box. Without them they are the text's own. */
+  boxKeys?: BoxKeys;
 }
 
 /** What the table does with the keys that move between cells. */
@@ -31,6 +34,20 @@ export interface CellKeys {
   tab(back: boolean): void;
   enter(): void;
 }
+
+/** What the slide does with the keys that go from one box to the next. Each answers whether it took the key; when not, it is the text's. */
+export interface BoxKeys {
+  /** Tab outside a list (in one it indents the item); `back` for Shift+Tab. */
+  tab(back: boolean): boolean;
+  /** Enter, wherever the caret is. */
+  enter(): boolean;
+}
+
+/** Whether the selection begins in an item of a list. */
+const inList: Command = (state) => {
+  const first = selectedParagraphs(state)[0];
+  return first !== undefined && attrsOf(first.node).list !== null;
+};
 
 /**
  * The key bindings. Shifted keys arrive in upper case (or as a symbol, for
@@ -80,6 +97,13 @@ export function keyBindings(ctx: EditorContext, hooks: KeyHooks): Record<string,
     return true;
   });
   bind(["Mod-\\"], clearFormatting);
+  const box = hooks.boxKeys;
+  if (box) {
+    bind(["Tab"], (state, dispatch) => (!inList(state) && box.tab(false)) || indent(1)(state, dispatch));
+    bind(["Shift-Tab"], (state, dispatch) => (!inList(state) && box.tab(true)) || indent(-1)(state, dispatch));
+    const text = enter(ctx, hooks.autoLinks);
+    bind(["Enter"], (state, dispatch) => box.enter() || text(state, dispatch));
+  }
   // In a cell the keys that move between cells are the table's; the paragraph break moves to Shift-Enter.
   const cell = hooks.cellKeys;
   if (cell) {

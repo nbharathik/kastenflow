@@ -7,7 +7,8 @@ import { Icon } from "../ui/Icon.tsx";
 import { useEditorValue } from "../useEditor.ts";
 
 /**
- * Where saving stands. Saved, saving and unsaved are a quiet word; an error
+ * Where saving stands. Saved and saving (a change that waits a moment to be
+ * written is on its way too) are a quiet word, the same a host says; an error
  * says why and offers to try again; a conflict, where the file changed under
  * the editor and saving is paused until the person chooses, is a banner that
  * cannot be missed.
@@ -53,7 +54,7 @@ export function SaveStatus({ session }: { session: EditorSession }): JSX.Element
   return (
     <span className={`ks-save is-${saving.status}`} role="status">
       {saving.status === "saved" ? <Icon name="check" size={14} /> : null}
-      <span className="ks-save-text">{saving.status === "saved" ? "Saved" : saving.status === "saving" ? "Saving…" : "Unsaved changes"}</span>
+      <span className="ks-save-text">{saving.status === "saved" ? "Saved" : "Saving…"}</span>
     </span>
   );
 }

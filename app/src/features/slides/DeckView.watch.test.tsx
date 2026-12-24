@@ -70,7 +70,7 @@ const view = (path: string) => (
     <DeckView path={path} />
   </PaneContext.Provider>
 );
-const session = () => ({ receive: vi.fn(), flush: vi.fn(async () => {}) });
+const session = () => ({ receive: vi.fn(), flush: vi.fn(async () => {}), state: { saving: { status: "saved" }, deck: { title: "Talk" } }, subscribe: () => () => {} });
 const hand = (s: unknown) => act(() => (last().onSession as (s: unknown, u: unknown) => void)(s, { openDock: vi.fn() }));
 const changed = (path: string) => act(() => void [...watchers].forEach((listener) => listener([path])));
 

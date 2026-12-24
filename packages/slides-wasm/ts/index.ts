@@ -12,4 +12,5 @@ export type { LintOptions } from "./lint.ts";
 export { draftStoryboard, pageBlocks, pageBody, pageFingerprint, pageLink, pageMadeOf, pageSection, pageSections } from "./pages.ts";
 export type { StoryPage } from "./pages.ts";
 export { citationOrder, closestReference, referenceList, referencesVersion, setReferences, subscribeReferences } from "./references.ts";
+export { UNTITLED } from "./untitled.ts";
 export type * from "./generated/index.ts";
