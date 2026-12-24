@@ -11,6 +11,7 @@ import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardView } from
 import type { BundleOps } from "./bundle-types";
 import type { CollectionOps } from "./collection-types";
 import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, SaveDecksRequest } from "./deck-types";
+import type { AnimationOps } from "./animation-types";
 import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
 import type { HealthOps } from "./health-types";
@@ -78,6 +79,9 @@ export { saveDecksWasStale } from "./deck-types";
 // Diagrams (a `.drawio` source and its `.drawio.svg` picture): see diagram-types.ts.
 export type { DiagramFile, DiagramInfo, DiagramMoved, DiagramOps, DiagramPreview, DiagramSaved } from "./diagram-types";
 
+// Animations (a picture with a program in it): see animation-types.ts.
+export type { AnimationDoc, AnimationInfo, AnimationOps, NewAnimation } from "./animation-types";
+
 // The gallery's pictures: see asset-types.ts.
 export type { AddedAsset, AssetEdit, AssetInfo, AssetOps, AssetSourceName, AssetUsage, ClipRect, DeckUse, NewAsset, PdfClip, SlideUse, UsePlace } from "./asset-types";
 
@@ -118,6 +122,7 @@ export interface VaultClient
     ReplaceOps,
     GraphOps,
     DiagramOps,
+    AnimationOps,
     ProjectOps,
     CollectionOps,
     AnnotationOps,

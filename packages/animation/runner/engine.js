@@ -3,7 +3,7 @@
 (() => {
   "use strict";
   const A = window.__anim;
-  const { api, attr, svg } = A;
+  const { api, svg } = A;
 
   const guarded = (run, ...args) => {
     A.theirs = true;

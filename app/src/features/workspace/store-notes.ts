@@ -165,6 +165,10 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
         get().toast(`Restored “${titleOfPath(path)}”`, { label: "Open", run: () => get().openPath(path) });
         return;
       }
+      if (trashed.endsWith(".animation.svg")) {
+        if (await attempt((c) => c.restoreAnimation(trashed))) get().toast("Restored the animation");
+        return;
+      }
       if (trashed.endsWith(".canvas")) {
         const path = await attempt((c) => c.restoreBoard(trashed));
         if (!path) return;

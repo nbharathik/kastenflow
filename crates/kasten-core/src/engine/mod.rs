@@ -13,6 +13,7 @@ mod agent_policy;
 mod agent_refusals;
 mod agent_review;
 mod ai_actions;
+mod animations;
 mod annotations;
 mod asset_add;
 mod asset_files;

@@ -2,7 +2,7 @@
 // the library), turning an open page into one without touching its text, going
 // back, keeping one as a template, saving a copy, and showing one full screen.
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../../lib/store";
 import { usePageLayouts } from "../../workspace/page/page-layout";
@@ -12,9 +12,9 @@ import { forgetSnapshot, record, recorderFor } from "./snapshot";
 import { FakeAuthor } from "./test-support/fake-author";
 import { EXPORT_NEEDS_VIEW } from "./words";
 
-const mocks = vi.hoisted(() => ({ session: null as null | { editHeader: ReturnType<typeof vi.fn>; flush: ReturnType<typeof vi.fn> }, undo: vi.fn(), fill: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: null as null | { editHeader: ReturnType<typeof vi.fn>; flush: Mock<() => Promise<void>> }, undo: vi.fn(), fill: vi.fn() }));
 
-vi.mock("../../workspace/page/open-page", () => ({ pageFor: () => mocks.session, flushPath: () => mocks.session?.flush() }));
+vi.mock("../../workspace/page/open-page", () => ({ pageFor: () => mocks.session, flushPath: async () => mocks.session?.flush() }));
 vi.mock("../../workspace/reload", () => ({ reloadLists: vi.fn(async () => {}) }));
 vi.mock("../../../lib/fullscreen", () => ({
   fillScreen: async (onLeft: () => void) => {

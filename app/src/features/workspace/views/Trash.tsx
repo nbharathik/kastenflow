@@ -128,9 +128,11 @@ export function Trash() {
             ? vault.restoreDeck(trashed)
             : trashed.endsWith(".drawio") || trashed.endsWith(".drawio.svg")
               ? vault.restoreDiagram(trashed)
-              : trashed.endsWith(".yaml")
-                ? vault.restoreCollection(trashed)
-                : vault.restore(trashed));
+              : trashed.endsWith(".animation.svg")
+                ? vault.restoreAnimation(trashed)
+                : trashed.endsWith(".yaml")
+                  ? vault.restoreCollection(trashed)
+                  : vault.restore(trashed));
         back += 1;
       } catch (err) {
         toast(err instanceof Error ? err.message : String(err), "failed");

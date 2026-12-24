@@ -11,6 +11,7 @@ import { tauriBatch } from "./batch-tauri";
 import { tauriBundles } from "./bundles-tauri";
 import type { ClipOutcome } from "./collection-types";
 import { tauriCollections } from "./collections-tauri";
+import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
 import { tauriHealth } from "./health-tauri";
 import { tauriJournals } from "./journal-tauri";
@@ -230,6 +231,7 @@ export function tauriVault(label: string): VaultClient {
     acceptAgentMarks: (path) => invoke<void>("accept_agent_marks", { path }),
     agentMarked: (paths) => invoke<string[]>("agent_marked", { paths }),
     ...tauriDiagrams,
+    ...tauriAnimations,
     ...tauriProjects,
     ...tauriCollections,
     ...tauriAnnotations,

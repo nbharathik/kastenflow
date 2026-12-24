@@ -6,6 +6,8 @@
 //! the app and served only to a live generator frame; the code itself is never a file anywhere and
 //! never gets a way to the vault, the network or a command.
 //!
+//! The page an animation runs in (`animation.html`) comes the same way, whole in one file (`animation`).
+//!
 //! Whether agent-written code may run is the person's, kept here by deck and code hash (see `settings`); the
 //! commands are the window's alone, like every command (a frame can call none).
 
@@ -39,6 +41,7 @@ pub fn file(rest: &[String]) -> Option<(String, Vec<u8>)> {
         return None;
     }
     let text = match name.as_str() {
+        "animation.html" => super::animation::page(),
         "runner.html" => RUNNER_HTML,
         "runner.js" => RUNNER_JS,
         "kit.js" => KIT_JS,
