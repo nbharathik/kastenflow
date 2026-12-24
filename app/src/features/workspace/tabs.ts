@@ -122,15 +122,19 @@ export function focusPane(layout: Layout, paneId: string): Layout {
   return layout.panes.some((p) => p.id === paneId) ? { ...layout, focus: paneId } : layout;
 }
 
+/** Remembers tabs that close, for reopening: the last one given comes back
+ * first. A pane with many tabs is remembered whole. */
+const remembered = (layout: Layout, tabs: readonly Tab[]): Layout["closed"] => [...layout.closed, ...tabs.map(closedTab)].slice(-Math.max(MAX_CLOSED, tabs.length));
+
 /** Closes a tab (pinned ones stay). A pane's last tab closes the pane, or
  * in the only pane goes home. */
 export function closeTab(layout: Layout, paneId: string, tabId: string): Layout {
   const pane = layout.panes.find((p) => p.id === paneId);
   const tab = pane?.tabs.find((t) => t.id === tabId);
   if (!pane || !tab || tab.pinned) return layout;
-  const closed = [...layout.closed, closedTab(tab)].slice(-MAX_CLOSED);
+  if (pane.tabs.length === 1 && layout.panes.length > 1) return closePane(layout, paneId);
+  const closed = remembered(layout, [tab]);
   if (pane.tabs.length === 1) {
-    if (layout.panes.length > 1) return { ...closePane(layout, paneId), closed };
     const fresh = newTab(HOME);
     return { ...withPane(layout, paneId, () => ({ ...pane, tabs: [fresh], active: fresh.id })), closed };
   }
@@ -154,7 +158,7 @@ export function reopenTab(layout: Layout): Layout {
   const tab = reopened(last, from);
   const closed = layout.closed.slice(0, -1);
   if (pane.tabs.some((t) => samePlace(t.place, tab.place))) return { ...openTab(layout, tab.place), closed };
-  return { ...withPane(layout, pane.id, (p) => ({ ...p, tabs: after(p, from.id, tab), active: tab.id })), closed };
+  return { ...withPane(layout, pane.id, (p) => ({ ...p, tabs: pinnedFirst(after(p, from.id, tab)), active: tab.id })), closed };
 }
 
 /** A new pane with `tab`, right of the one at `index`, of which it takes half the width. */
@@ -191,6 +195,7 @@ export function openRight(layout: Layout, place: Place, replace = false): Layout
   return openTab(layout, place, right.id);
 }
 
+/** Closes a pane with its tabs, pinned ones too. Reopening brings them back one by one, the one that was shown first. */
 export function closePane(layout: Layout, paneId: string): Layout {
   if (layout.panes.length === 1) return layout;
   const index = layout.panes.findIndex((p) => p.id === paneId);
@@ -203,7 +208,9 @@ export function closePane(layout: Layout, paneId: string): Layout {
     .filter((p) => p.id !== paneId)
     .map((p, i) => (i === heir && closing ? { ...p, size: (p.size ?? 1) + (closing.size ?? 1) } : p));
   const focus = layout.focus === paneId ? panes[heir]!.id : layout.focus;
-  return { ...layout, panes, focus };
+  const shown = (tab: Tab) => tab.id === closing?.active;
+  const closed = remembered(layout, [...(closing?.tabs ?? [])].sort((a, b) => Number(shown(a)) - Number(shown(b))));
+  return { panes, focus, closed };
 }
 
 /** Sets panes' shares of the width (see `Pane.size`); anything but a
