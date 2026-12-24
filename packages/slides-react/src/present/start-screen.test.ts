@@ -13,7 +13,7 @@ import { memorySyncPair } from "./sync.ts";
 
 const slide = (id: string): Slide => ({ id, layout: "blank", elements: [] });
 const deck: Deck = { ...plainDeck([]).deck, slides: [slide("a"), slide("b"), slide("c")] };
-const session = (current = "b"): EditorSession => ({ deck, state: { slideId: current }, exports: {} }) as unknown as EditorSession;
+const session = (current = "b"): EditorSession => ({ deck, state: { slideId: current }, exports: {}, goTo: vi.fn() }) as unknown as EditorSession;
 const host = (extra: Partial<SlidesHost> = {}): SlidesHost => ({ save: async () => ({ status: "saved" }), imageUrl: () => undefined, addImage: async () => "", deliver: async () => {}, notify: vi.fn(), ...extra });
 
 /** Starts a show the way the editor does, with the page's updates counted as the test environment wants. */

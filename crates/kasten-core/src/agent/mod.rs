@@ -4,6 +4,7 @@
 //! the engine, next to the ops they guard.
 
 mod change_set;
+mod counts;
 mod import;
 mod op;
 mod proposal;
@@ -14,6 +15,7 @@ pub use change_set::{
     ApplyOutcome, ChangeSet, Dropped, FileKind, MAX_STAGED_BYTES, MAX_STAGED_FILES, NewFile,
     StagedAsset, StagedFile, Step,
 };
+pub use counts::{Counts, is_own_name, same_agent};
 pub use import::{DeckImport, ImportedDeck};
 pub use op::{AgentOp, SmartNewFile};
 pub use proposal::{PROPOSALS, Proposal, ProposalStatus, Target};

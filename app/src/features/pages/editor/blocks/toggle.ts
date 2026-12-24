@@ -11,11 +11,11 @@
 // the body blocks and the closing HTML block. `findToggles` pairs them up, for
 // the remark transform here and for the lossless layer's block ranges.
 
-import { wrapIn } from "@milkdown/kit/prose/commands";
-import type { Node } from "@milkdown/kit/prose/model";
-import { $command, $nodeSchema, $remark } from "@milkdown/kit/utils";
+import { $command, $nodeSchema, $remark, $view } from "@milkdown/kit/utils";
 
+import type { RemarkProcessor } from "../remark-context";
 import { eachParent, htmlBlockValue, type MdNode } from "./mdast";
+import { inlineMarkdown, isBlankBody, titleIn, titleMarkdown } from "./titles";
 
 const OPENER = /^<details(\s+open)?\s*>\s*(?:<summary>([\s\S]*?)<\/summary>)?$/i;
 const SUMMARY = /^<summary>([\s\S]*?)<\/summary>$/i;
@@ -71,31 +71,21 @@ export function findToggles<T>(children: readonly T[], htmlOf: (child: T) => str
   return spans;
 }
 
-export interface ToggleAttrs {
-  open: boolean;
-  summary: string;
-}
-
-/** A toggle from pasted HTML. Its summary goes into the page's HTML as it
- * is, so a line break, or a tag that would end the toggle or run a script,
- * can't come with it. */
-export function pastedToggle(data: DOMStringMap): ToggleAttrs {
-  return { open: data.open === "true", summary: safeSummary(data.summary ?? "") };
-}
-
-/** A title as it may go into the page's HTML: on one line, and with no tag that would end the title or the
- * toggle (`</summary>`, `</details>`) or run a script, which are written as text. Anything else stays as it is. */
-function safeSummary(text: string): string {
-  const summary = text.replace(/[\r\n]+/g, " ");
+/** A title as it may go into the page's HTML: no `<` the person typed can begin a tag there, so none ends the title
+ * or the toggle (`</summary>`, `</details>`) or runs a script. The tags of formatting (`<u>`) stay. */
+export function safeSummary(text: string): string {
+  const summary = text.replace(/[\r\n]+/g, " ").replace(/\\</g, "&lt;");
   return /<\/?(summary|details|script|style|iframe|object|embed)\b/i.test(summary) ? summary.replace(/</g, "&lt;").replace(/>/g, "&gt;") : summary;
 }
 
-export function toggleOpener({ open, summary }: ToggleAttrs): string {
+export function toggleOpener(open: boolean, summary: string): string {
   return `<details${open ? " open" : ""}>\n<summary>${safeSummary(summary)}</summary>`;
 }
 
-// unified plugins receive an untyped `this` processor.
-export const remarkToggle = $remark("kastenToggle", () => function (this: unknown) {
+const toggleHeader = (node: MdNode, _parent: unknown, state: Parameters<typeof titleMarkdown>[1], info: unknown) => toggleOpener(node.open === true, titleMarkdown(node, state, info, ">", "<"));
+
+export const remarkToggle = $remark("kastenToggle", () => function (this: RemarkProcessor) {
+  (this.data().toMarkdownExtensions ??= []).push({ handlers: { toggleHeader } });
   return (tree: unknown) => {
     eachParent(tree as MdNode, (parent) => {
       if (!BLOCK_PARENTS.has(parent.type)) return;
@@ -105,7 +95,8 @@ export const remarkToggle = $remark("kastenToggle", () => function (this: unknow
       let k = 0;
       for (const s of spans) {
         children.push(...parent.children.slice(k, s.start));
-        children.push({ type: "toggle", open: s.open, summary: s.summary, children: parent.children.slice(s.bodyStart, s.end) });
+        const title: MdNode = { type: "toggleTitle", children: inlineMarkdown(this, s.summary) };
+        children.push({ type: "toggle", open: s.open, children: [title, ...parent.children.slice(s.bodyStart, s.end)] });
         k = s.end + 1;
       }
       children.push(...parent.children.slice(k));
@@ -114,29 +105,42 @@ export const remarkToggle = $remark("kastenToggle", () => function (this: unknow
   };
 });
 
-export const isBlankBody = (node: Node) =>
-  node.childCount === 1 && node.firstChild?.type.name === "paragraph" && node.firstChild.content.size === 0;
+export const toggleTitleSchema = $nodeSchema("toggle_title", () => ({
+  content: "inline*",
+  defining: true,
+  selectable: false,
+  parseDOM: [{ tag: "summary" }],
+  toDOM: () => ["summary", 0],
+  parseMarkdown: {
+    match: (node) => node.type === "toggleTitle",
+    runner: (state, node, type) => {
+      state.openNode(type);
+      state.next(node.children);
+      state.closeNode();
+    },
+  },
+  // Written by the toggle around it, as part of its first line.
+  toMarkdown: { match: (node) => node.type.name === "toggle_title", runner: () => {} },
+}));
+
+/** On the page the title is a plain line: `<summary>` only means something inside `<details>`. */
+export const toggleTitleView = $view(toggleTitleSchema.node, () => () => {
+  const dom = document.createElement("div");
+  dom.className = "kasten-toggle-title";
+  return { dom, contentDOM: dom };
+});
 
 export const toggleSchema = $nodeSchema("toggle", () => ({
   group: "block",
-  content: "block+",
+  content: "toggle_title block+",
   defining: true,
-  attrs: { open: { default: false }, summary: { default: "" } },
-  parseDOM: [
-    {
-      tag: "div[data-toggle]",
-      getAttrs: (dom) => pastedToggle((dom as HTMLElement).dataset),
-    },
-  ],
-  toDOM: (node) => [
-    "div",
-    { class: "kasten-toggle", "data-toggle": "", "data-open": String(node.attrs.open), "data-summary": node.attrs.summary },
-    0,
-  ],
+  attrs: { open: { default: false } },
+  parseDOM: [{ tag: "details", getAttrs: (dom) => ({ open: (dom as HTMLElement).hasAttribute("open") }) }],
+  toDOM: (node) => ["details", node.attrs.open ? { open: "" } : {}, 0],
   parseMarkdown: {
     match: (node) => node.type === "toggle",
     runner: (state, node, type) => {
-      state.openNode(type, { open: node.open, summary: node.summary });
+      state.openNode(type, { open: node.open });
       state.next(node.children);
       state.closeNode();
     },
@@ -144,12 +148,23 @@ export const toggleSchema = $nodeSchema("toggle", () => ({
   toMarkdown: {
     match: (node) => node.type.name === "toggle",
     runner: (state, node) => {
-      state.addNode("html", undefined, toggleOpener(node.attrs as ToggleAttrs));
+      const title = titleIn(node);
+      state.openNode("toggleHeader", undefined, { open: node.attrs.open });
+      if (title) state.next(title.content);
+      state.closeNode();
       if (!isBlankBody(node)) state.next(node.content);
       state.addNode("html", undefined, "</details>");
     },
   },
 }));
 
-/** Wraps the current block in a collapsed toggle. */
-export const wrapInToggleCommand = $command("WrapInToggle", (ctx) => () => wrapIn(toggleSchema.type(ctx), { open: false, summary: "" }));
+/** Puts the current block in the body of a new toggle. */
+export const wrapInToggleCommand = $command("WrapInToggle", (ctx) => () => (state, dispatch) => {
+  const { $from, $to } = state.selection;
+  const range = $from.blockRange($to);
+  if (!range) return false;
+  const body = range.parent.content.cut(range.start - range.$from.start(range.depth), range.end - range.$from.start(range.depth));
+  const toggle = toggleSchema.type(ctx).createChecked(null, body.addToStart(toggleTitleSchema.type(ctx).create()));
+  dispatch?.(state.tr.replaceWith(range.start, range.end, toggle).scrollIntoView());
+  return true;
+});

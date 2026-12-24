@@ -159,11 +159,13 @@ describe("pasting words", () => {
     expect(session.state.selection).toEqual([id]);
   });
 
-  it("makes the box in the middle of the slide when it is not told where, and keeps it on the slide", async () => {
+  it("makes the box in the free place when it is not told where, and keeps it on the slide", async () => {
     const { session, at } = await open();
     const { w, h } = session.deck.size;
-    const [middle] = session.clipboard.pasteText("Hello");
-    expect(at(middle!).x! + at(middle!).w! / 2).toBeCloseTo(w / 2, 0);
+    const before = session.slide.elements;
+    const free = at(session.clipboard.pasteText("Hello")[0]!);
+    // On nothing that was there.
+    expect(before.filter((e) => e.x! < free.x! + free.w! && free.x! < e.x! + e.w! && e.y! < free.y! + free.h! && free.y! < e.y! + e.h!)).toEqual([]);
     const [edge] = session.clipboard.pasteText("Hello", { x: w - 5, y: h - 5 });
     expect(at(edge!).x! + at(edge!).w!).toBeLessThanOrEqual(w);
     expect(at(edge!).y! + at(edge!).h!).toBeLessThanOrEqual(h);

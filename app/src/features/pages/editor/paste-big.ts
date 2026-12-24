@@ -66,8 +66,12 @@ export function onBigPasteSettled(view: EditorView, fn: () => void): () => void 
   return () => void set.delete(fn);
 }
 
+/** When the paste going in at this moment began, so that all its pieces undo as one; null between pieces. */
+let now: { at: number; first: boolean } | null = null;
+export const pasteTime = () => now;
+
 /** Moves the caret to the paste's own place, if the person moved it, and pastes there. Returns the person's caret, mapped past the piece. */
-function pasteAt(view: EditorView, piece: string, spot: number | null): { from: number; to: number } | null {
+function pasteAt(view: EditorView, piece: string, spot: number | null, began: number): { from: number; to: number } | null {
   let keep: { from: number; to: number } | null = null;
   if (spot !== null) {
     const { selection, doc } = view.state;
@@ -79,7 +83,12 @@ function pasteAt(view: EditorView, piece: string, spot: number | null): { from: 
   }
   const sizeBefore = view.state.doc.content.size;
   const place = view.state.selection.from;
-  view.pasteText(piece);
+  now = { at: began, first: spot === null };
+  try {
+    view.pasteText(piece);
+  } finally {
+    now = null;
+  }
   if (!keep) return null;
   const delta = view.state.doc.content.size - sizeBefore;
   const move = (p: number) => (p >= place ? p + delta : p);
@@ -91,11 +100,12 @@ function pasteAt(view: EditorView, piece: string, spot: number | null): { from: 
  * the person's caret is put back after each piece, so a caret moved meanwhile never scatters the text. */
 export async function pasteInPieces(view: EditorView, text: string, turn: () => Promise<void> = nextTurn): Promise<void> {
   const pieces = piecesOf(text);
+  const began = Date.now();
   busy.add(view);
   try {
     for (let i = 0; i < pieces.length; i++) {
       if (view.isDestroyed) return;
-      const caret = pasteAt(view, pieces[i]!, i === 0 ? null : (key.getState(view.state)?.pos ?? null));
+      const caret = pasteAt(view, pieces[i]!, i === 0 ? null : (key.getState(view.state)?.pos ?? null), began);
       if (view.isDestroyed) return;
       // Remember the end of this piece as the place of the next; give the caret back to the person.
       let tr = view.state.tr.setMeta(key, { pos: view.state.selection.to }).setMeta("addToHistory", false);

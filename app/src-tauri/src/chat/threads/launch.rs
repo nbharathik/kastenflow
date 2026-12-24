@@ -8,7 +8,7 @@ use kasten_core::{Instant, Kasten};
 
 use super::queue::Linked;
 use super::send::{Profile, Work, compose};
-use super::{Begun, Chats, Settled, repair};
+use super::{Begun, Chats, Kept, Settled, repair};
 use crate::chat::attach::Resolved;
 use crate::chat::event::{ChatEvent, EventKind, Events};
 use crate::chat::model::{Message, Model};
@@ -32,18 +32,20 @@ pub(super) fn queued_event(
 
 /// Ends a turn that was dropped half way (a panic, the app closing): the
 /// thread is free again and the window hears why.
-struct Guard {
-    chats: Chats,
-    events: Arc<dyn Events>,
-    chat: String,
-    turn: String,
-    armed: bool,
+pub(super) struct Guard {
+    pub chats: Chats,
+    pub events: Arc<dyn Events>,
+    pub chat: String,
+    pub turn: String,
+    pub armed: bool,
+    /// How long the conversation was before the turn's own message, once that is in it.
+    pub before: Option<usize>,
 }
 
 impl Drop for Guard {
     fn drop(&mut self) {
         if self.armed {
-            self.chats.abort(&self.chat, &self.turn);
+            self.chats.abort(&self.chat, &self.turn, self.before);
             let mut event = ChatEvent::new(&self.chat, &self.turn, EventKind::Error);
             event.error = Some("The chat stopped unexpectedly".to_owned());
             self.events.emit(event);
@@ -131,24 +133,11 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
         chat: chat.clone(),
         turn: begun.turn.clone(),
         armed: true,
+        before: None,
     };
     let work = async move {
         // The whole guard, not just the field set below, lives in the work.
         let mut guard = guard;
-        // As many chats work at once as the person allows; the rest wait here, and say so.
-        let Some(_place) = chats
-            .take_place(events.as_ref(), &chat, &begun.turn, &begun.cancel)
-            .await
-        else {
-            // Stopped while it waited: nothing ran, so the message can be sent again.
-            let _ = chats.settle(&chat, &begun.turn, None, &Ending::Done { stopped: true });
-            guard.armed = false;
-            let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Done);
-            event.stopped = Some(true);
-            events.emit(event);
-            chats.persist(&chat);
-            return;
-        };
         let mut messages = begun.messages;
         let mut plan = begun.plan;
         repair(&mut messages);
@@ -184,6 +173,34 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
                 }
             }
         }
+        // Kept before anything is asked: a chat the app closes on while it waits or thinks goes on from here.
+        guard.before = (messages.len() > before).then_some(before);
+        chats.checkpoint(&chat, &begun.turn, &messages, &plan);
+        // As many chats work at once as the person allows; the rest wait here, and say so.
+        let Some(_place) = chats
+            .take_place(events.as_ref(), &chat, &begun.turn, &begun.cancel)
+            .await
+        else {
+            // Stopped while it waited: nothing ran, so the message can be sent again.
+            let kept = Kept {
+                session: &begun.session,
+                unanswered: messages.len() > before,
+                messages,
+                plan,
+            };
+            let _ = chats.settle(
+                &chat,
+                &begun.turn,
+                Some(kept),
+                &Ending::Done { stopped: true },
+            );
+            guard.armed = false;
+            let mut event = ChatEvent::new(&chat, &begun.turn, EventKind::Done);
+            event.stopped = Some(true);
+            events.emit(event);
+            chats.persist(&chat);
+            return;
+        };
         let mut tools = kasten_mcp::tools::specs();
         tools.push(plan::spec());
         let link = Linked {
@@ -208,19 +225,22 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
         };
         let ending = loop {
             let ending = turn.run(&model, &mut messages, &mut plan).await;
-            // A turn that got no answer leaves no trace, so the message can be
-            // sent again.
-            if fresh && messages.len() == before + 1 {
-                messages.truncate(before);
-            }
-            let kept = Some((&begun.session, messages.clone(), plan.clone()));
-            match chats.settle(&chat, &begun.turn, kept, &ending) {
+            let kept = Kept {
+                session: &begun.session,
+                messages: messages.clone(),
+                plan: plan.clone(),
+                unanswered: fresh
+                    && messages.len() == before + 1
+                    && messages.last().is_some_and(Message::is_user),
+            };
+            match chats.settle(&chat, &begun.turn, Some(kept), &ending) {
                 Settled::Over => break ending,
                 Settled::More(waiting) => {
                     for queued in waiting {
                         queued_event(events.as_ref(), &chat, &begun.turn, &queued.text, true);
                         messages.push(queued.message);
                     }
+                    chats.checkpoint(&chat, &begun.turn, &messages, &plan);
                 }
             }
         };

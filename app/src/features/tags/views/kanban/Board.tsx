@@ -136,7 +136,7 @@ export function Board({ tag, schema, view, notes, onChange, def, project = null,
       <div ref={root} className="kasten-kanban">
         {!bare && <BoardBar view={view} schema={schema} onChange={onChange} />}
         {columns.length > 0 ? (
-          <div className="kasten-kanban-board" data-board>
+          <div className="kasten-kanban-board" data-board data-keep-scroll={`board ${tag}`}>
             {columns.map((column) => (
               <BoardColumn key={columnKey(column.value)} column={column} def={def} defs={defs} colorBy={colorBy} today={today} />
             ))}

@@ -43,10 +43,10 @@ export class StepLog {
   }
 
   /**
-   * The engine changed. `replay` says whether it was an undo or a redo; otherwise a change of `operation` was made, unless it
-   * changed nothing (the engine keeps no step for that).
+   * The engine changed. `replay` says whether it was an undo or a redo; otherwise a change of `operation` was made. `unlisted` is one the
+   * engine keeps no step for: it changed nothing, or it is part of the step before it (the next words typed in a box, the next nudge).
    */
-  note(replay: "undo" | "redo" | null, operation: string | undefined, empty = false): void {
+  note(replay: "undo" | "redo" | null, operation: string | undefined, unlisted = false): void {
     if (replay === "undo") {
       this.done = Math.max(0, this.done - 1);
       return;
@@ -55,7 +55,7 @@ export class StepLog {
       this.done = Math.min(this.steps.length, this.done + 1);
       return;
     }
-    if (empty || !operation) return;
+    if (unlisted || !operation) return;
     this.steps.length = this.done;
     this.counter += 1;
     this.steps.push({ id: this.counter, operation, label: stepName(operation) ?? operation });

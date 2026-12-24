@@ -35,16 +35,16 @@ ai:
 - `format` says which version of this document the files follow. KastenFlow does not open a vault with a newer format than it knows. It gives the reason and changes nothing, so an older app cannot damage a newer vault. A config without `format` is format 1.
 - A config that is damaged (a slip while editing it by hand, say) does not keep the vault from opening. The last version in the vault's history that reads is in force until the file is fixed. When there is none, the usual settings are, with agents asking before every change. The app says so. A setting changed in the app then goes to a new `config.yaml`, and the damaged one is kept beside it as `config.unreadable.yaml`.
 - `git.remote` is the backup remote's address (`https://`, SSH or a folder), or `null` for none. It holds no password: tokens stay in the OS keychain. KastenFlow pushes to it only once it is confirmed on each computer, `git.push_delay_seconds` after the last change and at least every `git.push_interval_minutes` while there is something to push. Backup files to a folder are set on each computer, not here.
-- `guardrails` are the limits on AI agents, the same in the app, the chat and MCP:
+- `guardrails` are the limits on AI agents, the same in the app, the chat and MCP. What an agent did lately is counted by the name it gives itself, in all its sessions together: a new connection, a restart or a second copy of it running goes on with the same count, which is kept in `.kasten/cache/`. All agents that connect to the vault share twice each limit, whatever they call themselves. The app's own chat, smart pages and Studios count session by session. What you accept in the review is not counted, and what a session did while you trusted it or let it work on its own is not held against the agent's other sessions:
   - `max_removed_fraction`: an edit that removes more than this share of a note's text waits for review as a proposal;
-  - `max_notes_per_session_10min`: notes (and slide decks) one session may change in ten minutes before its writes wait for review;
-  - `max_trash_per_session`: notes one session may move to the trash before the rest wait for review;
-  - `max_board_nodes_removed`: board nodes one edit may remove before it waits for review;
-  - `max_slides_removed`: slides one session may take out of decks in ten minutes before its change waits for review. A slide is taken out when it is removed and when it is left with nothing on it (no elements, or only empty text boxes); a change that replaces the whole deck counts every slide it does not leave as it was. What you accept in the review is not counted against the session. A trusted session is held to this too, and moving a whole deck to the trash always waits;
+  - `max_notes_per_session_10min`: notes (and slide decks) an agent may change in ten minutes before its writes wait for review;
+  - `max_trash_per_session`: notes one session may move to the trash, and an agent in all its sessions within an hour, before the rest wait for review;
+  - `max_board_nodes_removed`: cards and arrows an agent may take off boards in ten minutes before its change waits for review;
+  - `max_slides_removed`: slides an agent may take out of decks in ten minutes before its change waits for review. A slide is taken out when it is removed and when it is left with nothing on it (no elements, or only empty text boxes); a change that replaces the whole deck counts every slide it does not leave as it was. A trusted session is held to this too, and moving a whole deck to the trash always waits;
   - `max_write_bytes`: the largest single write; a larger one is refused. For a deck it is what the agent sent, not the size of the deck;
   - `max_asset_bytes`: the largest picture or file (a PowerPoint export, say) one agent write may add to `assets/`; a larger one is refused;
-  - `max_assets_per_session_10min`: pictures and files one session may add to `assets/` in ten minutes; past this they are refused. The same bytes as a file already there are that file, and are not counted;
-  - `max_asset_bytes_per_session_10min`: bytes of pictures and files one session may add in ten minutes; past this they are refused. A PowerPoint file comes in as one change with its pictures, and one that meets a limit comes in not at all.
+  - `max_assets_per_session_10min`: pictures and files an agent may add to `assets/` in ten minutes; past this they are refused. The same bytes as a file already there are that file, and are not counted;
+  - `max_asset_bytes_per_session_10min`: bytes of pictures and files an agent may add in ten minutes; past this they are refused. A PowerPoint file comes in as one change with its pictures, and one that meets a limit comes in not at all.
 - `ai.providers` are the chat's AI providers, each with a `name`, a `kind` (`anthropic`, `openai` for any OpenAI-compatible server, or `chatgpt` for the person's ChatGPT plan), a `base_url` and a `model`. The key for each is in the OS keychain under its name, tied to that address. A `chatgpt` provider has no `base_url` and no key: its requests always go to OpenAI, whatever a vault's settings say, and the sign-in (only a refresh token, never the vault) is kept in the OS keychain for that computer.
 - `ai.embeddings` (optional) is the `provider` and `model` that search by meaning uses, once chosen.
 - `journal_template` (optional) names the template in `templates/` new journal days start from, such as `daily-planner`; without it, or when that template is gone, days start from `templates/journal.md`.
@@ -96,13 +96,14 @@ My notes/
     smart/                       smart page templates you saved
   tags/                          one YAML schema per tag
   views/                         one YAML file per saved collection (a saved search)
-  assets/                        pasted and dropped images and files
+  assets/                        pasted and dropped images and files, and animations (name.animation.svg)
   .trash/                        deleted notes, under their old paths
   .git/                          history of every change
   .kasten/
     config.yaml                  as above
     backup-skip.yaml             files left out of the backup because they are over 100 MB
     proposals/                   agent edits waiting for review, JSON
+    imports/                     what each import brought in (see Imports)
     cache/                       index, search vectors, backup state (safe to delete)
     write.lock                   held while one program writes
   .gitignore                     ignores .kasten/cache/ and write.lock
@@ -373,6 +374,47 @@ The file name is the title with its case kept (`OAuth-flow.drawio` reads "OAuth 
 - The source must be a well-formed `mxfile` (or `mxGraphModel`) with no entity declarations, at most 5 MB; the picture must be a well-formed SVG with no scripts, event handlers, external references or embedded pages (the editor's own HTML labels are allowed). KastenFlow refuses what is not, and the check is run again when two computers' histories are merged. An SVG exported by an agent has what is not allowed taken out first.
 - An agent changes the source with typed steps (see the diagram tools in the user guide), which keep every cell the steps did not touch byte for byte; KastenFlow draws the draft picture. An agent never writes the picture itself.
 
+## Animations
+
+An animation is one file in `assets/`, `name.animation.svg`: a valid SVG that shows a still picture, with the program that draws it in its `<metadata>`. Any program that shows an SVG shows the still. There is no `<script>` and no event handler in it, so shown as a picture nothing in it runs.
+
+```xml
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>A ball that grows</title>
+<desc>A blue ball that grows to twice its size.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "A ball that grows",
+  "description": "A blue ball that grows to twice its size.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [{ "name": "Start", "at": 0, "seconds": 1.6 }],
+  "still": { "of": "3f9a51c07d2be846", "step": 0, "time": 1.6 }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+const ball = circle({ r: 60 });
+play(create(ball));
+play(ball.to({ r: 120 }));
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+...the still picture, ordinary SVG...
+</svg>
+```
+
+- **The code** stands in lines of its own, so history shows a change as a few lines, and it can be edited in the file. `]]>` in it is written `]]]]><![CDATA[>`, as XML asks.
+- **The settings** are one JSON object: `title`, `description` (what the picture shows, for people who cannot see it), `width` and `height` (100 to 4096), `start` (`auto` or `click`), `loop`, `seconds` (how long a film is of what goes on by itself), `inputs`, `steps` and `still`. Keys a version does not know are kept as they are.
+- **An input** has a `name`, a `kind` (`text`, `number`, `table` for CSV, or `picture`), an optional `label`, and either its `value` or `asset`, the path of a file in `assets/`.
+- **`steps`** says how the steps were when the program last ran (name, start and length in seconds, notes), so they can be named without running it. **`still.of`** names what the still was drawn from: the first 16 hex digits of the SHA-256 of the code, followed for each input by a zero byte, its name, a zero byte, its kind, a zero byte, and its value or path. A still whose `of` does not match is out of date.
+- Changing the code, the settings or the still rewrites that part and leaves every other byte of the file. Each change is one entry in history, and Undo takes it back. A change made on an older reading of the file is refused, and nothing is lost.
+- The still is cleaned as every SVG is: no scripts, no event handlers, nothing loaded from elsewhere, no embedded pages. The code is at most 200,000 characters, the settings 1,000,000, the still 4,000,000 and the whole file 5,000,000; there are at most 60 steps and 30 inputs.
+- An animation has a companion file in `assets/.meta/` like every picture, goes to the trash and comes back with it. The check of the vault names a file that cannot be read and an input whose file is missing.
+- Which programs may start without a click is kept on each computer, outside the vault.
+
 ## LaTeX documents
 
 A LaTeX document is a folder, `projects/<project>/latex/<name>/` or `library/latex/<name>/` (or any folder you choose), that holds a **main file** and its other sources. They are plain text files, so any LaTeX editor opens them.
@@ -520,6 +562,17 @@ The files are yours to edit with anything. KastenFlow watches the folder and pic
 KastenFlow adds only its `.kasten/` folder, plus `.git/` if you turn history on.
 
 To bring such notes into KastenFlow's own layout instead, use Import in a KastenFlow vault. The notes become a project, and the original folder is not changed.
+
+## Imports
+
+Notes from another app come in as a project, in one change:
+
+- pages in `projects/<name>/pages/`, in folders as they were in the app, with `parent` set to the page of the folder they were in; whiteboards in `projects/<name>/boards/`; journal days in `journal/`, added under a heading **From <project>** to a day that is there already;
+- pictures and files in `assets/<name>/`, PDFs in `sources/`;
+- a Notion database as a tag schema in `tags/`, and each of its rows as a page with that tag;
+- a page called **Import report** in the project, which lists what was changed on the way and what could not come over.
+
+`.kasten/imports/<name>.json` remembers the import, so that the same folder can be imported again and only what is new comes in. It holds, for each thing in the folder, its name there, a hash of what it held, and where it went. A note that changed in the folder is brought up to date if nobody edited it in the vault, and is only named in the report if somebody did. What you removed from the vault stays removed. You can delete the file; the next import of the folder then starts a new project.
 
 ## Versions
 

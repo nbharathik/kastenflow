@@ -119,6 +119,9 @@ export function zoomShow(reveal: Element | null, element: string | null): void {
   picture?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 }
 
+/** The element id of the picture the show has up large, or null. */
+export const zoomedOn = (reveal: Element | null): string | null => (reveal ? (hostOf(reveal).querySelector<HTMLElement>(".ks-show-lightbox")?.dataset.picture ?? null) : null);
+
 /** Tells `told` each time the show shows a picture large or puts it away. Returns how to stop. */
 export function watchZoom(reveal: Element | null, told: (element: string | null) => void): () => void {
   if (!reveal) return () => {};

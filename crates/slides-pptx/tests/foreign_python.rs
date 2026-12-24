@@ -4,7 +4,7 @@
 
 mod common;
 
-use slides_core::Element;
+use slides_core::{Deck, Element, Paragraph, Run, Text};
 use slides_pptx::import::{ImportOptions, import};
 use slides_pptx::{Options, export};
 
@@ -45,6 +45,47 @@ fn a_python_pptx_deck_imports_with_nothing_dropped() {
     let titles: Vec<String> = deck.slides.iter().map(title).collect();
     assert_eq!(titles[2], "A chart");
     assert_eq!(titles[8], "A diagram");
+}
+
+/// The size a run is drawn at in the deck: its own, else that of the style its paragraph names,
+/// else the body's, which is what a deck draws words in that fill no slot.
+fn drawn_at(deck: &Deck, paragraph: &Paragraph, run: &Run) -> f64 {
+    let named = paragraph.style.as_deref().unwrap_or("body");
+    run.size.unwrap_or(deck.theme.text_styles[named].size)
+}
+
+#[test]
+fn words_in_shapes_and_tables_are_as_large_as_in_the_file() {
+    let imported = fixture("python-pptx.pptx");
+    let deck = &imported.deck;
+    // The template sets lists in 32 points, and words outside a slot in 18.
+    assert_eq!(deck.theme.text_styles["body"].size, 32.0);
+    let mut seen = Vec::new();
+    for e in deck.slides.iter().flat_map(all) {
+        let texts: Vec<&Text> = match e {
+            Element::Text(t) if t.base.placeholder.is_none() => vec![&t.text],
+            Element::Shape(s) => s.text.iter().collect(),
+            Element::Table(t) => t
+                .rows
+                .iter()
+                .flat_map(|row| row.cells.iter().map(|cell| &cell.text))
+                .collect(),
+            _ => continue,
+        };
+        for p in texts.iter().flat_map(|t| &t.paragraphs) {
+            for run in p.runs.iter().filter(|r| !r.t.trim().is_empty()) {
+                seen.push((e.kind(), run.t.clone(), drawn_at(deck, p, run)));
+            }
+        }
+    }
+    let large: Vec<_> = seen.iter().filter(|(_, _, size)| *size > 24.0).collect();
+    assert!(large.is_empty(), "drawn too large: {large:?}");
+    for kind in ["shape", "table"] {
+        assert!(
+            seen.iter().any(|(k, _, size)| *k == kind && *size == 18.0),
+            "{kind}: {seen:?}"
+        );
+    }
 }
 
 #[test]

@@ -22,7 +22,7 @@ import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { DRAFT_HASH, draftFile, draftSpec, dropDraft, isDraft, madeOf, markMade, nowAt } from "./drafts";
 
 type Fn = (...args: never[]) => unknown;
-type MethodName = { [K in keyof VaultClient]-?: NonNullable<VaultClient[K]> extends Fn ? K : never }[keyof VaultClient];
+export type MethodName = { [K in keyof VaultClient]-?: NonNullable<VaultClient[K]> extends Fn ? K : never }[keyof VaultClient];
 
 // What each rule means: lib/vault/draft-rule.ts.
 const none = { empty: () => [] };
@@ -122,6 +122,14 @@ const RULES = {
   moveDiagram: "pass",
   duplicateDiagram: "pass",
   restoreDiagram: "pass",
+  animations: "pass",
+  animation: "pass",
+  createAnimation: "pass",
+  editAnimation: "pass",
+  trashAnimation: "pass",
+  restoreAnimation: "pass",
+  animationKnown: "pass",
+  allowAnimation: "pass",
   proposals: "pass",
   acceptProposal: "pass",
   acceptProposalHunks: "pass",
@@ -156,6 +164,8 @@ const RULES = {
   highlightCard: "pass",
   planImport: "pass",
   importNotes: "pass",
+  cancelImport: "pass",
+  onImportProgress: "pass",
   undoCommit: "pass",
   findUnder: "pass",
   replaceUnder: "pass",

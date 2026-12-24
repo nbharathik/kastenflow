@@ -5,8 +5,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LoadedThread } from "./agent-types";
-import { SAVE_LIMIT, Persister, blobOf, reconcile, restore, savedOf } from "./saved-thread";
-import { applyEvent, newThread, startTurn, turnStarted, type Answer, type Thread } from "./thread";
+import { Persister } from "./persister";
+import { SAVE_LIMIT, blobOf } from "./saved-size";
+import { reconcile, restore, savedOf } from "./saved-thread";
+import { newThread, type Answer, type Thread } from "./thread";
+import { applyEvent, startTurn, turnStarted } from "./thread-turn";
 import type { ChatEvent } from "./types";
 
 const TURN = { chat: "c1", session: "s1", turn: "t1" };
@@ -183,6 +186,57 @@ describe("a thread too big for the blob", () => {
     const t = finished();
     expect(blobOf(t)).toEqual(savedOf(t));
   });
+
+  /** A chat of `turns` questions, each answered with `words`. */
+  const chatOf = (turns: number, words: string): Thread => {
+    let t: Thread = { ...newThread(), id: "long" };
+    for (let i = 0; i < turns; i++) {
+      t = turnStarted(startTurn(t, `Question ${i}`, "Claude", "m"), { chat: "long", session: "s", turn: `t${i}` });
+      for (const e of [
+        { chat: "long", turn: `t${i}`, kind: "text" as const, text: `Answer ${i}. ${words}` },
+        { chat: "long", turn: `t${i}`, kind: "done" as const },
+      ])
+        t = applyEvent(t, e);
+    }
+    return t;
+  };
+  /** The size as the backend counts it. */
+  const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+
+  it("is measured in bytes, as the backend counts, so a long chat in Greek is kept too", () => {
+    const t = chatOf(6, "α".repeat(500_000));
+    // Under the limit in characters, over it in bytes.
+    expect(JSON.stringify(savedOf(t)).length).toBeLessThan(SAVE_LIMIT);
+    expect(bytes(savedOf(t))).toBeGreaterThan(SAVE_LIMIT);
+    const blob = blobOf(t);
+    expect(bytes(blob)).toBeLessThanOrEqual(SAVE_LIMIT);
+    expect(blob.messages.length).toBeGreaterThanOrEqual(8);
+    expect(blob.messages.at(-2)).toMatchObject({ text: "Question 5" });
+  });
+
+  it("cuts one answer that is too long by itself, and says so, rather than not being kept at all", () => {
+    const t = chatOf(2, "😀 and more ".repeat(500_000));
+    const blob = blobOf(t);
+    expect(bytes(blob)).toBeLessThanOrEqual(SAVE_LIMIT);
+    // Most of the room is used, and nothing else of the pair is lost.
+    expect(bytes(blob)).toBeGreaterThan(SAVE_LIMIT * 0.8);
+    expect(blob.messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+    expect(blob.messages[0]).toMatchObject({ text: "Question 1" });
+    const words = (blob.messages[1] as Answer).parts.map((p) => (p.kind === "text" ? p.text : "")).join("");
+    expect(words.startsWith("Answer 1. 😀 and more")).toBe(true);
+    expect(words.slice(-80)).toMatch(/too long to keep whole/);
+    // The window keeps all of it for as long as it is open.
+    expect((t.messages.at(-1) as Answer).parts[0]).toMatchObject({ kind: "text", text: expect.stringMatching(/and more $/) });
+  });
+
+  it("has a mark where a character was cut in half, which the backend could not read", () => {
+    const t = { ...finished(), title: `Trip ${"😀".slice(0, 1)}` };
+    const blob = blobOf(t);
+    expect(blob.title).toBe("Trip \ufffd");
+    expect(JSON.stringify(blob)).not.toMatch(/\\ud83d/);
+    // Words that only look like one stay as they are.
+    expect(blobOf({ ...finished(), title: "The code \\ud83d is one" }).title).toBe("The code \\ud83d is one");
+  });
 });
 
 describe("how often a thread is written", () => {
@@ -250,6 +304,47 @@ describe("how often a thread is written", () => {
     persister.mark("a");
     await vi.advanceTimersByTimeAsync(200);
     expect(calls.filter((c) => c === "a")).toHaveLength(2);
+  });
+
+  it("tries a write that failed again on its own, waits longer each time, and says how it stands", async () => {
+    const at: number[] = [];
+    const told: [string, string | null][] = [];
+    let fail = true;
+    const start = Date.now();
+    const persister = new Persister(
+      async () => {
+        at.push(Date.now() - start);
+        if (fail) throw new Error("No space left on device");
+      },
+      { delay: 1000, maxWait: 10_000 },
+      (id, problem) => told.push([id, problem]),
+    );
+    persister.mark("a");
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(at.map((ms) => Math.round(ms / 1000))).toEqual([1, 6, 16, 36]);
+    expect(told).toEqual(Array.from({ length: 4 }, () => ["a", "No space left on device"]));
+    fail = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(at).toHaveLength(5);
+    expect(told.at(-1)).toEqual(["a", null]);
+    // Written: nothing more to do, and nothing more to say.
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(at).toHaveLength(5);
+    expect(told).toHaveLength(5);
+  });
+
+  it("tries a write that failed at once when asked, and only once", async () => {
+    let calls = 0;
+    const persister = new Persister(async () => {
+      calls++;
+      throw new Error("No space left on device");
+    });
+    persister.mark("a");
+    await persister.flush();
+    expect(calls).toBe(1);
+    await persister.flush("a");
+    expect(calls).toBe(2);
+    persister.dispose();
   });
 
   it("does not write over a write in flight: what changed meanwhile goes after it", async () => {

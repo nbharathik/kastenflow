@@ -1,13 +1,21 @@
-// Every page open in the window (in tabs, split panes and the side stack),
-// so app-wide actions (Ctrl+S, moving or trashing a note) can write their
-// waiting edits first, and a change on disk reaches each page showing it.
+// Everything open in the window that keeps edits for a moment before they are
+// in their file: pages (in tabs, split panes and the side stack), and what has
+// an editor of its own (a deck, a whiteboard, a diagram, a file of code). So
+// whatever else writes, moves, copies or hands on a file can have its waiting
+// edits saved first, and a change on disk reaches each page showing it.
 
+import type { NoteFile } from "../../../lib/vault/types";
+import { nowAt } from "../drafts";
+import { NotSavedError, type NotSaved } from "./not-saved";
 import type { PageSession } from "./page-session";
 
-/** Where the reader was in a page, to come back to after a reload. */
+/** Where the reader was in a page, to come back to. */
 export interface PageView {
+  /** Where the caret was put; null when nobody has clicked or written in the text. */
   caret: number | null;
   scroll: number;
+  /** The text gets the focus back with the caret, unless something else has it by then. */
+  focused?: boolean;
 }
 
 interface OpenPage {
@@ -23,35 +31,171 @@ interface OpenPage {
 }
 
 const open = new Set<OpenPage>();
+/** Pages just closed whose last words are still on their way to the file. */
+const leaving = new Set<PageSession>();
 
 /** Registers an open page; returns how to forget it. */
 export function registerPage(session: PageSession, reload: () => void, check: () => void): () => void {
   const entry: OpenPage = { session, reload, check, view: null, pass: null };
   open.add(entry);
-  return () => void open.delete(entry);
+  return () => {
+    if (open.delete(entry) && session.unsaved) leaving.add(session);
+  };
 }
 
 const entryOf = (session: PageSession) => [...open].find((e) => e.session === session);
 
+/** Whether `path` is one of `paths`, or in one that is a folder (it ends in "/"). A draft goes by the page it became. */
+const among = (path: string, paths: readonly string[]) => paths.some((p) => nowAt(p) === nowAt(path) || (p.endsWith("/") && nowAt(path).startsWith(p)));
+
 /** The open page's session showing `path`, if any. */
 export function pageFor(path: string): PageSession | undefined {
-  return [...open].find((e) => e.session.path === path)?.session;
+  return [...open].find((e) => among(e.session.path, [path]))?.session;
 }
 
-/** Other things open in the window that keep edits waiting (a diagram in its editor), written at the same moments. */
-const flushers = new Set<() => Promise<void>>();
-
-/** Registers a flusher run whenever the open pages are written (a tab left, a note moved, the window closing); returns how to forget it. */
-export function registerFlusher(flush: () => Promise<void>): () => void {
-  flushers.add(flush);
-  return () => void flushers.delete(flush);
+/** Something else open in the window that keeps edits waiting, saved at the same moments as the pages. */
+export interface OpenWriter {
+  /** The file its edits go to, and what a person calls it, as they are now. */
+  file(): NotSaved;
+  /** Saves what waits, the last typing in it too. */
+  flush(): Promise<void>;
+  /** Whether something in it is not in the file. Asked after `flush`, so that a save that failed is known. */
+  unsaved(): boolean;
 }
 
-/** Writes every open page's waiting edits now, its latest typing too. */
-export async function flushOpenPage(): Promise<void> {
-  for (const entry of [...open]) entry.pass?.();
-  await Promise.all([...[...open].map((e) => e.session.flush()), ...[...flushers].map((f) => f())]);
+const writers = new Set<OpenWriter>();
+/** Editors just closed whose last save is still on its way. */
+const closing = new Set<OpenWriter>();
+
+/** Registers an editor that keeps edits of its own; returns how to forget it. */
+export function registerWriter(writer: OpenWriter): () => void {
+  writers.add(writer);
+  return () => {
+    if (writers.delete(writer) && writer.unsaved()) closing.add(writer);
+  };
 }
+
+/** Writes sent to the vault that it has not answered yet. */
+const underWay = new Set<Promise<void>>();
+
+/** Counts a write as under way until the vault answers it. */
+export function track<T>(write: Promise<T>): Promise<T> {
+  const settled = write.then(
+    () => {},
+    () => {},
+  );
+  underWay.add(settled);
+  void settled.then(() => underWay.delete(settled));
+  return write;
+}
+
+/** Whatever may hold edits for a file: an open page, one just closed, or an editor of its own. */
+interface Holder {
+  file(): NotSaved;
+  pass(): void;
+  flush(): Promise<void>;
+  unsaved(): boolean;
+  /** Whether asking again at once is no use: the save failed. */
+  failed(): boolean;
+}
+
+const ofPage = (session: PageSession, pass: (() => void) | null): Holder => ({
+  file: () => ({ path: session.path, title: session.called }),
+  pass: () => pass?.(),
+  flush: () => session.flush(),
+  unsaved: () => session.unsaved,
+  failed: () => session.failing,
+});
+
+const ofWriter = (writer: OpenWriter): Holder => ({
+  file: () => writer.file(),
+  pass: () => {},
+  flush: () => writer.flush(),
+  unsaved: () => writer.unsaved(),
+  failed: () => writer.unsaved(),
+});
+
+function holders(paths: readonly string[] | null): Holder[] {
+  for (const session of leaving) if (!session.unsaved) leaving.delete(session);
+  for (const writer of closing) if (!writer.unsaved()) closing.delete(writer);
+  const all = [
+    ...[...open].map((e) => ofPage(e.session, e.pass)),
+    ...[...leaving].map((session) => ofPage(session, null)),
+    ...[...writers, ...closing].map(ofWriter),
+  ];
+  return paths ? all.filter((one) => among(one.file().path, paths)) : all;
+}
+
+/** Each file once, however many panes show it. */
+const filesOf = (these: readonly Holder[]): NotSaved[] => [...new Map(these.map((one) => [one.file().path, one.file()])).values()];
+
+/** Typing can go on while it is being saved: how often what came in meanwhile is saved too. */
+const ROUNDS = 5;
+
+/** Saves what waits for `paths` (or for every file), the last typing too, and waits for it; answers what could not be saved. */
+async function save(paths: readonly string[] | null): Promise<NotSaved[]> {
+  for (let round = 0; round < ROUNDS; round++) {
+    // A merge starts a page again as another session, so what is open is asked for each time.
+    const all = holders(paths);
+    for (const one of all) one.pass();
+    // An editor's own last typing is known only to itself, so each is asked once whatever it says.
+    const asked = round === 0 ? all : all.filter((one) => one.unsaved());
+    if (asked.length === 0) break;
+    // A save that fails says so itself; what matters here is what is left after it.
+    await Promise.all(asked.map((one) => one.flush().catch(() => {})));
+    if (holders(paths).every((one) => !one.unsaved() || one.failed())) break;
+  }
+  return filesOf(holders(paths).filter((one) => one.unsaved()));
+}
+
+/**
+ * Saves what waits in everything open on `paths`, the last moments of typing
+ * too, and waits for it. Whatever is not that page's own editor calls it before
+ * it changes, moves, copies or hands on the file. Throws a sentence naming the
+ * file when it could not be saved, so that nothing is done without its words.
+ */
+export async function flushPath(...paths: string[]): Promise<void> {
+  const left = await save(paths);
+  if (left.length > 0) throw new NotSavedError(left);
+}
+
+/** Saves what waits in everything open, the last moments of typing too; answers the files that could not be saved. */
+export const flushOpenPage = (): Promise<NotSaved[]> => save(null);
+
+/**
+ * Saves everything open, for a change that can reach any of it (links that
+ * follow a rename, a batch, an undo). Throws when one of `needed`, the files (or
+ * folders) the change is about, could not be saved; any other page keeps its
+ * words, and joins them with the change when it can be saved again.
+ */
+export async function flushAllFor(...needed: string[]): Promise<void> {
+  const left = (await save(null)).filter((file) => among(file.path, needed));
+  if (left.length > 0) throw new NotSavedError(left);
+}
+
+/** What else has to be written before the app closes, but not each time the pages are: the chats. */
+const lastWrites = new Set<() => Promise<void>>();
+
+/** Registers a write made when the app is about to close or restart; returns how to forget it. */
+export function registerLastWrite(write: () => Promise<void>): () => void {
+  lastWrites.add(write);
+  return () => void lastWrites.delete(write);
+}
+
+/**
+ * Saves everything open and whatever else waits, and waits for each write
+ * already sent, such as a picture being saved: the app is about to close,
+ * restart or open another vault. Answers the files that could not be saved; one
+ * of them does not cut the others short.
+ */
+export async function flushBeforeLeaving(): Promise<NotSaved[]> {
+  await Promise.allSettled([flushOpenPage(), ...[...lastWrites].map((write) => write())]);
+  await Promise.all([...underWay]);
+  return unsavedNow();
+}
+
+/** The files something open has edits for that are not in them now. */
+export const unsavedNow = (): NotSaved[] => filesOf(holders(null).filter((one) => one.unsaved()));
 
 /** Registers how to hand a page's latest typing to its session. */
 export function setPagePass(session: PageSession, pass: (() => void) | null): void {
@@ -65,10 +209,26 @@ export function passTyping(session: PageSession | null): void {
   if (session) entryOf(session)?.pass?.();
 }
 
+/** Has every page open on a file take in a change just made to it from elsewhere, so that its next save builds on it. A page whose
+ * text changed is read again. */
+export function takeIn(note: NoteFile): void {
+  for (const entry of [...open]) {
+    if (among(entry.session.path, [note.meta.path]) && !entry.session.adopt(note)) entry.reload();
+  }
+}
+
+/** Tells the open pages that the app moved or renamed files, by where each was: what is typed next goes to where it is now. */
+export function pagesMoved(moves: ReadonlyMap<string, string>): void {
+  for (const session of [...[...open].map((e) => e.session), ...leaving]) {
+    const to = moves.get(nowAt(session.path));
+    if (to !== undefined && to !== session.path) session.moved(to);
+  }
+}
+
 /** Reloads the pages showing `path` (after an op changed that file, such as
  * links renamed), or every open page. */
 export function reloadOpenPage(path?: string): void {
-  for (const entry of [...open]) if (path === undefined || entry.session.path === path) entry.reload();
+  for (const entry of [...open]) if (path === undefined || among(entry.session.path, [path])) entry.reload();
 }
 
 /** Tells the open pages that files changed on disk. */

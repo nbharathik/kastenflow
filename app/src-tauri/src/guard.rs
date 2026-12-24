@@ -14,8 +14,9 @@
 //! origins of a known video or document site (`embed_hosts`), and no others.
 //!
 //! The browser tab's webviews (`web-*`) are the opposite case: the open web.
-//! They call no command at all, and go only where the browser's policy
-//! allows, never to one of Kasten's own pages.
+//! They call no command at all, go only where the browser's policy allows,
+//! never to one of Kasten's own pages, and get nothing from the schemes the
+//! app serves files by (`serves`).
 
 use std::collections::HashSet;
 use std::sync::Mutex;
@@ -241,6 +242,10 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 mod caller;
+mod schemes;
+
+pub(crate) use caller::own_origin;
+pub use schemes::serves;
 
 #[cfg(test)]
 mod embed_tests;

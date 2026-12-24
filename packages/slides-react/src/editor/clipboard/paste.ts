@@ -1,9 +1,9 @@
 // What a paste does with what the clipboard holds, whichever way it was read (a paste event, or the menu's asking the browser):
 //   blocks or slides Kasten copied    go on the slide, or after the slide, as a copy does
-//   a picture                         a picture on the slide, where the pointer was
-//   words, or the words of HTML       a text box there
+//   a picture                         a picture on the slide, where the pointer is
+//   words, or the words of HTML       a text box there, or the words of the empty slot that is picked
 //   one web address                   an embed there (a video's player for a video site); Paste in place keeps the words
-// Where the pointer was is where it last was over the slide, else the middle of it.
+// With the pointer not over the slide they go where `placement.ts` finds a place: an empty slot that suits, else the free place.
 
 import { singleLinkOf } from "../../embed/embed-url.ts";
 import { pointerOf } from "../canvas/pointer.ts";
@@ -11,6 +11,7 @@ import { insertImageFiles } from "../commands/insert.ts";
 import type { CommandContext } from "../commands/types.ts";
 import { insertComposite } from "../insert-composite.ts";
 import { type ClipContents, picturesOfHtml, wordsOfHtml } from "./format.ts";
+import { pasteWords } from "./paste-words.ts";
 import { placeFor } from "./place.ts";
 import { cellsFromContents } from "./table.ts";
 
@@ -57,5 +58,5 @@ export async function pasteContents(context: CommandContext, contents: ClipConte
     insertComposite(session, "embed", { address: link }, at);
     return;
   }
-  session.clipboard.pasteText(words, at);
+  pasteWords(session, words, at);
 }

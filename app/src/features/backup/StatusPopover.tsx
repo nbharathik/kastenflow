@@ -100,7 +100,7 @@ export function StatusPopover({ onClose, anchor }: { onClose: () => void; anchor
     try {
       await job();
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       setBusy(null);
       void useVaultStatus.getState().refresh();

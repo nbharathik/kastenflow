@@ -1,17 +1,11 @@
-// Putting a gallery image on the shown slide: in the largest free place (a
-// double click), where it was dropped, or into an empty image slot of the
-// layout, cropped to fill it. Placing is one engine operation, so one step of
-// undo; a picture that comes from a paper then cites it, which is a second step
-// (see `citeImage`).
-
-import type { Crop } from "@kasten-slides/wasm";
+// Putting a gallery image on the shown slide (a double click in the drawer, or a
+// drop). Placing is one step of undo; a picture that comes from a paper then
+// cites it, which is a second step (see `citeImage`).
 
 import { citeImage } from "../citations/cite-image.ts";
-import { image as imageElement } from "../factory.ts";
 import type { HostImage } from "../host.ts";
-import { boxFor, masterBoxes, occupiedBy } from "../placement.ts";
 import type { EditorSession } from "../session/session.ts";
-import type { Box } from "../session/types.ts";
+import { type Picture, insertPictures } from "./pictures.ts";
 
 /** What is assumed of a picture whose size nobody knows and that cannot be loaded. */
 export const FALLBACK_SIZE = { w: 640, h: 400 };
@@ -50,75 +44,15 @@ export function altOf(image: HostImage): string {
   return image.name.replace(/\.[^.]+$/, "");
 }
 
-/** The least a small picture is shown at, on its longer side, in slide units: a 4-pixel picture is a dot otherwise. */
-const LEAST_SIDE = 96;
-
-/** The box a picture of `natural` size starts at on a slide of `slide` units: at most `share` of it, and not too small to see. */
-export function preferredBox(natural: { w: number; h: number }, slide: { w: number; h: number }, share = 0.6): Box {
-  const scale = Math.min((slide.w * share) / natural.w, (slide.h * share) / natural.h, 1);
-  const grow = Math.max(scale, LEAST_SIDE / Math.max(natural.w, natural.h));
-  const w = Math.max(1, Math.round(natural.w * grow));
-  const h = Math.max(1, Math.round(natural.h * grow));
-  return { x: Math.round((slide.w - w) / 2), y: Math.round((slide.h - h) / 2), w, h };
-}
-
-const crosses = (a: Box, b: Box): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+/** The picture as `insertPictures` takes it. */
+const pictureOf = async (session: EditorSession, image: HostImage): Promise<Picture> => ({ path: image.path, size: await naturalSize(session, image), alt: altOf(image) });
 
 /**
- * Where a picture that prefers `size` goes on the shown slide: the middle of the largest place nothing is in. If that
- * place would not take it at a fair size it goes there smaller, rather than over the title; only when nothing is
- * free at any size is it put over the middle of the slide.
+ * Adds the picture to the shown slide, in the empty slot or the free place `placement.ts` gives it, or with its middle at `at` (a drop).
+ * Resolves to the id of the element that holds it.
  */
-export function spotFor(session: EditorSession, size: { w: number; h: number }): Box {
-  const { deck } = session;
-  const { layout, elements } = session.slide;
-  const obstacles = [...occupiedBy(deck.theme, layout, elements, deck.size), ...masterBoxes(deck.theme, layout, deck.size)];
-  const first = boxFor(size, obstacles, deck.size);
-  let box = first;
-  for (const share of [0.75, 0.55, 0.4, 0.28]) {
-    if (!obstacles.some((o) => crosses(box, o))) return box;
-    box = boxFor({ w: Math.max(8, Math.round(size.w * share)), h: Math.max(8, Math.round(size.h * share)) }, obstacles, deck.size);
-  }
-  return obstacles.some((o) => crosses(box, o)) ? first : box;
-}
-
-/** Adds the picture to the shown slide in the largest free place, at a size that suits the slide. Resolves to the new element's id. */
-export async function insertInFreeArea(session: EditorSession, image: HostImage): Promise<string | undefined> {
-  const preferred = preferredBox(await naturalSize(session, image), session.deck.size);
-  const box = spotFor(session, { w: preferred.w, h: preferred.h });
-  const id = session.elements.insert([imageElement(image.path, box, altOf(image))])[0];
+export async function insertImage(session: EditorSession, image: HostImage, at?: { x: number; y: number }): Promise<string | undefined> {
+  const [id] = insertPictures(session, [await pictureOf(session, image)], at);
   if (id) citeImage(session, image);
   return id;
-}
-
-/** Adds the picture to the shown slide with its middle at `at` (a drop), kept on the slide. */
-export async function insertAt(session: EditorSession, image: HostImage, at: { x: number; y: number }): Promise<string | undefined> {
-  const slide = session.deck.size;
-  const box = preferredBox(await naturalSize(session, image), slide, 0.5);
-  const x = Math.min(Math.max(Math.round(at.x - box.w / 2), 0), Math.max(slide.w - box.w, 0));
-  const y = Math.min(Math.max(Math.round(at.y - box.h / 2), 0), Math.max(slide.h - box.h, 0));
-  const id = session.elements.insert([imageElement(image.path, { ...box, x, y }, altOf(image))])[0];
-  if (id) citeImage(session, image);
-  return id;
-}
-
-/** What to cut from a picture of `natural` size so that it fills a box of `frame`'s shape, centred; null when it already has that shape. */
-export function coverCrop(natural: { w: number; h: number }, frame: { w: number; h: number }): Crop | null {
-  if (!(natural.w > 0 && natural.h > 0 && frame.w > 0 && frame.h > 0)) return null;
-  const picture = natural.w / natural.h;
-  const slot = frame.w / frame.h;
-  if (!Number.isFinite(picture) || !Number.isFinite(slot) || Math.abs(picture - slot) / slot < 0.005) return null;
-  // The part of the picture that shows: the whole of one side, and as much of the other as the slot's shape asks for.
-  const cut = picture > slot ? { x: (1 - slot / picture) / 2, y: 0 } : { x: 0, y: (1 - picture / slot) / 2 };
-  const round = (n: number) => Math.round(n * 10000) / 10000;
-  return { left: round(cut.x), right: round(cut.x), top: round(cut.y), bottom: round(cut.y) };
-}
-
-/** Puts the picture into the empty image slot `id` (its box `frame` stays, the picture is cropped to fill it), and cites its paper. */
-export async function fillSlot(session: EditorSession, id: string, frame: Box, image: HostImage): Promise<void> {
-  const crop = coverCrop(await naturalSize(session, image), frame);
-  session.elements.patch({ src: image.path, alt: altOf(image), crop }, [id]);
-  // Only a slot that took the picture cites its paper: the engine may have refused (and said so).
-  const filled = session.slide.elements.find((e) => e.id === id);
-  if (filled?.type === "image" && filled.src === image.path) citeImage(session, image);
 }

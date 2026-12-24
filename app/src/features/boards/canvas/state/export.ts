@@ -15,6 +15,6 @@ export function copyOutline(board: BoardController): Promise<void> | undefined {
   });
   return navigator.clipboard?.writeText(text).then(
     () => board.deps.toast("Copied the board as an outline"),
-    () => board.deps.toast("The outline could not be copied"),
+    () => board.deps.toast("The outline could not be copied", "failed"),
   );
 }

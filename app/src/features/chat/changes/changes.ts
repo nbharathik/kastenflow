@@ -7,6 +7,7 @@
 import { boardFilesChanged } from "../../boards/events";
 import { diagramFilesChanged } from "../../diagrams/store";
 import { deckFilesChanged } from "../../slides/events";
+import { flushAllFor } from "../../workspace/page/open-page";
 import { useWorkspace } from "../../workspace/store";
 import { useChat } from "../store";
 import type { ApplyResult, ChangesView, FileChange, Recalculated } from "../types";
@@ -56,6 +57,8 @@ export async function applyChanges(chat: string): Promise<Done<ApplyResult>> {
   const thread = store.threads[chat];
   if (!thread || thread.streaming) return { ok: false, error: "Wait for the answer to finish" };
   try {
+    // Nothing is written over words of the person's that are not in their file yet.
+    await flushAllFor(...(thread.changes?.paths ?? []));
     const result = await store.ensure().applyChanges(chat);
     if (result.status === "applied") {
       useChat.getState().applied(chat);

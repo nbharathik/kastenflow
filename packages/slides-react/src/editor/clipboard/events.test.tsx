@@ -177,7 +177,7 @@ describe("a paste", () => {
     expect(box.type === "text" && box.text.paragraphs.map((p) => p.runs.map((r) => r.t).join(""))).toEqual(["A heading", "and a paragraph"]);
   });
 
-  it("puts words where the pointer was over the slide, and in the middle when it was not", async () => {
+  it("puts words where the pointer was over the slide, and in a free place when it was not", async () => {
     const made = await open();
     act(() => made.ui.setZoom(1));
     const page = made.view.container.querySelector<HTMLElement>(".ks-page")!;
@@ -190,7 +190,9 @@ describe("a paste", () => {
     fireEvent.pointerLeave(page);
     fireEvent.paste(made.stage(), { clipboardData: transfer({ "text/plain": "There" }) });
     const [there] = made.session.state.selection as [string];
-    expect(made.at(there).x! + made.at(there).w! / 2).toBeCloseTo(made.session.deck.size.w / 2, -1);
+    const box = made.at(there) as { x: number; y: number; w: number; h: number };
+    const on = (other: { x?: number | null; y?: number | null; w?: number | null; h?: number | null }) => box.x < other.x! + other.w! && other.x! < box.x + box.w && box.y < other.y! + other.h! && other.y! < box.y + box.h;
+    expect(made.session.slide.elements.filter((element) => element.id !== there && on(element))).toEqual([]);
   });
 
   it("makes a picture of an image on the clipboard, kept with the host as a pasted picture", async () => {

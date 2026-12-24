@@ -51,7 +51,7 @@ export const BoardColumn = memo(function BoardColumn({ column, def, defs, colorB
           {count.toLocaleString()}
         </span>
       </header>
-      <ul ref={cards} className={`kasten-kanban-cards${count > LONG ? " is-long" : ""}`} data-cards aria-label={`Cards in ${column.label}`}>
+      <ul ref={cards} className={`kasten-kanban-cards${count > LONG ? " is-long" : ""}`} data-cards data-keep-scroll={`column ${columnKey(column.value)}`} aria-label={`Cards in ${column.label}`}>
         {column.notes.map((note) => (
           <Card key={note.path} note={note} defs={defs} colorBy={colorBy} today={today} />
         ))}

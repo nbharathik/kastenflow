@@ -8,6 +8,7 @@
 //! the agent `smart:<page path>`, so the project's agent mode applies to
 //! them as it does to any agent (`writes`).
 
+mod animation;
 pub mod author;
 pub mod bridge;
 mod closing;

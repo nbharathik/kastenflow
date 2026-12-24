@@ -1,6 +1,6 @@
-/* Page links in the page editor: mentions inline and as page blocks, the
-   spot for a file being saved, and the hover card for a link. Loaded right
-   after notion.css (PageEditor.tsx), whose rules these follow. */
+/* Page links in the page editor: mentions inline and as page blocks, and the
+   spot for a file being saved. Loaded right after notion.css
+   (PageEditor.tsx), whose rules these follow. */
 
 /* Page links, as Notion's page mentions (blocks/wikilink-view.ts). */
 .kasten-page-editor .kasten-mention {
@@ -48,7 +48,7 @@
 }
 
 /* A page link alone on its line, as /page makes for a sub-page: a full-width
-   row with the page's icon, title and a hint of its text (wikilink-view.ts). */
+   row with the page's icon and title (wikilink-view.ts). */
 .kasten-page-editor .kasten-mention.is-block {
   display: flex;
   align-items: center;
@@ -75,11 +75,16 @@
   }
 
   & .kasten-mention-title {
-    flex: none;
-    max-width: 65%;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* A link to no page yet says what a click does, beside its title. */
+  &.is-missing .kasten-mention-title {
+    flex: none;
+    max-width: 65%;
   }
 
   & .kasten-page-block-hint {
@@ -96,6 +101,7 @@
     display: grid;
     flex: none;
     place-items: center;
+    margin-left: auto;
     color: var(--notion-text-3);
     opacity: 0;
     transition: opacity var(--motion-fast) var(--ease-standard);
@@ -150,40 +156,4 @@
   .kasten-page-editor .kasten-saving {
     animation: none;
   }
-}
-
-/* The hover card for a page mention. Lives under <body>. */
-.kasten-peek {
-  position: fixed;
-  z-index: 80;
-  width: 320px;
-  padding: 12px 14px;
-  border-radius: var(--radius-lg);
-  background: var(--notion-menu-bg);
-  box-shadow: var(--notion-shadow);
-  color: var(--notion-text);
-  font-family: var(--notion-font);
-  pointer-events: none;
-}
-
-.kasten-peek-title {
-  font-size: var(--text-14);
-  font-weight: 600;
-}
-
-.kasten-peek-text {
-  display: -webkit-box;
-  margin-top: 6px;
-  overflow: hidden;
-  color: var(--notion-text-2);
-  font-size: var(--text-13);
-  line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-}
-
-.kasten-peek-hint {
-  margin-top: 8px;
-  color: var(--notion-text-3);
-  font-size: var(--text-12);
 }

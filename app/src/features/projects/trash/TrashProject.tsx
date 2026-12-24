@@ -26,7 +26,9 @@ export default function TrashProject() {
   const field = useRef<HTMLSelectElement>(null);
 
   // Without a project the first thing to do is choose one, so the field has the focus and not Cancel.
-  useEffect(() => field.current?.focus(), []);
+  useEffect(() => {
+    field.current?.focus();
+  }, []);
 
   useEffect(() => {
     setContents(null);

@@ -41,7 +41,7 @@ export function useSavedOverview(project: NoteMeta): [Overview, (next: Overview)
         const saved = await writeProps(client, latest.current.path, { overview: overviewProp(next) });
         noteChanged(saved.meta);
       } catch (err) {
-        toast(`The saved tables could not be written: ${message(err)}`);
+        toast(`The saved tables could not be written: ${message(err)}`, "failed");
         setOverview(readOverview(latest.current.props));
       }
     });

@@ -1,9 +1,9 @@
 name: Website
 
-# Publishes the website and the browser demo to GitHub Pages: site/ at the
-# root and the app's browser preview under demo/. Release tags publish both;
-# site-v* tags publish only the website, without building installers. It can
-# also be started by hand. Pages must deploy from GitHub Actions in settings.
+# Publishes the website to GitHub Pages: site/ at the root, the app's browser
+# preview under demo/ and the phone viewer under app/. Release tags publish
+# them with the installers; site-v* tags publish only the website, without
+# building installers. It can also be started by hand. Pages must deploy from GitHub Actions in settings.
 on:
   push:
     tags: ["v*", "site-v*"]

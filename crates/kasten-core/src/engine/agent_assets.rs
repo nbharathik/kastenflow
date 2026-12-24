@@ -1,14 +1,13 @@
 //! What an agent may add to `assets/`, and a deck it imports with the
 //! pictures that come with it. An agent's pictures are held to limits
 //! (docs/vault-format.md, guardrails): a size for one picture, and how many
-//! pictures and bytes of them a session may add in ten minutes. A picture
+//! pictures and bytes of them it may add in ten minutes. A picture
 //! over a limit is refused, not held for review, since a proposal would have
 //! to carry the picture; nothing is written for it, and an import that meets
 //! a limit on the way leaves nothing behind.
 
-use std::sync::PoisonError;
-
 use super::agent::WINDOW_MS;
+use super::agent_counts::{Did, Whose};
 use super::asset_add::{keep, prepare};
 use super::deck_agent::{one_line, op_name};
 use super::{Change, Kasten};
@@ -30,13 +29,42 @@ fn size(bytes: u64) -> String {
     }
 }
 
+/// How many pictures, and how many bytes of them, one of the counts holds
+/// that a session's pictures go on (agent_counts.rs), and its limits.
+struct Held {
+    whose: Whose,
+    count: u64,
+    bytes: u64,
+    max_count: u64,
+    max_bytes: u64,
+}
+
+impl Held {
+    /// Which limit one more picture of `len` bytes would be over.
+    fn refuses(&self, len: u64) -> Option<String> {
+        if self.count + 1 > self.max_count {
+            return Some(format!(
+                "{} would have added {} pictures in the last 10 minutes (the limit is {})",
+                self.whose.who(),
+                self.count + 1,
+                self.max_count
+            ));
+        }
+        (self.bytes + len > self.max_bytes).then(|| {
+            format!(
+                "{} would have added {} of pictures in the last 10 minutes (the limit is {})",
+                self.whose.who(),
+                size(self.bytes + len),
+                size(self.max_bytes)
+            )
+        })
+    }
+}
+
 /// The room a session has left for pictures, and what one call has taken of it.
 pub(super) struct Allowance {
     each: u64,
-    max_count: usize,
-    max_bytes: u64,
-    count: usize,
-    bytes: u64,
+    held: Vec<Held>,
     /// The sizes of the pictures taken in this call.
     taken: Vec<u64>,
 }
@@ -51,22 +79,13 @@ impl Allowance {
                 size(self.each)
             )));
         }
-        if self.count + 1 > self.max_count {
-            return Err(Error::Invalid(format!(
-                "This session would have added {} pictures in the last 10 minutes (the limit is {})",
-                self.count + 1,
-                self.max_count
-            )));
+        if let Some(why) = self.held.iter().find_map(|held| held.refuses(len)) {
+            return Err(Error::Invalid(why));
         }
-        if self.bytes + len > self.max_bytes {
-            return Err(Error::Invalid(format!(
-                "This session would have added {} of pictures in the last 10 minutes (the limit is {})",
-                size(self.bytes + len),
-                size(self.max_bytes)
-            )));
+        for held in &mut self.held {
+            held.count += 1;
+            held.bytes += len;
         }
-        self.count += 1;
-        self.bytes += len;
         self.taken.push(len);
         Ok(())
     }
@@ -77,34 +96,34 @@ impl Kasten {
     /// pictures are limited by the size of a file alone, and one a person
     /// accepted was looked at.
     pub(super) fn allowance(&self, actor: &Actor, now: Instant) -> Option<Allowance> {
-        let Actor::Agent { session, .. } = actor else {
+        let Actor::Agent { client, session } = actor else {
             return None;
         };
         let limits = self.config().guardrails;
-        let (count, bytes) = self
-            .state()
-            .tallies
-            .get(session)
-            .map_or((0, 0), |tally| tally.pictures_added(now.millis, WINDOW_MS));
+        let held = self
+            .counts_of(client, session, now)
+            .into_iter()
+            .map(|(whose, tally)| {
+                let (count, bytes) = tally.pictures_added(now.millis, WINDOW_MS);
+                Held {
+                    whose,
+                    count: count as u64,
+                    bytes,
+                    max_count: whose.limit(limits.max_assets_per_session_10min.into()),
+                    max_bytes: whose.limit(limits.max_asset_bytes_per_session_10min),
+                }
+            })
+            .collect();
         Some(Allowance {
             each: limits.max_asset_bytes,
-            max_count: limits.max_assets_per_session_10min as usize,
-            max_bytes: limits.max_asset_bytes_per_session_10min,
-            count,
-            bytes,
+            held,
             taken: Vec::new(),
         })
     }
 
-    /// Counts the pictures a call added against its session.
+    /// Counts the pictures a call added.
     pub(super) fn count_pictures(&self, actor: &Actor, room: &Allowance, now: Instant) {
-        if let Actor::Agent { session, .. } = actor {
-            let mut state = self.state();
-            let tally = state.tallies.entry(session.clone()).or_default();
-            for len in &room.taken {
-                tally.added_picture(*len, now.millis);
-            }
-        }
+        self.count(actor, &Did::AddedPictures(&room.taken), now.millis);
     }
 
     /// Makes a deck for an agent from a file it read, with the pictures the
@@ -121,13 +140,20 @@ impl Kasten {
         &self,
         session: &Session,
         import: &DeckImport,
+        deck_text: impl FnMut(&[String]) -> String,
+        now: Instant,
+    ) -> Result<ImportedDeck> {
+        self.in_agent_turn(|| self.import_deck(session, import, deck_text, now))
+    }
+
+    /// `agent_import_deck`, in the agent's turn.
+    fn import_deck(
+        &self,
+        session: &Session,
+        import: &DeckImport,
         mut deck_text: impl FnMut(&[String]) -> String,
         now: Instant,
     ) -> Result<ImportedDeck> {
-        let _turn = self
-            .agent_turn
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
         let actor = session.actor();
         let asked: Vec<String> = import
             .pictures

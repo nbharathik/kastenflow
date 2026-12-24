@@ -7,15 +7,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useShell } from "../../../lib/store";
 import { mark } from "../../../lib/trace";
 import type { NoteFile, VaultClient } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { isDraft, nowAt } from "../drafts";
 import { settleStats } from "../note-stats";
 import { useWorkspace } from "../store";
+import { leftAt, leftIn } from "./left-at";
 import { flushOpenPage, pageView, passTyping, registerPage, type PageView } from "./open-page";
 import { PageSession } from "./page-session";
+import { saveStates, type SaveStates } from "./save-state";
 import { forgetLegacy, keepUnsaved, legacyUnsavedFor, toRestore, unsavedFor, writeUnsavedNow } from "./unsaved";
 
 export interface LoadedNote {
@@ -25,7 +26,7 @@ export interface LoadedNote {
   body: string;
   /** Changes on every (re)load, so the editor starts again. */
   version: number;
-  /** Where the reader was, when this is a reload. */
+  /** Where the reader was, when this is a reload or the page comes back. */
   keep: PageView | null;
 }
 
@@ -60,10 +61,14 @@ function onNextFrame(run: () => void): () => void {
 /** Sessions that were closed (their page was left or put away): whatever their last writes find, the page that is open now is not theirs. */
 const retired = new WeakSet<PageSession>();
 
+/** What says how each session's saves stand; what it said goes when the session ends with everything written. */
+const states = new WeakMap<PageSession, SaveStates>();
+
 /** Whether `one` is the session of the page that is open: it is the hook's current one and has not been closed. */
 const isOpen = (current: { current: PageSession | null }, one: PageSession): boolean => current.current === one && !retired.has(one);
 
-export function useNoteSession(client: VaultClient, path: string) {
+/** `tab` is the tab whose page this is: going back to a page in it goes on where that page was left. */
+export function useNoteSession(client: VaultClient, path: string, tab: string | null = null) {
   const [loaded, setLoaded] = useState<LoadedNote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
@@ -80,6 +85,7 @@ export function useNoteSession(client: VaultClient, path: string) {
       const done = last.close().then(() => {
         // The lists (dashboard, calendar, cards) take in the new counts now, not up to 2 s after.
         settleStats();
+        if (!last.unsaved) states.get(last)?.end();
         if (leaving) void client.commitEdits().catch(() => {});
       });
       const landed = done.catch(() => {}).finally(() => {
@@ -93,6 +99,8 @@ export function useNoteSession(client: VaultClient, path: string) {
   const start = useCallback(
     (note: NoteFile, keep: PageView | null = null, pending: string | null = null) => {
       passTyping(session.current);
+      // Typing that came in while this page was read again goes on top of what was read, not into a save nobody sees.
+      if (session.current && nowAt(session.current.path) === nowAt(note.meta.path)) pending ??= session.current.handOver(note);
       finish(session.current, session.current !== null && session.current.path !== note.meta.path);
       const workspace = useWorkspace.getState();
       const kept = client.kind === "preview";
@@ -129,7 +137,7 @@ export function useNoteSession(client: VaultClient, path: string) {
         }
       }
       const next = new PageSession(client, note.meta.path, base, {
-        onState: (state) => useShell.getState().setSaveState(next.path, state),
+        onState: (state) => says.say(state),
         onNote: (saved) => workspace.noteChanged(saved.meta),
         onRenamed: (from, renamed) => {
           if (!kept) {
@@ -161,11 +169,23 @@ export function useNoteSession(client: VaultClient, path: string) {
           if (!isOpen(session, next)) {
             ws.toast(`“${merged.meta.title}” also changed outside KastenFlow as you left it; both edits were kept`);
             // Typing that still waited goes on top of the merged page, as the page would have written it.
-            if (waiting !== null) void client.saveBody(merged.meta.path, waiting, merged.hash).catch((err: unknown) => useWorkspace.getState().toast(`Could not save: ${err instanceof Error ? err.message : String(err)}`));
+            if (waiting !== null) void client.saveBody(merged.meta.path, waiting, merged.hash).catch((err: unknown) => useWorkspace.getState().toast(`Could not save: ${err instanceof Error ? err.message : String(err)}`, "failed"));
             return;
           }
           start(merged, pageView(next), waiting);
           ws.toast("This page also changed outside KastenFlow; both edits were kept");
+        },
+        onLate: (before, typed) => {
+          // A key pressed as the page started again: it goes on top of the page that took this one's place.
+          const now = session.current;
+          if (!now || now === next || retired.has(now) || nowAt(now.path) !== nowAt(next.path)) return;
+          const joined = now.join(before, typed);
+          if (joined === null) return;
+          now.editBody(joined);
+          void now
+            .flush()
+            .then(() => client.read(now.path))
+            .then((fresh) => session.current === now && start(fresh, pageView(now)), () => {});
         },
         onError: (message) => useWorkspace.getState().toast(`Could not save: ${message}`),
         onRecheck: () => check(),
@@ -182,19 +202,25 @@ export function useNoteSession(client: VaultClient, path: string) {
           });
         },
       });
+      const says = saveStates(() => next.path);
+      states.set(next, says);
       session.current = next;
       /** Reloads when the file changed on disk and no edits are waiting; a
        * save with edits waiting merges instead. A change seen while busy is
-       * looked at again when the session has written everything. */
-      const check = () => {
+       * looked at again when the session has written everything. `said`: the
+       * change came from outside the app, which is told. */
+      const check = (said = true) => {
         passTyping(next);
         if (next.busy) return next.recheckWhenIdle();
         client.read(next.path).then(
           (fresh) => {
-            if (session.current === next && !next.busy && fresh.hash !== next.currentHash) {
-              start(fresh, pageView(next));
-              useWorkspace.getState().toast("This page changed outside KastenFlow, so it was updated");
-            }
+            if (session.current !== next || fresh.hash === next.currentHash) return;
+            passTyping(next);
+            if (next.busy) return next.recheckWhenIdle();
+            // Only what the lists show changed (a property, a tag): the page goes on, on the file as it is now.
+            if (next.shows(fresh) && next.adopt(fresh)) return;
+            start(fresh, pageView(next));
+            if (said) useWorkspace.getState().toast("This page changed outside KastenFlow, so it was updated");
           },
           () => {},
         );
@@ -202,12 +228,13 @@ export function useNoteSession(client: VaultClient, path: string) {
       forget.current?.();
       forget.current = registerPage(
         next,
+        // What waits here is written first: the file read after it has it.
         () => {
-          if (session.current === next) void client.read(next.path).then((fresh) => start(fresh, pageView(next)), () => {});
+          passTyping(next);
+          void next.flush().then(() => check(false));
         },
         check,
       );
-      useShell.getState().setSaveState(next.path, pending === null ? "saved" : "edited");
       const { prefix, body } = splitFrontmatter(note.text);
       if (pending !== null) next.editBody(pending);
       setLoaded({ note, prefix, body: pending ?? body, version: ++version.current, keep });
@@ -239,7 +266,7 @@ export function useNoteSession(client: VaultClient, path: string) {
       (closed ? closed.then(() => client.read(path)) : client.read(path)).then(
         (note) => {
           mark("open:read-done", path);
-          if (!stale()) start(note);
+          if (!stale()) start(note, leftAt(tab, path));
         },
         (err: unknown) => !stale() && setError(err instanceof Error ? err.message : String(err)),
       );
@@ -251,18 +278,17 @@ export function useNoteSession(client: VaultClient, path: string) {
       cancelled = true;
       cancelFrame?.();
     };
-  }, [client, path, start]);
+  }, [client, path, start, tab]);
 
   /** Set when the page is put away while kept ready (hidden): its editor is gone and its session closed. */
-  const away = useRef<{ session: PageSession; view: PageView | null } | null>(null);
+  const away = useRef<PageSession | null>(null);
   useEffect(() => {
     // Shown again after being kept ready: the session was closed and the
     // editor rebuilt from the text the page was opened with, so read the note
     // back (what was typed was written first) and start again where the reader was.
-    const back = away.current;
+    const old = away.current;
     away.current = null;
-    if (back && session.current === back.session) {
-      const { session: old, view } = back;
+    if (old && session.current === old) {
       setLoaded(null);
       // The tab may have been renamed or moved while it was hidden: read where it is now, not where the session was.
       const where = nowAt(old.path) === nowAt(path) ? old.path : path;
@@ -271,7 +297,7 @@ export function useNoteSession(client: VaultClient, path: string) {
         .then(() => client.read(where))
         .then(
           (fresh) => {
-            if (session.current === old) start(fresh, view);
+            if (session.current === old) start(fresh, leftIn(old));
           },
           // A read that was overtaken (the page opened at its new path meanwhile) has nothing to say.
           (err: unknown) => session.current === old && setError(err instanceof Error ? err.message : String(err)),
@@ -281,7 +307,7 @@ export function useNoteSession(client: VaultClient, path: string) {
       // The page's own cleanups run after this one: its editor is still
       // there to hand over what was typed in its last moments.
       passTyping(session.current);
-      away.current =session.current ? { session: session.current, view: pageView(session.current) } : null;
+      away.current = session.current;
       forget.current?.();
       forget.current = null;
       finish(session.current, true);
@@ -307,7 +333,9 @@ export function useNoteSession(client: VaultClient, path: string) {
       passTyping(current);
       if (current) void client.read(current.path).then(
         (fresh) => {
-          if (session.current === current && !current.busy && fresh.hash !== current.currentHash) start(fresh, pageView(current));
+          if (session.current !== current || fresh.hash === current.currentHash) return;
+          passTyping(current);
+          if (!current.busy && !(current.shows(fresh) && current.adopt(fresh))) start(fresh, pageView(current));
         },
         () => {},
       );

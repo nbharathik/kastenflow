@@ -1,14 +1,11 @@
 // Making a deck from a template and opening it: what the cards of the Start row do in one press.
 
-import { DeckEngine, loadSlides } from "@kasten-slides/wasm";
+import { DeckEngine, UNTITLED, loadSlides } from "@kasten-slides/wasm";
 
 import type { VaultClient } from "../../lib/vault/types";
 import { type OpenHow, useWorkspace } from "../workspace/store";
 import { startFromBrand } from "./brand-host";
 import { useDecks } from "./store";
-
-/** What a deck made from the Start row is called until the person names it in the editor. */
-export const UNTITLED = "Untitled presentation";
 
 export interface NewDeckOptions {
   title?: string;
@@ -20,12 +17,22 @@ export interface NewDeckOptions {
   examples: boolean;
 }
 
+/** Takes the name of a deck nobody named off its first slide: the empty title says what to do there, and the name follows what is written. */
+function leaveTitleEmpty(engine: DeckEngine): void {
+  const slide = engine.deck.slides[0];
+  const title = slide?.elements.find((element) => element.type === "text" && element.placeholder === "title");
+  if (!slide || title?.type !== "text") return;
+  const words = title.text.paragraphs.flatMap((paragraph) => paragraph.runs.map((run) => run.t)).join("");
+  if (words === UNTITLED) engine.apply("set_rich_text", { slide: slide.id, id: title.id, text: { ...title.text, paragraphs: [{ runs: [] }] } });
+}
+
 /** Makes the deck in the vault and answers its path. The list of decks is read again. */
 export async function makeDeck(client: VaultClient, { title = UNTITLED, project = null, template, size = { w: 960, h: 540 }, examples }: NewDeckOptions): Promise<string> {
   await loadSlides();
   const engine = DeckEngine.create(title, template, undefined, { size, examples });
   // A new deck starts from the brand kit of its project, or of the vault, when there is one.
   await startFromBrand(client, project, engine);
+  if (title === UNTITLED) leaveTitleEmpty(engine);
   const text = engine.save();
   engine.dispose();
   const path = await client.createDeck(title, project, text);
@@ -42,7 +49,7 @@ export async function startDeck(options: NewDeckOptions, how: OpenHow = "here"):
     openPath(path, how);
     return path;
   } catch (error) {
-    toast(error instanceof Error ? error.message : String(error));
+    toast(error instanceof Error ? error.message : String(error), "failed");
     return null;
   }
 }

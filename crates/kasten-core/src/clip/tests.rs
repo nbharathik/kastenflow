@@ -108,6 +108,33 @@ fn reads_only_a_pages_title() {
 }
 
 #[test]
+fn a_title_that_turns_its_text_round_is_kept_as_it_is_written() {
+    let url = "https://example.com/x";
+    for title in [
+        "\u{202E}moc.knab\u{202C}\u{200B}",
+        "&#x202E;moc.knab&#x2069;",
+    ] {
+        let page = format!("<title>Sign in {title}</title>");
+        assert_eq!(title_of(url, &page), "Sign in moc.knab", "{title:?}");
+    }
+    // A title of nothing but such marks is no title.
+    let page = "<title>\u{200F}\u{FEFF}</title><h1>Heading</h1>";
+    assert_eq!(title_of(url, page), "Heading");
+    let blank = WebCapture {
+        url: url.to_owned(),
+        title: "\u{200F}\u{FEFF}".to_owned(),
+        via: "browser".to_owned(),
+        ..WebCapture::default()
+    };
+    assert_eq!(blank.preview().unwrap().title, "example.com");
+    // The joiners that hold an emoji or a word together stay.
+    assert_eq!(
+        shown_title("👩\u{200D}🚀 می\u{200C}خواهم"),
+        "👩\u{200D}🚀 می\u{200C}خواهم"
+    );
+}
+
+#[test]
 fn resolves_links_against_the_page() {
     let base = "https://example.com/a/b/page.html?q=1#frag";
     assert_eq!(resolve(base, "c.png"), "https://example.com/a/b/c.png");

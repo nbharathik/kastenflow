@@ -3,13 +3,15 @@
 // writing while offline, and a rate limit.
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readFileSync } from "node:fs";
 
+import { announceIn } from "../../../lib/say";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
-import { useChat } from "../store";
+import { flushStream, useChat } from "../store";
 import { CLAUDE, resetChat, scriptedChat, type Scripted } from "../test-kit";
 import type { Answer, Part } from "../thread";
 import { Conversation } from "./Conversation";
@@ -25,8 +27,13 @@ async function show() {
   await useWorkspace.getState().connect({ client: new MemoryVault({}) });
   await store().loadProviders();
   const id = store().start({ open: true });
-  render(<Conversation id={id} variant="full" page={null} />);
-  return { id, box: screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement };
+  const tab = (mode: "visible" | "hidden") => (
+    <Activity mode={mode}>
+      <Conversation id={id} variant="full" page={null} />
+    </Activity>
+  );
+  const view = render(tab("visible"));
+  return { id, box: screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement, turnTab: (mode: "visible" | "hidden") => view.rerender(tab(mode)) };
 }
 
 async function send(box: HTMLElement, text: string) {
@@ -100,6 +107,31 @@ describe("scrolling", () => {
     expect(screen.queryByRole("button", { name: /New below/ })).toBeNull();
   });
 
+  it("stays where you were reading when its tab is hidden and shown again, and marks only what came meanwhile", async () => {
+    layout();
+    const { id, box, turnTab } = await show();
+    const up = () => {
+      scroller().scrollTop = 100;
+      fireEvent.scroll(scroller());
+    };
+    await send(box, "One");
+    act(() => chat.emit({ chat: id, turn: "turn-1", kind: "done" }));
+    up();
+    turnTab("hidden");
+    turnTab("visible");
+    expect(scroller().scrollTop).toBe(100);
+    expect(screen.queryByRole("button", { name: /New below/ })).toBeNull();
+
+    await send(box, "Two");
+    up();
+    turnTab("hidden");
+    act(() => chat.emit({ chat: id, turn: "turn-2", kind: "text", text: "Said while nobody looked." }));
+    act(() => chat.emit({ chat: id, turn: "turn-2", kind: "done" }));
+    turnTab("visible");
+    expect(scroller().scrollTop).toBe(100);
+    expect(screen.getByRole("button", { name: /New below/ })).toBeTruthy();
+  });
+
   it("brings the bottom into view when you send, smoothly, or at once with motion off", async () => {
     layout();
     const { id, box } = await show();
@@ -124,22 +156,29 @@ describe("scrolling", () => {
 });
 
 describe("saying what happened", () => {
-  it("holds the log back while it streams and says 'Answer finished' once, in a region of its own", async () => {
+  it("says an answer by whole paragraphs and how it ended, and keeps the log itself silent", async () => {
+    const region = document.createElement("div");
+    announceIn("polite", region);
     const { id, box } = await show();
     const log = () => screen.getByRole("log");
-    const said = () => document.querySelector("[data-announcer]")!.textContent;
+    const said = () => [...region.children].map((line) => line.textContent);
     await send(box, "One");
+    expect(log().getAttribute("aria-live")).toBe("off");
     expect(log().getAttribute("aria-busy")).toBe("true");
-    expect(said()).toBe("");
-    act(() => chat.emit({ chat: id, turn: "turn-1", kind: "text", text: "Words." }));
+    expect(said()).toEqual(["Answering"]);
+    act(() => chat.emit({ chat: id, turn: "turn-1", kind: "text", text: "The first **par" }));
+    act(() => chat.emit({ chat: id, turn: "turn-1", kind: "text", text: "agraph**.\n\nThe sec" }));
+    act(() => flushStream());
+    expect(said()).toEqual(["Answering", "The first paragraph."]);
+    act(() => chat.emit({ chat: id, turn: "turn-1", kind: "text", text: "ond." }));
     act(() => chat.emit({ chat: id, turn: "turn-1", kind: "done" }));
     expect(log().getAttribute("aria-busy")).toBe("false");
-    expect(said()).toBe("Answer finished");
-    // The next turn clears it, so the same words are announced again.
+    expect(said()).toEqual(["Answering", "The first paragraph.", "The second.", "Answer finished"]);
+    // The next turn is said again.
     await send(box, "Two");
-    expect(said()).toBe("");
     act(() => chat.emit({ chat: id, turn: "turn-2", kind: "done" }));
-    expect(said()).toBe("Answer finished");
+    expect(said().slice(4)).toEqual(["Answering", "Answer finished"]);
+    announceIn("polite", null);
   });
 });
 

@@ -1,0 +1,344 @@
+{
+  "new": [
+    {
+      "name": "an ordinary one",
+      "settings": {
+        "title": "A ball",
+        "description": "A ball goes from left to right."
+      },
+      "code": "const ball = circle({ x: 100, r: 30 });\nplay(ball.to({ x: 800 }));",
+      "still": "<rect id=\"paper\" width=\"960\" height=\"540\" fill=\"#ffffff\"/>\n<circle cx=\"800\" cy=\"270\" r=\"30\" fill=\"#0075de\"/>",
+      "gives": "ball.animation.svg"
+    },
+    {
+      "name": "one that is not drawn yet",
+      "settings": {
+        "title": "Not drawn yet",
+        "width": 800,
+        "height": 600,
+        "start": "click"
+      },
+      "code": "title(\"Hello\");",
+      "gives": "empty.animation.svg"
+    }
+  ],
+  "read": [
+    {
+      "name": "signs of every kind, and settings nobody knows",
+      "file": "tricky.animation.svg",
+      "settings": {
+        "title": "5 < 6 & \"so on\"",
+        "description": "Signs: <b> & ]]>",
+        "width": 640,
+        "height": 360,
+        "loop": true,
+        "seconds": 4.5,
+        "inputs": [
+          {
+            "name": "sales",
+            "kind": "table",
+            "value": "month,sum\nJan,\"3 ]]> 2\"\n",
+            "label": "Sales"
+          },
+          {
+            "name": "speed",
+            "kind": "number",
+            "value": "2"
+          },
+          {
+            "name": "photo",
+            "kind": "picture",
+            "asset": "assets/photo.png"
+          }
+        ],
+        "steps": [
+          {
+            "name": "Start",
+            "at": 0,
+            "seconds": 1.5,
+            "notes": "Say hello."
+          },
+          {
+            "name": "Then",
+            "at": 1.5,
+            "seconds": 0
+          }
+        ],
+        "still": {
+          "of": "0000000000000000",
+          "step": 1,
+          "time": 0
+        },
+        "ownKey": {
+          "kept": [
+            1,
+            2.5,
+            null,
+            true,
+            "ü"
+          ]
+        },
+        "z": "last"
+      },
+      "code": "// The end of a CDATA section: ]]> and again ]]>]]>\nconst s = \"<script>alert(1)</script> &amp; '\\u0007'\";\n\n\tif (1 < 2 && 3 > 2) say(`größer 漢字 🙂 ${s}`);\n",
+      "still": "<!-- drawn by hand --><g transform=\"translate(0 0)\"><path d=\"M0 0 L640 360\" stroke=\"#31302e\"/></g>",
+      "width": 640,
+      "height": 360,
+      "drawnFrom": null
+    },
+    {
+      "name": "one another program wrote",
+      "file": "by-hand.animation.svg",
+      "settings": {
+        "title": "By hand",
+        "width": 960
+      },
+      "code": "dot({ x: 1 < 2 ? 3 : 4 });",
+      "still": "<g id=\"ours\"><rect width=\"10\" height=\"10\"/></g>",
+      "width": 960,
+      "height": 540,
+      "drawnFrom": null
+    }
+  ],
+  "edits": [
+    {
+      "name": "new code, and nothing else moves",
+      "file": "tricky.animation.svg",
+      "edit": {
+        "code": "new(]]>);"
+      },
+      "gives": "tricky-code.animation.svg"
+    },
+    {
+      "name": "a new still, cleaned",
+      "file": "tricky.animation.svg",
+      "edit": {
+        "still": "<circle r=\"4\" onclick=\"alert(1)\"/><script>alert(1)</script><style>*{}</style>"
+      },
+      "gives": "tricky-still.animation.svg"
+    },
+    {
+      "name": "settings merged, the head follows, unknown ones stay",
+      "file": "tricky.animation.svg",
+      "edit": {
+        "settings": {
+          "title": "New name",
+          "start": "click",
+          "description": null,
+          "loop": null
+        }
+      },
+      "gives": "tricky-settings.animation.svg"
+    },
+    {
+      "name": "new code in a file another program wrote",
+      "file": "by-hand.animation.svg",
+      "edit": {
+        "code": "x();"
+      },
+      "gives": "by-hand-code.animation.svg"
+    },
+    {
+      "name": "nothing to change",
+      "file": "by-hand.animation.svg",
+      "edit": {},
+      "gives": "by-hand.animation.svg"
+    }
+  ],
+  "refused": [
+    "refused/plain-picture.animation.svg",
+    "refused/not-closed.animation.svg",
+    "refused/cut-off.animation.svg",
+    "refused/declaration.animation.svg",
+    "refused/broken-settings.animation.svg",
+    "refused/huge.animation.svg",
+    "refused/not-svg.animation.svg",
+    "refused/two-roots.animation.svg",
+    "refused/words.animation.svg"
+  ],
+  "refusedEdits": [
+    {
+      "name": "no title",
+      "file": "ball.animation.svg",
+      "edit": {
+        "settings": {
+          "title": " "
+        }
+      }
+    },
+    {
+      "name": "a title on two lines",
+      "file": "ball.animation.svg",
+      "edit": {
+        "settings": {
+          "title": "a\nb"
+        }
+      }
+    },
+    {
+      "name": "giant",
+      "file": "ball.animation.svg",
+      "edit": {
+        "settings": {
+          "width": 5000
+        }
+      }
+    },
+    {
+      "name": "tiny",
+      "file": "ball.animation.svg",
+      "edit": {
+        "settings": {
+          "height": 5
+        }
+      }
+    },
+    {
+      "name": "a start that is not known",
+      "file": "ball.animation.svg",
+      "edit": {
+        "settings": {
+          "start": "soon"
+        }
+      }
+    },
+    {
+      "name": "an input that leaves the vault",
+      "file": "ball.animation.svg",
+      "edit": {
+        "settings": {
+          "inputs": [
+            {
+              "name": "a",
+              "kind": "table",
+              "asset": "assets/../../secret.csv"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an input from elsewhere",
+      "file": "ball.animation.svg",
+      "edit": {
+        "settings": {
+          "inputs": [
+            {
+              "name": "a",
+              "kind": "table",
+              "asset": "notes/diary.md"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an address as an input",
+      "file": "ball.animation.svg",
+      "edit": {
+        "settings": {
+          "inputs": [
+            {
+              "name": "a",
+              "kind": "picture",
+              "asset": "https://example.com/a.png"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "two inputs of one name",
+      "file": "ball.animation.svg",
+      "edit": {
+        "settings": {
+          "inputs": [
+            {
+              "name": "a",
+              "kind": "text",
+              "value": ""
+            },
+            {
+              "name": "a",
+              "kind": "text",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an input without a value",
+      "file": "ball.animation.svg",
+      "edit": {
+        "settings": {
+          "inputs": [
+            {
+              "name": "a",
+              "kind": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a name that is no name",
+      "file": "ball.animation.svg",
+      "edit": {
+        "settings": {
+          "inputs": [
+            {
+              "name": "a b",
+              "kind": "text",
+              "value": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a sign XML cannot hold",
+      "file": "ball.animation.svg",
+      "edit": {
+        "code": "a\u0007b"
+      }
+    },
+    {
+      "name": "a still with a declaration",
+      "file": "ball.animation.svg",
+      "edit": {
+        "still": "<!DOCTYPE x><circle r=\"1\"/>"
+      }
+    },
+    {
+      "name": "a still that is not closed",
+      "file": "ball.animation.svg",
+      "edit": {
+        "still": "<g><circle r=\"1\"/>"
+      }
+    }
+  ],
+  "refusedNew": [],
+  "stills": [
+    {
+      "name": "a drawing stays as it is",
+      "still": "<rect id=\"paper\" width=\"960\" height=\"540\" fill=\"#ffffff\"/>\n<circle cx=\"800\" cy=\"270\" r=\"30\" fill=\"#0075de\"/>",
+      "gives": "<rect id=\"paper\" width=\"960\" height=\"540\" fill=\"#ffffff\"/>\n<circle cx=\"800\" cy=\"270\" r=\"30\" fill=\"#0075de\"/>"
+    },
+    {
+      "name": "scripts, events and pages",
+      "still": "<g onload=\"x()\"><script>x()</script><foreignObject><b>hi</b></foreignObject><rect width=\"1\" height=\"1\" onmouseover=\"x()\"/></g>",
+      "gives": "<g><rect width=\"1\" height=\"1\"/></g>"
+    },
+    {
+      "name": "addresses outside",
+      "still": "<image href=\"https://example.com/a.png\" width=\"1\" height=\"1\"/><use href=\"https://example.com/a.svg#b\"/><use href=\"#ok\"/><rect fill=\"url(https://example.com/a)\" width=\"1\"/><rect fill=\"url(#ok)\" width=\"1\"/>",
+      "gives": "<image width=\"1\" height=\"1\"/><use/><use href=\"#ok\"/><rect width=\"1\"/><rect fill=\"url(#ok)\" width=\"1\"/>"
+    },
+    {
+      "name": "moving parts of SVG itself",
+      "still": "<rect width=\"1\"><set attributeName=\"href\" to=\"javascript:x()\"/><animate attributeName=\"x\" to=\"9\"/></rect>",
+      "gives": "<rect width=\"1\"></rect>"
+    }
+  ]
+}

@@ -65,7 +65,7 @@ export function ChatGptSignIn({ providers }: { providers: ChatProvider[] | null 
       void load();
       if (end.state !== "signed") return;
       toast(`Signed in with ChatGPT${end.email ? ` as ${end.email}` : ""}. You're using your ChatGPT plan; manage usage in ChatGPT → Settings → Usage.`);
-      void addProvider().catch((err) => toast(message(err)));
+      void addProvider().catch((err) => toast(message(err), "failed"));
     });
     // Once, on showing.
   }, []);
@@ -101,7 +101,7 @@ export function ChatGptSignIn({ providers }: { providers: ChatProvider[] | null 
       const { revoked } = await chatgptSignOut();
       toast(revoked ? "Signed out of ChatGPT" : "Signed out of ChatGPT here. To take KastenFlow's access back, remove it in ChatGPT → Settings.");
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       setBusy(false);
       void load();
@@ -110,7 +110,7 @@ export function ChatGptSignIn({ providers }: { providers: ChatProvider[] | null 
   const add = () => {
     setBusy(true);
     addProvider()
-      .catch((err) => toast(message(err)))
+      .catch((err) => toast(message(err), "failed"))
       .finally(() => setBusy(false));
   };
 

@@ -30,7 +30,7 @@ export function TemplateSettings() {
       setJournal(name);
       useWorkspace.getState().toast("New journal days start from this template");
     } catch (err) {
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
   const choices = templates(notes).map((t) => ({ name: t.path.replace(/^templates\//, "").replace(/\.md$/, ""), label: titleOf(t) }));

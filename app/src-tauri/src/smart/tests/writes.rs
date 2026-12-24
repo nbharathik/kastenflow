@@ -385,3 +385,20 @@ fn the_rules_that_hold_for_every_agent_hold_for_a_page() {
         .is_err()
     );
 }
+
+#[test]
+fn the_limits_count_each_agent_of_the_app_s_own_by_its_session() {
+    // The core knows them by these names, which no agent from outside can take: such an agent is
+    // counted by its name, in all its sessions.
+    let (runtime, now) = (Runtime::default(), kasten_core::Instant::now());
+    for name in [
+        crate::chat::CLIENT.to_owned(),
+        crate::brainstorm::CLIENT.to_owned(),
+        runtime.session("projects/trip/pages/plan.md", now).client,
+        runtime.studio_session("trip", now).client,
+    ] {
+        assert!(kasten_core::agent::is_own_name(&name), "{name}");
+        let taken = kasten_core::agent::Session::named(&name, now).client;
+        assert!(!kasten_core::agent::is_own_name(&taken), "{taken}");
+    }
+}

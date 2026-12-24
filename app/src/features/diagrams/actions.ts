@@ -20,7 +20,7 @@ async function attempt<T>(run: (client: VaultClient) => Promise<T>): Promise<T |
   try {
     return await run(client);
   } catch (err) {
-    useWorkspace.getState().toast(message(err));
+    useWorkspace.getState().toast(message(err), "failed");
     return null;
   }
 }
@@ -63,7 +63,7 @@ export async function renameDiagram(path: string, title: string): Promise<string
   follow(moved.moves, moved.relinked);
   diagramChanged(path);
   diagramChanged(moved.path);
-  useWorkspace.getState().toast(`Renamed “${was}” to “${titleOfPath(moved.path)}”`, { label: "Undo", run: () => void renameDiagram(moved.path, was) });
+  useWorkspace.getState().toast(`Renamed “${was}” to “${titleOfPath(moved.path)}”`, { label: "Undo", run: () => renameDiagram(moved.path, was), fits: () => useDiagrams.getState().list.some((d) => d.path === moved.path) });
   return moved.path;
 }
 

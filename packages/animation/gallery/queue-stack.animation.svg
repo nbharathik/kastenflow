@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:kasten="https://nbharathik.github.io/kastenflow/animation" width="960" height="540" viewBox="0 0 960 540" role="img">
+<title>A queue and a stack</title>
+<desc>Three letters go into a queue and onto a stack. The queue gives back the first one that came, the stack the last.</desc>
+<metadata>
+<kasten:animation version="1">
+<kasten:settings><![CDATA[
+{
+  "title": "A queue and a stack",
+  "description": "Three letters go into a queue and onto a stack. The queue gives back the first one that came, the stack the last.",
+  "width": 960,
+  "height": 540,
+  "start": "auto",
+  "steps": [
+    {
+      "name": "A comes in",
+      "at": 0,
+      "seconds": 1.1
+    },
+    {
+      "name": "B comes in",
+      "at": 1.1,
+      "seconds": 1.1
+    },
+    {
+      "name": "C comes in",
+      "at": 2.2,
+      "seconds": 1.1
+    },
+    {
+      "name": "Take one from each",
+      "at": 3.3,
+      "seconds": 2.2
+    }
+  ],
+  "still": {
+    "of": "2aeabe905de298fe",
+    "step": 3,
+    "time": 2.2
+  }
+}
+]]></kasten:settings>
+<kasten:code language="js"><![CDATA[
+title("Who comes out first?");
+text("Queue: first in, first out", { x: 260, y: 105, size: 22, weight: 600 });
+text("Stack: last in, first out", { x: 700, y: 105, size: 22, weight: 600 });
+path([[110, 240], [420, 240]], { color: "muted" });
+path([[110, 330], [420, 330]], { color: "muted" });
+path([[640, 180], [640, 440], [760, 440], [760, 180]], { color: "muted" });
+const box = (name, x, y, i) => rect({ w: 76, h: 70, x, y, label: name, color: ["accent", "accent2", "accent3"][i], round: 8 });
+const inQueue = [], onStack = [];
+
+["A", "B", "C"].forEach((name, i) => {
+  step(`${name} comes in`);
+  const q = box(name, 50, 285, i), s = box(name, 700, 175, i);
+  play(fadeIn(q), fadeIn(s), { seconds: 0.3 });
+  play(q.to({ x: 376 - i * 86 }), s.to({ y: 400 - i * 76 }));
+  inQueue.push(q);
+  onStack.push(s);
+});
+step("Take one from each");
+play(inQueue[0].to({ x: 480, opacity: 0.35 }), onStack[2].to({ y: 200, x: 850, opacity: 0.35 }));
+play(inQueue[1].to({ x: 376 }), inQueue[2].to({ x: 290 }));
+play(fadeIn(text("The queue gives A", { x: 260, y: 480, size: 22 })), fadeIn(text("The stack gives C", { x: 700, y: 480, size: 22 })));
+]]></kasten:code>
+</kasten:animation>
+</metadata>
+<rect id="paper" width="960" height="540" fill="#ffffff"/>
+<g transform="translate(480 44)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="34" font-weight="650"><tspan lengthAdjust="spacingAndGlyphs" textLength="352.39" x="-176.2" y="12.07">Who comes out first?</tspan></text></g><g transform="translate(260 105)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="246.05" x="-123.03" y="7.81">Queue: first in, first out</tspan></text></g><g transform="translate(700 105)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="600"><tspan lengthAdjust="spacingAndGlyphs" textLength="231.47" x="-115.73" y="7.81">Stack: last in, first out</tspan></text></g><path d="M110 240L420 240" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><path d="M110 330L420 330" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><path d="M640 180L640 440L760 440L760 180" fill="none" stroke="#64615c" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/><g opacity="0.35" transform="translate(480 285)"><path d="M-30 -35H30A8 8 0 0 1 38 -27V27A8 8 0 0 1 30 35H-30A8 8 0 0 1 -38 27V-27A8 8 0 0 1 -30 -35Z" fill="#0075de" fill-opacity="0.16" stroke="#0075de" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="14.37" x="-7.18" y="7.1">A</tspan></text></g><g transform="translate(700 400)"><path d="M-30 -35H30A8 8 0 0 1 38 -27V27A8 8 0 0 1 30 35H-30A8 8 0 0 1 -38 27V-27A8 8 0 0 1 -30 -35Z" fill="#0075de" fill-opacity="0.16" stroke="#0075de" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="14.37" x="-7.18" y="7.1">A</tspan></text></g><g transform="translate(376 285)"><path d="M-30 -35H30A8 8 0 0 1 38 -27V27A8 8 0 0 1 30 35H-30A8 8 0 0 1 -38 27V-27A8 8 0 0 1 -30 -35Z" fill="#c2500a" fill-opacity="0.16" stroke="#c2500a" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="13.16" x="-6.58" y="7.1">B</tspan></text></g><g transform="translate(700 324)"><path d="M-30 -35H30A8 8 0 0 1 38 -27V27A8 8 0 0 1 30 35H-30A8 8 0 0 1 -38 27V-27A8 8 0 0 1 -30 -35Z" fill="#c2500a" fill-opacity="0.16" stroke="#c2500a" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="13.16" x="-6.58" y="7.1">B</tspan></text></g><g transform="translate(290 285)"><path d="M-30 -35H30A8 8 0 0 1 38 -27V27A8 8 0 0 1 30 35H-30A8 8 0 0 1 -38 27V-27A8 8 0 0 1 -30 -35Z" fill="#1a7f52" fill-opacity="0.16" stroke="#1a7f52" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="14.7" x="-7.35" y="7.1">C</tspan></text></g><g opacity="0.35" transform="translate(850 200)"><path d="M-30 -35H30A8 8 0 0 1 38 -27V27A8 8 0 0 1 30 35H-30A8 8 0 0 1 -38 27V-27A8 8 0 0 1 -30 -35Z" fill="#1a7f52" fill-opacity="0.16" stroke="#1a7f52" stroke-linejoin="round" stroke-width="3"/><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20" font-weight="550"><tspan lengthAdjust="spacingAndGlyphs" textLength="14.7" x="-7.35" y="7.1">C</tspan></text></g><g transform="translate(260 480)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="194.94" x="-97.47" y="7.81">The queue gives A</tspan></text></g><g transform="translate(700 480)"><text fill="#31302e" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="450"><tspan lengthAdjust="spacingAndGlyphs" textLength="186.55" x="-93.28" y="7.81">The stack gives C</tspan></text></g>
+</svg>

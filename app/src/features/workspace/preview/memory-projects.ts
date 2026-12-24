@@ -10,10 +10,10 @@ import type { Revision } from "../../../lib/vault/revision-types";
 import type { NoteFile, VaultEvents } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey } from "../../pages/page/page-meta";
+import { MemoryAnimations } from "./memory-animations";
 import { parseSchema, propsBlock } from "./memory-extras";
 import { isConflictCopy, previewHealth } from "./memory-health";
 import { eolOf } from "./memory-notes";
-import { MemoryPictures } from "./memory-pictures";
 import { Revisions, sign, type Signs } from "./memory-revision";
 import { checkName, idOf, infoOf, SAVED_PREFIX, saveSetup, sourceOf, type Saved, type SourceHost } from "./memory-saved-setups";
 import { appliedFrom, planSetup, setupInfos, type Planned } from "./memory-setups";
@@ -22,7 +22,7 @@ import { findTask, stateProps } from "./project-state";
 import { summarise } from "./project-summaries";
 import { stamps } from "./vault-text";
 
-export class MemoryProjects extends MemoryPictures {
+export class MemoryProjects extends MemoryAnimations {
   /** Made when first asked for or first written to (see `persist`). */
   private ledger?: Revisions;
 

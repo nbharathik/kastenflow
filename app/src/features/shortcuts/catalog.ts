@@ -6,8 +6,10 @@ import { allCommands } from "../workspace/overlays/commands";
 /** Commands only keys run; the palette has no row for them. */
 const KEY_ONLY: Record<string, string> = {
   palette: "Search and commands",
-  back: "Back",
-  forward: "Forward",
+  undo: "Undo the last thing done",
+  redo: "Do it again",
+  "next-part": "Go to the next part of the window",
+  "prev-part": "Go to the previous part of the window",
   "next-tab": "Next tab",
   "prev-tab": "Previous tab",
   "toggle-properties": "Fold or unfold this page's properties",
@@ -16,7 +18,7 @@ const KEY_ONLY: Record<string, string> = {
 export const KEY_SECTIONS: { title: string; ids: string[] }[] = [
   {
     title: "Anywhere",
-    ids: ["palette", "new-page", "new-card", "journal", "prev-day", "next-day", "search", "chat-dock", "chat-add-selection", "chat-focus", "chat-copy-answer", "back", "forward", "sidebar", "panel", "page-history", "focus", "theme", "zoom-in", "zoom-out", "zoom-reset", "save", "shortcuts"],
+    ids: ["palette", "new-page", "new-card", "journal", "prev-day", "next-day", "search", "chat-dock", "chat-add-selection", "chat-focus", "chat-copy-answer", "back", "forward", "sidebar", "panel", "page-history", "focus", "theme", "zoom-in", "zoom-out", "zoom-reset", "save", "undo", "redo", "next-part", "prev-part", "notices", "shortcuts"],
   },
   { title: "Tabs and panes", ids: ["new-tab", "close-tab", "reopen-tab", "pin-tab", "next-tab", "prev-tab", "split", "open-right", "stack", "stack-page"] },
   { title: "Go to", ids: ["home", "inbox", "captures", "journal-page", "projects", "library", "tasks", "calendar", "tags", "collections", "boards", "slides", "diagrams", "highlights", "references", "triage", "review-daily", "review-weekly", "graph", "graph-page", "project-overview", "browser", "browser-address", "chat", "history", "review", "trash", "settings"] },

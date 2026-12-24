@@ -1,14 +1,14 @@
 // Quitting, restarting or hiding the desktop window writes what is still
 // waiting first: the app holds the request (src-tauri/src/closing) until
-// this says the pages are written, or a few seconds pass. The browser
-// preview writes as the page is hidden.
+// this says the pages and the chats are written, or a few seconds pass. The
+// browser preview writes as the page is hidden.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 
 import { inTauri } from "../../../lib/api";
-import { flushOpenPage } from "./open-page";
+import { flushBeforeLeaving } from "./open-page";
 import { writeUnsavedNow } from "./unsaved";
 
 /** How long the pages get before the window closes anyway. */
@@ -17,7 +17,7 @@ const WAIT_MS = 2_500;
 export function useWritesOnClose(): void {
   useEffect(() => {
     if (!inTauri()) {
-      const hide = () => void flushOpenPage();
+      const hide = () => void flushBeforeLeaving();
       window.addEventListener("pagehide", hide);
       return () => window.removeEventListener("pagehide", hide);
     }
@@ -25,7 +25,7 @@ export function useWritesOnClose(): void {
     let stop: (() => void) | undefined;
     void listen("kasten://closing", async () => {
       try {
-        await Promise.race([flushOpenPage(), new Promise((done) => setTimeout(done, WAIT_MS))]);
+        await Promise.race([flushBeforeLeaving(), new Promise((done) => setTimeout(done, WAIT_MS))]);
       } catch {
         // Written or not, the app goes ahead.
       } finally {

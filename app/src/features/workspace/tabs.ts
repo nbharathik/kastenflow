@@ -1,54 +1,16 @@
-// Tabs and panes: every note or
-// view opens in a tab; up to three panes sit side by side, each with its
-// own tabs and its own back and forward. Pure functions over the layout,
-// so the store stays small and this stays easy to test.
+// Tabs and panes: every note or view opens in a tab; up to three panes sit
+// side by side, each with its own tabs. Opening, closing and picking them,
+// as pure functions over the layout (`layout.ts`), so the store stays small
+// and this stays easy to test. Back and forward are in `history.ts`.
 
-export type CoreViewId = "home" | "page" | "inbox" | "journal" | "calendar" | "library" | "tasks" | "trash" | "settings" | "boards" | "slides" | "tags" | "highlights" | "chat" | "history" | "review" | "import" | "graph" | "overview" | "web" | "collections" | "projects" | "references" | "reviews";
+import { closedTab, gone, handOn, openedFrom, pickedFrom, reachedFrom, reopened } from "./history";
+import { activeTab, currentTab, focusedPane, HOME, MAX_PANES, nextId, samePlace, withPane, withTab, type Layout, type Pane, type Place, type Tab } from "./layout";
 
-/** A view is one of the app's own, or one a plugin adds (`plugin:` and its name). */
-export type ViewId = CoreViewId | `plugin:${string}`;
+export { canGoBack, canGoForward, forgetPath, forgetPaths, goBack, goForward, renamePath, trail } from "./history";
+export { activeTab, currentTab, focusedPane, HOME, MAX_PANES, samePlace } from "./layout";
+export type { ClosedTab, CoreViewId, Layout, Pane, Place, Step, Tab, ViewId } from "./layout";
 
-export interface Place {
-  view: ViewId;
-  /** The open note, for `page`; the open collection's file, for `collections`. */
-  path?: string;
-  /** The address a browser tab shows, for `web`; none is its start page. */
-  url?: string;
-}
-
-export interface Tab {
-  id: string;
-  place: Place;
-  back: Place[];
-  forward: Place[];
-  pinned: boolean;
-}
-
-export interface Pane {
-  id: string;
-  tabs: Tab[];
-  active: string;
-  /** Its share of the width against the other panes; unset is 1. */
-  size?: number;
-}
-
-export interface Layout {
-  panes: Pane[];
-  /** The pane keys and commands act on. */
-  focus: string;
-  /** Recently closed tabs' places, newest last, for Ctrl+Shift+T. */
-  closed: Place[];
-}
-
-export const MAX_PANES = 3;
-export const HOME: Place = { view: "home" };
-const MAX_HISTORY = 100;
 const MAX_CLOSED = 20;
-
-let seq = 0;
-const nextId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(++seq).toString(36)}`;
-
-export const samePlace = (a: Place, b: Place) => a.view === b.view && a.path === b.path && a.url === b.url;
 
 /** A browser tab went to `url`: the tab's place says so without a step in its
  * way back (the page keeps its own history), so the tab reopens where it was. */
@@ -77,39 +39,16 @@ export function opensOwnTab(current: Place, next: Place): boolean {
   return true;
 }
 
-function newTab(place: Place): Tab {
-  return { id: nextId("t"), place, back: [], forward: [], pinned: false };
+/** A new tab for `place`, with the way back to the tab it is opened from. */
+function newTab(place: Place, from?: Tab): Tab {
+  return { id: nextId("t"), place, back: [], forward: [], pinned: false, ...(from ? openedFrom(from, place) : {}) };
 }
 
-function newPane(place: Place): Pane {
-  const tab = newTab(place);
-  return { id: nextId("p"), tabs: [tab], active: tab.id };
-}
+const paneOf = (tab: Tab): Pane => ({ id: nextId("p"), tabs: [tab], active: tab.id });
 
 export function initialLayout(place: Place = HOME): Layout {
-  const pane = newPane(place);
+  const pane = paneOf(newTab(place));
   return { panes: [pane], focus: pane.id, closed: [] };
-}
-
-export function focusedPane(layout: Layout): Pane {
-  return layout.panes.find((p) => p.id === layout.focus) ?? layout.panes[0]!;
-}
-
-export function activeTab(pane: Pane): Tab {
-  return pane.tabs.find((t) => t.id === pane.active) ?? pane.tabs[0]!;
-}
-
-/** The focused pane's active tab. */
-export function currentTab(layout: Layout): Tab {
-  return activeTab(focusedPane(layout));
-}
-
-function withPane(layout: Layout, paneId: string, change: (pane: Pane) => Pane): Layout {
-  return { ...layout, panes: layout.panes.map((p) => (p.id === paneId ? change(p) : p)) };
-}
-
-function withTab(pane: Pane, tabId: string, change: (tab: Tab) => Tab): Pane {
-  return { ...pane, tabs: pane.tabs.map((t) => (t.id === tabId ? change(t) : t)) };
 }
 
 /** Goes to `place` in the focused tab (or in the active tab of the pane
@@ -118,38 +57,32 @@ export function navigate(layout: Layout, place: Place, paneId = layout.focus): L
   const pane = layout.panes.find((p) => p.id === paneId) ?? focusedPane(layout);
   const tab = activeTab(pane);
   if (samePlace(tab.place, place)) return layout;
-  return withPane(layout, pane.id, (p) =>
-    withTab(p, tab.id, (t) => ({ ...t, place, back: [...t.back, t.place].slice(-MAX_HISTORY), forward: [] })),
-  );
+  return withPane(layout, pane.id, (p) => withTab(p, tab.id, (t) => gone(t, place)));
 }
 
-export function goBack(layout: Layout): Layout {
-  const pane = focusedPane(layout);
-  const tab = activeTab(pane);
-  const previous = tab.back.at(-1);
-  if (!previous) return layout;
-  return withPane(layout, pane.id, (p) => withTab(p, tab.id, (t) => ({ ...t, place: previous, back: t.back.slice(0, -1), forward: [t.place, ...t.forward] })));
-}
-
-export function goForward(layout: Layout): Layout {
-  const pane = focusedPane(layout);
-  const tab = activeTab(pane);
-  const next = tab.forward[0];
-  if (!next) return layout;
-  return withPane(layout, pane.id, (p) => withTab(p, tab.id, (t) => ({ ...t, place: next, back: [...t.back, t.place], forward: t.forward.slice(1) })));
+/** Shows a tab of a pane as the person came to it from the tab they were on: `arrive` puts the way back there on it. */
+function show(layout: Layout, paneId: string, tabId: string, arrive: (tab: Tab, from: Tab) => Tab, from = currentTab(layout)): Layout {
+  return { ...withPane(layout, paneId, (p) => ({ ...withTab(p, tabId, (t) => arrive(t, from)), active: tabId })), focus: paneId };
 }
 
 /** Opens `place` in a new tab after the active one, or selects the tab
- * already showing it in that pane. */
+ * already showing it in that pane. Back leads to the tab it was opened from. */
 export function openTab(layout: Layout, place: Place, paneId = layout.focus): Layout {
   const pane = layout.panes.find((p) => p.id === paneId) ?? focusedPane(layout);
   const existing = pane.tabs.find((t) => samePlace(t.place, place));
-  if (existing) return { ...withPane(layout, pane.id, (p) => ({ ...p, active: existing.id })), focus: pane.id };
-  const tab = newTab(place);
-  const at = pane.tabs.findIndex((t) => t.id === pane.active) + 1;
-  const tabs = [...pane.tabs.slice(0, at), tab, ...pane.tabs.slice(at)];
-  return { ...withPane(layout, pane.id, (p) => ({ ...p, tabs, active: tab.id })), focus: pane.id };
+  if (existing) return show(layout, pane.id, existing.id, reachedFrom);
+  const tab = newTab(place, currentTab(layout));
+  return { ...withPane(layout, pane.id, (p) => ({ ...p, tabs: after(p, p.active, tab), active: tab.id })), focus: pane.id };
 }
+
+/** A pane's tabs with `tab` after the one `tabId`, or after the pinned ones when that one is pinned. */
+function after(pane: Pane, tabId: string, tab: Tab): Tab[] {
+  const at = pane.tabs.findIndex((t) => t.id === tabId) + 1;
+  return pinnedFirst([...pane.tabs.slice(0, at), tab, ...pane.tabs.slice(at)]);
+}
+
+/** Pinned tabs sit first. */
+export const pinnedFirst = (tabs: readonly Tab[]): Tab[] => [...tabs.filter((t) => t.pinned), ...tabs.filter((t) => !t.pinned)];
 
 /** Opens many places at once in the focused pane, after its tabs, each
  * once; those in `pinned` open pinned. The first one opened is shown. */
@@ -168,9 +101,7 @@ export function openTabs(layout: Layout, places: readonly Place[], pinned: reado
   }
   const shown = fresh[0] ?? pane.tabs.find((t) => places.some((p) => samePlace(t.place, p)));
   if (!shown) return layout;
-  const all = [...pane.tabs, ...fresh];
-  const tabs = [...all.filter((t) => t.pinned), ...all.filter((t) => !t.pinned)];
-  return { ...withPane(layout, pane.id, (p) => ({ ...p, tabs, active: shown.id })), focus: pane.id };
+  return show(withPane(layout, pane.id, (p) => ({ ...p, tabs: pinnedFirst([...pane.tabs, ...fresh]) })), pane.id, shown.id, reachedFrom);
 }
 
 /** Closes the unpinned tabs after `tabId` in its pane. */
@@ -181,13 +112,19 @@ export function closeRight(layout: Layout, paneId: string, tabId: string): Layou
   return pane.tabs.slice(at + 1).reduce((next, tab) => (tab.pinned ? next : closeTab(next, paneId, tab.id)), layout);
 }
 
+/** Shows a tab picked by hand. Once its own steps are used up, Back leads to the tab whose place it took in that pane. */
 export function selectTab(layout: Layout, paneId: string, tabId: string): Layout {
-  return { ...withPane(layout, paneId, (p) => ({ ...p, active: tabId })), focus: paneId };
+  const pane = layout.panes.find((p) => p.id === paneId);
+  return pane ? show(layout, paneId, tabId, pickedFrom, activeTab(pane)) : layout;
 }
 
 export function focusPane(layout: Layout, paneId: string): Layout {
   return layout.panes.some((p) => p.id === paneId) ? { ...layout, focus: paneId } : layout;
 }
+
+/** Remembers tabs that close, for reopening: the last one given comes back
+ * first. A pane with many tabs is remembered whole. */
+const remembered = (layout: Layout, tabs: readonly Tab[]): Layout["closed"] => [...layout.closed, ...tabs.map(closedTab)].slice(-Math.max(MAX_CLOSED, tabs.length));
 
 /** Closes a tab (pinned ones stay). A pane's last tab closes the pane, or
  * in the only pane goes home. */
@@ -195,23 +132,42 @@ export function closeTab(layout: Layout, paneId: string, tabId: string): Layout 
   const pane = layout.panes.find((p) => p.id === paneId);
   const tab = pane?.tabs.find((t) => t.id === tabId);
   if (!pane || !tab || tab.pinned) return layout;
-  const closed = [...layout.closed, tab.place].slice(-MAX_CLOSED);
+  if (pane.tabs.length === 1 && layout.panes.length > 1) return closePane(layout, paneId);
+  const closed = remembered(layout, [tab]);
   if (pane.tabs.length === 1) {
-    if (layout.panes.length > 1) return { ...closePane(layout, paneId), closed };
     const fresh = newTab(HOME);
     return { ...withPane(layout, paneId, () => ({ ...pane, tabs: [fresh], active: fresh.id })), closed };
   }
-  const index = pane.tabs.findIndex((t) => t.id === tabId);
-  const tabs = pane.tabs.filter((t) => t.id !== tabId);
-  const active = pane.active === tabId ? tabs[Math.min(index, tabs.length - 1)]!.id : pane.active;
-  return { ...withPane(layout, paneId, (p) => ({ ...p, tabs, active })), closed };
+  const next = handOn(layout, (step) => step.tab === tabId);
+  return { ...withPane(next, paneId, (p) => takenFrom(p, tabId)), closed };
 }
 
-/** Reopens the last closed tab in the focused pane. */
+/** A pane without one of its tabs (not its last); the one after it is shown in its place, or the one before. */
+export function takenFrom(pane: Pane, tabId: string): Pane {
+  const index = pane.tabs.findIndex((t) => t.id === tabId);
+  const tabs = pane.tabs.filter((t) => t.id !== tabId);
+  return { ...pane, tabs, active: pane.active === tabId ? tabs[Math.min(index, tabs.length - 1)]!.id : pane.active };
+}
+
+/** Reopens the last closed tab in the focused pane, with its way back and forward, or selects a tab there that shows its place. */
 export function reopenTab(layout: Layout): Layout {
-  const place = layout.closed.at(-1);
-  if (!place) return layout;
-  return { ...openTab(layout, place), closed: layout.closed.slice(0, -1) };
+  const last = layout.closed.at(-1);
+  if (!last) return layout;
+  const pane = focusedPane(layout);
+  const from = activeTab(pane);
+  const tab = reopened(last, from);
+  const closed = layout.closed.slice(0, -1);
+  if (pane.tabs.some((t) => samePlace(t.place, tab.place))) return { ...openTab(layout, tab.place), closed };
+  return { ...withPane(layout, pane.id, (p) => ({ ...p, tabs: after(p, from.id, tab), active: tab.id })), closed };
+}
+
+/** A new pane with `tab`, right of the one at `index`, of which it takes half the width. */
+export function paneBeside(layout: Layout, index: number, tab: Tab): Layout {
+  const from = layout.panes[index]!;
+  const half = (from.size ?? 1) / 2;
+  const pane = { ...paneOf(tab), size: half };
+  const panes = [...layout.panes.slice(0, index), { ...from, size: half }, pane, ...layout.panes.slice(index + 1)];
+  return { ...layout, panes, focus: pane.id };
 }
 
 /** Opens `place` in a pane to the right of the focused one: a new pane
@@ -219,44 +175,42 @@ export function reopenTab(layout: Layout): Layout {
  * last pane, in the one before it: the page being read is never covered). */
 export function split(layout: Layout, place: Place): Layout {
   const index = layout.panes.findIndex((p) => p.id === layout.focus);
-  if (layout.panes.length < MAX_PANES) {
-    // The new pane takes half the width of the one it splits from.
-    const from = layout.panes[index]!;
-    const half = (from.size ?? 1) / 2;
-    const pane = { ...newPane(place), size: half };
-    const panes = [...layout.panes.slice(0, index), { ...from, size: half }, pane, ...layout.panes.slice(index + 1)];
-    return { ...layout, panes, focus: pane.id };
-  }
+  if (layout.panes.length < MAX_PANES) return paneBeside(layout, index, newTab(place, currentTab(layout)));
   const target = layout.panes[index + 1] ?? layout.panes[index - 1] ?? layout.panes[index]!;
   return openTab(layout, place, target.id);
 }
 
 /** Opens `place` in the pane to the right of the focused one, which takes
- * the focus. With `replace` it goes into that pane's active tab (a pinned
- * tab keeps its page: a new tab is added instead); without, a tab is added.
+ * the focus: in a new tab beside the one there, or with `replace` in that
+ * tab itself (a pinned tab keeps its page: a new tab is added after all).
  * A tab already showing it is selected. With no pane to the right, the
  * focused pane splits, as `split` does. */
-export function openRight(layout: Layout, place: Place, replace = true): Layout {
+export function openRight(layout: Layout, place: Place, replace = false): Layout {
   const index = layout.panes.findIndex((p) => p.id === layout.focus);
   const right = layout.panes[index + 1];
   if (!right) return split(layout, place);
   const shown = right.tabs.find((t) => samePlace(t.place, place));
-  if (shown) return { ...withPane(layout, right.id, (p) => ({ ...p, active: shown.id })), focus: right.id };
+  if (shown) return show(layout, right.id, shown.id, reachedFrom);
   if (replace && !activeTab(right).pinned) return { ...navigate(layout, place, right.id), focus: right.id };
   return openTab(layout, place, right.id);
 }
 
+/** Closes a pane with its tabs, pinned ones too. Reopening brings them back one by one, the one that was shown first. */
 export function closePane(layout: Layout, paneId: string): Layout {
   if (layout.panes.length === 1) return layout;
   const index = layout.panes.findIndex((p) => p.id === paneId);
   const closing = layout.panes[index];
+  // Tabs opened from the ones that close keep the way back past them.
+  const left = (closing?.tabs ?? []).reduce((next, tab) => handOn(next, (step) => step.tab === tab.id), layout);
   // Its width goes to the pane beside it, on the left when there is one.
   const heir = Math.max(0, index - 1);
-  const panes = layout.panes
+  const panes = left.panes
     .filter((p) => p.id !== paneId)
     .map((p, i) => (i === heir && closing ? { ...p, size: (p.size ?? 1) + (closing.size ?? 1) } : p));
   const focus = layout.focus === paneId ? panes[heir]!.id : layout.focus;
-  return { ...layout, panes, focus };
+  const shown = (tab: Tab) => tab.id === closing?.active;
+  const closed = remembered(layout, [...(closing?.tabs ?? [])].sort((a, b) => Number(shown(a)) - Number(shown(b))));
+  return { panes, focus, closed };
 }
 
 /** Sets panes' shares of the width (see `Pane.size`); anything but a
@@ -272,8 +226,7 @@ export function resizePanes(layout: Layout, sizes: Readonly<Record<string, numbe
 export function togglePin(layout: Layout, paneId: string, tabId: string): Layout {
   return withPane(layout, paneId, (p) => {
     const tabs = p.tabs.map((t) => (t.id === tabId ? { ...t, pinned: !t.pinned } : t));
-    // Pinned tabs sit first.
-    return { ...p, tabs: [...tabs.filter((t) => t.pinned), ...tabs.filter((t) => !t.pinned)] };
+    return { ...p, tabs: pinnedFirst(tabs) };
   });
 }
 
@@ -294,39 +247,6 @@ export function moveTab(layout: Layout, paneId: string, tabId: string, index: nu
     const at = Math.max(0, Math.min(index, rest.length));
     return { ...p, tabs: [...rest.slice(0, at), tab, ...rest.slice(at)] };
   });
-}
-
-const renamePlace = (from: string, to: string) => (place: Place) => (place.path === from ? { ...place, path: to } : place);
-
-/** Follows a note that moved to a new path in every tab. */
-export function renamePath(layout: Layout, from: string, to: string): Layout {
-  const move = renamePlace(from, to);
-  return {
-    ...layout,
-    panes: layout.panes.map((p) => ({ ...p, tabs: p.tabs.map((t) => ({ ...t, place: move(t.place), back: t.back.map(move), forward: t.forward.map(move) })) })),
-    closed: layout.closed.map(move),
-  };
-}
-
-/** Forgets a note that went to the trash: tabs showing it step back, or go home. */
-export const forgetPath = (layout: Layout, path: string): Layout => forgetPaths(layout, (p) => p === path);
-
-/** `forgetPath` for every path that `gone` picks out, such as all that was in a project. */
-export function forgetPaths(layout: Layout, gone: (path: string) => boolean): Layout {
-  const keep = (place: Place) => !place.path || !gone(place.path);
-  return {
-    ...layout,
-    panes: layout.panes.map((p) => ({
-      ...p,
-      tabs: p.tabs.map((t) => {
-        const back = t.back.filter(keep);
-        const forward = t.forward.filter(keep);
-        if (keep(t.place)) return { ...t, back, forward };
-        return { ...t, place: back.at(-1) ?? HOME, back: back.slice(0, -1), forward };
-      }),
-    })),
-    closed: layout.closed.filter(keep),
-  };
 }
 
 /** Every note path open in some tab. */

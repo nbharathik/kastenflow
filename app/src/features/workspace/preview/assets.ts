@@ -36,6 +36,9 @@ export function assetName(name: string, size: number): { stem: string; ext: stri
   const ext = dot > 0 ? base.slice(dot + 1) : "";
   if (!stem.trim() || !/^[A-Za-z0-9]{1,12}$/.test(ext)) throw new Error(`Cannot keep “${shown}”: a file needs a name and an extension such as .png`);
   if (!KEPT.has(ext.toLowerCase())) throw new Error(`Cannot keep “${shown}”: a page keeps pictures, documents, sound, video, data and archives, not files that run or open as web pages`);
+  // An animation keeps the two parts of its ending, which say what it is.
+  const animation = /\.animation$/i.exec(stem);
+  if (animation && ext.toLowerCase() === "svg") return { stem: slugify(stem.slice(0, animation.index)), ext: "animation.svg" };
   return { stem: slugify(stem), ext: ext.toLowerCase() };
 }
 

@@ -12,6 +12,7 @@ pub(crate) mod failure;
 pub(crate) mod gh;
 pub mod github;
 pub(crate) mod lock;
+pub(crate) mod looks;
 pub(crate) mod repos;
 pub(crate) mod session;
 pub(crate) mod token;
@@ -32,6 +33,7 @@ pub use self::device::SignIn;
 use self::device::{SignInCode, wait_for_token};
 use self::endpoints::{Endpoints, client_id, revoke_url};
 use crate::app_settings::AppSettings;
+use crate::backup::blocking;
 use crate::backup::contract::{BackupError, Protection, RepoRow};
 use crate::chat::commands::ChatState;
 use crate::closing::MAIN;
@@ -58,14 +60,6 @@ pub struct Account {
 
 fn settings_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     app.path().app_config_dir().map_err(|e| e.to_string())
-}
-
-async fn blocking<T: Send + 'static>(
-    job: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(move || crate::crash::caught(job))
-        .await
-        .map_err(crate::crash::joined)?
 }
 
 /// The GitHub token: the keychain's, else the one kept until KastenFlow
@@ -211,6 +205,10 @@ pub struct CreatedBackup {
     #[serde(flatten)]
     pub repo: RepoRow,
     pub protection: Protection,
+    /// Why the first backup into it did not go through, when it did not. The
+    /// repository is there and the vault points at it: what is left is to back
+    /// up again, not to make another.
+    pub problem: Option<String>,
 }
 
 /// Makes a private repository named `name` for the open vault, backs up
@@ -228,27 +226,45 @@ pub async fn github_create_backup(
     let http = chat.http().map_err(BackupError::other)?;
     let ep = Endpoints::github();
     let login = login_of(&app, &http, &ep, &token.secret).await?;
-    let (repo, protection) =
-        repos::create_backup(&http, &ep, &token.secret, &login, name.trim()).await?;
-    visibility::remember(&repo.full_name, repo.visibility, Some(protection.clone()));
-    let url = repo.clone_url.clone();
-    blocking(move || {
+    let made = repos::create_backup(&http, &ep, &token.secret, &login, name.trim()).await?;
+    let dir = settings_dir(&app)?;
+    first_backup(made, token, dir, kasten, |kasten| {
         kasten
-            .update_config(|config| {
-                config.git.remote = Some(url.clone());
-                Ok(())
-            })
-            .map_err(|e| e.to_string())?;
-        crate::commands::vault::confirm(&app, &kasten, Some(&url))?;
-        kasten.set_git_token(Some(token));
-        let now = Instant::now().millis;
-        kasten.commit_edits().map_err(|e| e.to_string())?;
-        kasten.commit_external().map_err(|e| e.to_string())?;
-        kasten.push(now).map_err(|e| e.to_string())
+            .push(Instant::now().millis)
+            .map_err(|e| e.to_string())
     })
     .await
-    .map_err(BackupError::other)?;
-    Ok(CreatedBackup { repo, protection })
+}
+
+/// Points the vault at the repository just made, on this computer too (its
+/// settings are in `dir`), and backs up into it with `send`.
+async fn first_backup(
+    (repo, protection): (RepoRow, Protection),
+    token: GitToken,
+    dir: std::path::PathBuf,
+    kasten: Arc<Kasten>,
+    send: impl FnOnce(&Kasten) -> Result<(), String> + Send + 'static,
+) -> Result<CreatedBackup, BackupError> {
+    // GitHub answered who can see it as it made it, so nothing waits for a look.
+    visibility::remember(&repo.full_name, repo.visibility, Some(protection.clone()));
+    let url = repo.clone_url.clone();
+    let problem = blocking(move || {
+        kasten.set_git_token(Some(token));
+        kasten.update_config(|config| {
+            config.git.remote = Some(url.clone());
+            Ok(())
+        })?;
+        crate::commands::vault::confirm_in(&dir, &kasten, Some(&url))?;
+        kasten.commit_edits()?;
+        kasten.commit_external()?;
+        Ok::<_, BackupError>(send(&kasten).err())
+    })
+    .await?;
+    Ok(CreatedBackup {
+        repo,
+        protection,
+        problem,
+    })
 }
 
 /// What saving a token did.

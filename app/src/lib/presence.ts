@@ -54,8 +54,11 @@ export function leaveGhost(el: HTMLElement, ms: number, pin: boolean): void {
   const rect = el.getBoundingClientRect();
   const z = getComputedStyle(el).zIndex;
   const ghost = el.cloneNode(true) as HTMLElement;
-  // The copy must not be found, focused, clicked or announced.
-  for (const node of [ghost, ...ghost.querySelectorAll<HTMLElement>("[id]")]) node.removeAttribute("id");
+  // The copy must not be found, focused, clicked or announced, nor taken for an open dialog: a key pressed as one fades is the page's.
+  for (const node of [ghost, ...ghost.querySelectorAll<HTMLElement>("[id], [aria-modal]")]) {
+    node.removeAttribute("id");
+    node.removeAttribute("aria-modal");
+  }
   ghost.setAttribute("aria-hidden", "true");
   ghost.setAttribute("inert", "");
   ghost.dataset.state = "closing";

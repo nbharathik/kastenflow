@@ -64,8 +64,8 @@ pub struct Options {
     pub include_hidden: bool,
     /// What a slide with steps becomes: a slide for each state, or just the last.
     pub steps: StepsMode,
-    /// End each slide's notes with a line that names the slide (`[kasten s-1a2b]`), so an
-    /// import can tell which slide of a deck each page is. Needs `notes`.
+    /// Give each page a tag that names its slide, so an import can tell which slide of a deck
+    /// each page is. PowerPoint keeps it and does not show it.
     pub markers: bool,
 }
 
@@ -183,6 +183,7 @@ pub fn export_with(
     }
 
     let mut slide_parts = Vec::new();
+    let mut tag_parts = Vec::new();
     let mut notes_parts = Vec::new();
     for (n, page) in pages.iter().enumerate() {
         let slide = &deck.slides[page.slide];
@@ -203,11 +204,7 @@ pub fn export_with(
             }
         };
         let notes = if options.notes {
-            markers::stamp(
-                steps::page_notes(slide, page, options.steps),
-                slide,
-                options.markers,
-            )
+            notes::plain(&slide.notes)
         } else {
             Vec::new()
         };
@@ -229,9 +226,17 @@ pub fn export_with(
                     &format!("../notesSlides/notesSlide{number}.xml"),
                 );
             }
+            if options.markers {
+                let tags = cx.rels.add(rels::TAGS, &format!("../tags/tag{number}.xml"));
+                cx.tags = Some(tags);
+            }
             slide::write(cx, &shown, slide.hidden || slide.backup)
         });
         slide_parts.push((xml, rels));
+        if options.markers {
+            let step = steps::page_of(slide, page, options.steps);
+            tag_parts.push(markers::write(&markers::Marker::of(slide, step)));
+        }
         if has_notes {
             let (xml, rels) = part(deck, &mut shared, |cx| {
                 cx.slide = Some(slide.id.clone());
@@ -317,6 +322,9 @@ pub fn export_with(
         let name = format!("ppt/slides/slide{}.xml", n + 1);
         package.add(&name, package::CT_SLIDE, xml);
         package.add_rels(&name, &rels);
+    }
+    for (n, xml) in tag_parts.into_iter().enumerate() {
+        package.add(&format!("ppt/tags/tag{}.xml", n + 1), package::CT_TAGS, xml);
     }
     if with_notes {
         let (xml, rels) = part(deck, &mut shared, notes::write_master);
