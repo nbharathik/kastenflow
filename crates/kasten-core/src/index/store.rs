@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::time::UNIX_EPOCH;
 
-use rusqlite::{OptionalExtension, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 use super::Index;
 use crate::error::Result;
@@ -14,15 +14,12 @@ use crate::note::meta_with_extract;
 use crate::time::Instant;
 use crate::vault::Vault;
 
-/// The day filters compare: the note's own date, else its file time (UTC).
+/// The day filters compare: the note's own date, else its file's.
 fn day_of(created: Option<&str>, updated: Option<&str>, modified: u64) -> String {
-    // Only a real day: a hand-written date may hold any letters.
-    let own = updated
+    updated
         .or(created)
-        .and_then(|d| d.get(..10))
-        .filter(|d| crate::dates::is_real_day(d))
-        .map(str::to_owned);
-    own.unwrap_or_else(|| Instant { millis: modified }.rfc3339()[..10].to_owned())
+        .and_then(crate::days::day_of)
+        .unwrap_or_else(|| Instant { millis: modified }.day())
 }
 
 /// Drops the note at `path` from every table; the project it was in, if it was in one.
@@ -61,8 +58,8 @@ fn insert(
     // The page a captured or clipped note came from, to find it saved again.
     let url_key = crate::clip::note_url_key(text, &meta.props);
     tx.execute(
-        "INSERT INTO notes (path, id, title, title_key, kind, project, parent, icon, cover, tags, props, created, updated, day, modified, size, excerpt, words, locked, url_key, children_order)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)",
+        "INSERT INTO notes (path, id, title, title_key, kind, project, parent, icon, cover, tags, props, created, updated, day, made, modified, size, excerpt, words, locked, url_key, children_order)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)",
         params![
             meta.path,
             meta.id,
@@ -78,6 +75,7 @@ fn insert(
             meta.created,
             meta.updated,
             day,
+            meta.created.as_deref().and_then(crate::days::day_of),
             modified as i64,
             size as i64,
             meta.excerpt,
@@ -132,6 +130,53 @@ fn millis(meta: &fs::Metadata) -> u64 {
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Works every note's days out again when the index kept them for another
+/// zone: a stamp in UTC names the day it was here, and here has moved.
+/// Changes the index alone, never a note.
+pub(super) fn settle_days(conn: &mut Connection) -> Result<()> {
+    let here = crate::time::zone_mark();
+    let kept = |conn: &Connection| -> rusqlite::Result<Option<String>> {
+        conn.query_row("SELECT value FROM meta WHERE key = 'zone'", [], |r| {
+            r.get(0)
+        })
+        .optional()
+    };
+    if kept(conn)?.as_deref() == Some(here.as_str()) {
+        return Ok(());
+    }
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    {
+        let mut read =
+            tx.prepare("SELECT num, created, updated, modified, day, made FROM notes")?;
+        let mut write = tx.prepare("UPDATE notes SET day = ?2, made = ?3 WHERE num = ?1")?;
+        let mut rows = read.query([])?;
+        let mut moved: Vec<(i64, String, Option<String>)> = Vec::new();
+        while let Some(r) = rows.next()? {
+            let text = |at: usize| r.get::<_, Option<String>>(at);
+            let (created, updated) = (text(1)?, text(2)?);
+            let day = day_of(
+                created.as_deref(),
+                updated.as_deref(),
+                r.get::<_, i64>(3)? as u64,
+            );
+            let made = created.as_deref().and_then(crate::days::day_of);
+            if text(4)?.as_deref() != Some(day.as_str()) || text(5)? != made {
+                moved.push((r.get(0)?, day, made));
+            }
+        }
+        for (num, day, made) in moved {
+            write.execute(params![num, day, made])?;
+        }
+    }
+    tx.execute(
+        "INSERT INTO meta (key, value) VALUES ('zone', ?1)
+         ON CONFLICT(key) DO UPDATE SET value = ?1",
+        [here],
+    )?;
+    tx.commit()?;
+    Ok(())
 }
 
 impl Index {
@@ -227,6 +272,8 @@ impl Index {
     /// Finds notes whose time or size differs from the index, or that
     /// appeared or went away, and refreshes them. Returns how many.
     pub fn reconcile(&mut self, vault: &Vault) -> Result<usize> {
+        // The computer may have moved to another zone since.
+        settle_days(&mut self.conn)?;
         let files = vault.files(".md")?;
         let known: HashMap<String, (u64, u64)> = {
             let mut stmt = self

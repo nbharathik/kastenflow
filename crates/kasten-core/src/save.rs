@@ -44,7 +44,7 @@ pub(crate) fn saved_text(current: &str, body: &str, now: Instant) -> Option<Stri
     // into a byte order mark alone, nor a note that opens with two rules.
     let fenced = !parts.prefix.trim_start_matches('\u{feff}').is_empty();
     let prefix = if fenced && yaml_ok(parts.prefix) {
-        set_key(parts.prefix, "updated", Some(&now.rfc3339()), eol)
+        set_key(parts.prefix, "updated", Some(&now.stamp()), eol)
     } else {
         parts.prefix.to_owned()
     };

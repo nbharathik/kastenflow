@@ -176,7 +176,7 @@ pub(crate) fn plan(ctx: &Context) -> Result<Plan> {
         .map(|t| names.free(ctx.vault, &format!("{project}/cards"), t, ".md"))
         .collect();
 
-    let now = ctx.now.rfc3339();
+    let now = ctx.now.stamp();
     let mut written = vec![Written {
         path: String::new(),
         text: String::new(),

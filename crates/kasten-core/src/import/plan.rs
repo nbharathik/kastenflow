@@ -327,5 +327,5 @@ pub(crate) fn stamp(modified: Option<u64>, now: Instant) -> String {
     Instant {
         millis: modified.unwrap_or(now.millis),
     }
-    .rfc3339()
+    .stamp()
 }

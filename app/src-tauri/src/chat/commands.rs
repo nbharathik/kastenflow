@@ -266,7 +266,7 @@ pub fn chat_rewind(
 }
 
 /// Saves a chat's transcript to `chats/` as the person. `date` (an addition
-/// to the contract) is their day, YYYY-MM-DD; UTC's day when not given.
+/// to the contract) is their day, YYYY-MM-DD; today when not given.
 #[tauri::command]
 pub async fn save_chat(
     vault: State<'_, OpenVault>,

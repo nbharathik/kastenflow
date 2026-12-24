@@ -20,8 +20,11 @@ pub fn json_text(value: serde_json::Value) -> String {
 }
 
 pub fn when(millis: u64) -> String {
-    let stamp = Instant { millis }.rfc3339();
-    format!("{} {}", &stamp[..10], &stamp[11..16])
+    let at = Instant { millis };
+    let clock = at
+        .clock()
+        .unwrap_or_else(|| at.rfc3339()[11..16].to_owned());
+    format!("{} {clock}", at.day())
 }
 
 /// `kasten init [DIR] [--name NAME]`

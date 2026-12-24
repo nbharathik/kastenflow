@@ -35,8 +35,11 @@ pub(super) fn when(history: &History, rev: &str) -> String {
     });
     match time {
         Some(ms) => {
-            let stamp = Instant { millis: ms }.rfc3339();
-            format!("{} {}", &stamp[..10], &stamp[11..16])
+            let at = Instant { millis: ms };
+            let clock = at
+                .clock()
+                .unwrap_or_else(|| at.rfc3339()[11..16].to_owned());
+            format!("{} {clock}", at.day())
         }
         None => rev.chars().take(8).collect(),
     }

@@ -120,7 +120,7 @@ fn added(
     if all.len() > tags.len() {
         prefix = set_key_raw(&prefix, "tags", Some(&yaml_list(&all)), eol);
     }
-    prefix = set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    prefix = set_key(&prefix, "updated", Some(&now.stamp()), eol);
     let mut body = parts.body.to_owned();
     if !body.is_empty() && !body.ends_with('\n') {
         body.push_str(eol);

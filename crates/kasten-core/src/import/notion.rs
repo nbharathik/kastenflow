@@ -241,7 +241,7 @@ pub(crate) fn plan(ctx: &Context, files: &[SourceFile]) -> Result<Plan> {
             tags.push(Written { path, text });
         }
     }
-    let now = ctx.now.rfc3339();
+    let now = ctx.now.stamp();
     let mut written = vec![Written {
         path: String::new(),
         text: String::new(),

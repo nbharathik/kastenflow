@@ -54,7 +54,7 @@ pub(crate) fn pdf_plan(ctx: &Context, names: &mut Names, f: &SourceFile) -> Resu
 
 /// The project's page, saying where its notes came from.
 pub(crate) fn project_page(ctx: &Context, counts: &[String]) -> Written {
-    let now = ctx.now.rfc3339();
+    let now = ctx.now.stamp();
     let mut prefix = String::new();
     for (key, value) in [
         ("id", ulid_at(ctx.now.millis)),
@@ -67,6 +67,6 @@ pub(crate) fn project_page(ctx: &Context, counts: &[String]) -> Written {
     }
     Written {
         path: format!("{}/_project.md", ctx.folder()),
-        text: format!("{prefix}{}", project_body(ctx.kind, &now[..10], counts)),
+        text: format!("{prefix}{}", project_body(ctx.kind, &ctx.now.day(), counts)),
     }
 }

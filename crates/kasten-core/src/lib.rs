@@ -27,6 +27,7 @@ pub mod config;
 pub mod config_keys;
 mod config_merge;
 pub mod dates;
+pub mod days;
 pub mod deck;
 pub mod diagrams;
 pub mod diff;
@@ -136,7 +137,9 @@ pub use slug::slugify;
 pub use survey::{Survey, SurveyedVault, survey};
 pub use synced::{home_folder, synced_by, synced_warning};
 pub use templated::{apply_template, journal_day};
-pub use time::Instant;
+pub use time::{Instant, start_of_day, today, use_zone};
+#[doc(hidden)]
+pub use time::{Zone, in_zone};
 pub use trash::{
     ProjectContents, Trashed, list_trash, read_trashed, restore_board, restore_deck, restore_note,
 };

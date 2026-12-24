@@ -366,7 +366,7 @@ fn is_question(message: &Message) -> bool {
     super::compact::asked_by_person(message)
 }
 
-/// The person's day as YYYY-MM-DD, when given well; else today in UTC.
+/// The person's day as YYYY-MM-DD, when given well; else today here.
 pub fn day(given: Option<&str>) -> String {
     let wanted = given.unwrap_or_default().trim();
     let shaped = wanted.len() == 10
@@ -377,6 +377,6 @@ pub fn day(given: Option<&str>) -> String {
     if shaped {
         wanted.to_owned()
     } else {
-        Instant::now().rfc3339()[..10].to_owned()
+        kasten_core::today()
     }
 }

@@ -162,7 +162,7 @@ pub(crate) fn plan(ctx: &Context, files: &[SourceFile]) -> Result<Plan> {
     let mut written: Vec<Written> = Vec::new();
     for page in &pages {
         let parent = parent_of(page);
-        let now = ctx.now.rfc3339();
+        let now = ctx.now.stamp();
         let text = match &page.file {
             Some((f, text)) => {
                 let wanted = own_title(split(text).prefix).unwrap_or_else(|| f.stem().to_owned());
