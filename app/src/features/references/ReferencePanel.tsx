@@ -9,6 +9,7 @@ import { Button, IconButton } from "../../ui/Button";
 import { Segmented } from "../../ui/Segmented";
 import { MANAGED_BIB, type Bibliography, type KeyUses } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
+import { undoNotice } from "../workspace/undo-notice";
 import { renderEntry } from "./bibtex";
 import { copyText } from "./copy";
 import { FieldsForm } from "./FieldsForm";
@@ -89,9 +90,8 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
     setBusy(true);
     try {
       const done = await client.adoptBib(row.file, keys, bib.managed.hash);
-      const commit = done.commit;
       const skipped = done.skipped.length > 0 ? ` ${plural(done.skipped.length, "was", "were")} left out: ${done.skipped[0]!.why}` : "";
-      toast(`Copied ${plural(done.added.length, "reference")} into ${MANAGED_BIB}.${skipped}`, commit ? { label: "Undo", run: () => void client.undoCommit(commit).then(() => onChanged(), (err: unknown) => toast(message(err))) } : undefined);
+      toast(`Copied ${plural(done.added.length, "reference")} into ${MANAGED_BIB}.${skipped}`, undoNotice(done.commit, `Took the ${done.added.length === 1 ? "reference" : "references"} back out`, onChanged));
       onChanged();
       if (done.added.includes(entry.key)) onSelectKey(entry.key);
     } catch (err) {

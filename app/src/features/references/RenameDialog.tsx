@@ -10,6 +10,7 @@ import { Button } from "../../ui/Button";
 import { Modal } from "../../ui/Modal";
 import type { KeyRenamePlan } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
+import { undoNotice } from "../workspace/undo-notice";
 import { keyProblem } from "./keys";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -62,9 +63,8 @@ export function RenameDialog({ keyName, onClose, onRenamed }: { keyName: string;
     try {
       const { plan } = planned;
       const done = await client.renameCitationKey(plan.from, plan.to, plan.bibHash);
-      const commit = done.commit;
       const where = [done.pages > 0 ? plural(done.pages, "page") : "", done.decks > 0 ? plural(done.decks, "deck") : ""].filter(Boolean).join(" and ");
-      toast(`Renamed “${done.from}” to “${done.to}”${where ? ` in ${where}` : ""}${done.layouts > 0 ? `; ${plural(done.layouts, "citation")} in deck layouts were left as they were` : ""}`, commit ? { label: "Undo", run: () => void client.undoCommit(commit).then(() => toast("Took back the rename"), (err: unknown) => toast(message(err))) } : undefined);
+      toast(`Renamed “${done.from}” to “${done.to}”${where ? ` in ${where}` : ""}${done.layouts > 0 ? `; ${plural(done.layouts, "citation")} in deck layouts were left as they were` : ""}`, undoNotice(done.commit, "Took back the rename"));
       onRenamed(done.to);
       onClose();
     } catch (err) {

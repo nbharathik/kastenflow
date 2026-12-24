@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../../../ui/ConfirmDialog";
 import { useBoards } from "../../boards/store";
 import { reloadLists } from "../reload";
 import { useWorkspace } from "../store";
+import { undoNotice } from "../undo-notice";
 import { trashChanged, useTrashVersion } from "./trash-changed";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { lineIcon } from "../../../ui/glyph";
@@ -38,9 +39,7 @@ function EmptyTrash({ count }: { count: number }) {
       await reloadLists();
       trashChanged();
       const kept = emptied.kept.length ? `. ${plural(emptied.kept.length, "file")} stayed, since history doesn't hold them as they are` : "";
-      const commit = emptied.commit;
-      const undo = () => void client.undoCommit(commit!).then(() => reloadLists()).then(trashChanged, (err: unknown) => toast(err instanceof Error ? err.message : String(err)));
-      toast(`Emptied the trash${kept}`, commit ? { label: "Undo", run: undo } : undefined);
+      toast(`Emptied the trash${kept}`, undoNotice(emptied.commit, "The trash is as it was", () => reloadLists().then(trashChanged)));
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err));
     }

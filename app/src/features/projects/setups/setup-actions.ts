@@ -4,6 +4,7 @@
 
 import type { SavedSetup, SetupInfo } from "../../../lib/vault/project-types";
 import { useWorkspace } from "../../workspace/store";
+import { undoNotice } from "../../workspace/undo-notice";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -12,20 +13,7 @@ export async function saveAsSetup(folder: string, name: string, pages: string[])
   const { client, toast } = useWorkspace.getState();
   if (!client) throw new Error("No vault is open");
   const saved = await client.saveProjectSetup(folder, name.trim(), pages);
-  const commit = saved.commit;
-  toast(
-    `Saved the setup “${saved.name}”. Choose it when you start a new project.`,
-    commit
-      ? {
-          label: "Undo",
-          run: () =>
-            void client.undoCommit(commit).then(
-              () => useWorkspace.getState().toast(`Took the setup “${saved.name}” back`),
-              (err: unknown) => useWorkspace.getState().toast(message(err)),
-            ),
-        }
-      : undefined,
-  );
+  toast(`Saved the setup “${saved.name}”. Choose it when you start a new project.`, undoNotice(saved.commit, `Took the setup “${saved.name}” back`));
   return saved;
 }
 
@@ -47,23 +35,7 @@ export async function trashSavedSetup(setup: SetupInfo, afterUndo: () => void): 
   if (!client) return false;
   try {
     const gone = await client.trashSetup(setup.id);
-    const commit = gone.commit;
-    toast(
-      `Moved the setup “${setup.name}” to the trash`,
-      commit
-        ? {
-            label: "Undo",
-            run: () =>
-              void client.undoCommit(commit).then(
-                () => {
-                  afterUndo();
-                  useWorkspace.getState().toast(`Brought the setup “${setup.name}” back`);
-                },
-                (err: unknown) => useWorkspace.getState().toast(message(err)),
-              ),
-          }
-        : undefined,
-    );
+    toast(`Moved the setup “${setup.name}” to the trash`, undoNotice(gone.commit, `Brought the setup “${setup.name}” back`, afterUndo));
     return true;
   } catch (err) {
     toast(message(err));

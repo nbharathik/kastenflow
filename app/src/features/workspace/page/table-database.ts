@@ -10,6 +10,7 @@ import type { LinkProvider } from "../../pages/editor/links";
 import { databaseChanges, FIRST_VIEW, type DatabasePlan, type TableSpot } from "../../pages/editor/tables/database";
 import { isDraft, nowAt } from "../drafts";
 import { useWorkspace } from "../store";
+import { undoNotice } from "../undo-notice";
 import { writeEverything } from "./before-exit";
 import { newPageHome } from "./new-page-home";
 import { passTyping, reloadOpenPage } from "./open-page";
@@ -46,27 +47,6 @@ async function blockOf(client: VaultClient, path: string, spot: TableSpot): Prom
   return { id: block.id, hash: block.hash };
 }
 
-/** Undo for the one commit: the page is shown again and the lists catch up. */
-function undoTurn(client: VaultClient, run: BatchRun, path: string, name: string): { label: string; run: () => void } | undefined {
-  const commit = run.commit;
-  if (!commit) return undefined;
-  const { toast } = useWorkspace.getState();
-  return {
-    label: "Undo",
-    run: () => {
-      void client.undoCommit(commit).then(
-        async (undone) => {
-          if (undone.conflict) return toast(`Not undone: ${undone.conflict.path} changed since (${undone.conflict.detail.toLowerCase()}).`);
-          reloadOpenPage(path);
-          await useWorkspace.getState().refresh();
-          toast(`Took back the database “${name}”`);
-        },
-        (err: unknown) => toast(sentence(err)),
-      );
-    },
-  };
-}
-
 async function turn(client: VaultClient, session: PageSession, note: NoteMeta | undefined, plan: DatabasePlan, spot: TableSpot): Promise<Made> {
   const path = nowAt(session.path);
   if (!note || isDraft(path)) return { error: "Write something on the page first, so it is saved, then turn the table into a database." };
@@ -92,7 +72,11 @@ async function turn(client: VaultClient, session: PageSession, note: NoteMeta | 
   } catch {
     // The lists catch up on the next change on disk.
   }
-  useWorkspace.getState().toast(`Made the database “${plan.name}” from ${noun(plan.notes.length, "row", "rows")}`, undoTurn(client, run, path, plan.name));
+  const undo = undoNotice(run.commit, `Took back the database “${plan.name}”`, () => {
+    reloadOpenPage(path);
+    return useWorkspace.getState().refresh();
+  });
+  useWorkspace.getState().toast(`Made the database “${plan.name}” from ${noun(plan.notes.length, "row", "rows")}`, undo);
   return { path: file, view: FIRST_VIEW };
 }
 

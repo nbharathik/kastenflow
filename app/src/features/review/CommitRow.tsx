@@ -13,6 +13,7 @@ import { writeEverything } from "../workspace/page/before-exit";
 import { titleOf } from "../workspace/names";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
+import { takeBack, undoNotice } from "../workspace/undo-notice";
 import { describeChange, noteDiff } from "./change-words";
 import { DiagramChange, PictureChange } from "./DiagramChange";
 import { DiffStats, DiffView } from "./DiffView";
@@ -92,13 +93,9 @@ function UndoChange({ commit }: { commit: CommitInfo }) {
     setBusy(true);
     setProblem(null);
     try {
-      const undone = await client.undoCommit(commit.id);
-      if (undone.conflict) {
-        setProblem(`Not undone: ${undone.conflict.path} changed since (${undone.conflict.detail.toLowerCase()}).`);
-      } else {
-        toast(`Undid “${splitSummary(commit.summary).text}”`);
-        await reloadLists();
-      }
+      await takeBack(client, commit.id);
+      toast(`Undid “${splitSummary(commit.summary).text}”`);
+      await reloadLists();
     } catch (err) {
       setProblem(message(err));
     }
@@ -132,11 +129,8 @@ function RestoreVault({ commit }: { commit: CommitInfo }) {
       await writeEverything();
       const done = await client.restoreVault(commit.id);
       await reloadLists();
-      const back = done.commit;
-      toast(
-        `Restored the vault to ${new Date(commit.time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`,
-        back ? { label: "Undo", run: () => void client.undoCommit(back).then(() => reloadLists()) } : undefined,
-      );
+      const when = new Date(commit.time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+      toast(`Restored the vault to ${when}`, undoNotice(done.commit, "The vault is as it was before you restored it", reloadLists));
     } catch (err) {
       toast(message(err));
     }

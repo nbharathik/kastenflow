@@ -69,7 +69,7 @@ describe("the Save as a setup dialog", () => {
     fireEvent.click(box("Deep ideas"));
     fireEvent.change(nameField(), { target: { value: "Trip kit" } });
     const saved = vi.spyOn(vault, "saveProjectSetup");
-    const undo = vi.spyOn(vault, "undoCommit").mockResolvedValue(undefined as never);
+    const undo = vi.spyOn(vault, "undoCommit").mockResolvedValue({ reverted: ["c1"], conflict: null });
     saved.mockResolvedValueOnce({ id: "saved:trip-kit", slug: "trip-kit", name: "Trip kit", written: [], commit: "c1" });
     fireEvent.click(save());
     await waitFor(() => expect(useSaveSetupRequest.getState().request).toBeNull());

@@ -8,6 +8,7 @@ import { useDecks } from "../../slides/store";
 import { flushOpenPage } from "../../workspace/page/open-page";
 import { reloadLists } from "../../workspace/reload";
 import { useWorkspace } from "../../workspace/store";
+import { undoNotice } from "../../workspace/undo-notice";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -35,23 +36,7 @@ export async function createProject(choice: "blank" | SetupInfo, title: string):
     const applied = await client.applySetup(choice.id, { kind: "new", title: name });
     await reloadAll();
     useWorkspace.getState().openPath(applied.home);
-    const commit = applied.commit;
-    toast(
-      `Created “${name}” from ${choice.name}`,
-      commit
-        ? {
-            label: "Undo",
-            run: () =>
-              void client
-                .undoCommit(commit)
-                .then(reloadAll)
-                .then(
-                  () => useWorkspace.getState().toast(`Took “${name}” back out`),
-                  (err: unknown) => useWorkspace.getState().toast(message(err)),
-                ),
-          }
-        : undefined,
-    );
+    toast(`Created “${name}” from ${choice.name}`, undoNotice(applied.commit, `Took “${name}” back out`, reloadAll));
     return true;
   } catch (err) {
     toast(message(err));

@@ -8,6 +8,7 @@ import { useId, useState } from "react";
 import { Button } from "../../ui/Button";
 import type { Bibliography } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
+import { undoNotice } from "../workspace/undo-notice";
 import { renderEntry } from "./bibtex";
 import { checkRaw } from "./raw";
 import type { RefRow } from "./rows";
@@ -52,8 +53,7 @@ export function RawEdit({ row, bib, raw, onSaved }: Props) {
     setError(null);
     try {
       const saved = await client.replaceReference(entry.key, text.trim(), bib.managed.hash);
-      const commit = saved.commit;
-      toast(`Saved “${entry.key}”`, commit ? { label: "Undo", run: () => void client.undoCommit(commit).then(() => onSaved(), (err: unknown) => toast(message(err))) } : undefined);
+      toast(`Saved “${entry.key}”`, undoNotice(saved.commit, `Took back the change to “${entry.key}”`, onSaved));
       onSaved();
     } catch (err) {
       setError(message(err));
