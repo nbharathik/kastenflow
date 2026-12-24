@@ -9,7 +9,7 @@ import { SidebarSettings } from "./SidebarSettings";
 
 beforeEach(() => {
   localStorage.clear();
-  usePrefs.setState({ pageLinksOpen: "here", rightReplaces: true, sidebarShowCards: false, navPinned: null });
+  usePrefs.setState({ pageLinksOpen: "here", rightReplaces: false, sidebarShowCards: false, navPinned: null });
 });
 afterEach(cleanup);
 
@@ -25,14 +25,14 @@ describe("where links open", () => {
     expect(JSON.parse(localStorage.getItem("kasten.prefs")!).pageLinksOpen).toBe("right");
   });
 
-  it("says whether opening to the right replaces the tab or adds one", () => {
+  it("says whether opening to the right adds a tab or replaces the one there", () => {
     render(<PageSettings />);
     const group = screen.getByRole("radiogroup", { name: "Open to the right" });
-    expect(within(group).getByRole("radio", { name: "Replaces the tab" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(within(group).getByRole("radio", { name: "Adds a tab" }));
-    expect(usePrefs.getState().rightReplaces).toBe(false);
+    expect(within(group).getByRole("radio", { name: "Adds a tab" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(within(group).getByRole("radio", { name: "Replaces the tab" }));
     expect(usePrefs.getState().rightReplaces).toBe(true);
+    fireEvent.click(within(group).getByRole("radio", { name: "Adds a tab" }));
+    expect(usePrefs.getState().rightReplaces).toBe(false);
   });
 
   it("ignores a value it does not know when the select is changed to one", () => {

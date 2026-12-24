@@ -177,11 +177,11 @@ export function split(layout: Layout, place: Place): Layout {
 }
 
 /** Opens `place` in the pane to the right of the focused one, which takes
- * the focus. With `replace` it goes into that pane's active tab (a pinned
- * tab keeps its page: a new tab is added instead); without, a tab is added.
+ * the focus: in a new tab beside the one there, or with `replace` in that
+ * tab itself (a pinned tab keeps its page: a new tab is added after all).
  * A tab already showing it is selected. With no pane to the right, the
  * focused pane splits, as `split` does. */
-export function openRight(layout: Layout, place: Place, replace = true): Layout {
+export function openRight(layout: Layout, place: Place, replace = false): Layout {
   const index = layout.panes.findIndex((p) => p.id === layout.focus);
   const right = layout.panes[index + 1];
   if (!right) return split(layout, place);

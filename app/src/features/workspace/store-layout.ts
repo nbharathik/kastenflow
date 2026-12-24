@@ -1,7 +1,6 @@
 // The store's tabs, panes and side stack: actions over `tabs.ts`, the
 // layout kept in this browser so the window reopens as it was left.
 
-import { viewTransition } from "../../lib/view-transition";
 import { rekeyBoard } from "../boards/canvas/state/registry";
 import { usePeek } from "../peek/store";
 import { settleStats } from "./note-stats";
@@ -143,11 +142,11 @@ export function layoutSlice(set: Set, get: Get) {
     set({ stack, stackOpen });
     saveLayout({ layout: get().layout, stack, stackOpen });
   };
-  /** Goes `steps` along a tab's history. Into another tab the view fades, as when that tab is picked. */
+  /** Goes `steps` along a tab's history. */
   const step = (way: (layout: Layout) => Layout, steps = 1) => {
-    const along = () => Array.from({ length: steps }).reduce<Layout>((layout) => way(layout), get().layout);
-    if (tabs.currentTab(along()).id === tabs.currentTab(get().layout).id) apply(along());
-    else viewTransition(() => apply(along()));
+    let next = get().layout;
+    for (let i = 0; i < steps; i++) next = way(next);
+    apply(next);
   };
   return {
     apply,
@@ -177,8 +176,7 @@ export function layoutSlice(set: Set, get: Get) {
         apply(tabs.reopenTab(get().layout));
       },
       selectTab(paneId: string, tabId: string) {
-        // The old tab's view fades into the new one's.
-        viewTransition(() => apply(tabs.selectTab(get().layout, paneId, tabId)));
+        apply(tabs.selectTab(get().layout, paneId, tabId));
       },
       focusPane(paneId: string) {
         if (get().layout.focus !== paneId) apply(tabs.focusPane(get().layout, paneId));
@@ -199,7 +197,7 @@ export function layoutSlice(set: Set, get: Get) {
         apply(tabs.closePane(get().layout, paneId));
       },
       cycleTab(step: 1 | -1) {
-        viewTransition(() => apply(tabs.cycleTab(get().layout, step)));
+        apply(tabs.cycleTab(get().layout, step));
       },
       togglePin(paneId: string, tabId: string) {
         apply(tabs.togglePin(get().layout, paneId, tabId));

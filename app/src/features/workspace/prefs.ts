@@ -8,6 +8,7 @@ import { applyMotion, MOTION_PREFS, type MotionPref } from "../../lib/motion";
 import { clampKeep, KEEP_DEFAULT } from "../../shell/keep-alive";
 import { applyAgentTint } from "./agent-tint";
 import { isOpens, type Opens } from "./opens";
+import { upToDate } from "./prefs-version";
 import { readSets, type TabSet } from "./tab-sets";
 import { ACCENTS, applyAccent, applyTheme, loadTheme, type Accent, type ThemePref } from "./theme";
 
@@ -62,7 +63,7 @@ interface Stored {
   foldedSections: string[];
   /** Where a plain click on a link or sub-page opens, unless the page says otherwise. */
   pageLinksOpen: Opens;
-  /** "Open to the right" puts the page in the tab already there (true) or adds a tab. */
+  /** "Open to the right" puts the page in the tab already there (true) or adds a tab beside it. */
   rightReplaces: boolean;
   /** The "+" on the tab strip makes new tabs in the pane to the right. */
   plusOpensRight: boolean;
@@ -147,13 +148,14 @@ interface PrefsState extends Stored {
 }
 
 const KEY = "kasten.prefs";
-const DEFAULTS: Stored = { font: "default", textSize: "normal", pageWidth: "normal", spellcheck: true, accent: "blue", favourites: [], projectOrder: [], pinnedProjects: [], journalDays: true, peekMode: "center", newTabs: false, homeSections: null, homeFilter: "all", homeProject: null, homeLayout: "list", tabSets: [], calendarShow: CALENDAR_SHOW, weekStart: 1, sidebarWidth: SIDEBAR_WIDTH.initial, motion: "system", foldedSections: [], pageLinksOpen: "here", rightReplaces: true, plusOpensRight: false, sidebarShowCards: false, pinnedPages: [], navPinned: null, moreViews: false, propsFold: "auto", propsFolded: {}, keepTabs: KEEP_DEFAULT, subItemsOpen: {}, agentTint: false };
+/** What a window starts with. Changing one of these reaches people who already use the app only with a move in `prefs-version.ts`. */
+const DEFAULTS: Stored = { font: "default", textSize: "normal", pageWidth: "normal", spellcheck: true, accent: "blue", favourites: [], projectOrder: [], pinnedProjects: [], journalDays: true, peekMode: "full", newTabs: false, homeSections: null, homeFilter: "all", homeProject: null, homeLayout: "list", tabSets: [], calendarShow: CALENDAR_SHOW, weekStart: 1, sidebarWidth: SIDEBAR_WIDTH.initial, motion: "system", foldedSections: [], pageLinksOpen: "here", rightReplaces: false, plusOpensRight: false, sidebarShowCards: false, pinnedPages: [], navPinned: null, moreViews: false, propsFold: "auto", propsFolded: {}, keepTabs: KEEP_DEFAULT, subItemsOpen: {}, agentTint: false };
 
 const names = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
 
 function load(): Stored {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Stored> & { smallText?: unknown; fullWidth?: unknown };
+    const saved = upToDate(KEY) as Partial<Stored> & { smallText?: unknown; fullWidth?: unknown };
     const accent = ACCENTS.includes(saved.accent as Accent) ? (saved.accent as Accent) : "blue";
     // Before there were four sizes there was one switch, "Small text".
     const textSize = TEXT_SIZES.includes(saved.textSize as TextSize) ? (saved.textSize as TextSize) : saved.smallText === true ? "small" : "normal";
@@ -171,7 +173,7 @@ function load(): Stored {
       projectOrder: names(saved.projectOrder),
       pinnedProjects: names(saved.pinnedProjects),
       journalDays: saved.journalDays !== false,
-      peekMode: PEEKS.includes(saved.peekMode as PeekMode) ? (saved.peekMode as PeekMode) : "center",
+      peekMode: PEEKS.includes(saved.peekMode as PeekMode) ? (saved.peekMode as PeekMode) : "full",
       newTabs: saved.newTabs === true,
       homeSections: Array.isArray(saved.homeSections) ? names(saved.homeSections) : null,
       homeFilter: typeof saved.homeFilter === "string" ? saved.homeFilter : "all",
@@ -184,7 +186,7 @@ function load(): Stored {
       motion: MOTION_PREFS.includes(saved.motion as MotionPref) ? (saved.motion as MotionPref) : "system",
       foldedSections: names(saved.foldedSections),
       pageLinksOpen: isOpens(saved.pageLinksOpen) ? saved.pageLinksOpen : "here",
-      rightReplaces: saved.rightReplaces !== false,
+      rightReplaces: saved.rightReplaces === true,
       plusOpensRight: saved.plusOpensRight === true,
       sidebarShowCards: saved.sidebarShowCards === true,
       pinnedPages: names(saved.pinnedPages),
