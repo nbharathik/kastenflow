@@ -53,7 +53,8 @@ To leave the text with the keyboard, press Escape and then Tab.
 | **Ctrl+Enter** in a to-do | Ticks it, or takes the tick off |
 
 A new to-do starts without a tick, also after a ticked one. The first item of a list has
-nothing to go under, so Tab does nothing there.
+nothing to go under, so Tab does nothing there. A to-do with no words yet does not count
+as an open one in Tasks.
 
 ## Toggles, callouts and quotes
 
@@ -68,7 +69,8 @@ and formulas.
 | **Backspace** at the start of a callout's title | The title becomes the first line inside |
 | **Backspace** at the start of the first line inside | Joins it to the title. Without a title, or in a quote, it takes the box off |
 
-A callout folds with the arrow beside its title.
+A callout written with `+` or `-` after its kind (`> [!tip]-`) folds with the arrow beside
+its title, as in Obsidian. The icon of a callout opens a menu that lets it fold, or adds a title.
 
 ## Tables
 
@@ -127,6 +129,7 @@ A formula on its own line:
 | `$$ ` | A formula on its own line |
 | `**bold**`, `*slanted*`, `~~struck out~~`, `==highlighted==`, `` `code` ``, `$x^2$` | What they say |
 | `->`, `<-`, `<->`, `=>` | Arrows |
+| An address, or `[words](address)` | A link |
 
 Backspace right after bold words, a formula or an arrow was made gives you back the
 characters as you typed them; right after a heading or a list was made, it is text again.
