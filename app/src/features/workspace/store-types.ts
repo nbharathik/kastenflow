@@ -33,8 +33,6 @@ export interface WorkspaceState extends LayoutState {
   filesChanged(paths: string[]): Promise<void>;
   /** Opens a place: in the focused tab, or `how` asks (tab, split, stack). */
   go(place: Place, how?: OpenHow): void;
-  goBack(): void;
-  goForward(): void;
   openPath(path: string, how?: OpenHow): void;
   openTitle(title: string, how?: OpenHow): Promise<void>;
   create(draft: Draft, open?: boolean): Promise<NoteFile | null>;

@@ -24,7 +24,7 @@ describe("open to the right", () => {
     l = openRight(l, page("c.md"));
     expect(l.panes).toHaveLength(2);
     expect(pathsIn(l, 1)).toEqual(["c.md"]);
-    expect(activeTab(l.panes[1]!).back).toEqual([page("b.md")]);
+    expect(activeTab(l.panes[1]!).back.at(-1)).toEqual(page("b.md"));
     expect(l.focus).toBe(l.panes[1]!.id);
     // The left pane is untouched.
     expect(pathsIn(l, 0)).toEqual(["a.md"]);

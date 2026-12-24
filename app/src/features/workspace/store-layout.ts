@@ -52,6 +52,9 @@ export interface LayoutState {
   /** Notes open in the side stack, top first. */
   stack: string[];
   stackOpen: boolean;
+  /** Goes to where the focused tab came from, `steps` places back (one by default); `goForward` returns. */
+  goBack(steps?: number): void;
+  goForward(steps?: number): void;
   openTab(place: Place): void;
   /** Opens many places as tabs at once; `pinned` ones pinned. */
   openTabs(places: readonly Place[], pinned?: readonly Place[]): void;
@@ -136,9 +139,21 @@ export function layoutSlice(set: Set, get: Get) {
     set({ stack, stackOpen });
     saveLayout({ layout: get().layout, stack, stackOpen });
   };
+  /** Goes `steps` along a tab's history. Into another tab the view fades, as when that tab is picked. */
+  const step = (way: (layout: Layout) => Layout, steps = 1) => {
+    const along = () => Array.from({ length: steps }).reduce<Layout>((layout) => way(layout), get().layout);
+    if (tabs.currentTab(along()).id === tabs.currentTab(get().layout).id) apply(along());
+    else viewTransition(() => apply(along()));
+  };
   return {
     apply,
     actions: {
+      goBack(steps?: number) {
+        step(tabs.goBack, steps);
+      },
+      goForward(steps?: number) {
+        step(tabs.goForward, steps);
+      },
       openTab(place: Place) {
         apply(tabs.openTab(get().layout, place));
         get().recentVisit(place);
