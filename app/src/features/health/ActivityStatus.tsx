@@ -3,15 +3,16 @@
 // saying how fresh the backup is, as the backup dot did. A click goes to what
 // needs a look: Review for proposals, otherwise the health page in Settings.
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
+import { say } from "../../lib/say";
 import { useShell } from "../../lib/store";
 import { useInterval } from "../../lib/use-interval";
 import { describeBackup, useVaultStatus } from "../workspace/status";
 import { useStamp } from "../workspace/revision";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
-import { activityOf, type ActivityState } from "./activity";
+import { activityOf, type Activity, type ActivityState } from "./activity";
 import { useHealth } from "./health-store";
 
 /** The light look is taken again this long after the last change to the vault, and on this beat. */
@@ -27,6 +28,17 @@ const DOT: Record<ActivityState, string> = {
   stale: "bg-warning",
   failed: "bg-danger",
 };
+
+/** Saving is said only when it does not work, and once more when it does again: never each "Saving…" on the way. */
+function useSaidWhenNotSaved({ state, detail }: Activity): void {
+  const failed = state === "failed";
+  const was = useRef(false);
+  useEffect(() => {
+    if (failed) say(detail, { now: true, about: "saving" });
+    else if (was.current) say("Working again: your changes are being saved.", { about: "saving" });
+    was.current = failed;
+  }, [failed, detail]);
+}
 
 export function ActivityStatus() {
   const client = useWorkspace((s) => s.client);
@@ -45,6 +57,7 @@ export function ActivityStatus() {
   useInterval(() => void useHealth.getState().refreshActivity(), POLL_MS, Boolean(client));
 
   const activity = useMemo(() => activityOf({ saves, commitError, health }), [saves, commitError, health]);
+  useSaidWhenNotSaved(activity);
   if (!client) return null;
   // Beside "Saved", how fresh the backup is (a vault on this computer; the preview keeps none).
   const backup = activity.state === "saved" && status && client.kind === "vault" ? describeBackup(status) : null;
@@ -56,7 +69,6 @@ export function ActivityStatus() {
     else openSettingsAt({ group: "history", row: "history.health" });
   };
   return (
-    <>
       <button
         type="button"
         onClick={open}
@@ -71,9 +83,5 @@ export function ActivityStatus() {
         {activity.also.length > 0 && <span aria-hidden="true">+{activity.also.length}</span>}
         {status && status.pending > 0 && <span>· {status.pending} edited</span>}
       </button>
-      <span role="status" className="sr-only">
-        {activity.state === "saved" ? "" : activity.label}
-      </span>
-    </>
   );
 }
