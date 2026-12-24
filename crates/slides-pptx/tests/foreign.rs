@@ -76,8 +76,8 @@ fn an_export_from_before_markers_had_styles_keeps_the_markers_it_wrote() {
     for (want, got) in a.slides.iter().zip(&b.slides) {
         assert_eq!(title(got), title(want), "slide titles");
     }
-    // The first slide's list: the same words and levels, each marker the one the file drew (a dash on
-    // the second level, hung from 24 and 48) and not the one the deck would have given it.
+    // The first slide's list: the same words and levels, each marker the one the file drew (a small
+    // bullet, then a dash on the second level, hung from 24 and 48) and not the one the deck would have given it.
     let items: Vec<_> = b
         .slides
         .iter()
@@ -91,12 +91,14 @@ fn an_export_from_before_markers_had_styles_keeps_the_markers_it_wrote() {
         .collect();
     assert!(items.len() >= 5, "{} bullets", items.len());
     for p in items {
-        let (style, margin) = match p.level.unwrap_or(0) {
-            0 => (None, 24.0),
-            _ => (Some(ListStyle::Dash), 48.0),
+        // A bullet this small hangs at 24 by itself.
+        let (style, size, margin) = match p.level.unwrap_or(0) {
+            0 => (None, Some(0.6), None),
+            _ => (Some(ListStyle::Dash), None, Some(48.0)),
         };
         assert_eq!(p.list_style, style, "{:?}", p.runs);
-        assert_eq!(p.margin_left, Some(margin), "{:?}", p.runs);
+        assert_eq!(p.bullet_size, size, "{:?}", p.runs);
+        assert_eq!(p.margin_left, margin, "{:?}", p.runs);
     }
 }
 

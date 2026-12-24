@@ -39,7 +39,7 @@ fn empty_placeholder_finds_slots_left_empty() {
         ("empty-placeholder", pictureless.as_str(), Some(picture))
     );
     assert!(
-        first.message.contains("body") && first.message.contains("Title + body"),
+        first.message.contains("body") && first.message.contains("\"Text\""),
         "{}",
         first.message
     );

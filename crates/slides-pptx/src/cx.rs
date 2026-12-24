@@ -118,6 +118,8 @@ pub struct Cx<'a, 'm> {
     /// What lies behind the words of the element being written: what words that are not
     /// there yet take the colour of.
     pub backdrop: Behind,
+    /// How far the texts of the slide that are set at one size shrink, by element id.
+    pub shared_scales: HashMap<String, f64>,
     fields: u32,
 }
 
@@ -140,6 +142,7 @@ impl<'a, 'm> Cx<'a, 'm> {
             backing: Backings::default(),
             under: Behind::Page,
             backdrop: Behind::Page,
+            shared_scales: HashMap::new(),
             fields: 0,
         }
     }

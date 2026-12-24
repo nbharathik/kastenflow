@@ -78,6 +78,19 @@ describe("an empty slot", () => {
     expect(session.slide.elements.map((e) => e.type).sort()).toEqual(["group", "text"]);
   });
 
+  it("that is picked takes a part, and the slot beside it stays", async () => {
+    const { session, slot, box } = await open("two-columns");
+    const right = box(slot("body2"));
+    session.select([slot("body2").id]);
+    insertBlock(session, "steps");
+    const part = session.slide.elements.find((e) => e.type === "group")!;
+    expect(crosses(box(part), box(slot("body")))).toBe(false);
+    expect(box(part).x).toBeGreaterThanOrEqual(right.x - 1);
+    expect(session.slide.elements.some((e) => e.placeholder === "body2")).toBe(false);
+    session.undo();
+    expect(slot("body2").type).toBe("text");
+  });
+
   it("is not taken by a small thing, unless it is picked", async () => {
     const { session, slot, last } = await open("title-body");
     insertComposite(session, "math");
@@ -100,7 +113,9 @@ describe("another layout", () => {
     expect(crosses(box(now), box(slot("image")))).toBe(false);
     // The idea with a layout shows it there before it is picked, and what the layout has no slot for is not offered it.
     session.undo();
-    const ideas = designIdeas({ ...session.deck, theme: { ...session.deck.theme, layouts: session.deck.theme.layouts.filter((l) => /^(title-image|title-body|title-only)$/.test(l.name)) } }, { ...session.slide, elements: session.slide.elements.map((e) => (e.placeholder === "title" && e.type === "text" ? { ...e, text: plainText("Sales") } : e)) });
+    const deck = { ...session.deck, theme: { ...session.deck.theme, layouts: session.deck.theme.layouts.filter((l) => /^(title-image|title-body|title-only)$/.test(l.name)) } };
+    const slide = { ...session.slide, elements: session.slide.elements.map((e) => (e.placeholder === "title" && e.type === "text" ? { ...e, text: plainText("Sales") } : e)) };
+    const ideas = designIdeas({ deck, ideas: () => [] }, slide);
     const idea = ideas.find((i) => i.id === "layout:title-image")!;
     expect(idea.preview.elements.find((e) => e.id === chart.id)).toMatchObject({ x: box(now).x, w: box(now).w });
     expect(ideas.map((i) => i.id)).not.toContain("layout:title-only");

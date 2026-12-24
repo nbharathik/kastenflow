@@ -17,7 +17,7 @@ fn contrast_measures_text_against_its_own_fill_or_the_shape_under_it_or_the_slid
         "white on yellow",
         json!({ "color": "bg1" }),
     );
-    on_fill["style"] = json!({ "fill": { "color": "accent3" } });
+    on_fill["style"] = json!({ "fill": { "color": "#d9b23c" } });
     b.add(json!([
         styled(
             "pale",

@@ -30,6 +30,9 @@ model! {
         /// no word is such.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub narrow: Option<Text>,
+        /// The width this piece is laid out in, when it is not the element's: the columns of a table's cell.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub area_width: Option<f64>,
     }
 
     /// The words of one element, to be laid out in the room the element gives them.
@@ -59,6 +62,7 @@ fn probe_of(scene: &Scene, leaf: &Leaf) -> Option<Probe> {
             narrow: with_breaks(&scene.deck.theme, &p.base, p.text),
             text: p.text.clone(),
             base: p.base,
+            area_width: p.width,
         })
         .collect();
     (!parts.is_empty()).then(|| Probe {

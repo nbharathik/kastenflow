@@ -153,10 +153,17 @@ fn recolouring_the_theme_recolours_parts_that_use_tokens() {
         ) {
             continue;
         }
-        for part in parts(&element) {
-            for colour in colours(&part) {
+        // A calm chart mixes its greys from the theme's own colours, so they follow it too.
+        let other = themes::by_name("Warm Paper").expect("a theme");
+        let recoloured = crate::model::Theme {
+            colors: other.colors,
+            ..theme()
+        };
+        let again = expand(&recoloured, "blank", &element).expect("the parts");
+        for (part, after) in parts(&element).iter().zip(&again) {
+            for (colour, after) in colours(part).iter().zip(colours(after)) {
                 assert!(
-                    !colour.starts_with('#'),
+                    !colour.starts_with('#') || *colour != after,
                     "{}: `{colour}` is fixed",
                     part.id()
                 );

@@ -6,7 +6,7 @@
 
 use slides_core::{
     CellBorders, CellLook, MOST_TABLE_COLUMNS, MOST_TABLE_PLACES, MOST_TABLE_ROWS, Stroke,
-    TableCell, TableEl, TableStyle, Text, cell_look,
+    TableCell, TableEl, TableStyle, Text, Theme, cell_look, drawn_table_style, table_fit,
 };
 
 use super::Site;
@@ -89,7 +89,14 @@ fn extent(table: &TableEl) -> (usize, usize) {
 
 /// Lays the first `count` columns and `rows` rows of a table out in a box of `w` by `h`, as the
 /// editor's table does.
-fn layout(table: &TableEl, (count, rows): (usize, usize), w: f64, h: f64) -> Layout<'_> {
+fn layout<'a>(
+    theme: &Theme,
+    table: &'a TableEl,
+    (count, rows): (usize, usize),
+    w: f64,
+    h: f64,
+) -> Layout<'a> {
+    let whole = rows == table.rows.len();
     let table_rows = &table.rows[..rows];
     let widths: Vec<f64> = (0..count)
         .map(|i| table.columns.get(i).copied().unwrap_or(0.0).max(0.0))
@@ -107,10 +114,15 @@ fn layout(table: &TableEl, (count, rows): (usize, usize), w: f64, h: f64) -> Lay
     } else {
         0.0
     };
-    let rows = scaled(
-        &given.iter().map(|g| g.unwrap_or(share)).collect::<Vec<_>>(),
-        h,
-    );
+    // A whole table's rows grow with their words, as the editor draws them.
+    let rows = if whole {
+        table_fit::rows(theme, table, w, h)
+    } else {
+        scaled(
+            &given.iter().map(|g| g.unwrap_or(share)).collect::<Vec<_>>(),
+            h,
+        )
+    };
 
     let mut grid = vec![vec![Spot::Empty; count]; table_rows.len()];
     let mut cells = Vec::new();
@@ -193,6 +205,8 @@ struct Dress<'a> {
     header_row: bool,
     rows: usize,
     cols: usize,
+    /// Which columns hold figures, set to the right when the theme is calm.
+    figures: &'a [bool],
 }
 
 impl Dress<'_> {
@@ -292,6 +306,10 @@ fn write_cell(
         (Some(c), None) => (c.cell.text.clone(), true),
         (None, _) => (empty, false),
     };
+    let mut text = text;
+    if cell.is_some_and(|c| c.col_span == 1 && dress.figures.get(c.at.1) == Some(&true)) {
+        table_fit::to_the_right(&mut text.paragraphs);
+    }
     x.open("a:tc");
     if let Some(c) = cell {
         if c.col_span > 1 {
@@ -303,15 +321,22 @@ fn write_cell(
     }
     x.flag("hMerge", covered.0).flag("vMerge", covered.1);
     let look = Look {
-        style: "body",
+        style: cx.deck.theme.cell_style(),
         valign: slides_core::VAlign::Top,
         wrap: true,
         opacity,
         flipped: false,
         area: None,
+        scale: None,
     };
     text::write_cell_body(x, cx, &text, &look);
-    let space = insets(&text);
+    let mut space = insets(&text).clone();
+    let bare = cell.is_some_and(|c| c.cell.fill.is_none() && c.cell.text.insets.is_none());
+    if let Some(look) = styled.as_ref().filter(|look| bare && look.fill.is_none()) {
+        let (left, right) = look.flush;
+        space.left *= f64::from(u8::from(!left));
+        space.right *= f64::from(u8::from(!right));
+    }
     x.open("a:tcPr")
         .int("marL", length(space.left))
         .int("marR", length(space.right))
@@ -319,7 +344,7 @@ fn write_cell(
         .int("marB", length(space.bottom))
         .attr(
             "anchor",
-            text::anchor(text.valign.as_ref().unwrap_or(&slides_core::VAlign::Top)),
+            text::anchor(text.valign.as_ref().unwrap_or(&cx.deck.theme.cell_valign())),
         );
     let own = cell.and_then(|c| c.cell.borders.as_ref());
     write_borders(x, cx, opacity, &edges(styled.as_ref(), own));
@@ -346,7 +371,7 @@ pub fn write(x: &mut Xml, cx: &mut Cx, el: &TableEl, site: &Site) {
             written.0, written.1
         ));
     }
-    let laid = layout(el, written, frame.rect.w, frame.rect.h);
+    let laid = layout(&cx.deck.theme, el, written, frame.rect.w, frame.rect.h);
     if laid.columns.is_empty() || laid.rows.is_empty() {
         cx.warn("a table with no rows or no columns was left out");
         return;
@@ -371,7 +396,7 @@ pub fn write(x: &mut Xml, cx: &mut Cx, el: &TableEl, site: &Site) {
         ));
     }
     let columns = emus(&laid.columns, frame.rect.w);
-    let rows = emus(&laid.rows, frame.rect.h);
+    let rows = emus(&laid.rows, sum(&laid.rows));
     // A table in a file cannot be turned (its frame has no rotation): it goes out upright, and the person is told.
     if frame.rotation.abs() > 0.01 {
         cx.warn(format!(
@@ -412,8 +437,15 @@ pub fn write(x: &mut Xml, cx: &mut Cx, el: &TableEl, site: &Site) {
         x.open("a:gridCol").int("w", *width).close();
     }
     x.close();
+    let style = drawn_table_style(&cx.deck.theme, el);
+    let figures = if cx.deck.theme.is_calm() {
+        table_fit::figure_columns(el)
+    } else {
+        Vec::new()
+    };
     let dress = Dress {
-        style: el.table_style.as_ref(),
+        figures: &figures,
+        style: style.as_ref(),
         header_row: el.header_row,
         rows: rows.len(),
         cols: columns.len(),

@@ -7,7 +7,9 @@
 //! overflow a card rather than shrink further.
 
 use super::Ctx;
-use super::build::{ParaExt, Parts, RunExt, StyleExt, filled, insets, para, run, text_of};
+use super::build::{
+    ParaExt, Parts, RunExt, StyleExt, filled, insets, outlined, para, run, text_of,
+};
 use super::geom::sane;
 use super::measure::{Face, fit_pt, line_count};
 use crate::model::{Card, CardGridEl, Element, VAlign};
@@ -64,14 +66,17 @@ pub fn expand(cx: &Ctx, element: &CardGridEl) -> Vec<Element> {
     if cards.is_empty() {
         return Vec::new();
     }
+    let calm = cx.theme.is_calm();
+    // In a calm theme a card is words under a thin line and not a filled box: nothing at its sides.
+    let (side, gap) = if calm { (0.0, 36.0) } else { (PAD, GAP) };
     let columns = match element.columns {
         Some(n) if n > 0 => (n as usize).min(cards.len()),
         _ => auto_columns(cards.len()),
     };
     let rows = cards.len().div_ceil(columns);
-    let cell_w = ((rect.w - GAP * (columns - 1) as f64) / columns as f64).max(0.0);
-    let cell_h = ((rect.h - GAP * (rows - 1) as f64) / rows as f64).max(0.0);
-    let (room_w, room_h) = (cell_w - 2.0 * PAD, cell_h - 2.0 * PAD);
+    let cell_w = ((rect.w - gap * (columns - 1) as f64) / columns as f64).max(0.0);
+    let cell_h = ((rect.h - gap.min(24.0) * (rows - 1) as f64) / rows as f64).max(0.0);
+    let (room_w, room_h) = (cell_w - 2.0 * side, cell_h - 2.0 * PAD);
     let body = fit_pt(CAP_PT, FLOOR_PT, |pt| {
         cards
             .iter()
@@ -110,17 +115,26 @@ pub fn expand(cx: &Ctx, element: &CardGridEl) -> Vec<Element> {
             first.space_after = Some(0.0);
         }
         let r = Rect {
-            x: rect.x + (i % columns) as f64 * (cell_w + GAP),
-            y: rect.y + (i / columns) as f64 * (cell_h + GAP),
+            x: rect.x + (i % columns) as f64 * (cell_w + gap),
+            y: rect.y + (i / columns) as f64 * (cell_h + gap.min(24.0)),
             w: cell_w,
             h: cell_h,
         };
-        parts.shape(
-            "roundRect",
-            r,
-            filled("bg2").radius(RADIUS),
-            Some(text_of(paragraphs, valign.clone(), space.clone())),
-        );
+        if calm {
+            parts.line(
+                Rect { h: 0.0, ..r },
+                outlined("text2", 1.0).stroke_alpha(0.55),
+            );
+            let words = text_of(paragraphs, VAlign::Top, insets(0.0, 14.0, 0.0, 0.0));
+            parts.text(r, words);
+        } else {
+            parts.shape(
+                "roundRect",
+                r,
+                filled("bg2").radius(RADIUS),
+                Some(text_of(paragraphs, valign.clone(), space.clone())),
+            );
+        }
     }
     parts.finish()
 }

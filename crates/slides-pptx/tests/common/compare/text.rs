@@ -23,7 +23,7 @@ struct Look {
     script: Option<Script>,
     small_caps: bool,
     all_caps: bool,
-    spacing: f64,
+    spacing: Spacing,
 }
 
 /// What a paragraph is set as.
@@ -48,6 +48,16 @@ struct Setting {
 
 fn round(v: f64) -> f64 {
     (v * 20.0).round() / 20.0
+}
+
+/// A spacing as a file says it, in hundredths of a point: two that round to neighbours are one.
+#[derive(Debug)]
+struct Spacing(f64);
+
+impl PartialEq for Spacing {
+    fn eq(&self, other: &Spacing) -> bool {
+        (self.0 - other.0).abs() < 0.03
+    }
 }
 
 fn hex(deck: &Deck, value: &str) -> String {
@@ -115,7 +125,10 @@ fn looks_and_settings(
                     .unwrap_or(base),
             );
             let first = p.runs.iter().find(|r| !r.t.is_empty()).or(p.runs.first());
-            first.and_then(|r| r.size).unwrap_or(style.size) * p.bullet_size.unwrap_or(1.0)
+            first
+                .and_then(|r| r.size)
+                .unwrap_or(style.size_at(list::level(p)))
+                * list::bullet_scale(p, Some(style))
         })
         .collect();
     let places = list::layout(&text.paragraphs, &points);
@@ -130,6 +143,12 @@ fn looks_and_settings(
                     .filter(|s| deck.theme.text_style(s).is_some())
                     .unwrap_or(base),
             );
+            let size = style.size_at(list::level(p));
+            // The marker's own colour, else the one its text style gives the markers of a list.
+            let marker_ink = p
+                .bullet_color
+                .as_ref()
+                .or(style.bullet_color.as_ref().filter(|_| p.list.is_some()));
             let setting = Setting {
                 align: p
                     .align
@@ -142,7 +161,7 @@ fn looks_and_settings(
                 before: round(p.space_before.or(style.space_before).unwrap_or(0.0)),
                 after: round(p.space_after.or(style.space_after).unwrap_or(0.0)),
                 marker: list::style_of(p).map(|s| (s, counts[n])),
-                bullet_color: p.bullet_color.as_deref().map(|c| hex(deck, c)).filter(|c| {
+                bullet_color: marker_ink.map(|c| hex(deck, c)).filter(|c| {
                     // A marker in the colour of the words has no colour of its own.
                     let first = p.runs.iter().find(|r| !r.t.is_empty()).or(p.runs.first());
                     *c != hex(
@@ -152,14 +171,14 @@ fn looks_and_settings(
                             .unwrap_or(&style.color),
                     )
                 }),
-                bullet_size: round(p.bullet_size.unwrap_or(1.0)),
+                bullet_size: round(list::bullet_scale(p, Some(style))),
                 margin: round(places[n].margin),
                 indent: round(places[n].indent),
                 mark_size: p
                     .runs
                     .iter()
                     .all(|r| r.t.is_empty() && r.field.is_none())
-                    .then(|| round(p.runs.first().and_then(|r| r.size).unwrap_or(style.size))),
+                    .then(|| round(p.runs.first().and_then(|r| r.size).unwrap_or(size))),
             };
             let mut chars = Vec::new();
             for r in &p.runs {
@@ -169,31 +188,35 @@ fn looks_and_settings(
                     family(deck, r.font.as_deref().unwrap_or(&style.font))
                 };
                 let link = link_of(&r.link, index_of);
-                let look = |c: char| {
-                    (
-                        c,
-                        Look {
-                            size: round(r.size.unwrap_or(style.size)),
-                            bold: style.bold || r.bold,
-                            italic: style.italic || r.italic || r.math,
-                            underline: r.underline || link.is_some(),
-                            strike: r.strike,
-                            color: if link.is_some() {
-                                "link".to_owned()
-                            } else {
-                                hex(deck, r.color.as_deref().unwrap_or(&style.color))
+                let look =
+                    |c: char| {
+                        (
+                            c,
+                            Look {
+                                size: round(r.size.unwrap_or(size)),
+                                bold: style.bold || r.bold,
+                                italic: style.italic || r.italic || r.math,
+                                underline: r.underline || link.is_some(),
+                                strike: r.strike,
+                                color: if link.is_some() {
+                                    "link".to_owned()
+                                } else {
+                                    hex(deck, r.color.as_deref().unwrap_or(&style.color))
+                                },
+                                highlight: r.highlight.as_deref().map(|h| hex(deck, h)),
+                                font: font.clone(),
+                                link: link.clone(),
+                                code: r.code,
+                                script: r.script.clone(),
+                                small_caps: r.small_caps,
+                                all_caps: r.all_caps,
+                                // What the style's own letter spacing comes to is written on each run.
+                                spacing: Spacing(r.spacing.unwrap_or(
+                                    style.tracking.unwrap_or(0.0) * r.size.unwrap_or(size),
+                                )),
                             },
-                            highlight: r.highlight.as_deref().map(|h| hex(deck, h)),
-                            font: font.clone(),
-                            link: link.clone(),
-                            code: r.code,
-                            script: r.script.clone(),
-                            small_caps: r.small_caps,
-                            all_caps: r.all_caps,
-                            spacing: round(r.spacing.unwrap_or(0.0)),
-                        },
-                    )
-                };
+                        )
+                    };
                 let shown = if r.field.is_some() {
                     "#".to_owned()
                 } else {

@@ -3,7 +3,7 @@
 // into the other diagonal, so the path is always drawn in the box's own
 // unflipped coordinates.
 
-import type { Route } from "@kasten-slides/wasm";
+import type { Route, Side } from "@kasten-slides/wasm";
 
 import { num } from "../format.ts";
 
@@ -31,32 +31,65 @@ function through(start: Pt, ...rest: Pt[]): RoutePath {
   return { start, segs };
 }
 
+/** The sides of the two boxes a connector joins; a line that joins none has no ends. */
+export interface Ends {
+  readonly from?: Side | null | undefined;
+  readonly to?: Side | null | undefined;
+}
+
+const upright = (side: Side | null | undefined): boolean => side === "top" || side === "bottom";
+
 /**
- * The path of a line in a box of `w` x `h`. Straight goes corner to corner.
- * Elbow goes across to the middle, down, and across again (PowerPoint's
- * bentConnector3), and curved is the S-shaped curve between the same two
- * ends, leaving and arriving horizontally.
+ * The path of a line in a box of `w` x `h`. Straight goes corner to corner. Elbow and curved leave a box and come
+ * in square to the side they are on: between two left and right sides across to the middle, down and across again
+ * (PowerPoint's bentConnector3), between a top and a bottom the same turned a quarter, and from one kind to the
+ * other round one corner (its bentConnector2). A line that joins nothing goes across first.
  */
-export function routePath(route: Route | null | undefined, w: number, h: number): RoutePath {
-  switch (route) {
-    case "elbow":
-      return through([0, 0], [w / 2, 0], [w / 2, h], [w, h]);
-    case "curved":
-      return {
-        start: [0, 0],
-        segs: [
-          {
-            to: [w, h],
-            control: [
-              [w / 2, 0],
-              [w / 2, h],
-            ],
-          },
-        ],
-      };
-    default:
-      return through([0, 0], [w, h]);
+export function routePath(route: Route | null | undefined, w: number, h: number, ends?: Ends): RoutePath {
+  if (route !== "elbow" && route !== "curved") return through([0, 0], [w, h]);
+  const [down, arrivesDown] = [upright(ends?.from), upright(ends?.to)];
+  const bends: [Pt, Pt] =
+    down === arrivesDown
+      ? down
+        ? [
+            [0, h / 2],
+            [w, h / 2],
+          ]
+        : [
+            [w / 2, 0],
+            [w / 2, h],
+          ]
+      : down
+        ? [
+            [0, h / 2],
+            [w / 2, h],
+          ]
+        : [
+            [w / 2, 0],
+            [w, h / 2],
+          ];
+  if (route === "curved") return { start: [0, 0], segs: [{ to: [w, h], control: bends }] };
+  if (down === arrivesDown) return through([0, 0], ...bends, [w, h]);
+  return through([0, 0], down ? [0, h] : [w, 0], [w, h]);
+}
+
+/** Where the label of a connector sits: the middle of its line. */
+export function middleOf(path: RoutePath): Pt {
+  const curve = path.segs.find((seg) => seg.control);
+  if (curve?.control) {
+    const [c1, c2] = curve.control;
+    const mix = (k: 0 | 1): number => (path.start[k] + 3 * c1[k] + 3 * c2[k] + curve.to[k]) / 8;
+    return [mix(0), mix(1)];
   }
+  const points: Pt[] = [path.start, ...path.segs.map((seg) => seg.to)];
+  const lengths = path.segs.map((seg, i) => distance(points[i] ?? path.start, seg.to));
+  let left = lengths.reduce((total, length) => total + length, 0) / 2;
+  for (const [i, length] of lengths.entries()) {
+    const [from, to] = [points[i], points[i + 1]];
+    if (from && to && length > 0 && left <= length) return [from[0] + ((to[0] - from[0]) * left) / length, from[1] + ((to[1] - from[1]) * left) / length];
+    left -= length;
+  }
+  return path.start;
 }
 
 /** The path as the `d` of an SVG path. */

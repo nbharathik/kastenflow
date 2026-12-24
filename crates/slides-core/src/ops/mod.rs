@@ -42,13 +42,16 @@ mod page;
 mod page_slides;
 mod pages;
 mod paragraphs;
+mod parts;
 mod picture;
 mod present;
+mod rearrange;
 mod replace;
 mod script_marks;
 mod seated;
 mod sections;
 mod slides;
+mod split;
 mod step_fx;
 mod steps;
 mod storyboard;
@@ -66,8 +69,10 @@ pub use changes::{Changes, Meta, Scope, Snapshot};
 pub use collapse::similar_runs;
 pub use create::NewDeck;
 pub use engine::{Applied, Engine};
+pub(crate) use layout::{placeholder_element, put_on};
 pub use steps::{MOST_STEPS, order_of, reading_order, steps_in_use, steps_required};
 pub use templates::template_of;
+pub(crate) use util::{assign_ids, ids_on};
 
 /// What an operation may touch. Its `run` gets the deck and a source of ids.
 pub struct Cx<'a> {
@@ -177,12 +182,15 @@ use page::SetPageSize;
 use page_slides::AddPageSlides;
 use pages::{AddPageContents, UpdatePageContents};
 use paragraphs::FormatParagraphs;
+use parts::AddPart;
 use picture::ReplacePicture;
 use present::SetPresent;
+use rearrange::RearrangeSlide;
 use replace::*;
 use script_marks::MarkScript;
 use sections::{AddSection, RemoveSection, RenameSection};
 use slides::*;
+use split::SplitSlide;
 use step_fx::SetStepFx;
 use steps::{BuildSteps, SetSlideSteps, SetStepStates};
 use storyboard::{AcknowledgeSource, AddStoryboardSlides};
@@ -231,6 +239,9 @@ registry![
     SetNotes,
     SetBackground,
     AddElements,
+    AddPart,
+    RearrangeSlide,
+    SplitSlide,
     AddDiagram,
     AddMermaid,
     UpdateMermaid,

@@ -67,6 +67,7 @@ mod tests {
             opacity: 1.0,
             flipped: false,
             area: None,
+            scale: None,
         };
         crate::testing::with_cx(|cx| {
             let mut x = Xml::fragment();

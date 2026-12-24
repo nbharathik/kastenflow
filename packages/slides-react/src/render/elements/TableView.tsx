@@ -3,9 +3,9 @@ import type { JSX } from "react";
 import { colorOf } from "../../theme/index.ts";
 import type { ViewProps } from "../context.ts";
 import { cellBorders } from "../table-borders.ts";
-import { layoutTable } from "../table-layout.ts";
-import { cellLook } from "../table-style.ts";
-import { boldText, dressedText } from "../text-props.ts";
+import { drawnTable } from "../table-fit.ts";
+import { cellInsets, cellStyleOf, cellValignOf, lookAt } from "../table-style.ts";
+import { boldText, dressedText, figuresText } from "../text-props.ts";
 import { TextArea } from "./TextArea.tsx";
 import { Upright } from "./Upright.tsx";
 
@@ -15,11 +15,11 @@ const GRID_ALPHA = 0.3;
 /** A table drawn as an HTML table that fills its box; the words in each cell are set by the text module. */
 export function TableView({ element, box, cx, hideText, hideCell }: ViewProps<"table">): JSX.Element {
   const { theme } = cx;
-  const layout = layoutTable(element, box.w, box.h);
+  const layout = drawnTable(theme, element, box.w, box.h);
+  const base = cellStyleOf(theme);
   const grid = colorOf(theme, "text2", GRID_ALPHA);
-  const style = element.tableStyle ?? undefined;
   const table = (
-    <table className="ks-table" style={{ width: box.w, height: box.h }}>
+    <table className="ks-table" style={{ width: box.w, height: layout.rows.reduce((total, height) => total + height, 0) }}>
       <colgroup>
         {layout.columns.map((width, at) => (
           <col key={at} style={{ width }} />
@@ -30,9 +30,10 @@ export function TableView({ element, box, cx, hideText, hideCell }: ViewProps<"t
           <tr key={r} style={{ height: layout.rows[r] }}>
             {cells.map((laid) => {
               // What the table's style makes of this cell; the cell's own fill and lines win over it.
-              const look = style ? cellLook(style, Boolean(element.headerRow), layout.rows.length, layout.columns.length, laid.row, laid.col) : undefined;
+              const look = lookAt(theme, element, layout, laid);
               const fill = laid.cell.fill ?? look?.fill;
-              const text = look ? dressedText(laid.cell.text, laid.header || look.bold, look.text) : laid.header ? boldText(laid.cell.text) : laid.cell.text;
+              const dressed = look ? dressedText(laid.cell.text, laid.header || look.bold, look.text) : laid.header ? boldText(laid.cell.text) : laid.cell.text;
+              const text = layout.figures[laid.col] && laid.colSpan === 1 ? figuresText(dressed) : dressed;
               return (
                 <td
                   key={laid.col}
@@ -41,7 +42,7 @@ export function TableView({ element, box, cx, hideText, hideCell }: ViewProps<"t
                   style={{ borderColor: grid, background: fill ? colorOf(theme, fill.color, fill.alpha) : undefined, ...cellBorders(theme, look, laid.cell.borders) }}
                 >
                   {!hideText && !(hideCell && hideCell.row === laid.row && hideCell.col === laid.col) && (
-                    <TextArea cx={cx} text={text} baseStyle="body" width={laid.width} height={laid.height} valign={laid.cell.text.valign ?? "top"} />
+                    <TextArea cx={cx} text={{ ...text, insets: cellInsets(look, laid.cell) }} baseStyle={base} width={laid.width} height={laid.height} valign={laid.cell.text.valign ?? cellValignOf(theme)} />
                   )}
                 </td>
               );
