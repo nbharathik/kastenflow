@@ -160,7 +160,7 @@ impl Kasten {
         if history.blob_id_at(to, path)?.is_some() {
             return Ok(());
         }
-        match fs::remove_file(&file) {
+        match crate::in_use::remove_file(&file) {
             Ok(()) => {}
             Err(err) if err.kind() == ErrorKind::NotFound => {}
             Err(err) => return Err(err.into()),

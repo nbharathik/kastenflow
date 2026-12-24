@@ -9,6 +9,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::atomic::{create_atomic, write_atomic};
+use crate::in_use::Patience;
 
 enum Step {
     Folder(PathBuf),
@@ -66,14 +67,14 @@ impl Rollback {
         Ok(())
     }
 
-    /// Moves a file, making the folders it goes into.
+    /// Moves a file or a whole folder, making the folders it goes into.
     pub(crate) fn rename(&mut self, from: &Path, to: &Path) -> io::Result<()> {
         self.folders_for(to);
         crate::preimage::note_move(from, to);
         if let Some(dir) = to.parent() {
             fs::create_dir_all(dir)?;
         }
-        fs::rename(from, to)?;
+        crate::in_use::rename(from, to)?;
         self.steps.push(Step::Moved {
             from: from.to_owned(),
             to: to.to_owned(),
@@ -102,13 +103,15 @@ impl Rollback {
     /// Undoes every step, the last first. A step that cannot be undone is
     /// left as it is, and the rest still are.
     pub(crate) fn put_back(self) {
+        // What stopped the op may well be a program that still has a file.
+        let mut patience = Patience::for_many();
         for step in self.steps.into_iter().rev() {
             let _ = match step {
                 // Only an empty folder goes.
-                Step::Folder(dir) => fs::remove_dir(dir),
-                Step::Made(file) => fs::remove_file(file),
+                Step::Folder(dir) => patience.remove_dir(&dir),
+                Step::Made(file) => patience.remove_file(&file),
                 Step::Replaced(file, before) => write_atomic(&file, &before),
-                Step::Moved { from, to } => fs::rename(to, from),
+                Step::Moved { from, to } => patience.rename(&to, &from),
             };
         }
     }

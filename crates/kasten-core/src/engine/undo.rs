@@ -300,7 +300,7 @@ impl Kasten {
                             // since; its text stays in that commit. Folders it
                             // leaves empty go too.
                             None => {
-                                fs::remove_file(&full)?;
+                                crate::in_use::remove_file(&full)?;
                                 if let Some(was) = current {
                                     done.replaced(&full, was.clone());
                                 }

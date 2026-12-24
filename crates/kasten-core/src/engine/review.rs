@@ -12,6 +12,7 @@ use crate::frontmatter::split;
 use crate::history::Actor;
 use crate::id::ulid_at;
 use crate::journal_path::journal_path_in;
+use crate::rollback::Rollback;
 use crate::sections::{append_under, replace_section};
 use crate::time::Instant;
 
@@ -433,10 +434,15 @@ impl Kasten {
         let to = Proposal::archive_path(&proposal.id);
         self.apply(actor, verb, false, now.millis, |vault| {
             let root = vault.root();
-            std::fs::create_dir_all(root.join(&to).parent().unwrap_or(root))?;
-            // A move, then the decision written into the moved file.
-            std::fs::rename(root.join(&from), root.join(&to))?;
-            proposal.write(root, &to)?;
+            // A move, then the decision written into the moved file. Without
+            // the second the proposal goes back: it would be gone from Review
+            // and undecided.
+            let mut done = Rollback::default();
+            done.rename(&root.join(&from), &root.join(&to))?;
+            if let Err(err) = proposal.write(root, &to) {
+                done.put_back();
+                return Err(err);
+            }
             Ok(Change {
                 message: format!("{verb}: {}", proposal.summary()),
                 paths: vec![from.clone(), to.clone()],

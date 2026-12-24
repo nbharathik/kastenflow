@@ -41,6 +41,7 @@ mod hard_links;
 pub mod history;
 mod id;
 pub mod import;
+mod in_use;
 pub mod index;
 mod journal_path;
 pub mod latex;
