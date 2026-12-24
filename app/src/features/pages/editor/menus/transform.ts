@@ -8,6 +8,7 @@ import { liftListItem } from "@milkdown/kit/prose/schema-list";
 import { EditorState, Selection, TextSelection, type Command, type Transaction } from "@milkdown/kit/prose/state";
 
 import type { BlockKind } from "./catalog";
+import { sourceText } from "./source-text";
 
 /** Runs commands one after another into a single transaction; null if one fails. */
 export function chain(state: EditorState, commands: Command[], tr: Transaction = state.tr): Transaction | null {
@@ -108,6 +109,28 @@ const replaceWithToggle: Command = (state, dispatch) => {
   return true;
 };
 
+/** Turns the text block into code, its links and formatting written out as Markdown: code holds characters only. */
+const toCode: Command = (state, dispatch) => {
+  const { $from } = state.selection;
+  const { code_block } = state.schema.nodes;
+  if ($from.parent.type === code_block) return true;
+  const text = sourceText($from.parent.content);
+  const tr = state.tr.replaceWith($from.before(), $from.after(), code_block!.create(null, text ? state.schema.text(text) : null));
+  dispatch?.(tr.setSelection(TextSelection.create(tr.doc, $from.before() + 1 + Math.min($from.parentOffset, text.length))));
+  return true;
+};
+
+/** A heading is one line: the breaks of a line becoming one turn into spaces. */
+const breaksToSpaces: Command = (state, dispatch) => {
+  const { $from } = state.selection;
+  const tr = state.tr;
+  $from.parent.forEach((node, offset) => {
+    if (node.type.name === "hardbreak") tr.replaceWith($from.start() + offset, $from.start() + offset + 1, state.schema.text(" ", node.marks));
+  });
+  if (tr.docChanged) dispatch?.(tr);
+  return true;
+};
+
 /** What kind of block the text block at the selection belongs to, if it is one "Turn into" knows. */
 export function blockKindAt(state: EditorState): BlockKind | null {
   const nodes = state.schema.nodes;
@@ -152,10 +175,10 @@ function commandsFor(state: EditorState, kind: BlockKind): Command[] | null {
     case "h1":
     case "h2":
     case "h3":
-      commands.push(optional(setBlockType(nodes.heading!, { level: Number(kind[1]) })));
+      commands.push(breaksToSpaces, optional(setBlockType(nodes.heading!, { level: Number(kind[1]) })));
       break;
     case "code":
-      commands.push(optional(setBlockType(nodes.code_block!)));
+      commands.push(toCode);
       break;
     case "math":
       commands.push(optional(setBlockType(nodes.math_block!)));

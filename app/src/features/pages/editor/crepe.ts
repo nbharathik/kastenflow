@@ -4,6 +4,7 @@
 import { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
+import { indentConfig } from "@milkdown/kit/plugin/indent";
 import type { Node } from "@milkdown/kit/prose/model";
 
 import { annotationPaint } from "../../annotations/paint";
@@ -49,10 +50,12 @@ import { bigPasteBusy, onBigPasteSettled, pasteBig } from "./paste-big";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
 import { templatePickerCtx } from "./template-pick";
-import { arrowRules, configureInputRules, quoteInputRule, todoInputRule, toggleInputRule, wikiLinkInputRule } from "./menus/shortcuts";
+import { arrowRules, codeInputRule, configureInputRules, dividerInputRule, headingInputRule, markRules, numberedInputRule, quoteInputRule, todoInputRule, toggleInputRule, wikiLinkInputRule } from "./menus/shortcuts";
+import { tabKeys } from "./menus/structure-keys";
 import { slashMenu } from "./menus/slash";
 import { buildToolbar } from "./menus/toolbar";
 import { menusCloseWithEditor } from "./ui/close-with-editor";
+import { configureUndoSteps } from "./undo-steps";
 import { remarkWikiLink, wikiLinkSchema } from "./wikilink";
 
 export interface KastenCrepeOptions {
@@ -130,6 +133,9 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .config(configureTextEscaping)
     .config(configureMarkdownStyle)
     .config(configureInputRules)
+    .config(configureUndoSteps)
+    // Tab types no spaces: what it does is in menus/structure-keys.ts.
+    .config((ctx) => ctx.update(indentConfig.key, (prev) => ({ ...prev, size: 0 })))
     .config((ctx) => {
       if (options.links) ctx.set(linkProviderCtx.key, options.links);
       if (files) ctx.set(fileProviderCtx.key, files);
@@ -167,7 +173,8 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([remarkMathSyntax, remarkKastenMath, mathInlineSchema, mathBlockSchema, mathInlineView, mathBlockView, mathEditing, mathKeymap].flat())
     // The slash menu sees keys before the Notion keymap, so Esc closes it first.
     .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, notionKeymap, placeholder, menusCloseWithEditor].flat())
-    .use([todoInputRule, toggleInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
+    .use(tabKeys)
+    .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
   const { onUpdate } = options;
   // While a big paste goes in, piece by piece, the page is not written after each piece (each write is a pass
   // over the whole page): it is written once, when the last piece is in.

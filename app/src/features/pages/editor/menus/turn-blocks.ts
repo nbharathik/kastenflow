@@ -8,6 +8,7 @@ import { NodeSelection, type EditorState, type Selection, type Transaction } fro
 
 import { blocksIn, selectBlocks, type BlocksAt } from "./block-range";
 import type { BlockKind } from "./catalog";
+import { sourceText } from "./source-text";
 import { titleOf } from "./transform";
 import { isList } from "./units";
 
@@ -67,8 +68,10 @@ function one(schema: Schema, kind: BlockKind, text: Fragment): Node {
     case "h2":
     case "h3":
       return heading!.create({ level: Number(kind[1]) }, text);
-    case "code":
-      return code_block!.create(null, plain ? schema.text(plain) : null);
+    case "code": {
+      const source = sourceText(text);
+      return code_block!.create(null, source ? schema.text(source) : null);
+    }
     case "math":
       return math_block!.create(null, plain ? schema.text(plain) : null);
     case "toggle":

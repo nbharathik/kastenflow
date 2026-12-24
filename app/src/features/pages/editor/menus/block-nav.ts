@@ -9,20 +9,22 @@ import { carryFolds } from "../blocks/toggle-view";
 import { isHidden } from "../sections/api";
 import { extendedBlocks, pickedBlocks } from "./block-range";
 import { moveBlocksTo } from "./move-blocks";
+import { tableDepth } from "./places";
 
 export interface BlockAt {
   pos: number;
   node: Node;
 }
 
-/** The block the selection is in: a selected block, else the list item or
- * quote around the caret's text block, else that text block. */
+/** The block the selection is in: a selected block, else the whole table around a
+ * cell, else the list item or quote around the caret's text block, else that text block. */
 export function currentBlock(state: EditorState): BlockAt | null {
   const { selection } = state;
   if (selection instanceof NodeSelection) return { pos: selection.from, node: selection.node };
   const { $from } = selection;
   if ($from.depth < 1) return null;
-  let depth = $from.depth;
+  const table = tableDepth($from);
+  let depth = table || $from.depth;
   while (depth > 1) {
     const parent = $from.node(depth - 1).type.name;
     if (parent !== "list_item" && parent !== "blockquote") break;
