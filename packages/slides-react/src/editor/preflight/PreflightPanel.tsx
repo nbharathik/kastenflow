@@ -66,6 +66,8 @@ export function PreflightPanel({ deck, report, checking, failed = null, onShow, 
   if (!report || checking) return <p className="ks-pf-note" role="status">Checking the deck…</p>;
   const clean = report.errors.length === 0 && report.warnings.length === 0;
   const web = report.unchecked.some((note) => note.includes("web address"));
+  // A talk makes no file: what is listed for it is what a slide needs to be shown as it is.
+  const changes = report.format === "present" ? "What the talk needs" : "What changes in the file";
   return (
     <div className="ks-pf" data-format={report.format}>
       {clean ? (
@@ -80,8 +82,8 @@ export function PreflightPanel({ deck, report, checking, failed = null, onShow, 
       <Group deck={deck} issues={report.errors} title="Errors" onShow={onShow} />
       <Group deck={deck} issues={report.warnings} title="Warnings" onShow={onShow} />
       {report.reductions.length > 0 ? (
-        <section className="ks-pf-group" aria-label="What changes in the file">
-          <h3 className="ks-pf-heading">What changes in the file</h3>
+        <section className="ks-pf-group" aria-label={changes}>
+          <h3 className="ks-pf-heading">{changes}</h3>
           <ul className="ks-pf-reductions">
             {report.reductions.map((reduction) => (
               <li key={reduction.id}>
