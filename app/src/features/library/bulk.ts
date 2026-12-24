@@ -147,16 +147,20 @@ export async function addToBoard(deps: BulkDeps, paths: string[], board: { path:
 /** Trashing more notes than this at once asks first. */
 const ASK_OVER = 5;
 
+const isProject = (path: string) => projectFolder(path) !== null;
+
 /** Whether a question comes before `paths` go to the trash: for many, and for a project, which takes everything in it along. */
-export const asksBeforeTrash = (paths: readonly string[]): boolean => paths.length > ASK_OVER || paths.some((p) => projectFolder(p) !== null);
+export const asksBeforeTrash = (paths: readonly string[]): boolean => paths.length > ASK_OVER || paths.some(isProject);
 
 /** Moves each note to the trash; Undo brings them all back. */
 export async function trashAll(deps: BulkDeps, paths: string[]): Promise<Done> {
   const titles = new Map(deps.notes().map((n) => [n.path, titleOf(n)]));
   const trashed: string[] = [];
   let failed = 0;
-  for (const [i, path] of paths.entries()) {
-    // A sub-page may have gone already, with its page.
+  // Projects first, so that what was picked inside one goes with it and comes back with it.
+  const order = [...paths.filter(isProject), ...paths.filter((p) => !isProject(p))];
+  for (const [i, path] of order.entries()) {
+    // One may have gone already, with its page or its project.
     if (!deps.notes().some((n) => n.path === path)) {
       if (!titles.has(path)) failed++;
     } else {
