@@ -39,6 +39,7 @@ const RULES = {
   read: "own",
   create: "own",
   saveBody: "own",
+  setTask: "make",
   setMeta: "own",
   rename: "own",
   move: "own",

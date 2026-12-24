@@ -46,6 +46,7 @@ import { setLocationCopier } from "./menus/location-link";
 import { mentionMenu } from "./menus/mention";
 import { placeholder } from "./menus/placeholder";
 import { fileLinks } from "./file-links";
+import { repeatTodo } from "./repeat-todo";
 import { bigPasteBusy, onBigPasteSettled, pasteBig } from "./paste-big";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
@@ -162,7 +163,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pasteLink)
     .use(fileLinks)
     .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
-    .use([listItemSpacing, listItemView].flat())
+    .use([listItemSpacing, listItemView, repeatTodo].flat())
     .use([dividerView, sectionsPlugin, smartDecorations].flat())
     .use([remarkCallout, calloutSchema, calloutView, wrapInCalloutCommand].flat())
     .use([remarkToggle, toggleSchema, toggleView, wrapInToggleCommand].flat())

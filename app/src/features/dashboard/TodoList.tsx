@@ -8,6 +8,7 @@ import { useToday } from "../../lib/use-today";
 import type { TaskRow } from "../../lib/vault/types";
 import { howFromView, useWorkspace } from "../workspace/store";
 import { DashEmpty, MoreToggle } from "./DashCard";
+import { TaskDay } from "./TaskDay";
 import { byUrgency, useTaskList } from "./task-rows";
 import { addTodo, tickTask } from "./todo-actions";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
@@ -98,7 +99,6 @@ interface TodoRowProps {
 }
 
 export function TodoRow({ row, today, showPage, timed = false }: TodoRowProps) {
-  const late = !row.done && row.due !== null && row.due < today;
   return (
     <li className={`kasten-todo${row.done ? " is-done" : ""}`}>
       <input type="checkbox" data-rove="" checked={row.done} aria-label={row.text} onChange={() => void tickTask(row)} />
@@ -106,7 +106,7 @@ export function TodoRow({ row, today, showPage, timed = false }: TodoRowProps) {
       <span className="kasten-todo-text" title={showPage ? `${row.text} · ${isDay(row.title) ? shortDay(row.title) : row.title}` : row.text}>
         {row.text}
       </span>
-      {!timed && row.due && <span className={`kasten-todo-due${late ? " is-late" : row.due === today ? " is-today" : ""}`}>{row.due === today ? "Today" : late ? `Late · ${row.due}` : row.due}</span>}
+      {!timed && <TaskDay row={row} today={today} className="kasten-todo-due" />}
       {showPage && (
         <button type="button" className="kasten-todo-page" title={`Open ${row.title}`} onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))}>
           <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {isDay(row.title) ? shortDay(row.title) : row.title}

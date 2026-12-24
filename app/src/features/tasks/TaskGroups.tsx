@@ -4,6 +4,7 @@ import type { KeyboardEvent } from "react";
 
 import { isDay, shortDay } from "../../lib/dates";
 import type { TaskRow } from "../../lib/vault/types";
+import { TaskDay } from "../dashboard/TaskDay";
 import { tickTask } from "../dashboard/todo-actions";
 import { howFrom, howFromView, useWorkspace } from "../workspace/store";
 import type { Grouping, TaskGroup } from "./filters";
@@ -28,7 +29,7 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
   if (rows && groups.length === 0) {
     return (
       <p className="py-12 text-center text-14 text-muted">
-        {filtered ? "No to-dos match these filters." : `Nothing to do. Type [] and a space on any page to add a to-do, and [[${today}]] or @${today} to give it a day.`}
+        {filtered ? "No to-dos match these filters." : `Nothing to do. Type [] and a space on any page to add a to-do. @${today} gives it a day, and “every monday” at its end brings it back.`}
       </p>
     );
   }
@@ -88,12 +89,11 @@ function moveBetweenTodos(event: KeyboardEvent<HTMLDivElement>): void {
 }
 
 function Row({ row, by, today }: { row: TaskRow; by: Grouping; today: string }) {
-  const late = !row.done && row.due !== null && row.due < today;
   return (
     <li className={`kasten-tasks-row${row.done ? " is-done" : ""}`}>
       <input type="checkbox" checked={row.done} aria-label={row.text} onChange={() => void tickTask(row)} />
       <span className="kasten-tasks-text">{row.text}</span>
-      {row.due && <span className={`kasten-tasks-due${late ? " is-late" : row.due === today ? " is-today" : ""}`}>{row.due === today ? "Today" : row.due}</span>}
+      <TaskDay row={row} today={today} className="kasten-tasks-due" />
       {by !== "page" && (
         <button type="button" onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))} className="kasten-tasks-from">
           <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {isDay(row.title) ? shortDay(row.title) : row.title}
