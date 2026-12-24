@@ -1,11 +1,13 @@
 // Installing a new version in place, in a build that can: the download
 // comes first (its signature is checked), then, when the person says so,
-// the pages' typing is written and committed, the new version installs and
-// Kasten restarts on it. The daily check may download by itself; installing
-// always waits for the person.
+// everything open is saved and committed, the new version installs and
+// Kasten restarts on it. When something cannot be saved nothing is installed,
+// and the person hears what it is. The daily check may download by itself;
+// installing always waits for the person.
 
 import { installUpdate, prepareUpdate, type DownloadProgress } from "../../lib/api";
-import { writeEverything } from "../workspace/page/before-exit";
+import { writeEverythingOrStop } from "../workspace/page/before-exit";
+import { useWorkspace } from "../workspace/store";
 import { useUpdates } from "./store";
 
 type Prepare = (onProgress: (progress: DownloadProgress) => void) => Promise<string | null>;
@@ -38,11 +40,18 @@ export async function download(prepare: Prepare = prepareUpdate): Promise<boolea
 }
 
 /** Installs the new version, downloading it first if need be. What was
- * typed is written and committed before; Kasten then restarts on it. */
+ * typed is saved and committed before; Kasten then restarts on it. */
 export async function installAndRestart(prepare: Prepare = prepareUpdate, install: () => Promise<void> = installUpdate): Promise<void> {
   if (!(await download(prepare))) return;
   useUpdates.setState({ phase: "installing", installError: null });
-  await writeEverything();
+  try {
+    await writeEverythingOrStop();
+  } catch (err) {
+    // The download is still here, so the button goes on offering it.
+    useUpdates.setState({ phase: "ready" });
+    useWorkspace.getState().toast(`The new version was not installed: ${said(err)}`, { failed: true, again: () => void installAndRestart(prepare, install) });
+    return;
+  }
   try {
     await install();
   } catch (err) {

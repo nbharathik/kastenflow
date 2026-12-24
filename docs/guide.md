@@ -98,7 +98,7 @@ again on the new computer. More ways to back up are under
 - A page's tags and properties sit under its title, and Add property starts one.
 - Ctrl+F finds in the page you are on, and Ctrl+Alt+F replaces too; Replace all is one step Ctrl+Z takes back. **Aa** (Alt+C) matches case and **ab** (Alt+W) whole words. **+ sub-pages** looks through the page and every page inside it, lists them with the lines around each match, and replaces in all of them at once as one change you can undo from its notice; a title that holds the text gets **Rename…** instead.
 - `@` links a day, a person, a page, a whiteboard, a deck or a tag. For a day, type it your way: `@friday`, `@next fri 3pm`, `@oct 12`, `@in 3 days` or `@14:00` write the day as a link and the time after it (`[[2026-10-16]] 15:00`), and the Calendar shows the time on that day. `@` in a page's title sets the page's date, shown beside the title.
-- Paste a web address over selected text to link it.
+- Paste a web address over selected text to link it. A long text or a whole article goes in a part at a time while you go on working, and one Ctrl+Z takes it back; its pictures are kept with the vault. Pasted into the title of a new page, its first line is the title and the rest goes into the page.
 - **Copy link to this location** is in a heading's menu, on a PDF highlight and in a whiteboard section's menu. It copies a `kasten:` link that still opens the right place after the page is renamed or moved; following one only opens it, and one whose target is gone says so.
 - `---` on a line of its own splits a page into **sections**. Point at a divider, or tab to it, for two small icons, fold and present, whose tooltips carry the section's name; folding changes only how the page looks, never the file. **Present this page** shows one section at a time, full screen. **Sections layout** (in the page's ••• menu, under View) draws each section as a card with an outline strip to jump to a section or move it, and **Turn sections into a deck** makes slides from them (see [Slides](#slides)).
 - **Comments** are notes about a page that stay out of its text. **Comments on this page** (the palette, or the Comments tab, the third tab of the right panel) lists them; on a page in the sections layout they also sit in a column beside the section they are about, when the pane is wide enough. Select some words if you want the comment to remember them, then type in the **Add a comment…** box of a section, or of the whole page. **Resolve** puts a comment away (**Show resolved** brings it back); there is no delete. A comment whose words were rewritten moves to a **Detached** stack, where **Attach here** pins it to the words you have selected (or to the section the cursor is in). Comments are kept in a small file beside the page (`name.comments.json`) and go with it when it is renamed, moved, duplicated, trashed or restored; Undo takes them along.
@@ -107,6 +107,12 @@ again on the new computer. More ways to back up are under
 - Pages start blank, with just a title. On an empty page, type `/` and pick **Template…** to start from a template, or **Ask AI…** to draft it. See [Templates and starter kits](#templates-and-starter-kits).
 - A new page is only a draft until you write in it: one you leave untouched leaves no file behind.
 - One box catches quick notes, on Home, in the Inbox and on each project's home. Ctrl+N goes to it, or opens a new card where there is none.
+
+**Move around.**
+- **Back** and **Forward** (the arrows above the page, Alt+Left and Alt+Right, a mouse's side buttons, or the palette) go through the pages you opened, wherever they opened. Back from a page that opened in a new tab, a split or the right pane returns to the tab it came from, and leaves the page's own tab open. An open peek closes first. A page comes back as you left it, scrolled to the same place with the cursor where it was; one you open anew starts at its top. Hold an arrow, right-click it, or press the down arrow key on it for a list of the pages, and choose one to go straight there.
+- Settings → Pages says where links and sub-pages open. **Open to the right** puts a page in the pane beside this one, as a tab next to those already there, or in place of the one shown if you choose so. Pages picked in lists, tables and cards open in full; you can have them open in a peek instead.
+- Drag a tab to another pane, or to the right edge to split. Ctrl+Shift+T brings back the tab you closed last, then the one before it, also those of a pane you closed. They keep their pages to go back to.
+- Each vault has its own tabs, favourites, recent pages and tab sets. Open another vault and come back, and the window is as you left it. How the app looks is the same in all of them.
 
 **Plan.**
 - Home is one short screen. At the top, the capture field (Enter keeps a thought in the Inbox; start with `/` to pick an action instead) and **+ New** for a page, quick note, journal, template, deck, whiteboard or diagram. Below it, **Recent** lists what you opened and changed last, with chips for Pages, Cards, Boards, Decks, Diagrams and Captures, a project list and a field that narrows the list as you type (`/` goes to it; the arrows move, Enter opens, Ctrl+Enter opens to the right). What you chose is remembered. Beside it: today's events and to-dos with times, the first few to-dos with a field to add one, and the Inbox with **Triage**. The customize button turns on more (projects, pages, the week, the journal, whiteboards, decks), drag to put them in order, and **Reset to the simple layout** brings the usual set back.
@@ -134,7 +140,7 @@ again on the new computer. More ways to back up are under
 - Tags become databases, shown as a table, a board, a list, a gallery or a calendar, with properties and relations. Drag pages from the sidebar, the Library or the Inbox onto a database (the label says **Add tag #x** before you let go), or press **Add existing pages** and pick them with the keyboard: the pages gain the tag and stay where they are, all as one change **Undo** takes back. A page the view's filters hide is said so, with **Reveal**.
 - In a table view the **Tags** column shows each page's tags as chips and edits them: type a tag and press Enter, and **Create “x”** makes a new option from the cell. The column menu has **Options**, where you rename, recolour, reorder or remove options from the list; only the list changes, and values already in your notes stay as they are. A page that still holds a removed or renamed value keeps showing it, and cannot take a new choice for that property until you take the old value off or add it back as an option; the table says so. Option colours follow the option's place in the list, so reordering changes them. **New property…** adds a column; its name uses letters, digits, `-` and `_`, and starts with a letter.
 - **Collections** keep a search under a name, in the `views` folder. In the Card Library, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or the sidebar's list of views) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several to open them in tabs, add them to a whiteboard or add them to the AI context, and pin a collection to Home or to a project's overview from its ••• menu.
-- **Tab sets** (the layers button at the end of a pane's tabs) save the tabs that are open under a name and bring them back together. **Save layout too** keeps every pane, the sidebar and the right panel; **Link to project** puts **Resume workspace** on that project's card and overview. Opening a set never closes what is open, a page that was moved is found again, a page that is gone is named, and a web page loads only when you open its tab.
+- **Tab sets** (the layers button at the end of a pane's tabs) save the tabs that are open under a name and bring them back together. **Save layout too** keeps every pane, the sidebar and the right panel; **Link to project** puts **Resume workspace** on that project's card and overview. Saving under a name that is taken replaces that set, and **Forget** removes one: both say so, with **Undo**. Opening a set never closes what is open, a page that was moved is found again, a page that is gone is named, and a web page loads only when you open its tab.
 - The Graph (+ in the tab bar, or **Open graph** in the palette) draws the links between your pages, whiteboards and decks, and shows a link to a page that does not exist yet as a faint ghost. Click a node to open it beside the graph (Ctrl for a tab, Alt for a split, Shift to stack), double-click empty space or click a ghost to make that page, and drag a node onto empty space to make a page linked from it. Scope it to the whole vault, one project, or the pages around one page, and filter by orphans, ghosts, kind or tag. **Graph around this page** and the Links tab's small graph show a page's neighbours.
 - **Reviews** (**Daily review** and **Weekly review** in the palette, or Reviews in the sidebar's list of views) show what waits: captures to triage, what is overdue and due, projects whose review day has come, decisions (pages tagged `#decision`), finished task notes and a few highlights to revisit. Opening one changes nothing. **Mark the review done** only notes the day in this window, and **Save as note** writes an ordinary page, only when you press it. A review you did not do is a date ("No weekly review since Oct 2"), never an error. Settings → Calendar → Reviews can turn on a quiet reminder banner on Home (off until you do). On a project's overview and in a project card's menu, **Review** pins the task it does next, marks it reviewed (and when to review it again) and writes a dated update.
 - **Projects** (the grid button beside the sidebar's Projects heading, or **Go to Projects** in the palette) is one page of every project, as cards or a list, with each one's status, health, to-dos and next action. See [Projects](#projects).
@@ -162,13 +168,20 @@ again on the new computer. More ways to back up are under
 - Settings → History and backup has a **Vault health** card with a line for each area: saving and indexing, history and backup, changes made outside KastenFlow (conflict copies), proposed changes, references and files (broken links, missing pictures, damaged history; **Check now** runs the check), the pictures of diagrams, search by meaning, and whether the diagram editor and the browser, which some features need, are on. Looking at it changes nothing. A problem has a button to the item itself or to a preview of the repair, such as moving a conflict copy to the trash, making the page a broken link points to, or drawing a diagram's picture again; nothing is repaired until you confirm.
 - A board, a deck or a diagram shown in a page gets a small **Updated** chip when it changes while the page is open; click the chip to put it away.
 
+### When something cannot be saved
+
+What you type is saved as you go, and it is saved first whenever something else is about to change, move, export or hand on the page it is in. When a file cannot be written (the disk is full, the vault's folder is away), KastenFlow keeps trying and says which page it is.
+
+- **Quitting waits for the save.** When it cannot be made, KastenFlow names the page and asks: **Try again**, **Stay here**, or **Keep the words and quit**, which keeps them on this computer. An update and opening another vault stop there instead, and name the page.
+- **Words that were kept are offered when it next opens**, after a crash too: "Words from 2 pages were not saved last time", with **Look**. The list says where each is from and how it starts. **Open** puts the words back where they belong (in a copy beside the page when both changed the same lines), **Copy** copies them, and **Drop** lets them go, with **Undo**. Opening the page itself puts them back as well. **Words that were not saved** in the palette opens the list for as long as there is something in it.
+
 ## Coming from another app
 
 Import brings in notes from Obsidian, Notion, Logseq, Roam, Evernote, Bear, Apple Notes, Heptabase, another KastenFlow vault, or any folder of Markdown files. Choose the app, and the view says how to get your notes out of it. Then pick the folder or the export file with **Browse…**, paste its path, or drop it on the window. A zip file does not need unzipping.
 
 **Look first.** **See what would come in** shows how many pages, journal days, to-dos, pictures, files and whiteboards there are, where they will go, what will be changed on the way, and what cannot come over. Nothing is written until you press **Import**. The original is only read, never changed.
 
-**One change.** Everything arrives as one project, in one change that **Undo** takes back whole. A page called **Import report** in the project keeps the list of what was changed and what stayed behind. A large import shows how far it is, and **Cancel** stops it with nothing written.
+**One change.** Everything arrives as one project, in one change that **Undo** takes back whole. A page called **Import report** in the project keeps the list of what was changed and what stayed behind, with links to files no page uses, so none gets forgotten. A large import shows how far it is, and **Cancel** stops it with nothing written.
 
 **Again later.** Import the same folder again and only what is new comes in, into the same project. A page that changed in the folder is brought up to date if you have not edited it here. If you have, yours stays, and the report names it. Pages you moved, renamed or put in the trash here stay as you left them. To bring everything in once more as a second project, give the project another name.
 
@@ -178,12 +191,12 @@ Import brings in notes from Obsidian, Notion, Logseq, Roam, Evernote, Bear, Appl
 |---|---|
 | Obsidian | Folders become pages with sub-pages, daily notes become journal days, canvases become whiteboards. Links, embeds, callouts and aliases work as before. A link to one block (`^id`) becomes a link to its page that shows the block's words. Dataview queries and comments (`%%`) stay as text. |
 | Notion | Export as Markdown & CSV. Pages keep their nesting, without the ids in their names. A database becomes a tag with its columns, and each row a page. Toggles and callouts stay. Dates you mentioned become links to days. |
-| Logseq | Journal days and pages, with `___` in a name as a folder. See the rule for outlines below. |
+| Logseq | Journal days and pages, with `___` in a name as a folder. Pages and days with nothing on them are named, not made. See the rule for outlines below. |
 | Roam | Export all as JSON. Daily notes become journal days; outlines follow the same rule. Pictures stay on Roam's servers, as links. |
 | Evernote | The `.enex` file of a notebook, or a folder of them. Pictures and files come along, with tags, dates, reminders and tasks. Encrypted text stays behind and is named. |
 | Bear | Export as TextBundle to keep the pictures. |
 | Apple Notes | A folder of notes exported as Markdown, HTML or text. |
-| Heptabase | A backup: cards, whiteboards with everything in its place, and journal days. |
+| Heptabase | A backup: cards, whiteboards with everything in its place, and journal days. What was in its trash is named, not brought over. |
 
 **Outlines from Logseq and Roam** are made into pages that read well, by one rule: each outermost bullet becomes a paragraph, and what is indented under it stays a list below it. A heading stays a heading, and a run of short bullets, to-dos or numbered steps stays a list. No words are lost. `key:: value` at the top of a page becomes a property. A `((block))` link becomes a link to its page that shows the block's words.
 
@@ -643,7 +656,8 @@ AI is optional, and you bring the model.
   Settings → Desktop shows the exact command.
 - **Closing the window keeps KastenFlow running** in the tray (or the Dock on
   a Mac), so capture, backups and any chat that is working carry on. The tray menu opens KastenFlow,
-  starts a quick capture, backs up now, gets the latest or quits. Turn
+  starts a quick capture, backs up now, gets the latest or quits. Quitting saves
+  what is open first, and asks when something [cannot be saved](#when-something-cannot-be-saved). Turn
   off **Keep running when the window closes** in Settings → Desktop to
   quit when the window closes.
 - **Notifications** say when a backup keeps failing, an update is
@@ -706,7 +720,7 @@ in the page.
 
 The **browser extension** for Chrome and Edge sends the page you are on, a selection,
 a link or a picture to KastenFlow. It is off until you turn it on in Settings → Browser
-extension, and it only works while KastenFlow is running.
+extension. What you send while KastenFlow is closed waits in the browser.
 
 - **Put it in the browser.** The `browser-extension` folder in KastenFlow's source
   download has a README. In short: open `chrome://extensions` (or `edge://extensions`),
@@ -721,13 +735,19 @@ extension, and it only works while KastenFlow is running.
   (Captures, a project or a page) and add tags. A page sent to a page becomes a quote
   with a link to its source; nothing in the page is changed. A page you already sent is
   not sent again by accident: the popup says it was saved and offers **Save another
-  snapshot**, and a right-click send says so and sends nothing.
+  snapshot**, and a right-click send says so and sends nothing. (A selection you sent
+  that way waits in the popup until you choose.) A capture for a project or a page that
+  is gone goes to your inbox, and says so.
 - **What it can do.** It can add captures and nothing else: it cannot read a note,
   change one or delete one. KastenFlow listens on `127.0.0.1` (this computer only), by
   default on port 7434, only while it runs and only with the switch on. Each capture is
   one change in the history, and **Undo** takes it back.
 - **If it cannot reach KastenFlow**, the popup says so: KastenFlow is closed, the switch is
-  off, or the port is different (the popup has an Advanced field for it).
+  off, or the port is different (the popup has an Advanced field for it). You can go on
+  sending: what you send waits in this browser, up to 20 captures (4 MB together), and
+  goes with your next one, when you open the popup, or when the browser starts. The
+  button shows how many wait, and the popup lists them, each with **Remove**. When there
+  is no room for another, it says so instead of losing it.
 
 ## Connect AI agents
 
@@ -828,7 +848,7 @@ Backup (restoring a point in time is under History), and the status bar says how
 
 Pushes go only to a remote you set or confirmed on this computer, so a
 vault someone shares cannot send your notes elsewhere; a vault that names
-one waits for **Back up now**. Protect the remote's main branch against
+one waits until you choose **Back up there** in Settings → Backup. Protect the remote's main branch against
 force pushes and deletion: it is the one copy no local process can
 destroy.
 
@@ -839,7 +859,8 @@ destroy.
   the latest release once a day, and sends nothing else.
 - A new version shows in the status bar, with **What's new** listing the
   changes. **Install and restart** downloads it, checks its signature,
-  writes every open page and restarts into the new version. With
+  saves everything that is open and restarts into the new version. If
+  something cannot be saved, it stops and names it, and nothing is installed. With
   **Download new versions automatically** on, the download happens by
   itself and the status bar says **Restart to update**.
 - Where an update can't install itself, **Download** fetches the

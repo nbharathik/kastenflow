@@ -2,14 +2,15 @@
 //! in full what reads differently here and what did not come across, when
 //! there is anything to list.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::ImportedBefore;
 use super::again::{Again, FOLDER};
 use super::files::project_page;
 use super::front::{Keys, with_keys};
+use super::markdown::{link_path, relative};
 use super::plan::{Context, Head, Names, Plan, Written, clean_title, in_words, last_part};
-use super::warnings::{Told, Warnings};
+use super::warnings::{Told, Warn, Warnings};
 use crate::id::ulid_at;
 
 pub(crate) fn finish(ctx: &Context, plan: &mut Plan) {
@@ -41,6 +42,7 @@ pub(crate) fn finish(ctx: &Context, plan: &mut Plan) {
     if let Some(before) = &ctx.before {
         plan.known = before.entries().clone();
     }
+    tell_loose_files(plan);
     let told = plan.warnings.told();
     if told.is_empty() || plan.nothing_new() {
         return;
@@ -56,12 +58,9 @@ pub(crate) fn finish(ctx: &Context, plan: &mut Plan) {
     }
     let dir = format!("{}/pages", ctx.folder);
     let id = ulid_at(ctx.now.millis);
-    let titles: HashMap<&str, &str> = plan
-        .notes
-        .iter()
-        .map(|w| (w.key.as_str(), w.title.as_str()))
-        .collect();
-    let body = body(ctx, &day, &plan.counts(), &told, &titles);
+    let path = names.free(ctx.vault, &dir, &title, ".md");
+    let links = links(plan, &path);
+    let body = body(ctx, &day, &plan.counts(), &told, &links);
     let keys = Keys {
         id: &id,
         title: &title,
@@ -74,12 +73,62 @@ pub(crate) fn finish(ctx: &Context, plan: &mut Plan) {
     };
     let text = with_keys("", &body, &keys, "", &mut Warnings::default());
     plan.report = Some(Written {
-        path: names.free(ctx.vault, &dir, &title, ".md"),
+        path,
         text,
         id,
         title,
         ..Written::default()
     });
+}
+
+/// The report links the files no page does, so that they are found again and
+/// go along when the project is exported.
+fn tell_loose_files(plan: &mut Plan) {
+    let mut linked: HashSet<&str> = HashSet::new();
+    let written = plan.notes.iter().chain(&plan.boards).map(|w| &w.text);
+    for text in written.chain(plan.days.iter().map(|d| &d.text)) {
+        for folder in ["assets/", "sources/"] {
+            linked.extend(text.match_indices(folder).map(|(at, _)| {
+                let rest = &text[at..];
+                let end = rest.find(|c: char| c.is_whitespace() || ")]\"<>|?#".contains(c));
+                &rest[..end.unwrap_or(rest.len())]
+            }));
+        }
+    }
+    let loose: Vec<String> = files(plan)
+        .filter(|(key, path)| {
+            !linked.contains(link_path(path).as_str())
+                && !linked.contains(path)
+                && !plan.warnings.has(Warn::OtherFormats, key)
+        })
+        .map(|(key, _)| key.to_owned())
+        .collect();
+    for key in loose {
+        plan.warnings.add(Warn::LooseFiles, key);
+    }
+}
+
+/// The files that come in: what each is in the source, and its vault path.
+fn files(plan: &Plan) -> impl Iterator<Item = (&str, &str)> {
+    let copies = plan.copies.iter().map(|c| (&*c.key, &*c.path));
+    copies.chain(plan.pdfs.iter().map(|p| (&*p.key, &*p.path)))
+}
+
+/// Links for the page at `at`, to the pages, days and files of the import by
+/// what they are in the source.
+fn links<'a>(plan: &'a Plan, at: &str) -> HashMap<&'a str, String> {
+    let files = files(plan).map(|(key, path)| {
+        let name = last_part(key).replace(['[', ']'], "");
+        (key, format!("[{name}]({})", relative(at, path)))
+    });
+    let notes = plan.notes.iter();
+    let notes = notes.map(|w| (w.key.as_str(), format!("[[{}]]", w.title)));
+    let days = plan.days.iter().flat_map(|day| {
+        let date = &day.date;
+        let sources = day.sources.iter();
+        sources.map(move |(key, _)| (key.as_str(), format!("[[{date}]]")))
+    });
+    files.chain(notes).chain(days).collect()
 }
 
 /// What an import after the first one finds here.
@@ -99,7 +148,7 @@ fn body(
     day: &str,
     counts: &[String],
     told: &[Told],
-    titles: &HashMap<&str, &str>,
+    links: &HashMap<&str, String>,
 ) -> String {
     let mut out = format!(
         "What came from {} “{}” on {day}: {}. The folder itself was not changed.\n",
@@ -119,13 +168,13 @@ fn body(
         for t in some {
             out.push_str(&format!("\n{}\n", t.sentence));
             // What the sentence names already is not listed again.
-            if t.items.len() <= 5 && t.items.iter().all(|i| !titles.contains_key(i.as_str())) {
+            if t.items.len() <= 5 && t.items.iter().all(|i| !links.contains_key(i.as_str())) {
                 continue;
             }
             out.push('\n');
             for item in &t.items {
-                match titles.get(item.as_str()) {
-                    Some(title) => out.push_str(&format!("- [[{title}]]\n")),
+                match links.get(item.as_str()) {
+                    Some(link) => out.push_str(&format!("- {link}\n")),
                     None => out.push_str(&format!("- `{}`\n", item.replace('`', "'"))),
                 }
             }

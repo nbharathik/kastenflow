@@ -5,10 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setFileRoot } from "../../../lib/vault/file-url";
 import type { NoteFile } from "../../../lib/vault/types";
-import { forgetLegacy, keepUnsaved, legacyUnsavedFor, sweepUnsaved, toRestore, unsavedFor, writeUnsavedNow, type Unsaved } from "./unsaved";
+import { forgetLeft, forgetLegacy, keepUnsaved, leftUnsaved, legacyUnsavedFor, nextRun, putBackLeft, shownLeft, sweepUnsaved, toRestore, unsavedFor, writeUnsavedNow, type Unsaved } from "./unsaved";
 
 const note = (hash: string, id: string | null = "01K5Y2WE1C0MEPAGE000000001") => ({ hash, meta: { id } }) as unknown as NoteFile;
 const typed = (over: Partial<Unsaved> = {}): Unsaved => ({ body: "Typed\n", base: "h1", id: "01K5Y2WE1C0MEPAGE000000001", at: Date.now(), ...over });
+const MONTH = 31 * 24 * 3600_000;
+/** Words of two months ago that the person was told of a month ago. */
+const longSeen = () => typed({ at: Date.now() - 2 * MONTH, seen: Date.now() - MONTH });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -17,6 +20,7 @@ beforeEach(() => {
 afterEach(() => {
   writeUnsavedNow();
   setFileRoot(null);
+  nextRun();
   vi.useRealTimers();
 });
 
@@ -45,8 +49,10 @@ describe("unsaved typing", () => {
     expect(toRestore(null, note("h1"), "Saved\n")).toBe("leave");
   });
 
-  it("forgets what is a month old, and what isn't its own shape", () => {
-    localStorage.setItem("kasten.unsaved:\u0000old.md", JSON.stringify(typed({ at: Date.now() - 31 * 24 * 3600_000 })));
+  it("forgets what the person was shown a month ago, and what isn't its own shape; nothing goes before it was shown", () => {
+    localStorage.setItem("kasten.unsaved:\u0000old.md", JSON.stringify(typed({ at: Date.now() - 12 * MONTH })));
+    expect(unsavedFor("old.md")?.body).toBe("Typed\n");
+    localStorage.setItem("kasten.unsaved:\u0000old.md", JSON.stringify(longSeen()));
     expect(unsavedFor("old.md")).toBeNull();
     expect(localStorage.getItem("kasten.unsaved:\u0000old.md")).toBeNull();
     localStorage.setItem("kasten.unsaved:\u0000odd.md", "{not json");
@@ -78,11 +84,13 @@ describe("unsaved typing", () => {
     expect(unsavedFor("a.md")).toBeNull();
   });
 
-  it("sweeps what is older than a month in any shape of key, and nothing that could still be restored", () => {
-    const old = Date.now() - 31 * 24 * 3600_000;
-    localStorage.setItem("kasten.unsaved:library/legacy-old.md", JSON.stringify(typed({ at: old })));
-    localStorage.setItem("kasten.unsaved:\u0000library/old.md", JSON.stringify(typed({ at: old })));
+  it("sweeps what was shown a month ago in any shape of key, and never what the person was not shown", () => {
+    const old = Date.now() - 12 * MONTH;
+    localStorage.setItem("kasten.unsaved:library/legacy-old.md", JSON.stringify(longSeen()));
+    localStorage.setItem("kasten.unsaved:\u0000library/old.md", JSON.stringify(longSeen()));
     localStorage.setItem("kasten.unsaved:library/legacy-new.md", JSON.stringify(typed({ body: "Recent\n" })));
+    localStorage.setItem("kasten.unsaved:\u0000library/never-shown.md", JSON.stringify(typed({ at: old })));
+    localStorage.setItem("kasten.unsaved:\u0000library/shown-now.md", JSON.stringify(typed({ at: old, seen: Date.now() })));
     localStorage.setItem("kasten.unsaved:\u0000library/new.md", JSON.stringify(typed()));
     localStorage.setItem("kasten.unsaved:library/odd.md", "{not json");
     localStorage.setItem("elsewhere", JSON.stringify({ at: old }));
@@ -90,14 +98,15 @@ describe("unsaved typing", () => {
     expect(localStorage.getItem("kasten.unsaved:library/legacy-old.md")).toBeNull();
     expect(localStorage.getItem("kasten.unsaved:\u0000library/old.md")).toBeNull();
     expect(localStorage.getItem("kasten.unsaved:library/legacy-new.md")).not.toBeNull();
+    expect(localStorage.getItem("kasten.unsaved:\u0000library/never-shown.md")).not.toBeNull();
+    expect(localStorage.getItem("kasten.unsaved:\u0000library/shown-now.md")).not.toBeNull();
     expect(localStorage.getItem("kasten.unsaved:\u0000library/new.md")).not.toBeNull();
     expect(localStorage.getItem("kasten.unsaved:library/odd.md")).not.toBeNull();
     expect(localStorage.getItem("elsewhere")).not.toBeNull();
   });
 
   it("clears expired drafts when storage is full, and gives up a write it cannot make room for rather than remove a recent draft", () => {
-    const old = Date.now() - 31 * 24 * 3600_000;
-    localStorage.setItem("kasten.unsaved:library/legacy-old.md", JSON.stringify(typed({ at: old })));
+    localStorage.setItem("kasten.unsaved:library/legacy-old.md", JSON.stringify(longSeen()));
     const real = Storage.prototype.setItem;
     let full = true;
     const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, name: string, value: string) {
@@ -110,7 +119,7 @@ describe("unsaved typing", () => {
       if (full && localStorage.getItem("kasten.unsaved:library/legacy-old.md") !== null) throw new DOMException("full", "QuotaExceededError");
       return real.call(this, name, value);
     });
-    writeUnsavedNow();
+    expect(writeUnsavedNow()).toBe(true);
     expect(localStorage.getItem("kasten.unsaved:library/legacy-old.md")).toBeNull();
     expect(unsavedFor("library/notes.md")?.body).toBe("Fits after the sweep\n");
     // Nothing expired to clear: the write is given up, and a recent draft is never removed for it.
@@ -119,7 +128,8 @@ describe("unsaved typing", () => {
       throw new DOMException("full", "QuotaExceededError");
     });
     keepUnsaved("library/other.md", typed({ body: "No room\n" }));
-    expect(() => writeUnsavedNow()).not.toThrow();
+    // Says so: the words are only in the window then.
+    expect(writeUnsavedNow()).toBe(false);
     expect(localStorage.getItem("kasten.unsaved:library/recent.md")).not.toBeNull();
     full = false;
     spy.mockRestore();
@@ -147,7 +157,7 @@ describe("unsaved typing", () => {
     expect(unsavedFor("library/old.md")).toBeNull();
     forgetLegacy("library/old.md");
     expect(legacyUnsavedFor("library/old.md")).toBeNull();
-    localStorage.setItem("kasten.unsaved:library/month.md", JSON.stringify(typed({ at: Date.now() - 31 * 24 * 3600_000 })));
+    localStorage.setItem("kasten.unsaved:library/month.md", JSON.stringify(longSeen()));
     expect(legacyUnsavedFor("library/month.md")).toBeNull();
   });
 
@@ -167,5 +177,35 @@ describe("unsaved typing", () => {
     writeUnsavedNow();
     setFileRoot("/vault-a");
     expect(unsavedFor("library/notes.md")?.body).toBe("Typed\n");
+  });
+
+  it("lists what an earlier run left in this vault, and not what this one keeps or another vault's", () => {
+    setFileRoot("/vault-b");
+    keepUnsaved("library/other.md", typed());
+    setFileRoot("/vault-a");
+    keepUnsaved("library/plan.md", typed({ title: "Plan", at: 1 }));
+    keepUnsaved("library/list.md", typed({ title: "List", at: 2 }));
+    writeUnsavedNow();
+    localStorage.setItem("kasten.unsaved:library/before.md", JSON.stringify(typed({ at: 3 })));
+    expect(leftUnsaved().map((left) => left.path)).toEqual(["library/before.md"]);
+    nextRun();
+    expect(leftUnsaved().map((left) => left.path)).toEqual(["library/before.md", "library/list.md", "library/plan.md"]);
+    // Typed in again: it is that page's to save.
+    keepUnsaved("library/list.md", typed({ body: "More\n" }));
+    expect(leftUnsaved().map((left) => left.path)).toEqual(["library/before.md", "library/plan.md"]);
+
+    const plan = leftUnsaved()[1]!;
+    expect(plan.title).toBe("Plan");
+    const now = Date.now();
+    shownLeft([plan], now);
+    expect(leftUnsaved()[1]).toMatchObject({ body: "Typed\n", seen: now });
+    forgetLeft(plan);
+    expect(leftUnsaved().map((left) => left.path)).toEqual(["library/before.md"]);
+    putBackLeft(plan);
+    expect(leftUnsaved()[1]).toMatchObject({ path: "library/plan.md", body: "Typed\n" });
+  });
+
+  it("gives back a title that was typed and not saved, also when the text is the same", () => {
+    expect(toRestore(typed({ retitled: "Trip" }), note("h1"), "Typed\n")).toBe("restore");
   });
 });

@@ -11,6 +11,7 @@ use super::markdown::link_path;
 use super::md5::md5_hex;
 use super::outline_text::{tag_of, typed};
 use super::plan::{Attachment, Bytes, Gathered, Note, last_part};
+use super::resolve::is_image;
 use super::roam::flat;
 use super::walk::SourceFile;
 use super::warnings::{Warn, Warnings};
@@ -184,7 +185,7 @@ impl Raw<'_> {
         warnings.add_many(Warn::MissingFiles, self.place, shown.missing);
         warnings.add_many(Warn::Encrypted, self.place, shown.encrypted);
         let mut body = shown.text;
-        // A file the text does not show is linked at its end.
+        // A picture the text does not show stands at its end, a file is linked there.
         let mut unseen: Vec<&String> = resources
             .iter()
             .filter(|(hash, _)| !shown.files.contains(hash))
@@ -192,7 +193,9 @@ impl Raw<'_> {
             .collect();
         unseen.sort();
         for rel in unseen {
-            body.push_str(&format!("\n[{}]({})\n", last_part(rel), link_path(rel)));
+            let bang = if is_image(rel) { "!" } else { "" };
+            let name = last_part(rel);
+            body.push_str(&format!("\n{bang}[{name}]({})\n", link_path(rel)));
         }
         // Exports differ in whether dates and tags come before or after the text.
         let about = rest.split("<resource>").next().unwrap_or("");

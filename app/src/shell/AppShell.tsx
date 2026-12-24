@@ -24,6 +24,8 @@ import { useWebLinks } from "./web-links";
 import { useMouseNavigation } from "./mouse-nav";
 import { useSystemMenu } from "./native-menu";
 import { useWritesOnClose } from "../features/workspace/page/close-writes";
+import { useKeptWords, useKeptWordsAtStart } from "../features/workspace/page/kept-words";
+import { useLeaving } from "../features/workspace/page/leaving";
 import { useDrawForAgents } from "../features/diagrams/draw-png";
 import { useDrawSlidesForAgents } from "../features/slides/draw-slides";
 import { useAsking } from "../features/slides/generator/ask-state";
@@ -71,6 +73,9 @@ const ExportProject = lazy(() => import("../features/projects/export/ExportProje
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
 const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
+// The question before the app closes with something not saved, and the list of words an earlier run could not save.
+const LeaveQuestion = lazy(() => import("../features/workspace/page/LeaveQuestion").then((m) => ({ default: m.LeaveQuestion })));
+const KeptWords = lazy(() => import("../features/workspace/page/KeptWords").then((m) => ({ default: m.KeptWords })));
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
 const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
 // The template gallery (with the starter kits and its previews) and the "Move to" picker load when they are opened.
@@ -130,6 +135,8 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const trashing = useTrashRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
+  const lookingAtKept = useKeptWords((s) => s.open);
+  const leaving = useLeaving((s) => s.asked !== null);
   useGlobalShortcuts();
   useWindowTitle();
   useWeeklyCheck();
@@ -138,6 +145,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useMouseNavigation();
   useSystemMenu();
   useWritesOnClose();
+  useKeptWordsAtStart();
   // What an agent asks of the window through the app: a diagram drawn as a PNG, and the selection it reads.
   useDrawForAgents();
   // Slides drawn as pictures, and the size of a deck's words, for the same agents.
@@ -307,6 +315,16 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {whatsNew && (
         <Suspense fallback={null}>
           <WhatsNew />
+        </Suspense>
+      )}
+      {lookingAtKept && (
+        <Suspense fallback={null}>
+          <KeptWords />
+        </Suspense>
+      )}
+      {leaving && (
+        <Suspense fallback={null}>
+          <LeaveQuestion />
         </Suspense>
       )}
       <Toasts />

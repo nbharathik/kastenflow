@@ -1,31 +1,45 @@
-// Closing the desktop window: the app says it is about to, and hears back only
-// once what waits is written, the chats too.
+// Closing the desktop window: the app says what is about to happen, and hears
+// back only once what waits is written, the chats too. While something cannot
+// be written, the person is asked before the app goes.
 
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const heard = vi.hoisted(() => ({ steps: [] as string[], closing: null as (() => Promise<void>) | null }));
+const app = vi.hoisted(() => ({ steps: [] as string[], heard: new Map<string, (event: { payload: unknown }) => void>() }));
 vi.mock("../../../lib/api", async (original) => ({ ...(await original<object>()), inTauri: () => true }));
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: async (name: string, run: () => Promise<void>) => {
-    if (name === "kasten://closing") heard.closing = run;
+  listen: async (name: string, run: (event: { payload: unknown }) => void) => {
+    app.heard.set(name, run);
     return () => {};
   },
 }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: async (command: string) => void heard.steps.push(command) }));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: async (command: string, args: { says?: string; unsaved?: string[] } = {}) => {
+    if (command === "closing_answer") app.steps.push(args.says!);
+    if (command === "pages_saved") app.steps.push(`saved but ${JSON.stringify(args)}`);
+  },
+}));
 
 import { useWritesOnClose } from "./close-writes";
+import { LeaveQuestion } from "./LeaveQuestion";
 import { registerLastWrite, registerWriter } from "./open-page";
+import { unsavedFor } from "./unsaved";
 
 function Window() {
   useWritesOnClose();
-  return null;
+  return (
+    <>
+      <input aria-label="A field" onBlur={() => app.steps.push("left the field")} />
+      <LeaveQuestion />
+    </>
+  );
 }
 
 let forget: (() => void)[] = [];
 beforeEach(() => {
-  heard.steps = [];
-  heard.closing = null;
+  localStorage.clear();
+  app.steps = [];
+  app.heard.clear();
 });
 afterEach(() => {
   for (const run of forget) run();
@@ -35,27 +49,110 @@ afterEach(() => {
 
 const slow = (name: string) => async () => {
   await new Promise((done) => setTimeout(done, 20));
-  heard.steps.push(name);
+  app.steps.push(name);
 };
 
-/** An editor with edits waiting until `flush` has written them. */
-function editor(flush: () => Promise<void>): () => void {
+const full = () => Promise.reject(new Error("disk full"));
+
+/** An editor with edits waiting until `flush` has written them; `words` are what it has to keep. */
+function editor(flush: () => Promise<void>, title = "Page", words?: string): () => void {
   let waiting = true;
-  return registerWriter({ file: () => ({ path: "library/page.md", title: "Page" }), flush: () => flush().then(() => void (waiting = false)), unsaved: () => waiting });
+  const stop = registerWriter({
+    file: () => ({ path: `boards/${title}.canvas`, title }),
+    flush: () => flush().then(() => void (waiting = false)),
+    unsaved: () => waiting,
+    ...(words === undefined ? {} : { words: () => words }),
+  });
+  return () => {
+    waiting = false;
+    stop();
+  };
 }
 
-it("answers once the pages and what else waits are written", async () => {
+/** What the desktop app sends. */
+async function sends(name: string, payload: unknown): Promise<void> {
+  await vi.waitFor(() => expect(app.heard.has(name)).toBe(true));
+  await act(async () => app.heard.get(name)!({ payload }));
+}
+const answers = (...steps: string[]) => vi.waitFor(() => expect(app.steps).toEqual(steps));
+const press = (name: string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
+
+it("says that it is writing, and answers once the pages and what else waits are written", async () => {
   forget = [editor(slow("page")), registerLastWrite(slow("chat"))];
   render(<Window />);
-  await vi.waitFor(() => expect(heard.closing).not.toBeNull());
-  await heard.closing!();
-  expect(heard.steps).toEqual(["page", "chat", "pages_written"]);
+  await sends("kasten://closing", "quit");
+  await answers("writing", "page", "chat", "written");
 });
 
-it("waits for the rest when one of them fails", async () => {
-  forget = [editor(() => Promise.reject(new Error("disk full"))), registerLastWrite(slow("chat"))];
+it("has a field that saves as it is left do so before the app quits, and leaves the cursor alone when it only hides", async () => {
   render(<Window />);
-  await vi.waitFor(() => expect(heard.closing).not.toBeNull());
-  await heard.closing!();
-  expect(heard.steps).toEqual(["chat", "pages_written"]);
+  screen.getByLabelText("A field").focus();
+  await sends("kasten://closing", "hide");
+  await answers("writing", "written");
+  expect(document.activeElement).toBe(screen.getByLabelText("A field"));
+  await sends("kasten://closing", "quit");
+  await answers("writing", "written", "writing", "left the field", "written");
+});
+
+it("writes the rest when one file cannot be saved, keeps its words, and asks before the app quits", async () => {
+  let works = false;
+  forget = [editor(() => (works ? Promise.resolve() : full()), "Plan", "Milk"), registerLastWrite(slow("chat"))];
+  render(<Window />);
+  await sends("kasten://closing", "quit");
+  await answers("writing", "chat", "unsaved");
+  expect(unsavedFor("boards/Plan.canvas")).toMatchObject({ body: "Milk", title: "Plan", words: true });
+  // Nothing is asked until the app has brought the window forward.
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await sends("kasten://closing-asks", "quit");
+  expect(screen.getByRole("alertdialog", { name: "“Plan” could not be saved" })).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try again" }));
+
+  app.steps = [];
+  await press("Try again");
+  await answers("chat");
+  expect(await screen.findByText(/still could not be saved/)).toBeTruthy();
+  works = true;
+  await press("Try again");
+  await answers("chat", "chat", "written");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  // Saved after all: there is nothing to offer at the next start.
+  expect(unsavedFor("boards/Plan.canvas")).toBeNull();
+});
+
+it("quits without them when the person says so, and stays when they do not", async () => {
+  forget = [editor(full, "Plan"), editor(full, "List")];
+  render(<Window />);
+  await sends("kasten://closing", "restart");
+  await sends("kasten://closing-asks", "restart");
+  expect(screen.getByRole("alertdialog", { name: "“Plan” and “List” could not be saved" })).toBeTruthy();
+  app.steps = [];
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await answers("stay");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+
+  await sends("kasten://closing", "quit");
+  await sends("kasten://closing-asks", "quit");
+  app.steps = [];
+  await press("Keep the words and quit");
+  await answers("go");
+});
+
+it("says so when there is no room to keep the words either", async () => {
+  const store = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  forget = [editor(full, "Plan", "Milk")];
+  render(<Window />);
+  await sends("kasten://closing", "quit");
+  await sends("kasten://closing-asks", "quit");
+  expect(screen.getByRole("button", { name: "Quit without them" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Keep the words/ })).toBeNull();
+  store.mockRestore();
+});
+
+it("tells a backup or an update what could not be written, by its own number", async () => {
+  forget = [editor(slow("page")), editor(full, "Plan")];
+  render(<Window />);
+  await sends("kasten://write-first", 7);
+  await answers("page", 'saved but {"id":7,"unsaved":["Plan"]}');
 });

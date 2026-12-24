@@ -10,10 +10,12 @@ import { Selection, TextSelection, type EditorState } from "@milkdown/kit/prose/
 import { locate, sectionAtOffset, wordsOf, type Range, type Words } from "../../annotations/anchor";
 import { editorText, offsetsOf, positionsOf, type EditorText } from "../../annotations/doc-text";
 import { setPainted, type Painted } from "../../annotations/paint";
+import type { Clip } from "../page/title-paste";
 import { findMatches } from "./find/find";
 import { focusAt, focusEnd } from "./menus/focus";
 import { foldAll, jumpToSection, listSections, revealPos, type SectionInfo } from "./sections/api";
 import { outlineOf, wordsOfPage, type OutlineItem } from "./page-outline";
+import { pasteAtStart } from "./paste-start";
 import { moveSection } from "./sections/reorder";
 
 export interface PageEditorHandle {
@@ -26,6 +28,8 @@ export interface PageEditorHandle {
   /** Puts the caret where a click at these screen coordinates points: the
    * margins count as the page's column, and below the last block is the end. */
   focusAt(x: number, y: number): void;
+  /** Pastes `clip` above what the page has, and puts the caret after it. */
+  pasteAtStart(clip: Clip): void;
   /** Where the caret is, or was last; null when nobody has put it in the page yet. */
   caret(): number | null;
   /** Whether the text has the focus now. */
@@ -123,6 +127,7 @@ export function handleFor(crepe: Crepe, flush: () => void, openFind: (query: str
     },
     focusEnd: () => focusEnd(view()),
     focusAt: (x, y) => focusAt(view(), x, y),
+    pasteAtStart: (clip) => pasteAtStart(view(), clip),
     caret: () => (put ? view().state.selection.head : null),
     focused: () => view().hasFocus(),
     placeCaret: (pos, focus) => {

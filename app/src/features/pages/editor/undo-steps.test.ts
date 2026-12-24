@@ -1,13 +1,10 @@
 // One Ctrl+Z takes back one thing the person did.
 
 import { undo } from "@milkdown/kit/prose/history";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { useTestEditor } from "../../../test/editor";
-import { pasteInPieces, piecesOf } from "./paste-big";
-
-// jsdom has no ClipboardEvent, which the editor makes for a paste it is given as text.
-beforeEach(() => void vi.stubGlobal("ClipboardEvent", class extends Event {}));
+import { BIG_PASTE_CHARS, bigPasteBusy } from "./paste-big";
 
 const editor = useTestEditor();
 const back = () => editor.run(undo);
@@ -49,9 +46,14 @@ describe("undo", () => {
 
   it("takes back a big paste whole", async () => {
     editor.open("");
-    const text = Array.from({ length: 1200 }, (_, i) => `Line ${i} of the log, long enough to count.`).join("\n\n");
-    expect(piecesOf(text).length).toBeGreaterThan(1);
-    await pasteInPieces(editor.view, text);
+    const text = Array.from({ length: 700 }, (_, i) => `Line ${i} of the log, long enough to count.`).join("\n\n");
+    expect(text.length).toBeGreaterThan(BIG_PASTE_CHARS);
+    editor.view.dom.dispatchEvent(Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { files: [], getData: (type: string) => (type === "text/plain" ? text : "") } }));
+    await vi.waitFor(() => expect(bigPasteBusy(editor.view)).toBe(false), { timeout: 50_000 });
+    expect(editor.doc.childCount).toBeGreaterThan(690);
+    editor.type("and on");
+    back();
+    expect(editor.doc.childCount).toBeGreaterThan(690);
     back();
     expect(editor.doc.textContent).toBe("");
   });

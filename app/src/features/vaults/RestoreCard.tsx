@@ -12,7 +12,7 @@ import { httpsOrigin } from "../backup/parts";
 import { signInProblem } from "../backup/GitHubRow";
 import { SignInDialog } from "../backup/SignInDialog";
 import { Segmented } from "../../ui/Segmented";
-import { writeEverything } from "../workspace/page/before-exit";
+import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { FolderPicker } from "./FolderPicker";
 import { Button, Card, Field } from "./parts";
 import { SyncedNote, useSynced } from "./SyncedNote";
@@ -61,7 +61,8 @@ export function RestoreCard({ location, onLocation }: { location: string; onLoca
     setBusy(true);
     setError(null);
     try {
-      await writeEverything();
+      // The restored vault opens in place of this one, so what is typed here is saved first.
+      await writeEverythingOrStop();
       if (from === "file") await restoreFromFile(file, where);
       else if (from === "github" && repo) await restoreFromGit(repo.cloneUrl, where);
       else await restoreFromGit(url, where, secret, username);

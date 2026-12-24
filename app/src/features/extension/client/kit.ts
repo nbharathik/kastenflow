@@ -2,6 +2,7 @@
 // own code (`browser-extension/src`): its storage, a Kasten that answers the
 // three routes, and the page a tab shows.
 
+import type { BackgroundEnv, Mark } from "../../../../../browser-extension/src/background";
 import type { Fetch, PageRead, StorageArea, Tab } from "../../../../../browser-extension/src/env";
 import type { Saved, Targets } from "../../../../../browser-extension/src/model";
 
@@ -15,6 +16,7 @@ export function memory(initial: Record<string, unknown> = {}): Memory {
   return {
     data,
     get: (keys) => Promise.resolve(Object.fromEntries(keys.filter((k) => k in data).map((k) => [k, data[k]]))),
+    all: () => Promise.resolve({ ...data }),
     set: (items) => {
       Object.assign(data, items);
       return Promise.resolve();
@@ -87,3 +89,28 @@ export const READ: PageRead = {
   html: "<html><body><article><h1>Slip-box</h1><p>Body text.</p></article></body></html>",
   text: "Slip-box\n\nBody text.",
 };
+
+/** The browser around the extension's background: its button, menu and clock are lists to look at. */
+export function browser(storage: Memory, send: Fetch, page: PageRead | null = READ) {
+  const badges: [string, Mark][] = [];
+  const timers: { then: () => void; ms: number }[] = [];
+  const menus: { id: string; title: string; contexts: readonly string[] }[] = [];
+  const cleared: number[] = [];
+  const env: BackgroundEnv = {
+    storage,
+    read: () => Promise.resolve(page),
+    send,
+    badge: (text, mark) => void badges.push([text, mark]),
+    addMenu: (item) => void menus.push(item),
+    clearMenus: () => {
+      cleared.push(menus.length);
+      menus.length = 0;
+      return Promise.resolve();
+    },
+    later: (then, ms) => void timers.push({ then, ms }),
+  };
+  return { env, badges, timers, menus, cleared };
+}
+
+/** What is kept under keys that begin with `start`: the clips that wait (`clip:`), or how clips went (`said:`). */
+export const kept = <T>({ data }: Memory, start: "clip:" | "said:"): T[] => Object.keys(data).flatMap((key) => (key.startsWith(start) ? [data[key] as T] : []));

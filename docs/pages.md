@@ -21,8 +21,8 @@ Put blocks side by side.
 To move things around:
 
 - **Move a block to another column:** drag its block handle into the other column,
-  or put the cursor in it and press **Alt+Left** or **Alt+Right** (Cmd+Option on a
-  Mac).
+  or put the cursor in it and press **Alt+Shift+Left** or **Alt+Shift+Right** (on a
+  Mac, select the block first, then Option+Shift with the arrow).
 - **Change the widths:** drag the thin divider between two columns. It takes one
   undo step, and Escape cancels the drag. From the keyboard, Tab to a divider and
   press Left or Right (5 % each), or Home for equal widths.

@@ -7,12 +7,17 @@ import type { PageRead } from "./env.js";
 /** Runs in the page. The browser serialises this function and runs it in the
  * tab, so it must not use anything defined outside it. */
 export function readPage(): PageRead {
+  // A picture written into the page as data is not one Kasten can link to, and a few of them would leave no room for the words.
+  const lighten = (from: HTMLElement): void => {
+    for (const picture of from.querySelectorAll('img[src^="data:" i]')) picture.removeAttribute("src");
+  };
   const selection = window.getSelection();
   let selectionHtml = "";
   let selectionText = "";
   if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
     const box = document.createElement("div");
     for (let i = 0; i < selection.rangeCount; i++) box.appendChild(selection.getRangeAt(i).cloneContents());
+    lighten(box);
     selectionHtml = box.innerHTML;
     selectionText = selection.toString();
   }
@@ -31,6 +36,7 @@ export function readPage(): PageRead {
   }
   const root = document.documentElement.cloneNode(true) as HTMLElement;
   for (const node of root.querySelectorAll("script, style, noscript, template, iframe, object, embed, canvas, video, audio, link, meta, svg")) node.remove();
+  lighten(root);
   return {
     title: document.title,
     selectionHtml,

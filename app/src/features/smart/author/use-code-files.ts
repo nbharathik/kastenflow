@@ -2,12 +2,15 @@
 // opened, and saving. A change is saved 500 ms after the last keystroke,
 // against the hash the file was read with; if the file changed on disk meanwhile
 // the save is refused and the editor offers a choice ("Keep mine" or "Use the
-// file on disk") instead of merging. Each save that lands tells the owner, so
-// the page's frame can load again.
+// file on disk") instead of merging. What is typed is kept on this computer
+// until it is saved, so opening the file again gives it back, also after the
+// app went. Each save that lands tells the owner, so the page's frame can load
+// again.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { registerWriter } from "../../workspace/page/open-page";
+import { keepUnsaved, unsavedFor } from "../../workspace/page/unsaved";
 import { type AuthorBackend, type Listing, asWriteRefused, sentence } from "./backend";
 import { RESTORED_LINE } from "./words";
 
@@ -61,27 +64,11 @@ export interface CodeFiles {
 
 const INDEX = "index.html";
 
-/**
- * Text that could not be saved when the editor was left (the file changed on
- * disk, a write was refused), with the hash it was typed over. It is kept for
- * this session, so opening the file again gives the typing back instead of
- * losing it. A few files at most.
- */
-const unsaved = new Map<string, { text: string; hash: string }>();
-const MAX_UNSAVED = 20;
-const unsavedKey = (page: string, path: string) => `${page}\u0000${path}`;
+/** Where a file's text is kept while it is not saved: the page, then the file in its folder. */
+const keptAt = (page: string, path: string) => `${page}\u0000${path}`;
 
-function stash(page: string, file: OpenFile | undefined): void {
-  if (!file) return;
-  const key = unsavedKey(page, file.path);
-  unsaved.delete(key);
-  if (!file.dirty || file.binary || file.saving) return;
-  unsaved.set(key, { text: file.text, hash: file.hash });
-  for (const old of unsaved.keys()) {
-    if (unsaved.size <= MAX_UNSAVED) break;
-    unsaved.delete(old);
-  }
-}
+/** Files an editor was closed with that could not be saved: they are still waited for, until an editor opens them again and saves them. */
+const leftOpen = new Set<string>();
 
 /** `page`'s files for the editor. `onSaved` is called after each save that landed. */
 export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () => void): CodeFiles {
@@ -107,6 +94,12 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
     },
     [touch],
   );
+
+  /** Keeps a file's text, with the hash it was typed over, until it is saved. */
+  const keep = useCallback((path: string, text: string | null, hash = "") => {
+    keepUnsaved(keptAt(page, path), text === null ? null : { body: text, base: hash, id: null, title: path, at: Date.now() });
+    if (text === null) leftOpen.delete(keptAt(page, path));
+  }, [page]);
 
   const refresh = useCallback(async () => {
     try {
@@ -135,15 +128,16 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
         if (!live.current || store.current[path]) return;
         // Typing that could not be saved when the editor was last left is given back, to be saved over the
         // hash it was typed on (so a file that changed since is a conflict, never overwritten).
-        const kept = unsaved.get(unsavedKey(page, path));
-        unsaved.delete(unsavedKey(page, path));
-        const back = kept !== undefined && read.text !== null && kept.text !== read.text;
+        const kept = unsavedFor(keptAt(page, path));
+        leftOpen.delete(keptAt(page, path));
+        const back = kept !== null && read.text !== null && kept.body !== read.text;
+        if (kept?.body === read.text) keep(path, null);
         store.current = {
           ...store.current,
           [path]: {
             path,
-            text: back ? kept.text : (read.text ?? ""),
-            hash: back ? kept.hash : read.hash,
+            text: back ? kept.body : (read.text ?? ""),
+            hash: back ? kept.base : read.hash,
             dirty: back,
             saving: false,
             binary: read.text === null,
@@ -162,7 +156,7 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
         touch();
       }
     },
-    [backend, page, touch],
+    [backend, keep, page, touch],
   );
 
   const open = useCallback(
@@ -200,7 +194,7 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
             const done = await backend.write(page, path, sent, file.hash);
             const now = store.current[path];
             if (!now) return;
-            unsaved.delete(unsavedKey(page, path));
+            keep(path, now.text === sent ? null : now.text, done.hash);
             put(path, { saving: false, hash: done.hash, dirty: now.text !== sent, problem: null });
             if (live.current) saved.current();
           } catch (err) {
@@ -228,7 +222,7 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
       running.current.set(path, run);
       return run;
     },
-    [backend, page, put, refresh],
+    [backend, keep, page, put, refresh],
   );
 
   const edit = useCallback(
@@ -236,6 +230,7 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
       const file = store.current[path];
       if (!file || file.binary || file.text === text) return;
       put(path, { text, dirty: true, problem: null });
+      keep(path, text, file.hash);
       const old = timers.current.get(path);
       if (old !== undefined) clearTimeout(old);
       timers.current.set(
@@ -243,7 +238,7 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
         setTimeout(() => void save(path), SAVE_DELAY_MS),
       );
     },
-    [put, save],
+    [keep, put, save],
   );
 
   const flush = useCallback(async () => {
@@ -251,17 +246,22 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
   }, [save]);
 
   // Leaving the editor saves what is waiting. What cannot be saved (the file changed on disk, a refused
-  // write) is kept for this session and comes back when the file is opened again.
+  // write) comes back when the file is opened again.
   useEffect(() => {
     const files = store;
     const leave = () => {
-      for (const path of Object.keys(files.current)) void save(path).then(() => stash(page, files.current[path]));
+      for (const path of Object.keys(files.current)) {
+        void save(path).then(() => {
+          const file = files.current[path];
+          if (file?.dirty && !file.binary && !live.current) leftOpen.add(keptAt(page, path));
+        });
+      }
     };
     // The window closing saves what was typed in the last half second; so do the app's own moments of
     // writing (a tab left, a note moved).
     window.addEventListener("pagehide", leave);
-    // Once the editor is left, what could not be saved is kept above, until the file is opened again and gets it back.
-    const waiting = () => Object.values(files.current).find((file) => file.dirty && !file.binary && (live.current || file.saving || unsaved.has(unsavedKey(page, file.path))));
+    // Once the editor is left, a file that could not be saved is waited for until it is opened again and gets its text back.
+    const waiting = () => Object.values(files.current).find((file) => file.dirty && !file.binary && (live.current || file.saving || leftOpen.has(keptAt(page, file.path))));
     const forget = registerWriter({ file: () => ({ path: page, title: waiting()?.path ?? INDEX }), flush, unsaved: () => waiting() !== undefined });
     return () => {
       window.removeEventListener("pagehide", leave);
@@ -287,9 +287,10 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
       const file = store.current[path];
       if (!file?.conflict) return;
       put(path, { text: file.conflict.disk, hash: file.conflict.diskHash, conflict: null, dirty: false, problem: null, revision: file.revision + 1 });
+      keep(path, null);
       saved.current();
     },
-    [put],
+    [keep, put],
   );
 
   const create = useCallback(
@@ -329,7 +330,7 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
       } catch (err) {
         return sentence(err);
       }
-      unsaved.delete(unsavedKey(page, path));
+      keep(path, null);
       const { [path]: _gone, ...rest } = store.current;
       store.current = rest;
       setCurrent((now) => (now === path ? null : now));
@@ -338,7 +339,7 @@ export function useCodeFiles(page: string, backend: AuthorBackend, onSaved: () =
       if (live.current) saved.current();
       return null;
     },
-    [backend, page, refresh, touch],
+    [backend, keep, page, refresh, touch],
   );
 
   return {

@@ -44,6 +44,12 @@ fn links_and_commands() {
         ("{{[[embed]]: ((block-2))}}", "![[Garden#Plan]]"),
         ("{{embed [[Garden]]}}", "![[Garden]]"),
         ("{{query (todo now)}}", "`{{query (todo now)}}`"),
+        (
+            "{{[[query]]: {and: [[TODO]]}}} is it",
+            "`{{[[query]]: {and: [[TODO]]}}}` is it",
+        ),
+        ("{{one {two é}} three", "{{one {two é}} three"),
+        ("{{one}é} two", "{{one}é} two"),
         ("{{video https://a.example/v}}", "https://a.example/v"),
         ("{{renderer :timer}} on", "{{renderer :timer}} on"),
         ("On [[Oct 2nd, 2026]] or so", "On [[2026-10-02]] or so"),

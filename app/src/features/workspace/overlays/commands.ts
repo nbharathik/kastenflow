@@ -27,7 +27,10 @@ import { insertCitation } from "../../pages/editor/cite/registry";
 import { openHistory } from "../../panel/panel-store";
 import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
+import { showKeptWords } from "../page/kept-words";
+import { notSavedWords } from "../page/not-saved";
 import { flushOpenPage } from "../page/open-page";
+import { leftUnsaved } from "../page/unsaved";
 import { moveStep } from "../reorder";
 import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
 import { useWorkspace } from "../store";
@@ -142,7 +145,7 @@ export const COMMANDS: Command[] = [
   { id: "full-width", label: "Full width pages", words: "wide", run: () => usePrefs.getState().set({ pageWidth: usePrefs.getState().pageWidth === "full" ? "normal" : "full" }) },
   { id: "wide-pages", label: "Wide pages", words: "width column mid", run: () => usePrefs.getState().set({ pageWidth: usePrefs.getState().pageWidth === "wide" ? "normal" : "wide" }) },
   { id: "print", label: "Print or save as PDF", words: "export pdf paper", run: () => window.print() },
-  { id: "save", label: "Save now", run: () => void flushOpenPage() },
+  { id: "save", label: "Save now", run: () => void saveNow() },
   { id: "new-tab", label: "New tab", words: "open", run: () => newTab() },
   { id: "close-tab", label: "Close tab", run: () => workspace().closeTab() },
   { id: "reopen-tab", label: "Reopen closed tab", words: "undo close", run: () => workspace().reopenTab() },
@@ -152,6 +155,7 @@ export const COMMANDS: Command[] = [
   { id: "sidebar-cards", label: "Show or hide quick notes under projects in the sidebar", words: "cards captures inbox notes list short", run: () => usePrefs.getState().set({ sidebarShowCards: !usePrefs.getState().sidebarShowCards }) },
   { id: "stack", label: "Show or hide the side stack", words: "heptabase cards side panel beside", run: () => workspace().toggleStack() },
   { id: "stack-page", label: "Open this page in the side stack", words: "beside heptabase", needs: "movable", run: () => onOpenPage((path) => workspace().openInStack(path)) },
+  { id: "kept-words", label: "Words that were not saved", words: "recover unsaved lost typing crash restore kept", when: () => leftUnsaved().length > 0, run: showKeptWords },
   { id: "notices", label: "Show the last notices", words: "messages toast notifications errors log what happened", run: () => showNotices(true) },
   { id: "shortcuts", label: "Keyboard shortcuts", words: "help keys", run: () => shell().setShortcuts(true) },
   ...PAGE_COMMANDS,
@@ -178,6 +182,12 @@ function undoCommands(): Command[] {
 
 /** The app's own commands, then those of the plugins that are on. */
 export const allCommands = (): Command[] => [...COMMANDS, ...undoCommands(), ...databaseCommands(), ...pluginManageCommands(), ...pluginCommands()];
+
+/** Saves everything open; a page that cannot be saved is named. */
+async function saveNow(): Promise<void> {
+  const files = await flushOpenPage();
+  if (files.length > 0) workspace().toast(`${notSavedWords(files)}. What you typed is still in ${files.length > 1 ? "their tabs" : "its tab"}`, { failed: true, again: () => void saveNow() });
+}
 
 const sayZoom = (level: number) => workspace().toast(`Zoom ${Math.round(level * 100)}%`);
 

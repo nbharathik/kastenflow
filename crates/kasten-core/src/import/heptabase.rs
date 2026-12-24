@@ -8,7 +8,7 @@
 //!   connections where they were;
 //! - journal days join the journal, added to days already here.
 //!
-//! Cards and whiteboards in Heptabase's trash stay out.
+//! Cards and whiteboards in Heptabase's trash stay out, and are named.
 
 use std::collections::HashMap;
 use std::fs;
@@ -167,6 +167,13 @@ pub(crate) fn plan(ctx: &Context, backup: &Backup, warnings: Warnings) -> Result
         warnings,
         ..Plan::default()
     };
+    for card in backup.cards.iter().filter(|c| trashed(c)) {
+        plan.warnings.add(Warn::Trashed, title_of(card));
+    }
+    for board in backup.boards.iter().filter(|b| trashed(b)) {
+        let name = text(board, "name").unwrap_or("Untitled");
+        plan.warnings.add(Warn::Trashed, name);
+    }
     let mut names = Names::default();
     let cards: Vec<(&str, &Value)> = backup.live_cards().collect();
     let standings: Vec<Standing> = cards
