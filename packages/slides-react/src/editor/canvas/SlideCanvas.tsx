@@ -370,7 +370,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
             {state.editing && editedCell ? (
               <CellLayer key={`${state.editing}/${editedCell.row}/${editedCell.col}`} session={session} ui={ui} id={state.editing} at={editedCell} />
             ) : state.editing ? (
-              <TextLayer session={session} ui={ui} id={state.editing} />
+              <TextLayer key={state.editing} session={session} ui={ui} id={state.editing} />
             ) : null}
           </div>
           <Overlay zoom={zoom} selected={selected} group={group} hovered={hovered} entered={entered} gesture={gesture} active={state.tool === "select"} />

@@ -24,7 +24,10 @@ export type { CellKeys } from "./keys.ts";
 
 export interface TextEditorProps {
   theme: Theme;
+  /** The words. Others from outside are taken up while nobody is typing. */
   text: Text;
+  /** The words given were just undone or redone: they are shown also while the person is in the box, who asked for them. */
+  replayed?: boolean;
   /** The theme text style the box is set in, as for `TextBlock`. */
   baseStyle: string;
   /** The box size in slide units. */
@@ -191,10 +194,12 @@ export function TextEditor(props: TextEditorProps): JSX.Element {
   // Other words from outside are taken up only while nobody is typing.
   useLayoutEffect(() => {
     const current = editor.current;
-    if (!current || current.view.hasFocus() || current.view.composing) return;
+    if (!current || (!props.replayed && (current.view.hasFocus() || current.view.composing))) return;
     if (sameText(props.text, current.getText())) return;
+    const saved = snapshotOf(current);
     words.current = props.text;
     current.setText(props.text);
+    restore(current, saved);
     refit();
   }, [props.text]);
 

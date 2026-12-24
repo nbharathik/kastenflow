@@ -181,16 +181,16 @@ export class EditorSession {
 
   private listen(): void {
     this.stopListening();
-    this.stopListening = this.engine.subscribe((deck, changes) => this.follow(deck, changes));
+    this.stopListening = this.engine.subscribe((deck, changes, joined) => this.follow(deck, changes, joined));
   }
 
   /** The engine changed: keep the slide, selection and history in step, and save. */
-  private follow(deck: Deck, changes: Changes): void {
+  private follow(deck: Deck, changes: Changes, joined: boolean): void {
     const before = this.current;
     const followed = followChange(before, deck, changes, this.replaying);
     this.revision += 1;
     const nothing = Object.keys(changes.slides).length === 0 && !changes.order && !changes.theme && !changes.meta;
-    this.stepLog.note(this.replaying, this.engine.undoLabel, nothing);
+    this.stepLog.note(this.replaying, this.engine.undoLabel, nothing || joined);
     this.patch({
       deck,
       ...followed,
@@ -325,12 +325,20 @@ export class EditorSession {
 
   // ---- history
 
+  /** Takes back the last step. What is typed in an open box and not in the deck yet is the newest thing done, so it goes in first and is taken back. */
   undo(): void {
-    this.replay("undo");
+    this.commitOpen();
+    this.takeBack();
   }
 
   redo(): void {
+    this.commitOpen();
     this.replay("redo");
+  }
+
+  /** Takes back the last step and asks no open box for its words: for the box whose step it is (`text-ui/open-words.ts`). */
+  takeBack(): void {
+    this.replay("undo");
   }
 
   private replay(direction: "undo" | "redo"): void {
@@ -345,8 +353,8 @@ export class EditorSession {
   // ---- files
 
   /**
-   * Called by an open text box or table cell: `write` puts the words typed so far into the deck, and is run before every save and when the
-   * editor closes, so words not yet handed over (the box has not been left) are in the file. Returns how to forget it.
+   * Called by an open text box or table cell: `write` puts the words typed so far into the deck, and is run before every save and undo and when
+   * the editor closes, so words not yet handed over (they were typed a moment ago) are in the file. Returns how to forget it.
    */
   registerOpenWriter(write: () => void): () => void {
     this.openWriters.add(write);
@@ -354,7 +362,7 @@ export class EditorSession {
   }
 
   /** Puts the words typed in the open text box or cell into the deck. */
-  private commitOpen(): void {
+  commitOpen(): void {
     for (const write of [...this.openWriters]) write();
   }
 
