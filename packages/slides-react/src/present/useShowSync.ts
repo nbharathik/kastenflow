@@ -3,9 +3,9 @@
 // editing, what changed in the deck. The two follow each other, play the same videos together, show each other's laser and ink, and the
 // show says every 2 s that it is there.
 
-import type { Deck } from "@kasten-slides/wasm";
+import { type Deck, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
 import type { RevealApi } from "reveal.js";
-import { type MutableRefObject, useEffect, useRef } from "react";
+import { type MutableRefObject, useEffect, useRef, useSyncExternalStore } from "react";
 
 import type { ImageUrl } from "../render/index.ts";
 import { PatchMaker } from "./deck-patch.ts";
@@ -17,6 +17,7 @@ import type { ShowLook } from "./show-look.ts";
 import type { ShowScreens } from "./runtime/chrome.js";
 import type { PresentStore } from "./store.ts";
 import type { PresentSync } from "./sync.ts";
+import { withCitationsWritten } from "./written-citations.ts";
 
 /** How long after the last edit the presenter's window is told about it. */
 export const EDIT_MS = 250;
@@ -46,7 +47,8 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, app
   useEffect(() => {
     if (!reveal || !sync) return;
     const introduce = () => {
-      const { deck: shown, imageUrl: urls } = current.current;
+      const { deck: now, imageUrl: urls } = current.current;
+      const shown = withCitationsWritten(now);
       const images = imagesOf(shown, urls);
       maker.current.reset(shown, images);
       sync.post({ type: "deck", deck: shown, images, state: { ...reveal.getState(), white: latest.current.store.getSnapshot().white }, since: since.current });
@@ -95,13 +97,16 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, app
     };
   }, [reveal, sync, rehearse, since, applying, media, ink, latest]);
 
-  // An edit of the deck reaches the presenter's window a moment after the person stops, and only what changed in it.
+  // An edit of the deck, or of the bibliography its citations are written from, reaches the presenter's window a moment after the person
+  // stops, and only what changed in it.
+  const references = useSyncExternalStore(subscribeReferences, referencesVersion, referencesVersion);
   useEffect(() => {
     if (!reveal || !sync) return;
     const timer = setTimeout(() => {
-      const patch = maker.current.make(deck, imagesOf(deck, imageUrl));
+      const shown = withCitationsWritten(deck);
+      const patch = maker.current.make(shown, imagesOf(shown, imageUrl));
       if (patch) sync.post({ type: "edit", since: since.current, patch });
     }, EDIT_MS);
     return () => clearTimeout(timer);
-  }, [reveal, sync, deck, imageUrl, since]);
+  }, [reveal, sync, deck, imageUrl, since, references]);
 }

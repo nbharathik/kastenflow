@@ -1,7 +1,8 @@
-import { type Deck, type Element, type Slide, citationOrder, expandComposite, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
+import { type Deck, type Element, type Slide, expandComposite, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
 import { type CSSProperties, type JSX, memo, useMemo, useSyncExternalStore } from "react";
 
 import { colorOf, fontStack, layoutOf } from "../theme/index.ts";
+import { citedOrder, holdsCitation } from "./citations.ts";
 import type { HiddenCell, ImageUrl, RenderCx, SlideMode } from "./context.ts";
 import { ElementView } from "./ElementView.tsx";
 import { footerElements } from "./footer.ts";
@@ -60,9 +61,6 @@ function drawn(elements: readonly Element[], slide: Slide, theme: Deck["theme"],
 
 const drawnElements = (slide: Slide, theme: Deck["theme"], order: readonly string[] | undefined, mode: SlideMode): Element[] => drawn(withoutHiddenAudio(slide.elements, mode), slide, theme, order);
 
-/** Whether a citation is among these elements, in groups too. */
-const holdsCitation = (elements: readonly Element[]): boolean => elements.some((element) => element.type === "citation" || (element.type === "group" && holdsCitation(element.children)));
-
 /** Whether an element shows the number of its slide. */
 const showsSlideNumber = (element: Element): boolean =>
   element.type === "group"
@@ -99,7 +97,7 @@ export const SlideView = memo(function SlideView({ deck, slide, number, count, s
   const masterCx = useMemo<RenderCx>(() => ({ ...cx, master: true }), [cx]);
   // A citation is written from the page's bibliography and numbered as the whole deck numbers its works: it is drawn again when either changes.
   const references = useSyncExternalStore(subscribeReferences, referencesVersion, referencesVersion);
-  const order = holdsCitation(slide.elements) ? citationOrder(deck) : undefined;
+  const order = holdsCitation(slide.elements) ? citedOrder(deck) : undefined;
   const elements = useMemo(() => drawnElements(slide, theme, order, mode), [slide, theme, order, references, mode]);
 
   const backgroundImage = background?.image ? (imageUrl ? imageUrl(background.image) : background.image) : undefined;
