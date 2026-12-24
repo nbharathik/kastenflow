@@ -15,7 +15,8 @@ import { $prose } from "@milkdown/kit/utils";
 
 import { applyColor, lastColor } from "../blocks/color";
 import { backspaceInToggle, enterInToggle } from "../blocks/toggle-keys";
-import { flipToggleAt } from "../blocks/toggle-view";
+import { flipToggleAt } from "../blocks/folds";
+import { backspaceInTitle, deleteInTitle, enterInTitle } from "../blocks/title-keys";
 import { openBlockMenu } from "./block-menu";
 import { currentBlock, editSelectedBlock, extendBlockSelection, moveBlock, selectCurrentBlock, stepBlockSelection } from "./block-nav";
 import { pickedBlocks } from "./block-range";
@@ -63,7 +64,7 @@ const flip: Command = (state, dispatch, view) => {
       return true;
     }
     // Toggles are found by position within this editor: another pane's page can have one at the same place.
-    if (node.type.name === "toggle") return view ? flipToggleAt($from.before(depth), view) : false;
+    if (node.type.name === "toggle" || (node.type.name === "callout" && node.attrs.fold !== "")) return view ? flipToggleAt($from.before(depth), view) : false;
   }
   return false;
 };
@@ -100,9 +101,10 @@ function bindings(ctx: Ctx): Record<string, Command> {
     "Shift-ArrowDown": extendBlockSelection(1),
     Escape: (state, dispatch, view) => leaveRange(state, dispatch, view) || selectCurrentBlock(state, dispatch, view),
     "Mod-Enter": flip,
-    Enter: (state, dispatch, view) => enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
-    Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInToggle(state, dispatch, view),
-    Delete: deleteRange,
+    Enter: (state, dispatch, view) => enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
+    "Shift-Enter": enterInTitle,
+    Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInTitle(state, dispatch, view) || backspaceInToggle(state, dispatch, view),
+    Delete: (state, dispatch, view) => deleteRange(state, dispatch, view) || deleteInTitle(state, dispatch, view),
   };
   for (const [digit, kind] of Object.entries(DIGITS)) map[`Mod-Alt-${digit}`] = turnSelected(kind);
   return map;

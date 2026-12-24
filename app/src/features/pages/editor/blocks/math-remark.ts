@@ -93,6 +93,8 @@ export const remarkKastenMath = $remark("kastenMath", () => function (this: Rema
 
 /** An inline span as math with its dollars, or back to text when it is not math. */
 function checked(node: MdNode, src: string): MdNode {
+  // In a title it was read already, from the title's own text.
+  if (node.dollars !== undefined) return node;
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;
   const raw = start !== undefined && end !== undefined ? src.slice(start, end) : `$${node.value ?? ""}$`;

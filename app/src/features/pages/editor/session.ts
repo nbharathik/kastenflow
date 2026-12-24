@@ -7,6 +7,7 @@ import { Fragment, type Node } from "@milkdown/kit/prose/model";
 
 import { loadMarkdown, rebaseSnapshot, saveMarkdown } from "../markdown/lossless";
 import { loadedBlocks, type LoadedBlock } from "../markdown/marked-blocks";
+import { loadFolds } from "./blocks/folds";
 import { milkdownCodec, topLevel } from "./milkdown-codec";
 import { LOAD_META } from "./sections/key";
 
@@ -25,6 +26,7 @@ export function openNote(crepe: Crepe, body: string): OpenNote {
   const view = ctx.get(editorViewCtx);
   const loaded = loadMarkdown(codec, body);
   const tr = view.state.tr.replaceWith(0, view.state.doc.content.size, Fragment.from(loaded.nodes));
+  loadFolds(view);
   // Opening a page: the sections folded last time are folded again.
   view.dispatch(tr.setMeta("addToHistory", false).setMeta(LOAD_META, true));
   const snapshot = rebaseSnapshot(codec, loaded.snapshot, topLevel(view.state.doc));

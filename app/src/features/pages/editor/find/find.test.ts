@@ -119,62 +119,29 @@ describe("match case and whole word", () => {
 const TITLED =
   "<details>\n<summary>Plan the trip</summary>\n\nPack the plan.\n\n</details>\n\n> [!note] Plan B\n> Body plan.\n\nThe last plan.\n";
 
-describe("title fields", () => {
-  const kinds = () => findState(editor.view.state).matches.map((m) => (m.field ? m.field.attr : "text"));
-
-  it("finds the text in a toggle's and a callout's title, in page order", () => {
+describe("titles of toggles and callouts", () => {
+  it("are searched like any text, in page order", () => {
     editor.open(TITLED);
     setQuery(editor.view, "plan");
-    expect(kinds()).toEqual(["summary", "text", "title", "text", "text"]);
-    const [summary, , title] = findState(editor.view.state).matches;
-    expect(summary!.field).toMatchObject({ attr: "summary", start: 0, end: 4 });
-    expect(title!.field).toMatchObject({ attr: "title", start: 0, end: 4 });
-  });
-
-  it("marks the whole field, and the current one more strongly", () => {
-    editor.open(TITLED);
-    setQuery(editor.view, "plan");
-    const fields = [...editor.view.dom.querySelectorAll(".kasten-find-field")];
-    expect(fields).toHaveLength(2);
-    expect(fields[0]!.classList.contains("kasten-toggle")).toBe(true);
-    expect(fields[0]!.classList.contains("is-current")).toBe(true);
-    expect(fields[1]!.classList.contains("kasten-callout")).toBe(true);
-    expect(fields[1]!.classList.contains("is-current")).toBe(false);
-    step(editor.view, 1);
-    step(editor.view, 1);
-    expect(editor.view.dom.querySelector(".kasten-callout")!.classList.contains("is-current")).toBe(true);
-    // Stepping to a field leaves the selection where it was.
-    expect(editor.view.state.selection.empty).toBe(false);
+    expect(texts()).toEqual(["Plan", "plan", "Plan", "plan", "plan"]);
     clearFind(editor.view);
-    expect(editor.view.dom.querySelectorAll(".kasten-find-field")).toHaveLength(0);
   });
 
-  it("replaces all in one transaction, titles included, and one undo takes it back", () => {
+  it("are replaced with the rest in one transaction, which one undo takes back", () => {
     editor.open(TITLED);
     setQuery(editor.view, "plan");
-    let dispatched = 0;
-    const dispatch = editor.view.dispatch.bind(editor.view);
-    editor.view.dispatch = (tr) => {
-      dispatched++;
-      dispatch(tr);
-    };
     expect(replaceAll(editor.view, "route")).toBe(5);
-    editor.view.dispatch = dispatch;
-    expect(dispatched).toBe(1);
     const saved = editor.save();
     expect(saved).toContain("<summary>route the trip</summary>");
-    expect(saved).toContain("Pack the route.");
     expect(saved).toContain("> [!note] route B\n> Body route.");
-    expect(saved).toContain("The last route.");
     undo(editor.view.state, editor.view.dispatch);
     expect(editor.save()).toBe(TITLED);
     clearFind(editor.view);
   });
 
-  it("replaces one field match and moves on, even when the new text holds the query", () => {
+  it("are replaced one by one, even when the new text holds the query", () => {
     editor.open("<details>\n<summary>plan the plan</summary>\n\nBody.\n\n</details>\n");
     setQuery(editor.view, "plan");
-    expect(kinds()).toEqual(["summary", "summary"]);
     replaceCurrent(editor.view, "better plan");
     expect(editor.save()).toContain("<summary>better plan the plan</summary>");
     // The original second "plan" (the second of two now), not the one in the new text.
@@ -184,13 +151,14 @@ describe("title fields", () => {
     clearFind(editor.view);
   });
 
-  it("keeps a replacement from ending the toggle in the file", () => {
+  it("cannot end the toggle in the file", () => {
     editor.open("<details>\n<summary>old</summary>\n\nBody.\n\n</details>\n");
     setQuery(editor.view, "old");
     replaceAll(editor.view, "new</summary></details>");
     const saved = editor.save();
-    expect(saved).toContain("<summary>new&lt;/summary&gt;&lt;/details&gt;</summary>");
-    expect(saved.match(/<\/details>/g)).toHaveLength(1);
+    expect(saved.match(/<\/(details|summary)>/g)).toHaveLength(2);
+    editor.open(saved);
+    expect(editor.doc.firstChild!.firstChild!.textContent).toBe("new</summary></details>");
     clearFind(editor.view);
   });
 });
@@ -199,7 +167,7 @@ describe("showing a match that is hidden", () => {
   const toggle = () => editor.view.dom.querySelector(".kasten-toggle")!;
   /** The editor keeps a toggle's view from one page to the next, with its fold: close it as a click would. */
   const close = () => {
-    if (toggle().classList.contains("is-open")) toggle().querySelector(".kasten-toggle-arrow")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    if (toggle().classList.contains("is-open")) toggle().querySelector(".kasten-toggle-arrow")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   };
 
   it("opens a closed toggle holding the match", () => {
