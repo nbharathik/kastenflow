@@ -237,8 +237,8 @@
   api.ellipse = simple("ellipse");
   api.rect = simple("rect");
   api.square = (options = {}) => {
-    const { size, ...rest } = options;
-    const side = size ?? rest.w ?? rest.width ?? 80;
+    const { size, side_length, sideLength = side_length, ...rest } = options;
+    const side = size ?? sideLength ?? rest.w ?? rest.width ?? 80;
     return A.make("rect", { w: side, h: side }, { ...rest, w: undefined, width: undefined });
   };
   api.triangle = (options = {}) => {

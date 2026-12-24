@@ -17,11 +17,13 @@ import {
   readAnimation,
   sayCheck,
   type Stage,
+  standalonePage,
   stepsOf,
   stillOf,
   stillSvg,
   themeFromDeck,
   themeFromPage,
+  wasRunning,
   writeAnimation,
 } from "@kasten-slides/animation";
 import { GALLERY, titleOf } from "@kasten-slides/animation/gallery";
@@ -32,7 +34,7 @@ import { setUpAnimations } from "../../../features/animations/setup";
 setUpAnimations();
 
 /** What the drawing script of the gallery calls (`scripts/animation-gallery.mjs`). */
-const tools = { checkAnimation, editAnimation, filmKinds, filmOf, readAnimation, sayCheck, stepsOf, stillOf, stillSvg, writeAnimation, GALLERY };
+const tools = { checkAnimation, editAnimation, filmKinds, filmOf, readAnimation, sayCheck, standalonePage, stepsOf, stillOf, stillSvg, wasRunning, writeAnimation, GALLERY };
 (window as unknown as { animationTools: typeof tools }).animationTools = tools;
 
 type Look = { name: string; theme: AnimationTheme };

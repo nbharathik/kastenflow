@@ -27,7 +27,7 @@
   let failed = false;
   /** The fault in words a writer can act on. */
   const words = (error) => {
-    const said = error?.message ?? String(error);
+    const said = (error?.message ?? String(error)).replace(/^Failed to execute '\w+' on '\w+': /, "");
     const missing = /^(?:Can't find variable: )?([A-Za-z_$][\w$]*) is not defined$/.exec(said)?.[1] ?? /^Can't find variable: ([\w$]+)$/.exec(said)?.[1];
     if (missing) {
       const near = A.nearest(missing, A.names());
@@ -109,6 +109,8 @@
       return A.fail(error);
     }
     A.theirs = false;
+    // `stage.innerHTML = ...` also takes the library's own layer away: it comes back on top.
+    if (!A.root.isConnected) A.stage.appendChild(A.root);
     if (A.stage.innerHTML.length > 4e6 || A.things.length > 20000) return A.fail(new Error("The picture has too many parts. Keep it to a few hundred things."));
     A.webNow = A.clock.web || A.hasPage() || (document.getAnimations?.().length ?? 0) > 0;
     if (A.webNow) {

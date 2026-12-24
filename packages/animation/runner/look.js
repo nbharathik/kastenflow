@@ -92,7 +92,7 @@
   };
   /** What is in the picture at this moment, in its own units. */
   A.report = () => {
-    const frame = A.root.getBoundingClientRect();
+    const frame = A.stage.getBoundingClientRect();
     const k = A.W / (frame.width || 1);
     const place = (r) => [round((r.left - frame.left) * k), round((r.top - frame.top) * k), round((r.right - frame.left) * k), round((r.bottom - frame.top) * k)];
     const paper = A.rgba("background") ?? [255, 255, 255, 1];

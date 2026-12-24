@@ -5,6 +5,7 @@
 import { type AnimationFile, type StepInfo } from "./file";
 import { guardLoops, withoutAwait } from "./guard";
 import { runnerPage } from "./runner-source";
+import { cleanAnswer, cleanEvent, isObject, lineOf, list, num, words } from "./said";
 import type { Formula } from "./tex";
 import { type AnimationTheme, LIGHT } from "./theme";
 import { watchFor } from "./watch";
@@ -143,6 +144,8 @@ export interface PlayerOptions {
 
 export interface Player {
   readonly state: PlayerState;
+  /** The formulas it asked for so far, as outlines. */
+  readonly formulas: Readonly<Record<string, Formula | null>>;
   play(): void;
   pause(): void;
   /** From the very beginning, as if nobody had touched it. */
@@ -162,26 +165,10 @@ export interface Player {
   close(): void;
 }
 
-const num = (v: unknown, usual = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : usual);
-const words = (v: unknown, most: number): string => (typeof v === "string" ? v.slice(0, most) : "");
-const list = (v: unknown, most: number): unknown[] => (Array.isArray(v) ? v.slice(0, most) : []);
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
-const lineOf = (v: unknown): number | null => (typeof v === "number" && v > 0 && v < 1e6 ? Math.floor(v) : null);
-
-/** An event as another window may be given it: small, and only of plain values. */
-export function cleanEvent(v: unknown): AnimationEvent | null {
-  if (!isObject(v) || typeof v.on !== "string" || !/^t\d{1,5}$/.test(v.on) || !["set", "click", "hover"].includes(String(v.kind))) return null;
-  const plain = (x: unknown): boolean => x === undefined || x === null || typeof x === "boolean" || (typeof x === "number" && Number.isFinite(x)) || (typeof x === "string" && x.length <= 2000);
-  if (!plain(v.value) && !(Array.isArray(v.value) && v.value.length <= 8 && v.value.every(plain))) return null;
-  return { on: v.on, kind: String(v.kind), ...(v.value !== undefined && { value: v.value }), ...(v.held === true && { held: true }), at: num(v.at) };
-}
-
 /** How many messages a second a frame may send, and how long it may leave a question without an answer. */
 const FLOOD = 500;
 const PATIENCE = 5_000;
 const BUILD_PATIENCE = 12_000;
-/** The most a still may hold. */
-const STILL = 12_000_000;
 
 export function createPlayer(options: PlayerOptions): Player {
   const { holder, file } = options;
@@ -226,8 +213,9 @@ export function createPlayer(options: PlayerOptions): Player {
   let used = performance.now();
   const fail = (fault: Fault): void => {
     if (closed || state.phase === "failed") return;
+    state = { ...state, phase: "failed", playing: false, fault };
     end();
-    change({ phase: "failed", playing: false, fault });
+    change({});
   };
   let count = 0;
   let since = performance.now();
@@ -285,9 +273,13 @@ export function createPlayer(options: PlayerOptions): Player {
       data.map((f) => f.data),
     );
   };
+  const formulas: Record<string, Formula | null> = {};
   const early: { message: string; line: number | null }[] = [];
 
   const told: Record<string, (data: Record<string, unknown>) => void> = {
+    alone: () => {
+      if (state.phase === "loading") most = 2;
+    },
     ready: () => state.phase === "loading" && void load(),
     built: (data) => {
       const steps = list(data.steps, 60).filter(isObject).map((s): Step => ({ name: words(s.name, 120), seconds: Math.max(0, num(s.seconds)), loop: s.loop === true, auto: s.auto === true, notes: words(s.notes, 4000) }));
@@ -310,7 +302,7 @@ export function createPlayer(options: PlayerOptions): Player {
       const wanted = list(data.wanted, 200).filter((t): t is string => typeof t === "string" && t.length <= 4000);
       void import("./tex").then(async ({ formula }) => {
         const found: Record<string, Formula | null> = {};
-        for (const tex of wanted) found[tex] = await formula(tex);
+        for (const tex of wanted) formulas[tex] = found[tex] = await formula(tex);
         post({ type: "tex", found });
       });
     },
@@ -335,21 +327,7 @@ export function createPlayer(options: PlayerOptions): Player {
       const wait = asked.get(num(data.id, -1));
       if (!wait) return;
       asked.delete(num(data.id));
-      const answer: Answer = { step: num(data.step), time: num(data.time) };
-      if (typeof data.svg === "string" && data.svg.length <= STILL) Object.assign(answer, { svg: data.svg, plain: data.plain === true });
-      if (typeof data.mark === "string") answer.mark = data.mark.slice(0, 40);
-      if (typeof data.again === "string") answer.again = data.again.slice(0, 40);
-      if (Array.isArray(data.events)) answer.events = data.events.slice(-2000).map(cleanEvent).filter((e): e is AnimationEvent => e !== null);
-      if (isObject(data.report)) {
-        const box = (v: unknown): [number, number, number, number] => [0, 1, 2, 3].map((i) => num(Array.isArray(v) ? v[i] : 0)) as [number, number, number, number];
-        answer.report = {
-          seen: num(data.report.seen),
-          cost: num(data.report.cost),
-          out: list(data.report.out, 20).filter(isObject).map((o) => ({ name: words(o.name, 60), line: lineOf(o.line) })),
-          words: list(data.report.words, 400).filter(isObject).map((w) => ({ text: words(w.text, 60), box: box(w.box), size: num(w.size), solid: num(w.solid, 1), lines: num(w.lines, 1), line: lineOf(w.line), weight: num(w.weight, 400), contrast: num(w.contrast, 21) })),
-        };
-      }
-      wait.done(answer);
+      wait.done(cleanAnswer(data));
     },
   };
   const returnFocus = (): void => {
@@ -374,11 +352,18 @@ export function createPlayer(options: PlayerOptions): Player {
     window.removeEventListener("message", hear);
     sizes?.disconnect();
     frame.remove();
-    for (const wait of asked.values()) wait.fail(new Error(state.fault?.message ?? "The animation was closed."));
+    for (const wait of asked.values()) wait.fail(Object.assign(new Error(state.fault?.message ?? "The animation was closed."), { fault: state.fault }));
     asked.clear();
   }
 
   watch.runs(true);
+  // It is loaded once, or twice where the page inside has to stand in for the one around it. Once more means that the program led its
+  // frame somewhere else; the page around it (`door.js`) says so for the frame inside.
+  let loads = 0;
+  let most = 1;
+  frame.addEventListener("load", () => {
+    if (++loads > most) fail({ kind: "program", line: null, message: "The animation tried to leave its place and was ended." });
+  });
   source(frame);
   holder.appendChild(frame);
   sizes?.observe(holder);
@@ -390,6 +375,7 @@ export function createPlayer(options: PlayerOptions): Player {
     get state() {
       return state;
     },
+    formulas,
     play: () => ready() && post({ type: "play" }),
     pause: () => ready() && post({ type: "pause" }),
     restart: () => ready() && post({ type: "again" }),
@@ -413,7 +399,7 @@ export function createPlayer(options: PlayerOptions): Player {
     send: (event) => post({ type: "event", event }),
     pointer: (move) => post({ type: "pointer", ...move }),
     ask(want, at) {
-      if (!ready()) return Promise.reject(new Error(state.fault?.message ?? "The animation is not ready."));
+      if (!ready()) return Promise.reject(Object.assign(new Error(state.fault?.message ?? "The animation is not ready."), { fault: state.fault }));
       const id = ++asks;
       waitingSince ??= performance.now();
       return new Promise((done, failed) => {
