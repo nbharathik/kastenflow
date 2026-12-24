@@ -1,14 +1,15 @@
 //! Which themes there are and what each layout holds.
 
-use std::collections::HashSet;
-
-use crate::model::{ListKind, PlaceholderKind};
-use crate::themes::{DEFAULT, all, by_name, light};
+use crate::model::{ListKind, PlaceholderKind, Theme};
+use crate::themes::{BUILT_IN_LAYOUTS, DEFAULT, all, by_name, light};
 
 use super::{each_placeholder, spot};
 
-/// The twelve layouts in order: name, label, and the roles of their placeholders.
-const CATALOG: [(&str, &str, &[&str]); 12] = [
+/// The layouts in order: name, label, and the roles of their placeholders.
+type Catalog = &'static [(&'static str, &'static str, &'static [&'static str])];
+
+/// The layouts of a theme kept from an earlier version.
+const TWELVE: Catalog = &[
     ("title", "Title", &["title", "subtitle"]),
     ("section", "Section", &["title", "subtitle"]),
     ("title-body", "Title + body", &["title", "body"]),
@@ -27,29 +28,77 @@ const CATALOG: [(&str, &str, &[&str]); 12] = [
     ("blank", "Blank", &[]),
 ];
 
-/// Every role a placeholder may have.
-const ROLES: [&str; 11] = [
-    "title", "subtitle", "body", "body2", "image", "caption", "code", "quote", "number", "label",
-    "label2",
+/// The layouts of a design.
+const DESIGNED: Catalog = &[
+    ("title", "Title", &["title", "subtitle"]),
+    ("section", "Section", &["title", "subtitle"]),
+    ("agenda", "Agenda", &["title", "body"]),
+    ("title-body", "Text", &["title", "body"]),
+    ("title-only", "Title only", &["title"]),
+    ("two-columns", "Two columns", &["title", "body", "body2"]),
+    (
+        "comparison",
+        "Comparison",
+        &["title", "label", "label2", "body", "body2"],
+    ),
+    ("title-image", "Picture right", &["title", "body", "image"]),
+    ("image-left", "Picture left", &["title", "body", "image"]),
+    ("image-full", "Full picture", &["image", "title"]),
+    (
+        "image-caption",
+        "Picture with caption",
+        &["image", "caption"],
+    ),
+    ("table", "Table", &["title", "table", "caption"]),
+    ("chart", "Chart", &["title", "chart", "caption"]),
+    ("big-number", "Big number", &["number", "label"]),
+    ("quote", "Quote", &["quote", "caption"]),
+    ("code", "Code", &["title", "code"]),
+    ("references", "References", &["title", "body"]),
+    ("thanks", "Thanks", &["title", "subtitle"]),
+    ("blank", "Blank", &[]),
 ];
 
+/// Every role a placeholder may have.
+const ROLES: [&str; 13] = [
+    "title", "subtitle", "body", "body2", "image", "caption", "code", "quote", "number", "label",
+    "label2", "table", "chart",
+];
+
+/// Every theme with the layouts it has.
+fn with_catalog() -> impl Iterator<Item = (Theme, Catalog)> {
+    all().into_iter().map(|theme| {
+        let catalog = if theme.is_calm() { DESIGNED } else { TWELVE };
+        (theme, catalog)
+    })
+}
+
 #[test]
-fn all_returns_the_eleven_themes_in_order() {
+fn the_designs_come_first_light_and_dark_and_then_the_earlier_themes() {
     let names: Vec<String> = all().into_iter().map(|theme| theme.name).collect();
     assert_eq!(
         names,
         [
             "Light",
             "Dark",
-            "Serif",
-            "Lecture",
-            "Minimal",
-            "Bold",
-            "Modern",
+            "Classic",
+            "Classic Dark",
+            "Warm Paper",
+            "Warm Paper Dark",
             "Academic",
+            "Academic Dark",
+            "Lecture",
+            "Lecture Dark",
+            "Modern",
+            "Modern Dark",
+            "Minimal",
+            "Minimal Dark",
+            "Bold",
+            "Bold Dark",
+            "Report",
+            "Serif",
             "Pitch",
-            "Dark Studio",
-            "Warm Paper"
+            "Dark Studio"
         ]
     );
 }
@@ -66,6 +115,7 @@ fn a_theme_is_found_by_its_name_in_any_case() {
         ("BOLD", "Bold"),
         ("dark studio", "Dark Studio"),
         ("WARM PAPER", "Warm Paper"),
+        ("report", "Report"),
     ] {
         assert_eq!(
             by_name(asked).map(|theme| theme.name).as_deref(),
@@ -91,39 +141,23 @@ fn a_theme_looked_up_by_name_is_the_one_all_lists() {
 }
 
 #[test]
-fn every_theme_has_the_twelve_layouts_in_order() {
-    let expected: Vec<(&str, &str)> = CATALOG
-        .iter()
-        .map(|(name, label, _)| (*name, *label))
-        .collect();
-    for theme in all() {
-        let found: Vec<(&str, &str)> = theme
+fn every_theme_has_its_layouts_in_order_with_their_placeholders() {
+    let names: Vec<&str> = DESIGNED.iter().map(|(name, ..)| *name).collect();
+    assert_eq!(names, BUILT_IN_LAYOUTS);
+    for (theme, catalog) in with_catalog() {
+        let found: Vec<(&str, &str, Vec<&str>)> = theme
             .layouts
             .iter()
-            .map(|layout| (layout.name.as_str(), layout.label.as_str()))
+            .map(|layout| {
+                let roles = layout.placeholders.iter().map(|p| p.role.as_str());
+                (layout.name.as_str(), layout.label.as_str(), roles.collect())
+            })
+            .collect();
+        let expected: Vec<(&str, &str, Vec<&str>)> = catalog
+            .iter()
+            .map(|(name, label, roles)| (*name, *label, roles.to_vec()))
             .collect();
         assert_eq!(found, expected, "{}", theme.name);
-        let names: HashSet<&str> = found.iter().map(|(name, _)| *name).collect();
-        assert_eq!(
-            names.len(),
-            found.len(),
-            "{} repeats a layout name",
-            theme.name
-        );
-    }
-}
-
-#[test]
-fn every_layout_holds_its_placeholders_in_order() {
-    for theme in all() {
-        for (layout, (name, _, roles)) in theme.layouts.iter().zip(CATALOG) {
-            let found: Vec<&str> = layout
-                .placeholders
-                .iter()
-                .map(|placeholder| placeholder.role.as_str())
-                .collect();
-            assert_eq!(found, roles, "{} / {name}", theme.name);
-        }
     }
 }
 
@@ -148,7 +182,7 @@ fn every_placeholder_has_a_known_role_a_style_an_alignment_and_a_prompt() {
             "{at} has no vertical alignment"
         );
         assert!(
-            placeholder.prompt.starts_with("Click to add "),
+            placeholder.prompt.starts_with("Click to "),
             "{at}: its prompt is {:?}",
             placeholder.prompt
         );
@@ -166,12 +200,14 @@ fn only_image_placeholders_are_pictures_and_only_bodies_are_lists() {
             placeholder.role == "image",
             "{at}: its kind and role disagree"
         );
-        let is_body = matches!(placeholder.role.as_str(), "body" | "body2");
-        assert_eq!(
-            placeholder.list,
-            is_body.then_some(ListKind::Bullet),
-            "{at}"
-        );
+        let list = match (placeholder.role.as_str(), layout.name.as_str()) {
+            // The parts of a talk are counted, and a list of works stands without marks.
+            ("body", "agenda") => Some(ListKind::Number),
+            ("body", "references") => None,
+            ("body" | "body2", _) => Some(ListKind::Bullet),
+            _ => None,
+        };
+        assert_eq!(placeholder.list, list, "{at}");
     });
 }
 

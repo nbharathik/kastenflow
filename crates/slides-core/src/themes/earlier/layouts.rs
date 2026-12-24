@@ -1,9 +1,8 @@
-//! The twelve layouts every theme offers.
+//! The twelve layouts of the earlier themes.
 //!
 //! A [`Frame`] holds the few numbers that say where a theme lets content
-//! start, and every layout is worked out from it. The plain themes and
-//! Lecture, whose header bar pushes content down, therefore share one
-//! description and cannot drift apart.
+//! start, and every layout is worked out from it. The themes therefore share
+//! one description and cannot drift apart.
 
 use crate::model::{Layout, ListKind, PlaceholderDef, PlaceholderKind, VAlign};
 use crate::units::{SLIDE_HEIGHT, SLIDE_WIDTH};
@@ -51,17 +50,6 @@ pub(super) const PLAIN: Frame = Frame {
     gap: 12.0,
     bottom: 492.0,
     mid: 272.0,
-};
-
-/// Lecture: everything starts under the 56-unit header bar.
-pub(super) const BARRED: Frame = Frame {
-    left: 64.0,
-    right: 64.0,
-    top: 72.0,
-    title_h: 108.0,
-    gap: 8.0,
-    bottom: 492.0,
-    mid: 288.0,
 };
 
 impl Frame {

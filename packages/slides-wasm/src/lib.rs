@@ -11,6 +11,7 @@ use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
 
 mod import;
 mod lint;
+mod look;
 mod pages;
 mod references;
 
@@ -267,6 +268,12 @@ impl SlidesEngine {
     /// The whole deck as JSON.
     pub fn deck(&self) -> Result<String, JsValue> {
         json(self.inner.deck())
+    }
+
+    /// The other looks the slide could have, best first, as JSON:
+    /// `[{"look": "steps", "label": "Steps", "hint": "...", "slide": {...}}]`, each with the slide as it would be.
+    pub fn ideas(&self, slide: &str) -> Result<String, JsValue> {
+        json(&slides_core::arrange::ideas(self.inner.deck(), slide))
     }
 
     /// The deck as a Markdown outline: a heading for each slide, its text, and its notes.

@@ -176,13 +176,17 @@ impl Op for AddDiagram {
             let id = cx.ids.fresh(ELEMENT, |c| taken.contains(c));
             taken.insert(id.clone());
             let (from, to) = (index[&edge.from], index[&edge.to]);
+            let middle = |node: usize| {
+                let rect = &plan.rects[node];
+                match direction {
+                    Direction::LeftToRight => rect.y + rect.h / 2.0,
+                    Direction::TopDown => rect.x + rect.w / 2.0,
+                }
+            };
             let flow = Flow {
                 direction,
                 back: layering.back[e],
-                level: (plan.rects[from].y + plan.rects[from].h / 2.0
-                    - (plan.rects[to].y + plan.rects[to].h / 2.0))
-                    .abs()
-                    < 0.5,
+                level: (middle(from) - middle(to)).abs() < 0.5,
             };
             made.push(connector(
                 &id,

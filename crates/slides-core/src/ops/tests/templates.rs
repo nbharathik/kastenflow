@@ -49,7 +49,7 @@ fn a_template_is_the_deck_s_look_with_a_new_id_and_a_name_of_its_own() {
     assert_ne!(t.id, source.deck().id);
     assert_eq!(t.theme, source.deck().theme);
     assert_eq!(t.size, source.deck().size);
-    assert_eq!(t.slides.len(), 7, "the example slides stay");
+    assert_eq!(t.slides.len(), 13, "the example slides stay");
     canonical::check_structure(&t).unwrap();
 }
 

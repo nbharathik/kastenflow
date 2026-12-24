@@ -19,4 +19,12 @@ bandedRows?: boolean | null, firstColumn?: boolean | null, lastRow?: boolean | n
 /**
  * Whether the first row is a header.
  */
-headerRow?: boolean | null, };
+headerRow?: boolean | null, 
+/**
+ * The column to point out, counted from 0, or -1 for none.
+ */
+highlightColumn?: number | null, 
+/**
+ * The row to point out, counted from 0 with the header, or -1 for none.
+ */
+highlightRow?: number | null, };

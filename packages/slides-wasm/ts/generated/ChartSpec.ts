@@ -13,4 +13,9 @@ mark?: ChartMark | null,
 /**
  * For an arc: the share of the radius left empty in the middle, 0 to 0.9 (a doughnut).
  */
-innerRadius?: number | null, encoding?: ChartEncoding | null, };
+innerRadius?: number | null, encoding?: ChartEncoding | null, 
+/**
+ * What to look at, counted from 0: the series or, in a chart of one series, the column or slice.
+ * It takes the accent and the others turn grey, in a theme that draws its parts calm.
+ */
+highlight?: number | null, };

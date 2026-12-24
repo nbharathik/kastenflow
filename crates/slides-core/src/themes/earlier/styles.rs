@@ -7,18 +7,7 @@ use std::collections::BTreeMap;
 use crate::model::TextStyle;
 
 fn style(size: f64, color: &str, font: &str) -> TextStyle {
-    TextStyle {
-        size,
-        color: color.to_owned(),
-        font: font.to_owned(),
-        bold: false,
-        italic: false,
-        align: None,
-        line_spacing: None,
-        space_before: None,
-        space_after: None,
-        extra: crate::model::Extra::new(),
-    }
+    TextStyle::new(size, color, font)
 }
 
 /// What a theme chooses about its type: the sizes in points and which looks are bold or italic.
@@ -38,7 +27,7 @@ pub(super) struct Type {
     pub quote_italic: bool,
 }
 
-/// The type of the first four themes.
+/// The type of the plain themes.
 pub(super) const CLASSIC: Type = Type {
     title: 36.0,
     title_bold: true,
@@ -52,15 +41,15 @@ pub(super) const CLASSIC: Type = Type {
     quote_italic: true,
 };
 
-/// The nine styles of the first four themes, sizes in points. The first six are the ones every
+/// The nine styles of the plain themes, sizes in points. The first six are the ones every
 /// deck can rely on; `display`, `big-number` and `quote` are set for the layouts that carry
 /// their names.
-pub(super) fn text_styles() -> BTreeMap<String, TextStyle> {
+pub fn text_styles() -> BTreeMap<String, TextStyle> {
     text_styles_of(&CLASSIC)
 }
 
 /// The nine styles, set the way `kind` says.
-pub(super) fn text_styles_of(kind: &Type) -> BTreeMap<String, TextStyle> {
+pub fn text_styles_of(kind: &Type) -> BTreeMap<String, TextStyle> {
     [
         (
             "title",
