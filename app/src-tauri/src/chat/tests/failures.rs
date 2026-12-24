@@ -103,6 +103,60 @@ fn a_refused_request_is_told_apart_by_what_the_provider_said() {
 }
 
 #[test]
+fn a_page_in_place_of_an_error_is_said_in_its_words_never_as_code() {
+    let page = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Attention required | Gate</title><style>body{color:red}</style></head><body><h1>Sorry</h1></body></html>";
+    let failure = failure_of(403, page, "openai");
+    assert_eq!(
+        failure.message,
+        "Test provider answered 403: Attention required | Gate. Check the API key in Settings."
+    );
+    let gateway = "<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center></body></html>";
+    let words = crate::chat::errors::http_error("Home", 502, gateway);
+    assert_eq!(
+        words,
+        "Home answered 502: Bad Gateway. Try again in a moment."
+    );
+    let words = crate::chat::errors::http_error("Home", 400, "<html><body>No title</body></html>");
+    assert_eq!(words, "Home answered 400.");
+    // A server that sends the whole request back in its message does not fill the chat with it.
+    let long = format!(
+        r#"{{"error":{{"message":"Bad input: {}"}}}}"#,
+        "x ".repeat(9_000)
+    );
+    assert!(crate::chat::errors::http_error("Home", 400, &long).len() < 700);
+}
+
+#[test]
+fn an_answer_that_is_no_stream_is_said_so_once_and_not_asked_for_again() {
+    let page = "<!doctype html><html><head><title>Router login</title></head><body></body></html>";
+    let whole = r#"{"id":"1","choices":[{"message":{"role":"assistant","content":"Hello"}}]}"#;
+    let wrong = r#"{"error":"Unexpected endpoint or method. (POST /chat/completions)"}"#;
+    for (body, said) in [
+        (page, "sent a web page (“Router login”)"),
+        (whole, "did not send its answer as a stream"),
+        (
+            wrong,
+            "stopped with an error: Unexpected endpoint or method",
+        ),
+    ] {
+        let (base, server) = serve_script(vec![always(200, body)]);
+        let model = HttpModel::new(
+            client(),
+            &provider("openai", &base),
+            Some("sk-x".into()),
+            "m",
+        )
+        .unwrap();
+        let failure = *ask(&model).unwrap_err();
+        assert!(failure.message.contains(said), "{}", failure.message);
+        assert!(!failure.message.contains("Tried"), "{}", failure.message);
+        assert_eq!(failure.kind, FailKind::Other);
+        assert!(failure.partial.is_none());
+        assert_eq!(server.join().unwrap().len(), 1);
+    }
+}
+
+#[test]
 fn a_server_that_cannot_be_reached_is_a_connection_failure() {
     let model = HttpModel::new(
         client(),
