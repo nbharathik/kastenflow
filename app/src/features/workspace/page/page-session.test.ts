@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { MemoryVault } from "../preview/memory-vault";
+import { stamps } from "../preview/vault-text";
 import { PageSession, RETRY_MS, type SessionEvents } from "./page-session";
 
 const PAGE = "---\nid: 01K5Y2WE1C0MEPAGE000000001\ntitle: Notes\nupdated: 2026-09-23T08:00:00Z\n---\nFirst line\n";
@@ -72,7 +73,7 @@ describe("PageSession", () => {
     const text = (await vault.read(session.path)).text;
     expect(text).toBe(
       PAGE.replace("title: Notes", 'title: "Notes: day one"')
-        .replace("2026-09-23T08:00:00Z", "2026-09-24T08:00:00Z")
+        .replace("2026-09-23T08:00:00Z", stamps(NOW).stamp)
         .replace("---\nFirst line", "icon: 🚀\n---\nSecond draft"),
     );
     expect(events.onState).toHaveBeenLastCalledWith("saved");

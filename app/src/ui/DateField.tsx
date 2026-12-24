@@ -270,7 +270,10 @@ function Panel({ ref_, id, label, anchor, onBlur, onEscape, children }: PanelPro
   // Over a browser tab's page it would be hidden behind it.
   useOccludes(true, () => (ref_.current ? boxOf(ref_.current.getBoundingClientRect()) : null));
   // On top of the popup or dialog the field may be in: Escape is for this one alone.
-  useEffect(() => openLayer().close, []);
+  useEffect(() => {
+    const layer = openLayer();
+    return () => layer.close();
+  }, []);
   const place = useCallback(() => {
     const [box, field] = [ref_.current, anchor.current];
     if (!box || !field) return;

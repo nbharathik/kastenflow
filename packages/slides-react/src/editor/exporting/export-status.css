@@ -68,7 +68,7 @@
 }
 /* How far it is cannot be told: a part of the ring goes round. The box round the drawing is what turns, which goes on while the window is busy. */
 .ks-export-ring.is-turning {
-  animation: ks-export-turn 1s linear infinite;
+  animation: ks-export-turn 1000ms linear infinite;
 }
 @keyframes ks-export-turn {
   to {

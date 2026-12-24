@@ -12,6 +12,7 @@ import { allWritten, writeWaiting, type Written } from "./before-exit";
 export type Follows = "hide" | "quit" | "restart";
 
 type Says = "writing" | "written" | "unsaved" | "go" | "stay";
+// Unheard, the page counts as one that does not answer: after a few seconds the app goes ahead without it.
 const say = (says: Says) => void invoke("closing_answer", { says }).catch(() => {});
 
 export interface Leaving {
