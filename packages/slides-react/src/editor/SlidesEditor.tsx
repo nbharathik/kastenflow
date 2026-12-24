@@ -28,6 +28,7 @@ import { EditorUi, type EditorActions } from "./ui-state.ts";
 import { applySnapshot, snapshotKey, snapshotOf, type UiSnapshot } from "./ui-snapshot.ts";
 import { useUiState } from "./useUi.ts";
 import { useWarmUp } from "./warm-up.ts";
+import { useKept } from "../use-kept.ts";
 import "./editor.css";
 import "./shell.css";
 
@@ -37,7 +38,10 @@ export interface SlidesEditorProps {
   host: SlidesHost;
   /** What the editor calls when the person asks to present, export or close. */
   actions?: EditorActions;
-  /** Called with the editing session when it is ready, and with null when it ends: the host uses it to hand over changes made outside (`receive`). */
+  /**
+   * Called with the editing session when it is ready, and with null when it ends: the host uses it to hand over changes made outside
+   * (`receive`). An editor in a tab that is only hidden keeps its session, so nothing is said then.
+   */
   onSession?(session: EditorSession | null, ui: EditorUi | null): void;
   onError?: SessionOptions["onError"];
   /** `light` or `dark`; left out, the system's choice. */
@@ -62,34 +66,62 @@ export interface SlidesEditorProps {
   onUiChange?(snapshot: UiSnapshot): void;
 }
 
+/** An open deck: its session (the engine, the undo, what waits to be saved) and how its window stands; or why it would not open. */
+type Opened = { session: EditorSession; ui: EditorUi; failed?: undefined } | { failed: string };
+
+const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
 /** The whole deck editor: menus, toolbar, filmstrip, the slide, notes and panels. */
 export function SlidesEditor({ text, host, actions, onSession, onError, theme, className = "", autoFocus, focusKey, routeOrphanKeys, initialUi, onUiChange }: SlidesEditorProps): JSX.Element {
-  const [made, setMade] = useState<{ session: EditorSession; ui: EditorUi } | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  // Whether the engine's code is here; false while it loads.
+  const [loaded, setLoaded] = useState(false);
+  const [broken, setBroken] = useState<string | null>(null);
   const startUi = useRef(initialUi);
   const report = useRef(onUiChange);
   report.current = onUiChange;
 
   useEffect(() => {
-    let session: EditorSession | null = null;
-    let cancelled = false;
-    loadSlides()
-      .then(() => {
-        if (cancelled) return;
-        session = new EditorSession(DeckEngine.open(text), host, { onError });
+    let live = true;
+    loadSlides().then(
+      () => live && setLoaded(true),
+      (error: unknown) => live && setBroken(said(error)),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // The session outlives the tab being hidden, with the undo, what is selected and what is not saved yet; it ends when the editor is closed.
+  // The deck is opened once; a different deck is a different editor.
+  const opened = useKept<Opened | null>(
+    () => {
+      if (!loaded) return null;
+      try {
+        const session = new EditorSession(DeckEngine.open(text), host, { onError });
         const ui = new EditorUi();
         if (startUi.current) applySnapshot(session, ui, startUi.current);
-        setMade({ session, ui });
         onSession?.(session, ui);
-      })
-      .catch((error: unknown) => !cancelled && setFailed(error instanceof Error ? error.message : String(error)));
-    return () => {
-      cancelled = true;
+        return { session, ui };
+      } catch (error) {
+        return { failed: said(error) };
+      }
+    },
+    (last) => {
+      if (!last || last.failed !== undefined) return;
       onSession?.(null, null);
-      void session?.dispose();
-    };
-    // The deck is opened once; a different deck is a different editor.
-  }, [host]);
+      void last.session.dispose();
+    },
+    [loaded, host],
+  );
+  const failed = broken ?? opened?.failed ?? null;
+  // A session that has ended is never drawn with: its engine is gone.
+  const made = opened && opened.failed === undefined && !opened.session.ended ? opened : null;
+
+  // Put away or closing: what waits to be saved is written now, the words in an open box too.
+  useEffect(() => {
+    if (!made) return;
+    return () => void made.session.flush();
+  }, [made]);
 
   useEffect(() => {
     if (made) made.ui.actions = { ...defaultActions(made.session, host, made.ui), ...actions };

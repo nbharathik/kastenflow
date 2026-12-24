@@ -49,18 +49,24 @@ export async function detect(session: EditorSession, journal: RecoveryJournal): 
   return { entry, fileChanged: entry.base !== hashText(current) };
 }
 
-/** Writes the deck to the journal while it has unsaved edits, and empties the journal when it is saved. Answers how to stop. */
+/** Writes the deck to the journal while it has unsaved edits, and empties the journal when it is saved. Answers how to stop: what is still waiting to be written is written then. */
 export function follow(session: EditorSession, journal: RecoveryJournal, delay: number = JOURNAL_DELAY): () => void {
   const key = keyOf(session);
   let base = hashText(session.core.save());
   let timer: ReturnType<typeof setTimeout> | undefined;
   let dirty = false;
   let last = "";
-  let stopped = false;
 
+  const write = (): void => {
+    timer = undefined;
+    const text = session.core.save();
+    if (text === last) return;
+    last = text;
+    void journal.write(key, { text, time: Date.now(), base }).catch(() => undefined);
+  };
   const check = (): void => {
-    if (stopped) return;
     clearTimeout(timer);
+    timer = undefined;
     if (session.state.saving.status === "saved") {
       if (!dirty) return;
       dirty = false;
@@ -70,20 +76,27 @@ export function follow(session: EditorSession, journal: RecoveryJournal, delay: 
       return;
     }
     dirty = true;
-    timer = setTimeout(() => {
-      if (stopped) return;
-      const text = session.core.save();
-      if (text === last) return;
-      last = text;
-      void journal.write(key, { text, time: Date.now(), base }).catch(() => undefined);
-    }, delay);
+    timer = setTimeout(write, delay);
   };
   const stop = session.subscribe(check);
   return () => {
-    stopped = true;
-    clearTimeout(timer);
     stop();
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    write();
   };
+}
+
+const followed = new WeakSet<EditorSession>();
+
+/**
+ * Follows the session until it ends, once however often it is asked. It goes on while the editor's tab is hidden, and until the last save as the
+ * deck is closed is done: a journal left behind by either would be offered later as edits that were never saved, though the file has newer ones.
+ */
+export function followToTheEnd(session: EditorSession, journal: RecoveryJournal): void {
+  if (followed.has(session)) return;
+  followed.add(session);
+  session.onDispose(follow(session, journal));
 }
 
 /** Brings the journal's edits back as the deck, as one step of undo that is saved like any change. Answers whether it worked. */
