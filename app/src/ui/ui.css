@@ -356,8 +356,8 @@
   }
   /* A small dialog: a question or a short form. */
   .ui-dialog {
+    --modal-drop: 10vh;
     width: min(100%, 440px);
-    margin-top: 10vh;
     padding: 20px 22px 16px;
     gap: 10px;
   }
@@ -380,7 +380,9 @@
   }
   .ui-modal {
     display: flex;
-    max-height: 100%;
+    /* Lower than the top of the room by `--modal-drop`, and never past its end. */
+    margin-top: var(--modal-drop, 0px);
+    max-height: calc(100% - var(--modal-drop, 0px));
     width: min(100%, 960px);
     flex-direction: column;
     overflow: hidden;
@@ -389,6 +391,10 @@
     box-shadow: var(--shadow-modal);
     outline: none;
     animation: kasten-rise var(--motion-slow) var(--ease-standard);
+  }
+  /* In a low window a small dialog scrolls, so its buttons are never cut off. */
+  .ui-modal.ui-dialog {
+    overflow-y: auto;
   }
 }
 

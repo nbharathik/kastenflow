@@ -46,11 +46,11 @@ export function besideRow(row: Box, menu: Size, view: Size): MenuSpot {
 
 export const windowSize = (): Size => ({ width: window.innerWidth, height: window.innerHeight });
 
-/** A menu's own size, without the limit it had before. */
+/** A menu's own size, without the limit it had before, and whole even while it grows into view. */
 export function naturalSize(menu: HTMLElement): Size {
   const { maxHeight } = menu.style;
   menu.style.maxHeight = "none";
-  const { width, height } = menu.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = menu;
   menu.style.maxHeight = maxHeight;
   return { width, height };
 }

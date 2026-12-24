@@ -324,6 +324,12 @@ body {
   outline-offset: var(--focus-offset);
 }
 
+/* A whole part of the window that F6 went to (shell/parts.ts): the arrows scroll it. */
+:where([data-scroll-root], aside)[tabindex="-1"]:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+
 /* Thin, quiet scrollbars. */
 * {
   scrollbar-width: thin;

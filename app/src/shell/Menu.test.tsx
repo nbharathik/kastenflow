@@ -11,10 +11,11 @@ const box = (left: number, top: number, width: number, height: number) =>
 /** Lays out the menu's button at `button` and the open menu at 224 × 300 (jsdom has no layout). */
 function layout(button: DOMRect) {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-    if (this.getAttribute("role") === "menu") return box(0, 0, 224, 300);
     if (this.getAttribute("aria-label") === "More") return button;
     return box(0, 0, 0, 0);
   });
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(224);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(300);
 }
 
 function open() {
