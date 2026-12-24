@@ -10,7 +10,8 @@ import { OFFLINE_KEPT } from "./saved-thread";
 import { isSet } from "./settings";
 import type { ChatState } from "./store";
 import { trials } from "./store-learn";
-import { bare, continued, endTurn, queueMessage, startTurn, turnStarted, type SentAttachment, type Thread } from "./thread";
+import { bare, type SentAttachment, type Thread } from "./thread";
+import { continued, endTurn, queueMessage, startTurn, stillWorking, tookUp, turnStarted } from "./thread-turn";
 import type { Excerpt, GenerationSettings } from "./types";
 
 type Get = () => ChatState;
@@ -64,8 +65,11 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
       }
       // While the model works, the message waits for its next step and the turn goes on.
       const working = thread.streaming;
+      /** The answer made for this message. */
+      let answer: string | undefined;
       const begin = () => {
         update(id, (t) => startTurn(t, words, choice.provider, choice.model, attachments));
+        answer = get().threads[id]?.messages.at(-1)?.id;
         keepModel(choice);
         hooks.toFront(id);
         hooks.save(id);
@@ -88,16 +92,20 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
           ...(attachments.length ? { attachments: attachments.map(({ id: kept, name, kind }) => ({ id: kept, name, kind })) } : {}),
         });
         if (turn.queued) {
-          // It waits as a pending bubble. A question and answer made for it (the window thought the model idle) go.
-          update(id, (t) => queueMessage(working ? t : { ...t, messages: t.messages.slice(0, -2), streaming: false }, words));
+          // It waits as a pending bubble, unless its events came first and it was taken up already, or the turn is over.
+          if (working) update(id, (t) => (t.streaming && !tookUp(t, words) ? queueMessage(t, words) : t));
+          // The window thought the model idle: the question and answer made for it go, and the turn it waits for shows again as working.
+          else update(id, (t) => queueMessage(stillWorking({ ...t, messages: t.messages.slice(0, -2), streaming: false }, turn.turn), words));
           return true;
         }
         // The turn it was sent into had ended already: this one is a turn of its own.
         if (working) begin();
-        update(id, (t) => turnStarted(t, turn));
+        update(id, (t) => turnStarted(t, turn, answer));
         if (working) await hooks.catchUp(id);
-        // Stop pressed before the turn began reached nothing: ask again now.
-        if (get().threads[id]?.stopping) await client.stop(id).catch(() => {});
+        // Stop pressed before the turn began reached nothing (and may have been given up on since): ask again now.
+        const now = get().threads[id];
+        const mine = now?.messages.find((m) => m.id === answer);
+        if (now?.stopping || (mine?.role === "assistant" && mine.status === "stopped")) await client.stop(id).catch(() => {});
       } catch (err) {
         hooks.flush();
         trials.delete(id);
@@ -110,7 +118,8 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
           update(id, (t) => holdOffline({ ...t, messages: t.messages.slice(0, -2), streaming: false, stopping: false }, words, attachments));
           return true;
         }
-        update(id, (t) => endTurn(t, "error", message(err)));
+        // Stopped before it went is no failure: the question stays, to be asked again.
+        update(id, (t) => (t.stopping ? endTurn(t, "stopped") : endTurn(t, "error", message(err))));
       }
       return true;
     },

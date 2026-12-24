@@ -8,14 +8,13 @@ import type { Node } from "@milkdown/kit/prose/model";
 import { Plugin, TextSelection } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@milkdown/kit/prose/view";
 import { $prose, $view } from "@milkdown/kit/utils";
-import katex from "katex";
 
 import { el } from "../ui/dom";
 import { composing } from "../ui/ime";
-import { KATEX } from "./katex-limits";
+import { drawTex } from "./katex-draw";
 import { mathBlockSchema, mathInlineSchema } from "./math";
 
-export { KATEX };
+export { KATEX } from "./katex-limits";
 
 /** Draws `tex` into `host`; says so, gently, when the TeX does not parse. */
 function draw(host: HTMLElement, tex: string, displayMode: boolean): void {
@@ -24,13 +23,7 @@ function draw(host: HTMLElement, tex: string, displayMode: boolean): void {
     host.textContent = displayMode ? "An empty equation" : "New equation";
     return;
   }
-  try {
-    katex.render(tex, host, { ...KATEX, displayMode, throwOnError: true });
-    host.classList.remove("is-error");
-  } catch {
-    katex.render(tex, host, { ...KATEX, displayMode, throwOnError: false });
-    host.classList.add("is-error");
-  }
+  host.classList.toggle("is-error", !drawTex(host, tex, displayMode));
 }
 
 class MathInlineView implements NodeView {
