@@ -119,6 +119,8 @@ impl Reader<'_> {
                 Vec::new()
             }
             "head" | "title" => Vec::new(),
+            // What holds the whole note: its parts are the page's blocks.
+            "en-note" | "html" | "body" => self.all(e.children),
             "li" => {
                 if let Some(at) = style.find("--en-checked:") {
                     let done = style[at..].starts_with("--en-checked:true");

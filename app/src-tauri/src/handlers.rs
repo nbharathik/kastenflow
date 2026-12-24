@@ -58,6 +58,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::sources::highlight_card,
         commands::imports::plan_import,
         commands::imports::import_notes,
+        commands::imports::cancel_import,
         commands::imports::undo_commit,
         commands::replace::find_under,
         commands::replace::replace_under,

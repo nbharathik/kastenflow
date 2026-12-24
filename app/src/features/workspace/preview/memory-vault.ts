@@ -146,6 +146,12 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
     throw new Error(PREVIEW_IMPORT);
   }
 
+  async cancelImport(): Promise<void> {}
+
+  onImportProgress(): () => void {
+    return () => {};
+  }
+
   async clipUrl(_url: string): Promise<NoteFile> {
     throw new Error("Clipping fetches the page from the web, which needs the desktop app");
   }
