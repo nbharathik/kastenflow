@@ -1,12 +1,13 @@
 // The list of words an earlier run could not save (kept-words.ts): what each is
 // from, when it was typed and how it starts, with ways to open, copy and drop it.
 
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 
 import { relativeTime } from "../../../lib/dates";
 import { copyOrSay } from "../../../lib/said";
 import { Button } from "../../../ui/Button";
 import { Modal } from "../../../ui/Modal";
+import { focusIsLost, placeOf, returnTo, type Place } from "../../../ui/place";
 import { isDraft } from "../drafts";
 import { readable } from "../names";
 import { openKind } from "../open-kind";
@@ -45,7 +46,7 @@ function drop(left: Left, name: string): void {
   });
 }
 
-function Entry({ left }: { left: Left }) {
+function Entry({ left, onDrop }: { left: Left; onDrop: () => void }) {
   const name = nameOf(left);
   return (
     <li className="flex items-start gap-3 border-t border-line py-3">
@@ -68,7 +69,15 @@ function Entry({ left }: { left: Left }) {
             Copy
           </Button>
         )}
-        <Button size="sm" tone="quiet" aria-label={`Drop the words of “${name}”`} onClick={() => drop(left, name)}>
+        <Button
+          size="sm"
+          tone="quiet"
+          aria-label={`Drop the words of “${name}”`}
+          onClick={() => {
+            onDrop();
+            drop(left, name);
+          }}
+        >
           Drop
         </Button>
       </div>
@@ -79,6 +88,11 @@ function Entry({ left }: { left: Left }) {
 export function KeptWords() {
   const id = useId();
   const { open, list } = useKeptWords();
+  /** Where the keyboard was as an entry was dropped: it goes on at the next one. */
+  const place = useRef<Place>([]);
+  useLayoutEffect(() => {
+    if (focusIsLost()) returnTo(place.current);
+  }, [list]);
   if (!open) return null;
   return (
     <Modal labelledBy={id} onClose={hideKeptWords} className="ui-dialog w-[min(100%,560px)]">
@@ -89,7 +103,7 @@ export function KeptWords() {
         <p>These could not be saved in the vault. They are only on this computer.</p>
         <ul className="min-h-0 overflow-y-auto">
           {list.map((left) => (
-            <Entry key={left.key} left={left} />
+            <Entry key={left.key} left={left} onDrop={() => void (place.current = placeOf(document.activeElement))} />
           ))}
         </ul>
       </div>

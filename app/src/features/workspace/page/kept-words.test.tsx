@@ -152,7 +152,10 @@ describe("words left by an earlier run", () => {
     fireEvent.click(within(plan!).getByRole("button", { name: "Copy the words of “Plan”" }));
     await waitFor(() => expect(copied).toHaveBeenCalledWith("Milk\n"));
 
+    screen.getByRole("button", { name: "Drop the words of “Plan”" }).focus();
     await press("Drop the words of “Plan”");
+    // The keyboard goes on at the next one.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open “List”" }));
     expect(leftUnsaved().map((one) => one.path)).toEqual(["library/list.md", "diagrams/flow.drawio"]);
     const notice = workspace().toasts.at(-1)!;
     expect(notice.text).toBe("Dropped the words of “Plan”");

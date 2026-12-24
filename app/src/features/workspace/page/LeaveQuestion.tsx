@@ -16,7 +16,7 @@ export function LeaveQuestion() {
   const { files, kept } = asked.written;
   const title = files.length > 0 ? notSavedWords(files) : "Something is still being saved";
   return (
-    <Modal labelledBy={`${id}-title`} role="alertdialog" describedBy={id} onClose={stay} className="ui-dialog">
+    <Modal labelledBy={`${id}-title`} role="alertdialog" describedBy={id} onClose={stay} className="ui-dialog w-[min(100%,440px)]">
       <h2 id={`${id}-title`} className="ui-dialog-title">
         {title}
       </h2>
@@ -36,7 +36,8 @@ export function LeaveQuestion() {
           <p>There is no room to keep the words on this computer either. Copy them somewhere else before you {then}, or they are gone.</p>
         )}
         <p>Check that the vault’s folder is there and that the disk is not full, then try again.</p>
-        <p role="status">{trying ? "Saving…" : tries > 0 ? "It still could not be saved." : ""}</p>
+        {/* Its line is always there, so that the buttons stay under the pointer while it is tried again. */}
+        <p role="status" className="min-h-5">{trying ? "Saving…" : tries > 0 ? "It still could not be saved." : ""}</p>
       </div>
       <footer className="ui-dialog-foot">
         <Button onClick={stay}>Stay here</Button>
