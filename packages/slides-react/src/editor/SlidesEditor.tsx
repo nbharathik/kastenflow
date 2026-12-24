@@ -12,6 +12,7 @@ import { focusHome, forgetEditor, noteEditor } from "./focus/home.ts";
 import { useOrphanKeys } from "./focus/orphan-keys.ts";
 import { watchFullScreen } from "./full-screen.ts";
 import type { SlidesHost } from "./host.ts";
+import { useRoom } from "./chrome/room.ts";
 import { useChromeValue } from "./chrome/chrome.ts";
 import { ContextMenus } from "./menus/ContextMenus.tsx";
 import { NotesPane } from "./notes/NotesPane.tsx";
@@ -183,6 +184,8 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
   const density = useChromeValue(ui, (state) => state.density);
   const context = useMemo(() => ({ session, ui }), [session, ui]);
   const root = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  useRoom(body, ui);
   // The keys of copy, cut and paste make the browser's events only where the page says they may (`beforecopy` and the like).
   useNativeClipboard(root, context);
   // Keys that fall on the page itself go to this editor while the host says it is the one in use; a deck that was just opened has the keys.
@@ -230,6 +233,9 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
       // sections), lets go of what is selected on the slide. The slide and the lists have their own; a gap between two controls is not this.
       onPointerDown={(event) => {
         const target = event.target;
+        // The buttons of the bars leave the focus where it is, so that words stay open while they are pressed. When it was outside the
+        // editor (nowhere, or in another part of the app) that would leave the editor's keys dead: Undo after a press on a colour, say.
+        if (!root.current?.contains(document.activeElement)) focusHome(root.current);
         if (target instanceof HTMLElement && isBareBackground(target) && (target.closest(".ks-titlebar") || target.matches(".ks-side-panel, .ks-sp-tabs, .ks-sp-body, .ks-dock-head"))) clearSelection(session, event);
       }}
       onFocus={(event) => {
@@ -246,8 +252,8 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
             <TitleBar session={session} ui={ui} />
             <Toolbar session={session} ui={ui} />
           </header>
-          <div className="ks-body">
-            {view.filmstripOpen && view.view === "edit" ? <Filmstrip session={session} ui={ui} /> : null}
+          <div ref={body} className={view.room.panelOver ? "ks-body is-panel-over" : "ks-body"}>
+            {view.filmstripOpen && !view.room.foldFilmstrip && view.view === "edit" ? <Filmstrip session={session} ui={ui} /> : null}
             {view.galleryOpen && view.view === "edit" ? <Gallery.Part session={session} ui={ui} /> : null}
             <main className="ks-center">
               {view.view === "edit" ? <SlideCanvas session={session} ui={ui} /> : null}
