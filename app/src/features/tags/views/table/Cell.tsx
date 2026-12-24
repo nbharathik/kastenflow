@@ -268,8 +268,8 @@ const BODIES: Record<string, ComponentType<TypeCellProps>> = {
   relation: RelationCell,
 };
 
-/** Types whose editor starts from the character typed: text, or a search. */
-const TYPED = new Set(["text", "number", "url", "select", "multi_select", "relation"]);
+/** Types whose editor starts from the character typed: text, a day, or a search. */
+const TYPED = new Set(["text", "number", "url", "date", "select", "multi_select", "relation"]);
 
 /** Types that open a picker on one click; the rest select on a click and edit on a double-click. */
 const ONE_CLICK = new Set(["select", "multi_select", "date", "relation"]);

@@ -5,6 +5,7 @@
 import { useRef, useState } from "react";
 
 import { nearDay, stampDay } from "../../lib/dates";
+import { withoutDay } from "../../lib/repeat";
 import type { TaskRow } from "../../lib/vault/types";
 import { DateField } from "../../ui/DateField";
 import { giveFocus } from "../../ui/place";
@@ -21,7 +22,7 @@ export function TaskDay({ row, today, className }: { row: TaskRow; today: string
       <DateField
         autoFocus
         value={row.due ?? ""}
-        label={`Day of “${row.text}”`}
+        label={`Day of “${withoutDay(row.text)}”`}
         className="kasten-task-day-field"
         onChange={(day) => void setTaskDay(row, day)}
         onLeave={(how) => {
@@ -38,7 +39,7 @@ export function TaskDay({ row, today, className }: { row: TaskRow; today: string
       ref={button}
       type="button"
       className={`${className} kasten-task-day${late ? " is-late" : row.due === today ? " is-today" : ""}${row.due ? "" : " is-none"}`}
-      aria-label={row.due ? `Change the day of “${row.text}”: ${words}` : `Give “${row.text}” a day`}
+      aria-label={row.due ? `Change the day of “${withoutDay(row.text)}”: ${words}` : `Give “${withoutDay(row.text)}” a day`}
       title={row.due ? `${stampDay(row.due)}. Click to change it` : "Give it a day"}
       onClick={() => setEditing(true)}
     >

@@ -19,8 +19,9 @@ import { usePrefs } from "../features/workspace/prefs";
 import { dayFrom, dayOf, movedValue } from "../lib/dates";
 import { DAY_WORDS, DAY_WORD_LABELS, dayWordOf, type DayWord } from "../lib/day-words";
 import { useLeaveGhost } from "../lib/presence";
+import { say } from "../lib/say";
 import { readTyped, shownDay } from "../lib/typed-day";
-import { besideButton, naturalSize, windowSize } from "../shell/menu-place";
+import { besideButton, windowSize } from "../shell/menu-place";
 import { DayPicker } from "./DayPicker";
 import { keepTabInside } from "./focus-trap";
 import { Kbd } from "./Kbd";
@@ -41,6 +42,8 @@ export interface DateFieldProps {
   words?: boolean | readonly DayWord[];
   /** A time may follow the day. */
   time?: boolean;
+  /** "1 sep" is the last one, not the next: for a day something was made. */
+  past?: boolean;
   /** Whether the day can be taken away again; yes by default. */
   clearable?: boolean;
   placeholder?: string;
@@ -48,6 +51,8 @@ export interface DateFieldProps {
   className?: string;
   /** Has the keyboard at once, with the calendar open: a cell being edited. */
   autoFocus?: boolean;
+  /** The letter that opened it, which the typing goes on from. */
+  seed?: string | null;
   disabled?: boolean;
   onLeave?(how: DateLeave): void;
   /** Left with text that is no day. It is still in the field; a cell that closes says so itself. */
@@ -56,7 +61,7 @@ export interface DateFieldProps {
 
 const EXIT_MS = 90;
 
-export function DateField({ value, onChange, label, id, words = false, time = false, clearable = true, placeholder = "Add a day", className = "ui-field", autoFocus = false, disabled, onLeave, onUnread }: DateFieldProps) {
+export function DateField({ value, onChange, label, id, words = false, time = false, past = false, clearable = true, placeholder = "Add a day", className = "ui-field", autoFocus = false, seed = null, disabled, onLeave, onUnread }: DateFieldProps) {
   const own = useId();
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -64,16 +69,16 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
   const offered: readonly DayWord[] = words === true ? DAY_WORDS : words || [];
   const shown = shownDay(value, offered.length > 0);
   // What is being typed; null while the field shows its value.
-  const [draft, setShownDraft] = useState<string | null>(null);
+  const [draft, setShownDraft] = useState<string | null>(seed);
   // The same at once, for a field that is taken away in the moment it is left.
-  const pending = useRef<string | null>(null);
+  const pending = useRef<string | null>(seed);
   const setDraft = (text: string | null) => {
     pending.current = text;
     setShownDraft(text);
   };
   const [open, setOpen] = useState(autoFocus);
   const typing = draft !== null && draft.trim() !== shown;
-  const read = typing && draft.trim() ? readTyped(draft, { weekStart, words: offered.length > 0, time }) : null;
+  const read = typing && draft.trim() ? readTyped(draft, { weekStart, words: offered.length > 0, time, past }) : null;
   const unread = typing && draft.trim() !== "" && read === null;
 
   /** Saves what was typed. False when it cannot be read: then nothing is saved. */
@@ -104,7 +109,8 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
   useLayoutEffect(() => {
     if (!autoFocus) return;
     input.current?.focus({ preventScroll: true });
-    input.current?.select();
+    if (pending.current === null) input.current?.select();
+    else input.current?.setSelectionRange(pending.current.length, pending.current.length);
   }, [autoFocus]);
 
   const leave = (how: DateLeave) => {
@@ -199,11 +205,13 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
           )}
           <DayPicker label={label} value={dayOf(read?.value ?? value)} onPick={(day) => pick(movedValue(value, day))} />
           <div className="ui-days-foot">
-            <button type="button" className="ui-btn is-quiet is-sm" onClick={() => pick(offered.includes("today") ? "today" : movedValue(value, dayFrom(0)))}>
-              Today
-            </button>
+            {!offered.includes("today") && (
+              <button type="button" className="ui-btn is-quiet is-sm" onClick={() => pick(movedValue(value, dayFrom(0)))}>
+                Today
+              </button>
+            )}
             {clearable && value && (
-              <button type="button" className="ui-btn is-quiet is-sm" onClick={() => pick(null)}>
+              <button type="button" className="ui-btn is-quiet is-sm ml-auto" onClick={() => pick(null)}>
                 Clear
               </button>
             )}
@@ -216,8 +224,15 @@ export function DateField({ value, onChange, label, id, words = false, time = fa
 
 /** What the typed text means, or what can be typed. */
 function Says({ id, text, typing, says, time }: { id: string; text: string; typing: boolean; says: string | null; time: boolean }) {
+  // Said once the typing pauses, so that a letter a time is not read out.
+  const words = typing && text ? (says ?? "No day I can read") : null;
+  useEffect(() => {
+    if (!words) return;
+    const timer = setTimeout(() => say(words, { about: "date-field" }), 500);
+    return () => clearTimeout(timer);
+  }, [words]);
   return (
-    <p id={id} role="status" className={`ui-days-says${typing && text && !says ? " is-unread" : ""}`}>
+    <p id={id} className={`ui-days-says${typing && text && !says ? " is-unread" : ""}`}>
       {!typing || !text ? (
         typing ? (
           "No day"
@@ -258,7 +273,8 @@ function Panel({ ref_, id, label, anchor, onBlur, onEscape, children }: PanelPro
   const place = useCallback(() => {
     const [box, field] = [ref_.current, anchor.current];
     if (!box || !field) return;
-    const next = besideButton(field.getBoundingClientRect(), naturalSize(box), windowSize(), "left");
+    // Not its box on the screen, which is still growing as it comes.
+    const next = besideButton(field.getBoundingClientRect(), { width: box.offsetWidth, height: box.scrollHeight }, windowSize(), "left");
     setSpot((was) => (was && was.left === next.left && was.top === next.top && was.maxHeight === next.maxHeight ? was : next));
   }, [anchor, ref_]);
   useLayoutEffect(() => {

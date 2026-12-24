@@ -3,6 +3,7 @@
 import type { KeyboardEvent } from "react";
 
 import { isDay, shortDay } from "../../lib/dates";
+import { withoutDay } from "../../lib/repeat";
 import type { TaskRow } from "../../lib/vault/types";
 import { TaskDay } from "../dashboard/TaskDay";
 import { tickTask } from "../dashboard/todo-actions";
@@ -92,7 +93,7 @@ function Row({ row, by, today }: { row: TaskRow; by: Grouping; today: string }) 
   return (
     <li className={`kasten-tasks-row${row.done ? " is-done" : ""}`}>
       <input type="checkbox" checked={row.done} aria-label={row.text} onChange={() => void tickTask(row)} />
-      <span className="kasten-tasks-text">{row.text}</span>
+      <span className="kasten-tasks-text">{row.due ? withoutDay(row.text) : row.text}</span>
       <TaskDay row={row} today={today} className="kasten-tasks-due" />
       {by !== "page" && (
         <button type="button" onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))} className="kasten-tasks-from">

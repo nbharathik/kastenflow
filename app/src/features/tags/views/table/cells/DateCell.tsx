@@ -11,15 +11,15 @@ import type { Move } from "../context";
 import { readableDate } from "../format";
 import type { TypeCellProps } from "./types";
 
-export function DateCell({ value, editing, label, save, finish }: TypeCellProps) {
-  if (editing) return <DateInput value={value} label={label} save={save} finish={finish} />;
+export function DateCell({ value, editing, seed, label, save, finish }: TypeCellProps) {
+  if (editing) return <DateInput value={value} seed={seed} label={label} save={save} finish={finish} />;
   const text = readableDate(value);
   return text ? <span className="kasten-table-text">{text}</span> : null;
 }
 
 const MOVES: Record<DateLeave, Move> = { enter: null, pick: null, escape: null, blur: null, next: "next", previous: "prev" };
 
-function DateInput({ value, label, save, finish }: Pick<TypeCellProps, "value" | "label" | "save" | "finish">) {
+function DateInput({ value, seed, label, save, finish }: Pick<TypeCellProps, "value" | "seed" | "label" | "save" | "finish">) {
   const closed = useRef(false);
   const close = (how: DateLeave) => {
     if (closed.current) return;
@@ -31,6 +31,7 @@ function DateInput({ value, label, save, finish }: Pick<TypeCellProps, "value" |
       autoFocus
       time
       value={asText(value)}
+      seed={seed}
       label={label}
       className="kasten-table-input"
       onChange={save}

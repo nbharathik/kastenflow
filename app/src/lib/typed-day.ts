@@ -14,6 +14,8 @@ export interface TypedOptions {
   words?: boolean;
   /** Takes a time after the day. */
   time?: boolean;
+  /** "1 sep" is the last one, not the next: for a day something was made. */
+  past?: boolean;
 }
 
 export interface TypedDay {
@@ -54,11 +56,11 @@ function wordSays(word: NonNullable<ReturnType<typeof dayWordOf>>, today: string
 }
 
 /** What `text` means, or null when it is no day that can be read. */
-export function readTyped(text: string, { now = new Date(), weekStart = 1, words = false, time = false }: TypedOptions = {}): TypedDay | null {
+export function readTyped(text: string, { now = new Date(), weekStart = 1, words = false, time = false, past = false }: TypedOptions = {}): TypedDay | null {
   const word = words ? dayWordOf(text.replace(/\s+/g, " ")) : null;
   if (word) return { value: word, says: wordSays(word, dayFrom(0, now), weekStart) };
   // As typed first: a short local name may be another word in English.
-  const when = parseWhen(text, { now, weekStart }) ?? parseWhen(inEnglish(text), { now, weekStart });
+  const when = parseWhen(text, { now, weekStart, past }) ?? parseWhen(inEnglish(text), { now, weekStart, past });
   // A time alone is not a day, nor is a day with a time one where no time is kept.
   if (!when || !when.dated || (when.time !== null && !time)) return null;
   if (when.time === null) return { value: when.day, says: longDay(when.day) };

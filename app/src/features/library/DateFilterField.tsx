@@ -44,9 +44,9 @@ function CustomDates({ label, value, onChange }: { label: string; value: DateFil
       <MonthStep label={label} month={value.startsWith("month:") ? value.slice(6) : null} onChange={(month) => onChange(monthFilter(month))} />
       <div role="group" aria-label={`${label}: a range`} className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1.5">
         <label htmlFor={`${label}-from`}>From</label>
-        <DateField id={`${label}-from`} label={`${label} from`} value={from} onChange={(day) => range(day ?? "", to)} className={field} placeholder="Any day" />
+        <DateField id={`${label}-from`} label={`${label} from`} value={from} onChange={(day) => range(day ?? "", to)} className={field} placeholder="Any day" past />
         <label htmlFor={`${label}-to`}>To</label>
-        <DateField id={`${label}-to`} label={`${label} to`} value={to} onChange={(day) => range(from, day ?? "")} className={field} placeholder="Any day" />
+        <DateField id={`${label}-to`} label={`${label} to`} value={to} onChange={(day) => range(from, day ?? "")} className={field} placeholder="Any day" past />
       </div>
     </div>
   );

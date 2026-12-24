@@ -23,6 +23,10 @@ describe("a typed day", () => {
     expect(value("this week", { words: true })).toBe("this-week");
   });
 
+  it("is the last one where a day something was made is asked for", () => {
+    expect(["1 sep", "25 dec", "24 dec", "friday", "29 feb", "2 days ago", "a week ago"].map((t) => value(t, { past: true }))).toEqual(["2026-09-01", "2025-12-25", "2026-12-24", "2026-12-18", "2024-02-29", "2026-12-22", "2026-12-17"]);
+  });
+
   it("is nothing when it cannot be read whole", () => {
     expect(["soon", "2026-13-45", "31 feb", "15:00", "tomorrow 15:00", "this week"].map((t) => value(t))).toEqual([null, null, null, null, null, null]);
   });
@@ -41,10 +45,20 @@ describe("DateField", () => {
   it("says what it understood, and saves on Enter", () => {
     const { onChange, type, key } = field();
     type("tomorrow");
-    expect(screen.getByRole("status").textContent).toContain("25");
+    expect(document.querySelector(".ui-days-says")!.textContent).toContain("25");
     expect(onChange).not.toHaveBeenCalled();
     key("Enter");
     expect(onChange.mock.calls).toEqual([["2026-12-25"]]);
+  });
+
+  it("goes on from the letter that opened it", () => {
+    const onChange = vi.fn();
+    render(<DateField autoFocus seed="t" label="Due" value="2026-10-02" onChange={onChange} />);
+    const input = screen.getByRole<HTMLInputElement>("combobox", { name: "Due" });
+    expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(["t", 1, 1]);
+    fireEvent.change(input, { target: { value: "today" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("2026-12-24");
   });
 
   it("saves nothing for Escape or for words that are no day", () => {

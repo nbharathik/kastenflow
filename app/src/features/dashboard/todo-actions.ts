@@ -29,15 +29,18 @@ const MOVED = "That to-do changed meanwhile; open the page to change its day";
 
 /** Ticks a to-do, or unticks it. No notice says so, as the box does; Ctrl+Z takes it back all the same. */
 export async function tickTask(row: TaskRow): Promise<void> {
-  const words = await flip(row);
-  if (words === null) return;
+  const told = await flip(row);
+  if (told === null) return;
+  const { words, next } = told;
   const ticked = { ...row, done: !row.done };
   remember(`${row.done ? "Unticked" : "Ticked"} “${row.text}”`, { run: () => flip(ticked, words), again: () => flip(row, words) });
+  // A to-do that repeats: its next one is in the list below, or on a day the list does not show.
+  if (next) useWorkspace.getState().toast(`Comes back ${next === dayFrom(1) ? "tomorrow" : `on ${shortDay(next)}`}`);
 }
 
 /** Writes the other state of a to-do where it still stands as `row` has it, and gives back its words as they are in the
- * text; null when it changed meanwhile, or no longer says `words`. */
-async function flip(row: TaskRow, words?: string): Promise<string | null> {
+ * text, with the day of the next one when ticking wrote it; null when it changed meanwhile, or no longer says `words`. */
+async function flip(row: TaskRow, words?: string): Promise<{ words: string; next: string | null } | null> {
   const { client, toast } = useWorkspace.getState();
   if (!client) return null;
   try {
@@ -52,9 +55,7 @@ async function flip(row: TaskRow, words?: string): Promise<string | null> {
     useTaskRows.getState().patch(row, !row.done);
     const { note, next } = await client.setTask(fresh.meta.path, row.line, !row.done, fresh.hash);
     landed(note);
-    // A to-do that repeats: its next one is in the list below, or on a day the list does not show.
-    if (next) toast(`Comes back ${next.due === dayFrom(1) ? "tomorrow" : `on ${shortDay(next.due)}`}`);
-    return task.text;
+    return { words: task.text, next: next?.due ?? null };
   } catch (err) {
     toast(message(err), "failed");
     void useTaskRows.getState().load();
