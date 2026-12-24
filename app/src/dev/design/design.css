@@ -185,3 +185,19 @@
   background: var(--color-ink);
   border-radius: var(--radius-xs);
 }
+
+/* A box a list scrolls in, as a pane would hold it. */
+.design-frame {
+  position: relative;
+  overflow: auto;
+  max-width: 100%;
+  border-radius: var(--radius-xl);
+  box-shadow: 0 0 0 1px var(--color-line-strong);
+}
+
+/* The states of a row, held as the keys and the pointer would show them. */
+.design-held .design-current {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
+  border-radius: var(--radius-md);
+}

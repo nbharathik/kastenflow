@@ -84,6 +84,8 @@ interface Stored {
   subItemsOpen: Record<string, string[]>;
   /** Pages tint what an agent wrote today, with Keep and Undo on hover. Off unless turned on in the page menu. */
   agentTint: boolean;
+  /** Single letters act in lists (J, K, X, C, S…). Off for people whose assistive tools send letters of their own. */
+  singleKeys: boolean;
 }
 
 export type PropsFold = "shown" | "folded" | "auto";
@@ -147,7 +149,7 @@ interface PrefsState extends Stored {
 }
 
 const KEY = "kasten.prefs";
-const DEFAULTS: Stored = { font: "default", textSize: "normal", pageWidth: "normal", spellcheck: true, accent: "blue", favourites: [], projectOrder: [], pinnedProjects: [], journalDays: true, peekMode: "center", newTabs: false, homeSections: null, homeFilter: "all", homeProject: null, homeLayout: "list", tabSets: [], calendarShow: CALENDAR_SHOW, weekStart: 1, sidebarWidth: SIDEBAR_WIDTH.initial, motion: "system", foldedSections: [], pageLinksOpen: "here", rightReplaces: true, plusOpensRight: false, sidebarShowCards: false, pinnedPages: [], navPinned: null, moreViews: false, propsFold: "auto", propsFolded: {}, keepTabs: KEEP_DEFAULT, subItemsOpen: {}, agentTint: false };
+const DEFAULTS: Stored = { font: "default", textSize: "normal", pageWidth: "normal", spellcheck: true, accent: "blue", favourites: [], projectOrder: [], pinnedProjects: [], journalDays: true, peekMode: "center", newTabs: false, homeSections: null, homeFilter: "all", homeProject: null, homeLayout: "list", tabSets: [], calendarShow: CALENDAR_SHOW, weekStart: 1, sidebarWidth: SIDEBAR_WIDTH.initial, motion: "system", foldedSections: [], pageLinksOpen: "here", rightReplaces: true, plusOpensRight: false, sidebarShowCards: false, pinnedPages: [], navPinned: null, moreViews: false, propsFold: "auto", propsFolded: {}, keepTabs: KEEP_DEFAULT, subItemsOpen: {}, agentTint: false, singleKeys: true };
 
 const names = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
 
@@ -195,6 +197,7 @@ function load(): Stored {
       propsFolded: foldChoices(saved.propsFolded),
       subItemsOpen: openRows(saved.subItemsOpen),
       agentTint: saved.agentTint === true,
+      singleKeys: saved.singleKeys !== false,
     };
   } catch {
     return DEFAULTS;
@@ -202,9 +205,9 @@ function load(): Stored {
 }
 
 function save(state: Stored): void {
-  const { font, textSize, pageWidth, spellcheck, accent, favourites, projectOrder, pinnedProjects, journalDays, peekMode, newTabs, homeSections, homeFilter, homeProject, homeLayout, tabSets, calendarShow, weekStart, sidebarWidth, motion, foldedSections, pageLinksOpen, rightReplaces, plusOpensRight, sidebarShowCards, pinnedPages, navPinned, moreViews, propsFold, propsFolded, keepTabs, subItemsOpen, agentTint } = state;
+  const { font, textSize, pageWidth, spellcheck, accent, favourites, projectOrder, pinnedProjects, journalDays, peekMode, newTabs, homeSections, homeFilter, homeProject, homeLayout, tabSets, calendarShow, weekStart, sidebarWidth, motion, foldedSections, pageLinksOpen, rightReplaces, plusOpensRight, sidebarShowCards, pinnedPages, navPinned, moreViews, propsFold, propsFolded, keepTabs, subItemsOpen, agentTint, singleKeys } = state;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ font, textSize, pageWidth, spellcheck, accent, favourites, projectOrder, pinnedProjects, journalDays, peekMode, newTabs, homeSections, homeFilter, homeProject, homeLayout, tabSets, calendarShow, weekStart, sidebarWidth, motion, foldedSections, pageLinksOpen, rightReplaces, plusOpensRight, sidebarShowCards, pinnedPages, navPinned, moreViews, propsFold, propsFolded, keepTabs, subItemsOpen, agentTint }));
+    localStorage.setItem(KEY, JSON.stringify({ font, textSize, pageWidth, spellcheck, accent, favourites, projectOrder, pinnedProjects, journalDays, peekMode, newTabs, homeSections, homeFilter, homeProject, homeLayout, tabSets, calendarShow, weekStart, sidebarWidth, motion, foldedSections, pageLinksOpen, rightReplaces, plusOpensRight, sidebarShowCards, pinnedPages, navPinned, moreViews, propsFold, propsFolded, keepTabs, subItemsOpen, agentTint, singleKeys }));
   } catch {
     // Preferences fall back to their defaults next time.
   }
