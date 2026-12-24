@@ -165,6 +165,49 @@ try {
   check("the journal line says its day", /\njournal: \d{4}-\d\d-\d\d\n/.test(hub.read(made[1])));
   await shot("12-captured");
 
+  // Two quick taps save once.
+  await page.getByRole("radio", { name: "Inbox" }).click();
+  await box.fill("Tapped twice");
+  await page.getByRole("button", { name: "Save" }).dblclick();
+  await waitUntil(() => hub.commits.length === before + 3);
+  await page.waitForTimeout(500);
+  check("two quick taps on Save make one note", hub.commits.length === before + 3);
+
+  // A note GitHub refuses holds up no other, and can be put right.
+  hub.fail({ on: "PUT", status: 409, message: "Repository rule violations found" });
+  await box.fill("The key to the harbour is 1234");
+  await page.getByRole("button", { name: "Save" }).click();
+  await layer().getByText("Not sent").waitFor();
+  await box.fill("Sent all the same");
+  await page.getByRole("button", { name: "Save" }).click();
+  await waitUntil(() => hub.commits.length >= before + 4);
+  await waitUntil(() => hub.commits.length === before + 5);
+  check("a refused note holds up no other, and is tried again", true);
+
+  // A file that is no note is found by its name.
+  await tab("Search");
+  await page.getByLabel("Search your notes").fill("tool use");
+  await layer().getByText("Slides, on your computer").waitFor();
+  check("slides in the library are found by name", true);
+  await page.getByLabel("Search your notes").fill("");
+  await tab("Capture");
+
+  // Two tabs with a thought each: closing one leaves the other's alone.
+  const second = await context.newPage();
+  watch(second);
+  await second.goto(address);
+  await second.locator(".capture textarea").waitFor();
+  await page.bringToFront();
+  await box.fill("Long thought in tab one");
+  await page.waitForTimeout(300);
+  await second.close();
+  await page.reload();
+  await box.waitFor();
+  await page.waitForFunction(() => document.querySelector(".capture textarea").value !== "");
+  check("closing another tab leaves what is typed here", (await box.inputValue()) === "Long thought in tab one");
+  await box.fill("");
+  const sofar = hub.commits.length;
+
   // Without a connection: the page opens, the note reads, a capture waits.
   await page.waitForFunction(() => navigator.serviceWorker.ready.then(() => navigator.serviceWorker.controller !== null || true));
   await waitUntil(async () => (await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (name) => (await (await caches.open(name)).keys()).length))).reduce((a, b) => a + b, 0))) > 25);
@@ -189,9 +232,9 @@ try {
   check("what waits is still there after the page was closed", true);
   await offline(false);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await waitUntil(() => hub.commits.length === before + 3);
+  await waitUntil(() => hub.commits.length === sofar + 1);
   await page.waitForTimeout(600);
-  check("it is sent once", hub.commits.length === before + 3 && /Written on the train/.test(hub.read(hub.commits.at(-1).path)));
+  check("it is sent once", hub.commits.length === sofar + 1 && /Written on the train/.test(hub.read(hub.commits.at(-1).path)));
 
   // A change on GitHub shows after a look.
   hub.set("inbox/from-the-computer.md", `---\ntitle: Written on the computer\ntype: page\ncreated: ${new Date().toISOString()}\n---\nHello\n`);

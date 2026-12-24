@@ -29,7 +29,7 @@ own, and the id is a new ULID, so two phones never make the same file.
 | `type` | yes | `card` |
 | `created`, `updated` | yes | When it was written, in the phone's own time with its offset: `2026-10-07T18:42:33+02:00`. Not when it was sent. |
 | `capture` | yes | `web` |
-| `journal` | only for a journal line | The day it belongs to, `YYYY-MM-DD`, by the phone's calendar. |
+| `journal` | only for a journal line | The day it belongs to, `YYYY-MM-DD`, by the phone's calendar. It means this only in a file under `inbox/web/` with `capture: web`: in any other note the key is the person's own. |
 | `url`, `tags: [capture]`, `props` | only for a link | `props` holds `url`, `site`, `captured` (the day) and `via: web`, as cards made from a web page have. |
 
 **A note** for the inbox:
@@ -112,15 +112,24 @@ against its hash. Where a token may not use that endpoint, files come one by one
 slower for a first visit with many notes. Both ways leave a reserve of requests for opening
 notes and sending captures, and wait, saying until when, once GitHub's hourly limit is used up.
 
+GitHub may also ask to slow down with requests of the hour left, sometimes only in the words of
+a 403. That is a wait too, never a fault of the token, and the viewer keeps to it: only a person
+who taps **Try now** is quicker.
+
 A capture is kept on the device first, then sent as a new file. When an answer is lost on the
-way, the viewer looks whether the file is there before it sends it again.
+way, the viewer looks whether the file was ever there before it sends it again. A capture that
+GitHub refuses by itself, for example under a rule against secrets in files, is marked as not
+sent and holds up no other; the person can edit, copy or remove it.
+
+Several tabs may be open. They share the notes and the queue and tell each other what they sent,
+only one of them sends at a time, and each keeps what is being typed in it apart (`src/app/prefs.ts`).
 
 ## How it is built
 
 | Folder | What it holds |
 | --- | --- |
 | `src/render/` | Markdown to a tree, and the tree to safe HTML text for whoever needs that. No React, no browser, no network. Exported as `@kastenflow/web-viewer/render`. |
-| `src/core/` | What is known of a note and of a vault: titles, days, tasks, links, folders. The same rules as the desktop app's. |
+| `src/core/` | What is known of a note and of a vault: titles, days, tasks, links, folders, files by name. The same rules as the desktop app's. |
 | `src/search/` | The search index and its queries. |
 | `src/github/`, `src/sync/` | GitHub's API, fetching what is new, sending what waits. |
 | `src/engine/` | The worker: it holds the notes, the index and their database, and has no network. |
@@ -129,7 +138,7 @@ way, the viewer looks whether the file is there before it sends it again.
 | `src/sw.ts` | The service worker: the page's own files, and what other apps share. |
 | `src/fake/` | A stand-in for GitHub in memory, for the tests and the sample notes. |
 
-The first load is about 170 kB compressed. KaTeX (about 80 kB and its fonts) loads with the
+The first load is about 180 kB compressed. KaTeX (about 80 kB and its fonts) loads with the
 first formula, and the sample notes only when somebody looks at them.
 
 ## Working on it
