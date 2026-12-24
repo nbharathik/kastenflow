@@ -6,6 +6,8 @@ import { AppShell } from "../../shell/AppShell";
 import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
+import { derive } from "../workspace/store-layout";
+import { initialLayout } from "../workspace/tabs";
 import { LibraryView } from "./LibraryView";
 
 const SEED = {
@@ -43,7 +45,8 @@ const titles = () => [...grid().querySelectorAll('[role="option"]')].map((o) => 
 
 beforeEach(() => {
   localStorage.clear();
-  useWorkspace.setState({ client: null, ready: false, notes: [], place: { view: "home" }, back: [], forward: [], recent: [], toasts: [] });
+  // Fresh tabs too: a tab that still shows the Library keeps what an earlier test typed in it.
+  useWorkspace.setState({ client: null, ready: false, notes: [], ...derive(initialLayout()), recent: [], toasts: [] });
   useShell.setState({ sidebarOpen: true, focusMode: false, paletteOpen: false, shortcutsOpen: false, panels: [], sourceOpen: false });
 });
 afterEach(cleanup);
