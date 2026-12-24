@@ -3,7 +3,9 @@
 // the page's errors under the editor.
 
 import { EditorView } from "@codemirror/view";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { undo } from "@codemirror/commands";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeBackend } from "../test-support/fake-frame";
@@ -65,6 +67,25 @@ describe("the files and the editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "app.js" }));
     await waitFor(() => expect(editorOf(container).state.doc.toString()).toBe("var a = 1;"));
     expect(container.querySelector(".kasten-author-name")?.textContent).toBe("app.js");
+  });
+
+  it("keeps the undo of the open file while its tab is hidden, and saves what was typed as it goes", async () => {
+    const author = new FakeAuthor();
+    const backend = new FakeBackend();
+    const tab = (shown: boolean) => (
+      <Activity mode={shown ? "visible" : "hidden"}>
+        <AuthorPane pagePath={PAGE} pageId="01SMART" title="Tracker" backend={backend} author={author} />
+      </Activity>
+    );
+    const { container, rerender } = render(tab(true));
+    await ready(container);
+    act(() => type(container, "<h1>Typed</h1>"));
+    await act(async () => rerender(tab(false)));
+    expect(author.disk.get("index.html")?.text).toBe("<h1>Typed</h1>");
+    await act(async () => rerender(tab(true)));
+    expect(editorOf(container).state.doc.toString()).toBe("<h1>Typed</h1>");
+    act(() => void undo(editorOf(container)));
+    expect(editorOf(container).state.doc.toString()).toBe("<h1>Hi</h1>");
   });
 
   it("makes a new file from the name typed right in the list", async () => {
