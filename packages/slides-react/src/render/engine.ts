@@ -3,7 +3,7 @@
 // that has one of these asks for the engine, and is drawn again once it is there.
 
 import { type Element, loadSlides, slidesLoaded } from "@kasten-slides/wasm";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 /** The elements that are drawn as the primitives the engine writes them out as. A formula is not one of them: KaTeX draws it (see `MathView`). */
 export const EXPANDED: ReadonlySet<string> = new Set(["code", "chat", "token-probs", "card-grid", "citation", "step-label", "embed", "video", "chart", "timer", "qr", "audio"]);
@@ -14,18 +14,27 @@ export const needsEngine = (elements: readonly Element[]): boolean => elements.s
 /** How the engine stands: there, on its way, or not to be had (what needs it is then a box with its name on it). */
 export type EngineState = "ready" | "loading" | "failed";
 
-/** The state of the engine, asking for it when it is needed. A load that failed is tried again by the next view that needs it. */
+const unchanging = () => () => {};
+
+/** Whether this is drawn where it can be drawn again: not so for markup that is made once, for a file or a picture. */
+const useLive = (): boolean => useSyncExternalStore(unchanging, () => true, () => false);
+
+/**
+ * The state of the engine, asking for it when it is needed. A load that failed is tried again by the next view that needs it. Markup
+ * that is made once cannot wait: without an engine what needs it is a box there, rather than nothing.
+ */
 export function useEngine(needed: boolean): EngineState {
-  const [state, setState] = useState<EngineState>(() => (slidesLoaded() ? "ready" : "loading"));
+  const live = useLive();
+  const [state, setState] = useState<EngineState>(() => (slidesLoaded() ? "ready" : live ? "loading" : "failed"));
   useEffect(() => {
     if (!needed || state !== "loading") return;
-    let live = true;
+    let shown = true;
     const settle = (next: EngineState) => () => {
-      if (live) setState(next);
+      if (shown) setState(next);
     };
     loadSlides().then(settle("ready"), settle("failed"));
     return () => {
-      live = false;
+      shown = false;
     };
   }, [needed, state]);
   return state;
