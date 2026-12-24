@@ -85,12 +85,13 @@ struct NewDeckOptions {
     examples: bool,
 }
 
-/// The pictures of a deck, by the paths it names them with.
-struct Pictures(HashMap<String, Vec<u8>>);
+/// The pictures of a deck, by the paths it names them with. Each is a piece of what the caller
+/// gave, not a copy: the pictures of a large deck are in memory often enough without it.
+struct Pictures<'a>(HashMap<String, &'a [u8]>);
 
-impl slides_pptx::Media for Pictures {
+impl slides_pptx::Media for Pictures<'_> {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
-        self.0.get(path).cloned()
+        self.0.get(path).map(|picture| picture.to_vec())
     }
 }
 
@@ -120,10 +121,10 @@ pub struct PptxFile {
 
 #[wasm_bindgen]
 impl PptxFile {
-    /// The `.pptx` file.
+    /// The `.pptx` file. It is handed over, not copied: asked for again, it is empty.
     #[wasm_bindgen(getter)]
-    pub fn bytes(&self) -> Vec<u8> {
-        self.bytes.clone()
+    pub fn bytes(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.bytes)
     }
 
     /// `[{"slide": ..., "element": ..., "message": ...}]` as JSON text.
@@ -342,7 +343,7 @@ impl SlidesEngine {
                     "the pictures are shorter than their lengths say",
                 ))
             })?;
-            pictures.insert(name, part.to_vec());
+            pictures.insert(name, part);
             at = end;
         }
         let defaults = slides_pptx::Options::default();
@@ -419,7 +420,7 @@ mod tests {
     #[test]
     fn exports_a_deck_as_a_zip_of_parts() {
         let engine = SlidesEngine::create("Deck", "Light", 3.0).unwrap();
-        let file = engine.export_pptx("{}", "[]", &[], &[]).unwrap();
+        let mut file = engine.export_pptx("{}", "[]", &[], &[]).unwrap();
         let bytes = file.bytes();
         assert_eq!(&bytes[..2], b"PK");
         let text = String::from_utf8_lossy(&bytes);
@@ -440,7 +441,7 @@ mod tests {
             )
             .unwrap();
         let count = |options: &str| {
-            let file = engine.export_pptx(options, "[]", &[], &[]).unwrap();
+            let mut file = engine.export_pptx(options, "[]", &[], &[]).unwrap();
             let bytes = file.bytes();
             let text = String::from_utf8_lossy(&bytes);
             (1..=4)

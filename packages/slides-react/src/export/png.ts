@@ -3,7 +3,7 @@
 // fonts and pictures the markup needs go into the SVG that holds it as data, since
 // an SVG that is drawn as an image loads nothing from outside.
 
-import type { Deck } from "@kasten-slides/wasm";
+import { type Deck, type Slide, picturePaths } from "@kasten-slides/wasm";
 import { createElement } from "react";
 
 import { nothingToShow } from "../present/plan.ts";
@@ -12,6 +12,7 @@ import { SlideView } from "../render/index.ts";
 import "../render/math.ts";
 import { engineFor } from "../render/engine.ts";
 import { katexStyles } from "./katex-css.ts";
+import { posterPaths } from "./posters.ts";
 import { type PrintPage, pagesOf } from "./print.tsx";
 import { rasterize } from "./raster.ts";
 import { slideStyles } from "./slide-css.ts";
@@ -71,16 +72,27 @@ export function dataUrlOf(path: string, bytes: Uint8Array): string {
   return `data:${type};base64,${btoa(binary)}`;
 }
 
+/** Reads one of the deck's pictures, by the path the deck names it with. */
+export type PictureReader = (path: string) => Promise<Uint8Array | undefined>;
+
 /** What makes the pictures; a test gives its own to stand in for the browser. */
 export interface PngTools {
   /** The pictures the deck names, by the path the deck uses. */
   images?: ReadonlyMap<string, Uint8Array>;
+  /** In place of `images`: reads one when a slide needs it, so that a deck of many large pictures is never in memory whole. */
+  read?: PictureReader;
   /** The id of the slide being edited. */
   current?: string;
   raster?: typeof rasterize;
   styles?: typeof slideStyles;
   katex?: typeof katexStyles;
   progress?: (done: number, total: number) => void;
+  /** Aborted when the person cancels: the next page is not begun. */
+  signal?: AbortSignal | undefined;
+  /** Told how many bytes each picture has, so that it can say when there are too many for a file. */
+  weigh?: (bytes: number) => void;
+  /** For a file that is worth nothing with a page missing: a page that cannot be drawn ends the export with these words, and is not left out. */
+  missing?: (page: PrintPage) => string;
 }
 
 export interface SlidePicture {
@@ -97,11 +109,36 @@ export interface PngResult {
 }
 
 /**
+ * The pictures a page needs, as data URLs by the paths the deck names them with: its slide's, and those its layout and the master draw
+ * behind it. Those of the page before are kept, since slides share a background or a logo, and the others let go.
+ */
+function pagePictures(deck: Deck, read: PictureReader): (slide: Slide) => Promise<ReadonlyMap<string, string>> {
+  let held = new Map<string, string>();
+  const absent = new Set<string>();
+  return async (slide) => {
+    const part: Deck = { ...deck, slides: [slide], theme: { ...deck.theme, layouts: (deck.theme.layouts ?? []).filter((layout) => layout.name === slide.layout) } };
+    const needed = new Map<string, string>();
+    await Promise.all(
+      [...new Set([...picturePaths(part), ...posterPaths(part)])].map(async (path) => {
+        if (absent.has(path)) return;
+        const known = held.get(path);
+        const bytes = known === undefined ? await read(path) : undefined;
+        const url = known ?? (bytes && dataUrlOf(path, bytes));
+        if (url === undefined) absent.add(path);
+        else needed.set(path, url);
+      }),
+    );
+    held = needed;
+    return needed;
+  };
+}
+
+/**
  * The pictures of the pages asked for, one after the other. A page the browser
  * cannot draw is left out and told of; when it can draw none, that is an error.
  */
 export async function slidePictures(deck: Deck, options: PngOptions, tools: PngTools = {}): Promise<PngResult> {
-  const { images = new Map<string, Uint8Array>(), current, raster = rasterize, styles = slideStyles, katex = katexStyles, progress } = tools;
+  const { images, read = async (path) => images?.get(path), current, raster = rasterize, styles = slideStyles, katex = katexStyles, progress, signal, weigh, missing: lost } = tools;
   const pages = pngPages(deck, options, current);
   const nothing = nothingToShow(deck, pages.length);
   if (nothing !== null) throw new Error(nothing);
@@ -109,14 +146,16 @@ export async function slidePictures(deck: Deck, options: PngOptions, tools: PngT
   // The server renderer is large and only this export needs it, so it is loaded when the first picture is asked for.
   const { renderToStaticMarkup } = await import("react-dom/server");
   const shown = deck.slides.filter((slide) => !slide.hidden).length;
-  const urls = new Map([...images].map(([path, bytes]) => [path, dataUrlOf(path, bytes)]));
-  const imageUrl = (src: string): string | undefined => urls.get(src);
+  const picturesOf = pagePictures(deck, read);
   const withStep = options.steps === "each";
   const pictures: SlidePicture[] = [];
   const warnings: string[] = [];
   const toldOf = new Set<string>();
   let done = 0;
   for (const page of pages) {
+    signal?.throwIfAborted();
+    const urls = await picturesOf(page.slide);
+    const imageUrl = (src: string): string | undefined => urls.get(src);
     const html = renderToStaticMarkup(createElement(SlideView, { deck, slide: page.slide, number: page.number, count: shown, step: page.step, mode: "export", imageUrl }));
     const { css, missing } = await styles(html);
     for (const font of missing) {
@@ -126,10 +165,17 @@ export async function slidePictures(deck: Deck, options: PngOptions, tools: PngT
     }
     const formulas = html.includes('class="katex') ? await katex(html) : null;
     const bytes = await raster(html, formulas ? `${css}\n${formulas}` : css, deck.size.w, deck.size.h, options.scale);
-    if (bytes) pictures.push({ name: entryName(page, deck.slides.length, withStep), bytes, number: page.number });
-    else warnings.push(`The picture of slide ${page.number}${page.step !== undefined && withStep ? ` (step ${page.step})` : ""} could not be drawn.`);
+    if (bytes) {
+      weigh?.(bytes.length);
+      pictures.push({ name: entryName(page, deck.slides.length, withStep), bytes, number: page.number });
+    } else if (lost) {
+      throw new Error(lost(page));
+    } else {
+      warnings.push(`The picture of slide ${page.number}${page.step !== undefined && withStep ? ` (step ${page.step})` : ""} could not be drawn.`);
+    }
     progress?.(++done, pages.length);
   }
+  signal?.throwIfAborted();
   if (pictures.length === 0) throw new Error("This browser cannot draw slides into pictures. Save as PDF from the print dialog instead.");
   return { pictures, warnings };
 }

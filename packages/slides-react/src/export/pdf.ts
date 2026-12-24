@@ -2,8 +2,6 @@
 // picture of the slide, drawn by the renderer the editor uses, so no print dialog can add a date, an address, margins or page
 // numbers, or leave the colours out. The file is written here: a page, a picture and the table that finds them.
 
-import { loadImage } from "./raster.ts";
-
 /** One page's picture, as JPEG bytes and its size in pixels. */
 export interface JpegPage {
   jpeg: Uint8Array;
@@ -61,25 +59,4 @@ export function pdfOf(pages: readonly JpegPage[], width: number, height: number)
     at += part.length;
   }
   return file;
-}
-
-/** A slide's PNG as the JPEG a PDF can hold, on white; null when this browser cannot make one. */
-export async function jpegOf(png: Uint8Array): Promise<JpegPage | null> {
-  const url = URL.createObjectURL(new Blob([png as BlobPart], { type: "image/png" }));
-  try {
-    const image = await loadImage(url);
-    if (!image) return null;
-    const canvas = document.createElement("canvas");
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    const context = canvas.getContext("2d");
-    if (!context) return null;
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0);
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.94));
-    return blob ? { jpeg: new Uint8Array(await blob.arrayBuffer()), w: canvas.width, h: canvas.height } : null;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
 }

@@ -88,6 +88,16 @@ describe("the calls the driver makes", () => {
     expect(() => api.pages({ scope: "current", steps: "final", current: 40 })).toThrow("There is no slide 41: the deck has 12.");
   });
 
+  it("say that every slide is hidden, rather than list no pictures", async () => {
+    const api = createApi(document.createElement("div"));
+    const deck = JSON.parse(composites) as { slides: { hidden?: boolean }[] };
+    for (const slide of deck.slides) slide.hidden = true;
+    await api.load(JSON.stringify(deck));
+    expect(() => api.pages({ scope: "all", steps: "final" })).toThrow("Every slide in this deck is hidden");
+    // One that is asked for by its number is drawn all the same.
+    expect(api.pages({ scope: "current", steps: "final", current: 5 })).toHaveLength(1);
+  });
+
   it("lay the deck out for printing and take it away again", async () => {
     const { api } = await opened();
     const printed = await api.print({ steps: "final", notes: false });

@@ -106,6 +106,17 @@ describe("the pictures of a deck", () => {
     expect(seen[0]).toContain("data:image/png;base64,AQID");
   });
 
+  it("are read when a page needs them, and once while the pages after it need them too", async () => {
+    const deck = await deckOf();
+    const image = (id: string, src: string) => ({ type: "image", id, x: 0, y: 0, w: 10, h: 10, src });
+    (deck.slides[1]!.elements as unknown[]).push(image("e-7", "assets/pic.png"), image("e-8", "assets/late.png"));
+    const order: string[] = [];
+    const read = async (path: string) => (order.push(path), path.endsWith("late.png") ? undefined : Uint8Array.from([1, 2, 3]));
+    const raster = async (html: string) => (order.push(`drawn with ${html.split("data:image/png;base64,AQID").length - 1}`), bytesOf("x"));
+    await slidePictures(deck, options(), tools({ read, raster }));
+    expect(order).toEqual(["assets/pic.png", "drawn with 1", "assets/late.png", "drawn with 1", "drawn with 0"]);
+  });
+
   it("carry KaTeX's style when a slide has a formula", async () => {
     const deck = await deckOf();
     (deck.slides[0]!.elements as unknown[]).push({ type: "math", id: "e-9", x: 40, y: 200, w: 300, h: 80, latex: "x^2 + y^2" });
@@ -130,6 +141,21 @@ describe("the pictures of a deck", () => {
     const { pictures, warnings } = await slidePictures(await deckOf(), options(), tools({ raster }));
     expect(pictures.map((p) => p.name)).toEqual(["slide-01.png", "slide-03.png"]);
     expect(warnings.join(" ")).toContain("slide 2");
+  });
+
+  it("are not made at all when one page cannot be drawn, for a file that is worth nothing without it", async () => {
+    let n = 0;
+    const raster = async () => (++n === 2 ? null : bytesOf("ok"));
+    await expect(slidePictures(await deckOf(), options(), tools({ raster, missing: (page) => `Slide ${page.number} is missing.` }))).rejects.toThrow("Slide 2 is missing.");
+    expect(n).toBe(2);
+  });
+
+  it("stop at the page that is being drawn when they are cancelled", async () => {
+    const stop = new AbortController();
+    let n = 0;
+    const raster = async () => (n++, stop.abort(), bytesOf("ok"));
+    await expect(slidePictures(await deckOf(), options(), tools({ raster, signal: stop.signal }))).rejects.toThrow();
+    expect(n).toBe(1);
   });
 
   it("cannot be made at all in a browser that draws none, and that is an error a person can read", async () => {
