@@ -2,8 +2,10 @@
 
 import { createElement, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 
+import { isDay } from "../core/dates";
 import type { NoteInfo } from "../core/note";
-import { useApp } from "./context";
+import { dayName } from "../core/vault";
+import { useApp, useToday } from "./context";
 import { ICONS, type IconName } from "./icons";
 import { toHash, type Route } from "./routes";
 
@@ -24,6 +26,12 @@ export function NoteIcon({ note }: { note: Pick<NoteInfo, "icon" | "kind"> }) {
   // Anything longer than an emoji is a file or a word the app does not draw either.
   if (note.icon && !name && [...note.icon].length <= 8 && !/[A-Za-z0-9/.]/.test(note.icon)) return <span className="emoji" aria-hidden="true">{note.icon}</span>;
   return <Icon name={KIND_ICONS[note.kind] ?? "page"} className="soft" />;
+}
+
+/** A note's title; a journal page is called by its day. */
+export function Title({ of }: { of: string }) {
+  const today = useToday();
+  return isDay(of) ? dayName(of, today, "long") : of;
 }
 
 /** A link to another screen. It is a real link, so it can be long-pressed and read out as one. */
