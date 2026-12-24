@@ -104,6 +104,44 @@ describe("pasted files", () => {
   });
 });
 
+describe("many files at once", () => {
+  it("are kept one after the other, and go in together", async () => {
+    let now = 0;
+    let most = 0;
+    const files: FileProvider = {
+      save: async (file) => {
+        most = Math.max(most, ++now);
+        await new Promise((done) => setTimeout(done, 1));
+        now--;
+        return `../assets/${file.name}`;
+      },
+      url: (src) => src,
+    };
+    const note = await open("Photos:\n", files);
+    const going = insertFiles(view(), files, ["a.png", "b.png", "c.png"].map(png), caretIn("Photos", 0));
+    expect(root!.querySelector(".kasten-saving")!.textContent).toBe("Saving 3 files…");
+    await going;
+    expect(most).toBe(1);
+    expect(note.save()).toBe("Photos:\n\n![](../assets/a.png)\n\n![](../assets/b.png)\n\n![](../assets/c.png)\n");
+  });
+
+  it("are handed to the page's owner when the page was left meanwhile", async () => {
+    let finish = () => {};
+    const slow = new Promise<void>((done) => (finish = done));
+    const late = vi.fn();
+    const files: FileProvider = { save: async (file) => (await slow, `../assets/${file.name}`), url: (src) => src, late };
+    await open("Photos:\n", files);
+    const going = insertFiles(view(), files, [png("a b.png"), new File(["x"], "Plan [v2].pdf", { type: "application/pdf" })], caretIn("Photos", 0));
+    const gone = view();
+    await crepe!.destroy();
+    crepe = undefined;
+    expect(gone.isDestroyed).toBe(true);
+    finish();
+    await going;
+    expect(late).toHaveBeenCalledWith(["![](<../assets/a b.png>)", "[Plan \\[v2\\].pdf](<../assets/Plan [v2].pdf>)"]);
+  });
+});
+
 describe("the File command", () => {
   it("attaches the files picked in the system's picker", async () => {
     const files = provider({ "Trip budget.xlsx": "../assets/trip-budget.xlsx" });

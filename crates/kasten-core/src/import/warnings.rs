@@ -19,6 +19,7 @@ pub(crate) enum Warn {
     Highlights,
     Checkboxes,
     NoteType,
+    LooseFiles,
     OriginalId,
     BadFrontmatter,
     // Not brought over, or not as it was.
@@ -36,6 +37,7 @@ pub(crate) enum Warn {
     PictureSizes,
     DateDetails,
     AppData,
+    Trashed,
     TimeLogs,
     EmptyPages,
     OtherFormats,
@@ -83,6 +85,13 @@ impl Warnings {
     /// From now on, and for what was said so far, nothing about `what`.
     pub fn hush(&mut self, what: &str) {
         self.quiet.insert(what.to_owned());
+    }
+
+    /// Whether something was told about `what` under `warn`.
+    pub fn has(&self, warn: Warn, what: &str) -> bool {
+        self.by
+            .get(&warn)
+            .is_some_and(|all| all.iter().any(|item| item == what))
     }
 
     /// Everything to tell, the changes first.
@@ -237,7 +246,16 @@ fn sentence(warn: Warn, n: usize, items: &[String]) -> String {
             plural(n, "page had", "pages had"),
             if many { "them" } else { "it" }
         ),
+        Warn::Trashed => format!(
+            "{} in the other app's trash and {was} not brought over: {list}.",
+            plural(n, "card or board was", "cards and boards were")
+        ),
         Warn::TimeLogs => format!("Clock times (LOGBOOK) on {pages} were left out: {list}."),
+        Warn::LooseFiles => format!(
+            "No page shows or links to {}. {} kept with the project's files: {list}.",
+            plural(n, "file", "files"),
+            if many { "They are" } else { "It is" },
+        ),
         Warn::OtherFormats => format!(
             "{} in a format KastenFlow does not open. {} kept with the project's files as {}: {list}.",
             plural(n, "file is", "files are"),

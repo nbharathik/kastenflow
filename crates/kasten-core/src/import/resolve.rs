@@ -85,7 +85,12 @@ impl Resolver {
 
     /// A file at `rel` in the source, now at `path` in the vault.
     pub fn add_file(&mut self, rel: &str, path: &str) {
-        self.add(rel, Target::File(path.to_owned()));
+        let target = Target::File(path.to_owned());
+        // `[[sketch.excalidraw]]` is `sketch.excalidraw.md`, which is no page here.
+        if without_md(rel) != rel {
+            self.add(without_md(rel), target.clone());
+        }
+        self.add(rel, target);
     }
 
     /// A canvas at `rel` in the source, now the board at `path`.
@@ -197,7 +202,7 @@ fn external(destination: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c))
 }
 
-fn is_image(path: &str) -> bool {
+pub(crate) fn is_image(path: &str) -> bool {
     let ext = path.rsplit_once('.').map(|(_, e)| e.to_lowercase());
     matches!(
         ext.as_deref(),
@@ -233,7 +238,8 @@ fn to_note(
         let written = written.trim();
         let title = title.to_lowercase();
         let same = |words: &str| without_md(words).to_lowercase() == title;
-        (!same(written) && !same(name_of(written))).then(|| written.to_owned())
+        // What is shown whole has no words of its own.
+        (!embed && !same(written) && !same(name_of(written))).then(|| written.to_owned())
     });
     wiki_link(embed, title, heading, shown.as_deref(), pipe)
 }

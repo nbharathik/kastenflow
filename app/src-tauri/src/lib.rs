@@ -30,6 +30,7 @@ mod mcp_setup;
 mod meaning;
 mod notify;
 mod open_vault;
+mod own_files;
 mod plugins;
 mod popups;
 mod poster;

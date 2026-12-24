@@ -1,14 +1,19 @@
 // "Back up now": it always answers, one plain sentence whichever way it went
-// (done, nothing to do, or the reason). Also opening the backup on GitHub.
+// (done, nothing to do, or the reason with the way on). Also opening the backup
+// on GitHub.
 
 import { invoke } from "@tauri-apps/api/core";
 
 import { openUrl } from "../../lib/api";
 import type { BackUpNow, NotBackedUp } from "../../lib/vault/backup-types";
+import type { NoticeMore } from "../workspace/notices";
 import { writeEverything } from "../workspace/page/before-exit";
 import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
-import { message } from "./parts";
+import { openSettingsAt } from "../workspace/views/settings/jump";
+import { runGetLatest } from "./latest";
+import { tellDone, tellNotDone } from "./not-done";
+import { showBackup } from "./popover-state";
 import { useBackupStatus } from "./use-backup-status";
 
 const plural = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
@@ -20,13 +25,31 @@ function reason(why: NotBackedUp): string {
     case "noBackup":
       return "No backup is set up yet.";
     case "notConfirmed":
-      return "This computer has not checked the backup this vault points to yet. Open Backup in Settings to check it.";
+      return "This computer has not confirmed the backup this vault points to yet. Confirm it in Settings, Backup.";
     case "lostHistory":
       return "The backup on GitHub is missing some of your history, so nothing was sent. Save this computer's full history as a separate copy on GitHub first.";
     case "behind":
       return "The backup has changes from another computer. Get the latest first, then back up.";
     case "failed":
       return why.message;
+  }
+}
+
+/** What the person can do about it, on the notice. */
+function wayOn(why: NotBackedUp): NoticeMore {
+  switch (why.kind) {
+    case "noHistory":
+      return { action: { label: "Open settings", run: () => openSettingsAt({ group: "history" }) } };
+    case "noBackup":
+      return { action: { label: "Set up backup", run: () => void import("./open-wizard").then((m) => m.openWizard()) } };
+    case "notConfirmed":
+      return { failed: true, action: { label: "Open settings", run: () => openSettingsAt({ group: "backup" }) } };
+    case "lostHistory":
+      return { failed: true, action: { label: "Choose", run: showBackup } };
+    case "behind":
+      return { failed: true, action: { label: "Get latest", run: () => void runGetLatest() } };
+    case "failed":
+      return { failed: true, again: () => void runBackUpNow() };
   }
 }
 
@@ -44,15 +67,14 @@ export function sayBackUpNow(answer: BackUpNow): string {
 
 /** Writes what is typed, backs up, and says how it went. Answers the answer, or null on an error. */
 export async function runBackUpNow(): Promise<BackUpNow | null> {
-  const { toast } = useWorkspace.getState();
   try {
-    await writeEverything();
+    const left = await writeEverything();
     const answer = await invoke<BackUpNow>("backup_now");
-    const set = answer.answer === "not" && answer.reason.kind === "noBackup";
-    toast(sayBackUpNow(answer), set ? { label: "Set up backup", run: () => void import("./open-wizard").then((m) => m.openWizard()) } : undefined);
+    if (answer.answer === "not") useWorkspace.getState().toast(sayBackUpNow(answer), wayOn(answer.reason));
+    else tellDone(sayBackUpNow(answer), left);
     return answer;
   } catch (err) {
-    toast(message(err), "failed");
+    tellNotDone(err, () => void runBackUpNow());
     return null;
   } finally {
     void useVaultStatus.getState().refresh();

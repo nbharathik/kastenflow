@@ -1,0 +1,164 @@
+// A large paste, handed out a part at a time: a text is cut where its blocks
+// are (paste-cuts.ts) and each part read as Markdown, formatted text is handed
+// out by its blocks. A list or a table that is too large for one part comes as
+// several, of which the later ones go on with the first.
+
+import { Fragment, Slice, type Node } from "@milkdown/kit/prose/model";
+
+import type { Pasted, Rest } from "../markdown/arrivals";
+import { loadMarkdown, type MarkdownCodec } from "../markdown/lossless";
+import { cutsOf, definitionsOf, named, type Cut } from "./paste-cuts";
+
+export interface Part {
+  nodes: Node[];
+  /** Its first block is more of the block before it: the next items of a list, the next rows of a table. */
+  joins: boolean;
+  /** Its blocks with the Markdown they were pasted as; null for formatted text. */
+  own: Pasted<Node> | null;
+}
+
+export interface Feed {
+  /** The first blocks and the last ones: they go in at once, together, and join the line they are pasted in as a short paste does. */
+  readonly first: Part;
+  readonly last: Part;
+  /** How far the first and the last block are open to that line, as in a `Slice`. */
+  readonly open: { start: number; end: number };
+  /** The next blocks between them, about `size` of them (in characters); null when that was all. */
+  next(size: number): Part | null;
+  /** Whether the last part ended in the middle of a block, so that what is still to come cannot be written by itself. */
+  readonly midway: boolean;
+  /** The Markdown of what is still to come. */
+  rest(): Rest | null;
+}
+
+/** Lines of one paragraph are parted only when no block ends within this many times the size asked for, and a last block larger than
+ * that does not go in at once. */
+const STRETCH = 4;
+
+/** `pasted`, a long text, read as Markdown. `empty` makes the paragraph the caret is left in when the text does not end in one that is short. */
+export function textFeed(codec: MarkdownCodec<Node>, pasted: string, empty: () => Node, size: number): Feed | null {
+  const text = pasted.replace(/\r\n?/g, "\n");
+  const cuts = cutsOf(text);
+  const definitions = definitionsOf(text);
+  const read = (from: number, to: number) => {
+    const part = text.slice(from, to);
+    const { nodes, snapshot } = loadMarkdown(codec, part, named(part, definitions));
+    return { nodes, units: snapshot.units, context: snapshot.context, tail: snapshot.tail };
+  };
+
+  let k = 0;
+  /** The next cut to make for a part of about `size` from `from`; the end when there is none. */
+  const cutAfter = (from: number, size: number): Cut => {
+    const end: Cut = { at: text.length, kind: "block" };
+    while (k < cuts.length && cuts[k]!.at < from + size) k++;
+    const near = cuts[k] ?? end;
+    if (near.kind !== "line") return near;
+    for (let i = k; i < cuts.length && cuts[i]!.at < from + size * STRETCH; i++) if (cuts[i]!.kind !== "line") return cuts[i]!;
+    return near;
+  };
+
+  let cut = cutAfter(0, size);
+  let first = read(0, cut.at);
+  // Definitions and the like show nothing: the first part has a block that does.
+  while (first.nodes.length === 0 && cut.at < text.length) first = read(0, (cut = cutAfter(cut.at, size)).at);
+  if (first.nodes.length === 0 || cut.at >= text.length) return null;
+
+  let end = text.length;
+  let last: ReturnType<typeof read> | null = null;
+  for (let i = cuts.length - 1; i >= 0 && cuts[i]!.at >= cut.at && text.length - cuts[i]!.at < size * STRETCH && !last; i--) {
+    if (cuts[i]!.kind !== "block") continue;
+    const tail = read(cuts[i]!.at, text.length);
+    if (tail.nodes.length > 0) [last, end] = [tail, cuts[i]!.at];
+  }
+  const lastNodes = last?.nodes ?? [empty()];
+  const { openStart: start, openEnd } = Slice.maxOpen(Fragment.from([...first.nodes, ...lastNodes]));
+
+  let { at, kind } = cut;
+  let gap = first.tail;
+  return {
+    first: { nodes: first.nodes, joins: false, own: first },
+    last: { nodes: lastNodes, joins: false, own: last },
+    open: { start, end: openEnd },
+    midway: false,
+    next(size) {
+      if (at >= end) return null;
+      const joins = kind === "item";
+      const to = cutAfter(at, size);
+      const part = read(at, Math.min(to.at, end));
+      const units = part.units.map((u, i) => (i === 0 ? { ...u, gap: gap + u.gap } : u));
+      gap = part.tail;
+      ({ at, kind } = to);
+      return { nodes: part.nodes, joins, own: { units, context: part.context } };
+    },
+    rest: () => (at >= end ? null : { gap, src: text.slice(at, end).trimEnd(), joins: kind === "item" }),
+  };
+}
+
+/** Blocks that are handed out by what is in them when they are large. */
+const DIVIDED = new Set(["bullet_list", "ordered_list", "table", "blockquote"]);
+const LISTS = new Set(["bullet_list", "ordered_list"]);
+
+/** What a block costs to draw, told in characters: each block in it is about as much work as a line of text. */
+export function weightOf(node: Node): number {
+  let blocks = 1;
+  node.descendants((child) => void (child.isBlock && blocks++));
+  return node.nodeSize + blocks * 60;
+}
+
+/** `slice`, long formatted text as the editor read it, by its blocks. */
+export function sliceFeed(codec: MarkdownCodec<Node>, slice: Slice, empty: () => Node, size: number): Feed | null {
+  const nodes: Node[] = [];
+  slice.content.forEach((node) => void nodes.push(node));
+  const weights = nodes.map(weightOf);
+  const small = (i: number) => weights[i]! < size * STRETCH || !DIVIDED.has(nodes[i]!.type.name);
+  const list = (i: number) => LISTS.has(nodes[i]?.type.name ?? "");
+
+  // Two lists one after the other are written as two only when they are written together, so nothing is cut between them.
+  let end = nodes.length;
+  const last = end > 1 && weights[end - 1]! < size * STRETCH && !(list(end - 1) && list(end - 2)) ? nodes[--end]! : null;
+  let i = 0;
+  /** How much of the large block `nodes[i]` is handed out. */
+  let inside = 0;
+  const next = (size: number): Part | null => {
+    if (i >= end) return null;
+    const joins = inside > 0;
+    const out: Node[] = [];
+    let weight = 0;
+    while (i < end && (weight < size || (out.length > 0 && inside === 0 && list(i) && list(i - 1)))) {
+      const node = nodes[i]!;
+      if (inside === 0 && small(i)) {
+        out.push(node);
+        weight += weights[i++]!;
+        continue;
+      }
+      const children: Node[] = [];
+      // A table has a row under its header from the start.
+      while (inside < node.childCount && (weight < size || (!joins && children.length < 2))) {
+        const child = node.child(inside++);
+        children.push(child);
+        weight += weightOf(child);
+      }
+      out.push(node.copy(Fragment.from(children)));
+      if (inside < node.childCount) break;
+      inside = 0;
+      i++;
+    }
+    return { nodes: out, joins, own: null };
+  };
+
+  const first = next(size);
+  if (!first || i >= end) return null;
+  return {
+    first,
+    last: { nodes: [last ?? empty()], joins: false, own: null },
+    open: { start: slice.openStart, end: last ? slice.openEnd : 1 },
+    next,
+    get midway() {
+      return inside > 0;
+    },
+    rest() {
+      if (i >= end) return null;
+      return { gap: "", src: codec.serialize(nodes.slice(i, end)).trim(), joins: false };
+    },
+  };
+}

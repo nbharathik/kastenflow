@@ -9,7 +9,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import type { ChangedFile, CommitInfo, NoteMeta, VaultClient } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
-import { writeEverything } from "../workspace/page/before-exit";
+import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { titleOf } from "../workspace/names";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
@@ -127,7 +127,7 @@ function RestoreVault({ commit }: { commit: CommitInfo }) {
     if (!client) return;
     setBusy(true);
     try {
-      await writeEverything();
+      await writeEverythingOrStop();
       const done = await client.restoreVault(commit.id);
       await reloadLists();
       const when = new Date(commit.time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

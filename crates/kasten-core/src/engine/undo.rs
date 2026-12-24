@@ -323,10 +323,12 @@ impl Kasten {
                     done.put_back();
                     return Err(err);
                 }
-                if let Some((from, _)) = &project
-                    && let Ok(folder) = vault.tracked_file(from)
-                {
-                    crate::trash::remove_empty(&folder);
+                if let Some((from, _)) = &project {
+                    if from.starts_with(".trash/") {
+                        crate::trash::tidy(vault, from);
+                    } else if let Ok(folder) = vault.tracked_file(from) {
+                        crate::trash::remove_empty(&folder);
+                    }
                 }
                 Ok(Change {
                     value: None,

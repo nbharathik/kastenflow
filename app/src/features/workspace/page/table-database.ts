@@ -63,7 +63,7 @@ async function turn(client: VaultClient, session: PageSession, note: NoteMeta | 
   // Everything typed is written first: the batch edits the saved page, and nothing else writes it meanwhile.
   passTyping(session);
   await writeEverything();
-  if (session.busy) return { error: "The page could not be saved first, so nothing was changed. Try again in a moment." };
+  if (session.unsaved) return { error: "The page could not be saved first, so nothing was changed. Try again in a moment." };
   let file: string;
   let run: BatchRun;
   try {

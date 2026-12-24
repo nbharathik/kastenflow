@@ -8,12 +8,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+use crate::own_files;
 
 const FILE: &str = "smart-pages.json";
 
@@ -73,29 +74,17 @@ pub fn dir_for<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<PathBuf> 
 }
 
 fn load(dir: &Path) -> Stored {
-    fs::read_to_string(file(dir))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+    own_files::load(&file(dir))
 }
 
 /// Reads the file, lets `change` edit it, and writes it only if it changed.
 fn update(dir: &Path, change: impl FnOnce(&mut Stored) -> bool) -> Result<(), String> {
     let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut stored = load(dir);
+    let mut stored: Stored = own_files::to_change(&file(dir)).map_err(|e| e.to_string())?;
     if !change(&mut stored) {
         return Ok(());
     }
-    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let text = serde_json::to_string_pretty(&stored).map_err(|e| e.to_string())?;
-    let target = file(dir);
-    let temp = dir.join(format!("{FILE}.tmp"));
-    // Flushed before the rename, so a power cut leaves the old file or the new one.
-    let mut out = fs::File::create(&temp).map_err(|e| e.to_string())?;
-    out.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
-    out.sync_all().map_err(|e| e.to_string())?;
-    drop(out);
-    fs::rename(&temp, &target).map_err(|e| e.to_string())
+    own_files::save(&file(dir), &stored).map_err(|e| e.to_string())
 }
 
 fn read<T>(dir: Option<&Path>, none: T, from: impl FnOnce(&Stored) -> T) -> T {

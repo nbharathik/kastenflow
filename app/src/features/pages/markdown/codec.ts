@@ -20,6 +20,8 @@ export interface MarkdownCodec<N> {
    * editor adds to a document that would otherwise be empty. Defaults to
    * serializing it. */
   isBlank?(node: N): boolean;
+  /** What the node holds (its words, pictures, links to pages), to tell one block from another. Optional. */
+  contentOf?(node: N): string;
   /** Offered a block the editor changed: its old source (lines ended by `\n`), the node
    * now, and the text the serializer wrote for it. Returns that text said in the old
    * source's own bytes where it can, else null to keep the serializer's. Optional. */
@@ -33,6 +35,8 @@ export interface Unit<N> {
   src: string;
   /** What the editor shows for it; empty for blocks it cannot display. */
   nodes: N[];
+  /** The large paste it came with (arrivals.ts); none for a block of the note as it was opened. */
+  from?: object;
 }
 
 export interface Snapshot<N> {

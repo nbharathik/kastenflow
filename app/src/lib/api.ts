@@ -15,6 +15,8 @@ export interface AppInfo {
   coreVersion: string;
   appVersion: string;
   vault: VaultPath | null;
+  /** With no vault: why it is not known which one was open, when the app's own settings did not read. */
+  problem?: string | null;
   /** This program, which serves MCP when started with `--mcp`. */
   exe?: string | null;
   /** Where this build's releases are listed. */

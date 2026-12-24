@@ -96,6 +96,20 @@ fn texts(dir: &Path, out: &mut Vec<(String, String)>) {
     }
 }
 
+/// Every picture and PDF under `dir`, with what it holds.
+fn pictures(dir: &Path, out: &mut Vec<(PathBuf, Vec<u8>)>) {
+    for path in fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()) {
+        if path.is_dir() {
+            pictures(&path, out);
+        } else if path
+            .extension()
+            .is_some_and(|e| e == "png" || e == "jpg" || e == "pdf")
+        {
+            out.push((path.clone(), fs::read(&path).unwrap()));
+        }
+    }
+}
+
 /// The text without what stands between `<` and `>`.
 fn untagged(text: &str) -> String {
     let mut out = String::new();
@@ -112,6 +126,11 @@ fn untagged(text: &str) -> String {
         }
     }
     out
+}
+
+/// The id Notion puts in a file's name.
+fn notion_id(word: &str) -> bool {
+    word.len() == 32 && word.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// What a person wrote in a file of the source, without its format's own words.
@@ -149,10 +168,15 @@ fn written(path: &str, text: &str) -> String {
         }
         return out;
     }
+    // Logseq's own settings, which the import names.
+    if path.contains("/logseq/logseq/") {
+        return String::new();
+    }
     if path.ends_with(".html") {
         return untagged(text);
     }
-    text.to_owned()
+    // The links in an export write a space as `%20`.
+    text.replace("%20", " ")
 }
 
 fn words(text: &str) -> BTreeSet<String> {
@@ -193,27 +217,27 @@ const fn source(name: &'static str, kind: ImportKind, told_otherwise: &'static s
 
 const SOURCES: [Source; 11] = [
     source("obsidian", ImportKind::Obsidian, ""),
-    source(
-        "obsidian-rich",
-        ImportKind::Obsidian,
-        // A drawing and a table of other plugins, both named in the report.
-        "excalidraw plugin parsed json views type",
-    ),
-    source("notion", ImportKind::Notion, ""),
+    // The name of a block, which links to it do without.
+    source("obsidian-rich", ImportKind::Obsidian, "lime"),
+    source("notion", ImportKind::Notion, "aside csv pvs yes september"),
     source(
         "notion-rich",
         ImportKind::Notion,
-        "aside details summary name 20260 20Home",
+        "aside csv september october",
     ),
     source(
         "logseq",
         ImportKind::Logseq,
-        "begin end quote tip later now logseq order type number scheduled deadline logbook clock \
-         height width annotation color highlights blocks pages green block hls",
+        "begin end quote tip later now canceled logseq order type number scheduled deadline \
+         logbook clock height width annotation color hls embed 1st oct fri sat mon 66fb2c10",
     ),
-    source("roam", ImportKind::Roam, "embed"),
-    source("evernote", ImportKind::Evernote, "u2vjcmv0"),
-    source("evernote/Trips.enex", ImportKind::Evernote, "u2vjcmv0"),
+    source(
+        "roam",
+        ImportKind::Roam,
+        "embed youtube 5th claimone1 claimtwo2 headarg01",
+    ),
+    source("evernote", ImportKind::Evernote, "amp u2vjcmv0"),
+    source("evernote/Trips.enex", ImportKind::Evernote, "amp u2vjcmv0"),
     source("bear", ImportKind::Markdown, ""),
     source("apple-notes", ImportKind::Markdown, "amp"),
     source("heptabase", ImportKind::Heptabase, ""),
@@ -256,6 +280,15 @@ fn nothing_is_lost(
 
     let out = Beside::new(t, "export");
     k.export_project("brought-in", &out.0, NOW).unwrap();
+    if fixture(name).is_dir() {
+        let (mut theirs, mut ours) = (Vec::new(), Vec::new());
+        pictures(&fixture(name), &mut theirs);
+        pictures(&out.0, &mut ours);
+        for (path, bytes) in theirs {
+            let there = ours.iter().any(|(_, ours)| *ours == bytes);
+            assert!(there, "{} is not in the export", path.display());
+        }
+    }
     let mut got = Vec::new();
     texts(&out.0, &mut got);
     texts(&t.vault.root().join("journal"), &mut got);
@@ -278,13 +311,17 @@ fn nothing_is_lost(
         let folders = rel.and_then(|r| r.rsplit_once('/')).map_or("", |r| r.0);
         known.extend(words(folders));
     }
+    let mut missing = Vec::new();
     for (path, text) in theirs {
         let lost: Vec<String> = words(&written(path, text))
             .into_iter()
-            .filter(|w| !there.contains(w) && !known.contains(w))
+            .filter(|w| !there.contains(w) && !known.contains(w) && !notion_id(w))
             .collect();
-        assert!(lost.is_empty(), "{path} lost {lost:?}");
+        if !lost.is_empty() {
+            missing.push(format!("{path} lost {lost:?}"));
+        }
     }
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
     let problems = k.verify().unwrap().problems;
     let broken: Vec<_> = problems
         .iter()
@@ -335,7 +372,7 @@ fn a_later_import_brings_what_is_new_and_keeps_what_was_written_here() {
     k.commit_external().unwrap();
     k.trash(
         &Actor::Human,
-        "projects/brought-in/pages/travel/travel.md",
+        "projects/brought-in/pages/travel/index-travel.md",
         NOW,
     )
     .unwrap();

@@ -5,10 +5,11 @@
 import { fireEvent, waitFor, within } from "@testing-library/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LAST_RESULT } from "../../../../../browser-extension/src/background";
+import { sendNow } from "../../../../../browser-extension/src/background";
 import type { PageRead, Tab } from "../../../../../browser-extension/src/env";
 import { startPopup, type PopupEnv } from "../../../../../browser-extension/src/popup";
-import { READ, TAB, kasten, memory, type Answer, type Call } from "./kit";
+import { FULL, type Clip } from "../../../../../browser-extension/src/waiting";
+import { READ, TAB, browser, kasten, kept, memory, type Answer, type Call } from "./kit";
 
 const TOKEN = "tok-43-characters-long-0123456789abcdefghi";
 let root: HTMLElement;
@@ -32,6 +33,7 @@ function open(stored: Record<string, unknown> = { token: TOKEN, vault: "Notes" }
     activeTab: () => Promise.resolve("tab" in options ? options.tab : TAB),
     read: () => Promise.resolve("page" in options ? (options.page ?? null) : READ),
     send: fake.send,
+    sendWaiting: () => sendNow(browser(storage, fake.send).env),
     clearBadge,
     close,
     browser: "Edge",
@@ -292,7 +294,8 @@ describe("a paired browser", () => {
     fireEvent.submit(root.querySelector("form")!);
     await waitFor(() => expect(within_().getByLabelText("Pairing code")).toBeTruthy());
     expect(storage.data["token"]).toBeUndefined();
-    expect(within_().getByRole("alert").textContent).toBe("Pair again.");
+    expect(within_().getByRole("alert").textContent).toBe("Pair again. “Slip-box basics” waits in this browser. It is sent once the browser is paired.");
+    expect(await within_().findByText("One clip waits in this browser for KastenFlow:")).toBeTruthy();
   });
 
   it("says Kasten is not there, and tries again when asked", async () => {
@@ -300,11 +303,82 @@ describe("a paired browser", () => {
     const { started, fake } = open(undefined, () => (closed ? "closed" : undefined));
     await started;
     expect((await within_().findByRole("alert")).textContent).toContain("KastenFlow did not answer at 127.0.0.1:7434");
-    expect(within_().queryByLabelText("Title")).toBeNull();
     closed = false;
     press("Try again");
-    expect(await within_().findByLabelText("Title")).toBeTruthy();
+    expect(await within_().findByRole("button", { name: "Send to KastenFlow" })).toBeTruthy();
     expect(fake.calls.filter((c) => c.path === "/v1/targets")).toHaveLength(2);
+  });
+
+  it("keeps a clip while Kasten is closed, for the place that was used last, and sends it when it opens next", async () => {
+    let closed = true;
+    const { started, storage } = open({ token: TOKEN, vault: "Notes", lastTarget: { kind: "project", project: "trip" } }, () => (closed ? "closed" : undefined));
+    await started;
+    const where = within_().getByLabelText("Send to") as HTMLSelectElement;
+    expect([...where.options].map((o) => o.value)).toEqual(["inbox", "project:trip"]);
+    expect(where.value).toBe("project:trip");
+    press("Keep for KastenFlow");
+    await waitFor(() => expect(within_().getByRole("button", { name: "Done" }).hidden).toBe(false));
+    expect(within_().getByText("“Slip-box basics” waits in this browser. It is sent with your next clip, when you open this popup, or when the browser starts.")).toBeTruthy();
+    expect(kept<Clip>(storage, "clip:")).toMatchObject([{ request: { url: TAB.url, target: { kind: "project", project: "trip" } } }]);
+
+    // The next time it is still closed: the clip is listed. Then Kasten is there.
+    root.replaceChildren();
+    const next = open(storage.data, () => (closed ? "closed" : undefined));
+    await next.started;
+    expect(await within_().findByText("One clip waits in this browser for KastenFlow:")).toBeTruthy();
+    closed = false;
+    press("Try again");
+    expect(await within_().findByText("Sent to trip: Slip-box basics")).toBeTruthy();
+    expect(kept(next.storage, "clip:")).toEqual([]);
+  });
+
+  it("has kept the clip before it is sent, so that closing the popup loses nothing", async () => {
+    const { started, storage } = open(undefined, (call) => {
+      if (call.path === "/v1/capture") expect(kept<Clip>(storage, "clip:")).toMatchObject([{ request: { url: TAB.url } }]);
+      return undefined;
+    });
+    await started;
+    await send();
+    expect(kept(storage, "clip:")).toEqual([]);
+    // Said here once, and not again when the popup opens next.
+    expect(kept(storage, "said:")).toEqual([]);
+  });
+
+  it("says so when Kasten is closed and the browser has no room for a clip", async () => {
+    const { started, storage } = open(undefined, () => "closed");
+    await started;
+    storage.set = () => Promise.reject(new Error("QUOTA_BYTES quota exceeded"));
+    fireEvent.submit(root.querySelector("form")!);
+    expect(await within_().findByText(FULL)).toBeTruthy();
+    expect((within_().getByRole("button", { name: "Keep for KastenFlow" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("lists a clip that needs a word from the person, with what can be done", async () => {
+    const clip = { id: "a", at: 1, note: "", part: true, held: "saved", why: "Already saved on 2026-09-01 as “Notes”", request: { url: "https://example.com/n", title: "Notes", text: "A passage." } } satisfies Clip;
+    const stored = { token: TOKEN, "clip:a": clip, "clip:b": { ...clip, id: "b", at: 2, held: "refused", why: "There is nothing to keep", request: { ...clip.request, title: "Empty" } } };
+    const { started, fake, storage } = open(stored);
+    await started;
+    expect(await within_().findByText("2 clips wait in this browser for KastenFlow:")).toBeTruthy();
+    // Nothing is sent by itself.
+    expect(fake.calls.map((c) => c.path)).toEqual(["/v1/targets"]);
+    press("Save another snapshot: Notes");
+    expect(await within_().findByText("Sent to Captures: Notes")).toBeTruthy();
+    expect(fake.calls.at(-1)!.body).toEqual({ ...clip.request, again: true });
+    within_().getByRole("button", { name: "Remove from this browser: Empty" }).focus();
+    press("Remove from this browser: Empty");
+    await waitFor(() => expect(within_().queryByText(/in this browser for KastenFlow/)).toBeNull());
+    expect(kept(storage, "clip:")).toEqual([]);
+    // The keys stay in the popup when the button they were on goes.
+    expect(document.activeElement?.textContent).toBe("Send to KastenFlow");
+  });
+
+  it("shows its form whatever the list of places looks like", async () => {
+    const { started } = open(undefined, () => ({ body: { inbox: null, projects: [null, { id: 4 }, { id: "trip" }], pages: "none" } }));
+    await started;
+    expect([...(within_().getByLabelText("Send to") as HTMLSelectElement).options].map((o) => [o.value, o.textContent])).toEqual([
+      ["inbox", "Captures (a card in your inbox)"],
+      ["project:trip", "trip"],
+    ]);
   });
 
   it("forgets the token when unpaired here, and says to revoke it in Kasten too", async () => {
@@ -316,15 +390,18 @@ describe("a paired browser", () => {
     expect(within_().getByText(/Revoke it in KastenFlow's Settings/)).toBeTruthy();
   });
 
-  it("tells how the last right-click send went, once", async () => {
-    const stored = { token: TOKEN, vault: "Notes", [LAST_RESULT]: { ok: false, text: "Kasten did not answer at 127.0.0.1:7434.", at: 1 } };
+  it("tells how each clip went that was sent since, once", async () => {
+    const result = (id: string, ok: boolean, text: string, at: number) => ({ [`said:${id}`]: { id, ok, text, at } });
+    // "lastResult" is what an earlier version kept.
+    const stored = { token: TOKEN, vault: "Notes", ...result("a", true, "Sent to Captures: One", 1), ...result("b", true, "Sent to Captures: Two", 2), lastResult: { ok: false, text: "Only web pages can be sent.", at: 0 } };
     const first = open(stored);
     await first.started;
-    expect(within_().getByRole("alert").textContent).toBe("Kasten did not answer at 127.0.0.1:7434.");
-    expect(first.storage.data[LAST_RESULT]).toBeUndefined();
+    expect(within_().getByRole("alert").textContent).toBe("Only web pages can be sent.");
+    expect(within_().getAllByRole("status").map((line) => line.textContent)).toEqual(["Sent to Captures: Two", "Sent to Captures: One"]);
+    expect(Object.keys(first.storage.data).sort()).toEqual(["token", "vault"]);
     root.replaceChildren();
     const again = open(first.storage.data);
     await again.started;
-    expect(within_().queryByText(/did not answer/)).toBeNull();
+    expect(within_().queryByText(/Sent to/)).toBeNull();
   });
 });
