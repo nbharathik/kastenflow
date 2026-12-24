@@ -119,6 +119,7 @@ again on the new computer. More ways to back up are under
 - Present a board: each section is a slide, shown full screen.
 - Keys make things, the right button pans, and a mind-map mode grows ideas as a tree.
 - A board keeps quiet while you work: choosing something shows one small colour dot (press it for the colours, or use the keys 1 to 9), the tools are a slim strip on the left that rests faintly until the pointer comes, and `\` hides every bar. A double-click on empty space makes a card or a sticky, as you chose; **More** at the top right holds layout, brainstorm, find and the rest.
+- **Ctrl+Z** takes back your own steps on a board. What an agent or another app changed since stays as it is, and a notice names it.
 - A card on two boards is the same note on both.
 - Diagrams are flowcharts, architecture and sketches drawn in an editor of their own, shown as pictures in pages, slides and whiteboards. See [Diagrams](#diagrams).
 

@@ -136,9 +136,17 @@ export type BoardChange =
   /** What the board remembers about the page it was made from; null forgets it. */
   | { kind: "source"; source: BoardSource | null };
 
+/** Nodes and edges as the file has them, with the fields of other apps. */
+export interface RawItems {
+  nodes: Record<string, unknown>[];
+  edges: Record<string, unknown>[];
+}
+
 export interface BoardApplied {
   /** The id of what each change that makes something made, in order. */
   made: string[];
+  /** What the batch took off the board, when it took something off. */
+  taken?: RawItems;
   board: BoardView;
 }
 
