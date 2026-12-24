@@ -17,6 +17,7 @@ use crate::history::Actor;
 use crate::journal_path::journal_path_in;
 use crate::note::NoteFile;
 use crate::policy::OpClass;
+use crate::repeat::{NextTask, Ticked, tick};
 use crate::time::Instant;
 use crate::trash::original_of;
 
@@ -24,10 +25,16 @@ fn to_json(value: impl serde::Serialize) -> Result<Value> {
     serde_json::to_value(value).map_err(|e| Error::Invalid(e.to_string()))
 }
 
-/// `body` with the to-do on `line` (from 0) ticked or unticked, changing
-/// that one checkbox and nothing else; none when it is so already. Refused
-/// when the line is not a to-do.
-pub(super) fn tick_in_body(body: &str, line: u32, done: bool) -> Result<Option<String>> {
+/// `body` with the to-do on `line` (from 0) ticked or unticked, changing that
+/// one check box and, for a to-do that repeats, writing or taking back the
+/// next one under it (repeat.rs); none when it is so already. Refused when
+/// the line is not a to-do.
+pub(super) fn tick_in_body(
+    body: &str,
+    line: u32,
+    done: bool,
+    today: &str,
+) -> Result<Option<Ticked>> {
     let tasks = crate::extract::extract(body).tasks;
     let at = line as usize;
     let Some(task) = tasks.iter().find(|t| t.line == at) else {
@@ -44,33 +51,30 @@ pub(super) fn tick_in_body(body: &str, line: u32, done: bool) -> Result<Option<S
     if task.done == done {
         return Ok(None);
     }
-    let mut out = String::with_capacity(body.len());
-    for (i, text) in body.split_inclusive('\n').enumerate() {
-        if i != at {
-            out.push_str(text);
-            continue;
-        }
-        let from = text.find('[');
-        match from.and_then(|f| text.get(f..f + 3).map(|box_| (f, box_))) {
-            Some((f, "[ ]" | "[x]" | "[X]")) => {
-                out.push_str(&text[..f]);
-                out.push_str(if done { "[x]" } else { "[ ]" });
-                out.push_str(&text[f + 3..]);
-            }
-            _ => {
-                return Err(Error::Invalid(format!(
-                    "Line {line} has no check box to change"
-                )));
-            }
-        }
+    match tick(body, at, done, today) {
+        Some(ticked) => Ok(Some(ticked)),
+        None => Err(Error::Invalid(format!(
+            "Line {line} has no check box to change"
+        ))),
     }
-    Ok(Some(out))
+}
+
+/// A note after one of its to-dos was ticked or unticked.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskSet {
+    pub note: NoteFile,
+    /// The next one of a to-do that repeats, when ticking wrote it.
+    pub next: Option<NextTask>,
+    /// Whether unticking took the next one back.
+    pub taken_back: bool,
 }
 
 impl Kasten {
     /// Ticks or unticks a to-do of a note, if the note is still as `base`
-    /// says; changes that one check box.
-    pub(super) fn set_task(
+    /// says. A to-do that repeats gets its next one in the same change, or
+    /// loses it again.
+    pub fn set_task(
         &self,
         actor: &Actor,
         path: &str,
@@ -78,7 +82,7 @@ impl Kasten {
         done: bool,
         base: &str,
         now: Instant,
-    ) -> Result<NoteFile> {
+    ) -> Result<TaskSet> {
         self.apply(actor, "set_task", false, now.millis, |vault| {
             let current = vault.read(path)?;
             if current.hash != base {
@@ -87,20 +91,29 @@ impl Kasten {
                     current.meta.title
                 )));
             }
-            let Some(body) = tick_in_body(split(&current.text).body, line, done)? else {
+            let ticked = tick_in_body(split(&current.text).body, line, done, &now.day())?;
+            let Some(ticked) = ticked else {
                 return Ok(Change {
-                    value: current,
+                    value: TaskSet {
+                        note: current,
+                        next: None,
+                        taken_back: false,
+                    },
                     paths: Vec::new(),
                     message: String::new(),
                 });
             };
-            let note = crate::ops::save_body(vault, path, &body, &current.hash, now)?
+            let note = crate::ops::save_body(vault, path, &ticked.body, &current.hash, now)?
                 .note()
                 .clone();
             Ok(Change {
                 message: format!("task: {}", note.meta.title),
                 paths: vec![path.to_owned()],
-                value: note,
+                value: TaskSet {
+                    note,
+                    next: ticked.next,
+                    taken_back: ticked.taken_back,
+                },
             })
         })
     }
@@ -206,14 +219,21 @@ impl Kasten {
                 done,
                 base,
             } => {
-                let note = self.set_task(actor, path, *line, *done, base, now)?;
-                json!({
-                    "path": note.meta.path,
-                    "title": note.meta.title,
+                let set = self.set_task(actor, path, *line, *done, base, now)?;
+                let mut told = json!({
+                    "path": set.note.meta.path,
+                    "title": set.note.meta.title,
                     "line": line,
                     "done": done,
-                    "hash": note.hash,
-                })
+                    "hash": set.note.hash,
+                });
+                if let Some(next) = set.next {
+                    told["next"] = to_json(next)?;
+                }
+                if set.taken_back {
+                    told["next_taken_back"] = json!(true);
+                }
+                told
             }
             AgentOp::AddComment { path, anchor, text } => to_json(self.add_comment(
                 actor,

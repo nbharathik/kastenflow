@@ -1,12 +1,13 @@
 // One editor per property type. Each calls
 // `onSave` with the new value for its key, or null to clear it.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { PropDef } from "../../../lib/vault/types";
+import { DateField } from "../../../ui/DateField";
 import { MultiSelectField, RelationField } from "./list-fields";
 import { chipStyle, optionSwatch } from "./schemas";
-import { asText, dayOf, isChecked, movedValue, openableUrl } from "./values";
+import { asText, isChecked, openableUrl } from "./values";
 
 export interface FieldProps {
   def: PropDef;
@@ -29,7 +30,7 @@ export function PropField(props: FieldProps) {
     case "multi_select":
       return <MultiSelectField value={value} options={def.options} label={label} onSave={onSave} />;
     case "date":
-      return <DateField value={value} label={label} onSave={onSave} />;
+      return <DateField value={asText(value)} label={label} time className="kasten-prop-input" placeholder="Empty" onChange={onSave} />;
     case "checkbox":
       return <input type="checkbox" className="kasten-prop-check" aria-label={label} checked={isChecked(value)} onChange={(e) => onSave(e.target.checked)} />;
     case "url":
@@ -108,53 +109,14 @@ export function InlineInput({ value, label, onCommit, type = "text", placeholder
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
+          // The focus stays: Tab goes on from here.
           commit();
-          e.currentTarget.blur();
         } else if (e.key === "Escape") {
           cancelled.current = true;
           setDraft(value);
           e.currentTarget.blur();
         }
       }}
-    />
-  );
-}
-
-/** A day picker. Picking saves after a short pause, so typing a date saves once. */
-function DateField({ value, label, onSave }: { value: unknown; label: string; onSave(value: unknown): void }) {
-  const day = dayOf(value);
-  const [draft, setDraft] = useState(day);
-  const [shown, setShown] = useState(day);
-  if (shown !== day) {
-    setShown(day);
-    setDraft(day);
-  }
-  const latest = useLatest({ draft, day, value, onSave });
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const commit = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const { draft, day, value, onSave } = latest.current;
-    // A time after the date stays.
-    if (draft !== day) onSave(draft ? movedValue(value, draft) : null);
-  }, [latest]);
-  useEffect(() => () => commit(), [commit]);
-  return (
-    <input
-      type="date"
-      className="kasten-prop-input"
-      aria-label={label}
-      value={draft}
-      title={typeof value === "string" && !day ? value : undefined}
-      onChange={(e) => {
-        const next = e.target.value;
-        setDraft(next);
-        if (timer.current) clearTimeout(timer.current);
-        // While a year is typed digit by digit it reads 0002, 0020…; wait for a real one.
-        if (next === "" || Number(next.slice(0, 4)) >= 1000) timer.current = setTimeout(commit, 500);
-      }}
-      onBlur={commit}
-      onKeyDown={(e) => e.key === "Enter" && commit()}
     />
   );
 }

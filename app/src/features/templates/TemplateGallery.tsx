@@ -7,6 +7,7 @@ import { useWorkspace } from "../workspace/store";
 import { CATEGORIES, catalog, filterCatalog, type TemplateInfo } from "./catalog";
 import { KitList } from "./KitList";
 import { saveAsTemplate } from "./kits";
+import { readyToType } from "./ready-to-type";
 import { TemplatePreview } from "./TemplatePreview";
 import { Segmented } from "../../ui/Segmented";
 import { isDraft } from "../workspace/drafts";
@@ -70,8 +71,11 @@ export function TemplateGallery() {
     close();
     if (gallery.onPick) return gallery.onPick(template.name);
     const { create } = useWorkspace.getState();
-    if (template.name === "project") void create({ kind: "project", title: name || "New project", template: "project" });
-    else void create({ kind: template.name === "card" ? "card" : "page", title: name, template: template.name === "page" ? null : template.name });
+    const made =
+      template.name === "project"
+        ? create({ kind: "project", title: name || "New project", template: "project" })
+        : create({ kind: template.name === "card" ? "card" : "page", title: name, template: template.name === "page" ? null : template.name });
+    void made.then(() => readyToType(name !== ""));
   };
 
   const move = (step: number) => {

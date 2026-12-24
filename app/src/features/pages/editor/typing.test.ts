@@ -67,6 +67,47 @@ describe("a callout typed as Obsidian writes it", () => {
   });
 });
 
+describe("links typed out", () => {
+  const links = () => {
+    const out: string[] = [];
+    editor.doc.descendants((n) => void n.marks.forEach((m) => m.type.name === "link" && out.push(`${n.text}>${String(m.attrs.href)}`)));
+    return out;
+  };
+
+  it("an address is a link, without the mark after it", () => {
+    expect(typed("see https://a.org/x_y, and (https://b.org/q?a=1). End")).toBe("see <https://a.org/x_y>, and (<https://b.org/q?a=1>). End\n");
+    expect(links()).toEqual(["https://a.org/x_y>https://a.org/x_y", "https://b.org/q?a=1>https://b.org/q?a=1"]);
+    expect(typed("go to https://a.org/x now")).toBe("go to https://a.org/x now\n");
+  });
+
+  it("an address goes where it says after a change, and ends where a space is typed", () => {
+    editor.open("At https://a.org/one now\n").caret("/one", true).type("s");
+    expect(links()).toEqual(["https://a.org/ones>https://a.org/ones"]);
+    expect(editor.save()).toBe("At https://a.org/ones now\n");
+    editor.caret("a.org/", true).type(" ");
+    expect(links()).toEqual(["https://a.org/>https://a.org/"]);
+  });
+
+  it("a link with words of its own keeps its address, and ends at its end", () => {
+    editor.open("[https://a.org](https://b.org/long) end\n").caret("https://a.org", true).type("x");
+    expect(links()).toEqual(["https://a.org>https://b.org/long"]);
+    editor.open("[a site](https://b.org) end\n").caret("a si").type("My ");
+    expect(editor.doc.textContent).toBe("My a site end");
+  });
+
+  it("[words](address) becomes the link", () => {
+    expect(typed("see [the **plan**](https://a.org/b) now")).toBe("see [the **plan**](https://a.org/b) now\n");
+    expect(links()).toEqual(["the >https://a.org/b", "plan>https://a.org/b"]);
+    expect(typed("call f[i](x) here")).toMatch(/^call f\\?\[i\\?\]\\?\(x\) here\n$/);
+    expect(links()).toEqual([]);
+  });
+
+  it("an address in code stays code", () => {
+    typed("`https://a.org`");
+    expect(links()).toEqual([]);
+  });
+});
+
 describe("Tab in a sentence", () => {
   it("types no spaces", () => {
     editor.open("One sentence\n").caret("sentence");

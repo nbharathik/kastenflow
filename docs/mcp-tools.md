@@ -115,7 +115,7 @@ have selected in the app right now.
 | `list_tags` | no | Every tag in use with its note count, and the schemas of tags that have one. |
 | `list_templates` | no | The vault's templates: name, type, icon, tags and a glimpse of each. |
 | `list_trash` | no | Notes in the trash that can come back, newest first; a project is one entry, with counts of what it holds. |
-| `list_tasks` | no | The to-dos of the whole vault as the Tasks view lists them, with the line and hash `set_task` needs. |
+| `list_tasks` | no | The to-dos of the whole vault as the Tasks view lists them, by day too (`overdue`, `today`, `next-7-days`…), with the line and hash `set_task` needs. |
 | `list_projects` | no | Every project at a glance: status, health, next action, review date, open to-dos and counts. |
 | `list_setups` | no | The ways a new project can start: built-in setups and the ones you saved. |
 | `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. |
@@ -146,7 +146,7 @@ have selected in the app right now.
 | `trash_note` | yes | Moves a note and its sub-pages to the trash, where you can restore them. Never deletes. A project's page takes the whole project along, and always waits for review. |
 | `set_note_meta` | yes | Changes one setting in a page's header: icon, cover, font, width, text size or layout. |
 | `apply_template` | yes | Fills an empty page from a template; a page that has text is refused. |
-| `set_task` | yes | Ticks or unticks one to-do in a note; a note that changed since is refused. |
+| `set_task` | yes | Ticks or unticks one to-do in a note; a note that changed since is refused. A to-do that repeats ("every monday") gets its next one in the same change. |
 | `propose_edit` | yes | Sends a full rewrite of a note's body to your review queue. |
 | `batch` | yes | Up to 100 changes (1 MB) made as one, all or none, with one undo; one refusal refuses all. |
 

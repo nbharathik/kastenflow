@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { activityText, agoShort, contentsText } from "./hub-text";
-import { DAY, HOUR, NOW, summary } from "./test-support";
+import { DAY, HOUR, summary } from "./test-support";
+
+// Three in the afternoon on this computer's clock: days are counted on the calendar here.
+const NOW = new Date(2026, 8, 24, 15).getTime();
 
 const date = (ms: number, year = false) => new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}) }).format(new Date(ms));
 

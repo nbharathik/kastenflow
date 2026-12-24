@@ -6,7 +6,8 @@ import type { BoardInfo, DeckInfo, NoteMeta } from "../../../lib/vault/types";
 import { PROJECT_HEALTHS, PROJECT_STATUSES, type ProjectSummary, type TaskCounts } from "../../../lib/vault/project-types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { tasksIn } from "../tasks";
-import { dueAt } from "./day-times";
+import { dayOf } from "../../../lib/dates";
+import { dueAt } from "../../../lib/due";
 
 export interface SummaryInput {
   notes: readonly NoteMeta[];
@@ -19,10 +20,7 @@ export interface SummaryInput {
 }
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
-const day = (value: unknown): string | null => {
-  const found = text(value);
-  return found && /^\d{4}-\d{2}-\d{2}/.test(found) ? found.slice(0, 10) : null;
-};
+const day = (value: unknown): string | null => dayOf(text(value));
 const has = (tags: readonly string[], tag: string) => tags.some((t) => t.toLowerCase() === tag);
 const counts = (): TaskCounts => ({ open: 0, done: 0, overdue: 0 });
 

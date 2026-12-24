@@ -164,7 +164,24 @@ fn set_up(conn: &mut Connection) -> Result<()> {
     // earlier build gains it in place (a few milliseconds) instead of
     // being rebuilt: it lets one project's notes be found without a scan.
     conn.execute_batch("CREATE INDEX IF NOT EXISTS notes_project ON notes(project);")?;
-    Ok(())
+    // The day a note was made on, for the person: added the same way.
+    let made = |conn: &Connection| -> rusqlite::Result<bool> {
+        conn.query_row(
+            "SELECT count(*) FROM pragma_table_info('notes') WHERE name = 'made'",
+            [],
+            |r| r.get::<_, i64>(0),
+        )
+        .map(|n| n > 0)
+    };
+    if !made(conn)? {
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if !made(&tx)? {
+            tx.execute_batch("ALTER TABLE notes ADD COLUMN made TEXT;")?;
+            tx.execute("DELETE FROM meta WHERE key = 'zone'", [])?;
+        }
+        tx.commit()?;
+    }
+    store::settle_days(conn)
 }
 
 impl Index {

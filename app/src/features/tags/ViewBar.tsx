@@ -2,9 +2,13 @@
 // board's "group by" and a calendar's date. Every change is saved with the
 // view in the tag's YAML.
 
-import { useRef, useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 
+import { isDay } from "../../lib/dates";
+import { dayWordOf } from "../../lib/day-words";
+import { shownDay } from "../../lib/typed-day";
 import type { PropDef, TagSchema, TagView, ViewFilter } from "../../lib/vault/types";
+import { DateField } from "../../ui/DateField";
 import { Dropdown } from "../library/Dropdown";
 import { Popup } from "../pages/page/Popup";
 import { useFrontActions } from "./in-front";
@@ -33,6 +37,8 @@ const OPS: { op: Op; label: string; needs: boolean }[] = [
   { op: "not_empty", label: "is not empty", needs: false },
 ];
 
+/** The built-in keys that hold a day. */
+const DATED: readonly string[] = ["created", "updated", "modified"];
 const NUMERIC: readonly Op[] = ["gt", "gte", "lt", "lte"];
 
 /** The conditions a property offers: the number ones only for numbers and calculated values. */
@@ -47,7 +53,12 @@ function keysOf(schema: TagSchema | null, view: TagView): { key: string; label: 
 }
 
 const opLabel = (op: Op) => OPS.find((o) => o.op === op)?.label ?? op;
-const valueLabel = (value: unknown) => (value === true ? "ticked" : value === false ? "not ticked" : String(value ?? ""));
+function valueLabel(value: unknown): string {
+  if (typeof value === "boolean") return value ? "ticked" : "not ticked";
+  if (typeof value !== "string") return String(value ?? "");
+  // "due is this week": the word is in the middle of a sentence.
+  return dayWordOf(value) ? shownDay(value, true).toLowerCase() : isDay(value) ? shownDay(value) : value;
+}
 const describe = (view: TagView, f: ViewFilter) => `${keyLabel(view, f.key)} ${opLabel(f.op)}${OPS.find((o) => o.op === f.op)?.needs ? ` ${valueLabel(f.value)}` : ""}`;
 
 interface ViewBarProps {
@@ -186,6 +197,7 @@ function AddFilter({ keys, onAdd }: { keys: ReturnType<typeof keysOf>; onAdd: (f
   const shownOp: Op = offered.some((o) => o.op === op) ? op : offered[0]!.op;
   const needs = OPS.find((o) => o.op === shownOp)?.needs ?? false;
   const counting = NUMERIC.includes(shownOp);
+  const dated = def?.type === "date" || (!def && DATED.includes(key)) || shownOp === "before" || shownOp === "after";
   // A checkbox starts as "ticked", as its menu shows.
   const ticked = value !== "false";
   const add = () => {
@@ -194,6 +206,12 @@ function AddFilter({ keys, onAdd }: { keys: ReturnType<typeof keysOf>; onAdd: (f
     onAdd(needs ? { key, op: shownOp, value: filterValue } : { key, op: shownOp });
     setOpen(false);
     setValue("");
+  };
+  // The keyboard goes back to the button that opened this: the same press must not open it again.
+  const addOnEnter = (e: KeyboardEvent) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    add();
   };
   return (
     <span className="relative">
@@ -225,8 +243,13 @@ function AddFilter({ keys, onAdd }: { keys: ReturnType<typeof keysOf>; onAdd: (f
                 ]}
                 onChange={setValue}
               />
+            ) : dated ? (
+              // The first Enter settles the day, the second adds the filter.
+              <span className="contents" onKeyDown={(e) => value && addOnEnter(e)}>
+                <DateField label="Value" words value={value} onChange={(day) => setValue(day ?? "")} className="kasten-tagdb-value" />
+              </span>
             ) : (
-              <input aria-label="Value" type={def?.type === "date" || shownOp === "before" || shownOp === "after" ? "date" : def?.type === "number" || counting ? "number" : "text"} value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+              <input aria-label="Value" type={def?.type === "number" || counting ? "number" : "text"} value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={addOnEnter} />
             ))}
           <button type="button" className="kasten-tagdb-button is-primary" disabled={needs && def?.type !== "checkbox" && !value.trim()} onClick={add}>
             Add filter

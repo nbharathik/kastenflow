@@ -63,7 +63,7 @@ pub(crate) fn props_text(text: &str, checked: &Map<String, Value>, now: Instant)
     let parts = split(text);
     let eol = eol_of(text);
     let prefix = crate::props::set_props(parts.prefix, checked, eol)?;
-    let prefix = crate::frontmatter::set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    let prefix = crate::frontmatter::set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     Ok(join(&prefix, parts.body, eol))
 }
@@ -97,7 +97,7 @@ pub(crate) fn tags_text(
     let eol = eol_of(text);
     let list = (!tags.is_empty()).then(|| yaml_list(&tags));
     let prefix = set_key_raw(parts.prefix, "tags", list.as_deref(), eol);
-    let prefix = crate::frontmatter::set_key(&prefix, "updated", Some(&now.rfc3339()), eol);
+    let prefix = crate::frontmatter::set_key(&prefix, "updated", Some(&now.stamp()), eol);
     still_readable(parts.prefix, &prefix)?;
     Ok(Some(join(&prefix, parts.body, eol)))
 }

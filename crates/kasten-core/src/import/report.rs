@@ -14,8 +14,8 @@ use super::warnings::{Told, Warn, Warnings};
 use crate::id::ulid_at;
 
 pub(crate) fn finish(ctx: &Context, plan: &mut Plan) {
-    let now = ctx.now.rfc3339();
-    let day = now[..10].to_owned();
+    let now = ctx.now.stamp();
+    let day = ctx.now.day();
     let slug = last_part(&ctx.folder);
     if ctx.before.is_none() {
         plan.project_page = Some(project_page(ctx, &plan.counts()));

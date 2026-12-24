@@ -6,7 +6,9 @@
 import type { NoteMeta, NoteStats } from "../../lib/vault/types";
 import { iconOf, titleOf } from "../workspace/names";
 import { openable } from "../workspace/tree";
-import { dateFilterSpan, spanOfValue, type DateFilter, type Span } from "./date-filter";
+import { dayFrom, dayOf, isDay, momentOf } from "../../lib/dates";
+import { daySpan, dayWordOf, inSpan, type DaySpan } from "../../lib/day-words";
+import { dateFilterSpan, spanOfValue, type DateFilter } from "./date-filter";
 
 export { updatedSince } from "./date-filter";
 
@@ -88,17 +90,20 @@ export interface Row {
   /** Milliseconds. The note's own dates, else its file time, as the core's date filters. */
   created: number | null;
   updated: number;
+  /** The days those fall on, as filters and groups count them (`dayOf`). */
+  createdDay: string | null;
+  updatedDay: string;
 }
 
-/** A frontmatter date in milliseconds; a bare day counts from local midnight,
- * `days` later. */
-export function parseDate(value: string | null | undefined, days = 0): number | null {
-  const text = value?.trim();
-  if (!text) return null;
-  const day = text.length === 10 ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(text) : null;
-  if (day) return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]) + days).getTime();
-  const millis = Date.parse(text);
-  return Number.isNaN(millis) ? null : millis;
+/** When a note was made and last changed, as moments for sorting and as days
+ * for filters: its own dates, else its file's time. */
+export function rowDates(note: Pick<NoteMeta, "created" | "updated" | "modified">): Pick<Row, "created" | "updated" | "createdDay" | "updatedDay"> {
+  return {
+    created: momentOf(note.created),
+    updated: momentOf(note.updated) ?? momentOf(note.created) ?? note.modified,
+    createdDay: dayOf(note.created),
+    updatedDay: dayOf(note.updated) ?? dayOf(note.created) ?? dayOf(note.modified)!,
+  };
 }
 
 // Rows by the note they were made from. The store keeps unchanged notes as
@@ -125,8 +130,7 @@ function rowFor(note: NoteMeta, projectTitles: ReadonlyMap<string, string>): Row
     placeLabel,
     tags,
     haystack: `${title}\n${tags.join(" ")}\n${note.excerpt}`.toLowerCase(),
-    created: parseDate(note.created),
-    updated: parseDate(note.updated) ?? parseDate(note.created) ?? note.modified,
+    ...rowDates(note),
   };
   made.set(note, row);
   return row;
@@ -148,20 +152,26 @@ export interface Query {
   projects: string[];
   /** From `type:x`. */
   types: string[];
-  /** From `after:YYYY-MM-DD` (the day after it starts) and `before:YYYY-MM-DD`
-   * (that day starts), in milliseconds: both days themselves are left out, as
-   * in the core. */
-  after: number | null;
-  before: number | null;
+  /** From `after:YYYY-MM-DD` and `before:YYYY-MM-DD`: both days themselves
+   * are left out, as in the core. */
+  after: string | null;
+  before: string | null;
   /** From `on:` (a day, a month `2026-10`, a year or `a..b`): made or last
    * changed in it. `created:` is made in it, `updated:` last changed in it. */
-  on: Span | null;
-  created: Span | null;
-  updated: Span | null;
+  on: DaySpan | null;
+  created: DaySpan | null;
+  updated: DaySpan | null;
 }
 
-/** Reads the search box the way the core's search does. */
-export function parseQuery(text: string): Query {
+/** The day `before:` and `after:` compare with: a day, or an end of a word's days. */
+function edgeOf(value: string, end: "from" | "to", today: string | undefined, weekStart: number | undefined): string | null {
+  const word = dayWordOf(value);
+  return word ? daySpan(word, today ?? dayFrom(0), weekStart)[end] : isDay(value) ? value : null;
+}
+
+/** Reads the search box the way the core's search does; words such as
+ * `updated:this-week` are as of `today`, weeks starting on `weekStart`. */
+export function parseQuery(text: string, today?: string, weekStart?: number): Query {
   const query: Query = { words: [], tags: [], projects: [], types: [], after: null, before: null, on: null, created: null, updated: null };
   for (const match of text.toLowerCase().matchAll(/"([^"]*)"?|(\S+)/g)) {
     const [, phrase, token] = match;
@@ -174,11 +184,11 @@ export function parseQuery(text: string): Query {
     if (key === "tag" || (!key && value.startsWith("#") && value.length > 1)) query.tags.push(value.replace(/^#/, ""));
     else if (key === "project") query.projects.push(value);
     else if (key === "type") query.types.push(value);
-    else if (key === "after") query.after = parseDate(value, 1);
-    else if (key === "before") query.before = parseDate(value);
+    else if (key === "after") query.after = edgeOf(value, "to", today, weekStart);
+    else if (key === "before") query.before = edgeOf(value, "from", today, weekStart);
     else if (key === "on" || key === "created" || key === "updated") {
       // A value that is no date is an ordinary word, as in the core.
-      const span = spanOfValue(value);
+      const span = spanOfValue(value, today, weekStart);
       if (span) query[key] = span;
       else query.words.push(token!);
     } else query.words.push(value);
@@ -202,7 +212,18 @@ export interface FilterContext {
 
 const ZERO = { backlinks: 0, links: 0, boards: 0 };
 
-const within = (millis: number | null, span: Span): boolean => millis !== null && millis >= span.from && millis < span.to;
+const within = (day: string | null, span: DaySpan): boolean => day !== null && inSpan(day, span);
+
+/** Whether a row's days pass the date filters and the search box's. */
+export function passesDates(row: Pick<Row, "createdDay" | "updatedDay">, updated: DaySpan | null, created: DaySpan | null, query: Query): boolean {
+  if (updated && !within(row.updatedDay, updated)) return false;
+  if (created && !within(row.createdDay, created)) return false;
+  if (query.updated && !within(row.updatedDay, query.updated)) return false;
+  if (query.created && !within(row.createdDay, query.created)) return false;
+  if (query.on && !within(row.updatedDay, query.on) && !within(row.createdDay, query.on)) return false;
+  if (query.after !== null && row.updatedDay <= query.after) return false;
+  return query.before === null || row.updatedDay < query.before;
+}
 
 /** The rows that pass every filter, in the order given. */
 export function filterRows(rows: readonly Row[], filters: Filters, { stats, query, hits, now, weekStart = 1 }: FilterContext): Row[] {
@@ -214,11 +235,7 @@ export function filterRows(rows: readonly Row[], filters: Filters, { stats, quer
     if (filters.kind !== "all" && row.note.kind !== filters.kind) return false;
     if (filters.place !== null && row.place !== filters.place) return false;
     if (filters.tag !== null && !row.tags.includes(filters.tag)) return false;
-    if (updated && !within(row.updated, updated)) return false;
-    if (created && !within(row.created, created)) return false;
-    if (query.updated && !within(row.updated, query.updated)) return false;
-    if (query.created && !within(row.created, query.created)) return false;
-    if (query.on && !within(row.updated, query.on) && !within(row.created, query.on)) return false;
+    if (!passesDates(row, updated, created, query)) return false;
     if (counted) {
       const s = stats!.get(row.path) ?? ZERO;
       if (s.boards > 0) return false;
@@ -227,8 +244,6 @@ export function filterRows(rows: readonly Row[], filters: Filters, { stats, quer
     if (query.tags.some((t) => !row.tags.includes(t))) return false;
     if (query.types.some((t) => row.note.kind !== t)) return false;
     if (query.projects.some((p) => p !== row.place && p !== row.placeLabel.toLowerCase())) return false;
-    if (query.after !== null && row.updated < query.after) return false;
-    if (query.before !== null && row.updated >= query.before) return false;
     return matchesWords(row, query.words) || Boolean(hits?.has(row.path));
   });
 }

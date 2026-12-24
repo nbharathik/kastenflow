@@ -265,7 +265,7 @@ fn write_pages(
             children.entry(&parent.path).or_default().push(&page.title);
         }
     }
-    let now = ctx.now.rfc3339();
+    let now = ctx.now.stamp();
     for (i, page) in pages.iter().enumerate() {
         ctx.watch.step(ImportStage::Preparing, i, pages.len())?;
         if !page.comes() {

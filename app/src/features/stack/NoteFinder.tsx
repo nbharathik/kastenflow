@@ -1,7 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { dayFrom } from "../../lib/dates";
+import { withDays } from "../../lib/day-words";
 import type { Hit } from "../../lib/vault/types";
 import { iconOf, titleOf } from "../workspace/names";
+import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { openable } from "../workspace/tree";
 import { whereIfShared } from "../workspace/where";
@@ -34,7 +37,7 @@ export function NoteFinder({ onPick, placeholder = "Find a card…", autoFocus =
     if (!client || q.length < 2) return setHits([]);
     let cancelled = false;
     const timer = setTimeout(() => {
-      client.search(q, 12).then((found) => !cancelled && setHits(found), () => {});
+      client.search(withDays(q, dayFrom(0), usePrefs.getState().weekStart), 12).then((found) => !cancelled && setHits(found), () => {});
     }, 150);
     return () => {
       cancelled = true;

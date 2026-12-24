@@ -110,7 +110,7 @@ pub(crate) fn plan(ctx: &Context, export: &Export, warnings: Warnings) -> Result
         }
     }
 
-    let now = ctx.now.rfc3339();
+    let now = ctx.now.stamp();
     for (i, (page, place)) in pages.iter().zip(&places).enumerate() {
         ctx.watch.step(ImportStage::Preparing, i, pages.len())?;
         let over = match &place.standing {

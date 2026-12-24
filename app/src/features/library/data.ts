@@ -2,9 +2,12 @@
 // board counts, full-text matches and tag colours. Each is one index query
 // through the client; nothing reads notes one by one.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { withDays } from "../../lib/day-words";
+import { useToday } from "../../lib/use-today";
 import type { Hit, NoteMeta, NoteStats, VaultClient } from "../../lib/vault/types";
+import { usePrefs } from "../workspace/prefs";
 
 /** How long after the notes change the counts are fetched again. */
 const STATS_DELAY = 400;
@@ -41,6 +44,14 @@ export function useNoteStats(client: VaultClient | null, notes: NoteMeta[]): { s
 
   const reload = useCallback(() => setAsked((n) => n + 1), []);
   return { stats, reload };
+}
+
+/** The typed search with words such as `updated:this-week` written out as days,
+ * as of today and by the day the person's weeks start on. */
+export function useDayQuery(query: string): string {
+  const today = useToday();
+  const weekStart = usePrefs((s) => s.weekStart);
+  return useMemo(() => withDays(query, today, weekStart), [query, today, weekStart]);
 }
 
 /** Full-text matches for `query` after a short pause, by path; null while
