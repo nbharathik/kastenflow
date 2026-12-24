@@ -7,6 +7,7 @@ import { Wait } from "../../ui/Wait";
 import { registerFlusher } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { useDeckFocus } from "./deck-focus";
+import { showDeckSaving } from "./deck-saving";
 import { deckUi, keepDeckUi, setLiveDeck } from "./deck-ui";
 import { onDeckFiles } from "./events";
 import { type KastenHost, kastenHost } from "./kasten-host";
@@ -29,9 +30,12 @@ export function DeckView({ path }: { path: string }) {
   const editing = useRef<{ session: EditorSession; of: object } | null>(null);
   // Quit, restart, a vault switch, a backup or a restore write the open pages first: the deck's waiting changes go with them, also while its tab is hidden.
   const forgetFlusher = useRef<(() => void) | null>(null);
+  const forgetSaving = useRef<(() => void) | null>(null);
   useGone(() => {
     forgetFlusher.current?.();
     forgetFlusher.current = null;
+    forgetSaving.current?.();
+    forgetSaving.current = null;
   });
   // The deck has the keys when it is shown and whenever its pane comes back into use, so Delete, Undo, Copy and Paste work without a click.
   const { autoFocus, focusKey, routeOrphanKeys } = useDeckFocus(path);
@@ -101,6 +105,8 @@ export function DeckView({ path }: { path: string }) {
           editing.current = session ? { session, of: wanted } : null;
           forgetFlusher.current?.();
           forgetFlusher.current = session ? registerFlusher(() => session.flush()) : null;
+          forgetSaving.current?.();
+          forgetSaving.current = session ? showDeckSaving(path, session) : null;
           setLiveDeck(path, ui);
           // Browser checks and scripts reach the editor through this, in development builds and in the preview with sample data.
           if (import.meta.env.DEV || new URLSearchParams(location.search).has("samples")) Object.assign(window, { __ks: session && ui ? { session, ui, host: loaded.host } : undefined });
