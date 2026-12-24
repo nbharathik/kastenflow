@@ -97,6 +97,7 @@ export function Popover({ anchor, onClose, children, className = "", side, keepF
   const parent = useContext(Parent);
   const [at, setAt] = useState<Placed | null>(null);
   const entry = useRef<Open>({ box: null, parent, editor: null });
+  const before = useRef<ReturnType<typeof focusedNow> | undefined>(undefined);
 
   // Before it is shown: it takes the look of where it was opened from, and is told apart from the popovers it was opened from.
   useLayoutEffect(() => {
@@ -133,13 +134,15 @@ export function Popover({ anchor, onClose, children, className = "", side, keepF
   // The focus goes back to where it was when the popover goes (its own opener may be gone by then), else to the editor's home, unless
   // something else has taken it on purpose. Without this a closed menu drops the keys on the page.
   useEffect(() => {
-    const before = focusedNow();
+    // Looked for once: mounted a second time (a development build does), the focus is in the popover itself.
+    if (before.current === undefined) before.current = focusedNow();
+    const from = before.current;
     const editor = entry.current.editor ?? lastEditorRoot();
     // A web view the host draws natively would cover the popover: it steps aside while this is open.
     const release = holdCover();
     return () => {
       release();
-      giveFocusBack(before, editor);
+      giveFocusBack(from, editor);
     };
   }, []);
 
