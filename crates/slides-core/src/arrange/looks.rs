@@ -120,7 +120,7 @@ struct Bench<'a> {
 
 impl Bench<'_> {
     /// Puts what is at `at` into the slot `role` of the next layout, in the slot's own box.
-    fn into_slot(&mut self, at: usize, role: &str) {
+    fn give_slot(&mut self, at: usize, role: &str) {
         let element = &mut self.slide.elements[at];
         clear_box(element);
         element.base_mut().placeholder = Some(role.to_owned());
@@ -287,14 +287,14 @@ pub fn arrange(
         }
         Look::Columns => match held.texts.as_slice() {
             [a, b] if held.pictures.is_empty() && held.others == 0 => {
-                bench.into_slot(*a, "body");
-                bench.into_slot(*b, "body2");
+                bench.give_slot(*a, "body");
+                bench.give_slot(*b, "body2");
                 bench.on("two-columns")
             }
             _ => {
                 let at = only_text(slide, &held)?;
                 let cut = half_way(paragraphs_of(&slide.elements[at]))?;
-                bench.into_slot(at, "body");
+                bench.give_slot(at, "body");
                 let mut second = bench.slide.elements[at].clone();
                 let taken = ids_on(slide);
                 second.base_mut().id = bench.ids.fresh(ELEMENT, |c| taken.contains(c));
@@ -315,8 +315,8 @@ pub fn arrange(
                 && let [name] = paragraphs_of(&slide.elements[title])
                 && is_figure(&said(name))
             {
-                bench.into_slot(title, "number");
-                bench.into_slot(at, "label");
+                bench.give_slot(title, "number");
+                bench.give_slot(at, "label");
                 return bench.on("big-number");
             }
             let [only] = words else { return None };
@@ -333,7 +333,7 @@ pub fn arrange(
                 );
             }
             let layout = theme.layout("big-number")?;
-            bench.into_slot(at, "label");
+            bench.give_slot(at, "label");
             if let Element::Text(t) = &mut bench.slide.elements[at] {
                 t.text.paragraphs = vec![Paragraph::plain(what)];
             }
@@ -368,10 +368,10 @@ pub fn arrange(
             if held.texts.len() != 1 {
                 return None;
             }
-            bench.into_slot(held.texts[0], "body");
+            bench.give_slot(held.texts[0], "body");
             bench.picture(picture);
             if let Some(title) = held.title {
-                bench.into_slot(title, "title");
+                bench.give_slot(title, "title");
             }
             bench.on(if look == Look::PictureRight {
                 "title-image"
@@ -396,7 +396,7 @@ pub fn arrange(
                 if paragraphs_of(&slide.elements[at]).len() > 1 {
                     return None;
                 }
-                bench.into_slot(at, role);
+                bench.give_slot(at, role);
             }
             bench.picture(picture);
             bench.on(layout)
@@ -407,7 +407,7 @@ pub fn arrange(
 impl Bench<'_> {
     /// A picture into the picture's slot. The part of it that is shown was chosen for its old box.
     fn picture(&mut self, at: usize) {
-        self.into_slot(at, "image");
+        self.give_slot(at, "image");
         if let Element::Image(image) = &mut self.slide.elements[at] {
             image.crop = None;
         }

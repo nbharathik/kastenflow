@@ -169,7 +169,7 @@ fn team(pen: &mut Pen, items: &[PartItem]) {
     let n = items.len().max(3);
     let cells = columns(w, n, GUTTER);
     let head = heads(pen, items, cells[0].1);
-    let side = (h - under - 14.0).min(cells[0].1).min(220.0).max(24.0);
+    let side = (h - under - 14.0).min(cells[0].1).clamp(24.0, 220.0);
     for (item, (x, each)) in items.iter().zip(cells) {
         pen.picture(&format!("Picture of {}", item.title), (x, 0.0, side, side));
         entry(pen, item, head, (x, side + 14.0, each, h - side - 14.0));
