@@ -168,7 +168,7 @@ Import brings in notes from Obsidian, Notion, Logseq, Roam, Evernote, Bear, Appl
 
 **Look first.** **See what would come in** shows how many pages, journal days, to-dos, pictures, files and whiteboards there are, where they will go, what will be changed on the way, and what cannot come over. Nothing is written until you press **Import**. The original is only read, never changed.
 
-**One change.** Everything arrives as one project, in one change that **Undo** takes back whole. A page called **Import report** in the project keeps the list of what was changed and what stayed behind. A large import shows how far it is, and **Cancel** stops it with nothing written.
+**One change.** Everything arrives as one project, in one change that **Undo** takes back whole. A page called **Import report** in the project keeps the list of what was changed and what stayed behind, with links to files no page uses, so none gets forgotten. A large import shows how far it is, and **Cancel** stops it with nothing written.
 
 **Again later.** Import the same folder again and only what is new comes in, into the same project. A page that changed in the folder is brought up to date if you have not edited it here. If you have, yours stays, and the report names it. Pages you moved, renamed or put in the trash here stay as you left them. To bring everything in once more as a second project, give the project another name.
 
@@ -178,12 +178,12 @@ Import brings in notes from Obsidian, Notion, Logseq, Roam, Evernote, Bear, Appl
 |---|---|
 | Obsidian | Folders become pages with sub-pages, daily notes become journal days, canvases become whiteboards. Links, embeds, callouts and aliases work as before. A link to one block (`^id`) becomes a link to its page that shows the block's words. Dataview queries and comments (`%%`) stay as text. |
 | Notion | Export as Markdown & CSV. Pages keep their nesting, without the ids in their names. A database becomes a tag with its columns, and each row a page. Toggles and callouts stay. Dates you mentioned become links to days. |
-| Logseq | Journal days and pages, with `___` in a name as a folder. See the rule for outlines below. |
+| Logseq | Journal days and pages, with `___` in a name as a folder. Pages and days with nothing on them are named, not made. See the rule for outlines below. |
 | Roam | Export all as JSON. Daily notes become journal days; outlines follow the same rule. Pictures stay on Roam's servers, as links. |
 | Evernote | The `.enex` file of a notebook, or a folder of them. Pictures and files come along, with tags, dates, reminders and tasks. Encrypted text stays behind and is named. |
 | Bear | Export as TextBundle to keep the pictures. |
 | Apple Notes | A folder of notes exported as Markdown, HTML or text. |
-| Heptabase | A backup: cards, whiteboards with everything in its place, and journal days. |
+| Heptabase | A backup: cards, whiteboards with everything in its place, and journal days. What was in its trash is named, not brought over. |
 
 **Outlines from Logseq and Roam** are made into pages that read well, by one rule: each outermost bullet becomes a paragraph, and what is indented under it stays a list below it. A heading stays a heading, and a run of short bullets, to-dos or numbered steps stays a list. No words are lost. `key:: value` at the top of a page becomes a property. A `((block))` link becomes a link to its page that shows the block's words.
 
