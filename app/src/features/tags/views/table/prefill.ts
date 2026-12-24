@@ -1,9 +1,10 @@
 // A new row's values: what the view's `is` filters imply, so the new note
 // shows up in the view it was made in. Pure, unit tested.
 
+import { dayFrom, dayOf } from "../../../../lib/dates";
+import { daySpan, dayWordOf } from "../../../../lib/day-words";
 import type { PropDef, TagSchema, ViewFilter } from "../../../../lib/vault/types";
 import { BUILT_IN } from "../../model";
-import { dayOf } from "../../../panel/properties/values";
 import { own } from "./format";
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "");
@@ -33,7 +34,12 @@ function valueFor(def: PropDef, filter: ViewFilter): unknown {
     case "number":
       return Number.isFinite(Number(raw)) ? Number(raw) : undefined;
     case "date":
-      return dayOf(raw) || undefined;
+    {
+      // "is today" makes a row for today; a longer span has no one day.
+      const word = dayWordOf(raw);
+      const span = word && daySpan(word, dayFrom(0));
+      return span ? (span.from !== null && span.from === span.to ? span.from : undefined) : (dayOf(raw) ?? undefined);
+    }
     case "url":
       return raw.includes("://") || raw.startsWith("mailto:") ? raw : undefined;
     default:

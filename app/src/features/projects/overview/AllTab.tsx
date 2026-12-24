@@ -7,7 +7,7 @@ import "../../dashboard/dashboard.css";
 
 import { useDeferredValue, useMemo, useState } from "react";
 
-import { relativeTime } from "../../../lib/dates";
+import { relativeTime, stampDay } from "../../../lib/dates";
 import type { BoardInfo, DeckInfo, NoteMeta } from "../../../lib/vault/types";
 import { openMenuHandlers } from "../../../shell/open-menu";
 import { Icon } from "../../../ui/Icon";
@@ -16,7 +16,7 @@ import { Segmented } from "../../../ui/Segmented";
 import { BoardTile, DeckTile, NoteTile } from "../../dashboard/NoteTiles";
 import { DateFilterField } from "../../library/DateFilterField";
 import { Dropdown } from "../../library/Dropdown";
-import { useFullText } from "../../library/data";
+import { useDayQuery, useFullText } from "../../library/data";
 import { parseQuery } from "../../library/filters";
 import { usePrefs } from "../../workspace/prefs";
 import { howFromView, useWorkspace } from "../../workspace/store";
@@ -43,9 +43,10 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
   const [limit, setLimit] = useState(PAGE);
 
   const items = useMemo(() => itemsOf(notes, boards, decks, folder), [notes, boards, decks, folder]);
-  const query = useMemo(() => parseQuery(typed), [typed]);
+  const asked = useDayQuery(typed);
+  const query = useMemo(() => parseQuery(asked), [asked]);
   // The core's search is told the project, so the full text it finds is this project's.
-  const hits = useFullText(client, typed.trim() ? (client?.kind === "vault" ? `project:${folder} ${typed}` : typed) : "", notes);
+  const hits = useFullText(client, asked.trim() ? (client?.kind === "vault" ? `project:${folder} ${asked}` : asked) : "", notes);
   const shown = useMemo(() => sortItems(filterItems(items, filters, { query, hits, now: Date.now(), weekStart }), sort), [items, filters, query, hits, weekStart, sort]);
   const tags = useMemo(() => tagCounts(items), [items]);
   const drawn = shown.slice(0, limit);
@@ -195,7 +196,7 @@ function ItemTable({ items, sort, onSort }: { items: readonly Item[]; sort: { ke
             </td>
             <td>{typeLabel(item)}</td>
             <td title={new Date(item.updated).toLocaleString()}>{relativeTime(item.updated)}</td>
-            <td>{item.created === null ? "" : new Date(item.created).toLocaleDateString()}</td>
+            <td>{stampDay(item.createdDay)}</td>
             <td className="kasten-overview-tags">{item.tags.map((t) => `#${t}`).join(" ")}</td>
           </tr>
         ))}

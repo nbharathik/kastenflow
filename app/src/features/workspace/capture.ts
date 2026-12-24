@@ -3,7 +3,7 @@
 // or a project's cards. Grouping for the Inbox's list lives here too.
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { isoDay } from "../../lib/dates";
+import { dateOf, dayOf, isoDay, momentOf } from "../../lib/dates";
 import { titleOf } from "./names";
 import { useWorkspace } from "./store";
 
@@ -28,9 +28,11 @@ export async function captureThought(markdown: string, where: { project?: string
 
 /** When a card was caught: its `created` stamp, else its file's time. */
 export function caughtAt(note: Pick<NoteMeta, "created" | "modified">): number {
-  const created = note.created ? Date.parse(note.created) : NaN;
-  return Number.isNaN(created) ? note.modified : created;
+  return momentOf(note.created) ?? note.modified;
 }
+
+/** The day a card was caught on. */
+export const caughtDay = (note: Pick<NoteMeta, "created" | "modified">): string => dayOf(note.created) ?? isoDay(new Date(note.modified));
 
 /** Cards by the day they were caught, newest day first: "Today",
  * "Yesterday", a weekday within the week, then the date. */
@@ -40,11 +42,11 @@ export function byDay<T extends Pick<NoteMeta, "created" | "modified">>(cards: r
   const weekAgo = isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6));
   const groups = new Map<string, T[]>();
   for (const card of [...cards].sort((a, b) => caughtAt(b) - caughtAt(a))) {
-    const day = isoDay(new Date(caughtAt(card)));
+    const day = caughtDay(card);
     groups.set(day, [...(groups.get(day) ?? []), card]);
   }
   return [...groups].map(([day, list]) => {
-    const date = new Date(`${day}T12:00:00`);
+    const date = dateOf(day);
     const label =
       day === today
         ? "Today"

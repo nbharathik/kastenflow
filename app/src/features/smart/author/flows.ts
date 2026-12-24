@@ -4,6 +4,7 @@
 // one plain sentence what happened.
 
 import { inTauri } from "../../../lib/api";
+import { dayFrom } from "../../../lib/dates";
 import { useShell } from "../../../lib/store";
 import { projectFolderOf } from "../../tags/model";
 import { pageFor } from "../../workspace/page/open-page";
@@ -116,7 +117,7 @@ export async function exportSmartHtml(path: string, title: string, deps: ExportD
       files[file.path] = read.text ?? new Uint8Array(read.bytes ?? []);
     }
     const kit = Object.fromEntries(await author.kitFiles());
-    const day = (deps.today ?? (() => new Date().toISOString().slice(0, 10)))();
+    const day = (deps.today ?? (() => dayFrom(0)))();
     const { html, left } = buildExportHtml({ title, files, kit, snapshot: snapshotOf(key), day });
     const client = useWorkspace.getState().client;
     const save = deps.save ?? (client ? client.saveDownload.bind(client) : null);

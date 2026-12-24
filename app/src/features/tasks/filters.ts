@@ -2,11 +2,19 @@
 // day, by where they live, by words) and how they gather. Pure.
 
 import { isDay, longDay } from "../../lib/dates";
+import { daySpan, dayWordOf, inSpan, type DayWord } from "../../lib/day-words";
 import type { TaskRow } from "../../lib/vault/types";
 import { lineIcon } from "../../ui/glyph";
 
 export type StatusFilter = "open" | "done" | "all";
-export type DueFilter = "any" | "overdue" | "today" | "week" | "none";
+/** Any day, none, or one of the days' words. */
+export type DueFilter = "any" | "none" | DayWord;
+
+/** The words a to-do list offers, in the order of its menu. */
+export const DUE_WORDS: readonly DayWord[] = ["overdue", "today", "tomorrow", "this-week", "next-7-days", "this-month"];
+
+/** A saved filter's day; one this version does not know shows every day. */
+export const readDue = (saved: unknown): DueFilter => (saved === "week" ? "next-7-days" : saved === "none" ? "none" : (dayWordOf(saved) ?? "any"));
 export type Grouping = "page" | "day" | "project";
 
 export interface TaskFilter {
@@ -26,34 +34,17 @@ export function whereOf(path: string): string {
   return path.startsWith("journal/") ? "journal" : "other";
 }
 
-/** The day seven days after `today`, YYYY-MM-DD. */
-function weekAfter(today: string): string {
-  const [y, m, d] = today.split("-").map(Number);
-  const date = new Date(Date.UTC(y!, m! - 1, d! + 7));
-  return date.toISOString().slice(0, 10);
-}
-
-export function filterTasks(rows: readonly TaskRow[], filter: TaskFilter, today: string): TaskRow[] {
+export function filterTasks(rows: readonly TaskRow[], filter: TaskFilter, today: string, weekStart = 1): TaskRow[] {
   const words = filter.text.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const week = weekAfter(today);
+  const span = filter.due === "any" || filter.due === "none" ? null : daySpan(filter.due, today, weekStart);
   return rows.filter((row) => {
     if (filter.status === "open" && row.done) return false;
     if (filter.status === "done" && !row.done) return false;
     if (filter.where !== "all" && whereOf(row.path) !== filter.where) return false;
-    switch (filter.due) {
-      case "overdue":
-        if (!row.due || row.due >= today || row.done) return false;
-        break;
-      case "today":
-        if (row.due !== today) return false;
-        break;
-      case "week":
-        if (!row.due || row.due < today || row.due > week) return false;
-        break;
-      case "none":
-        if (row.due) return false;
-        break;
-    }
+    if (filter.due === "none" && row.due) return false;
+    if (span && (!row.due || !inSpan(row.due, span))) return false;
+    // What is done is not overdue.
+    if (filter.due === "overdue" && row.done) return false;
     const hay = `${row.text} ${row.title}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });

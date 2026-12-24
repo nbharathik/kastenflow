@@ -11,7 +11,6 @@ import {
   firstDir,
   hasFilters,
   kindLabel,
-  parseDate,
   parseQuery,
   sortRows,
   tagCounts,
@@ -124,22 +123,6 @@ describe("buildRows", () => {
   });
 });
 
-describe("parseDate", () => {
-  it("reads days as local midnight and full times as written", () => {
-    expect(parseDate("2026-09-24")).toBe(new Date(2026, 8, 24).getTime());
-    expect(parseDate("2026-09-24", 1)).toBe(new Date(2026, 8, 25).getTime());
-    expect(parseDate("2026-09-23T10:40:00+02:00")).toBe(Date.UTC(2026, 8, 23, 8, 40));
-    expect(parseDate(" 2026-09-23T08:00:00Z ")).toBe(Date.UTC(2026, 8, 23, 8));
-  });
-
-  it("gives null for nothing or nonsense", () => {
-    expect(parseDate(null)).toBeNull();
-    expect(parseDate(undefined)).toBeNull();
-    expect(parseDate("  ")).toBeNull();
-    expect(parseDate("someday")).toBeNull();
-  });
-});
-
 describe("parseQuery", () => {
   it("splits words and quoted phrases, lower-cased", () => {
     expect(parseQuery('Diff  "Old Notes" metric').words).toEqual(["diff", "old notes", "metric"]);
@@ -154,8 +137,8 @@ describe("parseQuery", () => {
     expect(q.projects).toEqual(["photo-organiser"]);
     expect(q.types).toEqual(["card"]);
     // Like the core, both days themselves are left out.
-    expect(q.after).toBe(new Date(2026, 8, 2).getTime());
-    expect(q.before).toBe(new Date(2026, 9, 1).getTime());
+    expect(q.after).toBe("2026-09-01");
+    expect(q.before).toBe("2026-10-01");
   });
 
   it("keeps a lone # or an empty filter as a word", () => {
@@ -163,14 +146,21 @@ describe("parseQuery", () => {
     expect(parseQuery("tag:#idea").tags).toEqual(["idea"]);
   });
 
+  it("reads the words of a day as of today", () => {
+    const q = parseQuery("on:yesterday created:last-week after:today", "2026-09-24");
+    expect(q.on).toEqual({ from: "2026-09-23", to: "2026-09-23" });
+    expect(q.created).toEqual({ from: "2026-09-14", to: "2026-09-20" });
+    expect(q.after).toBe("2026-09-24");
+  });
+
   it("reads on:, created: and updated: with a day, a month, a year or a range", () => {
     const q = parseQuery("on:2026-09-23 created:2026-09 updated:2026-09-01..2026-09-30 notes");
     expect(q.words).toEqual(["notes"]);
-    expect(q.on).toEqual({ from: new Date(2026, 8, 23).getTime(), to: new Date(2026, 8, 24).getTime() });
-    expect(q.created).toEqual({ from: new Date(2026, 8, 1).getTime(), to: new Date(2026, 9, 1).getTime() });
-    expect(q.updated).toEqual({ from: new Date(2026, 8, 1).getTime(), to: new Date(2026, 9, 1).getTime() });
-    expect(parseQuery("created:2026").created).toEqual({ from: new Date(2026, 0, 1).getTime(), to: new Date(2027, 0, 1).getTime() });
-    expect(parseQuery("updated:2026-09-20..").updated).toEqual({ from: new Date(2026, 8, 20).getTime(), to: Number.POSITIVE_INFINITY });
+    expect(q.on).toEqual({ from: "2026-09-23", to: "2026-09-23" });
+    expect(q.created).toEqual({ from: "2026-09-01", to: "2026-09-30" });
+    expect(q.updated).toEqual({ from: "2026-09-01", to: "2026-09-30" });
+    expect(parseQuery("created:2026").created).toEqual({ from: "2026-01-01", to: "2026-12-31" });
+    expect(parseQuery("updated:2026-09-20..").updated).toEqual({ from: "2026-09-20", to: null });
   });
 
   it("keeps a value that is no date as a word, as the core does", () => {
@@ -336,13 +326,13 @@ describe("helpers", () => {
 
   it("starts the week on Monday", () => {
     const sunday = new Date(2026, 8, 27, 10).getTime();
-    expect(updatedSince("week", sunday)).toBe(new Date(2026, 8, 21).getTime());
-    expect(updatedSince("week", sunday, 0)).toBe(new Date(2026, 8, 27).getTime());
+    expect(updatedSince("week", sunday)).toBe("2026-09-21");
+    expect(updatedSince("week", sunday, 0)).toBe("2026-09-27");
     const monday = new Date(2026, 8, 21, 10).getTime();
-    expect(updatedSince("week", monday)).toBe(new Date(2026, 8, 21).getTime());
-    expect(updatedSince("month", monday)).toBe(new Date(2026, 8, 1).getTime());
-    expect(updatedSince("today", monday)).toBe(new Date(2026, 8, 21).getTime());
-    expect(updatedSince("any", monday)).toBe(Number.NEGATIVE_INFINITY);
+    expect(updatedSince("week", monday)).toBe("2026-09-21");
+    expect(updatedSince("month", monday)).toBe("2026-09-01");
+    expect(updatedSince("today", monday)).toBe("2026-09-21");
+    expect(updatedSince("any", monday)).toBeNull();
   });
 
   it("knows when filters are set and how keys sort first", () => {

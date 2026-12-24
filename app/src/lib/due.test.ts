@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { dueAt, isRealDay, timeAfter } from "./day-times";
-import { MemoryVault } from "./memory-vault";
+import { dueAt, isRealDay, timeAfter } from "./due";
+import { MemoryVault } from "../features/workspace/preview/memory-vault";
 
 describe("days on the calendar", () => {
   it("knows the days that exist", () => {

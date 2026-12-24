@@ -5,9 +5,9 @@
 // folder of its own, so a card put off comes back by itself on its day and a
 // hand edit of the file means the same thing.
 
-import { addDays, dateOf, daysInMonth, isDay, isoDay } from "../../lib/dates";
+import { addDays, dateOf, daysInMonth, isDay } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
-import { caughtAt } from "../workspace/capture";
+import { caughtAt, caughtDay } from "../workspace/capture";
 import { whenRange } from "../collections/run";
 import { inboxCards } from "../workspace/tree";
 
@@ -79,7 +79,7 @@ export function deferredFrom(notes: readonly NoteMeta[], today: string): NoteMet
 export function caughtThisWeek<T extends Pick<NoteMeta, "created" | "modified">>(cards: readonly T[], today: string): T[] {
   const { from, to } = whenRange("last-7-days", today);
   return cards.filter((card) => {
-    const day = isoDay(new Date(caughtAt(card)));
+    const day = caughtDay(card);
     return day >= from && day <= to;
   });
 }
