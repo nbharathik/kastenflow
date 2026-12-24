@@ -65,7 +65,11 @@ export class EditorSession {
   private readonly disposers: (() => void)[] = [];
   /** How the text box or table cell that is open puts the words typed so far into the deck: it registers while it is open. */
   private readonly openWriters = new Set<() => void>();
+  /** What still reads the deck after a wait, such as an export that is fetching its pictures. */
+  private readonly working = new Set<Promise<unknown>>();
   private disposed = false;
+  /** The engine's memory is given back: nothing can be asked of it any more. */
+  private freed = false;
   private engine: DeckEngine;
   private stopListening: () => void = () => {};
   private readonly stopReferences: () => void;
@@ -157,8 +161,15 @@ export class EditorSession {
     };
   }
 
+  /** Whether the session was disposed, or is about to be: a view needs another to go on. */
+  get ended(): boolean {
+    return this.disposed;
+  }
+
   /** Runs an engine call; a refused operation is reported and answers undefined. */
   run<T>(call: () => T): T | undefined {
+    // Something waited for came back after the deck was closed: there is nothing left to change, and nothing to tell.
+    if (this.freed) return undefined;
     try {
       return call();
     } catch (thrown) {
@@ -414,7 +425,17 @@ export class EditorSession {
     this.disposers.push(stop);
   }
 
-  /** Stops following the engine, writes what is unsaved and frees the engine's WebAssembly memory. */
+  /** Keeps the engine until `work` has ended, also when the deck is closed meanwhile: for what reads the deck again after a wait. */
+  async whileWorking<T>(work: Promise<T>): Promise<T> {
+    this.working.add(work);
+    try {
+      return await work;
+    } finally {
+      this.working.delete(work);
+    }
+  }
+
+  /** Stops following the engine, writes what is unsaved, lets running work end and frees the engine's WebAssembly memory. */
   async dispose(): Promise<void> {
     if (this.disposed) return;
     this.disposed = true;
@@ -424,10 +445,12 @@ export class EditorSession {
       this.stopListening();
       this.stopReferences();
       await this.saver.flush();
+      while (this.working.size > 0) await Promise.allSettled(this.working);
     } finally {
       for (const stop of this.disposers.splice(0)) stop();
       this.listeners.clear();
       this.openWriters.clear();
+      this.freed = true;
       this.engine.dispose();
     }
   }

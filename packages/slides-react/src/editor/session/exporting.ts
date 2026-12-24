@@ -70,8 +70,12 @@ export class Exports {
     return found;
   }
 
-  /** The deck as an editable PowerPoint file. */
-  async pptx(options: ExportOptions = {}): Promise<Exported> {
+  /** The deck as an editable PowerPoint file. It is made to the end though the deck is closed while its pictures are read. */
+  pptx(options: ExportOptions = {}): Promise<Exported> {
+    return this.s.whileWorking(this.office(options));
+  }
+
+  private async office(options: ExportOptions): Promise<Exported> {
     const pictures = await this.pictures();
     const { bytes, warnings } = this.s.core.exportPptx(pictures, options);
     return {

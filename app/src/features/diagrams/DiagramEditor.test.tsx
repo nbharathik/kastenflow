@@ -3,12 +3,14 @@
 // title.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contentHash } from "../workspace/preview/vault-text";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { DiagramEditor, statusWords } from "./DiagramEditor";
+import { DiagramView } from "./DiagramView";
 import { setEditorBackend, useDiagramEditor, type EditorInfo } from "./editor";
 import { useDiagramHost } from "./host-store";
 import { showTemplates, encode } from "./protocol";
@@ -120,6 +122,51 @@ describe("with the editor installed", () => {
     // What the other app wrote is still there.
     expect((await vault.diagram(path)).xml).toContain('value="Theirs"');
     expect((await vault.diagram(onMoved.mock.calls[0]![0])).xml).toContain('value="Mine"');
+  });
+
+  it("shows a change made while its tab was hidden when it comes back, and takes the tab to a copy only then", async () => {
+    await setup(INSTALLED);
+    const go = vi.fn();
+    useWorkspace.setState({ go } as never);
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <DiagramView path={path} />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    const frame = await waitFor(() => {
+      const found = view.container.querySelector("iframe");
+      if (!found) throw new Error("no frame yet");
+      return found;
+    });
+    const sent: string[] = [];
+    vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation(((message: unknown) => void sent.push(String(message))) as Window["postMessage"]);
+    await act(async () => {});
+    const win = frame.contentWindow!;
+    say({ event: "init" }, win);
+    say({ event: "load" }, win);
+    const { xml } = await vault.diagram(path);
+
+    // Nothing unsaved: another app's change is loaded into the editor that is there.
+    view.rerender(tab("hidden"));
+    await vault.saveDiagram(path, withBox(xml, "Theirs"), null, contentHash(xml));
+    view.rerender(tab("visible"));
+    await waitFor(() => expect(sent.some((message) => message.includes("Theirs"))).toBe(true));
+    say({ event: "load" }, win);
+
+    // Their next change crosses with one drawn here just before the tab was hidden: a copy, and nobody is moved while another tab is in front.
+    await vault.saveDiagram(path, withBox(xml, "Theirs again"), null, (await vault.diagram(path)).hash);
+    say({ event: "autosave", xml: withBox(xml, "Mine") }, win);
+    view.rerender(tab("hidden"));
+    await waitFor(async () => expect(await vault.diagrams()).toHaveLength(2));
+    await act(async () => {});
+    expect(go).not.toHaveBeenCalled();
+    view.rerender(tab("visible"));
+    const copy = (await vault.diagrams()).find((diagram) => diagram.path !== path)!.path;
+    expect(go.mock.calls).toEqual([[{ view: "plugin:diagrams", path: copy }, "here"]]);
+    expect(view.container.querySelector("iframe"), "the editor goes on").toBe(frame);
+    expect((await vault.diagram(path)).xml).toContain("Theirs again");
+    expect((await vault.diagram(copy)).xml).toContain("Mine");
   });
 
   it("shows the editor's template dialog for a diagram made from a template, once the editor is ready, and only once", async () => {

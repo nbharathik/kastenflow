@@ -8,7 +8,7 @@ import { savedText } from "../history/DeckHistoryDialog.tsx";
 import type { EditorSession } from "../session/session.ts";
 import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
-import { type Offer, detect, discard, follow, journalOf, recover } from "./recovery.ts";
+import { type Offer, detect, discard, followToTheEnd, journalOf, recover } from "./recovery.ts";
 import "../history/history.css";
 
 /** The most changed slides drawn in the preview. */
@@ -70,24 +70,26 @@ function RecoverDialog({ session, offer, onRecover, onDiscard, onLater }: { sess
 export function RecoveryHost({ session }: { session: EditorSession }): JSX.Element | null {
   const journal = useMemo(() => journalOf(session.host), [session]);
   const [offer, setOffer] = useState<Offer | null>(null);
+  // Looked for once, as the deck is opened: a tab shown again would find this session's own edits, or ask what was put off once more.
+  const [looked, setLooked] = useState(false);
   const [settled, setSettled] = useState(false);
 
   useEffect(() => {
-    if (!journal) return;
+    if (!journal || looked) return;
     let live = true;
     void detect(session, journal).then((found) => {
       if (!live) return;
+      setLooked(true);
       if (found) setOffer(found);
       else setSettled(true);
     });
     return () => {
       live = false;
     };
-  }, [journal, session]);
+  }, [journal, session, looked]);
 
   useEffect(() => {
-    if (!journal || !settled) return;
-    return follow(session, journal);
+    if (journal && settled) followToTheEnd(session, journal);
   }, [journal, settled, session]);
 
   if (!journal || !offer) return null;
