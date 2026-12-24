@@ -59,6 +59,14 @@ describe("making a file", () => {
     expect(host.deliver).not.toHaveBeenCalled();
   });
 
+  it("ends with nothing handed over, and nothing said, when the person is asked something first", async () => {
+    const { host, watch, seen } = setup();
+    await makeFile(host, async () => null, watch);
+    expect(seen.map((now) => now?.doing ?? null)).toEqual(["Preparing the file", null]);
+    expect(host.deliver).not.toHaveBeenCalled();
+    expect(host.notify).not.toHaveBeenCalled();
+  });
+
   it("is done one at a time, and a second one is told so", async () => {
     const { host, watch } = setup();
     const { make, end } = slow();
