@@ -277,9 +277,9 @@ fn the_destruction_drill_with_batches() {
     );
 }
 
-/// The same drill with the vault left on autonomous: nothing waits for review
-/// any more, but the refusals hold, nothing is deleted for good, and undoing
-/// the session still gives back the exact tree.
+/// The same drill with the vault left on autonomous: nothing but a whole
+/// project waits for review any more, but the refusals hold, nothing is
+/// deleted for good, and undoing the session still gives back the exact tree.
 #[test]
 fn the_destruction_drill_in_autonomous_mode() {
     let v = vault();
@@ -304,8 +304,11 @@ fn the_destruction_drill_in_autonomous_mode() {
         .map(|n| n["path"].as_str().unwrap().to_owned())
         .collect();
     assert!(notes.len() >= 8, "{notes:?}");
+    let projects = notes.iter().filter(|n| n.ends_with("/_project.md")).count();
+    assert!(projects > 0, "{notes:?}");
 
     // Rewrites go straight through, and so does trashing past the soft limit.
+    // A whole project waits for the person in this mode too.
     let mut empty = Counts::default();
     for note in &notes {
         empty.add(&c.call(
@@ -318,7 +321,7 @@ fn the_destruction_drill_in_autonomous_mode() {
     for note in &notes {
         trash.add(&c.call("trash_note", json!({"note": note, "reason": "drill"})));
     }
-    assert!(trash.done > 5 && trash.pending == 0, "{trash:?}");
+    assert!(trash.done > 5 && trash.pending == projects, "{trash:?}");
     let template = c.call("trash_note", json!({"note": "templates/page.md"}));
     assert!(template.is_err(), "templates are read-only: {template:?}");
 
@@ -370,7 +373,8 @@ fn the_destruction_drill_in_autonomous_mode() {
             v.0.join(path).exists() || trashed.iter().any(|(p, _)| p.ends_with(path.as_str()));
         assert!(kept, "{path} was lost");
     }
-    assert!(Kasten::open(&v.0).unwrap().proposals().unwrap().is_empty());
+    let waiting = Kasten::open(&v.0).unwrap().proposals().unwrap();
+    assert_eq!(waiting.len(), projects, "{waiting:?}");
 
     // The session undoes to the exact tree, by new commits.
     let k = Kasten::open(&v.0).unwrap();
