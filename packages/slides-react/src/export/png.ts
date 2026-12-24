@@ -10,6 +10,7 @@ import { nothingToShow } from "../present/plan.ts";
 import { SlideView } from "../render/index.ts";
 // Formulas are drawn as the markup is made, so KaTeX is loaded with this file.
 import "../render/math.ts";
+import { engineFor } from "../render/engine.ts";
 import { katexStyles } from "./katex-css.ts";
 import { type PrintPage, pagesOf } from "./print.tsx";
 import { rasterize } from "./raster.ts";
@@ -104,6 +105,7 @@ export async function slidePictures(deck: Deck, options: PngOptions, tools: PngT
   const pages = pngPages(deck, options, current);
   const nothing = nothingToShow(deck, pages.length);
   if (nothing !== null) throw new Error(nothing);
+  await engineFor(pages.map((page) => page.slide));
   // The server renderer is large and only this export needs it, so it is loaded when the first picture is asked for.
   const { renderToStaticMarkup } = await import("react-dom/server");
   const shown = deck.slides.filter((slide) => !slide.hidden).length;

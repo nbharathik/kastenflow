@@ -2,7 +2,7 @@
 // with an editor in it has loaded it; a page that shows a deck, the home of the slides and the presenter's window have not. So a slide
 // that has one of these asks for the engine, and is drawn again once it is there.
 
-import { type Element, loadSlides, slidesLoaded } from "@kasten-slides/wasm";
+import { type Element, type Slide, loadSlides, slidesLoaded } from "@kasten-slides/wasm";
 import { useEffect, useState } from "react";
 
 /** The elements that are drawn as the primitives the engine writes them out as. A formula is not one of them: KaTeX draws it (see `MathView`). */
@@ -10,6 +10,19 @@ export const EXPANDED: ReadonlySet<string> = new Set(["code", "chat", "token-pro
 
 /** Whether one of those is among these elements, in groups too. */
 export const needsEngine = (elements: readonly Element[]): boolean => elements.some((element) => EXPANDED.has(element.type) || (element.type === "group" && needsEngine(element.children)));
+
+/**
+ * Waits until these slides can be drawn whole; whether the engine had to be loaded for it. What draws a slide only once (an export, a
+ * printout) waits for this first: a view asks for the engine by itself, but only a window draws it a second time. It fails when the engine
+ * is not to be had, since a file without the deck's code and charts must not be made without a word.
+ */
+export async function engineFor(slides: readonly Slide[]): Promise<boolean> {
+  if (slidesLoaded() || !slides.some((slide) => needsEngine(slide.elements))) return false;
+  await loadSlides().catch(() => {
+    throw new Error("The part that draws code and charts could not be loaded, so nothing was made. Try again.");
+  });
+  return true;
+}
 
 /** How the engine stands: there, on its way, or not to be had (what needs it is then a box with its name on it). */
 export type EngineState = "ready" | "loading" | "failed";

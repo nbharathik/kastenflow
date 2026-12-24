@@ -1,8 +1,11 @@
 import type { Deck, Element, Slide } from "@kasten-slides/wasm";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { plainDeck } from "../render/testing/decks.ts";
+import { loadEngine } from "../test/engine.ts";
 import { EMBEDS_LIVE, YOUTUBE_FROM_DISK, exportHtml } from "./html.ts";
+
+beforeAll(loadEngine);
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 const image = (id: string, src: string): Element => ({ type: "image", id, x: 0, y: 0, w: 100, h: 100, src }) as unknown as Element;
