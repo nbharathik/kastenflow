@@ -1,31 +1,41 @@
 import type { RevealApi } from "reveal.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fitScale, fitTransform, keepFit } from "./fit-scale.ts";
-import presentCss from "./present.css?raw";
+import presentCss from "../present.css?raw";
+import { fitScale, fitTransform, keepFit } from "./fit.js";
 
 const deck = { w: 960, h: 540 };
 
 describe("the scale a slide is shown at", () => {
-  it("is the largest one that fits, rounded down, never up", () => {
-    // 2560 / 960 = 2.6667: reveal.js rounds to 2.67 (2563 px on a 2560 px screen); this stops at 2.6666.
-    expect(fitScale({ w: 2560, h: 1440 }, deck)).toBe(2.6666);
+  it("is the largest one that fits, to the fourth decimal", () => {
+    // 2560 / 960 = 2.6667: reveal.js rounds to 2.67, which is 2563 px on a screen of 2560.
+    expect(fitScale({ w: 2560, h: 1440 }, deck)).toBe(2.6667);
     expect(fitScale({ w: 3840, h: 2160 }, deck)).toBe(4);
     expect(fitScale({ w: 1920, h: 1080 }, deck)).toBe(2);
     // A screen of another shape: the narrower side counts.
     expect(fitScale({ w: 1920, h: 1200 }, deck)).toBe(2);
-    expect(fitScale({ w: 1600, h: 1200 }, deck)).toBe(1.6666);
+    expect(fitScale({ w: 1600, h: 1200 }, deck)).toBe(1.6667);
   });
 
-  it("never makes the slide wider or taller than the screen, whatever the screen", () => {
+  it("fills a screen that is a fraction of a pixel wider or taller than the slide's own shape, so that no grey line is left down its edge", () => {
+    // 768 / 540 would leave a third of a pixel at each side of a screen 1366 px wide.
+    const laptop = fitScale({ w: 1366, h: 768 }, deck) as number;
+    expect(deck.w * laptop).toBeGreaterThanOrEqual(1366);
+    expect(deck.h * laptop).toBeLessThan(769);
+    // And one that is a pixel or more off has its bars.
+    expect(fitScale({ w: 1370, h: 768 }, deck)).toBe(1.4223);
+  });
+
+  it("never cuts a pixel off the slide, and leaves none of the screen's narrower side, whatever the screen", () => {
     for (let w = 200; w <= 7680; w += 37) {
       for (const h of [480, 720, 900, 1080, 1200, 1440, 1600, 2160, 4320]) {
         const s = fitScale({ w, h }, deck, 0.01, 20);
         expect(s).not.toBeNull();
-        expect(deck.w * (s as number)).toBeLessThanOrEqual(w);
-        expect(deck.h * (s as number)).toBeLessThanOrEqual(h);
-        // And it fills all but a rounding: within 0.0002 of the exact fit.
-        expect(Math.min(w / deck.w, h / deck.h) - (s as number)).toBeLessThan(0.0002);
+        const left = [w - deck.w * (s as number), h - deck.h * (s as number)];
+        expect(Math.min(...left)).toBeGreaterThan(-1);
+        expect(Math.min(...left)).toBeLessThanOrEqual(1e-3);
+        // What is left at the other side is nothing at all, or a bar that is one.
+        expect(Math.max(...left) <= 1e-3 || Math.max(...left) > 0.8).toBe(true);
       }
     }
   });
@@ -44,19 +54,17 @@ describe("the scale a slide is shown at", () => {
         const view = { w: screen.w / ratio, h: screen.h / ratio };
         const s = fitScale(view, deck, 0.05, 10) as number;
         const where = `${screen.name} at ${ratio * 100}%`;
-        expect(deck.w * s, where).toBeLessThanOrEqual(view.w + 1e-6);
-        expect(deck.h * s, where).toBeLessThanOrEqual(view.h + 1e-6);
-        // One side is full (to a rounding of 0.0001 of a scale): the slide is never a small one in the middle.
+        // One side is full: the slide is never a small one in the middle.
         const fullSide = Math.max((deck.w * s) / view.w, (deck.h * s) / view.h);
-        expect(fullSide, where).toBeGreaterThan(0.9998);
-        // And in device pixels it is within a pixel or two of the screen on that side.
+        expect(fullSide, where).toBeGreaterThanOrEqual(1 - 1e-9);
+        // And in device pixels it is not a pixel over the screen at either side.
         const device = Math.max(deck.w * s * ratio - screen.w, deck.h * s * ratio - screen.h);
-        expect(device, where).toBeLessThanOrEqual(1e-6);
+        expect(device, where).toBeLessThan(1);
       }
     }
     // An ultrawide screen is letterboxed at the sides, never cropped.
     const wide = fitScale({ w: 3440, h: 1440 }, deck) as number;
-    expect(deck.h * wide).toBeGreaterThan(1439.9);
+    expect(deck.h * wide).toBeCloseTo(1440, 0);
     expect(deck.w * wide).toBeLessThan(3440);
   });
 
@@ -72,14 +80,14 @@ describe("the transform reveal.js lays on the slides", () => {
   const view = { w: 2560, h: 1440 };
 
   it("has its rounded-up scale replaced, and what follows it kept", () => {
-    expect(fitTransform("translate(-50%, -50%) scale(2.67)", view, deck)).toBe("translate(-50%, -50%) scale(2.6666)");
+    expect(fitTransform("translate(-50%, -50%) scale(2.67)", view, deck)).toBe("translate(-50%, -50%) scale(2.6667)");
     expect(fitTransform("translate(-50%, -50%) scale(2.67) translate(0px, 10px) scale(0.5)", view, deck)).toBe(
-      "translate(-50%, -50%) scale(2.6666) translate(0px, 10px) scale(0.5)",
+      "translate(-50%, -50%) scale(2.6667) translate(0px, 10px) scale(0.5)",
     );
   });
 
   it("is left alone when it already fits, when there is no layout in it, or when it is the overview's alone", () => {
-    expect(fitTransform("translate(-50%, -50%) scale(2.6666)", view, deck)).toBeNull();
+    expect(fitTransform("translate(-50%, -50%) scale(2.6667)", view, deck)).toBeNull();
     expect(fitTransform("", view, deck)).toBeNull();
     expect(fitTransform("translate(0px, 0px) scale(0.1)", view, deck)).toBeNull();
     expect(fitTransform("translate(-50%, -50%) scale(2.67)", { w: 0, h: 0 }, deck)).toBeNull();
@@ -99,8 +107,7 @@ function fakeReveal(size: { w: number; h: number }) {
   const slides = document.createElement("div");
   root.append(slides);
   document.body.append(root);
-  Object.defineProperty(root, "offsetWidth", { get: () => size.w });
-  Object.defineProperty(root, "offsetHeight", { get: () => size.h });
+  root.getBoundingClientRect = () => new DOMRect(0, 0, size.w, size.h);
   const layout = vi.fn();
   const reveal = { getSlidesElement: () => slides, getRevealElement: () => root, layout } as unknown as RevealApi;
   return { reveal, slides, root, layout };
@@ -119,11 +126,11 @@ describe("keeping the slide inside the screen", () => {
     const stop = keepFit(reveal, () => deck);
     slides.style.transform = "translate(-50%, -50%) scale(2.67)";
     await settled();
-    expect(slides.style.transform).toBe("translate(-50%, -50%) scale(2.6666)");
+    expect(slides.style.transform).toBe("translate(-50%, -50%) scale(2.6667)");
     // reveal.js puts its own transform back with the next layout.
     slides.style.transform = "translate(-50%, -50%) scale(2.67)";
     await settled();
-    expect(slides.style.transform).toBe("translate(-50%, -50%) scale(2.6666)");
+    expect(slides.style.transform).toBe("translate(-50%, -50%) scale(2.6667)");
     stop();
     slides.style.transform = "translate(-50%, -50%) scale(2.67)";
     await settled();
