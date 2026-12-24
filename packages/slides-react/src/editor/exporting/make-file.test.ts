@@ -59,6 +59,14 @@ describe("making a file", () => {
     expect(host.deliver).not.toHaveBeenCalled();
   });
 
+  it("ends with nothing handed over, and nothing said, when the person is asked something first", async () => {
+    const { host, watch, seen } = setup();
+    await makeFile(host, async () => null, watch);
+    expect(seen.map((now) => now?.doing ?? null)).toEqual(["Preparing the file", null]);
+    expect(host.deliver).not.toHaveBeenCalled();
+    expect(host.notify).not.toHaveBeenCalled();
+  });
+
   it("is done one at a time, and a second one is told so", async () => {
     const { host, watch } = setup();
     const { make, end } = slow();
@@ -70,6 +78,13 @@ describe("making a file", () => {
     await running;
     await makeFile(host, () => made, watch);
     expect(host.deliver).toHaveBeenCalledTimes(2);
+  });
+
+  it("says what a writer could not write exactly in a sentence, and that there is more", async () => {
+    const { host, watch } = setup();
+    const warnings = ["the picture `assets/a.png` was not found; a grey box is in its place", "a table was left out"].map((message) => ({ slide: null, element: null, message }));
+    await makeFile(host, () => ({ ...made, warnings }), watch);
+    expect(host.notify).toHaveBeenCalledExactlyOnceWith("talk.pdf: 2 things could not be written exactly. The first: The picture “assets/a.png” was not found; a grey box is in its place.");
   });
 
   it("says why there is no file, whether making it or saving it failed, and what was not written exactly", async () => {
