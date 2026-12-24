@@ -89,7 +89,7 @@ function Pages({ deck, options, imageUrl }: { deck: Deck; options: PrintOptions;
           </div>
           {options.notes ? (
             <div className="ks-print-notes" style={{ top: 48 + deck.size.h * HANDOUT_SCALE + 32, bottom: 48 }}>
-              <h4>Speaker notes · slide {page.number}</h4>
+              <h4>Speaker notes, slide {page.number}</h4>
               {page.slide.notes ?? ""}
             </div>
           ) : null}
