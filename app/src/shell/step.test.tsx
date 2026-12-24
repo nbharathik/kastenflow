@@ -43,7 +43,7 @@ const WAYS: [string, () => void][] = [
 beforeAll(async () => {
   // Loaded on first use, which takes longer than a test waits on a busy machine.
   await Promise.all([loadNotePage(), import("./peek/PagePeek")]);
-}, 60_000);
+}, 240_000);
 beforeEach(async () => {
   localStorage.clear();
   useWorkspace.setState({ ...derive(initialLayout()), notes: [], recent: [], stack: [], stackOpen: false });
