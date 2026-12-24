@@ -7,7 +7,7 @@
 
   /** Where the middle of `thing` comes to stand for a place: a point, a thing, `{ side, of, gap }`, or words such as `top left`. */
   A.placeOf = (where, thing) => {
-    const b = thing.box();
+    const b = thing.stageBox ? thing.stageBox() : thing.box();
     const [w, h] = [b[2] - b[0], b[3] - b[1]];
     while (A.isPlain(where) && where.at !== undefined) where = where.at;
     if (typeof where === "function") where = where();
