@@ -14,7 +14,6 @@ import { useWorkspace, type WorkspaceState } from "../features/workspace/store";
 import { nestNote } from "../features/workspace/placing";
 import { holders, movable, treeOf } from "../features/workspace/tree";
 import { useShell } from "../lib/store";
-import { viewTransition } from "../lib/view-transition";
 import type { NoteMeta } from "../lib/vault/types";
 import { ProjectBoards } from "./BoardRows";
 import { ProjectDecks } from "./DeckRows";
@@ -240,11 +239,7 @@ export const TreeRow = memo(function TreeRow({ note, depth = 0, extras }: { note
             type="button"
             className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
             onClick={(e) => {
-              if (!picking) {
-                // Opening in this pane fades from the old view to the new.
-                const how = howFromPage(e);
-                return how === "here" ? viewTransition(() => openPath(note.path, how)) : openPath(note.path, how);
-              }
+              if (!picking) return openPath(note.path, howFromPage(e));
               const pick = useSidebarSelection.getState();
               if (e.shiftKey) pick.range(note.path, rowOrder());
               else pick.toggle(note.path);
