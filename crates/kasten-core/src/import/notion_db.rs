@@ -5,10 +5,11 @@
 
 use std::collections::HashSet;
 
-use serde_json::{Map, Number, Value, json};
+use serde_json::{Map, Value, json};
 
 use super::days::parse_day;
 use super::markdown::percent_decode;
+use super::outline_text::typed;
 
 /// One column: its name in Notion, its key in Kasten, its type.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,6 +27,8 @@ pub(crate) struct Column {
 pub(crate) struct RowValues {
     pub props: Map<String, Value>,
     pub inexact: Vec<String>,
+    /// Pages a relation names that did not come in: the column, and their names.
+    pub lost: Vec<(String, Vec<String>)>,
 }
 
 /// A column name as a property key: `Due date` → `due_date`.
@@ -55,7 +58,9 @@ pub(crate) fn notion_date(text: &str) -> Option<String> {
     let end = (0..bytes.len().saturating_sub(3))
         .find(|&i| bytes[i..i + 4].iter().all(u8::is_ascii_digit))
         .map(|i| i + 4)?;
-    let candidates = [start, &start[..end]];
+    let hour = start[end..].trim_start();
+    let timed = hour.starts_with(|c: char| c.is_ascii_digit()) && hour.contains(':');
+    let candidates = [start, if timed { &start[..end] } else { start }];
     let formats = [
         "MMMM D, YYYY",
         "MMM D, YYYY",
@@ -140,6 +145,37 @@ pub(crate) fn notion_ids(text: &str) -> Vec<String> {
     ids
 }
 
+/// The pages a relation cell names, each with its id.
+fn relations(cell: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut rest = cell;
+    for id in notion_ids(cell) {
+        let Some(at) = rest.to_lowercase().find(&id) else {
+            continue;
+        };
+        let end = rest[at..]
+            .find(')')
+            .map_or(rest.len(), |close| at + close + 1);
+        let named = rest[..at].rfind(" (").unwrap_or(at);
+        let title = rest[..named].trim_matches([',', ' ']);
+        out.push((if title.is_empty() { &id } else { title }.to_owned(), id));
+        rest = &rest[end..];
+    }
+    out
+}
+
+/// A number, and written here just as it is there: `0301234567`, `+49151` and
+/// `1.50` stay text.
+fn is_number(v: &str) -> bool {
+    typed(v).is_number()
+}
+
+/// A day or a range of days, whose hour at most is left out.
+fn is_date(v: &str) -> bool {
+    let (from, to) = range(v);
+    notion_date(from).is_some() && to.is_none_or(|to| notion_date(to).is_some() || to.contains(':'))
+}
+
 fn is_url(v: &str) -> bool {
     v.starts_with("http://") || v.starts_with("https://")
 }
@@ -209,10 +245,10 @@ fn kind_of(key: &str, values: &[&str]) -> (&'static str, Vec<String>) {
     if all(|v| v.eq_ignore_ascii_case("yes") || v.eq_ignore_ascii_case("no")) {
         return ("checkbox", Vec::new());
     }
-    if all(|v| v.parse::<f64>().is_ok_and(f64::is_finite)) && !SELECTS.contains(&key) {
+    if all(is_number) && !SELECTS.contains(&key) {
         return ("number", Vec::new());
     }
-    if all(|v| notion_date(v).is_some()) {
+    if all(is_date) {
         return ("date", Vec::new());
     }
     if all(is_url) {
@@ -254,7 +290,6 @@ pub(crate) fn props(
     ids: impl Fn(&str) -> Option<String>,
 ) -> RowValues {
     let mut found = RowValues::default();
-    let out = &mut found.props;
     for (i, column) in columns.iter().enumerate() {
         let raw = row.get(i + 1).map_or("", |v| v.trim());
         if raw.is_empty() {
@@ -262,32 +297,32 @@ pub(crate) fn props(
         }
         let value = match column.kind {
             "checkbox" => json!(raw.eq_ignore_ascii_case("yes")),
-            "number" => match raw.parse::<i64>() {
-                Ok(n) => json!(n),
-                Err(_) => raw
-                    .parse::<f64>()
-                    .ok()
-                    .and_then(Number::from_f64)
-                    .map_or(Value::Null, Value::Number),
-            },
+            "number" => typed(raw),
             "date" => notion_date(raw).map_or(Value::Null, Value::String),
-            "relation" => Value::Array(
-                notion_ids(raw)
-                    .iter()
-                    .filter_map(|id| ids(id))
-                    .map(Value::String)
-                    .collect(),
-            ),
+            "relation" => {
+                let (here, lost): (Vec<_>, Vec<_>) = relations(raw)
+                    .into_iter()
+                    .map(|(title, id)| ids(&id).map(Value::String).ok_or(title))
+                    .partition(Result::is_ok);
+                let lost: Vec<String> = lost.into_iter().filter_map(Result::err).collect();
+                if !lost.is_empty() {
+                    found.lost.push((column.name.clone(), lost));
+                }
+                match here.into_iter().flatten().collect::<Vec<_>>() {
+                    none if none.is_empty() => Value::Null,
+                    here => Value::Array(here),
+                }
+            }
             "multi_select" => Value::Array(parts(raw).map(|p| json!(p)).collect()),
             _ => json!(raw),
         };
         if !value.is_null() {
-            out.insert(column.key.clone(), value);
+            found.props.insert(column.key.clone(), value);
         }
         if column.kind == "date" {
             let to = range(raw).1.and_then(notion_date);
             if let (Some(key), Some(to)) = (&column.end, to) {
-                out.insert(key.clone(), json!(to));
+                found.props.insert(key.clone(), json!(to));
             }
             if has_hour(raw) {
                 found.inexact.push(format!("{} {raw}", column.name));

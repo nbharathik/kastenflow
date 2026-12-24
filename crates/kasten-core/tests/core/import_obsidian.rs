@@ -29,6 +29,7 @@ fn options() -> ImportOptions {
     ImportOptions {
         kind: None,
         project: Some("Field notes".into()),
+        ..ImportOptions::default()
     }
 }
 
@@ -295,6 +296,7 @@ fn names_the_project_after_the_folder_unless_told() {
             &ImportOptions {
                 kind: None,
                 project: None,
+                ..ImportOptions::default()
             },
             NOW,
         )
@@ -306,6 +308,7 @@ fn names_the_project_after_the_folder_unless_told() {
             &ImportOptions {
                 kind: Some(ImportKind::Markdown),
                 project: Some("  ".into()),
+                ..ImportOptions::default()
             },
             NOW,
         )

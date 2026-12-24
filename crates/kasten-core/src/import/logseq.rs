@@ -6,6 +6,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
+use serde_json::Value;
+
 use super::days::parse_day;
 use super::folder::attachment;
 use super::load::Loaded;
@@ -22,7 +24,7 @@ use crate::frontmatter::{set_key, split};
 use crate::note::content_hash;
 
 /// Properties by which Logseq keeps its own state, not something a person wrote.
-const OWN: [&str; 14] = [
+const OWN: [&str; 13] = [
     "id",
     "collapsed",
     "filters",
@@ -36,7 +38,6 @@ const OWN: [&str; 14] = [
     "hl-color",
     "hl-stamp",
     "hl-page",
-    "title",
 ];
 
 /// How the page of a PDF's highlights is named: `hls__<the PDF's name>`.
@@ -203,8 +204,14 @@ pub(crate) fn gather(root: &Path, loaded: Vec<Loaded>, warnings: &mut Warnings) 
             tags: Vec::new(),
         };
         for value in note.props.values_mut() {
-            if let Some(text) = value.as_str() {
-                *value = inline.text(text).into();
+            let values = match value {
+                Value::Array(values) => values.as_mut_slice(),
+                one => std::slice::from_mut(one),
+            };
+            for value in values {
+                if let Some(text) = value.as_str() {
+                    *value = inline.text(text).into();
+                }
             }
         }
         let blocks: Vec<Block> = blocks.into_iter().map(|b| block(b, &mut inline)).collect();

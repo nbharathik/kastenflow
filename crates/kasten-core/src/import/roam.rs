@@ -14,7 +14,7 @@ use super::markdown::{Link, rewrite_links};
 use super::outline::{Block, heading};
 use super::outline_text::{Inline, Ref, as_props, finished, property, state, todo_line};
 use super::plan::{Gathered, Note};
-use super::prose::map_prose;
+use super::prose::{map_lines, next_mark};
 use super::warnings::{Warn, Warnings};
 use crate::error::{Error, Result};
 use crate::frontmatter::set_key;
@@ -193,7 +193,37 @@ fn common(string: &str) -> String {
             text.insert(open, '\n');
         }
     }
-    map_prose(&text, |part| part.replace("__", "*"))
+    map_lines(&text, italics)
+}
+
+/// `__so__` as `*so*`: only a pair at the edges of words, so a name such as
+/// `a__b__c` stays as it is.
+fn italics(line: &str, kept: &[(usize, usize)]) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut from = 0;
+    while let Some(start) = next_mark(line, "__", from, kept) {
+        let words = start + 2;
+        let word = |c: char| c.is_alphanumeric() || c == '_';
+        let end = next_mark(line, "__", words, kept).filter(|&end| {
+            let inner = &line[words..end];
+            !inner.is_empty()
+                && inner.trim() == inner
+                && !inner.starts_with('_')
+                && !line[..start].ends_with(word)
+                && !line[end + 2..].starts_with(word)
+        });
+        match end {
+            Some(end) => {
+                out.push_str(&format!("{}*{}*", &line[from..start], &line[words..end]));
+                from = end + 2;
+            }
+            None => {
+                out.push_str(&line[from..words]);
+                from = words;
+            }
+        }
+    }
+    out + &line[from..]
 }
 
 fn block(value: &Value, numbered: bool, inline: &mut Inline) -> Block {
@@ -239,6 +269,18 @@ mod tests {
     #[test]
     fn writes_roams_markdown_as_everyones() {
         assert_eq!(common("__so__ and `__x__`"), "*so* and `__x__`");
+        for same in [
+            "https://example.com/__init__.py and a__b__c",
+            "[f](https://example.com/a__b__c)",
+            "$x__a__ y$",
+            "__ so __",
+        ] {
+            assert_eq!(common(same), same);
+        }
+        assert_eq!(
+            common("(__see `x__y` at https://example.com/a__b__)"),
+            "(*see `x__y` at https://example.com/a__b*)"
+        );
         assert_eq!(
             common("```javascript\nlet a = 1;```"),
             "```javascript\nlet a = 1;\n```"

@@ -51,6 +51,8 @@ pub(super) struct State {
     pub(super) batch: Option<super::batch_apply::Running>,
     /// Fail the next batch after this many changes (tests).
     pub(super) fail_batch_after: Option<usize>,
+    /// What to say of an import that was cut short and taken back.
+    pub(super) import_taken_back: Option<String>,
     /// Paths an op wrote that the index could not take yet.
     pub(super) unindexed: BTreeSet<String>,
     /// Stop the next Get latest before its branch moves (tests).

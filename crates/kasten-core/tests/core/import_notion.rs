@@ -31,6 +31,7 @@ fn options() -> ImportOptions {
     ImportOptions {
         kind: None,
         project: Some("Notion workspace".into()),
+        ..ImportOptions::default()
     }
 }
 

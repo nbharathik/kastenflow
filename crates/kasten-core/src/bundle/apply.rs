@@ -16,6 +16,7 @@ use crate::bib::{MANAGED, edit};
 use crate::cite;
 use crate::deck;
 use crate::error::{Error, Result};
+use crate::import::unfinished::{self, Coming, Mark};
 use crate::note::content_hash;
 use crate::rollback::Rollback;
 use crate::vault::Vault;
@@ -80,28 +81,76 @@ pub(crate) fn write(vault: &Vault, prepared: &Prepared) -> Result<Vec<String>> {
             return Err(stale());
         }
     }
+    let works = works(vault, prepared)?;
+    let mut coming = Vec::new();
+    for file in &prepared.moves {
+        coming.push(Coming {
+            path: file.to.clone(),
+            mark: Mark::of(&bytes_of(prepared, file)?),
+            before: None,
+        });
+    }
+    coming.extend(works.iter().map(|(before, text)| Coming {
+        path: MANAGED.to_owned(),
+        mark: Mark::of(text.as_bytes()),
+        before: before.clone(),
+    }));
+    unfinished::begin(vault, &prepared.summary.project, coming)?;
     let mut done = Rollback::default();
-    let written = write_all(vault, prepared, &mut done);
+    let written = write_all(vault, prepared, works, &mut done);
     if written.is_err() {
         done.put_back();
     }
     written
 }
 
-fn write_all(vault: &Vault, prepared: &Prepared, done: &mut Rollback) -> Result<Vec<String>> {
+/// What a file of the bundle holds here, once it is checked and rewritten.
+fn bytes_of(prepared: &Prepared, file: &Move) -> Result<Vec<u8>> {
+    let from = prepared
+        .root
+        .join(file.from.replace('/', std::path::MAIN_SEPARATOR_STR));
+    let bytes = fs::read(&from)?;
+    if sha256_hex(&bytes) != file.sha256 {
+        return Err(Error::Invalid(format!(
+            "{} changed while it was being imported. Nothing was imported",
+            file.from
+        )));
+    }
+    Ok(rewritten(prepared, file, bytes))
+}
+
+/// The managed bibliography with the bundle's works at its end, and what it
+/// holds now; none when the bundle brings no works.
+fn works(vault: &Vault, prepared: &Prepared) -> Result<Option<(Option<String>, String)>> {
+    let Some(bib) = &prepared.bib else {
+        return Ok(None);
+    };
+    let before = match fs::read(vault.file_of(MANAGED, &[".bib"])?) {
+        Ok(bytes) => Some(String::from_utf8(bytes).map_err(|_| {
+            Error::Invalid(format!("{MANAGED} is not UTF-8 text, so it is not edited"))
+        })?),
+        Err(err) if err.kind() == ErrorKind::NotFound => None,
+        Err(err) => return Err(err.into()),
+    };
+    let mut text = before.clone().unwrap_or_default();
+    if content_hash(&text) != bib.base_hash {
+        return Err(stale());
+    }
+    for chunk in &bib.chunks {
+        text = edit::append(&text, chunk);
+    }
+    Ok(Some((before, text)))
+}
+
+fn write_all(
+    vault: &Vault,
+    prepared: &Prepared,
+    works: Option<(Option<String>, String)>,
+    done: &mut Rollback,
+) -> Result<Vec<String>> {
     let mut paths = Vec::new();
     for file in &prepared.moves {
-        let from = prepared
-            .root
-            .join(file.from.replace('/', std::path::MAIN_SEPARATOR_STR));
-        let bytes = fs::read(&from)?;
-        if sha256_hex(&bytes) != file.sha256 {
-            return Err(Error::Invalid(format!(
-                "{} changed while it was being imported. Nothing was imported",
-                file.from
-            )));
-        }
-        let bytes = rewritten(prepared, file, bytes);
+        let bytes = bytes_of(prepared, file)?;
         done.create(&vault.file_of(&file.to, &[""])?, &bytes)
             .map_err(|err| match err.kind() {
                 ErrorKind::AlreadyExists => stale(),
@@ -109,23 +158,9 @@ fn write_all(vault: &Vault, prepared: &Prepared, done: &mut Rollback) -> Result<
             })?;
         paths.push(file.to.clone());
     }
-    if let Some(bib) = &prepared.bib {
+    if let Some((before, text)) = works {
         let file = vault.file_of(MANAGED, &[".bib"])?;
-        let before = match fs::read(&file) {
-            Ok(bytes) => Some(bytes),
-            Err(err) if err.kind() == ErrorKind::NotFound => None,
-            Err(err) => return Err(err.into()),
-        };
-        let mut text = String::from_utf8(before.clone().unwrap_or_default()).map_err(|_| {
-            Error::Invalid(format!("{MANAGED} is not UTF-8 text, so it is not edited"))
-        })?;
-        if content_hash(&text) != bib.base_hash {
-            return Err(stale());
-        }
-        for chunk in &bib.chunks {
-            text = edit::append(&text, chunk);
-        }
-        done.write(&file, text.as_bytes(), before)?;
+        done.write(&file, text.as_bytes(), before.map(String::into_bytes))?;
         paths.push(MANAGED.to_owned());
     }
     Ok(paths)

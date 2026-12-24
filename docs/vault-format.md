@@ -597,6 +597,8 @@ Notes from another app come in as a project, in one change:
 
 `.kasten/imports/<name>.json` remembers the import, so that the same folder can be imported again and only what is new comes in. It holds, for each thing in the folder, its name there, a hash of what it held, and where it went. A note that changed in the folder is brought up to date if nobody edited it in the vault, and is only named in the report if somebody did. What you removed from the vault stays removed. You can delete the file; the next import of the folder then starts a new project.
 
+While an import writes, `.kasten/cache/import.json` lists the files it is about to write. If the app or the computer stops before it is done, the next start takes back those that are still as the import wrote them.
+
 ## Versions
 
 | Format | KastenFlow | Changes |

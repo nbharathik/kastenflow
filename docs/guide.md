@@ -183,7 +183,9 @@ Import brings in notes from Obsidian, Notion, Logseq, Roam, Evernote, Bear, Appl
 
 **Look first.** **See what would come in** shows how many pages, journal days, to-dos, pictures, files and whiteboards there are, where they will go, what will be changed on the way, and what cannot come over. Nothing is written until you press **Import**. The original is only read, never changed.
 
-**One change.** Everything arrives as one project, in one change that **Undo** takes back whole. A page called **Import report** in the project keeps the list of what was changed and what stayed behind, with links to files no page uses, so none gets forgotten. A large import shows how far it is, and **Cancel** stops it with nothing written.
+**One change.** Everything arrives as one project, in one change that **Undo** takes back whole. A page called **Import report** in the project keeps the list of what was changed and what stayed behind, with links to files no page uses, so none gets forgotten. A large import shows how far it is, and **Cancel** stops it with nothing written. It goes on while you open another view; the status bar then shows it. If the app or the computer stops in the middle, what was written so far is taken back the next time the vault opens, and you are told.
+
+**What is not read is named.** Links in the folder that lead to another place, hidden files and folders, and `node_modules` are left out, and the report lists them. A web page (`.html`) becomes a page of its text; if it holds more, such as a form, a drawing or a script, the original file is kept and linked too.
 
 **Again later.** Import the same folder again and only what is new comes in, into the same project. A page that changed in the folder is brought up to date if you have not edited it here. If you have, yours stays, and the report names it. Pages you moved, renamed or put in the trash here stay as you left them. To bring everything in once more as a second project, give the project another name.
 
@@ -191,11 +193,11 @@ Import brings in notes from Obsidian, Notion, Logseq, Roam, Evernote, Bear, Appl
 
 | From | What to know |
 |---|---|
-| Obsidian | Folders become pages with sub-pages, daily notes become journal days, canvases become whiteboards. Links, embeds, callouts and aliases work as before. A link to one block (`^id`) becomes a link to its page that shows the block's words. Dataview queries and comments (`%%`) stay as text. |
-| Notion | Export as Markdown & CSV. Pages keep their nesting, without the ids in their names. A database becomes a tag with its columns, and each row a page. Toggles and callouts stay. Dates you mentioned become links to days. |
+| Obsidian | Folders become pages with sub-pages, daily notes become journal days, canvases become whiteboards. Links, embeds, callouts and aliases work as before, in properties too. A link to one block (`^id`) becomes a link to its page that shows the block's words. Dataview queries and comments (`%%`) stay as text. |
+| Notion | Export as Markdown & CSV. Pages keep their nesting, without the ids in their names. A database becomes a tag with its columns, and each row a page; numbers such as phone numbers and postcodes stay as they are written. A CSV file you attached to a page stays a file. Toggles and callouts stay. Dates you mentioned become links to days. |
 | Logseq | Journal days and pages, with `___` in a name as a folder. Pages and days with nothing on them are named, not made. See the rule for outlines below. |
 | Roam | Export all as JSON. Daily notes become journal days; outlines follow the same rule. Pictures stay on Roam's servers, as links. |
-| Evernote | The `.enex` file of a notebook, or a folder of them. Pictures and files come along, with tags, dates, reminders and tasks. Encrypted text stays behind and is named. |
+| Evernote | The `.enex` file of a notebook, or a folder of them. Pictures and files come along, with tags, dates, reminders and tasks; a task becomes a to-do with its due date. Encrypted text stays behind and is named. |
 | Bear | Export as TextBundle to keep the pictures. |
 | Apple Notes | A folder of notes exported as Markdown, HTML or text. |
 | Heptabase | A backup: cards, whiteboards with everything in its place, and journal days. What was in its trash is named, not brought over. |

@@ -6,6 +6,7 @@ fn shown(html: &str) -> Shown {
     let around = Around {
         file: Some(&find),
         titles: Some(&titles),
+        ..Around::default()
     };
     markdown(html, &around)
 }

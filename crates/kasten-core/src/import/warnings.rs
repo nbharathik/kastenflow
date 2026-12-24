@@ -2,7 +2,7 @@
 //! lost), and what did not come across. Each is a sentence that counts, with
 //! the first few it is about; the report page lists all of them.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::plan::{MAX_FILE_BYTES, plural};
 
@@ -21,12 +21,18 @@ pub(crate) enum Warn {
     NoteType,
     LooseFiles,
     OriginalId,
+    Titles,
     BadFrontmatter,
     // Not brought over, or not as it was.
     LeftAlone,
     Edited,
     NotText,
     TooBig,
+    Elsewhere,
+    Hidden,
+    MoreThanText,
+    LostRelations,
+    PropertyLinks,
     MissingBoardFile,
     TagKept,
     BadBoard,
@@ -51,28 +57,64 @@ impl Warn {
     fn is_change(self) -> bool {
         self <= Warn::BadFrontmatter
     }
+
+    /// Whether it is told of what stays as it is here: that something new in
+    /// the folder does not come in is never kept quiet.
+    fn always(self) -> bool {
+        matches!(self, Warn::LeftAlone | Warn::Edited)
+    }
+}
+
+/// Something to tell of one thing in the source.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct Item {
+    /// What it is in the source, or a name of its own.
+    pub about: String,
+    /// What to say of it, when that is more than its name.
+    pub words: Option<String>,
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct Warnings {
-    by: BTreeMap<Warn, Vec<String>>,
+    by: BTreeMap<Warn, Vec<Item>>,
     /// What came in before and stays as it is here: nothing to tell about it.
     quiet: HashSet<String>,
+    /// The names of things that are known in the source by something else.
+    names: HashMap<String, String>,
 }
 
 /// One thing to tell: its sentence, and everything it is about.
 pub(crate) struct Told {
     pub change: bool,
     pub sentence: String,
-    pub items: Vec<String>,
+    pub items: Vec<Item>,
 }
 
 impl Warnings {
     pub fn add(&mut self, warn: Warn, what: impl Into<String>) {
-        let what = what.into();
-        if !self.quiet.contains(&what) {
-            self.by.entry(warn).or_default().push(what);
+        self.push(warn, what.into(), None);
+    }
+
+    /// `add`, saying `words` of `about` instead of its name.
+    pub fn add_words(&mut self, warn: Warn, about: &str, words: String) {
+        self.push(warn, about.to_owned(), Some(words));
+    }
+
+    fn push(&mut self, warn: Warn, about: String, words: Option<String>) {
+        if warn.always() || !self.quiet.contains(&about) {
+            self.by.entry(warn).or_default().push(Item { about, words });
         }
+    }
+
+    /// Says `name` wherever `key` is told about.
+    pub fn call(&mut self, key: &str, name: &str) {
+        self.names.insert(key.to_owned(), name.to_owned());
+    }
+
+    /// What is shown for `item`.
+    pub fn shown<'a>(&'a self, item: &'a Item) -> &'a str {
+        let name = || self.names.get(&item.about).unwrap_or(&item.about);
+        item.words.as_ref().unwrap_or_else(name)
     }
 
     /// `add` once for each of `count`.
@@ -91,7 +133,7 @@ impl Warnings {
     pub fn has(&self, warn: Warn, what: &str) -> bool {
         self.by
             .get(&warn)
-            .is_some_and(|all| all.iter().any(|item| item == what))
+            .is_some_and(|all| all.iter().any(|item| item.about == what))
     }
 
     /// Everything to tell, the changes first.
@@ -100,18 +142,20 @@ impl Warnings {
             .iter()
             .filter_map(|(warn, all)| {
                 let mut seen = HashSet::new();
-                let said: Vec<&String> = all
+                let said: Vec<&Item> = all
                     .iter()
-                    .filter(|item| !self.quiet.contains(*item))
+                    .filter(|item| warn.always() || !self.quiet.contains(&item.about))
                     .collect();
-                let items: Vec<String> = said
+                let items: Vec<Item> = said
                     .iter()
-                    .filter(|item| seen.insert(item.as_str()))
+                    .filter(|item| seen.insert(**item))
                     .map(|item| (*item).clone())
                     .collect();
+                let shown: Vec<&str> = items.iter().map(|item| self.shown(item)).collect();
+                let sentence = sentence(*warn, said.len(), &shown);
                 (!said.is_empty()).then(|| Told {
                     change: warn.is_change(),
-                    sentence: sentence(*warn, said.len(), &items),
+                    sentence,
                     items,
                 })
             })
@@ -129,10 +173,10 @@ impl Warnings {
     }
 }
 
-fn sentence(warn: Warn, n: usize, items: &[String]) -> String {
+fn sentence(warn: Warn, n: usize, items: &[&str]) -> String {
     let many = n != 1;
     let (was, is) = if many { ("were", "are") } else { ("was", "is") };
-    let mut list = items.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
+    let mut list = items[..items.len().min(5)].join(", ");
     if items.len() > 5 {
         list.push_str(&format!(" and {} more", items.len() - 5));
     }
@@ -181,6 +225,15 @@ fn sentence(warn: Warn, n: usize, items: &[String]) -> String {
         Warn::OriginalId => format!(
             "{notes} had an `id` that is not a KastenFlow id; it is kept as `original-id`: {list}."
         ),
+        Warn::Titles => format!(
+            "{} a character that a link cannot hold ([ ] | # ^). {} without it: {list}.",
+            plural(n, "title had", "titles had"),
+            if many {
+                "They are written"
+            } else {
+                "It is written"
+            }
+        ),
         Warn::BadFrontmatter => format!(
             "{notes} had frontmatter that is not valid YAML; it is kept at the top of the page as a code block: {list}."
         ),
@@ -198,6 +251,30 @@ fn sentence(warn: Warn, n: usize, items: &[String]) -> String {
             "{} over {} MB {was} left out: {list}.",
             plural(n, "file", "files"),
             MAX_FILE_BYTES / 1024 / 1024
+        ),
+        Warn::Elsewhere => format!(
+            "{} to another place and {was} not followed. To bring in what is there, import that place too: {list}.",
+            plural(n, "file or folder leads", "files and folders lead")
+        ),
+        Warn::Hidden => format!(
+            "{} left out, as programs keep their own files that way: {list}.",
+            plural(
+                n,
+                "hidden file or folder was",
+                "hidden files and folders were"
+            )
+        ),
+        Warn::MoreThanText => format!(
+            "{} more than a page here can show, such as a form, a drawing, a video or a script. The original is kept and linked at the end of its page: {list}.",
+            plural(n, "web page holds", "web pages hold")
+        ),
+        Warn::LostRelations => format!(
+            "{} of a database to a page that is not here. The name stands as text on the row's page: {list}.",
+            plural(n, "link leads", "links lead")
+        ),
+        Warn::PropertyLinks => format!(
+            "{} to a place that changed, and could not be written anew. It {is} as it was: {list}.",
+            plural(n, "property links", "properties link")
         ),
         Warn::MissingBoardFile => format!(
             "{} {} to a file that is not in the import: {list}.",
@@ -235,7 +312,7 @@ fn sentence(warn: Warn, n: usize, items: &[String]) -> String {
             if many { "they are" } else { "it is" }
         ),
         Warn::DateDetails => format!(
-            "A date property holds a day. The hour of {} is left out: {list}.",
+            "A date property holds a day. The hour of {} is left out there and kept only here: {list}.",
             plural(n, "date", "dates")
         ),
         Warn::AppData => {

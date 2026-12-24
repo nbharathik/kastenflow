@@ -64,6 +64,18 @@ impl Export {
         let files = self.files.iter().map(|f| (f.rel.clone(), String::new()));
         pages.chain(files).collect()
     }
+
+    /// A page's title as the export writes it.
+    pub fn title_of(&self, page: &Page) -> Option<String> {
+        match page.role {
+            Role::Database(_) => None,
+            Role::Row(d, r) => self.databases[d].rows[r].first().cloned(),
+            Role::Page => {
+                let stem = page.file.as_ref().map(SourceFile::stem)?;
+                Some(heading(&page.text).unwrap_or_else(|| bare(stem).to_owned()))
+            }
+        }
+    }
 }
 
 /// A file's name without Notion's id: `Trip abroad <id>` → `Trip abroad`.
@@ -102,6 +114,11 @@ pub(crate) fn read(loaded: Vec<Loaded>) -> Result<Export> {
         .filter(|l| l.file.stem().ends_with("_all"))
         .map(|l| l.file.rel.clone())
         .collect();
+    let folders: HashSet<String> = loaded
+        .iter()
+        .filter(|l| l.file.ext() == "md")
+        .map(|l| l.file.folder().to_owned())
+        .collect();
     for Loaded { file, text } in loaded {
         let Some(text) = text else {
             out.files.push(attachment(&file));
@@ -125,6 +142,11 @@ pub(crate) fn read(loaded: Vec<Loaded>) -> Result<Export> {
                 text,
                 role: Role::Page,
             });
+            continue;
+        }
+        // A table somebody attached to a page is a file like any other.
+        if notion.is_none() && !folders.contains(&dir) {
+            out.files.push(attachment(&file));
             continue;
         }
         // `X_all.csv` holds every row; `X.csv` only the view's.

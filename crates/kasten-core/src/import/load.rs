@@ -56,6 +56,11 @@ pub(crate) fn load(
         }
         let text = if holds_notes(kind, &ext) {
             let Some(text) = fs::read(&file.abs).ok().and_then(as_text) else {
+                // In an older encoding, or not text at all: kept as the file it is.
+                if matches!(ext.as_str(), "html" | "htm" | "txt" | "csv") {
+                    out.push(Loaded { file, text: None });
+                    continue;
+                }
                 let what = if ext == "canvas" {
                     Warn::BadBoard
                 } else {

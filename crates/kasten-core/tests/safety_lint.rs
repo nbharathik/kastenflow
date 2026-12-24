@@ -117,8 +117,8 @@ const RULES: &[Rule] = &[
             ),
             (
                 "app/src-tauri/src/import_zip.rs",
-                1,
-                "what an earlier zip was unpacked to in the app's own cache for Import, never the zip itself",
+                2,
+                "what an earlier zip, or one that failed or was stopped half way, was unpacked to in the app's own cache for Import, never the zip itself",
             ),
             (
                 "app/src-tauri/src/plugins/clean.rs",
@@ -160,6 +160,11 @@ const RULES: &[Rule] = &[
                 "crates/kasten-core/src/atomic.rs",
                 5,
                 "the temporary file of an atomic write, and ones interrupted writes left an hour or more ago",
+            ),
+            (
+                "crates/kasten-core/src/import/unfinished.rs",
+                2,
+                "a file an import wrote before the app or the computer stopped in it, only while it is still as the import wrote it and only where nothing was before, and the note of what that import was writing (.kasten/cache/import.json, never committed)",
             ),
             (
                 "crates/kasten-core/src/bridge/files.rs",
