@@ -1,6 +1,7 @@
 import { type Deck, type Element, type Slide, citationOrder, expandComposite, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
-import { type CSSProperties, type JSX, memo, useMemo, useSyncExternalStore } from "react";
+import { type CSSProperties, type JSX, memo, useMemo, useState, useSyncExternalStore } from "react";
 
+import { FitPeers } from "../text/fit-peers.ts";
 import { colorOf, fontStack, layoutOf } from "../theme/index.ts";
 import type { HiddenCell, ImageUrl, RenderCx, SlideMode } from "./context.ts";
 import { ElementView } from "./ElementView.tsx";
@@ -36,6 +37,18 @@ function stepLabelOf(deck: Deck, slide: Slide, step: number | undefined): string
   const total = slide.steps ?? 0;
   if (step === undefined || total <= 0) return undefined;
   return deck.present.stepLabel.replaceAll("{n}", String(step)).replaceAll("{total}", String(total));
+}
+
+/** The name of the section a slide is in: the last one that starts at it or before it. Empty when it is in none. */
+function sectionOf(deck: Deck, slide: Slide): string {
+  const sections = deck.sections ?? [];
+  if (sections.length === 0) return "";
+  const titles = new Map(sections.map((section) => [section.startsAt, section.title]));
+  for (let at = deck.slides.findIndex((s) => s.id === slide.id); at >= 0; at--) {
+    const title = titles.get(deck.slides[at]?.id ?? "");
+    if (title !== undefined) return title;
+  }
+  return "";
 }
 
 /** The composites that are drawn as the primitives they expand to. A formula is not one of them: KaTeX draws it (see `MathView`). */
@@ -78,10 +91,12 @@ const showsSlideNumber = (element: Element): boolean =>
 export const SlideView = memo(function SlideView({ deck, slide, number, count, step, mode = "present", imageUrl, hideTextOf = null, hideCell = null, className, style }: SlideViewProps): JSX.Element {
   const { theme, size } = deck;
   const stepLabel = stepLabelOf(deck, slide, step);
+  const sectionTitle = sectionOf(deck, slide);
   const layout = layoutOf(theme, slide.layout);
   // What is behind the slide: its own background, or else its layout's.
   const background = slide.background ?? layout?.background;
   const paper = colorOf(theme, background?.color ?? "bg1");
+  const [peers] = useState(() => new FitPeers());
   const cx = useMemo<RenderCx>(
     () => ({
       theme,
@@ -89,12 +104,13 @@ export const SlideView = memo(function SlideView({ deck, slide, number, count, s
       mode,
       step,
       imageUrl,
-      fields: { slideNumber: number, slideCount: count, stepLabel },
+      fields: { slideNumber: number, slideCount: count, stepLabel, deckTitle: deck.title, sectionTitle },
       size: { w: size.w, h: size.h },
       paper,
       master: false,
+      peers,
     }),
-    [theme, slide.layout, mode, step, imageUrl, number, count, stepLabel, size.w, size.h, paper],
+    [peers, theme, slide.layout, mode, step, imageUrl, number, count, stepLabel, deck.title, sectionTitle, size.w, size.h, paper],
   );
   const masterCx = useMemo<RenderCx>(() => ({ ...cx, master: true }), [cx]);
   // A citation is written from the page's bibliography and numbered as the whole deck numbers its works: it is drawn again when either changes.

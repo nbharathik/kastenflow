@@ -48,11 +48,12 @@ function columnCount(table: Pick<TableEl, "columns" | "rows">): number {
 }
 
 /**
- * Lays a table out in a box of `w` x `h`. Cells go where HTML puts them:
+ * Lays a table out in a box of `w` x `h`, in rows of the given `heights` when it has them (the engine
+ * works them out from the words: `tableFit`). Cells go where HTML puts them:
  * left to right in each row, skipping places a cell from a row above covers
  * with its `rowSpan`; a cell that would start past the last column is left out.
  */
-export function layoutTable(table: Pick<TableEl, "columns" | "rows" | "headerRow">, w: number, h: number): TableLayout {
+export function layoutTable(table: Pick<TableEl, "columns" | "rows" | "headerRow">, w: number, h: number, heights?: readonly number[]): TableLayout {
   const count = columnCount(table);
   // Rows beyond what the limits allow are not drawn: a table like that costs no more than the largest there may be.
   const shown = table.rows.slice(0, Math.min(MOST_ROWS, Math.floor(MOST_PLACES / Math.max(count, 1))));
@@ -65,10 +66,13 @@ export function layoutTable(table: Pick<TableEl, "columns" | "rows" | "headerRow
   const unset = given.filter((height) => height === undefined).length;
   const left = h - sum(given.map((height) => height ?? 0));
   const share = unset > 0 ? Math.max(left / unset, 0) : 0;
-  const rows = scaled(
-    given.map((height) => height ?? share),
-    h,
-  );
+  const rows =
+    heights?.length === shown.length
+      ? [...heights]
+      : scaled(
+          given.map((height) => height ?? share),
+          h,
+        );
 
   const taken = shown.map(() => new Array<boolean>(count).fill(false));
   const cells = shown.map((row, r): LaidCell[] => {

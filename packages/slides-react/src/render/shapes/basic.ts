@@ -41,6 +41,25 @@ export const roundRect: Preset = (g) => roundedRect(g.w, g.h, cornerRadius(g, 0)
 
 export const ellipse: Preset = ({ w, h }) => `M0 ${num(h / 2)}${arc(w / 2, h / 2, 1, w, h / 2, 1)}${arc(w / 2, h / 2, 1, 0, h / 2, 1)}Z`;
 
+/** Degrees clockwise from three o'clock, from an adjust value: PowerPoint counts angles in 60,000ths of a degree. */
+const degrees = (value: number): number => (value * 100_000) / 60_000;
+
+/** A piece of a ring: from the first angle clockwise to the second, as thick as the third says (a share of the shorter side). */
+export const blockArc: Preset = (g) => {
+  const from = degrees(g.adj(0, 108));
+  const sweep = Math.min((((degrees(g.adj(1, 0)) - from) % 360) + 360) % 360 || 360, 359.99);
+  const thick = Math.min(Math.max(g.adj(2, 0.25), 0), 0.5) * g.ss;
+  const [rx, ry] = [g.w / 2, g.h / 2];
+  const at = (angle: number, inset: number): [number, number] => {
+    const turn = (angle * Math.PI) / 180;
+    return [rx + (rx - inset) * Math.cos(turn), ry + (ry - inset) * Math.sin(turn)];
+  };
+  const large = sweep > 180 ? 1 : 0;
+  const [x1, y1] = at(from, 0);
+  const [x2, y2] = at(from + sweep, thick);
+  return `M${num(x1)} ${num(y1)}${arc(rx, ry, 1, ...at(from + sweep, 0), large)}L${num(x2)} ${num(y2)}${arc(rx - thick, ry - thick, 0, ...at(from, thick), large)}Z`;
+};
+
 export const triangle: Preset = (g) =>
   poly([
     [0, g.h],

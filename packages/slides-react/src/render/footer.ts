@@ -56,17 +56,36 @@ export function shownFooter(deck: HeaderFooter | null | undefined, slide: Header
   return { ...(footer ? { footer } : {}), ...(date ? { date } : {}) };
 }
 
-function box(id: string, x: number, y: number, w: number, h: number, align: "left" | "center", t: string): Element {
-  return { type: "text", id, x, y, w, h, locked: true, text: { paragraphs: [{ runs: [{ t }], align, style: "caption" }] } } as Element;
+type Line = { left: number; top: number; height: number; style: string; named: boolean };
+
+const saysDeckTitle = (element: Element): boolean =>
+  element.type === "group" ? element.children.some(saysDeckTitle) : element.type === "text" && element.text.paragraphs.some((paragraph) => paragraph.runs.some((run) => run.field === "deckTitle"));
+
+/**
+ * Where the line of small words at the foot of a slide goes, and how it is set. A design with a line of its own (the
+ * style `running`) has the footer on it, from the edge its titles begin on. `named` when the theme writes the name of the
+ * talk at the left, so the date joins the footer in the middle.
+ */
+function footLine(deck: Deck): Line {
+  const { theme, size } = deck;
+  if (!theme.textStyles.running) return { left: size.w * 0.05, top: size.h - size.h * 0.08, height: size.h * 0.05, style: "caption", named: false };
+  const title = theme.layouts.find((layout) => layout.name === "title-only")?.placeholders?.find((slot) => slot.role === "title");
+  return { left: title?.x ?? size.w * 0.05, top: (size.h * 501) / 540, height: (size.h * 24) / 540, style: "running", named: (theme.master ?? []).some(saysDeckTitle) };
 }
 
 /** The footer and the date of a slide as text boxes along its bottom edge, the date at the left and the footer in the middle. */
 export function footerElements(deck: Deck, slide: Slide, today: Date, locale?: string): Element[] {
   const shown = shownFooter(deck.present.headerFooter, slide.footer, slide.layout);
-  const { w, h } = deck.size;
-  const [top, height] = [h - h * 0.08, h * 0.05];
+  if (!shown.date && !shown.footer) return [];
+  const { w } = deck.size;
+  const line = footLine(deck);
+  const box = (id: string, x: number, width: number, align: "left" | "center", t: string): Element =>
+    ({ type: "text", id, x, y: line.top, w: width, h: line.height, locked: true, text: { paragraphs: [{ runs: [{ t }], align, style: line.style }] } }) as Element;
+  const date = shown.date ? (shown.date.text ?? formatDate(shown.date.format ?? DEFAULT_DATE_FORMAT, today, locale)) : undefined;
+  const middle = (t: string): Element => box(FOOTER_ID, w * 0.3, w * 0.4, "center", t);
+  if (line.named) return [middle([shown.footer, date].filter(Boolean).join(", "))];
   const out: Element[] = [];
-  if (shown.date) out.push(box(DATE_ID, w * 0.05, top, w * 0.22, height, "left", shown.date.text ?? formatDate(shown.date.format ?? DEFAULT_DATE_FORMAT, today, locale)));
-  if (shown.footer) out.push(box(FOOTER_ID, w * 0.3, top, w * 0.4, height, "center", shown.footer));
+  if (date) out.push(box(DATE_ID, line.left, w * 0.22, "left", date));
+  if (shown.footer) out.push(middle(shown.footer));
   return out;
 }
