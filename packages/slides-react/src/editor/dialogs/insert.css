@@ -144,12 +144,12 @@
 }
 
 /* The small dialogs that ask for an address. */
-.ks-dg-row {
+.ks-dg-pick {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.ks-dg-row .ks-input {
+.ks-dg-pick .ks-input {
   flex: 1;
   min-width: 0;
 }

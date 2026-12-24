@@ -21,7 +21,7 @@ export async function captureThought(markdown: string, where: { project?: string
     else toast(`Saved “${titleOf(card.meta)}” ${where.project ? "in this project" : "to the Inbox"}`, { label: "Open", run: () => openPath(card.meta.path) });
     return card.meta;
   } catch (err) {
-    toast(message(err));
+    toast(message(err), "failed");
     return null;
   }
 }

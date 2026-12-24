@@ -29,19 +29,24 @@ import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
 import { flushOpenPage } from "../page/open-page";
 import { moveStep } from "../reorder";
+import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
 import { useWorkspace } from "../store";
 import type { Place } from "../tabs";
+import { showNotices } from "../notices";
+import { redoLast, undoLast, useUndo } from "../undo";
 import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject } from "../../projects/export/request";
 import { openCurrentOverview } from "../../projects/overview/open";
 import { setUpSkills } from "../../projects/skills/setup-skills";
 import { saveCurrentProjectAsSetup } from "../../projects/setups/request";
+import { trashCurrentProject } from "../../projects/trash/request";
 import { openSettingsAt } from "../views/settings/jump";
 import { openBackupWizard } from "../../backup/wizard";
 import { useVaultStatus } from "../status";
 import { SMART_AUTHOR_COMMANDS } from "../../smart/author/commands";
 import { databaseCommands } from "../../tags/commands";
+import type { Need } from "./needs";
 import { PAGE_COMMANDS } from "./page-commands";
 import { useRunningChats } from "../../../shell/running-chats";
 import { captureCard } from "../capture-card";
@@ -51,6 +56,8 @@ export interface Command {
   label: string;
   /** Extra words the palette matches. */
   words?: string;
+  /** What must be open for it to do anything: without that the palette leaves it out, and its key says so. */
+  needs?: Need;
   /** Whether it applies here; without it, always. */
   when?(): boolean;
   run(): void;
@@ -61,6 +68,8 @@ const shell = () => useShell.getState();
 
 export const COMMANDS: Command[] = [
   { id: "new-page", label: "New page", words: "create add", run: () => newPageHere() },
+  { id: "back", label: "Back", words: "go to previous page before return history", when: canStepBack, run: stepBack },
+  { id: "forward", label: "Forward", words: "go to next page again history", when: canStepForward, run: stepForward },
   { id: "templates", label: "New page from a template…", words: "template gallery travel trip meeting recipe budget plan spec", run: () => shell().openGallery({}) },
   { id: "kits", label: "Add a starter kit…", words: "kit daily planner second brain para zettelkasten gtd getting things done", run: () => shell().openGallery({ kits: true }) },
   { id: "new-card", label: "Quick note in the Inbox", words: "capture card create", run: () => captureCard() },
@@ -89,7 +98,7 @@ export const COMMANDS: Command[] = [
   { id: "insert-citation", label: "Insert citation…", words: "insert cite reference bibliography pandoc [@ paper source", run: () => void insertCitation() },
   { id: "compare-papers", label: "Compare papers…", words: "comparison table synthesis literature review sources outline evidence", run: () => openCompare() },
   { id: "graph", label: "Open graph", words: "go to links network map connections backlinks orphans ghosts missing pages", run: () => workspace().go({ view: "graph" }) },
-  { id: "graph-page", label: "Graph around this page", words: "local links neighbours network connections", run: () => onOpenPlace((place) => workspace().openRight({ view: "graph", path: place.path })) },
+  { id: "graph-page", label: "Graph around this page", words: "local links neighbours network connections", needs: "place", run: () => onOpenPlace((place) => workspace().openRight({ view: "graph", path: place.path })) },
   // The browser's own commands ("Open browser", capture the page…) come from the browser plugin (plugins/browser).
   { id: "extension-pair", label: "Browser extension: pair with Chrome or Edge…", words: "connect code settings capture clip web send", run: () => openSettingsAt({ group: "extension", row: "extension.pair" }) },
   { id: "projects", label: "Go to Projects", words: "all projects gallery hub status health overdue stale review archive pin organise", run: () => workspace().go({ view: "projects" }) },
@@ -121,15 +130,15 @@ export const COMMANDS: Command[] = [
   { id: "theme", label: "Switch light / dark", words: "theme dark mode night", run: () => toggleTheme() },
   { id: "sidebar", label: "Show or hide the sidebar", run: () => shell().toggleSidebar() },
   { id: "panel", label: "Show or hide the right panel", words: "outline properties tags links backlinks details word count", run: () => shell().togglePanel(workspace().layout.focus) },
-  { id: "page-history", label: "Page history", words: "versions restore time machine undo", run: () => openHistory() },
+  { id: "page-history", label: "Page history", words: "versions restore time machine undo", needs: "page", run: () => openHistory() },
   { id: "focus", label: "Focus mode", words: "zen distraction free", run: () => shell().toggleFocus() },
-  { id: "markdown", label: "Show the Markdown file", words: "source raw", run: () => shell().toggleSource() },
-  { id: "fold-sections", label: "Fold all sections", words: "collapse close divider hide ---", run: () => foldSectionsOfPage(true) },
-  { id: "unfold-sections", label: "Unfold all sections", words: "expand open divider show ---", run: () => foldSectionsOfPage(false) },
-  { id: "move", label: "Move this page to…", words: "project relocate file", run: () => moveOpenPage() },
-  { id: "duplicate", label: "Duplicate this page", words: "copy clone", run: () => onOpenPage((path) => void workspace().duplicate(path)) },
-  { id: "move-up", label: "Move this page up", words: "order sub-page earlier higher reorder sidebar", run: () => onOpenPage((path) => void moveStep(path, -1)) },
-  { id: "move-down", label: "Move this page down", words: "order sub-page later lower reorder sidebar", run: () => onOpenPage((path) => void moveStep(path, 1)) },
+  { id: "markdown", label: "Show the Markdown file", words: "source raw", needs: "page", run: () => shell().toggleSource() },
+  { id: "fold-sections", label: "Fold all sections", words: "collapse close divider hide ---", needs: "page", run: () => foldSectionsOfPage(true) },
+  { id: "unfold-sections", label: "Unfold all sections", words: "expand open divider show ---", needs: "page", run: () => foldSectionsOfPage(false) },
+  { id: "move", label: "Move this page to…", words: "project relocate file", needs: "movable", run: () => moveOpenPage() },
+  { id: "duplicate", label: "Duplicate this page", words: "copy clone", needs: "movable", run: () => onOpenPage((path) => void workspace().duplicate(path)) },
+  { id: "move-up", label: "Move this page up", words: "order sub-page earlier higher reorder sidebar", needs: "movable", run: () => onOpenPage((path) => void moveStep(path, -1)) },
+  { id: "move-down", label: "Move this page down", words: "order sub-page later lower reorder sidebar", needs: "movable", run: () => onOpenPage((path) => void moveStep(path, 1)) },
   { id: "full-width", label: "Full width pages", words: "wide", run: () => usePrefs.getState().set({ pageWidth: usePrefs.getState().pageWidth === "full" ? "normal" : "full" }) },
   { id: "wide-pages", label: "Wide pages", words: "width column mid", run: () => usePrefs.getState().set({ pageWidth: usePrefs.getState().pageWidth === "wide" ? "normal" : "wide" }) },
   { id: "print", label: "Print or save as PDF", words: "export pdf paper", run: () => window.print() },
@@ -138,13 +147,16 @@ export const COMMANDS: Command[] = [
   { id: "close-tab", label: "Close tab", run: () => workspace().closeTab() },
   { id: "reopen-tab", label: "Reopen closed tab", words: "undo close", run: () => workspace().reopenTab() },
   { id: "split", label: "Open in split view", words: "side by side pane", run: () => workspace().splitRight() },
-  { id: "open-right", label: "Open this page to the right", words: "beside next pane side by side", run: () => onOpenPlace((place) => workspace().openRight(place)) },
-  { id: "pin-page", label: "Pin or unpin this page in the sidebar", words: "top project favourite keep", run: () => onOpenPage((path) => usePrefs.getState().togglePinnedPage(path)) },
+  { id: "open-right", label: "Open this page to the right", words: "beside next pane side by side", needs: "place", run: () => onOpenPlace((place) => workspace().openRight(place)) },
+  { id: "pin-page", label: "Pin or unpin this page in the sidebar", words: "top project favourite keep", needs: "movable", run: () => onOpenPage((path) => usePrefs.getState().togglePinnedPage(path)) },
   { id: "sidebar-cards", label: "Show or hide quick notes under projects in the sidebar", words: "cards captures inbox notes list short", run: () => usePrefs.getState().set({ sidebarShowCards: !usePrefs.getState().sidebarShowCards }) },
   { id: "stack", label: "Show or hide the side stack", words: "heptabase cards side panel beside", run: () => workspace().toggleStack() },
-  { id: "stack-page", label: "Open this page in the side stack", words: "beside heptabase", run: () => onOpenPage((path) => workspace().openInStack(path)) },
+  { id: "stack-page", label: "Open this page in the side stack", words: "beside heptabase", needs: "movable", run: () => onOpenPage((path) => workspace().openInStack(path)) },
+  { id: "notices", label: "Show the last notices", words: "messages toast notifications errors log what happened", run: () => showNotices(true) },
   { id: "shortcuts", label: "Keyboard shortcuts", words: "help keys", run: () => shell().setShortcuts(true) },
   ...PAGE_COMMANDS,
+  // After "Go to Trash" and the page's own: what matches a search equally well keeps this order.
+  { id: "trash-project", label: "Move a project to the trash…", words: "delete remove bin project whole everything", run: () => trashCurrentProject() },
   ...SMART_AUTHOR_COMMANDS,
   ...BOARD_COMMANDS,
   ...AGENT_MODE_COMMANDS,
@@ -153,8 +165,19 @@ export const COMMANDS: Command[] = [
   { id: "zoom-reset", label: "Actual size", words: "zoom reset 100", run: () => void zoomBy(0).then(sayZoom) },
 ];
 
+/** Undo and redo by name, while there is something to take back or do again. */
+function undoCommands(): Command[] {
+  const { done, undone } = useUndo.getState();
+  const last = done.at(-1);
+  const next = undone.at(-1);
+  return [
+    ...(last ? [{ id: "undo", label: `Undo: ${last.text}`, words: "take back revert last", run: () => void undoLast() }] : []),
+    ...(next ? [{ id: "redo", label: `Redo: ${next.text}`, words: "do again repeat undone", run: () => void redoLast() }] : []),
+  ];
+}
+
 /** The app's own commands, then those of the plugins that are on. */
-export const allCommands = (): Command[] => [...COMMANDS, ...databaseCommands(), ...pluginManageCommands(), ...pluginCommands()];
+export const allCommands = (): Command[] => [...COMMANDS, ...undoCommands(), ...databaseCommands(), ...pluginManageCommands(), ...pluginCommands()];
 
 const sayZoom = (level: number) => workspace().toast(`Zoom ${Math.round(level * 100)}%`);
 

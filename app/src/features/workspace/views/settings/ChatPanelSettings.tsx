@@ -69,7 +69,7 @@ export function ChatPanelSettings() {
       setLimits(next);
       toast("Saved");
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     }
   };
 

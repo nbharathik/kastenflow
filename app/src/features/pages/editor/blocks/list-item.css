@@ -1,0 +1,86 @@
+/* Rows of lists (list-item-view.ts): Notion's bullets, numbers and to-do boxes,
+   drawn here rather than as pictures. To-dos strike through when done. */
+
+.kasten-page-editor .milkdown .milkdown-list-item-block {
+  display: block;
+  padding: 0;
+
+  & > .list-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 2px;
+    list-style: none;
+  }
+
+  & > .list-item > .children {
+    flex: 1;
+    min-width: 0;
+  }
+
+  & > .list-item > .label-wrapper {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    align-items: center;
+    min-width: 24px;
+    height: calc(1.5em + 6px);
+    color: var(--notion-text);
+    user-select: none;
+  }
+
+  & .label.bullet {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  & .label.ordered {
+    min-width: 24px;
+    text-align: center;
+  }
+
+  & .label.checked,
+  & .label.unchecked {
+    position: relative;
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+
+  /* A larger spot to press than the box itself. */
+  & .label.checked::before,
+  & .label.unchecked::before {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+
+  & .label.checked {
+    background: currentColor;
+
+    &::after {
+      content: "";
+      position: absolute;
+      left: 3px;
+      top: 0;
+      width: 5px;
+      height: 8px;
+      border: solid var(--notion-bg);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+  }
+
+  & .label.readonly {
+    cursor: default;
+  }
+
+  &.is-done > .list-item > .children > .content-dom > p:first-child {
+    text-decoration: line-through;
+    text-decoration-color: var(--notion-line);
+    color: var(--notion-text-2);
+  }
+}

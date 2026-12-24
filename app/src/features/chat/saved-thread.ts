@@ -2,8 +2,9 @@
 // messages, chips, name, settings, plan, how far it has taken in the backend's
 // events) is what `chat_save_ui` stores and `chat_load` gives back; the backend
 // has the conversation itself. This is the pure part: the copy, how it is read
-// back without trust, how a thread that was working or stopped short is
-// brought back, and when the copy is written.
+// back without trust, and how a thread that was working or stopped short is
+// brought back. How much of it fits is in saved-size.ts, when it is written in
+// persister.ts.
 
 import type { LoadedThread, Paused, PlanItem, RunStatus } from "./agent-types";
 import { readSettings } from "./settings";
@@ -11,9 +12,6 @@ import { newId, newThread, type Answer, type AnswerStatus, type Chip, type Messa
 import { pauseDetail, planOf } from "./thread-events";
 import { readForks, type Branch, type Fork } from "./thread-versions";
 import type { ChipKind, ContextChip, FailKind, SelectionPayload, SelectionSource } from "./types";
-
-/** The most a blob may be: `chat_save_ui` refuses more than 5 MB. */
-export const SAVE_LIMIT = 5 * 1024 * 1024 - 64 * 1024;
 
 const VERSION = 1;
 
@@ -62,7 +60,7 @@ export const OFFLINE_KEPT = 20;
 
 const cleanOffline = (one: OfflineMessage): OfflineMessage => (one.attachments ? { ...one, attachments: one.attachments.map(({ thumb: _thumb, ...rest }) => rest) } : one);
 
-const cleanBranch =(branch: Branch): Branch => ({ messages: branch.messages.map(clean), forks: branch.forks.map(cleanFork) });
+const cleanBranch = (branch: Branch): Branch => ({ messages: branch.messages.map(clean), forks: branch.forks.map(cleanFork) });
 const cleanFork = (fork: Fork): Fork => ({ ...fork, versions: fork.versions.map((v) => (v ? cleanBranch(v) : v)) });
 
 /** What of `thread` is kept: everything but what is only of this moment (it works, it is stopping, the step it is on). */
@@ -92,32 +90,6 @@ export function savedOf(thread: Thread): SavedThread {
     ...(thread.forks?.length ? { forks: thread.forks.map(cleanFork) } : {}),
     ...(thread.seq !== undefined ? { seq: thread.seq } : {}),
   };
-}
-
-const withoutInputs = (messages: Message[]): Message[] =>
-  messages.map((m) => (m.role === "assistant" ? { ...m, parts: m.parts.map((p): Part => (p.kind === "tool" && p.call.input !== null ? { ...p, call: { ...p.call, input: null } } : p)) } : m));
-
-/** `savedOf(thread)`, held under the limit: the inputs of tool calls go first, then the oldest messages. */
-export function blobOf(thread: Thread): SavedThread {
-  let saved = savedOf(thread);
-  const size = (value: unknown) => JSON.stringify(value).length;
-  if (size(saved) <= SAVE_LIMIT) return saved;
-  // The older versions go first: the conversation on screen matters more.
-  if (saved.forks) {
-    const { forks: _forks, ...rest } = saved;
-    saved = rest;
-    if (size(saved) <= SAVE_LIMIT) return saved;
-  }
-  const messages = withoutInputs(saved.messages);
-  const lengths = messages.map(size);
-  let total = size({ ...saved, messages: [] }) + lengths.reduce((a, b) => a + b + 1, 0);
-  let from = 0;
-  // The oldest go in pairs (a question and its answer), and the newest pair is always kept.
-  while (total > SAVE_LIMIT && from + 2 < messages.length) {
-    total -= (lengths[from] ?? 0) + (lengths[from + 1] ?? 0) + 2;
-    from += 2;
-  }
-  return { ...saved, messages: messages.slice(from) };
 }
 
 // Reading a blob back: anything may be there, so every field is checked.
@@ -307,82 +279,5 @@ export function reconcile(thread: Thread, status: RunStatus): Thread {
       return close({ ...last, status: "error", error: "The answer stopped with an error.", errorKind: "other" });
     default:
       return close({ ...last, status: "done" });
-  }
-}
-
-/** When a thread's copy is written. A change marks the thread; the copy is written once the changes pause for `delay`, but no later than `maxWait` after the first, and never two writes of one thread at once. */
-export class Persister {
-  private dirty = new Map<string, { first: number; last: number }>();
-  /** The writes under way, by thread. */
-  private busy = new Map<string, Promise<void>>();
-  private timer: ReturnType<typeof setTimeout> | null = null;
-  private dead = false;
-
-  constructor(
-    private write: (id: string) => Promise<void>,
-    private options: { delay: number; maxWait: number } = { delay: 1500, maxWait: 10_000 },
-  ) {}
-
-  mark(id: string): void {
-    if (this.dead) return;
-    const now = Date.now();
-    this.dirty.set(id, { first: this.dirty.get(id)?.first ?? now, last: now });
-    this.arm();
-  }
-
-  /** Writes what is marked now, one thread or all, and waits for the writes under way. */
-  async flush(id?: string): Promise<void> {
-    const ids = id === undefined ? [...new Set([...this.dirty.keys(), ...this.busy.keys()])] : [id];
-    await Promise.all(
-      ids.map(async (one) => {
-        // A write under way is waited for; what changed meanwhile is written after it.
-        for (let round = 0; round < 3; round++) {
-          await this.busy.get(one);
-          if (!this.dirty.has(one)) return;
-          await this.run(one);
-        }
-      }),
-    );
-  }
-
-  dispose(): void {
-    this.dead = true;
-    this.dirty.clear();
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-  }
-
-  private due = (entry: { first: number; last: number }) => Math.min(entry.last + this.options.delay, entry.first + this.options.maxWait);
-
-  private arm(): void {
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = null;
-    // A thread being written is looked at again when its write ends.
-    const waiting = [...this.dirty].filter(([id]) => !this.busy.has(id)).map(([, entry]) => entry);
-    // Nothing waits, or the one that does is being written: its write ends with a look at it again.
-    if (this.dead || waiting.length === 0) return;
-    const next = Math.min(...waiting.map(this.due));
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      const now = Date.now();
-      for (const [id, entry] of [...this.dirty]) if (this.due(entry) <= now && !this.busy.has(id)) void this.run(id);
-      this.arm();
-    }, Math.max(0, next - Date.now()));
-  }
-
-  private run(id: string): Promise<void> {
-    if (this.dead || this.busy.has(id) || !this.dirty.delete(id)) return Promise.resolve();
-    const going = Promise.resolve()
-      .then(() => this.write(id))
-      .catch(() => {
-        // The next change writes it again.
-      })
-      .finally(() => {
-        this.busy.delete(id);
-        // What changed during the write goes next.
-        this.arm();
-      });
-    this.busy.set(id, going);
-    return going;
   }
 }

@@ -87,6 +87,15 @@ describe("the activity indicator in the status area", () => {
     expect(indicator().getAttribute("title")).toContain("over a day old");
   });
 
+  it("says once, in a toast, what was put right", async () => {
+    const notice = "The search index was damaged, so it was made again from your notes. Nothing was lost";
+    answer(report({ notices: [notice] }));
+    useWorkspace.setState({ toasts: [] });
+    await act(() => useHealth.getState().refreshActivity());
+    await act(() => useHealth.getState().refreshActivity());
+    expect(useWorkspace.getState().toasts.map((t) => t.text)).toEqual([notice]);
+  });
+
   it("says Proposed with how many, and a click goes to Review", async () => {
     answer(report({ proposals: 3 }));
     render(<ActivityStatus />);

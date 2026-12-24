@@ -53,7 +53,7 @@ pub struct BackupFile {
     /// Older files removed, each one's history inside the new file.
     pub removed: Vec<String>,
     /// Older files past the newest seven kept, since their history is not
-    /// all in the new file.
+    /// all in the new file, or since they could not be removed yet.
     pub kept: Vec<String>,
 }
 
@@ -264,7 +264,7 @@ impl Kasten {
                     "The backup file did not read back the same".into(),
                 ));
             }
-            fs::rename(&partial, &target)?;
+            crate::in_use::rename(&partial, &target)?;
             Ok(header)
         })();
         let header = match made {
@@ -289,8 +289,8 @@ impl Kasten {
         for old in &all[..older] {
             let inside =
                 read_bundle_header(old).is_ok_and(|h| history.holds(&header.head, &h.head));
-            if inside {
-                fs::remove_file(old)?;
+            // A sync tool may still be reading it: then it goes next time.
+            if inside && crate::in_use::remove_file(old).is_ok() {
                 file.removed.push(shown(old));
             } else {
                 file.kept.push(shown(old));

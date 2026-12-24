@@ -3,6 +3,7 @@
 
 import type { SlidesEditorProps } from "@kasten-slides/react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PaneContext } from "../workspace/pane-context";
@@ -69,7 +70,7 @@ const view = (path: string) => (
     <DeckView path={path} />
   </PaneContext.Provider>
 );
-const session = () => ({ receive: vi.fn(), flush: vi.fn() });
+const session = () => ({ receive: vi.fn(), flush: vi.fn(async () => {}), state: { saving: { status: "saved" }, deck: { title: "Talk" } }, subscribe: () => () => {} });
 const hand = (s: unknown) => act(() => (last().onSession as (s: unknown, u: unknown) => void)(s, { openDock: vi.fn() }));
 const changed = (path: string) => act(() => void [...watchers].forEach((listener) => listener([path])));
 
@@ -82,6 +83,35 @@ describe("a deck file that changed outside", () => {
     reads.set(A, [() => Promise.resolve({ path: A, text: "from outside", hash: "h2" })]);
     await changed(A);
     await waitFor(() => expect(mine.receive).toHaveBeenCalledWith("from outside"));
+  });
+
+  it("is handed over when the tab is shown again, with the editor kept as it was", async () => {
+    const tab = (mode: "visible" | "hidden") => <Activity mode={mode}>{view(A)}</Activity>;
+    const shown = render(tab("visible"));
+    await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
+    const mine = session();
+    await hand(mine);
+    shown.rerender(tab("hidden"));
+    // Nobody listens while the tab is hidden.
+    expect(watchers.size).toBe(0);
+    reads.set(A, [() => Promise.resolve({ path: A, text: "changed meanwhile", hash: "h2" })]);
+    const editor = screen.getByTestId("editor");
+    shown.rerender(tab("visible"));
+    await waitFor(() => expect(mine.receive).toHaveBeenCalledWith("changed meanwhile"));
+    // What the editor had to write went first, or the file as it was before would have been taken for a change.
+    expect(mine.flush.mock.invocationCallOrder[0]!).toBeLessThan(mine.receive.mock.invocationCallOrder[0]!);
+    expect(screen.getByTestId("editor")).toBe(editor);
+  });
+
+  it("is opened anew when the editor has lost its session while the tab was hidden", async () => {
+    const tab = (mode: "visible" | "hidden") => <Activity mode={mode}>{view(A)}</Activity>;
+    const shown = render(tab("visible"));
+    await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
+    await hand({ ...session(), ended: true });
+    shown.rerender(tab("hidden"));
+    reads.set(A, [() => Promise.resolve({ path: A, text: "as it is now", hash: "h2" })]);
+    shown.rerender(tab("visible"));
+    await waitFor(() => expect(screen.getByTestId("editor").getAttribute("data-path")).toBe("as it is now"));
   });
 
   it("does not reach the editor of another deck when the tab moved on before the read came back", async () => {

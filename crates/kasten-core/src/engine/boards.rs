@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use serde::Serialize;
 
 use super::{Change, Kasten};
-use crate::board::{self, Added, BoardChange, BoardView, Canvas, FileItem, Layout};
+use crate::board::{self, Added, BoardChange, BoardView, Canvas, FileItem, Layout, Taken};
 use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::time::Instant;
@@ -27,13 +27,16 @@ pub struct BoardInfo {
     pub source: Option<String>,
 }
 
-/// What a batch of board changes made, and the board after it.
+/// What a batch of board changes made and took off, and the board after it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BoardApplied {
     /// The id of what each change that makes something made or reused, in
     /// order.
     pub made: Vec<String>,
+    /// What is off the board now, for undo.
+    #[serde(skip_serializing_if = "Taken::is_empty")]
+    pub taken: Taken,
     pub board: BoardView,
 }
 
@@ -190,12 +193,16 @@ impl Kasten {
         let title_of = self.card_titles()?;
         self.apply(actor, "board_apply", true, now.millis, |vault| {
             let mut canvas = board::read_board(vault, path)?;
+            let before = (board::removed_by(changes) > 0).then(|| canvas.clone());
             // Nodes may be named by their words; an agent's batch keeps off
             // what is locked, also one that a person accepted: a node may have
             // been locked since it was sent.
             let made = canvas.apply_with(changes, now, &title_of, actor.is_agent())?;
             board::write_board(vault, path, &canvas)?;
             let board = BoardView::with_titles(path, &canvas, title_of);
+            let taken = before
+                .map(|before| Taken::between(&before, &canvas))
+                .unwrap_or_default();
             let n = changes.len();
             Ok(Change {
                 message: format!(
@@ -204,7 +211,7 @@ impl Kasten {
                     board.title
                 ),
                 paths: vec![path.to_owned()],
-                value: BoardApplied { made, board },
+                value: BoardApplied { made, taken, board },
             })
         })
     }

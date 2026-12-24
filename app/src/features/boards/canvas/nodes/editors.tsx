@@ -2,44 +2,64 @@
 // for a section's label, a link's address and an edge's label. Letting go
 // (leaving the field) saves; Escape saves too, except in one-line fields
 // where it puts the old text back. A field that goes away while written in
-// (the board closes, another view opens) saves what it holds.
+// (the board closes, another view opens) saves what it holds, and one that is
+// open while everything is being saved (the app closes, an update) is saved as
+// it is and stays open.
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 
-/** Saves the text typed when the field goes away before it was saved. An
+import { BoardContext, useBoard } from "../context";
+
+/** The text typed in a field, saved when the field goes away before it was
+ * (`save`), and while it is open whenever the board is asked to (`put`). An
  * unchanged field saves nothing, so React's trial unmount in development
  * does not end the writing. */
-function useSaveOnUnmount(initial: string, done: { current: boolean }, save: (text: string) => void) {
+function useTyped(initial: string, done: { current: boolean }, save: (text: string) => void, put: (text: string) => void) {
+  const board = useContext(BoardContext);
   const opened = useRef(initial);
   const typed = useRef(initial);
-  const latest = useRef(save);
+  /** The text the board has. */
+  const kept = useRef(initial);
+  const latest = useRef({ save, put });
   useEffect(() => {
-    latest.current = save;
+    latest.current = { save, put };
   });
-  useEffect(
-    () => () => {
-      if (done.current || typed.current === opened.current) return;
+  useEffect(() => {
+    const waiting = () => !done.current && typed.current !== kept.current;
+    const close = board?.words.open({
+      waiting,
+      text: () => typed.current,
+      write() {
+        if (!waiting()) return;
+        kept.current = typed.current;
+        latest.current.put(typed.current);
+      },
+    });
+    return () => {
+      close?.();
+      if (done.current || typed.current === kept.current) return;
       done.current = true;
-      latest.current(typed.current);
-    },
-    [done],
-  );
-  return typed;
+      latest.current.save(typed.current);
+    };
+  }, [board, done]);
+  /** What the field had when it was opened, when the board has something else by now: for giving up what was typed. */
+  const before = () => (kept.current === opened.current ? null : opened.current);
+  return { typed, before };
 }
-
-import { useBoard } from "../context";
 
 /** Leaves the field for the board, so the board's keys work again. */
 function backToBoard(el: HTMLElement | null) {
   el?.closest<HTMLElement>(".kasten-board")?.focus();
 }
 
-/** `onTab`, when given, saves and grows the mind map: Tab adds a child. */
-export function StickyEditor({ text, onDone, onTab }: { text: string; onDone: (text: string) => void; onTab?: () => void }) {
+/** `onPut` takes what is typed while the field stays open. `onTab`, when
+ * given, saves and grows the mind map: Tab adds a child. */
+export function StickyEditor({ text, onDone, onPut, onTab }: { text: string; onDone: (text: string) => void; onPut: (text: string) => void; onTab?: () => void }) {
   const [value, setValue] = useState(text);
+  const [opened] = useState(text);
   const field = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
-  const typed = useSaveOnUnmount(text, done, onDone);
+  const { typed, before } = useTyped(text, done, onDone, onPut);
   useEffect(() => {
     const el = field.current;
     if (!el) return;
@@ -49,7 +69,8 @@ export function StickyEditor({ text, onDone, onTab }: { text: string; onDone: (t
   const finish = () => {
     if (done.current) return;
     done.current = true;
-    onDone(value);
+    // Nothing typed: what the board has by now stays, as somebody may have written there meanwhile.
+    onDone(value === opened && before() === null ? text : value);
   };
   return (
     <textarea
@@ -85,15 +106,18 @@ interface LineEditorProps {
   placeholder?: string;
   className?: string;
   onDone: (text: string | null) => void;
+  /** Takes what is typed while the field stays open. */
+  onPut: (text: string) => void;
 }
 
 /** A one-line field: Enter saves, Escape gives up. `onDone` gets null when
  * nothing should change. */
-export function LineEditor({ text, label, placeholder, className = "", onDone }: LineEditorProps) {
+export function LineEditor({ text, label, placeholder, className = "", onDone, onPut }: LineEditorProps) {
   const [value, setValue] = useState(text);
+  const [opened] = useState(text);
   const field = useRef<HTMLInputElement>(null);
   const done = useRef(false);
-  const typed = useSaveOnUnmount(text, done, onDone);
+  const { typed, before } = useTyped(text, done, onDone, onPut);
   useEffect(() => {
     field.current?.focus();
     field.current?.select();
@@ -101,7 +125,7 @@ export function LineEditor({ text, label, placeholder, className = "", onDone }:
   const finish = (keep: boolean) => {
     if (done.current) return;
     done.current = true;
-    onDone(keep ? value : null);
+    onDone(keep ? value : before());
   };
   return (
     <input
@@ -114,12 +138,12 @@ export function LineEditor({ text, label, placeholder, className = "", onDone }:
         setValue(e.target.value);
         typed.current = e.target.value;
       }}
-      onBlur={() => finish(true)}
+      onBlur={() => finish(value !== opened)}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === "Enter") {
           e.preventDefault();
-          finish(true);
+          finish(value !== opened);
           backToBoard(field.current);
         } else if (e.key === "Escape") {
           e.preventDefault();

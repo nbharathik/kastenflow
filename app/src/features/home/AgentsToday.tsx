@@ -106,7 +106,7 @@ function AgentRow({ session, onChanged }: { session: DigestSession; onChanged():
       if (conflict) toast(`The undo stopped at “${conflict.summary}”: ${conflict.detail}`, { label: "See in History", run: () => showSession(session.id) });
       else toast(`Took back ${count(reverted.length, "change")} by ${session.client}`);
     } catch (err) {
-      toast(`The undo did not run: ${message(err)}`);
+      toast(`The undo did not run: ${message(err)}`, "failed");
     }
     setBusy(false);
     await onChanged();

@@ -65,7 +65,7 @@ export const viewCommands: Command[] = [
     id: "view.filmstrip",
     label: "Filmstrip",
     icon: "panel-left",
-    checked: (_, ui) => ui.filmstripOpen,
+    checked: (_, ui) => ui.filmstripOpen && !ui.room.foldFilmstrip,
     run: ({ ui }) => ui.toggleFilmstrip(),
   },
   {

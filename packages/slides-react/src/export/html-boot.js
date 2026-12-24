@@ -1,6 +1,6 @@
 // Starts the exported web page. This file is pasted into the page after reveal.js and the presentation's runtime, as the last part
-// of one script; it is not a module of the app, and it expects these names to be there: `Reveal`, `config`, `stepfx`, `fx`, `transitions`,
-// `morph` and `chrome` (the runtime files, each as an object of what it exports). The page holds the slides as markup, with a layer for
+// of one script; it is not a module of the app, and it expects these names to be there: `Reveal`, `config`, `fit`, `stepfx`, `fx`,
+// `transitions`, `morph` and `chrome` (runtime files, each as an object of what it exports). The page holds the slides as markup, with a layer for
 // each step of a slide that has steps, a few facts in `#ks-data`, and the pictures in it, once each.
 
 var data = JSON.parse(document.getElementById("ks-data").textContent);
@@ -58,15 +58,15 @@ function showScroll() {
     page.append(article);
   });
   document.body.append(page);
-  function fit() {
+  function resize() {
     frames.forEach(function (pair) {
       var width = pair[0].clientWidth;
       pair[1].style.transform = "scale(" + (width > 0 ? width / data.size.w : 1) + ")";
     });
   }
-  fit();
-  if (typeof ResizeObserver === "function") new ResizeObserver(fit).observe(document.body);
-  else addEventListener("resize", fit);
+  resize();
+  if (typeof ResizeObserver === "function") new ResizeObserver(resize).observe(document.body);
+  else addEventListener("resize", resize);
 }
 
 /** The presentation itself. */
@@ -100,8 +100,10 @@ function startShow() {
     }
     return known;
   }
-  function showLayers(play) {
+  function showLayers(play, going) {
     reveal.getSlides().forEach(function (section) {
+      // The slide that goes stays at the step it was on while the new one arrives.
+      if (section === going) return;
       var layers = section.querySelectorAll(":scope > .ks-show-layer");
       if (layers.length === 0) return;
       var step = Math.min(section.querySelectorAll(":scope > .fragment.visible").length, layers.length - 1);
@@ -136,16 +138,17 @@ function startShow() {
   }
 
   ["slidechanged", "fragmentshown", "fragmenthidden", "sync"].forEach(function (type) {
-    reveal.on(type, function () {
-      showLayers(type !== "sync");
+    reveal.on(type, function (event) {
+      showLayers(type !== "sync", type === "slidechanged" ? event.previousSlide : null);
       wake();
     });
   });
   addEventListener("online", wake);
   reveal.on("autoanimate", morph.animateMorph);
-  // The transitions reveal.js has no name for (push, wipe, cover ...): reveal.js cuts and these play over the cut.
+  // reveal.js cuts from slide to slide, and the transition of the slide that arrives is played over the cut.
   reveal.on("slidechanged", transitions.transitionListener());
   reveal.initialize().then(function () {
+    fit.keepFit(reveal, function () { return data.size; });
     showLayers(false);
     wake();
     var host = root.querySelector(".ks-show-chrome");

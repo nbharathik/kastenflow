@@ -103,4 +103,10 @@ describe("windows of one address", () => {
     expect(strangers).toEqual([]);
     for (const end of [one, two, other]) end.close();
   });
+
+  it("drops what is said after it was closed: a window says goodbye as it goes", () => {
+    const end = broadcastSync("talk");
+    end.close();
+    expect(() => end.post({ type: "bye" })).not.toThrow();
+  });
 });

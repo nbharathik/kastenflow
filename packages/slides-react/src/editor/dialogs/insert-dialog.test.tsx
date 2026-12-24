@@ -212,6 +212,18 @@ describe("the insert gallery", () => {
     expect(kit.ui.state.dialog).toBe("table");
   });
 
+  it("starts a table at three by three, and opens its first cell when it is in", async () => {
+    const kit = await mountDialogs({ dialog: "table" });
+    const start = screen.getByRole("button", { name: "3 columns by 3 rows" });
+    expect(document.activeElement).toBe(start);
+    fireEvent.click(start);
+    const [made] = onSlide(kit);
+    expect(made?.type).toBe("table");
+    expect(kit.ui.state.dialog).toBeNull();
+    expect(kit.session.state.editing).toBe(made?.id);
+    expect(kit.session.state.cells).toMatchObject({ table: made?.id });
+  });
+
   it("puts a text box on the slide and opens it for typing", async () => {
     const kit = await mountDialogs({ dialog: "insert" });
     type("text box");
@@ -295,6 +307,7 @@ describe("the insert gallery", () => {
     type("chart.png");
     expect(names()[0]).toBe("Image: chart.png");
     key("Enter");
+    await waitFor(() => expect(onSlide(kit)).toHaveLength(1));
     const [made] = onSlide(kit);
     expect(made).toMatchObject({ type: "image", src: "assets/chart.png", alt: "chart" });
     expect(kit.session.state.selection).toEqual([made?.id]);

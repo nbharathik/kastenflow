@@ -25,7 +25,7 @@ export async function saveChat(id: string): Promise<NoteFile | null> {
     openPath(note.meta.path, "tab");
     return note;
   } catch (err) {
-    toast(`The chat was not saved: ${message(err)}`);
+    toast(`The chat was not saved: ${message(err)}`, "failed");
     return null;
   }
 }
@@ -45,7 +45,7 @@ export async function pinAnswer(id: string, answer: Answer, how: OpenHow = "here
     return saved;
   } catch (err) {
     // The card is made; only its text is missing. Say so, and lead to it.
-    toast(`The card “${made.meta.title}” is in the Inbox, but its text was not saved: ${message(err)}`, { label: "Open", run: () => openPath(made.meta.path, how) });
+    toast(`The card “${made.meta.title}” is in the Inbox, but its text was not saved: ${message(err)}`, { failed: true, action: { label: "Open", run: () => openPath(made.meta.path, how) } });
     return null;
   }
 }

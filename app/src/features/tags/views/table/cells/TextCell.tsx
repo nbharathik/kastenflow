@@ -29,7 +29,7 @@ export function TextCell({ value, def, editing, seed, label, save, finish }: Typ
   }
   if (!text) return null;
   if (def.type === "url" && openableUrl(text)) {
-    const open = () => openUrl(text.trim()).catch((err: unknown) => useWorkspace.getState().toast(err instanceof Error ? err.message : String(err)));
+    const open = () => openUrl(text.trim()).catch((err: unknown) => useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed"));
     return (
       <>
         <a

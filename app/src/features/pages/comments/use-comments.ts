@@ -89,7 +89,7 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
         setComments((was) => [...(was ?? []).filter((c) => c.id !== added.id), added]);
         return true;
       } catch (err) {
-        useWorkspace.getState().toast(errorText(err));
+        useWorkspace.getState().toast(errorText(err), "failed");
         return false;
       }
     },
@@ -101,7 +101,7 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
       try {
         replace(await client.resolveComment(path, id, resolved));
       } catch (err) {
-        useWorkspace.getState().toast(errorText(err));
+        useWorkspace.getState().toast(errorText(err), "failed");
       }
     },
     [client, path, replace],
@@ -112,7 +112,7 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
       try {
         replace(await client.reanchorComment(path, id, anchor));
       } catch (err) {
-        useWorkspace.getState().toast(errorText(err));
+        useWorkspace.getState().toast(errorText(err), "failed");
       }
     },
     [client, path, replace],

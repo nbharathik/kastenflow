@@ -56,7 +56,7 @@ export function openWeb(url: string, other = false): void {
     void import("../features/browser/open").then((m) => m.openInBrowserTab(url));
     return;
   }
-  openUrl(url).catch((err: unknown) => useWorkspace.getState().toast(err instanceof Error ? err.message : String(err)));
+  openUrl(url).catch((err: unknown) => useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed"));
 }
 
 /** Opens the `kasten:` link a click is on (a place in the vault, found by

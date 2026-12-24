@@ -2,20 +2,20 @@
 // property, add or remove a tag, move to a project, add to a board, duplicate,
 // trash. Each action that a batch can carry is ONE batch: one commit, one
 // Undo in the notice. Duplicate and Trash go row by row (each its own core
-// op) with one notice and one Undo for all. More than five rows ask first,
-// for trash only.
+// op) with one notice and one Undo for all. More than five rows, or a project
+// among them, ask first, for trash only.
 
-import "../../../pages/editor/styles/tokens.css";
-
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { BoardInfo, NoteMeta, PropDef } from "../../../../lib/vault/types";
 import { ConfirmDialog } from "../../../../ui/ConfirmDialog";
 import { Icon } from "../../../../ui/Icon";
+import { PickAction, PickBar, PickDivider } from "../../../../ui/PickBar";
 import { lineIcon } from "../../../../ui/glyph";
-import { cleanTag, trashAll, type Done } from "../../../library/bulk";
+import { asksBeforeTrash, cleanTag, trashAll, type Done } from "../../../library/bulk";
 import { PAGES } from "../../../library/filters";
 import { Picker } from "../../../library/Picker";
+import { ProjectsTake } from "../../../projects/trash/ProjectsTake";
 import { iconOf, titleOf } from "../../../workspace/names";
 import { useWorkspace } from "../../../workspace/store";
 import { projects } from "../../../workspace/tree";
@@ -38,7 +38,6 @@ export interface SelectionBarProps {
   onKeepFirst(n: number): void;
 }
 
-const ASK_OVER = 5;
 const TOAST_ROOM = 44;
 const KEEP = 100;
 const rowsWord = (n: number) => `${n.toLocaleString()} ${n === 1 ? "row" : "rows"}`;
@@ -117,7 +116,7 @@ export function SelectionBar({ rows, shown, properties, onSelectAll, onClear, on
       announce(await action(deps), useWorkspace.getState().toast);
       onClear();
     } catch (err) {
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     } finally {
       setBusy(null);
     }
@@ -125,168 +124,114 @@ export function SelectionBar({ rows, shown, properties, onSelectAll, onClear, on
 
   const n = rows.length;
   return (
-    <div className="kasten-table-bulk">
-      <div className="pointer-events-none flex w-full justify-center px-4" style={{ paddingBottom: toasts * TOAST_ROOM }}>
-        <div
-          ref={bar}
-          role="toolbar"
-          aria-label="Selected rows"
-          className="pointer-events-auto relative flex max-w-full flex-wrap items-center gap-0.5 rounded-2xl bg-(--notion-menu-bg) p-1.5 text-13 text-ink shadow-(--notion-shadow) transition starting:translate-y-2 starting:opacity-0"
-        >
-          <span className="px-2.5 font-medium tabular-nums" aria-live="polite">
-            {busy ?? `${n.toLocaleString()} selected`}
-          </span>
-          {!busy && n < shown && (
-            <button type="button" onClick={onSelectAll} className="h-8 rounded-lg px-2 text-accent outline-none transition-colors hover:bg-(--notion-hover) focus-visible:ring-2 focus-visible:ring-accent/50">
-              Select all {shown.toLocaleString()}
-            </button>
+    <>
+      <PickBar
+        label="Selected rows"
+        bar={bar}
+        count={n}
+        says={busy ?? `${n.toLocaleString()} selected`}
+        total={shown}
+        onPickAll={onSelectAll}
+        pickAllLabel={`Select all ${shown.toLocaleString()}`}
+        busy={Boolean(busy)}
+        lift={toasts * TOAST_ROOM}
+        onClear={onClear}
+        clearLabel="Clear selection"
+      >
+        {settable(properties).length > 0 && (
+          <PickAction icon="edit" label="Set property…" open={menu === "set"} disabled={Boolean(busy)} onPress={() => open("set")}>
+            {menu === "set" && (
+              <SetProperty
+                properties={settable(properties)}
+                within={bar}
+                onClose={() => setMenu(null)}
+                onSet={(def, value, said) =>
+                  void apply("Changing", setPropertyChanges(rows, def.key, value), `Set ${def.key} on ${rowsWord(n)}`, value === null ? `Cleared ${def.key} on ${rowsWord(n)}` : `Set ${def.key} to ${said} on ${rowsWord(n)}`, `Took back the change to ${def.key}`, false)
+                }
+              />
+            )}
+          </PickAction>
+        )}
+        <PickAction icon="tag" label="Add tag…" open={menu === "tag"} disabled={Boolean(busy)} onPress={() => open("tag")}>
+          {menu === "tag" && (
+            <Picker
+              label="Add tag"
+              placeholder="Find or type a tag…"
+              options={tags.map((t) => ({ key: t.label, label: `#${t.label}`, detail: String(t.count) }))}
+              onPick={(tag) => void apply("Tagging", tagChanges(rows, tag), `Add #${tag} to ${rowsWord(n)}`, `Tagged ${rowsWord(n)} #${tag}`, `Took back the tag #${tag}`, false)}
+              create={{
+                label: (text) => {
+                  const tag = cleanTag(text);
+                  return tag && !tags.some((t) => t.label.toLowerCase() === tag.toLowerCase()) ? `Add #${tag}` : null;
+                },
+                run: (text) => {
+                  const tag = cleanTag(text)!;
+                  void apply("Tagging", tagChanges(rows, tag), `Add #${tag} to ${rowsWord(n)}`, `Tagged ${rowsWord(n)} #${tag}`, `Took back the tag #${tag}`, false);
+                },
+              }}
+              empty="A tag has letters, digits, - _ or /"
+              within={bar}
+              onClose={() => setMenu(null)}
+            />
           )}
-          <Divider />
-          {settable(properties).length > 0 && (
-            <span className="relative">
-              <BarButton icon={<Icon name="edit" className="size-4 text-muted" />} open={menu === "set"} disabled={Boolean(busy)} onClick={() => open("set")}>
-                Set property…
-              </BarButton>
-              {menu === "set" && (
-                <SetProperty
-                  properties={settable(properties)}
-                  within={bar}
-                  onClose={() => setMenu(null)}
-                  onSet={(def, value, said) =>
-                    void apply("Changing", setPropertyChanges(rows, def.key, value), `Set ${def.key} on ${rowsWord(n)}`, value === null ? `Cleared ${def.key} on ${rowsWord(n)}` : `Set ${def.key} to ${said} on ${rowsWord(n)}`, `Took back the change to ${def.key}`, false)
-                  }
-                />
-              )}
-            </span>
-          )}
-          <span className="relative">
-            <BarButton icon={<Icon name="tag" className="size-4 text-muted" />} open={menu === "tag"} disabled={Boolean(busy)} onClick={() => open("tag")}>
-              Add tag…
-            </BarButton>
-            {menu === "tag" && (
+        </PickAction>
+        {picked.length > 0 && (
+          <PickAction icon="remove" label="Remove tag…" open={menu === "untag"} disabled={Boolean(busy)} onPress={() => open("untag")}>
+            {menu === "untag" && (
               <Picker
-                label="Add tag"
-                placeholder="Find or type a tag…"
-                options={tags.map((t) => ({ key: t.label, label: `#${t.label}`, detail: String(t.count) }))}
-                onPick={(tag) => void apply("Tagging", tagChanges(rows, tag), `Add #${tag} to ${rowsWord(n)}`, `Tagged ${rowsWord(n)} #${tag}`, `Took back the tag #${tag}`, false)}
-                create={{
-                  label: (text) => {
-                    const tag = cleanTag(text);
-                    return tag && !tags.some((t) => t.label.toLowerCase() === tag.toLowerCase()) ? `Add #${tag}` : null;
-                  },
-                  run: (text) => {
-                    const tag = cleanTag(text)!;
-                    void apply("Tagging", tagChanges(rows, tag), `Add #${tag} to ${rowsWord(n)}`, `Tagged ${rowsWord(n)} #${tag}`, `Took back the tag #${tag}`, false);
-                  },
-                }}
-                empty="A tag has letters, digits, - _ or /"
+                label="Remove tag"
+                placeholder="Find a tag…"
+                options={picked.map(([tag, count]) => ({ key: tag, label: `#${tag}`, detail: `${count} of ${n}` }))}
+                onPick={(tag) => void apply("Untagging", removeTagChanges(rows, tag), `Remove #${tag} from ${rowsWord(n)}`, `Took #${tag} off ${rowsWord(n)}`, `Put the tag #${tag} back`, false)}
+                empty="No tag matches"
                 within={bar}
                 onClose={() => setMenu(null)}
               />
             )}
-          </span>
-          {picked.length > 0 && (
-            <span className="relative">
-              <BarButton icon={<Icon name="remove" className="size-4 text-muted" />} open={menu === "untag"} disabled={Boolean(busy)} onClick={() => open("untag")}>
-                Remove tag…
-              </BarButton>
-              {menu === "untag" && (
-                <Picker
-                  label="Remove tag"
-                  placeholder="Find a tag…"
-                  options={picked.map(([tag, count]) => ({ key: tag, label: `#${tag}`, detail: `${count} of ${n}` }))}
-                  onPick={(tag) => void apply("Untagging", removeTagChanges(rows, tag), `Remove #${tag} from ${rowsWord(n)}`, `Took #${tag} off ${rowsWord(n)}`, `Put the tag #${tag} back`, false)}
-                  empty="No tag matches"
-                  within={bar}
-                  onClose={() => setMenu(null)}
-                />
-              )}
-            </span>
+          </PickAction>
+        )}
+        <PickAction icon="folder" label="Move to…" open={menu === "move"} disabled={Boolean(busy)} onPress={() => open("move")}>
+          {menu === "move" && (
+            <Picker
+              label="Move to"
+              placeholder="Move to a project…"
+              options={places}
+              onPick={(key) => {
+                const where = key === PAGES ? "Pages" : titleOf(projectNotes.find((p) => p.project === key) ?? ({ title: key, path: key } as NoteMeta));
+                void apply("Moving", moveChanges(rows, notes, key === PAGES ? null : key), `Move ${rowsWord(n)} to ${where}`, `Moved ${rowsWord(n)} to ${where}`, "Moved them back", true);
+              }}
+              empty="No project matches"
+              within={bar}
+              onClose={() => setMenu(null)}
+            />
           )}
-          <span className="relative">
-            <BarButton icon={<Icon name="folder" className="size-4 text-muted" />} open={menu === "move"} disabled={Boolean(busy)} onClick={() => open("move")}>
-              Move to…
-            </BarButton>
-            {menu === "move" && (
-              <Picker
-                label="Move to"
-                placeholder="Move to a project…"
-                options={places}
-                onPick={(key) => {
-                  const where = key === PAGES ? "Pages" : titleOf(projectNotes.find((p) => p.project === key) ?? ({ title: key, path: key } as NoteMeta));
-                  void apply("Moving", moveChanges(rows, notes, key === PAGES ? null : key), `Move ${rowsWord(n)} to ${where}`, `Moved ${rowsWord(n)} to ${where}`, "Moved them back", true);
-                }}
-                empty="No project matches"
-                within={bar}
-                onClose={() => setMenu(null)}
-              />
-            )}
-          </span>
-          <span className="relative">
-            <BarButton icon={<Icon name="board" className="size-4 text-muted" />} open={menu === "board"} disabled={Boolean(busy)} onClick={() => open("board")}>
-              Add to board…
-            </BarButton>
-            {menu === "board" && (
-              <Picker
-                label="Add to board"
-                placeholder="Find a board…"
-                options={boards?.map((b) => ({ key: b.path, label: b.title, icon: <Icon name="board" className="size-4 text-muted" /> })) ?? null}
-                onPick={(path) => {
-                  const title = boards?.find((b) => b.path === path)?.title ?? path;
-                  void apply("Adding", { changes: addToBoardChanges(path, rows), skipped: 0 }, `Add ${rowsWord(n)} to ${title}`, `Added ${rowsWord(n)} to “${title}”`, `Took them off “${title}”`, true);
-                }}
-                empty="No boards yet. Make one from the Boards page."
-                within={bar}
-                onClose={() => setMenu(null)}
-              />
-            )}
-          </span>
-          <BarButton icon={<Icon name="copy" className="size-4 text-muted" />} disabled={Boolean(busy)} onClick={() => void rowByRow("Duplicating", (d) => duplicateRows(d, rows))}>
-            Duplicate
-          </BarButton>
-          <Divider />
-          <BarButton icon={<Icon name="trash" className="size-4" />} danger disabled={Boolean(busy)} onClick={() => (n > ASK_OVER ? setAsking(true) : void rowByRow("Trashing", (d) => trashAll(d, paths)))}>
-            Trash
-          </BarButton>
-          <button
-            type="button"
-            aria-label="Clear selection"
-            title="Clear selection (Esc)"
-            disabled={Boolean(busy)}
-            onClick={onClear}
-            className="grid size-8 place-items-center rounded-lg text-muted outline-none transition-colors hover:bg-(--notion-hover) hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
-          >
-            <Icon name="close" className="size-4" />
-          </button>
-        </div>
-      </div>
+        </PickAction>
+        <PickAction icon="board" label="Add to board…" open={menu === "board"} disabled={Boolean(busy)} onPress={() => open("board")}>
+          {menu === "board" && (
+            <Picker
+              label="Add to board"
+              placeholder="Find a board…"
+              options={boards?.map((b) => ({ key: b.path, label: b.title, icon: <Icon name="board" className="size-4 text-muted" /> })) ?? null}
+              onPick={(path) => {
+                const title = boards?.find((b) => b.path === path)?.title ?? path;
+                void apply("Adding", { changes: addToBoardChanges(path, rows), skipped: 0 }, `Add ${rowsWord(n)} to ${title}`, `Added ${rowsWord(n)} to “${title}”`, `Took them off “${title}”`, true);
+              }}
+              empty="No boards yet. Make one from the Boards page."
+              within={bar}
+              onClose={() => setMenu(null)}
+            />
+          )}
+        </PickAction>
+        <PickAction icon="copy" label="Duplicate" disabled={Boolean(busy)} onPress={() => void rowByRow("Duplicating", (d) => duplicateRows(d, rows))} />
+        <PickDivider />
+        <PickAction icon="trash" label="Trash" danger disabled={Boolean(busy)} onPress={() => (asksBeforeTrash(paths) ? setAsking(true) : void rowByRow("Trashing", (d) => trashAll(d, paths)))} />
+      </PickBar>
       {asking && (
         <ConfirmDialog title={`Move ${rowsWord(n)} to the trash?`} confirm="Move to trash" danger alert onConfirm={() => void rowByRow("Trashing", (d) => trashAll(d, paths))} onClose={() => setAsking(false)}>
-          They go to the vault's .trash folder with their paths kept, and each one can come back from Trash.
+          <ProjectsTake paths={paths} />
+          <p>They go to the vault's .trash folder with their paths kept, and each one can come back from Trash.</p>
         </ConfirmDialog>
       )}
-    </div>
-  );
-}
-
-function Divider() {
-  return <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />;
-}
-
-function BarButton({ icon, open, danger, disabled, onClick, children }: { icon: ReactNode; open?: boolean; danger?: boolean; disabled?: boolean; onClick(): void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      aria-haspopup={open === undefined ? undefined : "dialog"}
-      disabled={disabled}
-      onClick={onClick}
-      className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40 ${
-        open ? "bg-(--notion-hover)" : danger ? "text-danger hover:bg-danger/10" : "hover:bg-(--notion-hover)"
-      }`}
-    >
-      {icon}
-      {children}
-    </button>
+    </>
   );
 }

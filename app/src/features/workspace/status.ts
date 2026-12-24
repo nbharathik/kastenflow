@@ -112,8 +112,6 @@ export function startLive(client: VaultClient): () => void {
   // The lists the window holds, read again, and the open pages looked at again.
   const readAgain = () => {
     void reloadLists();
-    void useDecks.getState().load();
-    void useDiagrams.getState().load();
     checkOpenPages();
   };
   const stop = client.watch?.({

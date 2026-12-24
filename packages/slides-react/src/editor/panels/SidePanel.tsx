@@ -1,4 +1,4 @@
-import { type JSX, type KeyboardEvent, useId } from "react";
+import { type JSX, type KeyboardEvent, useId, useLayoutEffect, useRef } from "react";
 
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi, PanelName } from "../ui-state.ts";
@@ -64,6 +64,12 @@ export function SidePanel({ session, ui, shown }: { session: EditorSession; ui: 
 
   const tabs = TABS;
 
+  // More tabs than the panel is wide are scrolled to; Close stays where it is.
+  const strip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [panel]);
+
   const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (step === 0) return;
@@ -73,8 +79,8 @@ export function SidePanel({ session, ui, shown }: { session: EditorSession; ui: 
     if (next) {
       ui.openPanel(next.name);
       // The tab that comes up takes the focus once it is drawn.
-      const strip = event.currentTarget;
-      requestAnimationFrame(() => strip.querySelector<HTMLElement>(`[role="tab"][data-panel="${next.name}"]`)?.focus());
+      const tablist = event.currentTarget;
+      requestAnimationFrame(() => tablist.querySelector<HTMLElement>(`[role="tab"][data-panel="${next.name}"]`)?.focus());
     }
   };
 
@@ -89,25 +95,27 @@ export function SidePanel({ session, ui, shown }: { session: EditorSession; ui: 
         handBack(event);
       }}
     >
-      <div className="ks-sp-tabs" role="tablist" aria-label="Panels" onKeyDown={onTabKey}>
-        {tabs.map((tab) => (
-          <button
-            key={tab.name}
-            id={tabId(tab.name)}
-            data-panel={tab.name}
-            data-tip={tab.label}
-            type="button"
-            role="tab"
-            className="ks-btn ks-sp-tab"
-            aria-selected={panel === tab.name}
-            aria-controls={bodyId}
-            tabIndex={panel === tab.name ? 0 : -1}
-            onClick={() => ui.openPanel(tab.name)}
-          >
-            <Icon name={tab.icon} size={15} />
-            <span className="ks-sp-tab-label">{tab.label}</span>
-          </button>
-        ))}
+      <div className="ks-sp-tabs">
+        <div ref={strip} className="ks-sp-tablist" role="tablist" aria-label="Panels" onKeyDown={onTabKey}>
+          {tabs.map((tab) => (
+            <button
+              key={tab.name}
+              id={tabId(tab.name)}
+              data-panel={tab.name}
+              data-tip={tab.label}
+              type="button"
+              role="tab"
+              className="ks-btn ks-sp-tab"
+              aria-selected={panel === tab.name}
+              aria-controls={bodyId}
+              tabIndex={panel === tab.name ? 0 : -1}
+              onClick={() => ui.openPanel(tab.name)}
+            >
+              <Icon name={tab.icon} size={15} />
+              <span className="ks-sp-tab-label">{tab.label}</span>
+            </button>
+          ))}
+        </div>
         <IconButton icon="x" label="Close panel" className="ks-sp-close" onClick={() => ui.openPanel(null)} />
       </div>
       <div id={bodyId} className="ks-sp-body" role="tabpanel" aria-labelledby={tabId(panel ?? "format")}>

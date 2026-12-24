@@ -6,21 +6,19 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useBoards } from "../features/boards/store";
-import { addToBoard, moveTo, trashAll, announce, type BulkDeps, type Done } from "../features/library/bulk";
+import { addToBoard, asksBeforeTrash, moveTo, trashAll, announce, type BulkDeps, type Done } from "../features/library/bulk";
 import { Picker, type PickerOption } from "../features/library/Picker";
+import { ProjectsTake } from "../features/projects/trash/ProjectsTake";
 import { iconOf, titleOf } from "../features/workspace/names";
 import { nestable, nestNote, putBack, spotOf, type Spot } from "../features/workspace/placing";
 import { isArchived } from "../features/workspace/project-order";
 import { useWorkspace } from "../features/workspace/store";
 import { noteAt, projects } from "../features/workspace/tree";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
-import { IconButton } from "../ui/Button";
+import { PickAction, PickBar } from "../ui/PickBar";
 import { useSidebarSelection } from "./selection";
 
 type Menu = "page" | "project" | "board";
-
-/** Past this many, the trash asks first, as the Card Library does. */
-const ASK_OVER = 5;
 
 const pages = (n: number) => `${n} ${n === 1 ? "page" : "pages"}`;
 
@@ -72,7 +70,7 @@ export function SelectionBar() {
       announce(await action(deps), useWorkspace.getState().toast);
       useSidebarSelection.getState().clear();
     } catch (err) {
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     } finally {
       setBusy(null);
     }
@@ -111,46 +109,45 @@ export function SelectionBar() {
   const boardOptions: PickerOption[] = boards.map((b) => ({ key: b.path, label: b.title }));
 
   return (
-    <div ref={bar} role="toolbar" aria-label="Picked pages" className="relative mx-2 mt-1 flex items-center gap-0.5 rounded-lg border border-line bg-canvas p-1 shadow-card">
-      <span className="min-w-0 flex-1 truncate px-1.5 text-12 font-medium" aria-live="polite">
-        {busy ?? pages(chosen.length)}
-      </span>
-      <IconButton icon="page-plus" size="sm" label="Put inside a page" active={menu === "page"} disabled={Boolean(busy)} onClick={() => setMenu(menu === "page" ? null : "page")} />
-      <IconButton icon="move-to" size="sm" label="Move to a project" active={menu === "project"} disabled={Boolean(busy)} onClick={() => setMenu(menu === "project" ? null : "project")} />
-      <IconButton icon="board" size="sm" label="Add to a whiteboard" active={menu === "board"} disabled={Boolean(busy)} onClick={() => setMenu(menu === "board" ? null : "board")} />
-      <IconButton
-        icon="trash"
-        size="sm"
-        label="Move to Trash"
-        disabled={Boolean(busy)}
-        onClick={() => (chosen.length > ASK_OVER ? setAsking(true) : void run("Moving to the trash", (deps) => trashAll(deps, chosen)))}
-      />
-      <IconButton icon="close" size="sm" label="Done picking" onClick={() => useSidebarSelection.getState().clear()} />
-      {menu === "page" && <Picker label="Put inside" placeholder="Find a page…" options={pageOptions} within={bar} onClose={() => setMenu(null)} onPick={putInside} />}
-      {menu === "project" && (
-        <Picker
-          label="Move to"
-          placeholder="Find a project…"
-          options={projectOptions}
-          within={bar}
-          onClose={() => setMenu(null)}
-          onPick={(key) => void run("Moving", (deps) => moveTo(deps, chosen, key || null, projectOptions.find((o) => o.key === key)?.label ?? "Pages"))}
+    <div className="mx-2 mt-1">
+      <PickBar label="Picked pages" place="inline" bar={bar} count={chosen.length} says={busy ?? pages(chosen.length)} busy={Boolean(busy)} onClear={() => useSidebarSelection.getState().clear()} clearLabel="Done picking">
+        <PickAction iconOnly icon="page-plus" label="Put inside a page" open={menu === "page"} disabled={Boolean(busy)} onPress={() => setMenu(menu === "page" ? null : "page")} />
+        <PickAction iconOnly icon="move-to" label="Move to a project" open={menu === "project"} disabled={Boolean(busy)} onPress={() => setMenu(menu === "project" ? null : "project")} />
+        <PickAction iconOnly icon="board" label="Add to a whiteboard" open={menu === "board"} disabled={Boolean(busy)} onPress={() => setMenu(menu === "board" ? null : "board")} />
+        <PickAction
+          iconOnly
+          icon="trash"
+          label="Move to Trash"
+          disabled={Boolean(busy)}
+          onPress={() => (asksBeforeTrash(chosen) ? setAsking(true) : void run("Moving to the trash", (deps) => trashAll(deps, chosen)))}
         />
-      )}
-      {menu === "board" && (
-        <Picker
-          label="Add to whiteboard"
-          placeholder="Find a whiteboard…"
-          options={boardOptions}
-          empty="No whiteboards yet"
-          within={bar}
-          onClose={() => setMenu(null)}
-          onPick={(path) => void run("Adding", (deps) => addToBoard(deps, chosen, { path, title: boards.find((b) => b.path === path)?.title ?? path }))}
-        />
-      )}
+        {menu === "page" && <Picker label="Put inside" placeholder="Find a page…" options={pageOptions} within={bar} onClose={() => setMenu(null)} onPick={putInside} />}
+        {menu === "project" && (
+          <Picker
+            label="Move to"
+            placeholder="Find a project…"
+            options={projectOptions}
+            within={bar}
+            onClose={() => setMenu(null)}
+            onPick={(key) => void run("Moving", (deps) => moveTo(deps, chosen, key || null, projectOptions.find((o) => o.key === key)?.label ?? "Pages"))}
+          />
+        )}
+        {menu === "board" && (
+          <Picker
+            label="Add to whiteboard"
+            placeholder="Find a whiteboard…"
+            options={boardOptions}
+            empty="No whiteboards yet"
+            within={bar}
+            onClose={() => setMenu(null)}
+            onPick={(path) => void run("Adding", (deps) => addToBoard(deps, chosen, { path, title: boards.find((b) => b.path === path)?.title ?? path }))}
+          />
+        )}
+      </PickBar>
       {asking && (
         <ConfirmDialog title={`Move ${pages(chosen.length)} to the trash?`} confirm="Move to trash" danger alert onConfirm={() => void run("Moving to the trash", (deps) => trashAll(deps, chosen))} onClose={() => setAsking(false)}>
-          They go to the vault's .trash folder with their sub-pages, and each one can come back from Trash.
+          <ProjectsTake paths={chosen} />
+          <p>They go to the vault's .trash folder with their sub-pages, and each one can come back from Trash.</p>
         </ConfirmDialog>
       )}
     </div>

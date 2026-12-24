@@ -36,7 +36,7 @@ export function VaultSafety({ Row, part = "all" }: { Row: RowComponent; part?: "
     try {
       await job();
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       setBusy(null);
       void useVaultStatus.getState().refresh();

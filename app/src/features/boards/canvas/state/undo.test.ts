@@ -35,6 +35,7 @@ async function setup() {
     create: async () => null,
     trash: async () => {},
     enter: vi.fn(),
+    title: () => "Main",
   };
   const board = new BoardController(BOARD, await vault.board(BOARD), deps);
   return { vault, board, toast };

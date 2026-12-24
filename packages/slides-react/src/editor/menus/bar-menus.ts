@@ -153,7 +153,7 @@ export function barMenus(ctx: CommandContext): BarMenu[] {
     { id: "format", label: "Format", items: () => formatItems(ctx) },
     { id: "slide", label: "Slide", items: () => slideItems(ctx) },
     { id: "arrange", label: "Arrange", items: () => arrangeItems(ctx) },
-    { id: "tools", label: "Tools", items: () => groups([commandItem("edit.find", ctx), commandItem("deck.spelling", ctx), commandItem("deck.fonts", ctx), commandItem("lint.open", ctx), commandItem("view.access-panel", ctx), commandItem("agent.accept-all", ctx)], ctx.session.host.readPage ? [commandItem("page.update-all", ctx), commandItem("page.review-sources", ctx)] : [], aiAndBrandItems(ctx)) },
+    { id: "tools", label: "Tools", items: () => groups([commandItem("edit.find", ctx), commandItem("deck.spelling", ctx), commandItem("deck.fonts", ctx), commandItem("lint.open", ctx), commandItem("lint.present", ctx), commandItem("view.access-panel", ctx), commandItem("agent.accept-all", ctx)], ctx.session.host.readPage ? [commandItem("page.update-all", ctx), commandItem("page.review-sources", ctx)] : [], aiAndBrandItems(ctx)) },
     { id: "help", label: "Help", items: () => [commandItem("view.palette", ctx), commandItem("view.menu-search", ctx), commandItem("help.shortcuts", ctx)] },
   ];
 }

@@ -302,21 +302,28 @@ impl Kasten {
 
     /// A project folder name free both in `projects/` and in `assets/`.
     pub(crate) fn free_project_slug(&self, base: &str) -> String {
-        let root = self.root();
-        let free = |slug: &str| {
-            !root.join("projects").join(slug).exists() && !root.join("assets").join(slug).exists()
-        };
-        (1..=100_000u32)
-            .map(|n| {
-                if n == 1 {
-                    base.to_owned()
-                } else {
-                    format!("{base}-{n}")
-                }
-            })
-            .find(|slug| free(slug))
-            // A hundred thousand projects of one name are taken: the next number, which the caller's own check of the folder
-            // will refuse if it is somehow taken too.
-            .unwrap_or_else(|| format!("{base}-100001"))
+        free_project_slug(self.root(), base)
     }
+}
+
+/// `Kasten::free_project_slug` for the vault at `root`.
+pub(crate) fn free_project_slug(root: &Path, base: &str) -> String {
+    // Anything there takes the name, a link that leads nowhere too.
+    let free = |slug: &str| {
+        ["projects", "assets"]
+            .iter()
+            .all(|top| std::fs::symlink_metadata(root.join(top).join(slug)).is_err())
+    };
+    (1..=100_000u32)
+        .map(|n| {
+            if n == 1 {
+                base.to_owned()
+            } else {
+                format!("{base}-{n}")
+            }
+        })
+        .find(|slug| free(slug))
+        // A hundred thousand projects of one name are taken: the next number, which the caller's own check of the folder
+        // will refuse if it is somehow taken too.
+        .unwrap_or_else(|| format!("{base}-100001"))
 }

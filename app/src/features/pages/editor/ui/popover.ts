@@ -2,6 +2,7 @@
 // hint, driven by mouse or keyboard, with flyout submenus. The slash menu, the
 // block menu, the colour picker and the callout icon all use it.
 
+import { say } from "../../../../lib/say";
 import { iconElement } from "../../../../ui/icon-dom";
 import type { IconName } from "../../../../ui/icons";
 import { occludeElement } from "../../../browser/occlusion";
@@ -96,7 +97,8 @@ export class Popover {
     this.el.addEventListener("pointerdown", (event) => event.preventDefault());
     this.el.addEventListener("mousedown", (event) => event.preventDefault());
     document.body.append(this.el);
-    this.setSections(sections);
+    this.fill(sections);
+    this.tell(true);
     this.uncover = occludeElement(this.el);
     if (options.ownKeys) window.addEventListener("keydown", this.onKey, true);
     if (!parent) document.addEventListener("pointerdown", this.onOutside, true);
@@ -111,6 +113,11 @@ export class Popover {
   }
 
   setSections(sections: MenuSection[]): void {
+    this.fill(sections);
+    this.tell();
+  }
+
+  private fill(sections: MenuSection[]): void {
     this.closeChild();
     this.el.replaceChildren();
     this.items = [];
@@ -169,6 +176,16 @@ export class Popover {
   move(delta: number): void {
     if (this.items.length === 0) return;
     this.select((this.index + delta + this.items.length) % this.items.length);
+    this.tell();
+  }
+
+  /** Says the chosen row and its place: the focus stays in the text, so a screen reader does not read the menu by itself.
+   * A newer row takes the place of the last, so walking down the list never lags behind. */
+  private tell(opening = false): void {
+    const item = this.selected;
+    const { label, emptyText } = this.options;
+    const row = item ? `${item.label}${item.submenu ? ", opens a menu" : item.active ? ", chosen" : ""}, ${this.index + 1} of ${this.items.length}` : (emptyText ?? "No results");
+    say(opening && label ? `${label}: ${row}` : row, { about: "editor-menu" });
   }
 
   /** Places the popover next to its anchor again, e.g. after the caret moved. */
@@ -245,10 +262,12 @@ export class Popover {
 
   private select(index: number): void {
     this.rows[this.index]?.classList.remove("is-selected");
+    this.rows[this.index]?.removeAttribute("aria-current");
     this.index = index;
     const row = this.rows[index];
     if (!row) return;
     row.classList.add("is-selected");
+    row.setAttribute("aria-current", "true");
     row.scrollIntoView({ block: "nearest" });
   }
 
@@ -291,6 +310,7 @@ export class Popover {
     if (this.child !== child) return;
     this.child = null;
     this.childIndex = -1;
+    if (!this.closed) this.tell();
   }
 
   private closeChild(): void {

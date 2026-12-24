@@ -12,6 +12,7 @@ import { laterDay, type Later } from "../../inbox/queue";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import type { ProjectRef } from "./refs";
+import { still, untouched } from "../../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -23,30 +24,34 @@ export function openTasksOf(notes: readonly NoteMeta[], folder: string): NoteMet
     .sort((a, b) => due(a).localeCompare(due(b)) || titleOf(a).localeCompare(titleOf(b)));
 }
 
-/** Changes the project's state and takes the page into the list; false when the core refused, which the window has said. */
-async function change(project: ProjectRef, state: ProjectStateChange): Promise<boolean> {
+/** Changes the project's state and takes the page into the list; null when the core refused, which the window has said. */
+async function change(project: ProjectRef, state: ProjectStateChange): Promise<NoteMeta | null> {
   const { client, noteChanged, toast } = useWorkspace.getState();
-  if (!client) return false;
+  if (!client) return null;
   try {
-    noteChanged((await client.setProjectState(project.path, state)).meta);
-    return true;
+    const { meta } = await client.setProjectState(project.path, state);
+    noteChanged(meta);
+    return meta;
   } catch (err) {
-    toast(message(err));
-    return false;
+    toast(message(err), "failed");
+    return null;
   }
 }
 
-/** The notice for something done, with an Undo that runs `run`. */
-function offerUndo(text: string, run: () => Promise<unknown>): void {
-  useWorkspace.getState().toast(text, { label: "Undo", run: () => void run().catch((err: unknown) => useWorkspace.getState().toast(message(err))) });
+/** The notice for a changed state, with an Undo that puts `before` back while the page still says what `saved` does. */
+function offerUndo(text: string, project: ProjectRef, saved: NoteMeta, before: ProjectStateChange, after: ProjectStateChange): void {
+  const state = (n: NoteMeta) => [n.props.next_action, n.props.reviewed, n.props.review_after];
+  useWorkspace.getState().toast(text, { label: "Undo", run: () => change(project, before), fits: () => still(saved, state), again: () => change(project, after) });
 }
 
 /** Pins `task` as the note the project does next (null: no next action). */
 export async function setNextAction(project: ProjectRef, task: Pick<NoteMeta, "path" | "title"> | null): Promise<boolean> {
   const before = project.nextActionId;
-  if (!(await change(project, { nextAction: task ? task.path : null }))) return false;
+  const after = { nextAction: task ? task.path : null };
+  const saved = await change(project, after);
+  if (!saved) return false;
   const text = task ? `“${task.title}” is the next action of “${project.title}”` : `Cleared the next action of “${project.title}”`;
-  offerUndo(text, () => change(project, { nextAction: before }));
+  offerUndo(text, project, saved, { nextAction: before }, after);
   return true;
 }
 
@@ -54,16 +59,20 @@ export async function setNextAction(project: ProjectRef, task: Pick<NoteMeta, "p
 export async function markReviewed(project: ProjectRef, next: Later | null = null): Promise<boolean> {
   const day = dayFrom(0);
   const again = next ? laterDay(next, day) : null;
-  if (!(await change(project, { reviewed: day, reviewAfter: again }))) return false;
+  const after = { reviewed: day, reviewAfter: again };
+  const saved = await change(project, after);
+  if (!saved) return false;
   const text = again ? `Reviewed “${project.title}”; its next review is ${shortDay(again)}` : `Marked “${project.title}” as reviewed`;
-  offerUndo(text, () => change(project, { reviewed: project.lastReview, reviewAfter: project.reviewAfter }));
+  offerUndo(text, project, saved, { reviewed: project.lastReview, reviewAfter: project.reviewAfter }, after);
   return true;
 }
 
 /** Takes the day the project's review is due away, leaving the last review as it was. */
 export async function clearReviewDay(project: ProjectRef): Promise<boolean> {
-  if (!(await change(project, { reviewAfter: null }))) return false;
-  offerUndo(`“${project.title}” has no review day now`, () => change(project, { reviewAfter: project.reviewAfter }));
+  const after = { reviewAfter: null };
+  const saved = await change(project, after);
+  if (!saved) return false;
+  offerUndo(`“${project.title}” has no review day now`, project, saved, { reviewAfter: project.reviewAfter }, after);
   return true;
 }
 
@@ -76,9 +85,13 @@ export async function newProjectUpdate(project: ProjectRef): Promise<boolean> {
   // A page made and a state that would not change leave the page: the notice says so.
   const reviewed = await change(project, { reviewed: day });
   const text = reviewed ? `Made the update for “${project.title}” and marked it reviewed` : `Made the update for “${project.title}”`;
-  offerUndo(text, async () => {
-    await useWorkspace.getState().trash(page.meta.path, true);
-    if (reviewed) await change(project, { reviewed: project.lastReview });
+  workspace.toast(text, {
+    label: "Undo",
+    run: async () => {
+      await useWorkspace.getState().trash(page.meta.path, true);
+      if (reviewed) await change(project, { reviewed: project.lastReview });
+    },
+    fits: () => untouched(page),
   });
   return true;
 }

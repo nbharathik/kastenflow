@@ -11,7 +11,6 @@ use crate::note::NoteFile;
 use crate::ops::{self, Saved};
 use crate::rollback::Rollback;
 use crate::time::Instant;
-use crate::trash;
 
 impl Saved {
     /// The note as it is on disk after the save.
@@ -22,15 +21,6 @@ impl Saved {
             | Saved::Conflict { note, .. }
             | Saved::Merged { note } => note,
         }
-    }
-}
-
-/// " and 2 sub-pages", for a commit message; nothing for none.
-fn along(sub_pages: usize) -> String {
-    match sub_pages {
-        0 => String::new(),
-        1 => " and 1 sub-page".to_owned(),
-        n => format!(" and {n} sub-pages"),
     }
 }
 
@@ -204,117 +194,6 @@ impl Kasten {
                 value: note,
             })
         })
-    }
-
-    /// Moves a note to `.trash/`, with every sub-page below it, as one
-    /// change; returns where the note went.
-    pub fn trash(&self, actor: &Actor, path: &str, now: Instant) -> Result<String> {
-        // A Studio's page is not trashed apart from its folder: its code and
-        // data would stay behind with no page to own them. Nothing is
-        // deleted; a Studio is archived with its project state instead.
-        if crate::studio::folder_of_page(path).is_some()
-            && self
-                .vault
-                .read(path)
-                .is_ok_and(|page| crate::studio::is_studio_text(&page.text))
-        {
-            return Err(Error::Invalid(
-                "A Studio's page cannot be put in the trash on its own: its folder holds its code and data. Archive the project instead"
-                    .to_owned(),
-            ));
-        }
-        self.apply(actor, "trash_note", false, now.millis, |vault| {
-            let title = title_of(vault, path);
-            let going = self.with_sub_pages(path)?;
-            // Each page's comments and highlights files go to the trash with
-            // it (and come back with it); they are not listed there apart.
-            // A smart page's code folder goes as a whole, and every file in
-            // it, where it was and where it went, is in the change.
-            let mut files = going.clone();
-            let mut folders = Vec::new();
-            for page in &going {
-                files.extend(companions::existing(vault, page));
-                folders.extend(companions::existing_dir(vault, page));
-                // A deck's saved scripts go with it too, as a whole folder.
-                if page.ends_with(".deck") {
-                    folders.extend(crate::deck::existing_scripts_dir(vault, page));
-                }
-            }
-            let kept: Vec<String> = folders
-                .iter()
-                .flat_map(|dir| companions::members(vault, dir))
-                .collect();
-            let (trashed, trashed_dirs) =
-                trash::trash_all_with_folders(vault, &files, &folders, now)?;
-            let mut paths = files;
-            paths.extend(trashed.iter().cloned());
-            paths.extend(kept);
-            for dir in &trashed_dirs {
-                paths.extend(companions::members(vault, dir));
-            }
-            // A diagram's picture goes with it, and is not a sub-page.
-            let sub_pages = if path.ends_with(crate::diagrams::EXT) {
-                0
-            } else {
-                going.len() - 1
-            };
-            Ok(Change {
-                message: format!("trash: {title}{}", along(sub_pages)),
-                paths,
-                value: trashed[0].clone(),
-            })
-        })
-    }
-
-    /// The note at `path` and every sub-page below it, parents first.
-    pub(crate) fn with_sub_pages(&self, path: &str) -> Result<Vec<String>> {
-        // A diagram goes to the trash with its picture.
-        if path.ends_with(crate::diagrams::EXT) {
-            return Ok(crate::diagrams::files_of(&self.vault, path));
-        }
-        if !path.ends_with(".md") {
-            return Ok(vec![path.to_owned()]);
-        }
-        let notes = self.index().notes()?;
-        Ok(match notes.iter().find(|n| n.path == path) {
-            Some(root) => crate::moving::subtree(&notes, root)
-                .into_iter()
-                .map(|n| n.path)
-                .collect(),
-            None => vec![path.to_owned()],
-        })
-    }
-
-    /// Puts a trashed note back, with the sub-pages that went with it.
-    pub fn restore_trashed(&self, actor: &Actor, trashed: &str) -> Result<NoteFile> {
-        self.apply(
-            actor,
-            "restore_note",
-            false,
-            Instant::now().millis,
-            |vault| {
-                let (note, moves) = trash::restore_note_with_sub_pages(vault, trashed)?;
-                let paths = moves
-                    .iter()
-                    .flat_map(|(from, to)| [from.clone(), to.clone()]);
-                // The pages that came back, not their comments and highlights files.
-                let pages = moves.iter().filter(|(_, to)| to.ends_with(".md")).count();
-                Ok(Change {
-                    message: format!("restore: {}{}", note.meta.title, along(pages - 1)),
-                    paths: paths.collect(),
-                    value: note,
-                })
-            },
-        )
-    }
-
-    pub fn list_trash(&self) -> Result<Vec<trash::Trashed>> {
-        trash::list_trash(&self.vault)
-    }
-
-    /// The text of something in the trash, to look at before restoring it.
-    pub fn read_trashed(&self, trashed: &str) -> Result<String> {
-        trash::read_trashed(&self.vault, trashed)
     }
 
     /// The journal day (the vault's, or a project's), created from the

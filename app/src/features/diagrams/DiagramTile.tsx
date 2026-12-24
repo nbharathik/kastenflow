@@ -59,7 +59,7 @@ export const DiagramTile = memo(function DiagramTile({ info, layout, places, onR
   ];
   const open = (event: MouseEvent) => openPath(info.path, howFrom(event));
   const menu = (
-    <Menu label={`More for ${info.title}`} buttonClass="grid size-6 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink" items={items} float>
+    <Menu label={`More for ${info.title}`} buttonClass="grid size-6 place-items-center rounded-md text-muted hover:bg-hover hover:text-ink" items={items}>
       <Icon name="more" className="size-4" />
     </Menu>
   );

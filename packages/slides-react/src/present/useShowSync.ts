@@ -3,19 +3,21 @@
 // editing, what changed in the deck. The two follow each other, play the same videos together, show each other's laser and ink, and the
 // show says every 2 s that it is there.
 
-import type { Deck } from "@kasten-slides/wasm";
+import { type Deck, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
 import type { RevealApi } from "reveal.js";
-import { type MutableRefObject, useEffect, useRef } from "react";
+import { type MutableRefObject, useEffect, useRef, useSyncExternalStore } from "react";
 
 import type { ImageUrl } from "../render/index.ts";
 import { PatchMaker } from "./deck-patch.ts";
 import type { InkStore } from "./ink/store.ts";
 import type { MediaLink } from "./media.ts";
-import { clickShow, showPointer, watchZoom, zoomShow } from "./mirror.ts";
+import { clickShow, showPointer, watchZoom, zoomShow, zoomedOn } from "./mirror.ts";
 import { BEAT_MS, imagesOf } from "./show-images.ts";
 import type { ShowLook } from "./show-look.ts";
 import type { ShowScreens } from "./runtime/chrome.js";
+import type { PresentStore } from "./store.ts";
 import type { PresentSync } from "./sync.ts";
+import { withCitationsWritten } from "./written-citations.ts";
 
 /** How long after the last edit the presenter's window is told about it. */
 export const EDIT_MS = 250;
@@ -26,31 +28,39 @@ export interface ShowSyncInput {
   deck: Deck;
   imageUrl: ImageUrl;
   rehearse: boolean | undefined;
+  /** Something for the person presenting to know, shown in their window alone. */
+  note: string | null | undefined;
   /** When the talk began. */
   since: MutableRefObject<number>;
   /** Set while this window is applying the other's position, so that it is not said back. */
   applying: MutableRefObject<boolean>;
   media: MediaLink;
   ink: InkStore;
-  latest: MutableRefObject<{ onExit(): void; screens?: ShowScreens | undefined; look?: ((look: ShowLook) => void) | undefined }>;
+  latest: MutableRefObject<{ onExit(): void; screens?: ShowScreens | undefined; look?: ((look: ShowLook) => void) | undefined; uncover(): boolean; store: PresentStore }>;
 }
 
-export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, applying, media, ink, latest }: ShowSyncInput): void {
+export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, since, applying, media, ink, latest }: ShowSyncInput): void {
   const maker = useRef(new PatchMaker());
   // The deck as it is now, for a window that asks for it later.
-  const current = useRef({ deck, imageUrl });
-  current.current = { deck, imageUrl };
+  const current = useRef({ deck, imageUrl, note });
+  current.current = { deck, imageUrl, note };
 
   // The presenter's window: it gets the deck when it comes and when it asks, and after that only where the talk is.
   useEffect(() => {
     if (!reveal || !sync) return;
     const introduce = () => {
-      const { deck: shown, imageUrl: urls } = current.current;
+      const { deck: now, imageUrl: urls, note: told } = current.current;
+      const shown = withCitationsWritten(now);
       const images = imagesOf(shown, urls);
       maker.current.reset(shown, images);
-      sync.post({ type: "deck", deck: shown, images, state: reveal.getState(), since: since.current });
-      // Said with every deck: the presenter's window may open after the talk began, and hears it when it asks.
+      sync.post({ type: "deck", deck: shown, images, state: { ...reveal.getState(), white: latest.current.store.getSnapshot().white }, since: since.current });
+      // Said with every deck: the presenter's window may open after the talk began, or be loaded again in the middle of it, and then has what
+      // it would have had from the start.
       if (rehearse) sync.post({ type: "rehearse" });
+      for (const event of ink.known()) sync.post({ type: "ink", ink: event });
+      const large = zoomedOn(reveal.getRevealElement());
+      if (large !== null) sync.post({ type: "zoom", element: large });
+      if (told) sync.post({ type: "note", text: told });
     };
     const beat = setInterval(() => sync.post({ type: "beat" }), BEAT_MS);
     const stop = sync.subscribe((message) => {
@@ -67,14 +77,18 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, app
       else if (message.type === "pointer") ink.receiveLaser(message.at);
       // The presenter's mouse. The reveal.js element is asked for only when it is used.
       else if (message.type === "cursor") showPointer(reveal.getRevealElement(), message.at);
-      else if (message.type === "click") clickShow(reveal.getRevealElement(), message.at);
+      // A click there while the screen is black or white brings the slide back, as one here does.
+      else if (message.type === "click") {
+        if (!latest.current.uncover()) clickShow(reveal.getRevealElement(), message.at);
+      }
       else if (message.type === "zoom") zoomShow(reveal.getRevealElement(), message.element);
       else if (message.type === "bye") showPointer(reveal.getRevealElement(), null);
       else if (message.type === "state") {
         applying.current = true;
         try {
-          // reveal.js takes a state with any part left out; its typing says every part is there.
+          // reveal.js takes a state with any part left out; its typing says every part is there. The white screen is the show's own.
           reveal.setState(message.state as unknown as Parameters<RevealApi["setState"]>[0]);
+          if (message.state.white !== undefined) latest.current.look?.({ white: message.state.white });
         } finally {
           applying.current = false;
         }
@@ -90,13 +104,20 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, since, app
     };
   }, [reveal, sync, rehearse, since, applying, media, ink, latest]);
 
-  // An edit of the deck reaches the presenter's window a moment after the person stops, and only what changed in it.
+  useEffect(() => {
+    if (reveal && sync && note) sync.post({ type: "note", text: note });
+  }, [reveal, sync, note]);
+
+  // An edit of the deck, or of the bibliography its citations are written from, reaches the presenter's window a moment after the person
+  // stops, and only what changed in it.
+  const references = useSyncExternalStore(subscribeReferences, referencesVersion, referencesVersion);
   useEffect(() => {
     if (!reveal || !sync) return;
     const timer = setTimeout(() => {
-      const patch = maker.current.make(deck, imagesOf(deck, imageUrl));
+      const shown = withCitationsWritten(deck);
+      const patch = maker.current.make(shown, imagesOf(shown, imageUrl));
       if (patch) sync.post({ type: "edit", since: since.current, patch });
     }, EDIT_MS);
     return () => clearTimeout(timer);
-  }, [reveal, sync, deck, imageUrl, since]);
+  }, [reveal, sync, deck, imageUrl, since, references]);
 }

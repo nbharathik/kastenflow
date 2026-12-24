@@ -8,7 +8,7 @@ import { isAgentProvider } from "../agents/names";
 import { chatModelFor, savedSettings } from "../prefs";
 import { describe } from "../settings";
 import { useChat } from "../store";
-import { threadTitle, type Thread } from "../thread";
+import { isEmptyThread, threadTitle, type Thread } from "../thread";
 
 interface TitleProps {
   thread: Thread;
@@ -42,7 +42,7 @@ export function ThreadTitle({ thread, as: Tag = "span" }: TitleProps) {
           name="name"
           autoFocus
           aria-label="Chat name"
-          defaultValue={thread.title ?? (thread.messages.length ? title : "")}
+          defaultValue={thread.title ?? (isEmptyThread(thread) ? "" : title)}
           maxLength={120}
           onFocus={(event) => event.currentTarget.select()}
           onBlur={(event) => keep(event.currentTarget.value)}
@@ -81,7 +81,7 @@ export function ThreadTitle({ thread, as: Tag = "span" }: TitleProps) {
 /** Puts the chat away under Archived (nothing is deleted; "Move back to the list" undoes it).
  * Not while it answers, and not for a chat with nothing in it. */
 export function ArchiveButton({ thread, compact = false }: { thread: Thread; compact?: boolean }) {
-  const disabled = thread.messages.length === 0 || thread.streaming;
+  const disabled = isEmptyThread(thread) || thread.streaming;
   const title = thread.streaming ? "Stop the chat first to archive it" : "Move this chat to Archived";
   return (
     <button type="button" className={compact ? "kasten-chat-icon-button" : "kasten-chat-head-button"} aria-label="Archive chat" title={title} disabled={disabled} onClick={() => void useChat.getState().discard(thread.id)}>

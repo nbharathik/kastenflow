@@ -1,5 +1,5 @@
-// Asking before an export or a presentation: nothing is asked when there is nothing to look at; when there is, the dialog says what, and the
-// person goes on anyway, shows the thing, or cancels.
+// Asking before an export: nothing is asked when there is nothing to look at; when there is, the dialog says what, and the person goes on
+// anyway, shows the thing, or cancels. The same look before a talk, when it is asked for.
 
 import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultActions } from "../actions.ts";
 import { type Kit, mountDialogs } from "../dialogs/test-kit.tsx";
 import { lintOf } from "../lint/service.ts";
-import { askOf, checkThen } from "./gate.ts";
+import { askOf, checkShow, checkThen } from "./gate.ts";
 
 let kit: Kit | null = null;
 afterEach(() => {
@@ -38,7 +38,7 @@ describe("checkThen", () => {
   it("goes on at once, with no dialog, when there is nothing to look at", async () => {
     const here = await open([fine]);
     const go = vi.fn();
-    await checkThen(here.session, here.ui, "pptx", "Export", go);
+    await checkThen(here.session, here.ui, "pptx", go);
     expect(go).toHaveBeenCalledTimes(1);
     expect(here.ui.state.dialog).toBeNull();
     expect(askOf(here.ui)).toBeUndefined();
@@ -47,7 +47,7 @@ describe("checkThen", () => {
   it("asks first when there is something, and does not go on until the person says so", async () => {
     const here = await open([missing]);
     const go = vi.fn();
-    await checkThen(here.session, here.ui, "pptx", "Export", go);
+    await checkThen(here.session, here.ui, "pptx", go);
     expect(go).not.toHaveBeenCalled();
     expect(here.ui.state.dialog).toBe("preflight");
     const box = await dialog("Before you export");
@@ -57,23 +57,38 @@ describe("checkThen", () => {
     expect(here.ui.state.dialog).toBeNull();
   });
 
-  it("says Present for a presentation, and Cancel goes nowhere", async () => {
-    const here = await open([missing]);
-    const go = vi.fn();
-    await checkThen(here.session, here.ui, "present", "Present", go);
-    const box = await dialog("Before you present");
-    expect(within(box).getByRole("button", { name: "Present anyway" })).toBeTruthy();
-    fireEvent.click(within(box).getByRole("button", { name: "Cancel" }));
-    expect(go).not.toHaveBeenCalled();
-    expect(here.ui.state.dialog).toBeNull();
-  });
-
   it("goes on when the check itself cannot be made", async () => {
     const here = await open([fine]);
     const go = vi.fn();
     const broken = Object.create(here.session, { host: { get: () => { throw new Error("no host"); } } });
-    await checkThen(broken, here.ui, "pptx", "Export", go);
+    await checkThen(broken, here.ui, "pptx", go);
     expect(go).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("checkShow", () => {
+  it("says what a talk would miss, and presents from there; Cancel goes nowhere", async () => {
+    const here = await open([missing]);
+    const present = vi.fn();
+    here.ui.actions = { present };
+    await checkShow(here.session, here.ui);
+    let box = await dialog("Before you present");
+    expect(within(box).getByText(/gone\.png/)).toBeTruthy();
+    fireEvent.click(within(box).getByRole("button", { name: "Cancel" }));
+    expect(present).not.toHaveBeenCalled();
+    expect(here.ui.state.dialog).toBeNull();
+    await checkShow(here.session, here.ui);
+    box = await dialog("Before you present");
+    fireEvent.click(within(box).getByRole("button", { name: "Present anyway" }));
+    expect(present).toHaveBeenCalledWith("start");
+  });
+
+  it("opens too when there is nothing to fix, since it was asked for", async () => {
+    const here = await open([fine]);
+    await checkShow(here.session, here.ui);
+    const box = await dialog("Before you present");
+    expect(within(box).getByText("Nothing to fix.")).toBeTruthy();
+    expect(within(box).getByRole("button", { name: "Present" })).toBeTruthy();
   });
 });
 
@@ -83,7 +98,7 @@ describe("the dialog", () => {
     const go = vi.fn();
     const slide = here.session.state.slideId;
     act(() => here.session.goTo(here.session.deck.slides[0]!.id));
-    await checkThen(here.session, here.ui, "pdf", "Export", go);
+    await checkThen(here.session, here.ui, "pdf", go);
     const box = await dialog("Before you export");
     fireEvent.click(within(box).getByRole("button", { name: /^Show on slide 2/ }));
     expect(here.session.state.slideId).toBe(slide);
@@ -95,7 +110,7 @@ describe("the dialog", () => {
   it("lists only the missing pictures for an export, not what the format changes or what was not looked at", async () => {
     const embed = { type: "embed", id: "e", url: "https://example.com", poster: "assets/gone.png", x: 100, y: 200, w: 300, h: 200 } as Element;
     const here = await open([embed]);
-    await checkThen(here.session, here.ui, "pptx", "Export", vi.fn());
+    await checkThen(here.session, here.ui, "pptx", vi.fn());
     const box = await dialog("Before you export");
     expect(within(box).getByText(/gone\.png/)).toBeTruthy();
     expect(within(box).queryByRole("region", { name: "What changes in the file" })).toBeNull();

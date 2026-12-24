@@ -1,8 +1,7 @@
 /* Picking rows, putting them in order by hand, and opening one beside the
    table: the checkbox and grip in the title cell (they show on hover, with the
    keyboard, or while rows are picked), the picked row's tint, the line where a
-   dragged row would land, and the bar that floats under the table. Tokens only,
-   so light and dark follow the theme. */
+   dragged row would land. Tokens only, so light and dark follow the theme. */
 
 .kasten-table-pick {
   flex: none;
@@ -94,21 +93,22 @@
   }
 }
 
-/* The bar under the table takes no room of its own: it sticks to the bottom of
-   the window while rows are picked and opens its menus upward. */
-.kasten-table-bulk {
-  position: sticky;
-  bottom: 16px;
-  z-index: 30;
-  display: flex;
-  justify-content: center;
-  height: 0;
-  pointer-events: none;
+/* The bar for picked rows lies over the table's own foot (New and the count, 42px): the table keeps its height, so no row
+   moves as one is ticked, and neither the last row nor the sums are ever behind it. It stays between New and the count
+   while there is room for that. */
+.kasten-tagdb-body > .kasten-table + .ui-pickbar-place {
+  height: 42px;
+  margin-top: -42px;
+  padding: 0 max(var(--space-2), min(96px, 50% - 220px));
+  align-items: flex-end;
+}
 
-  & > div {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-  }
+/* Too narrow for one line even with icons only: the rows scroll up past the second one. */
+.kasten-table:has(+ .ui-pickbar-place > [data-tight="lines"]) > .kasten-table-scroll {
+  padding-bottom: var(--bar-pane);
+}
+
+/* A new row is being typed there: the bar goes above it. */
+.kasten-tagdb-body > .kasten-table:has(.kasten-table-new) + .ui-pickbar-place {
+  margin: -84px 0 42px;
 }

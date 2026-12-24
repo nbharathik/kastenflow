@@ -114,7 +114,7 @@ have selected in the app right now.
 | `get_history` | no | The changes made to a note, newest first, with who made them. |
 | `list_tags` | no | Every tag in use with its note count, and the schemas of tags that have one. |
 | `list_templates` | no | The vault's templates: name, type, icon, tags and a glimpse of each. |
-| `list_trash` | no | Notes in the trash that can come back, newest first. |
+| `list_trash` | no | Notes in the trash that can come back, newest first; a project is one entry, with counts of what it holds. |
 | `list_tasks` | no | The to-dos of the whole vault as the Tasks view lists them, with the line and hash `set_task` needs. |
 | `list_projects` | no | Every project at a glance: status, health, next action, review date, open to-dos and counts. |
 | `list_setups` | no | The ways a new project can start: built-in setups and the ones you saved. |
@@ -142,8 +142,8 @@ have selected in the app right now.
 | `journal_append` | yes | Adds Markdown to a day's journal, creating the day if needed. |
 | `journal_day` | yes | Opens a day of the journal and makes it from the template if it is not there yet. |
 | `duplicate_note` | yes | Makes a copy of a page or card next to it, with its comments. Locked notes are refused. |
-| `restore_note` | yes | Brings a note back from the trash, with the sub-pages that went with it. |
-| `trash_note` | yes | Moves a note and its sub-pages to the trash, where you can restore them. Never deletes. |
+| `restore_note` | yes | Brings a note back from the trash, with the sub-pages that went with it; a project's page brings the whole project back. |
+| `trash_note` | yes | Moves a note and its sub-pages to the trash, where you can restore them. Never deletes. A project's page takes the whole project along, and always waits for review. |
 | `set_note_meta` | yes | Changes one setting in a page's header: icon, cover, font, width, text size or layout. |
 | `apply_template` | yes | Fills an empty page from a template; a page that has text is refused. |
 | `set_task` | yes | Ticks or unticks one to-do in a note; a note that changed since is refused. |

@@ -52,7 +52,7 @@ impl Kasten {
                 let moved = tree.len();
                 (tree, moved)
             }
-            AgentOp::Trash { path, .. } => (self.with_sub_pages(path)?, 0),
+            AgentOp::Trash { path, .. } => (self.trash_touches(path)?, 0),
             // A page is built of many files; code edits are not counted as notes changed.
             AgentOp::SmartWrite { .. } | AgentOp::SmartDelete { .. } => (vec![], 0),
             // A saved script or note is not a note changed.
@@ -206,7 +206,7 @@ impl Kasten {
             }
         }
         if let AgentOp::Trash { path, .. } = op {
-            let going = self.with_sub_pages(path)?.len();
+            let going = self.trash_touches(path)?.len();
             // A session counts all it ever sent there; an agent that comes and
             // goes, what its sessions sent in the last hour.
             let over = self.over(

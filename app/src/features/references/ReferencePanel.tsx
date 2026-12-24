@@ -17,6 +17,7 @@ import { RawEdit } from "./RawEdit";
 import { fileTexts, rawEntry } from "./raw";
 import { RenameDialog } from "./RenameDialog";
 import type { RefRow } from "./rows";
+import { undoCommitted } from "../workspace/undo";
 
 type Tab = "details" | "bibtex";
 
@@ -89,13 +90,15 @@ export function ReferencePanel({ row, bib, uses, onChanged, onSelectKey, onClose
     setBusy(true);
     try {
       const done = await client.adoptBib(row.file, keys, bib.managed.hash);
-      const commit = done.commit;
       const skipped = done.skipped.length > 0 ? ` ${plural(done.skipped.length, "was", "were")} left out: ${done.skipped[0]!.why}` : "";
-      toast(`Copied ${plural(done.added.length, "reference")} into ${MANAGED_BIB}.${skipped}`, commit ? { label: "Undo", run: () => void client.undoCommit(commit).then(() => onChanged(), (err: unknown) => toast(message(err))) } : undefined);
+      toast(
+        `Copied ${plural(done.added.length, "reference")} into ${MANAGED_BIB}.${skipped}`,
+        undoCommitted(done.commit, { said: `Took the ${done.added.length === 1 ? "reference" : "references"} back out`, then: onChanged }),
+      );
       onChanged();
       if (done.added.includes(entry.key)) onSelectKey(entry.key);
     } catch (err) {
-      toast(message(err));
+      toast(message(err), "failed");
     } finally {
       setBusy(false);
     }

@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { itemTyped } from "../ui/menu-keys";
 import { Menu, openRowMenu, type MenuEntry } from "./Menu";
+import { besideButton } from "./menu-place";
 
 const box = (left: number, top: number, width: number, height: number) =>
   ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
@@ -17,7 +19,7 @@ function layout(button: DOMRect) {
 
 function open() {
   render(
-    <Menu label="More" float align="left" items={[{ label: "One", onSelect: () => {} }]}>
+    <Menu label="More" align="left" items={[{ label: "One", onSelect: () => {} }]}>
       •••
     </Menu>,
   );
@@ -44,6 +46,32 @@ describe("a floating menu", () => {
     layout(box(900, 700, 20, 20));
     const menu = open();
     expect([menu.style.left, menu.style.top]).toEqual([`${1024 - 8 - 224}px`, `${700 - 4 - 300}px`]);
+  });
+});
+
+describe("where a menu goes", () => {
+  const view = { width: 1024, height: 768 };
+
+  it("is no taller than the room below its button, or above it where there is more", () => {
+    const tall = { width: 224, height: 2000 };
+    expect(besideButton(box(180, 300, 20, 20), tall, view, "left")).toEqual({ left: 180, top: 324, maxHeight: 768 - 8 - 324 });
+    expect(besideButton(box(180, 600, 20, 20), tall, view, "left")).toEqual({ left: 180, top: 8, maxHeight: 600 - 4 - 8 });
+  });
+
+  it("uses the whole height of a window with no room on either side", () => {
+    expect(besideButton(box(180, 100, 20, 20), { width: 224, height: 2000 }, { width: 1024, height: 260 }, "left")).toEqual({ left: 180, top: 8, maxHeight: 244 });
+  });
+});
+
+describe("the item that typing goes to", () => {
+  const names = ["rename", "duplicate", "delete", "download"];
+
+  it("is the next one with that letter, and goes round", () => {
+    expect(itemTyped(names, 0, "d")).toBe(1);
+    expect(itemTyped(names, 1, "dd")).toBe(2);
+    expect(itemTyped(names, 3, "d")).toBe(1);
+    expect(itemTyped(names, 1, "do")).toBe(3);
+    expect(itemTyped(names, 0, "x")).toBe(-1);
   });
 });
 
@@ -178,12 +206,10 @@ describe("headings, submenus and a tall menu", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("scrolls inside the window when it is taller than it", async () => {
+  it("goes to an item by its first letters", async () => {
     render(<Menu label="Actions" items={withSub([])}>…</Menu>);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Actions" }), { detail: 0 }));
-    const menu = screen.getByRole("menu", { name: "Actions" });
-    expect(menu.className).toContain("max-h-[calc(100vh-2rem)]");
-    expect(menu.className).toContain("overflow-auto");
+    fireEvent.keyDown(document.activeElement!, { key: "d" });
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Delete" }));
   });
 });
-

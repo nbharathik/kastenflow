@@ -81,7 +81,7 @@ export function NewRow({ tag, view, schema, count, onAdded, footRef, add, label,
         ? add(text).then((meta) => meta?.path ?? null)
         : addNote(tag, text, prefill(implied, schema), home).then((note) => note?.meta.path ?? null);
     const path = await made.catch((err: unknown) => {
-      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err));
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
       return null;
     });
     if (path) onAdded(path);

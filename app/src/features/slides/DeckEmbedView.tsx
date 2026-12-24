@@ -2,14 +2,15 @@
 // Slides home draws a thumbnail but at the width of the page, with arrows and
 // a count to look through it, and two icons: Present and Open. Nothing here edits the deck.
 
-import { SlideView } from "@kasten-slides/react";
+import { ScaledSlide, SlideBoundary, SlideView, citesWorks, followReferences } from "@kasten-slides/react";
 import type { Deck } from "@kasten-slides/wasm";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { fileUrl } from "../../lib/vault/file-url";
 import { IconButton } from "../../ui/Button";
 import { useWorkspace } from "../workspace/store";
 import { presentFrom } from "./embed-present";
+import { kastenHost } from "./kasten-host";
 import { useDecks } from "./store";
 
 const imageUrl = (path: string) => fileUrl(path) ?? undefined;
@@ -45,32 +46,30 @@ function useDeck(path: string): Loaded {
 
 /** The slide, scaled to the width it is given. */
 function Slide({ deck, at }: { deck: Deck; at: number }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element) return;
-    const read = () => setWidth(element.clientWidth);
-    read();
-    const watcher = new ResizeObserver(read);
-    watcher.observe(element);
-    return () => watcher.disconnect();
-  }, []);
   const slide = deck.slides[at];
   return (
-    <div ref={box} className="relative w-full overflow-hidden bg-canvas" style={{ aspectRatio: `${deck.size.w} / ${deck.size.h}` }} aria-hidden="true">
-      {slide && width > 0 && (
-        <div style={{ width: deck.size.w, height: deck.size.h, transform: `scale(${width / deck.size.w})`, transformOrigin: "0 0" }}>
-          <SlideView deck={deck} slide={slide} number={at + 1} count={deck.slides.length} mode="thumbnail" imageUrl={imageUrl} />
-        </div>
-      )}
+    <div aria-hidden="true">
+      <ScaledSlide size={deck.size} className="w-full bg-canvas">
+        {slide && (
+          <SlideBoundary size={deck.size} on={[slide]}>
+            <SlideView deck={deck} slide={slide} number={at + 1} count={deck.slides.length} mode="thumbnail" imageUrl={imageUrl} />
+          </SlideBoundary>
+        )}
+      </ScaledSlide>
     </div>
   );
+}
+
+/** Gives the page the vault's bibliography for as long as a deck that cites is in it: an open deck editor does so, and here there may be none. */
+function useReferences(path: string, cites: boolean): void {
+  const client = useWorkspace((s) => s.client);
+  useEffect(() => (client && cites ? followReferences(kastenHost(client, path, "", () => {})) : undefined), [client, path, cites]);
 }
 
 export function DeckEmbedView({ path }: { path: string }) {
   const loaded = useDeck(path);
   const [index, setIndex] = useState(0);
+  useReferences(path, loaded.status === "ready" && citesWorks(loaded.deck));
   if (loaded.status === "loading") return <p className="px-3 py-6 text-center text-13 text-muted">Opening the deck…</p>;
   if (loaded.status === "failed") return <p className="px-3 py-6 text-center text-13 text-muted">{loaded.message}</p>;
   const { deck } = loaded;
@@ -80,6 +79,14 @@ export function DeckEmbedView({ path }: { path: string }) {
   const at = Math.min(index, count - 1);
   const go = (to: number) => setIndex(Math.max(0, Math.min(count - 1, to)));
   const { client, openPath, toast } = useWorkspace.getState();
+  const present = () => {
+    // The deck in the page is then on the last slide shown.
+    const land = (slide: string) => {
+      const last = deck.slides.findIndex((one) => one.id === slide);
+      if (last >= 0) setIndex(last);
+    };
+    if (client) void presentFrom(client, path, deck, at, toast, land).catch((err: unknown) => toast(`Presenting failed: ${err instanceof Error ? err.message : String(err)}`));
+  };
   return (
     <div
       className="kasten-deck-view"
@@ -97,7 +104,7 @@ export function DeckEmbedView({ path }: { path: string }) {
         </span>
         <IconButton icon="chevron" label="Next slide" size="sm" disabled={at === count - 1} onClick={() => go(at + 1)} />
         <span className="flex-1" />
-        <IconButton icon="present" label="Present from this slide" size="sm" onClick={() => client && void presentFrom(client, path, deck, at, toast)} />
+        <IconButton icon="present" label="Present from this slide" size="sm" onClick={present} />
         <IconButton icon="arrow-up-right" label="Open the deck" size="sm" onClick={() => openPath(path)} />
       </div>
     </div>

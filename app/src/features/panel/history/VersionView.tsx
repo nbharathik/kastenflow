@@ -44,7 +44,7 @@ export function VersionView({ version, path, current, texts, showChanges, onShow
         (err: unknown) => {
           if (!live) return;
           setText(null);
-          useWorkspace.getState().toast(errorText(err));
+          useWorkspace.getState().toast(errorText(err), "failed");
         },
       );
     }, 80);
@@ -88,7 +88,7 @@ export function VersionView({ version, path, current, texts, showChanges, onShow
       onReload(restored, pageView(session));
       useWorkspace.getState().toast(`Restored the version from ${versionTime(version.time)}`);
     } catch (err) {
-      useWorkspace.getState().toast(errorText(err));
+      useWorkspace.getState().toast(errorText(err), "failed");
       setBusy(false);
       setConfirming(false);
     }

@@ -206,13 +206,17 @@ describe("Card Library", () => {
 
     fireEvent.click(within(bar()).getByRole("button", { name: "Trash" }));
     await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Move to trash" })));
-    expect(await screen.findByText("Moved 8 cards to the trash")).toBeTruthy();
-    expect(await vault.listTrash()).toHaveLength(8);
-    // One notice for all eight, whose one Undo brings them all back.
+    // The project goes whole: the two cards picked inside it went with it, not apart from it.
+    expect(await screen.findByText("Moved 6 cards, with everything in 1 project, to the trash")).toBeTruthy();
+    const gone = await vault.listTrash();
+    expect(gone).toHaveLength(6);
+    expect(gone.find((t) => t.original === "projects/demo/_project.md")?.project?.pages).toBe(2);
+    // One notice for all of them, whose one Undo brings them all back.
     const undo = screen.getAllByRole("button", { name: "Undo" });
     expect(undo).toHaveLength(1);
     await act(async () => fireEvent.click(undo[0]!));
     await expect.poll(async () => (await vault.listTrash()).length).toBe(0);
+    expect((await vault.list()).filter((n) => n.path.startsWith("projects/demo/"))).toHaveLength(3);
   });
 
   it("filters by type, and clears filters when nothing matches", async () => {
