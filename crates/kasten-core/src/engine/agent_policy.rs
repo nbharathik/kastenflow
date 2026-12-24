@@ -311,8 +311,8 @@ impl Kasten {
         // (or the app next to an MCP server) may have changed it, say a plugin
         // switched on, since this engine last looked; writing back an older
         // copy would undo that.
-        let config = self.apply(actor, "set_agent_policy", false, now.millis, |vault| {
-            let mut config = Config::load(vault.root())?;
+        let config = self.apply(actor, "set_agent_policy", false, now.millis, |_| {
+            let mut config = self.config_to_change()?;
             let mut agents = config.agents.take().unwrap_or_default();
             let mut kept = std::mem::take(&mut agents.projects);
             agents.mode = Some(mode);
@@ -327,10 +327,9 @@ impl Kasten {
                 })
                 .collect();
             config.agents = Some(agents);
-            config.save(vault.root())?;
             Ok(Change {
                 message: format!("settings: agents {mode:?}").to_lowercase(),
-                paths: vec![CONFIG_PATH.to_owned()],
+                paths: self.write_config(&config)?,
                 value: config,
             })
         })?;
@@ -381,10 +380,10 @@ impl Kasten {
         let root = self.vault.root();
         let file = root.join(CONFIG_PATH);
         let before = crate::atomic::read_if_there(&file)?;
-        let Some(config) = changed(Config::load(root)?) else {
+        let Some(config) = changed(self.config_to_change()?) else {
             return Ok(None);
         };
-        config.save(root)?;
+        self.write_config(&config)?;
         match before {
             Some(before) => done.replaced(&file, before),
             None => done.made(&file),

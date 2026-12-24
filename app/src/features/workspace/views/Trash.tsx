@@ -46,7 +46,7 @@ function EmptyTrash({ count }: { count: number }) {
       const emptied = await client.emptyTrash();
       await reloadLists();
       trashChanged();
-      const kept = emptied.kept.length ? `. ${plural(emptied.kept.length, "file")} stayed, since history doesn't hold them as they are` : "";
+      const kept = emptied.kept.length ? `. ${plural(emptied.kept.length, "file")} stayed, since history doesn't hold them as they are or another program has them open` : "";
       toast(`Emptied the trash${kept}`, undoCommitted(emptied.commit, {
         then: async () => {
           await reloadLists();

@@ -64,7 +64,7 @@ describe("the health page's sections", () => {
     expect(indexing.summary).toContain("2 files");
     const waiting = section(sectionsOf(input({ health: report({ history: { on: true, pending: 3, lastCommit: NOW, busy: false } }) })), "saving");
     expect(waiting.summary).toContain("3 edits");
-    const mended = report({ index: { notes: 3, unindexed: 0, schema: 1, notice: "The search index was made again" } });
+    const mended = report({ notices: ["The search index was made again"] });
     expect(section(sectionsOf(input({ health: mended })), "saving")).toMatchObject({ level: "info", summary: "The search index was made again." });
   });
 

@@ -197,6 +197,7 @@ mod rollback_ops;
 mod save_stale_base;
 mod save_template;
 mod search_filters;
+mod settings_safety;
 mod setups;
 mod setups_saved;
 mod setups_saved_agent;
