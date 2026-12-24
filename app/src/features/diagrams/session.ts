@@ -2,65 +2,23 @@
 // `configure` and `init`, keeps the source saved as it changes (the XML first,
 // 800 ms after the last change; the picture, with the diagram inside it, once
 // it has been still for 2 s, when the diagram is closed, when the tab is left
-// and when the app closes), and says how it stands. Draw.io keeps its own
-// Ctrl+Z history inside the frame; Kasten's undo for the file is History.
+// and when the app closes), and says how it stands. A save that fails is tried
+// again until it is written, and a change the vault will not take when the
+// diagram is left is kept (left-unsaved.ts). Draw.io keeps its own Ctrl+Z
+// history inside the frame; Kasten's undo for the file is History.
 //
 // It knows nothing of React or the frame: the component hands it the editor's
 // messages and the way to post one, so it is tested against a stub.
 
-import type { VaultClient } from "../../lib/vault/types";
+import { useWorkspace } from "../workspace/store";
+import { ExportQueue, type Exported } from "./export-queue";
+import { keepChange, land, leaveUnsaved, retryAfter, takeChange, tellLanded, type Landed } from "./left-unsaved";
+import { titleOfPath } from "./names";
 import { prettyXml } from "./pretty-xml";
 import { bytesOfDataUri, configure, exportPicture, exportPng, layoutDiagram, load, showTemplates, textOfDataUri, type EditorAction, type EditorEvent, type LayoutPreset } from "./protocol";
+import type { EditorStatus, SessionOptions } from "./session-options";
 
-export type DiagramStore = Pick<VaultClient, "saveDiagram" | "saveDiagramPreview" | "diagram">;
-
-/** How a diagram's open editor stands, for the line beside it. */
-export type EditorStatus =
-  | { kind: "loading" }
-  | { kind: "ready" }
-  | { kind: "unsaved" }
-  | { kind: "saving" }
-  | { kind: "saved" }
-  /** The file changed elsewhere while it was open: what is drawn now goes to this copy, and the copy is what is being edited. */
-  | { kind: "copy"; path: string }
-  | { kind: "error"; message: string };
-
-/** What an export answered. */
-export interface Exported {
-  data: string;
-  xml: string | null;
-}
-
-export interface SessionOptions {
-  path: string;
-  /** The source as it was read, and the hash a save brings back. */
-  xml: string;
-  hash: string;
-  dark: boolean;
-  client: DiagramStore;
-  /** Sends a message to the editor. */
-  post(action: EditorAction): void;
-  onStatus?(status: EditorStatus): void;
-  /** The file the session writes is another now (after a conflict). */
-  onMoved?(path: string): void;
-  /** A link in the diagram was clicked. */
-  onLink?(href: string): void;
-  /** `render`: the diagram is only drawn again for its picture, which is saved and the session is done. `png`: it is only drawn once as a
-   * PNG (`scale` times its size) for `onPng`, and nothing is saved. */
-  mode?: "edit" | "render" | "png";
-  /** Render mode: whether the picture was kept. A PNG: whether it was drawn. */
-  onDone?(ok: boolean): void;
-  /** Png mode: the PNG, or null when the editor did not draw one. */
-  onPng?(bytes: Uint8Array | null): void;
-  /** Png mode: how many times its size the PNG is drawn (2). */
-  scale?: number;
-  /** How long after the last change the source is saved (800 ms). */
-  saveAfterMs?: number;
-  /** How long after the last change the picture is drawn and saved (2 s). */
-  pictureAfterMs?: number;
-  /** How long an export is waited for (10 s; closing waits 1.5 s). */
-  exportWaitMs?: number;
-}
+export type { EditorStatus } from "./session-options";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -75,14 +33,21 @@ export class DrawioSession {
   latest: string;
   ready = false;
 
-  private readonly o: Required<Pick<SessionOptions, "saveAfterMs" | "pictureAfterMs" | "exportWaitMs">> & SessionOptions;
+  private readonly o: Required<Pick<SessionOptions, "saveAfterMs" | "pictureAfterMs" | "exportWaitMs" | "silentAfterMs">> & SessionOptions;
   private pending: string | null = null;
+  /** Why the last save failed, and how often it was put off since one went well. */
+  private problem = "";
+  private failures = 0;
+  /** What is waiting is kept on this computer too. */
+  private kept = false;
+  /** The diagram is being closed: there is nobody to follow it to a copy, or to try again for. */
+  private leaving = false;
+  private silentTimer: ReturnType<typeof setTimeout> | null = null;
   private pictureStale = false;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private pictureTimer: ReturnType<typeof setTimeout> | null = null;
   private chain: Promise<void> = Promise.resolve();
-  private exports: Promise<unknown> = Promise.resolve();
-  private waiting: ((answer: Exported | null) => void) | null = null;
+  private readonly exports: ExportQueue;
   private done = false;
   /** Templates loaded whose plain copy has not been taken yet. */
   private templates = 0;
@@ -92,11 +57,38 @@ export class DrawioSession {
   private adopted = false;
 
   constructor(options: SessionOptions) {
-    this.o = { saveAfterMs: 800, pictureAfterMs: 2000, exportWaitMs: 10_000, ...options };
+    this.o = { saveAfterMs: 800, pictureAfterMs: 2000, exportWaitMs: 10_000, silentAfterMs: 20_000, ...options };
+    this.exports = new ExportQueue((action) => this.o.post(action));
     this.path = options.path;
     this.hash = options.hash;
     this.saved = options.xml;
     this.latest = options.xml;
+    if (this.editing) {
+      this.putBack();
+      this.listen(false);
+    }
+  }
+
+  /** A change the vault did not take the last time is what the editor is given, on the version it was drawn on. */
+  private putBack(): void {
+    const change = takeChange(this.path);
+    if (!change) return;
+    if (change.xml === this.saved || prettyXml(change.xml) === this.saved) return keepChange(this.path, null);
+    this.latest = change.xml;
+    this.pending = change.xml;
+    this.hash = change.hash;
+    this.kept = true;
+  }
+
+  /** Waits for the editor: one that says nothing for this long is said to be silent, until it is heard of after all. */
+  private listen(started: boolean): void {
+    if (this.silentTimer) clearTimeout(this.silentTimer);
+    this.silentTimer = setTimeout(() => this.status({ kind: "silent", started }), this.o.silentAfterMs);
+  }
+
+  private stopListening(): void {
+    if (this.silentTimer) clearTimeout(this.silentTimer);
+    this.silentTimer = null;
   }
 
   private get editing(): boolean {
@@ -117,10 +109,16 @@ export class DrawioSession {
       case "init":
         this.o.post(load(this.latest, this.o.dark, { autosave: this.editing }));
         this.status({ kind: "loading" });
+        if (this.editing) this.listen(true);
         break;
       case "load":
         this.ready = true;
+        this.stopListening();
         this.status({ kind: "ready" });
+        if (this.kept && this.failures === 0 && this.pending !== null) {
+          useWorkspace.getState().toast(`The last change to “${titleOfPath(this.path)}”, which could not be saved before, was put back`);
+          this.changed(this.pending);
+        }
         if (this.o.mode === "png") void this.drawPng();
         else if (!this.editing) void this.drawAgain();
         // A template just loaded: the diagram is saved from the editor's own plain copy of it.
@@ -143,8 +141,7 @@ export class DrawioSession {
         }
         break;
       case "export":
-        this.waiting?.({ data: event.data ?? "", xml: event.xml });
-        this.waiting = null;
+        this.exports.answer(event);
         break;
       case "openLink":
         this.o.onLink?.(event.href);
@@ -175,6 +172,8 @@ export class DrawioSession {
 
   /** The frame is going away: nothing can be exported from it, so closing writes the source alone. */
   closing(): void {
+    this.leaving = true;
+    this.stopListening();
     this.ready = false;
   }
 
@@ -186,8 +185,15 @@ export class DrawioSession {
     this.status({ kind: "unsaved" });
     if (this.saveTimer) clearTimeout(this.saveTimer);
     if (this.pictureTimer) clearTimeout(this.pictureTimer);
-    this.saveTimer = setTimeout(() => void this.run(() => this.saveSource()), this.o.saveAfterMs);
+    this.saveIn(this.o.saveAfterMs);
     this.pictureTimer = setTimeout(() => void this.makePicture(), this.o.pictureAfterMs);
+  }
+
+  private saveIn(ms: number): void {
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      void this.run(() => this.saveSource());
+    }, ms);
   }
 
   /** Runs one save after those before it, so each brings back the hash the last one left. */
@@ -263,59 +269,63 @@ export class DrawioSession {
     if (xml === null || xml === this.saved) return;
     this.status({ kind: "saving" });
     try {
-      await this.took(await this.o.client.saveDiagram(this.path, prettyXml(xml), null, this.hash), xml);
+      this.took(await land(this.o.client, this.path, prettyXml(xml), null, await this.base()), xml);
     } catch (err) {
-      // Kept to try again with the next change, or when the diagram is left.
-      this.pending ??= xml;
-      this.status({ kind: "error", message: message(err) });
+      return this.failed(xml, err);
     }
+    // Its picture was drawn for a save that failed, or has none coming yet: a change leaves one timer, and a try that comes later none.
+    if (this.pictureStale && !this.leaving) this.pictureTimer ??= setTimeout(() => void this.makePicture(), this.o.pictureAfterMs);
   }
 
   private async savePicture(xml: string, svg: string): Promise<void> {
     if (this.pending === xml) this.pending = null;
     this.status({ kind: "saving" });
     try {
-      await this.took(await this.o.client.saveDiagram(this.path, prettyXml(xml), svg, this.hash), xml);
+      this.took(await land(this.o.client, this.path, prettyXml(xml), svg, await this.base()), xml);
       if (this.latest === xml) this.pictureStale = false;
     } catch (err) {
-      this.status({ kind: "error", message: message(err) });
+      this.failed(xml, err);
     }
   }
 
-  /** What a save answered: the hash to bring back next, or the copy a conflict made, which is edited from now on. */
-  private async took(result: Awaited<ReturnType<DiagramStore["saveDiagram"]>>, xml: string): Promise<void> {
-    if (result.status === "conflict") {
-      const copy = await this.o.client.diagram(result.copy);
-      this.path = result.copy;
-      this.hash = copy.hash;
-      this.saved = copy.xml;
-      this.o.onMoved?.(result.copy);
-      this.status({ kind: "copy", path: result.copy });
-      return;
-    }
-    this.hash = result.diagram.hash;
+  /** The version a save is based on: known, but for a copy just made, which is read for it. */
+  private async base(): Promise<string> {
+    if (this.hash !== "") return this.hash;
+    const copy = await this.o.client.diagram(this.path);
+    // Changed by someone since: with no version to bring back, the save goes to another copy, not over it.
+    if (copy.xml === prettyXml(this.saved)) this.hash = copy.hash;
+    return this.hash;
+  }
+
+  /** What a save came to: the hash to bring back next, or the copy it went to, which is edited from now on. */
+  private took(landed: Landed, xml: string): void {
+    this.failures = 0;
+    if (this.kept) keepChange(this.path, null);
+    this.kept = false;
+    this.hash = landed.hash;
     this.saved = xml;
-    this.status(this.pending === null && this.latest === xml ? { kind: "saved" } : { kind: "unsaved" });
+    if (landed.how === "saved") return this.status(this.pending === null && this.latest === xml ? { kind: "saved" } : { kind: "unsaved" });
+    const from = this.path;
+    this.path = landed.path;
+    if (this.leaving) return tellLanded(from, landed);
+    this.o.onMoved?.(landed.path);
+    this.status({ kind: "copy", path: landed.path });
+  }
+
+  /** A save that failed: the change goes on waiting, on this computer too, and is tried again. */
+  private failed(xml: string, err: unknown): void {
+    this.problem = message(err);
+    if (xml !== this.saved) this.pending ??= xml;
+    if (this.pending === null) return this.status({ kind: "no-picture", message: this.problem });
+    this.status({ kind: "error", message: this.problem });
+    this.kept = true;
+    keepChange(this.path, { xml: this.pending, hash: this.hash });
+    if (!this.saveTimer && !this.leaving && !this.done) this.saveIn(retryAfter(this.failures++));
   }
 
   /** Asks the editor for an export and waits for its answer; null when none comes in time. One at a time. */
   ask(action: EditorAction, waitMs = this.o.exportWaitMs): Promise<Exported | null> {
-    const run = () =>
-      new Promise<Exported | null>((resolve) => {
-        const timer = setTimeout(() => {
-          this.waiting = null;
-          resolve(null);
-        }, waitMs);
-        this.waiting = (answer) => {
-          clearTimeout(timer);
-          resolve(answer);
-        };
-        this.o.post(action);
-      });
-    const next = this.exports.then(run, run);
-    // The queue only keeps order; each export's own failure is reported by it.
-    this.exports = next.catch(() => {});
-    return next;
+    return this.exports.ask(action, waitMs);
   }
 
   /** Draws the picture and keeps it with the source. */
@@ -375,13 +385,15 @@ export class DrawioSession {
     await this.chain;
   }
 
-  /** Stops the timers and ignores the editor from now on. Flush first to keep what is waiting. */
+  /** Stops the timers and ignores the editor from now on. Flush first: a change that is still waiting then could not be saved, and is kept to be tried again. */
   dispose(): void {
+    if (this.done) return;
     this.done = true;
     if (this.saveTimer) clearTimeout(this.saveTimer);
     if (this.pictureTimer) clearTimeout(this.pictureTimer);
     this.saveTimer = this.pictureTimer = null;
-    this.waiting?.(null);
-    this.waiting = null;
+    this.stopListening();
+    this.exports.stop();
+    if (this.pending !== null) leaveUnsaved(this.o.client, this.path, { xml: this.pending, hash: this.hash }, this.problem);
   }
 }

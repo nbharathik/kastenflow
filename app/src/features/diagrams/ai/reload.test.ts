@@ -23,6 +23,7 @@ async function open(options: { slow?: Promise<void> } = {}) {
   const client = {
     diagram: (p: string) => vault.diagram(p),
     saveDiagramPreview: (...args: Parameters<MemoryVault["saveDiagramPreview"]>) => vault.saveDiagramPreview(...args),
+    createDiagram: (...args: Parameters<MemoryVault["createDiagram"]>) => vault.createDiagram(...args),
     // With `slow`, the write lands in the file and its answer is held back.
     saveDiagram: async (...args: Parameters<MemoryVault["saveDiagram"]>) => {
       const saved = await vault.saveDiagram(...args);

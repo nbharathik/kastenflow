@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Menu } from "../../shell/Menu";
 import { IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
+import { ErrorState } from "../../ui/States";
 import { useWorkspace } from "../workspace/store";
 import { DiagramImage } from "./DiagramImage";
 import { DrawioFrame } from "./DrawioFrame";
 import { InstallNotice } from "./InstallNotice";
+import { SilentNotice } from "./SilentNotice";
 import { DiagramAiTools } from "./ai/AiTools";
 import { useReloadOnChange } from "./ai/reload";
 import { useDiagramEditor } from "./editor";
@@ -14,7 +16,8 @@ import { copyPng, downloadPng, downloadSvg } from "./exports";
 import { titleOfPath } from "./names";
 import type { EditorUi } from "./protocol";
 import type { DrawioSession, EditorStatus } from "./session";
-import { diagramChanged, useDiagrams } from "./store";
+import { diagramChanged, onDiagramChanged, useDiagrams } from "./store";
+import { notWhole } from "./whole";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -31,8 +34,12 @@ export function statusWords(status: EditorStatus | null): string {
       return "Saved";
     case "copy":
       return `Saved as a copy: ${titleOfPath(status.path)}`;
+    case "silent":
+      return "The editor does not answer";
     case "error":
       return `Not saved: ${status.message}`;
+    case "no-picture":
+      return `Saved, but not its picture: ${status.message}`;
     default:
       return "";
   }
@@ -98,6 +105,23 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
   const shown = current.current || file?.path || path;
   const title = titleOfPath(shown);
   const installed = info?.installed ?? false;
+  const broken = useMemo(() => (file ? notWhole(file.xml) : null), [file]);
+  const unopened = problem ?? broken;
+
+  /** Reads the file again and starts the editor on it afresh. Only for an editor that shows nothing yet: what is drawn in it goes with it. */
+  const asking = useRef(path);
+  asking.current = path;
+  const startAgain = () => {
+    setFile(null);
+    setProblem(null);
+    setStatus(null);
+    const mine = <T,>(use: (value: T) => void) => (value: T) => void (asking.current === path && use(value));
+    client?.diagram(shown).then(mine((read) => setFile({ path: read.path, xml: read.xml, hash: read.hash })), mine((err) => setProblem(message(err))));
+  };
+  // A file that could not be opened is looked at again when it changes: a sync may only now have brought the rest of it.
+  const again = useRef(startAgain);
+  again.current = startAgain;
+  useEffect(() => (unopened ? onDiagramChanged((changed) => void (changed === shown && again.current())) : undefined), [unopened, shown]);
 
   // A change applied from the chat while this editor is open: loaded when nothing here is unsaved, else the person is told.
   useReloadOnChange({
@@ -116,7 +140,7 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
           {statusWords(status)}
         </span>
         <div className="ml-auto flex items-center gap-1">
-          {!problem && <DiagramAiTools diagram={{ path: shown, title }} session={session} canTidy={installed && status !== null && status.kind !== "loading"} />}
+          {!unopened && <DiagramAiTools diagram={{ path: shown, title }} session={session} canTidy={installed && status !== null && status.kind !== "loading" && status.kind !== "silent"} />}
           <Menu
             label={`Export or copy ${title}`}
             buttonClass="ui-icon-btn"
@@ -139,11 +163,10 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
         </div>
       </div>
       {!installed && <InstallNotice className="m-3" />}
+      {status?.kind === "silent" && <SilentNotice started={status.started} onAgain={startAgain} />}
       <div className="kasten-diagram-stage">
-        {problem ? (
-          <p role="alert" className="p-6 text-14 text-danger">
-            This diagram cannot be opened: {problem}
-          </p>
+        {unopened ? (
+          <ErrorState title="This diagram cannot be opened" message={unopened} onRetry={startAgain} />
         ) : !file ? null : installed ? (
           <DrawioFrame
             file={file}
