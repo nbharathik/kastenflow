@@ -85,7 +85,7 @@
 /* `==words==`. */
 .kasten-page-editor mark {
   padding: 1px 0;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: var(--color-highlight-yellow);
   color: inherit;
 }
