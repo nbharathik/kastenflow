@@ -254,6 +254,9 @@ pub fn handler<R: tauri::Runtime>(
     request: Request<Vec<u8>>,
     responder: tauri::UriSchemeResponder,
 ) {
+    if !crate::guard::serves(context.webview_label(), SCHEME) {
+        return responder.respond(plain(StatusCode::NOT_FOUND, "Not found"));
+    }
     let app = context.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let kasten = app

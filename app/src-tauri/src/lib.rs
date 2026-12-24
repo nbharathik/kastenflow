@@ -48,6 +48,7 @@ mod studio;
 mod tray;
 mod update_install;
 mod updates;
+mod vault_files;
 mod vault_path;
 mod web;
 
@@ -141,6 +142,9 @@ pub fn run() {
         .manage(diagrams::Editor::default())
         .manage(plugins::Payloads::default())
         .manage(smart::Runtime::default())
+        // The vault's own files, to the windows that show them. Left to Tauri, every web view would
+        // be answered, a page in the browser tab among them.
+        .register_asynchronous_uri_scheme_protocol(vault_files::SCHEME, vault_files::handler)
         // A smart page's folder and the kit, to the page's sandboxed frame and nobody else.
         .register_asynchronous_uri_scheme_protocol(
             smart::protocol::SCHEME,
@@ -151,8 +155,9 @@ pub fn run() {
             diagrams::protocol::SCHEME,
             |ctx, request, responder| {
                 let app = ctx.app_handle().clone();
+                let ours = guard::serves(ctx.webview_label(), diagrams::protocol::SCHEME);
                 tauri::async_runtime::spawn_blocking(move || {
-                    let editor = diagrams::installed_dir(&app);
+                    let editor = diagrams::installed_dir(&app).filter(|_| ours);
                     responder.respond(diagrams::protocol::respond(
                         editor.as_deref(),
                         request.method(),
