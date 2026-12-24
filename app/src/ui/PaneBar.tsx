@@ -68,6 +68,8 @@ interface PaneBarProps {
 
 /** The path keeps at least this much before actions give way. */
 const PATH_MIN = 160;
+/** A longer name of where you are counts as this wide: it is cut before the way there is left out. */
+const NAME_MAX = 260;
 const GAP = 2;
 const ICON = 28;
 
@@ -110,16 +112,17 @@ export function PaneBar({ start, back, forward, crumbs, middle, aside, actions =
     const all = { shown: actions.length, hidden: [0, 0] as readonly [number, number] };
     // Nothing is laid out yet (or ever, in a test): everything shows.
     if (measuring || !measured || !room || room.ends <= 0) return all;
-    const path = measured.crumbs.reduce((sum, w) => sum + w, 0);
+    const crumbs = measured.crumbs.map((w, i) => (i === measured.crumbs.length - 1 ? Math.min(w, NAME_MAX) : w));
+    const path = crumbs.reduce((sum, w) => sum + w, 0);
     const space = room.path - Math.min(path, PATH_MIN);
     let shown = fitCount(measured.actions, space, GAP);
     // One that folds needs the "more" button, where there was none.
     if (shown < actions.length && more.length === 0) shown = fitCount(measured.actions, space - ICON - GAP, GAP);
     const used = measured.actions.slice(0, shown).reduce((sum, w) => sum + w + GAP, 0);
-    return { shown, hidden: fitPath(measured.crumbs, room.path - used - 8, 32) };
+    return { shown, hidden: fitPath(crumbs, room.path - used - 8, 32) };
   }, [actions, measured, measuring, more.length, room]);
 
-  const folded = actions.slice(shown).map((a): MenuEntry => ({ label: a.label, icon: <Icon name={a.icon} className="size-4" />, hint: a.keys, onSelect: a.onSelect, ...(a.active === undefined ? {} : { checked: a.active }) }));
+  const folded = actions.slice(shown).map((a): MenuEntry => ({ label: a.label, icon: <Icon name={a.icon} className="size-4" />, hint: a.keys, disabled: a.disabled, onSelect: a.onSelect, ...(a.active === undefined ? {} : { checked: a.active }) }));
   const entries: MenuEntry[] = [...folded, ...(folded.length > 0 && more.length > 0 ? ["divider" as const] : []), ...more];
   const [from, to] = hidden;
   const last = crumbs.length - 1;

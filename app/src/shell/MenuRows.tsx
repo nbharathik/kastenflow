@@ -33,10 +33,12 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: () =>
             type="button"
             role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
             aria-checked={item.checked}
+            aria-disabled={item.disabled || undefined}
             tabIndex={-1}
-            className={`${ROW_CLASS} ${item.danger ? "text-danger" : ""}`}
+            className={`${ROW_CLASS} ${item.disabled ? "pointer-events-none opacity-40" : item.danger ? "text-danger" : ""}`}
             onClick={(event) => {
               event.stopPropagation();
+              if (item.disabled) return;
               onPick();
               item.onSelect();
             }}
