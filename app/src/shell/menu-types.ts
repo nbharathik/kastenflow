@@ -2,6 +2,10 @@ import type { ReactNode } from "react";
 
 export interface MenuItem {
   label: string;
+  /** Tells rows with the same label apart. */
+  id?: string;
+  /** The whole name, for a label that may be too long for the menu, which then cuts it: the row's tooltip. */
+  title?: string;
   icon?: ReactNode;
   hint?: string;
   danger?: boolean;

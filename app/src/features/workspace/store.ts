@@ -207,14 +207,6 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       set({ recent });
     },
 
-    goBack() {
-      apply(tabs.goBack(get().layout));
-    },
-
-    goForward() {
-      apply(tabs.goForward(get().layout));
-    },
-
     openPath(path, how) {
       mark("open:wanted", path);
       // A journal day opens in the journal, beside the other days.

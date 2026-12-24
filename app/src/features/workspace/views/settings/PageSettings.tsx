@@ -54,7 +54,7 @@ export function PageSettings() {
       </Group>
       <Group title="Opening pages" sub>
         <Switch id="pages.newTabs" usual={false} checked={prefs.newTabs} onChange={(v) => prefs.set({ newTabs: v })} />
-        <Row id="pages.peek" {...resetOf(prefs.peekMode, "center", (peekMode) => prefs.set({ peekMode }))}>
+        <Row id="pages.peek" {...resetOf(prefs.peekMode, "full", (peekMode) => prefs.set({ peekMode }))}>
           <Segmented label="Open pages from views in" value={prefs.peekMode} options={PEEKS} onChange={(peekMode) => prefs.set({ peekMode })} />
         </Row>
         <OpeningRows />

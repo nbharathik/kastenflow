@@ -1,12 +1,12 @@
 // The store's tabs, panes and side stack: actions over `tabs.ts`, the
 // layout kept in this browser so the window reopens as it was left.
 
-import { viewTransition } from "../../lib/view-transition";
 import { rekeyBoard } from "../boards/canvas/state/registry";
 import { usePeek } from "../peek/store";
 import { settleStats } from "./note-stats";
 import { openKind, opensBesideStack } from "./open-kind";
 import { usePrefs } from "./prefs";
+import { moveTabTo, splitOff } from "./tab-moves";
 import * as tabs from "./tabs";
 import type { Layout, Place } from "./tabs";
 
@@ -52,6 +52,9 @@ export interface LayoutState {
   /** Notes open in the side stack, top first. */
   stack: string[];
   stackOpen: boolean;
+  /** Goes to where the focused tab came from, `steps` places back (one by default); `goForward` returns. */
+  goBack(steps?: number): void;
+  goForward(steps?: number): void;
   openTab(place: Place): void;
   /** Opens many places as tabs at once; `pinned` ones pinned. */
   openTabs(places: readonly Place[], pinned?: readonly Place[]): void;
@@ -70,7 +73,10 @@ export interface LayoutState {
   resizePanes(sizes: Readonly<Record<string, number>>): void;
   cycleTab(step: 1 | -1): void;
   togglePin(paneId: string, tabId: string): void;
-  moveTab(paneId: string, tabId: string, index: number): void;
+  /** Moves a tab to `index` in the pane `toPane` (its own, or another one, where it is then shown). */
+  moveTab(paneId: string, tabId: string, toPane: string, index: number): void;
+  /** Moves a tab out to a new pane, to the right of the pane `beside`. */
+  splitTab(paneId: string, tabId: string, beside: string): void;
   /** A browser tab went to an address: its place keeps it, with no step in its way back. */
   setWebUrl(tabId: string, url: string): void;
   openInStack(path: string): void;
@@ -136,9 +142,21 @@ export function layoutSlice(set: Set, get: Get) {
     set({ stack, stackOpen });
     saveLayout({ layout: get().layout, stack, stackOpen });
   };
+  /** Goes `steps` along a tab's history. */
+  const step = (way: (layout: Layout) => Layout, steps = 1) => {
+    let next = get().layout;
+    for (let i = 0; i < steps; i++) next = way(next);
+    apply(next);
+  };
   return {
     apply,
     actions: {
+      goBack(steps?: number) {
+        step(tabs.goBack, steps);
+      },
+      goForward(steps?: number) {
+        step(tabs.goForward, steps);
+      },
       openTab(place: Place) {
         apply(tabs.openTab(get().layout, place));
         get().recentVisit(place);
@@ -158,8 +176,7 @@ export function layoutSlice(set: Set, get: Get) {
         apply(tabs.reopenTab(get().layout));
       },
       selectTab(paneId: string, tabId: string) {
-        // The old tab's view fades into the new one's.
-        viewTransition(() => apply(tabs.selectTab(get().layout, paneId, tabId)));
+        apply(tabs.selectTab(get().layout, paneId, tabId));
       },
       focusPane(paneId: string) {
         if (get().layout.focus !== paneId) apply(tabs.focusPane(get().layout, paneId));
@@ -180,7 +197,7 @@ export function layoutSlice(set: Set, get: Get) {
         apply(tabs.closePane(get().layout, paneId));
       },
       cycleTab(step: 1 | -1) {
-        viewTransition(() => apply(tabs.cycleTab(get().layout, step)));
+        apply(tabs.cycleTab(get().layout, step));
       },
       togglePin(paneId: string, tabId: string) {
         apply(tabs.togglePin(get().layout, paneId, tabId));
@@ -189,8 +206,11 @@ export function layoutSlice(set: Set, get: Get) {
         const next = tabs.setWebUrl(get().layout, tabId, url);
         if (next !== get().layout) apply(next);
       },
-      moveTab(paneId: string, tabId: string, index: number) {
-        apply(tabs.moveTab(get().layout, paneId, tabId, index));
+      moveTab(paneId: string, tabId: string, toPane: string, index: number) {
+        apply(moveTabTo(get().layout, paneId, tabId, toPane, index));
+      },
+      splitTab(paneId: string, tabId: string, beside: string) {
+        apply(splitOff(get().layout, paneId, tabId, beside));
       },
       openInStack(path: string) {
         // The stack holds pages; a board opens beside the current pane instead.

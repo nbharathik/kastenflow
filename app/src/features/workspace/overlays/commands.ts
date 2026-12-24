@@ -29,6 +29,7 @@ import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
 import { flushOpenPage } from "../page/open-page";
 import { moveStep } from "../reorder";
+import { canStepBack, canStepForward, stepBack, stepForward } from "../step";
 import { useWorkspace } from "../store";
 import type { Place } from "../tabs";
 import { movable, noteAt } from "../tree";
@@ -61,6 +62,8 @@ const shell = () => useShell.getState();
 
 export const COMMANDS: Command[] = [
   { id: "new-page", label: "New page", words: "create add", run: () => newPageHere() },
+  { id: "back", label: "Back", words: "go to previous page before return history", when: canStepBack, run: stepBack },
+  { id: "forward", label: "Forward", words: "go to next page again history", when: canStepForward, run: stepForward },
   { id: "templates", label: "New page from a template…", words: "template gallery travel trip meeting recipe budget plan spec", run: () => shell().openGallery({}) },
   { id: "kits", label: "Add a starter kit…", words: "kit daily planner second brain para zettelkasten gtd getting things done", run: () => shell().openGallery({ kits: true }) },
   { id: "new-card", label: "Quick note in the Inbox", words: "capture card create", run: () => captureCard() },

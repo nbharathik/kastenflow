@@ -9,6 +9,7 @@ import { bindingOf, isMac } from "../shortcuts/keymap";
 import { useKeys } from "../shortcuts/store";
 import { usePlugins } from "../../plugins/registry";
 import { toggleFoldOfOpenPage } from "./page/properties-fold";
+import { endStepping, isStepping, stepBack, stepForward, stepsBlocked } from "./step";
 import { useWorkspace } from "./store";
 
 function editable(target: EventTarget | null): boolean {
@@ -20,8 +21,8 @@ function editable(target: EventTarget | null): boolean {
 const KEY_ACTIONS: Record<string, () => void> = {
   palette: () => useShell.getState().setPalette(!useShell.getState().paletteOpen),
   shortcuts: () => useShell.getState().setShortcuts(!useShell.getState().shortcutsOpen),
-  back: () => useWorkspace.getState().goBack(),
-  forward: () => useWorkspace.getState().goForward(),
+  back: stepBack,
+  forward: stepForward,
   "next-tab": () => useWorkspace.getState().cycleTab(1),
   "prev-tab": () => useWorkspace.getState().cycleTab(-1),
   "toggle-properties": toggleFoldOfOpenPage,
@@ -67,23 +68,41 @@ export function runFor(id: string): (() => void) | null {
   return commands.get(id) ?? null;
 }
 
+/** The id of the command bound to a key. */
+function idFor(binding: string | null): string | undefined {
+  if (!binding) return undefined;
+  const { lookup } = useKeys.getState();
+  // On macOS Ctrl works as Cmd too, unless a command has that Ctrl key.
+  return lookup.get(binding) ?? (isMac() && binding.startsWith("Ctrl+") ? lookup.get(`Mod+${binding.slice(5)}`) : undefined);
+}
+
+const isStep = (id: string | undefined) => id === "back" || id === "forward";
+
 /** The action for a key press, or null. Exported for tests. */
 export function actionFor(event: KeyboardEvent): (() => void) | null {
   const shell = useShell.getState();
   if (event.key === "Escape" && shell.focusMode && !editable(event.target)) return shell.toggleFocus;
   const mac = isMac();
   const binding = bindingOf(event, mac);
-  if (!binding) return null;
-  const { lookup } = useKeys.getState();
-  // On macOS Ctrl works as Cmd too, unless a command has that Ctrl key.
-  const id = lookup.get(binding) ?? (mac && binding.startsWith("Ctrl+") ? lookup.get(`Mod+${binding.slice(5)}`) : undefined);
-  if (!id) return null;
+  const id = idFor(binding);
+  if (!binding || !id) return null;
   // An open dialog keeps keys to itself; the key that opened the palette or
-  // the shortcut sheet still closes it.
-  if (document.querySelector('[aria-modal="true"]') && !((id === "palette" && shell.paletteOpen) || (id === "shortcuts" && shell.shortcutsOpen))) return null;
+  // the shortcut sheet still closes it, and Back closes a center peek.
+  if (isStep(id) ? stepsBlocked() : document.querySelector('[aria-modal="true"]') && !((id === "palette" && shell.paletteOpen) || (id === "shortcuts" && shell.shortcutsOpen))) return null;
   // On macOS Option types characters and Option+arrow moves by word.
   if (mac && editable(event.target) && /^(?:Alt|Shift)/.test(binding)) return null;
   return runFor(id);
+}
+
+/** After a step, the keys that step go on doing so until something else is pressed. The page come back to has its caret, or the
+ * card that was chosen, focused again, and there the same keys may change it: Alt+← moves a board's card to another column. */
+function stepAgain(event: KeyboardEvent): void {
+  if (!isStepping() || event.isComposing || ["Alt", "Control", "Meta", "Shift"].includes(event.key)) return;
+  const id = idFor(bindingOf(event, isMac()));
+  if (!isStep(id) || stepsBlocked()) return endStepping();
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat) runFor(id!)?.();
 }
 
 export function useGlobalShortcuts(): void {
@@ -96,6 +115,8 @@ export function useGlobalShortcuts(): void {
       const action = actionFor(event);
       if (!action) return;
       event.preventDefault();
+      // One press is one step, however long the key is held.
+      if (event.repeat && (action === stepBack || action === stepForward)) return;
       if (useWorkspace.getState().ready) action();
       else held = action;
     };
@@ -105,6 +126,8 @@ export function useGlobalShortcuts(): void {
       held = null;
       action();
     });
+    window.addEventListener("keydown", stepAgain, true);
+    window.addEventListener("pointerdown", endStepping, true);
     window.addEventListener("keydown", onKey);
     // The commands load once the window is quiet, so the first key finds them
     // (not in development or tests: Vite compiles each file as it is asked for, and a key loads them anyway).
@@ -112,6 +135,8 @@ export function useGlobalShortcuts(): void {
     const idle = early && typeof requestIdleCallback === "function" ? requestIdleCallback(() => void loadCommands(), { timeout: 3000 }) : null;
     const timer = early && idle === null ? setTimeout(() => void loadCommands(), 1500) : null;
     return () => {
+      window.removeEventListener("keydown", stepAgain, true);
+      window.removeEventListener("pointerdown", endStepping, true);
       window.removeEventListener("keydown", onKey);
       if (idle !== null) cancelIdleCallback(idle);
       if (timer !== null) clearTimeout(timer);
