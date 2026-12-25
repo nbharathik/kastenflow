@@ -10,7 +10,7 @@ use crate::{
     backup, brainstorm, browser, calendars, capture, chat, clip, closing, commands, desktop_prefs,
     diagrams, downloads, drops, extension, framing, git_host, guard, main_window, mcp_setup,
     meaning, page_window, poster, presenter, presenter_move, presenter_screen, publish, rehearsals,
-    reveal, shortcut, startup, update_install, updates, web,
+    reveal, shortcut, startup, terminal, update_install, updates, web,
 };
 
 /// Every command of the app, wrapped by the guard.
@@ -332,12 +332,18 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         crate::bridge::selection::selection_watching,
         // --- backup (1.2.2): the simpler GitHub backup and its status go here only
         backup::status_cmds::backup_status,
+        backup::status_cmds::backup_reach,
         backup::status_cmds::backup_link_existing,
         backup::status_cmds::backup_save_full_history,
         backup::status_cmds::backup_carry_on,
         backup::now_cmds::backup_now,
         backup::now_cmds::backup_look_due,
         backup::now_cmds::backup_look,
+        backup::clash_cmds::clashes,
+        backup::clash_cmds::clash,
+        backup::clash_cmds::settle_clash,
+        backup::now_cmds::sync_now,
+        backup::now_cmds::sync_soon,
         backup::github_cmds::github_repos,
         backup::github_cmds::github_repo_check,
         backup::github_cmds::github_repo_visibility,
@@ -553,5 +559,23 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         rehearsals::rehearsals,
         rehearsals::add_rehearsal,
         rehearsals::clear_rehearsals,
+        // --- terminal (1.2)
+        terminal::commands::terminal_info,
+        terminal::commands::terminal_guard_preview,
+        terminal::commands::terminal_agree,
+        terminal::commands::terminal_guard_remove,
+        terminal::commands::terminal_open,
+        terminal::commands::terminal_write,
+        terminal::commands::terminal_resize,
+        terminal::commands::terminal_ack,
+        terminal::commands::terminal_busy,
+        terminal::commands::terminal_close,
+        terminal::sessions::terminal_sessions,
+        terminal::sessions::terminal_report,
+        terminal::sessions::terminal_undo_all,
+        terminal::sessions::terminal_keep,
+        terminal::sessions::terminal_copy_report,
+        terminal::sessions::terminal_copy_apply,
+        terminal::sessions::terminal_copy_discard,
     ])
 }

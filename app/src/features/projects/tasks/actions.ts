@@ -6,11 +6,11 @@ import { say as speak } from "../../../lib/say";
 import type { Status } from "../../../ui/StatusMark";
 import { addTodo } from "../../dashboard/todo-actions";
 import { setTaskDays, tickTasks } from "../../dashboard/todo-many";
-import { trashAll } from "../../library/bulk";
+import { announce, trashAll } from "../../library/bulk";
+import { bulkDeps } from "../../pick/page-by-page";
+import { runAll, tellAll } from "../../pick/run-all";
 import { setCell } from "../../tags/save-value";
-import { moveChanges, setPropertyChanges, tagChanges, tooMany, type Planned } from "../../tags/views/table/bulk-changes";
-import { announce, bulkDeps } from "../../tags/views/table/bulk-extra";
-import { runAndTell } from "../../tags/views/table/bulk-run";
+import { moveChanges, setPropertyChanges, tagChanges, type Planned } from "../../tags/views/table/bulk-changes";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import { remember } from "../../workspace/undo";
@@ -21,21 +21,18 @@ const notesOf = (items: readonly TaskItem[]) => items.flatMap((i) => (i.note ? [
 const linesOf = (items: readonly TaskItem[]) => items.flatMap((i) => (i.line ? [i.line] : []));
 const counted = (n: number) => `${n.toLocaleString()} ${n === 1 ? "task" : "tasks"}`;
 
-async function batch(planned: Planned, paths: readonly string[], reason: string, done: string, undone: string): Promise<boolean> {
-  const big = tooMany(planned.changes.length);
-  if (big) {
-    toast(big);
-    return false;
-  }
-  return planned.changes.length === 0 || runAndTell(planned.changes, reason, paths, done, undone);
+/** The task pages together: one notice with one Undo, however many they are. True when all were changed. */
+async function together(planned: Planned, reason: string, did: (what: string) => string, undone: string): Promise<boolean> {
+  if (planned.changes.length === 0) return true;
+  return tellAll(await runAll(planned.changes, { reason }), { noun: "task", did, undone });
 }
 
 /** Sets one property on the task pages: one by one page it is shown at once and Ctrl+Z takes it back; several are one change. */
 async function setAll(items: readonly TaskItem[], key: string, value: string | null, said: string): Promise<void> {
   const notes = notesOf(items);
   if (notes.length === 1) return void (await setCell(notes[0]!.path, key, value));
-  const what = `Set ${key} to ${said} on ${counted(notes.length)}`;
-  if (notes.length > 1) await batch(setPropertyChanges(notes, key, value), notes.map((n) => n.path), what, what, `Took back the change to ${key}`);
+  const did = (what: string) => `Set ${key} to ${said} on ${what}`;
+  if (notes.length > 1) await together(setPropertyChanges(notes, key, value), did(counted(notes.length)), did, `Took back the change to ${key}`);
 }
 
 /** Gives the rows a status. A to-do line is open or done and nothing between. */
@@ -61,17 +58,16 @@ export async function setDay(items: readonly TaskItem[], day: string | null, sai
 export async function moveTasks(items: readonly TaskItem[], project: string, where: string): Promise<boolean> {
   const { notes: all } = useWorkspace.getState();
   const notes = notesOf(items);
-  const what = `${counted(notes.length)} to ${where}`;
-  return batch(moveChanges(notes, all, project), notes.map((n) => n.path), `Move ${what}`, `Moved ${what}`, "Moved them back");
+  return together(moveChanges(notes, all, project), `Move ${counted(notes.length)} to ${where}`, (what) => `Moved ${what} to ${where}`, "Moved them back");
 }
 
 export async function tagTasks(items: readonly TaskItem[], tag: string): Promise<void> {
   const notes = notesOf(items);
-  await batch(tagChanges(notes, tag), notes.map((n) => n.path), `Add #${tag} to ${counted(notes.length)}`, `Tagged ${counted(notes.length)} #${tag}`, `Took back the tag #${tag}`);
+  await together(tagChanges(notes, tag), `Add #${tag} to ${counted(notes.length)}`, (what) => `Tagged ${what} #${tag}`, `Took back the tag #${tag}`);
 }
 
 export async function trashTasks(items: readonly TaskItem[]): Promise<void> {
-  const deps = bulkDeps();
+  const deps = bulkDeps("task");
   if (!deps) return;
   try {
     announce(await trashAll(deps, notesOf(items).map((n) => n.path)), toast);

@@ -1,11 +1,10 @@
-// The vault's history and backup as the status bar and settings show them,
-// and how the window keeps in step with the vault while it is open: files
+// The vault's status (its history and backup; backup/sync-state.ts says it in
+// words), and how the window keeps in step with the vault while it is open: files
 // changed outside Kasten reload the list and the open page, and commits and
 // pushes update the backup status.
 
 import { create } from "zustand";
 
-import { relativeTime } from "../../lib/dates";
 import type { VaultClient, VaultEvents, VaultStatus } from "../../lib/vault/types";
 import { boardFilesChanged } from "../boards/events";
 import { assetFilesChanged, bibFilesChanged, deckFilesChanged, pageFilesChanged } from "../slides/events";
@@ -44,64 +43,6 @@ export const useVaultStatus = create<StatusState>()((set) => ({
     }
   },
 }));
-
-export type Tone = "off" | "ok" | "stale" | "failing";
-
-export type Said = { tone: Tone; label: string; detail: string };
-
-/** How good a tone is, for taking the better of two copies: a copy that
- * fails still says more than none at all. */
-const RANK: Record<Tone, number> = { off: -1, failing: 0, stale: 1, ok: 2 };
-
-/** The backup remote in words. */
-function describeRemote(status: VaultStatus, now: number): Said {
-  const { backup } = status;
-  const last = backup.lastPush ? `Backed up ${relativeTime(backup.lastPush, now)}` : "Not backed up yet";
-  switch (backup.state) {
-    case "off":
-      return { tone: "off", label: "Backup off", detail: "Saved changes are recorded in history on this computer. Add a backup in Settings for a copy somewhere else." };
-    case "ok":
-      return { tone: "ok", label: last, detail: status.remote ?? "" };
-    case "stale":
-      return { tone: "stale", label: last, detail: "The last backup is over a day old" };
-    case "failing":
-      return { tone: "failing", label: "Backup failing", detail: backup.lastError ?? "Pushing to the remote failed" };
-    case "unconfirmed":
-      return {
-        tone: "stale",
-        label: "Backup waiting for you",
-        detail: `This vault's settings name ${status.remote ?? "a remote"}. Nothing is sent there from this computer until you choose Back up there in Settings, Backup and sync.`,
-      };
-  }
-}
-
-/** The backup files in words. */
-function describeFile(file: NonNullable<VaultStatus["backupFile"]>, now: number): Said {
-  const last = file.lastWritten ? `Backed up to a file ${relativeTime(file.lastWritten, now)}` : "No backup file yet";
-  switch (file.state) {
-    case "ok":
-      return { tone: "ok", label: last, detail: file.path ?? "" };
-    case "stale":
-      return { tone: "stale", label: last, detail: "The newest backup file is over a day old" };
-    case "failing":
-      return { tone: "failing", label: "Backup file failing", detail: file.lastError ?? "Writing the backup file failed" };
-    default:
-      return { tone: "off", label: last, detail: "The first backup file is written once the vault is quiet" };
-  }
-}
-
-/** The status bar's words and colour for the backup: the freshest copy
- * off this computer, a remote or a backup file. */
-export function describeBackup(status: VaultStatus, now = Date.now()): Said {
-  if (!status.history) return { tone: "off", label: "No history", detail: "Turn on history in Settings to keep every version" };
-  if (status.backup.behind) {
-    return { tone: "stale", label: "Newer changes in the backup", detail: "Another computer backed up changes this one doesn't have. Get latest in Settings, Backup and sync." };
-  }
-  const remote = describeRemote(status, now);
-  if (!status.backupFile) return remote;
-  const file = describeFile(status.backupFile, now);
-  return RANK[file.tone] > RANK[remote.tone] ? file : remote;
-}
 
 /** Follows the core's events and checks the status each minute; returns how to stop. */
 export function startLive(client: VaultClient): () => void {

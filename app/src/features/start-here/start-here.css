@@ -1,0 +1,74 @@
+/* "Start here" on Home, and the ring "Show me" draws. */
+.kasten-first-steps {
+  margin-top: 20px;
+  padding: 12px 8px 8px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-xl);
+  background: var(--color-canvas);
+}
+.kasten-first-steps header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kasten-first-steps h2 {
+  font-size: var(--text-14);
+  font-weight: 600;
+}
+.kasten-first-steps header p {
+  flex: 1;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+.kasten-first-steps ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  column-gap: 32px;
+  margin-top: 4px;
+}
+.kasten-first-steps li {
+  display: flex;
+  height: 32px;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-13);
+}
+.kasten-first-steps li > svg {
+  flex: none;
+  color: var(--color-muted);
+}
+.kasten-first-steps-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-first-steps li[data-done] {
+  color: var(--color-muted);
+}
+.kasten-first-steps li[data-done] > svg {
+  color: var(--color-accent);
+}
+
+.kasten-show-ring {
+  position: fixed;
+  z-index: var(--z-tooltip);
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-lg);
+  pointer-events: none;
+}
+.kasten-show-words {
+  position: fixed;
+  z-index: var(--z-tooltip);
+  width: max-content;
+  max-width: 280px;
+  padding: 8px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  line-height: 20px;
+  pointer-events: none;
+}

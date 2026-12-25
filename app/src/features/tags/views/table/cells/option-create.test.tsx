@@ -147,11 +147,10 @@ describe("the options of a column", () => {
 describe("a new property from the header", () => {
   it("adds a property of a name and type to the schema and shows it", async () => {
     const { vault, grid } = await open("{name: All, type: table, columns: [status]}");
-    fireEvent.click(screen.getByRole("button", { name: "Show a property" }));
-    fireEvent.click(within(screen.getByRole("menu", { name: "Show a property" })).getByRole("menuitem", { name: "New property…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a property" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "Add a property" })).getByRole("menuitem", { name: "Select" }));
     const form = screen.getByRole("dialog", { name: "New property" });
     fireEvent.change(within(form).getByRole("textbox", { name: "Property name" }), { target: { value: "owner" } });
-    fireEvent.change(within(form).getByRole("combobox", { name: "Property type" }), { target: { value: "select" } });
     await act(async () => fireEvent.click(within(form).getByRole("button", { name: "Add property" })));
     await expect.poll(async () => (await vault.tagSchemas()).find((s) => s.name === "task")!.properties.map((p) => `${p.key}:${p.type}`)).toContain("owner:select");
     await expect.poll(() => headers(grid)).toEqual(["Title", "status", "owner"]);
@@ -159,8 +158,8 @@ describe("a new property from the header", () => {
 
   it("refuses a name the tag already has", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Show a property" }));
-    fireEvent.click(within(screen.getByRole("menu", { name: "Show a property" })).getByRole("menuitem", { name: "New property…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a property" }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "Add a property" })).getByRole("menuitem", { name: "Select" }));
     const form = screen.getByRole("dialog", { name: "New property" });
     fireEvent.change(within(form).getByRole("textbox", { name: "Property name" }), { target: { value: "Status" } });
     expect(within(form).getByRole("button", { name: "Add property" }).hasAttribute("disabled")).toBe(true);

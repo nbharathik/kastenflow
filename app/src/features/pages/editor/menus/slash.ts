@@ -16,6 +16,7 @@ import { filesOf } from "../files";
 import { linksOf } from "../links";
 import { insertFiles, pickFiles } from "../paste-files";
 import { inColumn, insertColumns } from "../columns/ops";
+import { startPagesView } from "../pages-view/ops";
 import { smartPage } from "../sections/smart-page";
 import { takesAnimations } from "../blocks/animation-block";
 import { onlySlash, templatePickerOf } from "../template-pick";
@@ -114,6 +115,7 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
   }
   if (action.type === "smart") return smartPage(ctx);
   if (action.type === "columns") return insertColumns(action.count);
+  if (action.type === "pages-view") return (_state, _dispatch, view) => Boolean(view && startPagesView(view));
   if (action.type === "project-view") {
     return (state, _dispatch, view) => {
       if (view) placeEmbed(view, state.selection.from, action.value);

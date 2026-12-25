@@ -4,6 +4,7 @@
 
 import { memo } from "react";
 
+import { keyTitle } from "../../features/shortcuts/store";
 import { IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { useRowState } from "../../ui/Row";
@@ -12,7 +13,11 @@ import { useActive } from "../NavRow";
 import type { SectionId } from "./sections";
 
 /** What the "+" of a section makes; the others have none. */
-const MAKES: Partial<Record<SectionId, string>> = { Projects: "New project", Pages: "New page", Studios: "New Studio" };
+const MAKES: Partial<Record<SectionId, { label: string; command?: string }>> = {
+  Projects: { label: "New project", command: "new-project" },
+  Pages: { label: "New page", command: "new-page" },
+  Studios: { label: "New Studio" },
+};
 
 interface Props {
   id: SectionId;
@@ -47,10 +52,10 @@ export const SectionHead = memo(function SectionHead({ id, head, folded, first }
       {(first || id === "Projects") && (
         <span className="ui-row-actions side-actions">
           {first && <IconButton icon="filter" size="sm" label="Filter pages" title="Filter pages (/)" data-do="filter" />}
-          {id === "Projects" && <IconButton icon="gallery" size="sm" label="All projects" aria-current={hub ? "page" : undefined} data-do="hub" />}
+          {id === "Projects" && <IconButton icon="gallery" size="sm" label="All projects" title={keyTitle("All projects", "projects")} aria-current={hub ? "page" : undefined} data-do="hub" />}
         </span>
       )}
-      {makes && <IconButton icon="plus" size="sm" label={makes} className={`side-add ${id === "Studios" ? "is-quiet" : ""}`} data-do="new" />}
+      {makes && <IconButton icon="plus" size="sm" label={makes.label} title={makes.command && keyTitle(makes.label, makes.command)} className={`side-add ${id === "Studios" ? "is-quiet" : ""}`} data-do="new" />}
     </div>
   );
 });

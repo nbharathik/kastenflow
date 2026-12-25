@@ -42,7 +42,7 @@ async function open() {
     engine,
     github: () => github,
     repo: { owner: "sam", name: "notes" },
-    branch: "kasten-sync",
+    branch: "main",
     now: () => clock,
     pause: (ms) => (ms > 500 && waits.push(ms), (clock += ms), Promise.resolve()),
     hooks: {
@@ -179,7 +179,7 @@ describe("GitHub's limits", () => {
     const engine = new Library(store, () => clock);
     const states: SyncState[] = [];
     const never = () => new Promise<void>(() => undefined);
-    const reader = new Reader({ engine, github: () => github, repo: { owner: "sam", name: "notes" }, branch: "kasten-sync", now: () => clock, pause: never, hooks: { notes: () => undefined, files: () => undefined, state: (s) => states.push(s) } });
+    const reader = new Reader({ engine, github: () => github, repo: { owner: "sam", name: "notes" }, branch: "main", now: () => clock, pause: never, hooks: { notes: () => undefined, files: () => undefined, state: (s) => states.push(s) } });
     reader.start(await engine.open(), 0);
     hub.fail({ on: "/graphql", status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(until / 1000) }, times: 5 });
     const done = reader.refresh();

@@ -1,13 +1,23 @@
 // What the browser preview starts with: what a new vault has,
 // the core's starter templates and tags, plus its Welcome page and the
-// example project in fixtures/preview-vault. `?samples=dev` loads the dev
+// example in fixtures/preview-vault, whose days are moved to lie around today. `?samples=dev` loads the dev
 // vault's fuller samples instead, kept in memory only, for demos and
 // screenshots. Loaded only when the preview is used.
 
-const PREVIEW = import.meta.glob<string>(
-  ["../../../../../fixtures/preview-vault/**/*.md", "../../../../../crates/kasten-core/defaults/templates/*.md", "../../../../../crates/kasten-core/defaults/tags/*.yaml"],
+import { isoDay } from "../../../lib/dates";
+import { moveDays } from "./example-days";
+
+const EXAMPLE = import.meta.glob<string>(
+  [
+    "../../../../../fixtures/preview-vault/**/*.md",
+    "../../../../../fixtures/preview-vault/**/*.canvas",
+    "../../../../../fixtures/preview-vault/**/*.deck",
+    "../../../../../fixtures/preview-vault/tags/*.yaml",
+  ],
   { query: "?raw", import: "default" },
 );
+
+const DEFAULTS = import.meta.glob<string>(["../../../../../crates/kasten-core/defaults/templates/*.md", "../../../../../crates/kasten-core/defaults/tags/*.yaml"], { query: "?raw", import: "default" });
 
 const DEV = import.meta.glob<string>(
   [
@@ -42,10 +52,10 @@ async function read(files: Record<string, () => Promise<string>>): Promise<Recor
   return Object.fromEntries(entries);
 }
 
-/** The preview's first notes: a new vault's templates and tags, the Welcome page and an example project. */
-export async function loadSamples(): Promise<Record<string, string>> {
-  const [files, welcome] = await Promise.all([read(PREVIEW), import("../../../../../crates/kasten-core/defaults/welcome.md?raw").then((m) => m.default)]);
-  return { ...files, "library/welcome-to-kasten.md": welcome };
+/** The preview's first notes: a new vault's templates and tags, the Welcome page and the example, a project with what belongs to it. */
+export async function loadSamples(today = isoDay(new Date())): Promise<Record<string, string>> {
+  const [defaults, example, welcome] = await Promise.all([read(DEFAULTS), read(EXAMPLE), import("../../../../../crates/kasten-core/defaults/welcome.md?raw").then((m) => m.default)]);
+  return { ...defaults, ...moveDays(example, today), "library/welcome-to-kasten.md": welcome };
 }
 
 /** The sample animations, by the name each has in assets/, and the page that shows them. */

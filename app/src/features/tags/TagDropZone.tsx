@@ -1,7 +1,8 @@
 // A tag database's body as a place pages can be dropped: a page dragged from
 // the sidebar, the Library, search or the Inbox joins the tag (it gains it; it
 // is not moved), and the label "Add tag #x" shows before it is let go. Every
-// drag has a button beside it: "Add existing pages".
+// drag has a button beside it: "Add existing pages". A list of pages that is no
+// tag's says with `label` what a drop does there.
 
 import "./tag-drop.css";
 
@@ -10,7 +11,7 @@ import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { carriesNotes, droppedNotes } from "../workspace/drag";
 
 /** `className` is kept on the element, so a style that names it still finds it. */
-export function TagDropZone({ tag, onDrop, className = "", children }: { tag: string; onDrop(paths: string[]): void; className?: string; children: ReactNode }) {
+export function TagDropZone({ tag, label = `Add tag #${tag}`, onDrop, className = "", children }: { tag: string; label?: string; onDrop(paths: string[]): void; className?: string; children: ReactNode }) {
   const [over, setOver] = useState(false);
   // Enter and leave fire for every child the drag crosses: count them.
   const depth = useRef(0);
@@ -46,7 +47,7 @@ export function TagDropZone({ tag, onDrop, className = "", children }: { tag: st
     >
       {over && (
         <div className="kasten-tag-drop-label" role="status">
-          Add tag #{tag}
+          {label}
         </div>
       )}
       {children}
