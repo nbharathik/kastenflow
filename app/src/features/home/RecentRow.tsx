@@ -37,7 +37,7 @@ export const RecentRow = memo(function RecentRow({ item, project, two = false }:
         mark={mark}
         detail={
           <>
-            {project && `${project} · `}
+            {project && `${project}, `}
             {time}
           </>
         }

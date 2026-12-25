@@ -11,8 +11,8 @@
   },
   "scripts": {
     "lint": "eslint packages app/src",
-    "typecheck": "pnpm -r --no-bail --if-present typecheck",
-    "test": "pnpm -r --no-bail --if-present test"
+    "typecheck": "pnpm -r --no-bail --no-sort --if-present typecheck",
+    "test": "pnpm -r --no-bail --no-sort --workspace-concurrency=1 --if-present test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

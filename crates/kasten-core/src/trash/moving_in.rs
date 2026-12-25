@@ -46,6 +46,21 @@ pub(crate) fn trash_animation(vault: &Vault, rels: &[String], now: Instant) -> R
     trash_kinds(vault, rels, now, &[crate::animation::EXT, ".json"])
 }
 
+/// Moves files of `assets/` and the sidecars that describe them (which are
+/// not listed apart) into one new trash folder, as `trash_with_folders` does.
+pub(crate) fn trash_assets(
+    vault: &Vault,
+    rels: &[String],
+    now: Instant,
+    before: &dyn Fn(&str, &mut Rollback) -> Result<()>,
+    done: &mut Rollback,
+) -> Result<String> {
+    if let Some(rel) = rels.iter().find(|rel| !rel.starts_with("assets/")) {
+        return Err(Error::InvalidPath(rel.clone()));
+    }
+    move_in(vault, (rels, &[]), now, &[""], before, done)
+}
+
 /// Moves a PDF of `sources/` and its highlights file (which is not listed
 /// apart) into one new trash folder, which it returns. `before` and `done` are
 /// those of `trash_with_folders`: the caller puts the moves back on an error.

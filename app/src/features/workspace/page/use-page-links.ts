@@ -8,6 +8,7 @@ import { webTitle } from "../../../lib/api";
 import { isDay } from "../../../lib/dates";
 import { noteLink } from "../../../lib/kasten-links";
 import { showOpenMenu } from "../../../shell/open-menu";
+import { showInside } from "../../../shell/sidebar/tree-state";
 import type { VaultClient } from "../../../lib/vault/types";
 import { openAiPanel } from "../../chat/panels/state";
 import type { LinkHow, LinkProvider } from "../../pages/editor/links";
@@ -50,6 +51,8 @@ export function usePageLinks(client: VaultClient, session: PageSession, linksOpe
         }
         // A page's sub-page, or from a journal day or a card a page of its own.
         const made = await workspace.create({ kind: "page", title, ...newPageHome(noteAt(workspace.notes, session.path)) }, false);
+        // The sidebar shows where it went, unless the person folded this page's row.
+        if (made?.meta.parent && !open) showInside(session.path);
         if (made && open) useWorkspace.getState().openPath(made.meta.path, linksOpen);
         return made ? pageLink(made.meta, useWorkspace.getState().notes) : null;
       },
