@@ -150,7 +150,7 @@ fn toml_set(text: &str, server: &Server, vault: &str) -> Result<Option<String>, 
         .as_table_like_mut()
         .ok_or_else(not_a_list)?;
     env.insert("KASTEN_VAULT", value(vault));
-    let written = doc.to_string();
+    let written = as_the_lines_were(text, doc.to_string());
     Ok((written != text).then_some(written))
 }
 
@@ -162,7 +162,7 @@ fn toml_removed(text: &str) -> Result<Option<String>, String> {
         .and_then(Item::as_table_like_mut)
         .and_then(|list| list.remove(NAME))
         .is_some();
-    Ok(removed.then(|| doc.to_string()))
+    Ok(removed.then(|| as_the_lines_were(text, doc.to_string())))
 }
 
 /// The settings with the entry written or removed; none when nothing is to be changed.
@@ -181,6 +181,15 @@ fn changed(
             json_with(text, LIST, Some(&config[LIST][NAME]))
         }
         (_, Doing::Remove) => json_with(text, LIST, None),
+    }
+}
+
+/// The TOML parser ends every line with a bare line feed; a file with Windows' endings keeps them.
+fn as_the_lines_were(old: &str, new: String) -> String {
+    if old.contains("\r\n") {
+        new.replace("\r\n", "\n").replace('\n', "\r\n")
+    } else {
+        new
     }
 }
 

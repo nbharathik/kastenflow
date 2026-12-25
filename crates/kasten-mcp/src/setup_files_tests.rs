@@ -80,6 +80,12 @@ fn codex_settings_keep_their_comments_and_order() {
     );
     assert_eq!(write(&with, Doing::Remove).unwrap().unwrap(), text);
     assert!(write(text, Doing::Remove).unwrap().is_none());
+    // Windows' line endings stay, and the entry is found again among them.
+    let windows = text.replace('\n', "\r\n");
+    let with = write(&windows, Doing::Write).unwrap().unwrap();
+    assert!(!with.replace("\r\n", "").contains('\n'), "{with:?}");
+    assert!(write(&with, Doing::Write).unwrap().is_none());
+    assert_eq!(write(&with, Doing::Remove).unwrap().unwrap(), windows);
     // A file that says it in one line keeps doing so.
     let inline = "mcp_servers = { files = { command = \"fs\" } }\n";
     let with = write(inline, Doing::Write).unwrap().unwrap();
