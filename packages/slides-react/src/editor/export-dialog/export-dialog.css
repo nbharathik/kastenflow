@@ -1,0 +1,113 @@
+/* Export: the kinds of file at the left, and beside them what comes out and its choices. */
+.ks-xp {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 20px;
+  /* The dialog stays as it stands from one kind to the next. */
+  min-height: 500px;
+}
+.ks-xp-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ks-xp-kind {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ks-radius-md);
+  background: transparent;
+  color: var(--ks-ink);
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ks-xp-kind:hover {
+  background: var(--ks-hover);
+}
+.ks-xp-kind.is-on {
+  background: var(--ks-selected);
+  font-weight: 600;
+}
+.ks-xp-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.ks-xp-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 300px;
+  margin: 0;
+}
+.ks-xp-page {
+  flex: 0 1 auto;
+  min-height: 0;
+  /* As wide as the height left for it lets it be. */
+  width: min(100%, calc(262px * var(--ks-ratio, 1.78)));
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--ks-line-strong);
+}
+.ks-xp-turn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  color: var(--ks-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ks-xp-outline {
+  height: 300px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--ks-line);
+  border-radius: var(--ks-radius-md);
+  color: var(--ks-ink);
+  font: 12px/1.5 var(--ks-mono);
+  white-space: pre-wrap;
+}
+.ks-xp-making {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.ks-xp-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--ks-line);
+}
+.ks-xp-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ks-accent);
+  transform-origin: 0 0;
+  transition: transform var(--ks-base) var(--ks-ease);
+}
+@media (max-width: 620px) {
+  .ks-xp {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    min-height: 0;
+  }
+  .ks-xp-kinds {
+    flex-flow: row wrap;
+  }
+  .ks-xp-preview {
+    height: 240px;
+  }
+  .ks-xp-page {
+    width: min(100%, calc(202px * var(--ks-ratio, 1.78)));
+  }
+}

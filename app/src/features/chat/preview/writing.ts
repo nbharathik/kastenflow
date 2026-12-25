@@ -3,6 +3,7 @@
 // The app asks the person's own provider instead.
 
 import type { ActionRun, WriteRequest } from "../types";
+import { cannedBlock } from "./block-reply";
 
 /** The sentences of `text`, without Markdown's marks. */
 function sentences(text: string): string[] {
@@ -51,6 +52,8 @@ export function cannedWriting(request: WriteRequest): string {
       const around = request.scope === "page" ? "read against the whole page" : "read against the text around it";
       return [`**In plain words:** ${ended(capital(short))}`, "", `That is ${around}. In the app, your AI provider writes this explanation; the preview only shows how it is laid out.`].join("\n");
     }
+    case "block":
+      return cannedBlock(request.instruction, request.selection);
     case "continue":
       return "Next, note what you learned while it is fresh, and one thing you would do differently next time.";
     case "ask":

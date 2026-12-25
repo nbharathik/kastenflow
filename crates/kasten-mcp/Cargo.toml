@@ -35,6 +35,8 @@ tower-service = "0.3"
 getrandom = "0.4.3"
 # This computer's time zone, told to the core at the start.
 jiff = "0.2.37"
+# Codex' settings, changed without losing their comments; in the tree already.
+toml_edit = "0.25.15"
 
 [target.'cfg(windows)'.dependencies]
 windows-permissions = "0.2.4"

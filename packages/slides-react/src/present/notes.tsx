@@ -48,9 +48,18 @@ const BULLET = /^\s*[-*+]\s+(.*)$/;
 const NUMBER = /^\s*\d+[.)]\s+(.*)$/;
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 
+/** `[click]` in the notes is where the next click comes. An editor may have put a backslash before the brackets. */
+const CLICK = /[ \t]*\\?\[click\\?\][ \t]*\n?/i;
+
+/** The notes in the parts that are said between one click and the next. */
+export const clickParts = (markdown: string): string[] => markdown.split(CLICK);
+
+/** The notes without the marks of the clicks, which are only for the person speaking. */
+export const withoutClicks = (markdown: string): string => (CLICK.test(markdown) ? clickParts(markdown).join("\n\n").trim() : markdown);
+
 /** Markdown notes as elements. */
 export function Notes({ markdown }: { markdown: string }): JSX.Element {
-  const rows = markdown.replaceAll("\r\n", "\n").split("\n");
+  const rows = withoutClicks(markdown).replaceAll("\r\n", "\n").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
   while (i < rows.length) {

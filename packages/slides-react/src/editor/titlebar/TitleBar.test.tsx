@@ -233,17 +233,17 @@ describe("Present and the assistant", () => {
     click(button("Present"));
     expect(present).toHaveBeenLastCalledWith("current");
     click(button("Ways to present"));
-    click(screen.getByRole("menuitem", { name: /^Present from beginning/ }));
+    click(screen.getByRole("menuitem", { name: /^From the beginning/ }));
     expect(present).toHaveBeenLastCalledWith("start");
     click(button("Ways to present"));
-    click(screen.getByRole("menuitem", { name: /^Present from current slide/ }));
+    click(screen.getByRole("menuitem", { name: /^From this slide/ }));
     expect(present).toHaveBeenLastCalledWith("current");
     click(button("Ways to present"));
-    click(screen.getByRole("menuitem", { name: /^Presenter view/ }));
+    click(screen.getByRole("menuitem", { name: /^With presenter view/ }));
     expect(present).toHaveBeenLastCalledWith("current", { presenter: true });
     click(button("Ways to present"));
-    click(screen.getByRole("menuitem", { name: /^Scroll view/ }));
-    expect(present).toHaveBeenLastCalledWith("start", { view: "scroll" });
+    click(screen.getByRole("menuitem", { name: /^In a window/ }));
+    expect(present).toHaveBeenLastCalledWith("current", { presenter: true, windowed: true });
     expect(present).toHaveBeenCalledTimes(5);
   });
 

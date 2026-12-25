@@ -162,7 +162,10 @@ fn an_agent_cannot_accept_its_own_work_or_write_marks_of_its_own() {
     .unwrap_err();
     assert!(refused.contains("person's"), "{refused}");
     let direct = call(&k, &s, "accept_marks", json!({"deck": path})).unwrap_err();
-    assert_eq!(direct, "tool not found: accept_marks");
+    assert!(
+        direct.starts_with("tool not found: accept_marks"),
+        "{direct}"
+    );
     let before = marked_count(&deck_at(&v, &path));
 
     // A slide it adds whole may carry any field; the marks in the file are the tools', not that slide's.

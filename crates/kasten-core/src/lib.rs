@@ -94,9 +94,11 @@ mod templated;
 pub mod text_highlights;
 mod time;
 mod trash;
+mod underway;
 mod vault;
 pub mod vectors;
 pub mod watch;
+pub mod widget;
 
 pub use aside::keep_aside;
 pub use config::Config;

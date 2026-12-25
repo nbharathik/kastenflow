@@ -45,7 +45,7 @@ pub(crate) enum End {
     Accepted,
     /// The walk reached the commit the caller knows the file at.
     Known,
-    /// Too many commits or changes back.
+    /// Too many commits or changes back, or a commit too old.
     Cut,
 }
 
@@ -229,6 +229,21 @@ impl History {
         max_commits: usize,
         max_steps: usize,
     ) -> Result<Option<Walk>> {
+        self.walk_trails(wants, max_commits, max_steps, 0)
+    }
+
+    /// `trails` through the commits made since `since` (milliseconds).
+    pub(crate) fn trails_since(&self, wants: &[Want], since: u64) -> Result<Option<Walk>> {
+        self.walk_trails(wants, usize::MAX, usize::MAX, since)
+    }
+
+    fn walk_trails(
+        &self,
+        wants: &[Want],
+        max_commits: usize,
+        max_steps: usize,
+        since: u64,
+    ) -> Result<Option<Walk>> {
         let repo = self.repo();
         let Some(mut commit) = repo.head().ok().and_then(|h| h.peel_to_commit().ok()) else {
             return Ok(None);
@@ -260,7 +275,15 @@ impl History {
             }
         }
         let mut walked = 0;
+        // A commit's time is in whole seconds.
+        let since = i64::try_from(since / 1000).unwrap_or(i64::MAX);
         while !live.by_path.is_empty() {
+            if commit.time().seconds() < since {
+                for &i in live.by_path.values() {
+                    trails[i].end = End::Cut;
+                }
+                break;
+            }
             for i in known.remove(&commit.id()).unwrap_or_default() {
                 if live.path[i].is_some() {
                     trails[i].end = End::Known;
