@@ -24,6 +24,7 @@ pub mod journals;
 pub mod marks;
 pub mod meta;
 pub mod notes;
+pub mod plans;
 pub mod projects;
 pub mod references;
 pub mod replace;
