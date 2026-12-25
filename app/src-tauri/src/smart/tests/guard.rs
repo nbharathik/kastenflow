@@ -158,7 +158,13 @@ fn a_window_of_a_smart_pages_name_calls_nothing() {
             assert!(!may_call(window, command), "{window} {command}");
         }
         assert!(!may_call("capture", command), "capture {command}");
-        assert!(!may_call("presenter", command), "presenter {command}");
+        // The presenter's window ends the closed frame of an animation it began: that takes the frame's
+        // own secret and gives nothing back. It gets no other command of these.
+        assert_eq!(
+            may_call("presenter", command),
+            *command == "smart_frame_close",
+            "presenter {command}"
+        );
     }
     for command in COMMANDS.iter().chain(AUTHOR_COMMANDS) {
         assert!(may_call("main", command), "{command}");

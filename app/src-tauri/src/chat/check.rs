@@ -1,5 +1,5 @@
 //! "Test connection" in Settings: one short request down the same path a
-//! chat takes, with a function tool, the reasoning the plan keeps between
+//! chat takes, with the tools a chat sends, the reasoning the plan keeps between
 //! steps and the effort the person set, so a test that passes means a chat
 //! will work, and one that fails fails where a chat would. For a ChatGPT
 //! sign-in the stages before the request are tried too, and the one that
@@ -10,14 +10,13 @@
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
-use kasten_mcp::tools::ToolSpec;
 use serde::Serialize;
-use serde_json::json;
 
 use super::chatgpt::{Account, models};
 use super::diagnostics::Stage;
 use super::http::{HttpModel, Kind};
 use super::model::{Call, Message, Model};
+use super::offer;
 
 /// How long a test waits for the whole answer.
 const LIMIT: Duration = Duration::from_secs(60);
@@ -39,16 +38,6 @@ pub struct ProviderCheck {
     pub stage: Option<Stage>,
     /// How many tries the request took.
     pub attempts: u32,
-}
-
-/// The tool every chat request carries, as small as one can be.
-fn probe_tool() -> ToolSpec {
-    ToolSpec {
-        name: "connection_test".to_owned(),
-        description: "Does nothing. Present only to check that tools are accepted.".to_owned(),
-        input_schema: json!({"type": "object", "properties": {}}),
-        read_only: true,
-    }
 }
 
 fn millis_since(started: Instant) -> u64 {
@@ -103,7 +92,7 @@ async fn before_the_request(
     }
 }
 
-/// Asks `model` (named `name`) for one word, with a tool, and reports how it
+/// Asks `model` (named `name`) for one word, with a chat's tools, and reports how it
 /// went.
 pub async fn check(model: &HttpModel, name: &str) -> ProviderCheck {
     let started = Instant::now();
@@ -114,9 +103,10 @@ pub async fn check(model: &HttpModel, name: &str) -> ProviderCheck {
         return stopped;
     }
     let messages = [Message::User("Reply with the one word OK.".to_owned())];
-    let tools = [probe_tool()];
+    // The very list a chat sends: a server that refuses it would refuse every chat.
+    let tools = offer::tools(&messages);
     let call = Call {
-        system: "You are answering a connection test. Reply with one word.",
+        system: "You are answering a connection test. Reply with one word and call no tool.",
         messages: &messages,
         tools: &tools,
     };

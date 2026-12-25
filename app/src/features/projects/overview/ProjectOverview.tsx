@@ -1,22 +1,21 @@
-// A project's overview, big: opened with the Expand button on the project
-// home, from the project menu or from the palette, in the pane or the whole
-// window. Tabs: All (pages, cards, whiteboards and decks, as a table or a
-// gallery), Captures, Tasks, Graph, and the project's saved tables, each a
-// name, a filter, columns and a sort kept in the project page's `overview`
-// property.
+// A project seen through its views: its tasks, board, timeline and pages, its
+// captures and graph, and the views that were added to it, each a tab in the
+// row that the project's own page has too (Overview, the first tab). What was
+// added, and how Board and Timeline were changed, is kept in the project
+// page's `overview` property.
 
 import "../../dashboard/dashboard.css";
 import "./overview.css";
 
-import { lazy, Suspense, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useCallback, useMemo } from "react";
 
-import type { GraphScope, TagView } from "../../../lib/vault/types";
-import type { MenuEntry, MenuItem } from "../../../shell/Menu";
+import type { GraphScope, NoteMeta, TagView } from "../../../lib/vault/types";
+import { Menu, type MenuEntry } from "../../../shell/Menu";
 import { useSmartAvailable } from "../../smart/availability";
-import { PointMenu } from "../../../shell/PointMenu";
-import { Button, IconButton } from "../../../ui/Button";
+import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { ViewFrame } from "../../../ui/ViewFrame";
+import { Wait } from "../../../ui/Wait";
 import { startNewBoard, useBoards } from "../../boards/store";
 import { PinnedSlot } from "../../collections/PinnedSlot";
 import { useFullScreen } from "../../graph/use-full-screen";
@@ -26,27 +25,25 @@ import { ResumeWorkspace } from "../../workspace/ResumeWorkspace";
 import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
 import { ProjectReviewMenu } from "../../review-screens/project/ProjectReviewMenu";
+import { openLayoutPicker } from "../layouts/request";
+import { openProjectIn } from "../panel/open";
 import { ProjectStateMenu } from "../state/StateChips";
 import { AllTab } from "./AllTab";
 import { CapturesTab } from "./CapturesTab";
-import { capturesOf, itemsOf } from "./items";
-import { addTable, MAX_TABLES, newTable, overviewProp, readOverview, removeTable, replaceTable, type Overview } from "./overview";
+import { ProjectTasks } from "../tasks/ProjectTasks";
+import { ProjectTabs } from "../views/ProjectTabs";
+import { ProjectView } from "../views/ProjectView";
+import { newDiagram } from "../../diagrams/actions";
+import { addTable, changeFixed, FIXED_TABS, fixedView, MAX_TABLES, overviewProp, readOverview, removeTable, replaceTable, type Overview } from "./overview";
 import { useSavedOverview } from "./overview-actions";
+import { openProjectTab, tableTab } from "./open";
 import { useOverviewPrefs } from "./overview-prefs";
 import { TableTab } from "./TableTab";
 
-const ProjectKanban = lazy(() => import("../ProjectKanban").then((m) => ({ default: m.ProjectKanban })));
 const GraphView = lazy(() => import("../../graph/GraphView").then((m) => ({ default: m.GraphView })));
 
-const TABLE = "table:";
-
-/** What "+ New table" offers to start from. */
-const PRESETS: { label: string; name: string; filter: TagView["filter"] }[] = [
-  { label: "Blank table", name: "Table", filter: [] },
-  { label: "Pages only", name: "Pages", filter: [{ key: "type", op: "is", value: "page" }] },
-  { label: "Cards only", name: "Cards", filter: [{ key: "type", op: "is", value: "card" }] },
-  { label: "Captures (tagged #capture)", name: "Captures", filter: [{ key: "tags", op: "contains", value: "capture" }] },
-];
+const TABLE = tableTab("");
+const TABS = ["all", "tasks", "board", "timeline", "captures", "graph"];
 
 export function ProjectOverview({ path }: { path: string }) {
   const project = useWorkspace((s) => noteAt(s.notes, path));
@@ -71,61 +68,32 @@ function Loaded({ path }: { path: string }) {
   const folder = project.project!;
   const title = titleOf(project);
   const [overview, save] = useSavedOverview(project);
-  const [prefs, patch] = useOverviewPrefs(folder);
+  const [prefs] = useOverviewPrefs(folder);
   const full = useFullScreen();
-  const smartOn = useSmartAvailable(folder);
-  const [menu, setMenu] = useState<{ x: number; y: number; kind: "new" | "table" } | null>(null);
-  const newButton = useRef<HTMLButtonElement>(null);
-  const tableButton = useRef<HTMLButtonElement>(null);
 
-  const counts = useMemo(() => {
-    const captures = capturesOf(notes, folder);
-    return { all: itemsOf(notes, boards, decks, folder).length, captures: captures.filed.length + captures.unfiled.length };
-  }, [notes, boards, decks, folder]);
-  const tabs: { id: string; label: string; count?: number }[] = [
-    { id: "all", label: "All", count: counts.all },
-    { id: "captures", label: "Captures", count: counts.captures },
-    { id: "tasks", label: "Tasks" },
-    { id: "graph", label: "Graph" },
-    ...overview.tables.map((t) => ({ id: `${TABLE}${t.name}`, label: t.name })),
-  ];
-  // A saved tab that is gone (a table deleted elsewhere) falls back to All.
-  const current = tabs.some((t) => t.id === prefs.tab) ? prefs.tab : "all";
-  const table = current.startsWith(TABLE) ? overview.tables.find((t) => t.name === current.slice(TABLE.length)) : undefined;
+  // A saved tab that is gone (a view deleted elsewhere) falls back to Pages.
+  const table = prefs.tab.startsWith(TABLE) ? overview.tables.find((t) => t.name === prefs.tab.slice(TABLE.length)) : undefined;
+  const current = table || TABS.includes(prefs.tab) ? prefs.tab : "all";
+  const fixed = FIXED_TABS.find((t) => t === current);
 
-  const select = (id: string) => patch({ tab: id });
-  const onTabKey = (event: KeyboardEvent<HTMLElement>) => {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    const at = (tabs.findIndex((t) => t.id === current) + step + tabs.length) % tabs.length;
-    select(tabs[at]!.id);
-    requestAnimationFrame(() => document.getElementById(`overview-tab-${at}`)?.focus());
-  };
-
-  /** Saves the tables, and goes to the one called `then`. */
+  /** Saves the views, and goes to the one called `then`. */
   const changeTables = (next: Overview, then?: string) => {
     void save(next);
-    if (then) select(`${TABLE}${then}`);
-  };
-  const startTable = (preset: (typeof PRESETS)[number]) => {
-    const next = addTable(overview, newTable(overview, preset.name, { filter: preset.filter }));
-    if (next === overview) return useWorkspace.getState().toast(`A project keeps up to ${MAX_TABLES} saved tables. Delete one first.`);
-    changeTables(next, next.tables.at(-1)!.name);
+    if (then) openProjectTab(project, tableTab(then));
   };
   const changeTable = (current: TagView, next: TagView) => {
     const after = replaceTable(overview, current.name, next);
     const at = overview.tables.findIndex((t) => t.name === current.name);
-    // A rename keeps the name unique, so the tab to show is what the table ended up called.
+    // A rename keeps the name unique, so the tab to show is what the view ended up called.
     const name = after.tables[at]?.name;
     changeTables(after, name !== undefined && name !== current.name ? name : undefined);
   };
   const duplicate = (of: TagView) => {
     const next = addTable(overview, { ...of, name: `${of.name} copy` });
-    if (next === overview) return useWorkspace.getState().toast(`A project keeps up to ${MAX_TABLES} saved tables. Delete one first.`);
+    if (next === overview) return useWorkspace.getState().toast(`A project keeps up to ${MAX_TABLES} views of its own. Delete one first.`);
     changeTables(next, next.tables.at(-1)!.name);
   };
-  /** Whether the saved tables are these: an Undo puts back the whole list, so only while nothing else changed it. */
+  /** Whether the saved views are these: an Undo puts back the whole list, so only while nothing else changed it. */
   const sameTables = (was: Overview) => {
     const now = useWorkspace.getState().notes.find((n) => n.path === path);
     return now !== undefined && JSON.stringify(overviewProp(readOverview(now.props))) === JSON.stringify(overviewProp(was));
@@ -133,81 +101,86 @@ function Loaded({ path }: { path: string }) {
   const deleteTable = (name: string) => {
     const before = overview;
     changeTables(removeTable(overview, name));
-    select("all");
-    useWorkspace.getState().toast(`Deleted the table “${name}”`, { label: "Undo", run: (say) => save(before, say), fits: () => sameTables(removeTable(before, name)) });
+    openProjectTab(project, "all");
+    useWorkspace.getState().toast(`Deleted the view “${name}”`, { label: "Undo", run: (say) => save(before, say), fits: () => sameTables(removeTable(before, name)) });
   };
 
-  const newItems: MenuEntry[] = [
-    { label: "New page", icon: <Icon name="compose" className="size-4" />, onSelect: () => useWorkspace.getState().newPage({ project: folder }, "tab") },
-    { label: "New card", icon: <Icon name="card" className="size-4" />, onSelect: () => useWorkspace.getState().newPage({ kind: "card", project: folder }, "tab") },
-    { label: "New whiteboard", icon: <Icon name="board" className="size-4" />, onSelect: () => startNewBoard(folder, "tab") },
-    { label: "New deck", icon: <Icon name="present" className="size-4" />, onSelect: () => startNewDeck(folder, "tab") },
-    // Only where smart pages are on: this project's own choice, else the vault's plugin.
-    ...(smartOn
-      ? [
-          {
-            label: "New smart page",
-            icon: <Icon name="code" className="size-4" />,
-            onSelect: () => void import("../../smart/author/starter-picker").then((m) => m.chooseStarter({ project: folder })),
-          },
-        ]
-      : []),
-  ];
-  const tableItems: (MenuItem | "divider")[] = PRESETS.map((preset) => ({ label: preset.label, icon: <Icon name="table" className="size-4" />, onSelect: () => startTable(preset) }));
-  const scope: GraphScope = { kind: "project", path: folder };
-  const toggleMenu = (button: HTMLElement | null, kind: "new" | "table") => {
-    const box = button?.getBoundingClientRect();
-    setMenu(menu?.kind === kind ? null : { x: box?.left ?? 0, y: (box?.bottom ?? 0) + 4, kind });
-  };
+  const aside = useMemo(
+    () => (
+      <>
+        <ProjectStateMenu project={project} />
+        <ProjectReviewMenu project={project} />
+      </>
+    ),
+    [project],
+  );
+  const { on, toggle } = full;
+  const actions = useMemo(() => [{ id: "full", label: on ? "Leave full window" : "Full window", icon: on ? ("shrink" as const) : ("expand" as const), active: on, onSelect: toggle }], [on, toggle]);
+  const more = useMemo<MenuEntry[]>(
+    () => [
+      { label: "Show in the panel", icon: <Icon name="panel" className="size-4" />, onSelect: () => openProjectIn(project, "panel") },
+      { label: "Show in a side peek", icon: <Icon name="peek-side" className="size-4" />, onSelect: () => openProjectIn(project, "side") },
+      { label: "Change layout…", icon: <Icon name="layout" className="size-4" />, onSelect: () => void openLayoutPicker(project) },
+    ],
+    [project],
+  );
+  const scope = useMemo<GraphScope>(() => ({ kind: "project", path: folder }), [folder]);
 
   return (
-    <ViewFrame title={`${title}: overview`} width="full">
+    <ViewFrame title={`${title}: overview`} width="full" aside={aside} actions={actions} more={more}>
       <div className="kasten-overview">
-      {/* One line: the tabs, then what can be done here. */}
-      <div className="kasten-overview-bar">
-        <div role="tablist" aria-label="Overview" className="kasten-overview-tabs" onKeyDown={onTabKey}>
-          {tabs.map((tab, i) => (
-            <button key={tab.id} id={`overview-tab-${i}`} type="button" role="tab" aria-selected={tab.id === current} aria-controls="overview-panel" tabIndex={tab.id === current ? 0 : -1} onClick={() => select(tab.id)} className="kasten-overview-tab">
-              {tab.label}
-              {tab.count !== undefined && tab.count > 0 && <span className="kasten-overview-tab-count">{tab.count}</span>}
-            </button>
-          ))}
-          <button ref={tableButton} type="button" aria-label="New table" title="New table: a saved view of this project's notes" aria-haspopup="menu" aria-expanded={menu?.kind === "table"} className="kasten-overview-tab is-add" onClick={() => toggleMenu(tableButton.current, "table")}>
-            <Icon name="plus" className="size-3.5" />
-          </button>
-        </div>
-        <div className="kasten-overview-tools">
-          <ProjectStateMenu project={project} />
-          <ProjectReviewMenu project={project} />
-          {/* Icons with tooltips: the words are their names. */}
-          <IconButton ref={newButton} icon="plus" label="New in this project" title="New page, card, whiteboard or deck" aria-haspopup="menu" aria-expanded={menu?.kind === "new"} onClick={() => toggleMenu(newButton.current, "new")} />
-          <ResumeWorkspace folder={folder} />
-          <IconButton icon="page" label="Project page" title="Open the project page" onClick={() => useWorkspace.getState().openPath(project.path)} />
-          <IconButton icon={full.on ? "shrink" : "expand"} label={full.on ? "Leave full window" : "Full window"} active={full.on} onClick={full.toggle} />
-        </div>
-      </div>
-
-      <section id="overview-panel" role="tabpanel" aria-labelledby={`overview-tab-${tabs.findIndex((t) => t.id === current)}`} className="kasten-overview-body" data-keep-scroll="overview">
-        {current === "all" && <PinnedSlot scope={{ kind: "project", folder }} />}
-        {current === "all" && <AllTab folder={folder} notes={notes} boards={boards} decks={decks} />}
-        {current === "captures" && <CapturesTab folder={folder} projectTitle={title} notes={notes} />}
-        {current === "tasks" && (
-          <Suspense fallback={<p className="kasten-overview-empty">Opening the task board…</p>}>
-            <ProjectKanban folder={folder} />
-          </Suspense>
-        )}
-        {current === "graph" && (
-          <div className="kasten-overview-graph">
-            <Suspense fallback={<p className="kasten-overview-empty">Opening the graph…</p>}>
-              <GraphView scope={scope} embedded />
-            </Suspense>
-          </div>
-        )}
-        {table && <TableTab key={table.name} table={table} folder={folder} projectTitle={title} notes={notes} onChange={(next) => changeTable(table, next)} onDuplicate={() => duplicate(table)} onDelete={() => deleteTable(table.name)} />}
-      </section>
-
-      {menu && <PointMenu x={menu.x} y={menu.y} label={menu.kind === "new" ? "New in this project" : "New table"} items={menu.kind === "new" ? newItems : tableItems} anchor={menu.kind === "new" ? newButton : tableButton} onClose={() => setMenu(null)} />}
+        <ProjectTabs project={project} current={current} end={<End project={project} folder={folder} />} />
+        <section role="tabpanel" aria-label={table?.name ?? { all: "Pages", tasks: "Tasks", board: "Board", timeline: "Timeline", captures: "Captures", graph: "Graph" }[current]} className="kasten-overview-body" data-tab={current} data-keep-scroll={`overview ${current}`}>
+          {current === "all" && <PinnedSlot scope={{ kind: "project", folder }} />}
+          {current === "all" && <AllTab folder={folder} notes={notes} boards={boards} decks={decks} />}
+          {current === "captures" && <CapturesTab folder={folder} projectTitle={title} notes={notes} />}
+          {current === "tasks" && <ProjectTasks project={project} />}
+          {fixed && <ProjectView key={fixed} project={project} view={fixedView(overview, fixed)} onChange={(next) => void save(changeFixed(overview, fixed, next))} />}
+          {current === "graph" && (
+            <div className="kasten-overview-graph">
+              <Suspense fallback={<Wait view label="Opening the graph" />}>
+                <GraphView scope={scope} embedded />
+              </Suspense>
+            </div>
+          )}
+          {table && <TableTab key={table.name} table={table} project={project} onChange={(next) => changeTable(table, next)} onDuplicate={() => duplicate(table)} onDelete={() => deleteTable(table.name)} />}
+        </section>
       </div>
     </ViewFrame>
+  );
+}
+
+/** At the end of the row: a new thing in this project, and the tabs that were saved for it. */
+function End({ project, folder }: { project: NoteMeta; folder: string }) {
+  const smartOn = useSmartAvailable(folder);
+  const items = useCallback(
+    (): MenuEntry[] => [
+      { label: "New page", icon: <Icon name="compose" className="size-4" />, onSelect: () => useWorkspace.getState().newPage({ project: folder }, "tab") },
+      { label: "New card", icon: <Icon name="card" className="size-4" />, onSelect: () => useWorkspace.getState().newPage({ kind: "card", project: folder }, "tab") },
+      { label: "New whiteboard", icon: <Icon name="board" className="size-4" />, onSelect: () => startNewBoard(folder, "tab") },
+      { label: "New deck", icon: <Icon name="present" className="size-4" />, onSelect: () => startNewDeck(folder, "tab") },
+      { label: "New diagram", icon: <Icon name="diagram" className="size-4" />, onSelect: () => void newDiagram({ project: folder, how: "tab" }) },
+      // Only where smart pages are on: this project's own choice, else the vault's plugin.
+      ...(smartOn
+        ? [
+            {
+              label: "New smart page",
+              icon: <Icon name="code" className="size-4" />,
+              onSelect: () => void import("../../smart/author/starter-picker").then((m) => m.chooseStarter({ project: folder })),
+            },
+          ]
+        : []),
+    ],
+    [folder, smartOn],
+  );
+  return (
+    <>
+      <ResumeWorkspace folder={folder} size="sm" />
+      <Menu label="New in this project" items={items()} buttonClass="ui-btn is-sm">
+        <Icon name="plus" className="size-3.5" />
+        New
+        <span className="sr-only"> in {titleOf(project)}</span>
+      </Menu>
+    </>
   );
 }

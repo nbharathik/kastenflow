@@ -368,7 +368,13 @@ pub(in crate::engine) fn about(kind: Search, search: &Value, tag: &str) -> bool 
                 .get("query")
                 .and_then(Value::as_str)
                 .is_some_and(|q| parse_query(q).1.tags.iter().any(|t| is(t)));
+            // A project's view over its tasks says so instead of filtering by the tag.
+            let of_tasks = kind == Search::Table
+                && search.get("name").is_some()
+                && search.get("of").and_then(Value::as_str) == Some("tasks")
+                && is("task");
             asked
+                || of_tasks
                 || search
                     .get("filter")
                     .and_then(Value::as_array)

@@ -8,6 +8,7 @@ import { useShallow } from "zustand/shallow";
 
 import { useShell } from "../../../lib/store";
 import type { VaultClient } from "../../../lib/vault/types";
+import { ViewBoundary } from "../../../ui/ViewBoundary";
 import { Wait } from "../../../ui/Wait";
 import { isCaptured } from "../../annotations/captured";
 import { useHighlighter } from "../../annotations/highlight-actions";
@@ -59,8 +60,13 @@ import { useStudios } from "../../studio/studios";
 import { HomeSkeleton } from "../../projects/HomeSkeleton";
 
 const ProjectHome = lazy(() => import("../../projects/ProjectHome").then((m) => ({ default: m.ProjectHome })));
+/** The row of tabs over a project's page, and what an empty project can start from. */
+const ProjectTabs = lazy(() => import("../../projects/views/ProjectTabs").then((m) => ({ default: m.ProjectTabs })));
+const ProjectStart = lazy(() => import("../../projects/ProjectStart").then((m) => ({ default: m.ProjectStart })));
 /** A smart page's view loads when the first one is opened. */
 const SmartPage = lazy(() => import("../../smart/SmartPage").then((m) => ({ default: m.SmartPage })));
+/** The slides beside a talk; the slide engine comes with them. */
+const TalkSide = lazy(() => import("../../talk/TalkSide"));
 /** A Studio's page, shown full view; it loads when the first one is opened. */
 const StudioView = lazy(() => import("../../studio/StudioView").then((m) => ({ default: m.StudioView })));
 
@@ -165,6 +171,8 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const pageKey = live.id || session.path;
   // A smart page (`layout: smart`): its smart view, its notes (this page) or the history of its code.
   const smartOn = own.layout === "smart" && !compact && !headless && !journal;
+  // A talk (`layout: talk`): its slides stand beside the page, where it is a page of its own.
+  const talkOn = own.layout === "talk" && !compact && !headless && !peek && !journal;
   const desktop = inTauri();
   const run = useSmartRunning(undefined, smartOn && desktop, session.path);
   const [side, setSide] = useSmartSide(pageKey);
@@ -199,7 +207,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const hasProps = live.tags.length > 0 || Object.keys(live.props).length > 0;
   const { marks, agent } = useAgentMarks(client, session, loaded.prefix + loaded.body === note.text ? note.hash : null);
 
-  const { body: typed, onBody, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded: first, session, journal, compact, headless, editor, bodyRoot, tab, paneId });
+  const { body: typed, onBody, onArriving, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded: first, session, journal, compact, headless, editor, bodyRoot, tab, paneId });
   const { header, freshPage, onHeader, onTitleDone, onTitlePaste } = usePageHeader(loaded, session, journal, editor);
   // A page kept from the web can be highlighted: marks over its words, kept beside it.
   const captured = !compact && !headless && isCaptured(live, loaded.prefix);
@@ -245,6 +253,11 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
     <div ref={frame} tabIndex={presenting ? -1 : undefined} className={`kasten-page${layout.width === "full" ? " is-full-width" : layout.width === "wide" ? " is-wide" : ""}${compact ? " is-compact" : ""}${headless ? " is-headless" : ""}${smart ? " is-sections" : ""}${presenting ? " is-presenting" : ""}`} style={style}>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <SectionStrip editor={editor} body={text} ready={editorReady} />}</WithBody>}
       <div className="kasten-page-main" onScroll={onScroll}>
+        {!headless && !compact && !peek && live.kind === "project" && !!live.project && (
+          <Suspense fallback={<div className="kasten-project-tabs-wait" />}>
+            <ProjectTabs project={live} current="page" />
+          </Suspense>
+        )}
         {smartOn && !smartOff && <SmartNotesBar onSide={setSide} />}
         {smartOff && (
           <div className="kasten-smart-notes-bar">
@@ -273,6 +286,11 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         {!headless && source && <SourceStrip spot={source} />}
         {!headless && !compact && live.kind === "project" && (
           <div className="kasten-page-column">
+            {blank && (
+              <Suspense fallback={null}>
+                <ProjectStart project={live} />
+              </Suspense>
+            )}
             <Suspense fallback={<HomeSkeleton />}>
               <ProjectHome project={live} />
             </Suspense>
@@ -280,13 +298,21 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         )}
         {/* A click in the margins or below the text writes there, a drag selects blocks (the editor's gutter). */}
         <div ref={bodyRoot} className="kasten-page-column kasten-page-body" data-editor-gutter="" spellCheck={spellcheck}>
-          <PageEditor body={first.body} onChange={onBody} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
+          <PageEditor body={first.body} onChange={onBody} onArriving={onArriving} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
           <div className="kasten-page-tail" aria-hidden="true" />
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} client={client} body={typed} />}
         </div>
       </div>
       {smart && !compact && !headless && !peek && <WithBody store={typed}>{(text) => <CommentsColumn client={client} path={session.path} editor={editor} ready={editorReady} body={text} />}</WithBody>}
+      {talkOn && !presenting && (
+        // Whatever goes wrong with the slides, the page goes on.
+        <ViewBoundary place={`${session.path} slides`}>
+          <Suspense fallback={null}>
+            <TalkSide client={client} session={session} note={live} title={header.title} theme={own["slides-theme"]} body={typed} editor={editor} ready={editorReady} root={bodyRoot} />
+          </Suspense>
+        </ViewBoundary>
+      )}
       {panelOpen && !compact && !peek && (
         <WithBody store={typed}>
           {(text) => <RightPanel note={live} body={text} root={bodyRoot} client={client} session={session} onReload={reloadHere} editor={editor} ready={editorReady} highlights={captured ? highlights : undefined} />}

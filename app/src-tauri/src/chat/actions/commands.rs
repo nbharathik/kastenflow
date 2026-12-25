@@ -54,7 +54,7 @@ pub async fn ai_action_run(
     request: ActionRequest,
 ) -> Result<Written, String> {
     let kasten = vault.require()?;
-    let (action, message) = {
+    let (action, message, skills) = {
         let kasten = std::sync::Arc::clone(&kasten);
         let (slug, input, extra) = (
             request.action.clone(),
@@ -75,7 +75,8 @@ pub async fn ai_action_run(
             }
             let session = Session::start(CLIENT, Instant::now());
             let message = context::prompt(&kasten, &session, &action, &input, &extra)?;
-            Ok((action, message))
+            let skills = context::skills(&kasten, &action);
+            Ok((action, message, skills))
         })
         .await?
     };
@@ -86,7 +87,7 @@ pub async fn ai_action_run(
     let send = write::to_window(&app, &request.id);
     write::write_with(
         &model,
-        context::system(&action),
+        &format!("{}{skills}", context::system(&action)),
         message,
         &send,
         running.flag(),

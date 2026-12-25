@@ -1,0 +1,490 @@
+/* The parts that show the vault or rows: lists, numbers, charts and tables. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .kasten-w-quiet {
+    margin: 0;
+    padding: 6px 0;
+    color: var(--color-muted);
+    font-size: var(--text-13);
+    line-height: 20px;
+  }
+  .kasten-w-more {
+    display: inline-flex;
+    height: var(--control);
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+    margin-left: -6px;
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+  .kasten-w-more:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+
+  .kasten-w-head {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 8px;
+    padding-bottom: 2px;
+  }
+  .kasten-w-head .kasten-w-count {
+    flex: none;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+  }
+
+  /* A list. */
+  .kasten-w-list {
+    min-width: 0;
+    container: kasten-w-list / inline-size;
+  }
+  .kasten-w-items {
+    min-height: var(--row-list);
+    padding: 0;
+    margin: 0 -6px;
+    list-style: none;
+  }
+  .kasten-w-item {
+    position: relative;
+    display: flex;
+    height: var(--row-list);
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px;
+    margin: 0;
+    border-radius: var(--radius-md);
+  }
+  .kasten-w-item:hover {
+    background: var(--color-hover);
+  }
+  .kasten-w-item input[type="checkbox"] {
+    position: relative;
+    z-index: 1;
+    width: 15px;
+    height: 15px;
+    flex: none;
+    margin: 0;
+    accent-color: var(--color-accent);
+  }
+  .kasten-w-item-icon {
+    display: flex;
+    width: 16px;
+    flex: none;
+    justify-content: center;
+    color: var(--color-muted);
+  }
+  .kasten-w-item-main {
+    display: flex;
+    min-width: 0;
+    height: 100%;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    outline: none;
+    text-align: left;
+  }
+  /* The whole row opens, and shows the focus. */
+  .kasten-w-item-main::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    content: "";
+  }
+  .kasten-w-item-main:focus-visible::after {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+  .kasten-w-item-text {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    font-size: var(--text-14);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kasten-w-item.is-done .kasten-w-item-text {
+    color: var(--color-muted);
+    text-decoration: line-through;
+  }
+  .kasten-w-item-day,
+  .kasten-w-item-page {
+    flex: none;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    white-space: nowrap;
+  }
+  .kasten-w-item-day.is-late {
+    color: var(--color-danger);
+  }
+  .kasten-w-item-page {
+    max-width: 28%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @container kasten-w-list (max-width: 359.98px) {
+    .kasten-w-item-page {
+      display: none;
+    }
+  }
+
+  /* One number. */
+  .kasten-w-number {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+  .kasten-w-figure {
+    overflow-wrap: anywhere;
+    font-size: var(--text-24);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 32px;
+  }
+  .kasten-w-number-title {
+    overflow-wrap: anywhere;
+    color: var(--color-muted);
+    font-size: var(--text-13);
+    line-height: 20px;
+  }
+  .kasten-w-number .kasten-w-quiet {
+    padding: 0;
+    font-size: var(--text-12);
+  }
+
+  /* A chart. The accent and five of the page's text colours, in an order in
+     which neighbours differ for every kind of colour sight, in both themes. */
+  .kasten-w-chart {
+    --chart-1: var(--color-accent);
+    --chart-2: var(--notion-orange);
+    --chart-3: var(--notion-purple);
+    --chart-4: var(--notion-green);
+    --chart-5: var(--color-ink);
+    --chart-6: var(--notion-pink);
+    min-width: 0;
+    container: kasten-w-chart / inline-size;
+  }
+  /* An accent of one of those colours takes other neighbours. */
+  :root[data-accent="green"] .kasten-w-chart {
+    --chart-2: var(--notion-purple);
+    --chart-3: var(--notion-orange);
+    --chart-4: var(--notion-blue);
+  }
+  :root[data-accent="orange"] .kasten-w-chart {
+    --chart-2: var(--notion-blue);
+    --chart-3: var(--notion-orange);
+    --chart-4: var(--notion-purple);
+    --chart-5: var(--notion-green);
+    --chart-6: var(--color-ink);
+  }
+  :root[data-accent="pink"] .kasten-w-chart {
+    --chart-3: var(--notion-blue);
+    --chart-4: var(--color-ink);
+    --chart-5: var(--notion-green);
+    --chart-6: var(--notion-purple);
+  }
+  .kasten-w-s0 {
+    --mark: var(--chart-1);
+  }
+  .kasten-w-s1 {
+    --mark: var(--chart-2);
+  }
+  .kasten-w-s2 {
+    --mark: var(--chart-3);
+  }
+  .kasten-w-s3 {
+    --mark: var(--chart-4);
+  }
+  .kasten-w-s4 {
+    --mark: var(--chart-5);
+  }
+  .kasten-w-s5 {
+    --mark: var(--chart-6);
+  }
+  .kasten-w-chart-plot {
+    min-width: 0;
+    margin-top: 4px;
+    border-radius: var(--radius-sm);
+    outline: none;
+  }
+  .kasten-w-chart-plot:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .kasten-w-chart-plot > svg {
+    display: block;
+    max-width: 100%;
+    flex: none;
+  }
+  .kasten-w-chart-room {
+    height: 222px;
+  }
+  .kasten-w-chart-plot text {
+    fill: var(--color-muted);
+    font-size: var(--text-12);
+    font-variant-numeric: tabular-nums;
+  }
+  .kasten-w-chart-plot .kasten-w-chart-value {
+    fill: var(--color-ink);
+  }
+  .kasten-w-chart-line {
+    stroke: var(--color-line);
+  }
+  .kasten-w-chart-ground {
+    stroke: var(--color-line-strong);
+  }
+  .kasten-w-chart-band {
+    fill: var(--color-hover);
+  }
+  .kasten-w-chart-fill {
+    fill: var(--mark);
+  }
+  .kasten-w-chart-stroke {
+    fill: none;
+    stroke: var(--mark);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+  .kasten-w-chart-dot {
+    fill: var(--mark);
+    stroke: var(--color-canvas);
+    stroke-width: 2;
+  }
+  .kasten-w-chart-slice {
+    fill: var(--mark);
+    stroke: var(--color-canvas);
+    stroke-linejoin: round;
+    stroke-width: 2;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  .kasten-w-chart-slice.is-behind {
+    opacity: 0.45;
+  }
+  .kasten-w-chart-key {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    flex: none;
+    border-radius: var(--radius-xs);
+    background: var(--mark);
+  }
+  .kasten-w-chart-key.is-line {
+    width: 12px;
+    height: 2px;
+    margin-right: 5px;
+    vertical-align: 4px;
+  }
+  .kasten-w-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    padding: 0;
+    margin: 4px 0 0;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    line-height: 18px;
+    list-style: none;
+  }
+  .kasten-w-chart-legend > li {
+    max-width: 100%;
+    overflow: hidden;
+    margin: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kasten-w-chart-legend .kasten-w-chart-key:not(.is-line) {
+    margin-right: 6px;
+    vertical-align: -1px;
+  }
+  .kasten-w-chart-plot.is-pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+  }
+  .kasten-w-chart-parts {
+    min-width: min(180px, 100%);
+    max-width: 340px;
+    flex: 1;
+    padding: 0;
+    margin: 0;
+    font-size: var(--text-13);
+    list-style: none;
+  }
+  .kasten-w-chart-parts > li {
+    display: flex;
+    height: 26px;
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px;
+    margin: 0;
+    border-radius: var(--radius-sm);
+  }
+  .kasten-w-chart-parts > li.is-active {
+    background: var(--color-hover);
+  }
+  .kasten-w-chart-part-name {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kasten-w-chart-share {
+    width: 36px;
+    color: var(--color-muted);
+    text-align: right;
+  }
+  /* The value in hand; its room is always kept. */
+  .kasten-w-chart-said {
+    height: 18px;
+    overflow: hidden;
+    margin: 4px 0 0;
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kasten-w-chart-said > span + span {
+    margin-left: 10px;
+  }
+  .kasten-w-chart-said strong {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  /* A table. */
+  .kasten-w-tablepart {
+    min-width: 0;
+  }
+  .kasten-w-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .kasten-w-table {
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+    font-size: var(--text-14);
+    font-variant-numeric: tabular-nums;
+    line-height: 20px;
+  }
+  .kasten-w-table :is(th, td) {
+    height: var(--row-list);
+    padding: 6px 8px;
+    border: 0;
+    border-bottom: 1px solid var(--color-line);
+    text-align: left;
+    vertical-align: top;
+  }
+  .kasten-w-table :is(th, td):first-child {
+    padding-left: 0;
+  }
+  .kasten-w-table.is-edited :is(th, td):first-child {
+    padding-left: 6px;
+  }
+  .kasten-w-table .is-number {
+    text-align: right;
+  }
+  .kasten-w-table td:not(.kasten-w-table-tool) {
+    min-width: 64px;
+    overflow-wrap: break-word;
+  }
+  .kasten-w-table th {
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .kasten-w-table th > button {
+    display: inline-flex;
+    max-width: 100%;
+    align-items: center;
+    gap: 4px;
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+    font-size: var(--text-13);
+    line-height: 20px;
+  }
+  .kasten-w-table th.is-number > button {
+    flex-direction: row-reverse;
+  }
+  .kasten-w-table th > button:hover {
+    color: var(--color-ink);
+  }
+  .kasten-w-table th .is-off {
+    opacity: 0;
+  }
+  .kasten-w-table th > button:is(:hover, :focus-visible) .is-off {
+    opacity: 1;
+  }
+  .kasten-w-table-open {
+    border-radius: var(--radius-sm);
+    text-align: left;
+  }
+  .kasten-w-table-open:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .kasten-w-table tfoot td {
+    border-bottom: 0;
+    font-weight: 600;
+  }
+  .kasten-w-table [role="gridcell"] {
+    position: relative;
+    cursor: text;
+  }
+  .kasten-w-table [role="gridcell"]:hover {
+    background: var(--color-hover);
+  }
+  .kasten-w-table [role="gridcell"].is-calc {
+    color: var(--color-muted);
+    cursor: default;
+  }
+  .kasten-w-table [role="gridcell"]:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+  .kasten-w-table [role="gridcell"] > input {
+    display: block;
+    width: 100%;
+    min-width: 48px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-ink);
+    font: inherit;
+    outline: none;
+    text-align: inherit;
+  }
+  .kasten-w-table [role="gridcell"]:focus-within {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+  .kasten-w-table .kasten-w-table-tool {
+    width: 28px;
+    padding: 5px 2px;
+    border-bottom-color: transparent;
+  }
+  .kasten-w-table-tool > button {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+    opacity: 0;
+  }
+  .kasten-w-table tr:is(:hover, :focus-within) .kasten-w-table-tool > button {
+    opacity: 1;
+  }
+  .kasten-w-table-tool > button:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+}

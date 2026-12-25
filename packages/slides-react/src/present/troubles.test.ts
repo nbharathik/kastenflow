@@ -17,6 +17,11 @@ describe("what is said to the person presenting", () => {
     expect(troubleWords([issue("missing-image", "a"), issue("missing-page", "c", { about: "link" }), issue("missing-page", "d", { about: "link" })], deck)).toBe("A picture is missing on slide 1. 2 links on slides 2 and 3 go to pages that are gone.");
   });
 
+  it("says which animations wait for a click on Play or cannot be opened", () => {
+    expect(troubleWords([issue("animation-unknown", "c")], deck)).toBe("An animation on slide 2 waits for a click on Play: this computer has not played it yet.");
+    expect(troubleWords([issue("animation-unread", "a"), issue("animation-unknown", "b")], deck)).toBe("An animation on slide 1 cannot be opened.");
+  });
+
   it("is nothing for what the audience does not meet: a hidden slide, the theme, a page an element was once made from, the still of a video", () => {
     expect(troubleWords([issue("missing-image", "b"), issue("missing-image", null), issue("missing-page", "a"), issue("missing-image", "a", { about: "still" })], deck)).toBeNull();
     expect(troubleWords([], deck)).toBeNull();

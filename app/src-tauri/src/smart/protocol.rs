@@ -275,7 +275,12 @@ pub fn handler<R: tauri::Runtime>(
     request: Request<Vec<u8>>,
     responder: tauri::UriSchemeResponder,
 ) {
-    if !crate::guard::serves(context.webview_label(), SCHEME) {
+    // The presenter's window shows a deck's animations, and no smart page.
+    let label = context.webview_label();
+    if !crate::guard::serves(label, SCHEME)
+        || (label == crate::presenter::PRESENTER
+            && !super::guard::animation_path(request.uri().path()))
+    {
         return responder.respond(plain(StatusCode::NOT_FOUND, "Not found"));
     }
     let app = context.app_handle().clone();
