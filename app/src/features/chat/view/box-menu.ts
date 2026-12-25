@@ -27,6 +27,8 @@ export interface Choice {
   text?: string;
   chip?: Chip;
   run?: "new" | "clear";
+  /** An action with fields, which are asked for first; its words come after. */
+  action?: AiAction;
 }
 
 export interface BoxItem {
@@ -67,7 +69,7 @@ export function thingsToDo(query: string, actions: readonly AiAction[], skills: 
     ...(canClear ? [{ key: "chat:clear", label: "Clear context", detail: "Takes every chip off", icon: lineIcon("close"), choice: { text: "", run: "clear" as const } }] : []),
   ];
   return filled([
-    { label: "What can be done", items: actions.filter((a) => has(a.title, query)).map((a) => ({ key: `action:${a.slug}`, label: a.title, icon: lineIcon("sparkle"), choice: { text: a.instruction } })) },
+    { label: "What can be done", items: actions.filter((a) => has(a.title, query)).map((a) => ({ key: `action:${a.slug}`, label: a.title, icon: lineIcon("sparkle"), choice: a.fields?.length ? { action: a } : { text: a.instruction } })) },
     {
       label: "Skills",
       items: skills

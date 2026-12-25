@@ -29,7 +29,7 @@ export default defineConfig({
   build: {
     target: "es2022",
     modulePreload: { polyfill: false },
-    // Fonts stay files: the page's policy knows no data: addresses.
+    // Fonts stay files: the page's policy allows data: addresses for pictures only.
     assetsInlineLimit: 0,
   },
   server: { port: 1432, strictPort: true },

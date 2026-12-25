@@ -196,6 +196,35 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+/* The pages found, as rows to pick from. */
+.found {
+  max-height: 160px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  list-style: none;
+}
+
+.found button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.found button:hover,
+.found button:focus-visible {
+  background: var(--panel);
+  outline-offset: -2px;
+}
+
 .steps {
   margin: 0 0 10px;
   padding-left: 18px;

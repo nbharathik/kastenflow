@@ -42,6 +42,15 @@ export interface SessionEvents {
    * seen while saving, or a write brought one in) and nothing waits any
    * more: look at the file again. */
   onRecheck?(): void;
+  /** The file has another version than the page knew of. The page takes it into its open editor (`goOn`) and answers true, or false
+   * when it has to be done another way. `base` is what the page's text was last the same as. */
+  onArrived?(note: NoteFile, base: string): boolean;
+}
+
+/** What waits outside the editor: the file's own version of the block being written in. */
+export interface Waiting {
+  /** Called with what the editor showed and what it shows after the next key; answers the text to go on with. */
+  meet(before: string, typed: string): string;
 }
 
 /** What a page still had to write when it was closed. */
@@ -99,6 +108,8 @@ export class PageSession {
   private earlier = false;
   /** The text the editor last had, saved or not. */
   private shown: string;
+  /** A change in the file that the editor does not show yet. */
+  private aside: Waiting | null = null;
 
   constructor(
     private readonly client: VaultClient,
@@ -212,6 +223,22 @@ export class PageSession {
     return true;
   }
 
+  /** The text the editor shows, as it was last handed over. */
+  get text(): string {
+    return this.shown;
+  }
+
+  /** Whether typing waits that is not in the file. */
+  get typing(): boolean {
+    return this.body !== null;
+  }
+
+  /** The editor shows all the file has: nothing waits outside it any more. */
+  caughtUp(shown: string): void {
+    this.aside = null;
+    this.shown = shown;
+  }
+
   /** Whether the page would show the same if it were started again on `note`: only what the panel and the lists show can differ. */
   shows(note: NoteFile): boolean {
     const { prefix, body } = splitFrontmatter(note.text);
@@ -265,8 +292,9 @@ export class PageSession {
     return mergeWords(this.savedBody, this.body, theirs) ?? (this.inflight === null ? null : mergeWords(this.inflight, this.body, theirs));
   }
 
-  /** The page goes on, on the file as `note` has it: the editor shows `body` now, and what that has more than the file is written next. */
-  goOn(note: NoteFile, body: string): void {
+  /** The page goes on, on the file as `note` has it: the editor shows `body` now, and what that has more than the file is written next.
+   * With `aside` it is the file that has more, and nothing is written until the person types. */
+  goOn(note: NoteFile, body: string, aside: Waiting | null = null): void {
     const { prefix, body: theirs } = splitFrontmatter(note.text);
     this.hash = note.hash;
     this.earlier = false;
@@ -275,12 +303,16 @@ export class PageSession {
     this.name = note.meta.title;
     if (note.meta.id) this.noteId = note.meta.id;
     this.shown = body;
+    this.aside = aside;
     this.stopped = false;
-    this.body = body === theirs ? null : body;
+    this.body = aside !== null || body === theirs ? null : body;
     if (this.body !== null) {
       this.events.onUnsaved?.(body, this.hash);
       this.schedule();
-    } else if (!this.unsaved) this.events.onUnsaved?.(null, this.hash);
+    } else if (!this.unsaved) {
+      this.events.onUnsaved?.(null, this.hash);
+      this.events.onState("saved");
+    }
   }
 
   /** Typing done on the text `before`, joined with what this page shows; null when both changed the same words. */
@@ -290,6 +322,13 @@ export class PageSession {
 
   editBody(body: string): void {
     const before = this.shown;
+    if (this.aside && !this.stopped) {
+      // The same text again is no typing: written, it would take back what waits.
+      if (body === before) return;
+      const { aside } = this;
+      this.aside = null;
+      body = aside.meet(before, body);
+    }
     this.shown = body;
     if (this.stopped) {
       if (body !== before) this.events.onLate?.(before, body);
@@ -427,6 +466,7 @@ export class PageSession {
         this.follow(note);
         this.events.onNote(note);
       }
+      if (this.body !== null && this.events.onArrived) await this.lookFirst();
       if (this.body !== null) {
         body = this.body;
         this.body = null;
@@ -441,6 +481,11 @@ export class PageSession {
           this.events.onNote(saved.note);
           // The last moments of typing are in the editor alone: they are part of what is typed meanwhile.
           passTyping(this);
+          // An open editor takes in what came, and the page goes on.
+          if (!this.stopped && merged !== written && this.events.onArrived?.(saved.note, written)) {
+            this.failures = 0;
+            return this.events.onState(this.waiting ? "edited" : "saved");
+          }
           // Typing done meanwhile is based on the editor's text: bring the
           // other side's lines into it too. If they overlap, keep the old
           // base so the next save merges in the core or keeps a copy.
@@ -504,6 +549,16 @@ export class PageSession {
         this.events.onRecheck?.();
       }
     }
+  }
+
+  /** Before typing is written over a file that changed: the page takes the change in, so that the two are joined block by block, and
+   * no copy of the page is needed. A file that cannot be read is the write's to deal with. */
+  private async lookFirst(): Promise<void> {
+    if (this.stopped) return;
+    const now = await this.client.read(this.notePath).catch(() => null);
+    if (!now || now.hash === this.hash || this.stopped) return;
+    passTyping(this);
+    if (splitFrontmatter(now.text).body !== this.savedBody) this.events.onArrived?.(now, this.savedBody);
   }
 
   /** A write reached the vault: says what is still left to write, if anything. */

@@ -157,14 +157,17 @@ impl Kasten {
             now,
             |unsaved| self.refuse_unsaved(ops, unsaved),
             || {
+                let mut names = batch::Renamed::default();
                 let results = ops.iter().enumerate().try_fold(
                     Vec::with_capacity(total),
                     |mut results, (index, op)| -> Result<Vec<Value>> {
                         // The same guardrails as for a single change, once more,
                         // under the lock and against what the earlier changes left.
                         let step = self.may_fail_batch(index).and_then(|()| {
-                            let made = self.guarded(guard, op, &results)?;
+                            let named = names.told_in(op)?;
+                            let made = self.guarded(guard, &named, &results)?.into_owned();
                             let value = self.execute(actor, &made, now)?;
+                            names.after(&made, &value);
                             Ok((made, value))
                         });
                         match step {

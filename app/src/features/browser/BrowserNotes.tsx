@@ -4,16 +4,17 @@
 
 import type { ReactNode } from "react";
 
-export function Note({ heading, children }: { heading: string; children: ReactNode }) {
+export function Note({ heading, children, action }: { heading: string; children: ReactNode; action?: ReactNode }) {
   return (
     <div className="kasten-browser-note">
       <strong>{heading}</strong>
       <span>{children}</span>
+      {action}
     </div>
   );
 }
 
-export function StartPage({ favourites, onGo }: { favourites: readonly { title: string; url: string }[]; onGo(url: string): void }) {
+export function StartPage({ favourites, onGo }: { favourites: readonly { title: string; url: string }[]; onGo(url: string): unknown }) {
   return (
     <div className="kasten-browser-start">
       <h2 className="text-20 font-semibold">Browser</h2>
@@ -29,7 +30,7 @@ export function StartPage({ favourites, onGo }: { favourites: readonly { title: 
           ))}
         </ul>
       ) : (
-        <p className="text-13 text-muted">Favourite sites you add in Settings, under Browser, show here.</p>
+        <p className="text-13 text-muted">Press the star beside an address to keep that site here.</p>
       )}
     </div>
   );

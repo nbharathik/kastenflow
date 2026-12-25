@@ -127,6 +127,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+
+  /* Its place is kept before it shows, clear of the assistant's button at the window's foot. */
+  min-height: 50px;
+  scroll-margin-bottom: 80px;
   font-size: var(--text-13);
 
   /* It takes the keys when it comes; Tab goes on to Cancel. */

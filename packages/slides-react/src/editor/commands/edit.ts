@@ -1,4 +1,4 @@
-import { canCopyHere, copyHere, pasteHere } from "../clipboard/commands.ts";
+import { canCopyHere, copyHere, pasteHere, pasteOver, replaceable } from "../clipboard/commands.ts";
 import { placeFor } from "../clipboard/place.ts";
 import { askInPlace } from "../clipboard/store.ts";
 import { selectAllHere } from "../select-all/select-all.ts";
@@ -68,6 +68,14 @@ export const editCommands: Command[] = [
     // The browser pastes for this key too: say that it is the one that keeps the place.
     native: () => askInPlace(),
     run: (context) => pasteHere(context, true),
+  },
+  {
+    // The one picked picture gives its place, its size and its steps to the picture on the clipboard.
+    id: "edit.paste-replace",
+    label: "Paste and replace",
+    icon: "replace",
+    enabled: (s) => replaceable(s) !== null,
+    run: (context) => pasteOver(context),
   },
   {
     id: "edit.duplicate",

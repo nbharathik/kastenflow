@@ -71,7 +71,7 @@ export function StepFirstBackup() {
                 Try again
               </Button>
             )}
-            <Button onClick={() => go("where")}>Back</Button>
+            <Button onClick={() => go(where === "host" || where === "folder" ? where : "where")}>Back</Button>
           </div>
         </>
       )}

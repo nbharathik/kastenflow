@@ -22,11 +22,21 @@ const RULES: readonly [RegExp, (m: RegExpExecArray, d: Diagnostic) => string | n
   [/^Paragraph ended before (\\\S+) was complete/i, (m) => `The braces after ${m[1]} are not closed`],
   [/^Extra \}, or forgotten/i, () => "One } too many, or a $ is missing before it"],
   [/^Missing \} inserted/i, () => "A } is missing"],
+  [/^(?:File ended while scanning|Runaway argument)/i, () => "A { is opened and not closed on this line or above it"],
+  [/^Too many \}'s/i, () => "One } too many"],
+  [/^Misplaced alignment tab character/i, () => "An & only works in a table: write \\& for a plain one"],
+  [/^Extra alignment tab/i, () => "This row has more cells than the table has columns"],
+  [/^Missing \\begin\{document\}/i, () => "There is text before \\begin{document}: move it below that line"],
+  [/^Something's wrong--perhaps a missing \\item/i, () => "A list has text before its first \\item"],
+  [/^There's no line here to end/i, () => "A \\\\ stands where there is no line to break: leave an empty line instead"],
+  [/File [`']([^`']+\.(?:sty|cls))' not found/i, (m) => `The package ${m[1]} is not installed: check its name, or install it`],
   [/File [`']([^`']+)' not found/i, (m) => `The file ${m[1]} was not found`],
   [/^Reference [`']([^`']+)'.* undefined/i, (m) => `No \\label{${m[1]}} for this reference`],
   [/(?:^|: )Citation [`']([^`']+)'.* undefined/i, (m) => `${m[1]} is not in the bibliography`],
   [/^Label [`']([^`']+)' multiply defined/i, (m) => `\\label{${m[1]}} is there more than once`],
   [/^Overfull \\hbox \(([\d.]+)pt too wide\)/i, (m) => `The text sticks ${Math.max(1, Math.round(Number(m[1])))} pt out into the margin`],
+  [/^Underfull \\hbox/i, () => "A line has wide gaps between its words"],
+  [/^Missing character: There is no (\S+) in font/i, (m) => `The font has no ${m[1]}, so it is left out of the PDF`],
 ];
 
 /** The problem in a short sentence. */

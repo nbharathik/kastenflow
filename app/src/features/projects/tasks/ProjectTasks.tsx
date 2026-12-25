@@ -32,7 +32,8 @@ import { titleOf } from "../../workspace/names";
 import { usePlaceState } from "../../workspace/place-state";
 import { howFromView, useWorkspace } from "../../workspace/store";
 import { addTask, moveTasks, setDay, setStatus, tagTasks, tick, trashTasks } from "./actions";
-import { openLine, useProjectLines } from "./lines";
+import { useProjectLines } from "./lines";
+import { openTodo } from "../../dashboard/todo-actions";
 import { findItems, groupItems, GROUPINGS, lineItems, noteItem, readPrefs, TASK_TAG, taskKeys, type ItemGroup, type TaskItem, type TasksPrefs } from "./model";
 import { NewTask } from "./NewTask";
 import { TasksBar, type BarMenu } from "./TasksBar";
@@ -42,7 +43,7 @@ const IN_PAGE = 8;
 
 const openItem = (item: TaskItem, event: OpenEvent) => {
   const how = howFromView(event as Parameters<typeof howFromView>[0]);
-  if (item.line) openLine(item.line, how);
+  if (item.line) openTodo(item.line, how);
   else useWorkspace.getState().openPath(item.path, how);
 };
 

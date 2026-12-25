@@ -47,6 +47,34 @@ fn restores_one_note_to_an_older_version() {
 }
 
 #[test]
+fn undoing_the_restore_of_a_note_gives_its_exact_bytes_back() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    let k = Kasten::open(&root).unwrap();
+    k.start_history().unwrap();
+    let path = "library/zettelkasten-method.md";
+    let first = k.log(Some(path), 1).unwrap()[0].id.clone();
+    // Windows line ends, a key and a comment nobody knows, no line end at the end.
+    let text =
+        "---\r\ntitle:   Odd  # mine\r\nx-unknown: [ a,b ]\r\n---\r\nOne \r\n\r\n\r\n%% kept %%";
+    let utf16: Vec<u8> = std::iter::once(0xfeff)
+        .chain(text.encode_utf16())
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    for bytes in [text.as_bytes().to_vec(), utf16] {
+        fs::write(root.join(path), &bytes).unwrap();
+        k.restore_version(&Actor::Human, path, &first, NOW).unwrap();
+        assert_ne!(fs::read(root.join(path)).unwrap(), bytes);
+        let made = k.log(Some(path), 1).unwrap()[0].clone();
+        assert!(made.summary.starts_with("restore: "), "{}", made.summary);
+
+        let undone = k.undo_commit(&made.id, NOW).unwrap();
+        assert!(undone.conflict.is_none(), "{undone:?}");
+        assert_eq!(fs::read(root.join(path)).unwrap(), bytes);
+    }
+}
+
+#[test]
 fn restores_the_whole_vault_as_a_new_commit() {
     let t = dev_vault();
     let root = t.vault.root().to_owned();
@@ -185,4 +213,53 @@ fn a_whole_vault_restore_is_one_commit_that_undo_takes_back() {
             .text
             .contains("Changed.")
     );
+}
+
+#[test]
+fn a_version_comes_back_byte_for_byte_in_its_own_encoding() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    let k = Kasten::open(&root).unwrap();
+    k.start_history().unwrap();
+    let file = root.join("library/old.md");
+    let old = b"caf\xe9 au lait\r\nand a line\r\n";
+    fs::write(&file, old).unwrap();
+    k.commit_external().unwrap();
+    let then = k.log(None, 1).unwrap()[0].id.clone();
+    fs::write(&file, "Written anew.\n").unwrap();
+    k.commit_external().unwrap();
+
+    k.restore_version(&Actor::Human, "library/old.md", &then, NOW)
+        .unwrap();
+    assert_eq!(fs::read(&file).unwrap(), old);
+
+    // A version that is no text is not put in the page's place.
+    fs::write(&file, b"\x00\x01\xff\xfe").unwrap();
+    k.commit_external().unwrap();
+    let broken = k.log(None, 1).unwrap()[0].id.clone();
+    fs::write(&file, "Whole again.\n").unwrap();
+    k.commit_external().unwrap();
+    k.restore_version(&Actor::Human, "library/old.md", &broken, NOW)
+        .unwrap_err();
+    assert_eq!(fs::read(&file).unwrap(), b"Whole again.\n");
+}
+
+#[test]
+fn two_restores_in_one_second_keep_both_pages_in_the_trash() {
+    let t = dev_vault();
+    let root = t.vault.root().to_owned();
+    let k = Kasten::open(&root).unwrap();
+    k.start_history().unwrap();
+    let start = k.log(None, 1).unwrap()[0].id.clone();
+    let mut trashed = Vec::new();
+    for words in ["first", "second"] {
+        fs::write(root.join("library/again.md"), words).unwrap();
+        let report = k.restore_vault(&Actor::Human, &start, NOW).unwrap();
+        trashed.extend(report.trashed);
+    }
+    let words: Vec<String> = trashed
+        .iter()
+        .map(|path| fs::read_to_string(root.join(path)).unwrap())
+        .collect();
+    assert_eq!(words, ["first", "second"], "{trashed:?}");
 }
