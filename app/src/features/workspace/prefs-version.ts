@@ -19,6 +19,11 @@ const MOVES: readonly ((saved: Saved) => Saved)[] = [
   (saved) => ({ propsFold: "auto", ...saved, statusBar: true }),
 ];
 
+/** What every version has kept of a window that was used: its tabs, and the
+ * pages opened last. Versions before the first move saved no number. */
+const USED = ["kasten.layout", "kasten.recent"];
+const usedBefore = (): boolean => USED.some((key) => localStorage.getItem(key) !== null);
+
 /** The settings saved under `key`, brought up to date: the moves they have
  * not had yet are made and saved. A window of the first start has nothing to
  * move: it starts with the defaults of today. One that was used before
@@ -28,7 +33,7 @@ export function upToDate(key: string): Saved {
   const own = readSaved(key);
   const made = Number(localStorage.getItem(KEY)) || 0;
   if (made >= MOVES.length) return own ?? {};
-  const saved = own ?? (made > 0 ? {} : null);
+  const saved = own ?? (made > 0 || usedBefore() ? {} : null);
   const moved = saved && MOVES.slice(made).reduce((settings, move) => move(settings), saved);
   try {
     // The settings first: if they cannot be saved, the moves are made again next time.

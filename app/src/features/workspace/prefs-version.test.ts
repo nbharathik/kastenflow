@@ -69,6 +69,15 @@ describe("saved settings and new defaults", () => {
     expect((await start()).getState().statusBar).toBe(true);
   });
 
+  it("knows a window 1.2.5 was used in, though it saved no settings and no version", async () => {
+    // What 1.2.5 leaves behind when nothing was ever changed in Settings.
+    localStorage.setItem("kasten.layout", JSON.stringify({ layout: null, stack: [], stackOpen: false }));
+    localStorage.setItem("kasten.theme", "dark");
+    const { statusBar, propsFold } = (await start()).getState();
+    expect([statusBar, propsFold]).toEqual([true, "auto"]);
+    expect(opens(await start())).toEqual(["full", false]);
+  });
+
   it("folds the properties of a new installation, and leaves them as they were for whoever used the app before", async () => {
     expect((await start()).getState().propsFold).toBe("folded");
     localStorage.clear();

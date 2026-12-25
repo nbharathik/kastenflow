@@ -89,6 +89,8 @@ for (const shot of SHOTS.filter((s) => !wanted || wanted.has(s.name))) {
         if (sessionStorage.getItem("shot")) return;
         sessionStorage.setItem("shot", "1");
         localStorage.clear();
+        // A new installation, not one an earlier version left its tabs in.
+        localStorage.setItem("kasten.prefs.version", "99");
         localStorage.setItem("kasten.layout", JSON.stringify(saved));
         localStorage.setItem("kasten.theme", theme);
         localStorage.setItem("kasten.recent", JSON.stringify(recent));
