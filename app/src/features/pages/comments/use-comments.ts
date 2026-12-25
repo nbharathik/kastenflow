@@ -1,17 +1,18 @@
 // A page's comments for the views that show them (the sections column and
-// the panel's Comments tab): loaded from the vault, placed on the page's
-// words again after every change to the page, and added, resolved and
-// attached again through the vault's ops. The page's text is never touched.
+// the panel's Comments tab): the page's list (comment-store.ts), placed on the
+// page's words again after every change to the page, and added, answered,
+// corrected, resolved and attached again through the vault's ops. The page's
+// text is never touched.
 
-import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
+import { useCallback, useMemo, type RefObject } from "react";
 
-import type { CommentAnchor, PageComment } from "../../../lib/vault/annotation-types";
+import type { CommentAnchor } from "../../../lib/vault/annotation-types";
 import type { VaultClient } from "../../../lib/vault/types";
 import { placeComment, type PageText } from "../../annotations/anchor";
 import type { PageEditorHandle } from "../editor/page-handle";
-import { useStamp } from "../../workspace/revision";
-import { useWorkspace } from "../../workspace/store";
 import type { PlacedComment } from "./comment-groups";
+import { useCommentActions, useCommentList } from "./comment-store";
+import { threadsOf } from "./threads";
 
 /** What the comments need of the open editor. */
 export type CommentsEditor = Pick<PageEditorHandle, "annotationText" | "selectedWords" | "showWords" | "showSection" | "caretSection">;
@@ -19,12 +20,10 @@ export type CommentsEditor = Pick<PageEditorHandle, "annotationText" | "selected
 /** The longest quote a comment keeps, in characters. */
 export const MOST_QUOTE = 400;
 
-const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
 export interface CommentsModel {
   /** The page they are on. */
   path: string;
-  /** Null until the comments are read. */
+  /** Null until the comments are read. An answer is with the comment it is to, not one of its own. */
   placed: PlacedComment[] | null;
   /** The page's text the comments were placed in; null until the editor is there. */
   text: PageText | null;
@@ -34,6 +33,10 @@ export interface CommentsModel {
   again(): void;
   /** Adds a comment; false when it was refused (the reason is a toast). */
   add(text: string, anchor: CommentAnchor): Promise<boolean>;
+  /** Answers a comment; false when it was refused. */
+  reply(to: string, text: string): Promise<boolean>;
+  /** Corrects the person's own words; false when it was refused. */
+  edit(id: string, text: string): Promise<boolean>;
   resolve(id: string, resolved: boolean): Promise<void>;
   /** Attaches a comment to another place. */
   attach(id: string, anchor: CommentAnchor): Promise<void>;
@@ -55,73 +58,18 @@ interface Options {
 }
 
 export function useComments({ client, path, editor, ready, body, enabled = true }: Options): CommentsModel {
-  const stamp = useStamp("annotations");
-  const [comments, setComments] = useState<PageComment[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [round, setRound] = useState(0);
-
-  useEffect(() => {
-    if (!enabled) return;
-    let live = true;
-    // Through a promise, so a client without the call is an error shown, not a crash.
-    Promise.resolve()
-      .then(() => client.comments(path))
-      .then(
-        (list) => {
-          if (!live) return;
-          setComments(list);
-          setError(null);
-        },
-        (err: unknown) => {
-          if (live) setError(errorText(err));
-        },
-      );
-    return () => {
-      live = false;
-    };
-  }, [client, path, stamp, enabled, round]);
+  const { comments, error, again } = useCommentList(client, path, enabled);
+  const actions = useCommentActions(client, path);
 
   // The editor is a ref, so the text is read again when it becomes ready and when the body changes.
   const text = useMemo(() => (enabled ? (editor.current?.annotationText() ?? null) : null), [editor, enabled, ready, body]);
-  const placed = useMemo(() => (comments && text ? comments.map((comment) => ({ comment, place: placeComment(comment.anchor, text) })) : null), [comments, text]);
+  const placed = useMemo(() => (comments && text ? threadsOf(comments).map((thread) => ({ ...thread, place: placeComment(thread.comment.anchor, text) })) : null), [comments, text]);
 
-  const replace = useCallback((changed: PageComment) => setComments((was) => (was ? was.map((c) => (c.id === changed.id ? changed : c)) : was)), []);
-
-  const add = useCallback(
-    async (words: string, anchor: CommentAnchor) => {
-      try {
-        const added = await client.addComment(path, { anchor, text: words });
-        setComments((was) => [...(was ?? []).filter((c) => c.id !== added.id), added]);
-        return true;
-      } catch (err) {
-        useWorkspace.getState().toast(errorText(err), "failed");
-        return false;
-      }
-    },
-    [client, path],
-  );
-
-  const resolve = useCallback(
-    async (id: string, resolved: boolean) => {
-      try {
-        replace(await client.resolveComment(path, id, resolved));
-      } catch (err) {
-        useWorkspace.getState().toast(errorText(err), "failed");
-      }
-    },
-    [client, path, replace],
-  );
-
-  const attach = useCallback(
-    async (id: string, anchor: CommentAnchor) => {
-      try {
-        replace(await client.reanchorComment(path, id, anchor));
-      } catch (err) {
-        useWorkspace.getState().toast(errorText(err), "failed");
-      }
-    },
-    [client, path, replace],
-  );
+  const add = useCallback(async (words: string, anchor: CommentAnchor) => (await actions.add(words, anchor)) !== null, [actions]);
+  const reply = useCallback(async (to: string, words: string) => (await actions.reply(to, words)) !== null, [actions]);
+  const edit = useCallback(async (id: string, words: string) => (await actions.edit(id, words)) !== null, [actions]);
+  const resolve = useCallback(async (id: string, resolved: boolean) => void (await actions.resolve(id, resolved)), [actions]);
+  const attach = useCallback(async (id: string, anchor: CommentAnchor) => void (await actions.attach(id, anchor)), [actions]);
 
   const again = useCallback(() => setRound((n) => n + 1), []);
 
@@ -134,5 +82,5 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
     [editor],
   );
 
-  return { path, placed, text, error, again, add, resolve, attach, show };
+  return { path, placed, text, error, again, add, reply, edit, resolve, attach, show };
 }

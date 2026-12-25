@@ -23,6 +23,7 @@ import { setAside, setWorkPinned } from "../../workspace/worked";
 import { CardBoundary } from "../CardBoundary";
 import { Section, SectionAction } from "../Section";
 import type { GoOnCard } from "./model";
+import { OpenAgain } from "./OpenAgain";
 import { goOn, useGoOn, useLastLine, useNextLine } from "./use-go-on";
 
 /** Apart from the rest: a slide's picture brings the Slides package with it. */
@@ -67,6 +68,7 @@ function Cards({ cards }: { cards: readonly GoOnCard[] }) {
           <Card key={card.path} card={card} />
         ))}
       </div>
+      <OpenAgain />
     </Section>
   );
 }

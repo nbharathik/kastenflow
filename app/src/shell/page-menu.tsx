@@ -72,6 +72,7 @@ export const PALETTE_IDS: Record<string, string> = {
   "Published on the web…": "publish",
   Duplicate: "duplicate",
   "Move to…": "move",
+  "Merge into…": "merge-page",
   "Save as template": "save-template",
   "Lock for agents": "lock-page",
   "Unlock for agents": "lock-page",
@@ -142,6 +143,9 @@ function smartRows(note: NoteMeta, smartPage: boolean, available: boolean): Menu
 export function foldSections(folded: boolean, note: NoteMeta): void {
   if (foldAllSections(folded, note.id || note.path) === 0) useWorkspace.getState().toast("This page has no sections yet: a line of --- starts one.");
 }
+
+/** Asks which page `note` goes into, and merges it (loaded when used). */
+export const mergePage = (note: NoteMeta): Promise<unknown> => import("../features/workspace/page/merge-pages").then((m) => m.mergePages([note.path]));
 
 /** Opens the page's mind map, making it only when it has none. */
 export async function mapPage(note: NoteMeta): Promise<void> {
@@ -229,6 +233,8 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
       ? [
           { label: "Duplicate", icon: icon("copy"), onSelect: () => void ws().duplicate(note.path) },
           { label: "Move to…", icon: icon("move-to"), onSelect: () => shell.setMoving(note.path) },
+          // A smart page is its code: another page's text has no place in it, nor it in another page.
+          ...(smartPage ? [] : [{ label: "Merge into…", icon: icon("layers"), onSelect: () => void mergePage(note) }]),
           { label: "Save as template", icon: icon("template"), onSelect: () => void saveAsTemplate(note.path, titleOf(note)).then((name) => name && shell.openGallery({ select: name })) },
         ]
       : []),

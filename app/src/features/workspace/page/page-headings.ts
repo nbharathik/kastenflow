@@ -2,6 +2,7 @@
 // page and kept, so the menu answers each keystroke at once.
 
 import { setCapped } from "../../../lib/lru";
+import { withoutName } from "../../pages/markdown/block-names";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { fenceAfter, type Fence } from "../links";
 import { noteAt } from "../tree";
@@ -16,7 +17,7 @@ export function headingsOf(body: string): string[] {
     fence = after;
     if (marker || fence) continue;
     const found = /^#{1,6}\s+(.+?)(?:\s+#+)?\s*$/.exec(line);
-    if (found) out.push(found[1]!.trim());
+    if (found) out.push(withoutName(found[1]!).trim());
   }
   return out;
 }
