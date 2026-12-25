@@ -53,6 +53,8 @@ pub struct Browser {
     waiters: Mutex<HashMap<String, Waiter>>,
     previews: Mutex<Previews>,
     keys: Mutex<keys::Keys>,
+    /// Told when a view was hidden (sweep.rs).
+    hid: tokio::sync::Notify,
 }
 
 fn held<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -71,6 +73,12 @@ impl Browser {
     /// Runs `f` on the registry; nothing outside calls a webview while it runs.
     fn reg<T>(&self, f: impl FnOnce(&mut Registry) -> T) -> T {
         f(&mut held(&self.registry))
+    }
+
+    /// Notes that the view of `id` was hidden now.
+    fn hidden(&self, id: &str) {
+        self.reg(|r| r.hidden(id, Instant::now()));
+        self.hid.notify_one();
     }
 
     fn went(&self, id: &str, url: &str) {
@@ -277,7 +285,7 @@ pub fn browser_bounds(
 pub fn browser_hide(app: AppHandle, browser: State<'_, Browser>, id: String) -> Result<(), String> {
     let view = live(&app, &browser, &id)?;
     view.hide().map_err(text)?;
-    browser.reg(|r| r.hidden(&id, Instant::now()));
+    browser.hidden(&id);
     keys::refresh(&app);
     Ok(())
 }
