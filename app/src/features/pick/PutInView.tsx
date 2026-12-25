@@ -14,7 +14,7 @@ import { Icon } from "../../ui/Icon";
 import type { IconName } from "../../ui/icons";
 import { useOccludesElement } from "../browser/occlusion";
 import { counted } from "../library/bulk";
-import { Picker, useReturnFocus, type PickerOption } from "../library/Picker";
+import { Picker, useReturnFocus, useStaysInside, type PickerOption } from "../library/Picker";
 import type { PagesKind } from "../pages-view/form";
 import { useTags } from "../tags/store";
 import { tagChanges } from "../tags/views/table/bulk-changes";
@@ -79,6 +79,7 @@ function Kinds({ count, within, onClose, onChoose, onDatabase }: { count: number
   const id = useId();
   useReturnFocus();
   useOccludesElement(box);
+  useStaysInside(box);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;

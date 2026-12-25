@@ -151,6 +151,17 @@ describe("where a change cannot be one commit", () => {
     expect(last().text).toBe("Took back 4 of 5 changes. “P001” was changed since");
   });
 
+  it("puts pages on a whiteboard, and Undo takes off only the ones it added", async () => {
+    const board = await vault.createBoard("Plan", null);
+    await vault.addToBoard(board, [path(0)]);
+    const ran = await runAll([{ kind: "add_to_board", board, notes: [path(0), path(1)] }], { reason: "Add" });
+    tellAll(ran, { noun: "page", did: (these) => `Added ${these}`, undone: "Took off" });
+    const files = async () => (await vault.board(board)).nodes.map((n) => n.file);
+    expect(await files()).toEqual([path(0), path(1)]);
+    await undoLast();
+    expect(await files()).toEqual([path(0)]);
+  });
+
   it("moves a page with its sub-page once, leaves projects, and puts them back", async () => {
     const before = await paths();
     const planned = moveChanges(notes(), notes(), "demo");

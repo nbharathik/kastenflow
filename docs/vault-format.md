@@ -365,7 +365,8 @@ The words for days mean the same in filters, collections, the search box (`updat
 |---|---|
 | `today`, `yesterday`, `tomorrow` | That day |
 | `this-week`, `last-week` | The whole week; it starts on the day chosen in Settings, and on Monday for agents and the command line |
-| `last-7-days`, `last-30-days`, `next-7-days` | Today and the 7 or 30 days before or after it |
+| `last-7-days`, `last-30-days` | 7 or 30 days, today the last of them |
+| `next-7-days` | Today and the 7 days after it |
 | `this-month`, `last-month`, `this-year` | The whole month or year |
 | `overdue` | Every day before today, for what is not done |
 
