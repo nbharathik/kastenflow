@@ -12,191 +12,213 @@
 //!   the `parent` chain; a path with spaces is quoted, `under:"a b.md"`
 //!
 //! All narrow together, with words or alone (then the newest come first).
-
-use rusqlite::ToSql;
+//!
+//! What was typed need not be exact. Notes that hold all the words come first
+//! (their beginnings are enough). When there are few, words inside others
+//! count too, a word no note has is put right, and notes with most of the
+//! words follow. Every step asks for a bounded number of notes, and gather.rs
+//! has the steps, and rank.rs puts what they find in order.
 
 use super::Index;
-use super::filters::{Filters, filter_sql, parse_query};
-use super::query::{META_COLUMNS, meta_of};
+use super::filters::{Filters, read_query};
+use super::gather::FEW;
+use super::look::{Word, marks};
+use super::snippet::passages;
+use super::words::Words;
 use crate::error::Result;
-use crate::search::Hit;
+use crate::search::{Found, FoundNotes, Hit, Passage, Span};
 
-/// The words as an FTS5 query: each a quoted prefix match, all required.
-fn match_expression(words: &[String]) -> Option<String> {
-    let parts: Vec<String> = words
-        .iter()
-        .map(|w| {
-            w.split(|c: char| !c.is_alphanumeric())
-                .filter(|t| !t.is_empty())
-                .collect::<Vec<_>>()
-                .join(" ")
-        })
-        .filter(|w| !w.is_empty())
-        .map(|w| format!("\"{w}\"*"))
-        .collect();
-    (!parts.is_empty()).then(|| parts.join(" "))
+/// How long a search may read in the list of words while someone types.
+const PATIENCE: std::time::Duration = std::time::Duration::from_millis(12);
+
+/// One search: what was asked, and how.
+pub(crate) struct Asked<'a> {
+    pub query: &'a str,
+    pub limit: usize,
+    /// Paths opened lately, the last one first.
+    pub recent: &'a [String],
+    /// Someone is typing: rather a little less now than all of it late.
+    pub typing: bool,
 }
 
-/// The upper bound of a prefix range: `abc` → `abd`, so `title_key >= q
-/// AND title_key < upper` finds every title starting with `q` by index.
-fn prefix_upper(prefix: &str) -> Option<String> {
-    let mut chars: Vec<char> = prefix.chars().collect();
-    while let Some(last) = chars.pop() {
-        if let Some(next) = char::from_u32(last as u32 + 1) {
-            chars.push(next);
-            return Some(chars.into_iter().collect());
-        }
-    }
-    None
+/// A note that was found, with its first words for when only its title matched.
+pub(crate) struct Match {
+    pub found: Found,
+    pub excerpt: String,
+}
+
+/// `query` with the word `from` replaced, its filters and quotes as they were.
+pub(super) fn put_in(query: &str, from: &str, to: &str) -> String {
+    query
+        .split_inclusive(char::is_whitespace)
+        .map(|token| {
+            let word = token.trim_end();
+            if word == from {
+                format!("{to}{}", &token[word.len()..])
+            } else {
+                token.to_owned()
+            }
+        })
+        .collect()
 }
 
 impl Index {
-    /// The best matches for `query`, most relevant first: titles equal to
-    /// the query, then titles starting with it, then full-text matches by
-    /// BM25 with titles weighted ten times the body.
+    /// The best matches for `query`, most relevant first.
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<Hit>> {
-        let (words, filters) = parse_query(query);
-        let expression = match_expression(&words);
-        if expression.is_none() && filters == Filters::default() {
-            return Ok(Vec::new());
-        }
-        let Some(expression) = expression else {
-            return self.filtered(&filters, limit);
-        };
-        let typed = words.join(" ").trim().to_lowercase();
-        let mut hits = self.title_hits(&typed, &filters, limit)?;
-        let seen: std::collections::HashSet<String> = hits.iter().map(|h| h.path.clone()).collect();
-
-        let want = limit.saturating_sub(hits.len());
-        let found = if filters == Filters::default() {
-            self.ranked_fast(&expression, want.saturating_add(seen.len() + 8))?
-        } else {
-            self.ranked_filtered(&expression, &filters, want.saturating_add(seen.len()))?
-        };
-        hits.extend(
-            found
-                .into_iter()
-                .filter(|h| !seen.contains(&h.path))
-                .take(want),
-        );
-        let total = hits.len();
-        for (i, hit) in hits.iter_mut().enumerate() {
-            hit.score = (total - i) as u32;
-        }
-        Ok(hits)
+        let (found, _) = self.find(&Asked {
+            query,
+            limit,
+            recent: &[],
+            typing: false,
+        })?;
+        Ok(hits(found))
     }
 
-    /// Notes whose title is, or starts with, what was typed.
-    fn title_hits(&self, typed: &str, filters: &Filters, limit: usize) -> Result<Vec<Hit>> {
-        let Some(upper) = prefix_upper(typed) else {
-            return Ok(Vec::new());
-        };
-        let mut params: Vec<Box<dyn ToSql>> = vec![Box::new(typed.to_owned()), Box::new(upper)];
-        let filter = filter_sql(filters, &mut params);
-        params.push(Box::new(limit as i64));
-        let sql = format!(
-            "SELECT n.path, n.title, n.icon, n.excerpt FROM notes n WHERE n.title_key >= ?1 AND n.title_key < ?2{filter}
-             ORDER BY n.title_key = ?1 DESC, length(n.title_key), n.modified DESC LIMIT ?{}",
-            params.len()
-        );
-        let mut stmt = self.conn.prepare_cached(&sql)?;
-        let refs: Vec<&dyn ToSql> = params.iter().map(|p| p.as_ref()).collect();
-        let rows = stmt.query_map(refs.as_slice(), |r| {
-            Ok(Hit {
-                path: r.get(0)?,
-                title: r.get(1)?,
-                icon: r.get(2)?,
-                snippet: r.get(3)?,
-                score: 0,
-            })
-        })?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
-    }
-
-    /// Full-text matches ranked inside FTS5 (`ORDER BY rank` stops after
-    /// `limit` rows, so only those get snippets); templates dropped after.
-    fn ranked_fast(&self, expression: &str, limit: usize) -> Result<Vec<Hit>> {
-        let mut stmt = self.conn.prepare_cached(
-            "SELECT n.path, n.title, n.icon, f.snip, n.kind FROM
-               (SELECT rowid AS num, snippet(fts, 1, '', '', '…', 14) AS snip, rank FROM fts WHERE fts MATCH ?1 ORDER BY rank LIMIT ?2) f
-             JOIN notes n ON n.num = f.num ORDER BY f.rank",
-        )?;
-        let rows = stmt.query_map(rusqlite::params![expression, limit as i64], |r| {
-            Ok((
-                Hit {
-                    path: r.get(0)?,
-                    title: r.get(1)?,
-                    icon: r.get(2)?,
-                    snippet: r.get(3)?,
-                    score: 0,
-                },
-                r.get::<_, String>(4)?,
-            ))
-        })?;
-        let mut out = Vec::new();
-        for row in rows {
-            let (hit, kind) = row?;
-            if kind != "template" && kind != crate::note::AI_ACTION {
-                out.push(hit);
+    /// The notes that fit what was asked, the best first, and the query put
+    /// right when a word of it is in no note.
+    pub(crate) fn find(&self, asked: &Asked) -> Result<(Vec<Match>, Option<String>)> {
+        let (typed_words, filters) = read_query(asked.query);
+        let mut words: Vec<Word> = typed_words
+            .iter()
+            .filter_map(|w| Word::of(&w.text, w.quoted))
+            .collect();
+        if words.is_empty() {
+            if filters == Filters::default() {
+                return Ok((Vec::new(), None));
+            }
+            return Ok((self.filtered(&filters, asked.limit)?, None));
+        }
+        // Titles are compared with all that was typed, marks too: `R & D`.
+        let texts: Vec<&str> = typed_words.iter().map(|w| w.text.as_str()).collect();
+        let mut typed = texts.join(" ").trim().to_lowercase();
+        let mut meant = None;
+        let mut found = self.first(&words, &typed, &filters, asked)?;
+        if found.sure(words.len()) < FEW {
+            let known = &mut *self.words.borrow_mut();
+            known.read(&self.conn, asked.typing.then_some(PATIENCE))?;
+            if let Some(right) = self.put_right(&mut words, asked.query, known)? {
+                meant = Some(right);
+                let texts: Vec<&str> = words.iter().map(|w| w.text.as_str()).collect();
+                typed = texts.join(" ").to_lowercase();
+                found = self.first(&words, &typed, &filters, asked)?;
+            }
+            if found.sure(words.len()) < FEW {
+                self.wider(&words, &filters, asked.limit, known, &mut found)?;
             }
         }
-        Ok(out)
+        let matches = self.in_order(found, &words, &typed, asked)?;
+        // The word as the notes write it, with its accents.
+        let meant = meant
+            .filter(|_| !matches.is_empty())
+            .map(|query| super::rank::as_written(query, &words, &matches[0].found));
+        Ok((matches, meant))
     }
 
-    /// Full-text matches that pass filters, ranked by BM25.
-    fn ranked_filtered(
+    /// The lines of a note's `body` that match `query`.
+    pub(crate) fn passages(
         &self,
-        expression: &str,
-        filters: &Filters,
+        body: &str,
+        title: &str,
+        query: &str,
         limit: usize,
-    ) -> Result<Vec<Hit>> {
-        let mut params: Vec<Box<dyn ToSql>> = vec![Box::new(expression.to_owned())];
-        let filter = filter_sql(filters, &mut params);
-        params.push(Box::new(limit as i64));
-        let sql = format!(
-            "SELECT n.path, n.title, n.icon, snippet(fts, 1, '', '', '…', 14) FROM fts JOIN notes n ON n.num = fts.rowid
-             WHERE fts MATCH ?1{filter} ORDER BY bm25(fts, 10.0, 1.0) LIMIT ?{}",
-            params.len()
-        );
-        let mut stmt = self.conn.prepare_cached(&sql)?;
-        let refs: Vec<&dyn ToSql> = params.iter().map(|p| p.as_ref()).collect();
-        let rows = stmt.query_map(refs.as_slice(), |r| {
-            Ok(Hit {
-                path: r.get(0)?,
-                title: r.get(1)?,
-                icon: r.get(2)?,
-                snippet: r.get(3)?,
-                score: 0,
-            })
-        })?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    ) -> Result<Vec<Passage>> {
+        let mut words: Vec<Word> = read_query(query)
+            .0
+            .iter()
+            .filter_map(|w| Word::of(&w.text, w.quoted))
+            .collect();
+        let found = passages(body, title, &words, limit);
+        if !found.is_empty() || words.is_empty() {
+            return Ok(found);
+        }
+        let known = &mut *self.words.borrow_mut();
+        known.read(&self.conn, Some(PATIENCE))?;
+        Ok(match self.put_right(&mut words, query, known)? {
+            Some(_) => passages(body, title, &words, limit),
+            None => found,
+        })
     }
 
-    /// Only filters, no words: the newest matching notes.
-    fn filtered(&self, filters: &Filters, limit: usize) -> Result<Vec<Hit>> {
-        let mut params: Vec<Box<dyn ToSql>> = Vec::new();
-        let filter = filter_sql(filters, &mut params);
-        params.push(Box::new(limit as i64));
-        let sql = format!(
-            "SELECT {META_COLUMNS} FROM notes n WHERE 1 = 1{filter} ORDER BY n.modified DESC LIMIT ?{}",
-            params.len()
-        );
-        let mut stmt = self.conn.prepare_cached(&sql)?;
-        let refs: Vec<&dyn ToSql> = params.iter().map(|p| p.as_ref()).collect();
-        let rows = stmt.query_map(refs.as_slice(), meta_of)?;
-        let metas: Vec<_> = rows.collect::<std::result::Result<_, _>>()?;
-        let total = metas.len();
-        Ok(metas
-            .into_iter()
-            .enumerate()
-            .map(|(i, m)| Hit {
-                path: m.path,
-                title: m.title,
-                icon: m.icon,
-                snippet: m.excerpt,
-                score: (total - i) as u32,
-            })
-            .collect())
+    /// Puts words no note has right, by the nearest word of the vault. The
+    /// query as it was meant, or None when nothing was changed.
+    fn put_right(
+        &self,
+        words: &mut [Word],
+        query: &str,
+        known: &mut Words,
+    ) -> Result<Option<String>> {
+        let mut meant = None;
+        let last = words.len() - 1;
+        for (i, word) in words.iter_mut().enumerate() {
+            let [part] = word.parts.as_slice() else {
+                continue;
+            };
+            if word.quoted
+                || word.runs_on()
+                || part.bytes().any(|b| b.is_ascii_digit())
+                || part.chars().nth(3).is_none()
+                || !self.notes_with(part, &[])?.is_empty()
+            {
+                continue;
+            }
+            // Until every word is known, a word that seems wrong may not be.
+            if !known.whole() || !known.inside(part).is_empty() {
+                continue;
+            }
+            let open = i == last && query.ends_with(word.text.as_str());
+            let Some(right) = known.nearest(part, open).map(str::to_owned) else {
+                continue;
+            };
+            meant = Some(put_in(
+                meant.as_deref().unwrap_or(query),
+                &word.text,
+                &right,
+            ));
+            if let Some(better) = Word::of(&right, false) {
+                *word = better;
+            }
+        }
+        Ok(meant)
+    }
+}
+
+/// What to light in `text` for `query`, wherever its words stand.
+pub(crate) fn marks_in(text: &str, query: &str) -> Vec<Span> {
+    let (words, _) = read_query(query);
+    let words: Vec<Word> = words
+        .iter()
+        .filter_map(|w| Word::of(&w.text, w.quoted))
+        .collect();
+    let inside: Vec<bool> = words.iter().map(Word::goes_inside).collect();
+    marks(text, &words, &inside)
+}
+
+/// What was found as plain hits, scored by their order.
+pub(crate) fn hits(found: Vec<Match>) -> Vec<Hit> {
+    let total = found.len();
+    found
+        .into_iter()
+        .enumerate()
+        .map(|(i, Match { found, excerpt })| Hit {
+            path: found.path,
+            title: found.title,
+            icon: found.icon,
+            snippet: if found.snippet.is_empty() {
+                excerpt
+            } else {
+                found.snippet
+            },
+            score: (total - i) as u32,
+        })
+        .collect()
+}
+
+/// What was found for the search box, at most `limit` of it.
+pub(crate) fn notes(found: Vec<Match>, meant: Option<String>, limit: usize) -> FoundNotes {
+    FoundNotes {
+        more: found.len() > limit,
+        meant,
+        hits: found.into_iter().take(limit).map(|m| m.found).collect(),
     }
 }
 
@@ -205,13 +227,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn makes_the_match_expression_from_the_words() {
-        let (words, filters) = parse_query("type:card \"old notes\" diff");
-        assert_eq!(filters.kind.as_deref(), Some("card"));
+    fn puts_a_word_right_and_leaves_the_rest_of_the_query() {
         assert_eq!(
-            match_expression(&words).as_deref(),
-            Some("\"old notes\"* \"diff\"*")
+            put_in("tag:modle  modle graph", "modle", "model"),
+            "tag:modle  model graph"
         );
-        assert_eq!(match_expression(&["(\"*)".into()]), None);
     }
 }

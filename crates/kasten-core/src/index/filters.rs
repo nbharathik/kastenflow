@@ -83,13 +83,29 @@ pub struct Filters {
 
 /// Splits a query into search words (and "quoted phrases") and filters.
 pub fn parse_query(query: &str) -> (Vec<String>, Filters) {
+    let (words, filters) = read_query(query);
+    (words.into_iter().map(|word| word.text).collect(), filters)
+}
+
+/// A word of a query, and whether it stood in quotes: then it is meant as it
+/// is written.
+pub(super) struct Said {
+    pub text: String,
+    pub quoted: bool,
+}
+
+/// `parse_query`, knowing which words were quoted.
+pub(super) fn read_query(query: &str) -> (Vec<Said>, Filters) {
     let mut words = Vec::new();
     let mut filters = Filters::default();
     let mut rest = query.trim();
     while !rest.is_empty() {
         if let Some(after) = rest.strip_prefix('"') {
             let (phrase, tail) = after.split_once('"').unwrap_or((after, ""));
-            words.push(phrase.to_owned());
+            words.push(Said {
+                text: phrase.to_owned(),
+                quoted: true,
+            });
             rest = tail.trim_start();
             continue;
         }
@@ -139,7 +155,10 @@ pub fn parse_query(query: &str) -> (Vec<String>, Filters) {
         } else if let Some(tag) = token.strip_prefix('#').filter(|t| !t.is_empty()) {
             filters.tags.push(tag.to_lowercase());
         } else {
-            words.push(token.to_owned());
+            words.push(Said {
+                text: token.to_owned(),
+                quoted: false,
+            });
         }
     }
     (words, filters)
