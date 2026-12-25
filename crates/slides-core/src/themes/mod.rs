@@ -15,6 +15,7 @@ pub mod earlier;
 mod fonts;
 mod master;
 mod palette;
+pub mod purposes;
 pub mod samples;
 #[cfg(test)]
 mod tests;

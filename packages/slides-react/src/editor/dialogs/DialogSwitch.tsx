@@ -50,6 +50,15 @@ import { ReviewSourcesDialog } from "../sources/ReviewSourcesDialog.tsx";
 const LayoutDesigner = lazy(() => import("../layouts/LayoutDesigner.tsx").then((module) => ({ default: module.LayoutDesigner })));
 /** The scripts panel (code area, Run, the design and resume notes) is loaded when first asked for. */
 const ScriptsDialog = lazy(() => import("../scripts/ScriptsDialog.tsx").then((module) => ({ default: module.ScriptsDialog })));
+/** The numbers of a chart that follows a table, old beside new: loaded when asked for. */
+const ChartChangesDialog = lazy(() => import("../chart-sheet/ChartChangesDialog.tsx").then((module) => ({ default: module.ChartChangesDialog })));
+/** What was taken from a page, old beside new: loaded when asked for. */
+const PageChangesDialog = lazy(() => import("../from-page/PageChangesDialog.tsx").then((module) => ({ default: module.PageChangesDialog })));
+/** Slide from another deck… is loaded when first asked for. */
+const ReuseDrawer = lazy(() => import("../reuse/ReuseDrawer.tsx").then((module) => ({ default: module.ReuseDrawer })));
+
+/** The list of what steps out of the deck's look is loaded when first asked for. */
+const MatchDialog = lazy(() => import("../match/MatchDialog.tsx").then((module) => ({ default: module.MatchDialog })));
 /** The gallery of animations brings the player with it, so it is loaded when first asked for. */
 const AnimationDialog = lazy(() => import("../animation/gallery/AnimationDialog.tsx").then((module) => ({ default: module.AnimationDialog })));
 const AnimateThisDialog = lazy(() => import("../animation/AnimateThisDialog.tsx").then((module) => ({ default: module.AnimateThisDialog })));
@@ -152,6 +161,18 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
           <ScriptsDialog {...props} />
         </Suspense>
       );
+    case "chart-changes":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <ChartChangesDialog {...props} />
+        </Suspense>
+      );
+    case "page-changes":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <PageChangesDialog {...props} />
+        </Suspense>
+      );
     case "design-review":
       return (
         <Suspense fallback={<HoldKeys onClose={onClose} />}>
@@ -176,6 +197,12 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <LayoutManager {...props} />;
     case "import-layouts":
       return <ImportLayoutsDialog {...props} />;
+    case "reuse-slides":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <ReuseDrawer {...props} />
+        </Suspense>
+      );
     case "rehearsals":
       return <RehearsalsDialog {...props} />;
     case "preflight":
@@ -196,6 +223,12 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <IconsDialog {...props} />;
     case "brand":
       return <BrandDialog {...props} />;
+    case "match-look":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <MatchDialog {...props} />
+        </Suspense>
+      );
     default:
       return null;
   }

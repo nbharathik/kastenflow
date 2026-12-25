@@ -12,7 +12,8 @@ export function pageOfElement(element: Element | undefined): { path: string; sec
   const linked = parsePageLink(element.link);
   if (linked) return linked;
   const source = element.source;
-  return source ? { path: source.page, section: source.section ?? null } : null;
+  // A chart made from the pages of a tag has no one page.
+  return source?.page ? { path: source.page, section: source.section ?? null } : null;
 }
 
 /** Opens a page by the host's own way; false when the host has none. */
