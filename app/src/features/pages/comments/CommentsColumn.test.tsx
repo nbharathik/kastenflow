@@ -50,6 +50,10 @@ const select = (picked: Words | null) => {
 async function open() {
   vault = new MemoryVault({ ...SEED });
   await useWorkspace.getState().connect({ client: vault });
+  await show();
+}
+
+async function show() {
   render(<CommentsColumn client={vault} path={PATH} editor={editor} ready={1} body="x" />);
   await screen.findByRole("region", { name: "Comments: Whole page" });
 }
@@ -106,12 +110,12 @@ describe("the comments column", () => {
     const box = () => screen.getByRole("textbox", { name: "Comment on the whole page" }) as HTMLTextAreaElement;
     fireEvent.change(box(), { target: { value: "Half a thought" } });
     cleanup();
-    await open();
+    await show();
     expect(box().value).toBe("Half a thought");
     await type(box(), "Half a thought, now whole");
     await waitFor(() => expect(box().value).toBe(""));
     cleanup();
-    await open();
+    await show();
     expect(box().value).toBe("");
   });
 

@@ -132,12 +132,12 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
         )}
         <div className={`kasten-page-controls${customizing ? " is-open" : ""}`}>
           {!glyph && (
-            <button type="button" onClick={() => swap("icon", randomEmoji(), "Change icon")}>
+            <button type="button" aria-label="Add icon" onClick={() => swap("icon", randomEmoji(), "Change icon")}>
               <Icon name="smile" className="size-3.5" /> Add icon
             </button>
           )}
           {!background && (
-            <button type="button" onClick={() => swap("cover", randomCover(), "Change cover")}>
+            <button type="button" aria-label="Add cover" onClick={() => swap("cover", randomCover(), "Change cover")}>
               <Icon name="image" className="size-3.5" /> Add cover
             </button>
           )}
