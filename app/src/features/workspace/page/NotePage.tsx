@@ -8,6 +8,7 @@ import { useShallow } from "zustand/shallow";
 
 import { lazyNow } from "../../../lib/lazy-now";
 import { useShell } from "../../../lib/store";
+import { holdForShow } from "../../browser/show";
 import { useOverWindow } from "../../../lib/use-over-window";
 import type { VaultClient } from "../../../lib/vault/types";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
@@ -196,6 +197,10 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const frame = useRef<HTMLDivElement>(null);
   const presenting = usePresenting(frame) !== null;
   useOverWindow(frame, presenting);
+  // The chat's button, notices and web pages in other panes keep out of the show.
+  useEffect(() => {
+    if (presenting) return holdForShow();
+  }, [presenting]);
   /** "/smart page" in the editor: the page keeps the layout in its frontmatter. */
   const keepSmart = useCallback(() => setLayout(session, "layout", "sections"), [session]);
   const scroller = useCallback(() => bodyRoot.current?.closest<HTMLElement>(".kasten-page-main") ?? null, []);
