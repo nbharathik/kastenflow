@@ -36,6 +36,7 @@ mod copies;
 pub mod dates;
 pub mod days;
 pub mod deck;
+pub mod desk;
 pub mod diagrams;
 pub mod diff;
 mod engine;

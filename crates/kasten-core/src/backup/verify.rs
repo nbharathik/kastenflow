@@ -21,7 +21,7 @@ pub struct RemoteCheck {
     /// When the backup was last found whole: now when `ok`, else the earlier
     /// time, if any.
     pub verified_at: Option<u64>,
-    /// Objects of the newly fetched history that were read back.
+    /// Objects of the backup that were read back.
     pub objects: u32,
     /// Plain sentences on what is wrong; empty when `ok`.
     pub problems: Vec<String>,
