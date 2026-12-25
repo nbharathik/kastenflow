@@ -52,6 +52,7 @@ import { databaseCommands } from "../../tags/commands";
 import type { Need } from "./needs";
 import { WINDOW_COMMANDS } from "./window-commands";
 import { PAGE_COMMANDS } from "./page-commands";
+import { toggleSidebar } from "../../../shell/sidebar/shown";
 import { useRunningChats } from "../../../shell/running-chats";
 import { captureCard } from "../capture-card";
 
@@ -132,7 +133,7 @@ export const COMMANDS: Command[] = [
   { id: "backup-github", label: "Open backup on GitHub", words: "backup repository web page browser", run: () => void import("../../backup/back-up-now").then((m) => m.openBackupOnGitHub(useVaultStatus.getState().status?.remote ?? null)) },
   { id: "settings", label: "Settings", words: "preferences options search", run: () => openSettingsAt({ focusSearch: true }) },
   { id: "theme", label: "Switch light / dark", words: "theme dark mode night", run: () => toggleTheme() },
-  { id: "sidebar", label: "Show or hide the sidebar", run: () => shell().toggleSidebar() },
+  { id: "sidebar", label: "Show or hide the sidebar", run: () => toggleSidebar() },
   { id: "panel", label: "Show or hide the right panel", words: "outline properties tags links backlinks details word count", run: () => shell().togglePanel(workspace().layout.focus) },
   { id: "page-history", label: "Page history", words: "versions restore time machine undo", needs: "page", run: () => openHistory() },
   { id: "focus", label: "Focus mode", words: "zen distraction free", run: () => shell().toggleFocus() },

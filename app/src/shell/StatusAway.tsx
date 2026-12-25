@@ -16,6 +16,7 @@ import { useNoticeLog } from "../features/workspace/notices";
 import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { useShell } from "../lib/store";
+import { useSidebarShown } from "./sidebar/shown";
 
 const StatusPopover = lazy(() => import("../features/backup/StatusPopover").then((m) => ({ default: m.StatusPopover })));
 
@@ -32,7 +33,7 @@ export const useNoStatusBar = (): boolean => {
 /** The problem to look at, in a pane's row. */
 export function Trouble() {
   const none = useNoStatusBar();
-  const sidebar = useShell((s) => s.sidebarOpen);
+  const sidebar = useSidebarShown();
   const focus = useShell((s) => s.focusMode);
   const { state } = useActivity();
   const waits = useUpdates((s) => s.phase === "ready" || s.phase === "installing");

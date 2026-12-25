@@ -54,6 +54,7 @@ export class MemoryHost implements SlidesHost {
   history?: DeckHistoryHost;
   /** Where unsaved edits are kept, for a test to give: none unless it does (a test page has no IndexedDB). */
   recovery?: RecoveryJournal;
+  recoveryName?: string;
   private readonly watchers = new Set<() => void>();
   private last = 0;
 

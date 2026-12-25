@@ -91,6 +91,8 @@ interface Stored extends VaultLists, EasyRead {
   statusBar: boolean;
   /** The row of tabs is left out while there is one tab in one pane. */
   hideOneTab: boolean;
+  /** The sidebar is out of sight while a deck fills the window. */
+  hideSidebarInDecks: boolean;
   /** How close together the sidebar's rows stand, and those of lists, tables and pages. */
   sidebarDensity: Density;
   contentDensity: Density;
@@ -193,6 +195,7 @@ const DEFAULTS: Stored = {
   singleKeys: true,
   statusBar: false,
   hideOneTab: false,
+  hideSidebarInDecks: true,
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
 };
@@ -251,6 +254,7 @@ function load(): Stored {
       singleKeys: saved.singleKeys !== false,
       statusBar: saved.statusBar === true,
       hideOneTab: saved.hideOneTab === true,
+      hideSidebarInDecks: saved.hideSidebarInDecks !== false,
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
     };

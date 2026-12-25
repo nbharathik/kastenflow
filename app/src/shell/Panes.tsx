@@ -11,6 +11,7 @@ import { PaneBody } from "./PaneBody";
 import { PaneDivider } from "./PaneDivider";
 import { usePaneGlide } from "./pane-glide";
 import { useTabDrop } from "./tab-drag";
+import { isDeckPlace } from "./sidebar/shown";
 import { TabStrip, useTabsHidden } from "./TabStrip";
 import { TopBar } from "./TopBar";
 
@@ -71,8 +72,9 @@ function Pane({ pane, first, last, focused, bare }: PaneProps) {
       onFocusCapture={() => ws.focusPane(pane.id)}
     >
       <PaneContext.Provider value={pane.id}>
-        {!bare && !noTabs && <TabStrip pane={pane} actions={last} />}
-        {!bare && <TopBar pane={pane} first={first} alone={noTabs} />}
+        {!bare && !noTabs && <TabStrip pane={pane} first={first} actions={last} />}
+        {/* A deck's own row has the way back and its name (what else stands here is in the row of tabs then). */}
+        {!bare && (noTabs || !isDeckPlace(activeTab(pane).place)) && <TopBar pane={pane} first={first} alone={noTabs} />}
         <KeepAlive
           items={pane.tabs}
           active={activeTab(pane).id}

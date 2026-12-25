@@ -19,6 +19,7 @@ import { Icon, type IconName } from "../../ui/Icon";
 import { BackupState, useBackupSaid } from "../BackupState";
 import { Menu, type MenuEntry } from "../Menu";
 import { AllViews } from "./AllViews";
+import { toggleSidebar } from "./shown";
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 
@@ -31,7 +32,7 @@ function VaultMenu() {
   const items: MenuEntry[] = [
     ...(backup ? [{ label: backup.label, title: backup.detail || backup.label, icon: icon(backup.tone === "ok" ? "circle-check" : backup.tone === "off" ? "upload" : "alert"), onSelect: showBackup }, "divider" as const] : []),
     ...(inTauri() ? [{ label: "Switch vault…", icon: icon("folder"), onSelect: askToSwitchVault }] : []),
-    { label: "Hide sidebar", icon: icon("sidebar"), command: "sidebar", onSelect: useShell.getState().toggleSidebar },
+    { label: "Hide sidebar", icon: icon("sidebar"), command: "sidebar", onSelect: toggleSidebar },
     { label: "Settings", icon: icon("settings"), command: "settings", onSelect: () => openSettingsAt() },
   ];
   return (
@@ -78,7 +79,7 @@ export function SideFoot() {
   return (
     <div className="side-foot">
       <VaultMenu />
-      <IconButton icon="sidebar" label="Hide sidebar" title={keyTitle("Hide sidebar", "sidebar")} className="side-hide" onClick={useShell.getState().toggleSidebar} />
+      <IconButton icon="sidebar" label="Hide sidebar" title={keyTitle("Hide sidebar", "sidebar")} className="side-hide" onClick={toggleSidebar} />
       <HelpMenu />
       <IconButton ref={button} icon="dashboard" label="All views" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} />
       {open && <AllViews anchor={button} onClose={() => setOpen(false)} />}

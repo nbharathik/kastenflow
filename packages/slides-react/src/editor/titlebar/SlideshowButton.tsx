@@ -15,7 +15,7 @@ import { Icon } from "../ui/Icon.tsx";
 import { loadScreens, presentOnRows } from "./present-on.ts";
 
 /**
- * Slideshow: the button that presents from the slide shown, and a caret beside it with the other ways to start: from the beginning, in
+ * Present: the button that presents from the slide shown, and a caret beside it with the other ways to start: from the beginning, in
  * the presenter's view, as a page to scroll. It is the one filled button of the bar.
  */
 export function SlideshowButton({ session, ui }: { session: EditorSession; ui: EditorUi }): JSX.Element {
@@ -44,21 +44,21 @@ export function SlideshowButton({ session, ui }: { session: EditorSession; ui: E
       <button
         type="button"
         className="ks-btn ks-text-btn is-primary ks-present-main"
-        aria-label="Slideshow"
+        aria-label="Present"
         disabled={!can}
-        data-tip={can ? `Slideshow from this slide (${keysOf("view.present") ?? "Ctrl+Enter"})` : "Presenting is not available here"}
+        data-tip={can ? `Present from this slide (${keysOf("view.present") ?? "Ctrl+Enter"})` : "Presenting is not available here"}
         onClick={() => void runCommand("view.present", ctx)}
       >
-        <Icon name="play" size={14} />
-        <span className="ks-present-label">Slideshow</span>
+        <Icon name="presentation" size={15} />
+        <span className="ks-present-label">Present</span>
       </button>
-      <button type="button" className="ks-btn ks-text-btn is-primary ks-present-caret" aria-label="Slideshow options" data-tip="Slideshow options" disabled={!can} {...dd.trigger}>
+      <button type="button" className="ks-btn ks-text-btn is-primary ks-present-caret" aria-label="Ways to present" data-tip="Ways to present" disabled={!can} {...dd.trigger}>
         <Icon name="chevron-down" size={14} />
       </button>
       <DropMenu
         dd={dd}
         ui={ui}
-        label="Slideshow options"
+        label="Ways to present"
         items={() => {
           const matte = readMatte();
           const controls = readControls();

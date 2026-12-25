@@ -30,8 +30,6 @@ export class OpenWords {
   /** Typed and not in the deck yet. */
   private typed: Text | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  /** What the box said when it was opened. */
-  private readonly opened: Text | null;
   /** What it said before the step that this visit made; null when there is none, or when the words went into the step that made the box. */
   private before: Text | null = null;
   /** The count of changes to the deck as this visit last wrote: the same count now means that its step is still the last one. */
@@ -40,9 +38,7 @@ export class OpenWords {
   constructor(
     private readonly session: EditorSession,
     private readonly box: () => OpenBox,
-  ) {
-    this.opened = box().held();
-  }
+  ) {}
 
   /** The words typed and not in the deck yet: the box goes on showing them, whatever else changes on the slide. */
   get waiting(): Text | null {
@@ -81,12 +77,6 @@ export class OpenWords {
     put(text, join);
     this.revision = this.session.state.revision;
   };
-
-  /** Puts away all that was typed in this visit, written or not: Escape in a table cell. */
-  drop(): void {
-    this.typed = this.revision === null ? null : this.opened;
-    this.write();
-  }
 }
 
 /**
