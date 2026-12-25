@@ -16,6 +16,7 @@ import { MadeContext } from "../../use-membership";
 import { addSubItem } from "./sub-moves";
 import { IconOrEmoji } from "../../../../ui/IconOrEmoji";
 import { lineIcon } from "../../../../ui/glyph";
+import { Said } from "../../../../ui/Said";
 
 const FRESH_MS = 1600;
 
@@ -125,9 +126,9 @@ export function NewRow({ tag, view, schema, count, onAdded, footRef, add, label,
           New
         </button>
       )}
-      <span className="kasten-table-count" aria-live="polite">
+      <Said about="results" className="kasten-table-count">
         {count.toLocaleString()} {count === 1 ? "note" : "notes"}
-      </span>
+      </Said>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { PAGES, type Row, type TagCount } from "./filters";
 import { Glyph, tagSwatch } from "./parts";
 import { Picker } from "./Picker";
 import { lineIcon } from "../../ui/glyph";
+import { Said } from "../../ui/Said";
 
 type Menu = "tag" | "untag" | "move" | "board";
 
@@ -122,9 +123,9 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
         aria-label="Selected cards"
         className="pointer-events-auto relative flex max-w-full flex-wrap items-center gap-0.5 rounded-2xl bg-(--notion-menu-bg) p-1.5 text-13 text-ink shadow-(--notion-shadow) transition starting:translate-y-2 starting:opacity-0"
       >
-        <span className="px-2.5 font-medium tabular-nums" aria-live="polite">
+        <Said about="picked" first className="px-2.5 font-medium tabular-nums">
           {busy ?? `${rows.length} selected`}
-        </span>
+        </Said>
         {!busy && rows.length < shown && (
           <button type="button" onClick={onSelectAll} className="h-8 rounded-lg px-2 text-accent outline-none transition-colors hover:bg-(--notion-hover) focus-visible:ring-2 focus-visible:ring-accent">
             Select all {shown.toLocaleString()}

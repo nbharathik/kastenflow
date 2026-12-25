@@ -5,6 +5,7 @@ import { Icon } from "../../ui/Icon";
 import { useCalendarActions } from "./actions";
 import type { Mode } from "./layout";
 import { ShowMenu } from "./ShowMenu";
+import { Said } from "../../ui/Said";
 
 interface HeaderProps {
   title: string;
@@ -32,9 +33,9 @@ export function Header({ title, count, mode, scoped = false, hours = false, onHo
   return (
     <header className="kasten-cal-head">
       <div className="flex min-w-0 items-baseline gap-3">
-        <h1 className="kasten-cal-title" aria-live="polite">
+        <Said as="h1" about="calendar" className="kasten-cal-title">
           {title}
-        </h1>
+        </Said>
         {count > 0 && (
           <span className="kasten-cal-count" title="Notes with a date property, such as a task's due day">
             {count.toLocaleString()} dated {count === 1 ? "note" : "notes"}

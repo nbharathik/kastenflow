@@ -27,6 +27,7 @@ import { useKeyLabel } from "../shortcuts/store";
 import { Glyph, cards } from "./parts";
 import { useLibraryPrefs, type Mode } from "./prefs";
 import { clickAction, selectRange, toggle } from "./selection";
+import { Said } from "../../ui/Said";
 
 export type { OpenEvent };
 
@@ -221,9 +222,9 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
         {filtering && (
           <div className="mb-3 flex flex-wrap items-center gap-3">
             {matched.length > 0 && (
-              <p className="text-13 text-muted" aria-live="polite">
+              <Said as="p" about="results" first className="text-13 text-muted">
                 {matched.length.toLocaleString()} of {cards(rows.length)}
-              </p>
+              </Said>
             )}
             <button
               type="button"
