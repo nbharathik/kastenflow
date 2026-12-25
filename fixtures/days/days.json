@@ -1,5 +1,5 @@
 {
-  "about": "What day a stamp names and what the words for days cover: run by crates/kasten-core/src/days_tests.rs and app/src/lib/day-cases.test.ts.",
+  "about": "What day a stamp names and what the words for days cover: run by crates/kasten-core/src/days_tests.rs, app/src/lib/day-cases.test.ts and, for the stamps, packages/web-viewer/src/core/days.test.ts.",
   "stamps": [
     {"stamp": "2026-12-24", "day": {"UTC": "2026-12-24", "Pacific/Kiritimati": "2026-12-24", "America/Los_Angeles": "2026-12-24"}, "why": "a day alone is that day"},
     {"stamp": "2026-12-24T23:30:00+14:00", "day": {"UTC": "2026-12-24", "Pacific/Kiritimati": "2026-12-24", "America/Los_Angeles": "2026-12-24"}, "why": "with an offset, the day it was where it was written"},

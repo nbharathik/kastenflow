@@ -3,7 +3,8 @@
 // Space ticks, Enter adds the ticked pages (or the one the cursor is on). The
 // pages stay where they are; they gain the tag.
 
-import "../workspace/overlays/overlays.css";
+import "../workspace/overlays/palette/field.css";
+import "../workspace/overlays/palette/picker.css";
 import "./tag-drop.css";
 
 import { useCallback, useMemo, useState } from "react";

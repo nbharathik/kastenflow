@@ -20,7 +20,9 @@ export function useSidebarShown(): boolean {
   const open = useShell((s) => s.sidebarOpen);
   const decks = useWorkspace((s) => onlyDecks(s.layout));
   const hide = usePrefs((s) => s.hideSidebarInDecks);
-  return open && !(decks && hide);
+  // A new project's name is typed in it, also from a deck.
+  const naming = useShell((s) => s.namingProject);
+  return open && !(decks && hide && !naming);
 }
 
 /** Shows the sidebar, or hides it: in a deck for the decks, anywhere else for good. */

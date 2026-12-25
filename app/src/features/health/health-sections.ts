@@ -5,8 +5,11 @@
 // is given and changes nothing.
 
 import { relativeTime } from "../../lib/dates";
+import type { BackupStatus } from "../../lib/vault/backup-types";
 import type { Health, HistoryTrouble, SecondCopy } from "../../lib/vault/health-types";
 import type { DiagramInfo, NoteMeta, Problem, VerifyReport } from "../../lib/vault/types";
+import { fromOtherComputer, originalOf } from "../backup/copies";
+import { syncStateOf } from "../backup/sync-state";
 import type { SaveState } from "../workspace/page/page-session";
 import type { GroupId, PartId } from "../workspace/views/settings/index";
 
@@ -32,6 +35,8 @@ export interface Issue {
   /** Smaller words under the text, such as the path. */
   detail?: string;
   go?: Goto;
+  /** The copy whose page waits for a choice between two versions. */
+  choose?: string;
   repair?: Repair;
   /** A second version to look at beside its original, and to keep one of the two. */
   compare?: SecondCopy;
@@ -55,6 +60,11 @@ export interface HealthInput {
   report: VerifyReport | null;
   diagrams: readonly DiagramInfo[];
   notes: readonly NoteMeta[];
+  /** Where the vault syncs to, and the backup's richer status; without them the sync is said from the report alone. */
+  remote?: string | null;
+  backup?: BackupStatus | null;
+  /** The copies that wait for a choice, as the core lists them; null while that is not known. */
+  clashes?: ReadonlySet<string> | null;
   /** Whether the diagram editor is installed; null while that is not known. */
   editorInstalled: boolean | null;
   browser: { available: boolean; on: boolean };
@@ -110,50 +120,53 @@ function damagedHistory({ what, off }: HistoryTrouble, inBackup: boolean): Secti
   return { id: "backup", title: "History and backup", level: "warn", summary: off === false ? `Nothing is backed up: ${what}. New versions are kept on this computer only.` : `History is off: ${what}. Your pages open and save as always, but no version of them is kept and nothing is backed up.`, issues };
 }
 
-function backup({ health, now }: HealthInput): Section {
+/** How the sync stands, in the words the status bar and Settings use (backup/sync-state.ts), with the pages two computers changed. */
+function sync({ health, notes, remote = null, backup = null, clashes, now }: HealthInput): Section {
   if (health.history.trouble) return damagedHistory(health.history.trouble, health.history.inBackup ?? false);
-  const when = (time: number | null) => (time ? relativeTime(time, now) : "never");
-  const history = health.history.on ? "History is on." : "History is off. Turn it on in Settings to keep every version.";
-  let level: Level = health.history.on ? "ok" : "info";
-  let summary = history;
-  const { backup: remote, backupFile: file } = health;
-  if (remote.state === "failing") {
-    level = "fail";
-    summary = `${history} Backup is failing: ${remote.lastError ?? "pushing to the remote failed"}`;
-  } else if (file?.state === "failing") {
-    level = "fail";
-    summary = `${history} The backup file is failing: ${file.lastError ?? "writing it failed"}`;
-  } else if (remote.behind) {
-    level = "warn";
-    summary = `${history} Another computer backed up changes this one does not have. Get latest in Settings.`;
-  } else if (remote.state === "unconfirmed") {
-    level = "warn";
-    summary = `${history} The vault names a backup that no one confirmed on this computer, so nothing is pushed yet.`;
-  } else if (remote.state === "stale" || file?.state === "stale") {
-    level = "warn";
-    summary = `${history} The last backup was ${when(remote.lastPush ?? file?.lastWritten ?? null)}: over a day old.`;
-  } else if (remote.state === "ok") {
-    summary = `${history} Backed up ${when(remote.lastPush)}.`;
-  } else if (file?.state === "ok") {
-    summary = `${history} Backed up to a file ${when(file.lastWritten)}.`;
-  } else if (health.history.on) {
-    level = "info";
-    summary = `${history} Backup is off: your notes have a history on this computer and no copy anywhere else.`;
+  const copies = health.conflicts.filter(fromOtherComputer);
+  const issues = copies.map((copy) => copyIssue(copy, notes, clashes, "Two computers changed the same lines."));
+  const waiting = issues.filter((issue) => issue.choose).length;
+  const said = syncStateOf({ history: health.history.on, remote, backup: health.backup, backupFile: health.backupFile, pending: health.history.pending }, backup, waiting, now);
+  let level: Level = said.state === "attention" ? (said.tone === "failing" ? "fail" : "warn") : said.state === "upToDate" ? (issues.length > 0 ? "warn" : "ok") : "info";
+  // The clashes have a line each; anything else is put right in Settings. History first: there is nothing to sync without it.
+  const { action } = said;
+  if (action && action.id !== "clashes") {
+    const go: Goto = action.id === "history" ? { settings: "history", row: "history.history" } : { settings: "backup" };
+    issues.unshift({ id: "backup", text: action.id === "history" ? "History is off" : "Sync settings", go });
   }
-  // History first: there is nothing to back up without it.
-  const go: Goto = health.history.on ? { settings: "backup" } : { settings: "history", row: "history.history" };
-  const issues: Issue[] = level === "ok" ? [] : [{ id: "backup", text: health.history.on ? "Backup settings" : "History is off", go }];
-  const left = remote.leftOut ?? [];
-  if (left.length > 0) {
+  let summary = `${ended(said.label)} ${ended(said.detail)}`.trim() + (health.history.on ? " History is on." : "");
+  const left = health.backup.leftOut ?? [];
+  const big = backup?.skipped ?? [];
+  if (left.length + big.length > 0) {
     if (level === "ok" || level === "info") level = "warn";
-    summary = `${summary} ${plural(left.length, "file is", "files are")} not in it.`;
+    summary = `${summary} ${plural(left.length + big.length, "file is", "files are")} not in it.`;
     issues.push(...left.map(({ path, why }) => ({ id: `left:${path}`, text: `Not in the history or the backup: ${path}`, detail: `${capital(why)}. It is tried again every ten minutes.`, go: { path } })));
+    issues.push(...big.map(({ path }) => ({ id: `big:${path}`, text: `Too big for the backup: ${path}`, detail: "GitHub takes files up to 100 MB. Move it out of the vault, or shrink it.", go: { path } })));
   }
-  return { id: "backup", title: "History and backup", level, summary, issues };
+  return { id: "backup", title: "Sync", level, summary, issues };
 }
 
+/** One second version of a page: where it is, the choice between the two where both are there, and the way to put it away. */
+function copyIssue(copy: string, notes: readonly NoteMeta[], clashes: ReadonlySet<string> | null | undefined, why: string): Issue {
+  const original = originalOf(copy);
+  const there = original !== null && notes.some((n) => n.path === original);
+  return {
+    id: `copy:${copy}`,
+    text: copy,
+    detail: there ? `${why} The page is ${original}.` : `${why} The page itself is not at its old place any more.`,
+    go: { path: copy },
+    ...((clashes ? clashes.has(copy) : there && fromOtherComputer(copy)) ? { choose: copy } : {}),
+    repair: { kind: "trash-copy", copy, original: there ? original : null },
+  };
+}
+
+/** A sentence with its full stop, whoever wrote it. */
+const ended = (text: string): string => (text === "" || /[.!?]$/.test(text) ? text : `${text}.`);
+
 function external({ health }: HealthInput): Section {
-  const issues: Issue[] = (health.copies ?? []).map((copy) => {
+  // Those a sync kept are in its own section, with the choice between the two.
+  const copies = (health.copies ?? []).filter((copy) => !fromOtherComputer(copy.path));
+  const issues: Issue[] = copies.map((copy) => {
     const { path, original, by } = copy;
     return {
       id: `copy:${path}`,
@@ -163,13 +176,13 @@ function external({ health }: HealthInput): Section {
     };
   });
   const n = issues.length;
-  const copies = n > 0 ? `${plural(n, "page has", "pages have")} a second version. Compare them and keep one.` : "No page has a second version.";
+  const said = n > 0 ? `${plural(n, "page has", "pages have")} a second version. Compare them and keep one.` : "No page has a second version.";
   const blind = health.watching === false;
   return {
     id: "external",
     title: "External changes",
     level: n > 0 ? "warn" : blind ? "info" : "ok",
-    summary: blind ? `${copies} This folder does not report changes, so KastenFlow looks for them every few minutes.` : copies,
+    summary: blind ? `${said} This folder does not report changes, so KastenFlow looks for them every few minutes.` : said,
     issues,
   };
 }
@@ -267,5 +280,5 @@ function capability({ editorInstalled, browser }: HealthInput): Section {
 
 /** The sections of the health page, in the order the page shows them. */
 export function sectionsOf(input: HealthInput): Section[] {
-  return [saving(input), backup(input), external(input), ...unlisted(input), proposals(input), references(input), linked(input), meaning(input), capability(input)];
+  return [saving(input), sync(input), external(input), ...unlisted(input), proposals(input), references(input), linked(input), meaning(input), capability(input)];
 }

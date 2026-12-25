@@ -101,7 +101,7 @@ pub async fn list_models(
     let models = parse_models(&body);
     if models.is_empty() {
         return Err(format!(
-            "{} listed no models; type the model's name",
+            "{} listed no models. Type the model's name.",
             provider.name
         ));
     }
@@ -166,7 +166,8 @@ pub async fn test_provider_draft(
         state.model_of(&provider, "").await?
     } else {
         let key = draft_key(&state, &provider, key).await?;
-        HttpModel::new(state.http()?, &provider, key, "")?
+        let model = HttpModel::new(state.http()?, &provider, key, "")?;
+        state.knowing_afresh(model).await.with_facts(state.facts())
     };
     let asked = model.model_name().to_owned();
     Ok(check::check(&model, &asked).await)

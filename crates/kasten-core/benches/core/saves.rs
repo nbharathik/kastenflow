@@ -13,7 +13,7 @@ use kasten_core::history::Actor;
 use kasten_core::watch::Pending;
 use kasten_core::{Instant, Kasten, frontmatter};
 
-use super::{NOTES, big_vault};
+use super::{big_vault, notes};
 
 /// Copies a folder without Git's, the cache and the lock: the copy builds its
 /// own index and starts its own history.
@@ -46,7 +46,7 @@ fn copy_tree(from: &Path, to: &Path, rel: &str) {
 fn history_vault() -> &'static PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
-        let dir = std::env::temp_dir().join(format!("kasten-bench-history-{NOTES}"));
+        let dir = std::env::temp_dir().join(format!("kasten-bench-history-{}", notes()));
         let _ = std::fs::remove_dir_all(&dir);
         copy_tree(big_vault(), &dir, "");
         let k = Kasten::open(&dir).unwrap();
@@ -56,7 +56,7 @@ fn history_vault() -> &'static PathBuf {
 }
 
 /// An engine as the app runs it.
-fn app_engine() -> Kasten {
+pub fn app_engine() -> Kasten {
     let k = Kasten::open(history_vault()).unwrap();
     k.memo_walks();
     k.start_history().unwrap();
@@ -65,16 +65,16 @@ fn app_engine() -> Kasten {
 
 /// One note, saved again and again with its last line changed, so it stays
 /// the size of a real one (as the "save a body" benchmark does).
-struct Typist<'a> {
+pub struct Typist<'a> {
     k: &'a Kasten,
-    path: String,
+    pub path: String,
     base: String,
     n: u64,
 }
 
 impl<'a> Typist<'a> {
     /// The `j`th library page of the generated vault.
-    fn new(k: &'a Kasten, j: usize) -> Self {
+    pub fn new(k: &'a Kasten, j: usize) -> Self {
         let path = format!("library/n{}.md", 1 + 10 * j);
         let first = k.read(&path).unwrap();
         let base = frontmatter::split(&first.text)
@@ -91,7 +91,7 @@ impl<'a> Typist<'a> {
         }
     }
 
-    fn save(&mut self) {
+    pub fn save(&mut self) {
         self.n += 1;
         let note = self.k.read(&self.path).unwrap();
         let body = format!("{}Typed {}.\n", self.base, self.n);

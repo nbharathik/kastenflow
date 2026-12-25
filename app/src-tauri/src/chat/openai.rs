@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::capabilities::Applied;
 use super::errors::StreamError;
-use super::model::{Call, Message, Reply, Stop, ToolCall, tool_schema};
+use super::model::{Call, Message, Reply, Stop, ToolCall, Used, tool_schema};
 use super::sse::SseEvent;
 
 /// `/chat/completions` under `base`, such as `https://api.openai.com/v1`
@@ -33,6 +33,12 @@ pub fn is_official(url: &str) -> bool {
     url.starts_with("https://api.openai.com/")
 }
 
+/// Whether `url` is on this computer: Ollama, LM Studio and vLLM all report
+/// what a request took when asked.
+fn is_here(url: &str) -> bool {
+    reqwest::Url::parse(url).is_ok_and(|url| super::address::loopback(&url))
+}
+
 /// The request. `applied` is what the person's settings come to for this
 /// model (none, unless they set some): its longest answer replaces
 /// `max_tokens`, and a temperature and a reasoning effort are added.
@@ -44,6 +50,10 @@ pub fn body(url: &str, model: &str, max_tokens: u32, call: &Call<'_>, applied: &
     });
     // OpenAI's reasoning models refuse the older `max_tokens`; servers such
     // as vLLM and Ollama take it.
+    // Asked for only where the option is known: some servers refuse what they do not know.
+    if is_official(url) || url.starts_with("https://openrouter.ai/") || is_here(url) {
+        body["stream_options"] = json!({"include_usage": true});
+    }
     let limit = if is_official(url) {
         "max_completion_tokens"
     } else {
@@ -141,6 +151,19 @@ pub fn messages(system: &str, thread: &[Message]) -> Vec<Value> {
     out
 }
 
+/// Token counts as chat completions report them.
+fn usage(said: &Value) -> Option<Used> {
+    let input = said["prompt_tokens"].as_u64()?;
+    Some(Used {
+        input,
+        output: said["completion_tokens"].as_u64().unwrap_or(0),
+        cached: said["prompt_tokens_details"]["cached_tokens"]
+            .as_u64()
+            .unwrap_or(0),
+        requests: 1,
+    })
+}
+
 #[derive(Debug, Default)]
 struct Partial {
     index: Option<u64>,
@@ -158,6 +181,8 @@ pub struct Stream {
     done: bool,
     /// What the last error chunk meant.
     error: Option<StreamError>,
+    /// What the request took, from the chunk that says so.
+    used: Option<Used>,
 }
 
 impl Stream {
@@ -185,6 +210,10 @@ impl Stream {
                 message.unwrap_or_default(),
             ));
             return Err(message.unwrap_or("the stream failed").to_owned());
+        }
+        // The last one counts: some servers send a running sum with every chunk.
+        if let Some(used) = usage(&chunk["usage"]) {
+            self.used = Some(used);
         }
         // A chunk with usage alone has no choices.
         let Some(choice) = chunk["choices"].as_array().and_then(|c| c.first()) else {
@@ -245,6 +274,11 @@ impl Stream {
     /// What the error chunk that ended the stream meant.
     pub fn error(&self) -> Option<StreamError> {
         self.error.clone()
+    }
+
+    /// What the request took, if the server said.
+    pub fn used(&self) -> Option<Used> {
+        self.used
     }
 
     /// Whether a tool call came whole. Chat completions do not say so when

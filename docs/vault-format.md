@@ -15,7 +15,7 @@ name: My notes
 format: 1
 git:
   remote: null
-  push_delay_seconds: 120
+  push_delay_seconds: 30
   push_interval_minutes: 60
 guardrails:
   max_removed_fraction: 0.4
@@ -75,6 +75,7 @@ ai:
 ```
 My notes/
   inbox/                         quick notes, one file each
+    web/                         what the web viewer sent, see Captures from the web viewer
   journal/2026/2026-09-25.md     one page per day, made when you write in it
   projects/
     photo-organiser/
@@ -367,6 +368,21 @@ A to-do repeats when its line ends in plain words for it: `every day`, `every 3 
 Ticking such a to-do keeps the done line and writes the next one under it, with the first of its days that is after today, in the same change. Unticking it takes the next one back, unless you changed that one. When the same to-do already stands under it, open or on that day, ticking writes no second one. This is the same on a page, in Tasks and for agents. Nothing else is written, so another editor shows ordinary to-dos.
 
 `every month` and `every year` keep the day of the month the to-do is on. When the next month is too short for that day, the to-do comes back on its last day, and the line says from then on which day is meant: `Report every month @2027-01-31` is followed by `Report every month on the 31st @2027-02-28`, and that one by 31 March.
+
+### Captures from the web viewer
+
+The [web viewer](../packages/web-viewer/README.md#what-a-capture-looks-like) adds what is written on a phone as new files in `inbox/web/`, named `<date>-<time>-<id>.md`. Each is a card with two keys of its own:
+
+| Key | Meaning |
+|---|---|
+| `capture: web` | The viewer made this file. |
+| `journal: <day>` | The text is a line for the journal page of that day (`YYYY-MM-DD`), not a note for the inbox. |
+
+Without `journal`, or with a day that is not on the calendar, the file is a note in the inbox like any other. With it, KastenFlow puts the text at the end of that day's page and moves the file to the trash. The page is made if it is not there yet, from the journal template, and what it already holds stays byte for byte. Several captures for one day go in by `created`, the oldest first. All that wait are taken in as one change, so one undo takes them back.
+
+The commit of that change names the captures by their ids, apart by spaces, in the trailer `Kasten-Captures: <id> <id>`. A capture named there is never put into a page again. If its file is in the trash, one that arrives again goes there too. If it is not, the change was undone, and the capture stays in the inbox.
+
+A capture that is empty, larger than 1 MB, unreadable or a link stays where it is. The two keys mean this only together, in a file directly in `inbox/web/`: in any other note they are your own.
 
 ## Projects
 

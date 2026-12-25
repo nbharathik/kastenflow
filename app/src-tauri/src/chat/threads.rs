@@ -31,7 +31,7 @@ use super::budget::ChatBudgets;
 use super::capabilities::GenerationSettings;
 use super::event::Log;
 use super::limit::{ChatLimits, Gate};
-use super::model::{Message, ToolOutput};
+use super::model::{Message, ToolOutput, Used};
 use super::plan::PlanItem;
 use super::prompt::Blocks;
 use super::store::{Status, Store};
@@ -80,6 +80,8 @@ struct Thread {
     archived: bool,
     /// What the thread is about, if it is tied to a page, deck or diagram.
     bound: Option<Binding>,
+    /// Tokens its requests took, as the providers reported them.
+    used: Used,
 }
 
 struct Running {
@@ -159,6 +161,7 @@ fn new_thread(now: Instant, day: &str, system: String) -> Thread {
         queue: VecDeque::new(),
         archived: false,
         bound: None,
+        used: Used::default(),
     }
 }
 

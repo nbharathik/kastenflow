@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::budget::PauseReason;
 use super::errors::FailKind;
+use super::model::Used;
 use super::plan::PlanItem;
 
 /// The events kept per chat for `chat_state`.
@@ -50,6 +51,9 @@ pub enum EventKind {
     Waiting,
     /// A turn that was `waiting` left the line and began.
     Started,
+    /// What the chat has used so far, in `used`: after each request whose
+    /// provider reports it.
+    Used,
     /// A coding-agent CLI asks whether it may do something, or a question
     /// it asked is over: `approval` is the card, and the turn waits for the
     /// person's answer (chat/cli).
@@ -142,6 +146,9 @@ pub struct ChatEvent {
     pub stopped: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The technical text behind `error`, for a folded Details.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error_detail: Option<String>,
     /// What kind of failure the error is, to offer the way on.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_kind: Option<FailKind>,
@@ -169,6 +176,9 @@ pub struct ChatEvent {
     /// For `queued`: whether the turn has taken the message up.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delivered: Option<bool>,
+    /// For `used`: the whole chat's sum.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub used: Option<Used>,
     /// For `approval`: the question and where it stands.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approval: Option<Approval>,
@@ -187,6 +197,7 @@ impl ChatEvent {
             pictures: None,
             stopped: None,
             error: None,
+            error_detail: None,
             error_kind: None,
             changes: None,
             plan: None,
@@ -196,6 +207,7 @@ impl ChatEvent {
             calls: None,
             code: None,
             delivered: None,
+            used: None,
             approval: None,
         }
     }

@@ -6,7 +6,6 @@
 //! alive. What it does (an address, a title, loading) is told to the main
 //! window like a tab's, under that id.
 
-use std::time::Instant;
 
 use tauri::{AppHandle, Manager, State, Url, Webview};
 
@@ -100,7 +99,7 @@ pub fn preview_nav(app: AppHandle, browser: State<'_, Browser>, nav: Nav) -> Res
 pub fn preview_hide(app: AppHandle, browser: State<'_, Browser>) -> Result<(), String> {
     let view = live(&app, &browser)?;
     view.hide().map_err(text)?;
-    browser.reg(|r| r.hidden(PREVIEW, Instant::now()));
+    browser.hidden(PREVIEW);
     keys::refresh(&app);
     Ok(())
 }

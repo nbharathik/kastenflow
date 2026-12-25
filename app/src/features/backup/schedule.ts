@@ -13,12 +13,12 @@ export interface PushTimes {
 const YEAR_SECONDS = 365 * 24 * 60 * 60;
 
 export const WHEN: Record<When, PushTimes> = {
-  work: { push_delay_seconds: 120, push_interval_minutes: 60 },
+  work: { push_delay_seconds: 30, push_interval_minutes: 60 },
   hourly: { push_delay_seconds: 3600, push_interval_minutes: 60 },
   hand: { push_delay_seconds: YEAR_SECONDS, push_interval_minutes: YEAR_SECONDS / 60 },
 };
 
-/** Which choice the numbers are. Odd numbers (set by hand in the file) read as the nearest: quick is "as I work". */
+/** Which choice the numbers are. Odd numbers (set by hand in the file) read as the nearest: quick is "as I work", and so are the 120 seconds it once stood for. */
 export function whenOf(git: PushTimes): When {
   if (git.push_delay_seconds >= YEAR_SECONDS / 2) return "hand";
   if (git.push_delay_seconds >= 1800) return "hourly";
@@ -26,7 +26,7 @@ export function whenOf(git: PushTimes): When {
 }
 
 export const WHEN_WORDS: Record<When, string> = {
-  work: "2 minutes after you stop changing things, and at least once an hour.",
+  work: "About 30 seconds after you pause, and at least once an hour.",
   hourly: "Once an hour, when something has changed.",
-  hand: "Only when you close KastenFlow or choose Back up now.",
+  hand: "Only when you close KastenFlow or choose Sync now.",
 };

@@ -5,7 +5,10 @@
 export interface FakeOptions {
   owner?: string;
   name?: string;
+  /** The one the notes are on. */
   branch?: string;
+  /** The repository's default one. */
+  defaultBranch?: string;
   token?: string;
   private?: boolean;
   /** Requests an hour. */
@@ -38,6 +41,10 @@ export class FakeGitHub {
   writable = true;
   offline = false;
   truncate = false;
+  /** Branches beside the one with the notes, which hold a read-me and nothing else. */
+  readonly others = new Set<string>();
+  /** Old names of the branch with the notes: GitHub leads from them to the new one, but reads no files by them. */
+  readonly oldNames = new Set<string>();
   left: number;
   resets: number;
   private readonly blobs = new Map<string, Uint8Array>();
@@ -48,7 +55,7 @@ export class FakeGitHub {
   readonly options: Required<FakeOptions>;
 
   constructor(files: Record<string, string | Uint8Array> = {}, options: FakeOptions = {}) {
-    this.options = { owner: "sam", name: "notes", branch: "kasten-sync", token: "github_pat_sample", private: true, limit: 5000, now: Date.now, ...options };
+    this.options = { owner: "sam", name: "notes", branch: "main", defaultBranch: "main", token: "github_pat_sample", private: true, limit: 5000, now: Date.now, ...options };
     this.left = this.options.limit;
     this.resets = this.options.now() + 3_600_000;
     for (const [path, content] of Object.entries(files)) this.set(path, content);
@@ -101,7 +108,7 @@ export class FakeGitHub {
       this.resets = this.options.now() + 3_600_000;
     }
     if (this.left <= 0) return this.answer(403, { message: "API rate limit exceeded" });
-    const repo = { name, private: this.options.private, default_branch: "main", owner: { login: owner } };
+    const repo = { name, private: this.options.private, default_branch: this.options.defaultBranch, owner: { login: owner } };
     if (address === "/user/repos") return this.counted(200, [repo]);
     if (address === "/graphql") return this.many(String(init.body));
     const base = `/repos/${owner}/${name}`;
@@ -109,7 +116,12 @@ export class FakeGitHub {
     const parts = address.slice(base.length + 1).split("/").map(decodeURIComponent);
     const known = (given: string | null | undefined) => given === branch;
     if (parts[0] === "") return this.counted(200, repo);
-    if (parts[0] === "branches") return known(parts.slice(1).join("/")) ? this.counted(200, { name: branch }) : this.counted(404, { message: "Branch not found" });
+    if (parts[0] === "branches") {
+      // One part, as a slash in the name comes encoded.
+      const asked = parts[1]!;
+      if (this.others.has(asked)) return this.counted(200, { name: asked });
+      return known(asked) || this.oldNames.has(asked) ? this.counted(200, { name: branch }) : this.counted(404, { message: "Branch not found" });
+    }
     if (parts[0] === "git" && parts[1] === "trees") return this.tree(parts.slice(2).join("/"), query.has("recursive"), headers["if-none-match"]);
     if (parts[0] === "git" && parts[1] === "blobs") {
       if (method === "POST") return this.writable ? this.counted(201, { sha: "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391" }) : this.counted(403, { message: "Resource not accessible by personal access token" });
@@ -154,6 +166,7 @@ export class FakeGitHub {
   }
 
   private async tree(ref: string, recursive: boolean, etag: string | undefined): Promise<Response> {
+    if (this.others.has(ref)) return this.counted(200, { sha: "other", tree: [{ path: "README.md", type: "blob", sha: "0", size: 1 }], truncated: false });
     const folder = ref === this.options.branch ? "" : this.folders.get(ref);
     if (folder === undefined) return this.counted(404, { message: "Not Found" });
     const now = `W/"${this.version}-${ref}"`;

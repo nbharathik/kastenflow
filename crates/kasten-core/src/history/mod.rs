@@ -15,12 +15,15 @@ mod folder;
 mod guarding;
 mod heal;
 mod held;
+mod kept_log;
 mod locks;
 mod log;
 mod loose;
+mod log_walk;
 mod mend;
 pub(crate) mod merging;
 mod named;
+mod notes_changed;
 mod packing;
 mod plain;
 mod push;
@@ -31,6 +34,7 @@ mod shelter;
 mod span;
 mod start;
 mod trail;
+mod twice;
 mod untrash;
 mod waiting;
 mod worktree;
@@ -58,7 +62,9 @@ pub(crate) use log::COPY_OF;
 pub use log::CommitInfo;
 pub(crate) use mend::{Found, find};
 pub use named::{LABEL_MAX, clean_label};
+pub(crate) use notes_changed::{Edited, NoteChange, Reader};
 pub use packing::Packed;
+pub(crate) use plain::unreachable;
 pub(crate) use push::BEHIND;
 pub use push::{BackupState, BackupStatus};
 pub use remote::check_remote;
@@ -115,6 +121,10 @@ pub struct History {
     left_out: Mutex<BTreeMap<String, String>>,
     /// What is damaged in it, or was (history/damage.rs).
     damage: Mutex<damage::Damage>,
+    /// The last answers of `log` (history/kept_log.rs).
+    logs: Mutex<kept_log::KeptLogs>,
+    /// The last answers of `first_change`.
+    makings: Mutex<kept_log::KeptMakings>,
 }
 
 impl std::fmt::Debug for History {
@@ -145,6 +155,8 @@ impl History {
             root: root.to_owned(),
             left_out: Mutex::default(),
             damage: Mutex::default(),
+            logs: Mutex::default(),
+            makings: Mutex::default(),
         }
     }
 

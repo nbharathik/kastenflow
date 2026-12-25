@@ -174,7 +174,7 @@ describe("what an agent does shows as the chat's own answer", () => {
     await send(box, "Hello");
     expect(await screen.findByText(/OpenCode was not found on this computer/)).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Open Agents settings" })));
-    expect(openAgents).toHaveBeenCalledOnce();
+    expect(openAgents).toHaveBeenCalledTimes(1);
     expect(useChat.getState().threads[id]?.messages.at(-1)).toMatchObject({ role: "assistant", status: "error" });
   });
 

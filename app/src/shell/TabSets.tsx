@@ -6,6 +6,7 @@
 
 import { useRef } from "react";
 
+import { keyTitle } from "../features/shortcuts/store";
 import type { Pane } from "../features/workspace/tabs";
 import { laterPart } from "../lib/later";
 import { IconButton } from "../ui/Button";
@@ -19,7 +20,7 @@ export function TabSets({ pane }: { pane: Pane }) {
   const button = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <IconButton ref={button} icon="layers" label="Tab sets" size="sm" active={open} aria-expanded={open} data-quiet="" className="my-auto" onClick={() => setOpen(!open)} />
+      <IconButton ref={button} icon="layers" label="Tab sets" title={keyTitle("Tab sets", "tab-sets")} size="sm" active={open} aria-expanded={open} data-quiet="" className="my-auto" onClick={() => setOpen(!open)} />
       {open && <TabSetsPanel pane={pane} button={button} onClose={() => setOpen(false)} />}
     </>
   );
