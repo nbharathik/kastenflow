@@ -40,7 +40,7 @@ export function PeekBar({ peek, titleAway }: { peek: Peek; titleAway: boolean })
   const kind = openKind(peek.path);
   const note = useNote(kind === "page" ? peek.path : undefined);
   const page = usePageParts(note, "peek", bar);
-  const board = useBoardParts(kind === "boards" ? peek.path : null);
+  const board = useBoardParts(kind === "boards" ? peek.path : null, null);
   const parts = kind === "boards" ? board : page;
   const more = inPeek(parts.more ?? []);
   const { close } = usePeek.getState();

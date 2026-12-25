@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShell } from "../../../lib/store";
 import type { Found, FoundNotes } from "../../../lib/vault/search-types";
+import { usePlaceRequests } from "../place-requests";
 import { MemoryVault } from "../preview/memory-vault";
 import { derive } from "../store-layout";
 import { useWorkspace } from "../store";
@@ -72,6 +73,17 @@ describe("the palette's text hits", () => {
     await act(async () => later.resolve(found(hit("library/new.md", "a late hit"))));
     expect(screen.getByText("a late hit")).toBeTruthy();
     expect(chosen().textContent).toBe(label);
+  });
+
+  it("finds the words on whiteboards and goes to the very thing that says them", async () => {
+    const client = useWorkspace.getState().client!;
+    const board = await client.createBoard("Glazes", null);
+    const { made } = await client.boardApply(board, [{ kind: "sticky", text: "Ash **celadon**", x: 0, y: 0 }]);
+    await openPalette();
+    type("celadon");
+    fireEvent.click(await screen.findByText("Whiteboard · Glazes"));
+    expect(useWorkspace.getState().place).toEqual({ view: "boards", path: board });
+    expect(usePlaceRequests.getState().board).toMatchObject({ path: board, node: made[0] });
   });
 
   it("lists recent pages under a Recent heading when the box is empty", async () => {

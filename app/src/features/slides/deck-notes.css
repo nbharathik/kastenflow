@@ -3,6 +3,11 @@
   font-size: var(--text-24);
 }
 
+/* A narrow pane of its own, so the page takes the small margins it has in any narrow pane and not those of the deck's wide one. */
+.kasten-deck-notes {
+  container: pane / inline-size;
+}
+
 /* Words only beside the slides: no page icon, no cover and no row of icon buttons over the title. */
 .kasten-deck-notes .kasten-page-icon-wrap,
 .kasten-deck-notes .kasten-page-cover,

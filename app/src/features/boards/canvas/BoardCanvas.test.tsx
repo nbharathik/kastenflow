@@ -10,6 +10,7 @@ import { HIGHLIGHT_DRAG, NOTE_DRAG } from "../../workspace/drag";
 import { settleStats } from "../../workspace/note-stats";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { derive } from "../../workspace/store-layout";
+import { usePeek } from "../../peek/store";
 import { useWorkspace } from "../../workspace/store";
 import { initialLayout } from "../../workspace/tabs";
 import { useBoards } from "../store";
@@ -17,6 +18,7 @@ import { BoardCanvas, BoardView, boardDeps } from "./BoardCanvas";
 import { BoardController } from "./state/controller";
 import { connect } from "./state/gestures";
 import { leaseBoard, rekeyBoard } from "./state/registry";
+import { select } from "./state/store";
 import { mockReactFlow, reportResizes } from "./test/flow-mocks";
 import { placeOn, sideFor } from "./toolbar/ContextMenu";
 import { forgetTrails } from "./trail";
@@ -126,6 +128,19 @@ describe("the whiteboard", () => {
     await waitFor(() => expect(view.container.querySelector(`.react-flow__edge[data-id="${id}"]`)).toBeTruthy());
   });
 
+  it("shows one bar for a selection, also when the connections in it are selected", async () => {
+    const board = new BoardController(MAIN, await vault.board(MAIN), boardDeps(vault, MAIN));
+    const view = render(<BoardView board={board} />);
+    await waitFor(() => expect(view.container.querySelectorAll(".react-flow__edge").length).toBeGreaterThan(0));
+    const edges = board.doc.edges.map((e) => e.id);
+    act(() => select(board.store, ["c1", "c2"], edges));
+    await waitFor(() => expect(screen.getAllByRole("toolbar", { name: "Selection" })).toHaveLength(1));
+    expect(screen.queryByRole("toolbar", { name: "Connection" })).toBeNull();
+    act(() => select(board.store, [], [edges[0]!]));
+    await waitFor(() => expect(screen.getByRole("toolbar", { name: "Connection" })).toBeTruthy());
+    expect(screen.queryByRole("toolbar", { name: "Selection" })).toBeNull();
+  });
+
   it("takes a card off the board with Delete, keeps the note, and undoes it", async () => {
     const { board, node } = await open();
     fireEvent.click(node("c2")!, { shiftKey: true });
@@ -142,13 +157,29 @@ describe("the whiteboard", () => {
     await waitFor(() => expect(node("c2")).toBeNull());
   });
 
-  it("opens a clicked card in the side stack, but not a Shift+click", async () => {
-    const { node } = await open();
+  it("only picks a clicked card, and opens it beside the board with a tap on Space", async () => {
+    const { board, node } = await open();
     fireEvent.click(node("c2")!, { shiftKey: true });
-    expect(useWorkspace.getState().stack).toEqual([]);
+    fireEvent.click(node("s1")!, { shiftKey: true });
+    // One of several: it alone is picked now.
     fireEvent.click(node("c1")!);
-    expect(useWorkspace.getState().stack).toEqual([IDEA]);
-    expect(useWorkspace.getState().stackOpen).toBe(true);
+    await waitFor(() => expect([...board.querySelectorAll<HTMLElement>(".react-flow__node.selected")].map((n) => n.dataset.id)).toEqual(["c1"]));
+    expect(useWorkspace.getState().stack).toEqual([]);
+    expect(usePeek.getState().peek).toBeNull();
+    const tap = () => {
+      fireEvent.keyDown(board, { key: " " });
+      fireEvent.keyUp(board, { key: " " });
+    };
+    tap();
+    expect(usePeek.getState().peek).toEqual({ path: IDEA, mode: "side" });
+    // The same key closes it.
+    tap();
+    expect(usePeek.getState().peek).toBeNull();
+    // Space held for a drag of the view opens nothing.
+    fireEvent.keyDown(board, { key: " " });
+    fireEvent.pointerDown(board, { button: 0 });
+    fireEvent.keyUp(board, { key: " " });
+    expect(usePeek.getState().peek).toBeNull();
     fireEvent.click(node("c2")!, { ctrlKey: true });
     expect(useWorkspace.getState().layout.panes[0]!.tabs.map((t) => t.place.path)).toContain(PLAN);
   });

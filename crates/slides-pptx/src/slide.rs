@@ -1,7 +1,7 @@
 //! A slide part: the background, then the elements in stacking order.
 
 use slides_core::resolve::Rect;
-use slides_core::{Background, Element, Slide};
+use slides_core::{Background, Deck, Element, Slide, shows_field};
 
 use crate::backing::Behind;
 use crate::cx::Cx;
@@ -54,28 +54,20 @@ pub(crate) fn write_background(x: &mut Xml, cx: &mut Cx, background: &Background
     x.close();
 }
 
-/// What the master and the slide's layout draw that shows the number of the slide, when a file has it on the slides
-/// themselves: a field there would count the pages of the file.
-fn number_elements(cx: &Cx) -> Vec<Element> {
-    if !(cx.shared.plain_numbers && cx.deck.present.slide_numbers) {
+/// The slide numbers the master and the slide's layout draw, for a slide that has to say its own.
+fn number_elements(deck: &Deck, slide: &Slide) -> Vec<Element> {
+    if !deck.present.slide_numbers {
         return Vec::new();
     }
-    let theme = &cx.deck.theme;
-    let layout = theme.layout(&cx.layout);
-    let master = theme
-        .master
-        .iter()
-        .filter(|_| !layout.is_some_and(|l| l.hide_master));
-    let own = layout.into_iter().flat_map(|l| &l.elements);
-    let mut out: Vec<Element> = master
+    let layout = deck.theme.layout(&slide.layout);
+    let bare = layout.is_some_and(|layout| layout.hide_master);
+    let master = deck.theme.master.iter().filter(|_| !bare);
+    let own = layout.into_iter().flat_map(|layout| &layout.elements);
+    master
         .chain(own)
-        .filter(|e| slides_core::shows_field(e, "slideNumber"))
+        .filter(|element| shows_field(element, crate::numbers::FIELD))
         .cloned()
-        .collect();
-    for element in &mut out {
-        element.base_mut().locked = true;
-    }
-    out
+        .collect()
 }
 
 /// The title a slide keeps without drawing it, as PowerPoint hides one: a title that is there for
@@ -148,19 +140,19 @@ pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     // So is the name of the section, which a master cannot fill in.
     let mut footer = slides_core::section_elements(cx.deck, slide);
     footer.extend(slides_core::footer_elements(cx.deck, slide));
-    let numbers = number_elements(cx);
-    for (elements, master_number) in [(footer, false), (numbers, true)] {
-        cx.ids.assign(&elements);
-        cx.master_number = master_number;
-        write_all(&mut x, cx, &elements, &Env::default());
+    if cx.shared.plain_numbers {
+        footer.extend(number_elements(cx.deck, slide));
     }
-    cx.master_number = false;
+    if !footer.is_empty() {
+        cx.ids.assign(&footer);
+        cx.theme_drawn = true;
+        write_all(&mut x, cx, &footer, &Env::default());
+        cx.theme_drawn = false;
+    }
     write_unseen_title(&mut x, cx, slide);
     x.close();
     if let Some(tags) = &cx.tags {
-        x.open("p:custDataLst");
-        x.leaf("p:tags", &[("r:id", tags)]);
-        x.close();
+        crate::markers::write_link(&mut x, tags);
     }
     x.close();
     x.open("p:clrMapOvr");

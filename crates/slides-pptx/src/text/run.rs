@@ -12,16 +12,12 @@ use crate::fonts::{self, Face};
 use crate::units::{hundredths, thousandths};
 use crate::xml::Xml;
 
-/// How a slide's number that is written as plain words (see `Shared::plain_numbers`) is known when the file comes back: the
-/// name of a run, which no program shows. One is of the slide's own text, the other of what its master draws.
-pub const NUMBER: &str = "kastenflow-number";
-pub const MASTER_NUMBER: &str = "kastenflow-master-number";
+/// The language text is marked with, which decides spelling and hyphenation in PowerPoint.
+const LANG: &str = "en-US";
 
 /// The look of a run, ready to write.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Props {
-    /// The language of the words, for the spelling.
-    pub lang: String,
     pub size: f64,
     pub bold: bool,
     pub italic: bool,
@@ -44,8 +40,6 @@ pub struct Props {
     /// Whether no extra space is said as well: words in a slot of a master whose own style is
     /// spaced would take that spacing over otherwise.
     pub says_none: bool,
-    /// A name for the run, which only a program reads.
-    pub mark: Option<&'static str>,
 }
 
 fn spaced(theme: &Theme) -> bool {
@@ -143,8 +137,6 @@ pub fn props(cx: &mut Cx, style: &Style, run: &Run, opacity: f64) -> Props {
         None => None,
     };
     Props {
-        mark: None,
-        lang: crate::cx::LANG.to_owned(),
         size: run_size(run, style),
         bold: style.bold || run.bold,
         italic: style.italic || run.italic || run.math,
@@ -179,11 +171,9 @@ impl Props {
     /// then the children in the order the schema fixes: fill, typeface, link.
     pub fn write(&self, x: &mut Xml, tag: &str, link: Option<&Link>) {
         let size = hundredths(self.size).clamp(100, 400_000);
-        x.open(tag).attr("lang", &self.lang);
-        if let Some(name) = self.mark {
-            x.attr("bmk", name);
-        }
-        x.int("sz", size)
+        x.open(tag)
+            .attr("lang", LANG)
+            .int("sz", size)
             .attr("b", if self.bold { "1" } else { "0" })
             .attr("i", if self.italic { "1" } else { "0" });
         if self.underline {
@@ -248,6 +238,17 @@ fn breaks(text: &str) -> Vec<&str> {
     parts
 }
 
+/// The words of a run that is not written as a field.
+pub fn shown(cx: &Cx, run: &Run) -> String {
+    match run.field.as_deref() {
+        Some(crate::numbers::FIELD) if !cx.master => cx.number.to_string(),
+        // The step label is the words of the page being written; without steps it keeps its own.
+        Some("stepLabel") => cx.step_label().unwrap_or_else(|| run.t.clone()),
+        Some(slides_core::DECK_FIELD) => cx.deck.title.clone(),
+        _ => run.t.clone(),
+    }
+}
+
 /// Writes one run: `a:r` for its text, `a:br` where it breaks a line, `a:fld`
 /// for a field. Returns the look of its words, for the paragraph mark.
 pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -> Props {
@@ -267,7 +268,9 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
     } else {
         mark.clone()
     };
-    if run.field.as_deref() == Some("slideNumber") && !cx.shared.plain_numbers {
+    let numbered = run.field.as_deref() == Some(crate::numbers::FIELD);
+    let plain = numbered && !cx.master && cx.shared.plain_numbers;
+    if numbered && !plain {
         let shown = if cx.master {
             run.t.clone()
         } else {
@@ -291,21 +294,7 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
         x.close();
         return mark;
     }
-    // The step label is the words of the page being written; without steps it keeps its own.
-    let shown = match run.field.as_deref() {
-        Some("slideNumber") => cx.number.to_string(),
-        Some("stepLabel") => cx.step_label().unwrap_or_else(|| run.t.clone()),
-        Some(slides_core::DECK_FIELD) => cx.deck.title.clone(),
-        _ => run.t.clone(),
-    };
-    let mut look = look;
-    if run.field.as_deref() == Some("slideNumber") {
-        look.mark = Some(if cx.master_number {
-            MASTER_NUMBER
-        } else {
-            NUMBER
-        });
-    }
+    let shown = shown(cx, run);
     for (n, part) in breaks(&shown).into_iter().enumerate() {
         if n > 0 {
             x.open("a:br");

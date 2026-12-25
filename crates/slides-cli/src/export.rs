@@ -11,7 +11,7 @@ use std::path::{Component, Path, PathBuf};
 use slides_pptx::{Media, Options, StepsMode, export_with, pages};
 
 use crate::args::Args;
-use crate::commands::Failure;
+use crate::commands::{Failure, count};
 use crate::{deckfile, drawn, refs};
 
 /// The pictures of a deck, read from a folder and never from outside it.
@@ -62,6 +62,11 @@ fn steps_mode(args: &Args) -> Result<StepsMode, Failure> {
 
 pub fn run(args: &Args) -> Result<(), Failure> {
     let (deck_path, out) = drawn::paths(args, "export")?;
+    if args.has("step") {
+        return Err(Failure::Usage(
+            "export takes --steps; --step is for `slides render`".to_owned(),
+        ));
+    }
     // PDF, PNG pictures and the offline web page are drawn by a browser; PowerPoint is written.
     if let Some(format) = drawn::Format::of(args, out.as_deref())? {
         return drawn::export(args, &deck_path, out, format);
@@ -100,9 +105,10 @@ pub fn run(args: &Args) -> Result<(), Failure> {
         format!(" from {} in the deck", deck.slides.len())
     };
     println!(
-        "Wrote {} ({written} slides{from}, {} warnings)",
+        "Wrote {} ({}{from}, {})",
         out.display(),
-        exported.warnings.len()
+        count(written, "slide"),
+        count(exported.warnings.len(), "warning")
     );
     Ok(())
 }

@@ -70,6 +70,7 @@ fn edit<T>(
             )));
         }
         let mut frame = Frame {
+            theme,
             x,
             y,
             w,

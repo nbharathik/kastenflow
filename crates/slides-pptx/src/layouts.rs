@@ -121,13 +121,13 @@ pub fn write_slot(x: &mut Xml, cx: &mut Cx, slot: &Slot) {
         }
         x.open("a:r");
         x.open("a:rPr")
-            .attr("lang", crate::cx::LANG)
+            .attr("lang", "en-US")
             .attr("dirty", "0")
             .close();
         x.text_element("a:t", prompt);
         x.close();
         x.open("a:endParaRPr")
-            .attr("lang", crate::cx::LANG)
+            .attr("lang", "en-US")
             .attr("dirty", "0")
             .close();
         x.close();

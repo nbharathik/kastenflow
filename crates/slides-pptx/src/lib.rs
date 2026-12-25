@@ -24,6 +24,7 @@ mod markers;
 mod master;
 mod media;
 mod notes;
+mod numbers;
 mod package;
 mod presentation;
 mod props;
@@ -367,12 +368,12 @@ pub fn export_with(
         images,
         warnings,
         kept,
-        animation_tags,
+        shape_tags,
         ..
     } = shared;
     images.add_to(&mut package);
-    for (n, xml) in animation_tags.into_iter().enumerate() {
-        let name = format!("ppt/tags/animation{}.xml", n + 1);
+    for (n, xml) in shape_tags.into_iter().enumerate() {
+        let name = format!("ppt/tags/shape{}.xml", n + 1);
         package.add(&name, package::CT_TAGS, xml);
     }
     kept.add_to(&mut package);

@@ -65,7 +65,7 @@ pub struct Refs {
 fn write_text_defaults(x: &mut Xml) {
     x.open("p:defaultTextStyle");
     x.open("a:defPPr");
-    x.open("a:defRPr").attr("lang", crate::cx::LANG).close();
+    x.open("a:defRPr").attr("lang", "en-US").close();
     x.close();
     for level in 1..=9 {
         x.open(&format!("a:lvl{level}pPr"))

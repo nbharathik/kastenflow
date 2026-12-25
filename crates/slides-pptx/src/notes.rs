@@ -152,13 +152,13 @@ fn write_paragraph(x: &mut Xml, text: &str) {
     x.open("a:p");
     if text.is_empty() {
         x.open("a:endParaRPr")
-            .attr("lang", crate::cx::LANG)
+            .attr("lang", "en-US")
             .attr("dirty", "0")
             .close();
     } else {
         x.open("a:r");
         x.open("a:rPr")
-            .attr("lang", crate::cx::LANG)
+            .attr("lang", "en-US")
             .attr("dirty", "0")
             .close();
         x.text_element("a:t", text);
@@ -307,7 +307,7 @@ pub fn write_master(cx: &mut Cx) -> Vec<u8> {
                     x.open("a:pPr").int("lvl", 1).close();
                 }
                 x.open("a:r");
-                x.open("a:rPr").attr("lang", crate::cx::LANG).close();
+                x.open("a:rPr").attr("lang", "en-US").close();
                 x.text_element("a:t", level);
                 x.close();
                 x.close();

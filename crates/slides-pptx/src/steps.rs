@@ -125,11 +125,7 @@ pub fn animates(slide: &Slide) -> bool {
             return false;
         }
         match el {
-            // A text that comes in by itself brings all its paragraphs with it.
-            Element::Text(_) | Element::Shape(_) => {
-                !(slides_core::shows_field(el, "stepLabel")
-                    || builds(el.text(), clicks) && states().any(|s| s == StepState::Hidden))
-            }
+            Element::Text(_) | Element::Shape(_) => !slides_core::shows_field(el, "stepLabel"),
             _ => {
                 let mut still = el.clone();
                 still.base_mut().step_states.clear();

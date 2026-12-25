@@ -178,12 +178,7 @@ fn pieces(p: &Node, level: &Level, env: &TextEnv, sink: &mut dyn TextSink) -> Ve
         let (text, field) = match child.name.as_str() {
             "a:r" => (
                 child.child("a:t").map(|t| t.text()).unwrap_or_default(),
-                // The number of a slide that an export of ours wrote as plain words.
-                child
-                    .child("a:rPr")
-                    .and_then(|pr| pr.attr("bmk"))
-                    .filter(|name| *name == crate::text::run::NUMBER)
-                    .map(|_| "slideNumber".to_owned()),
+                None,
             ),
             "a:br" => ("\n".to_owned(), None),
             "a:fld" => {

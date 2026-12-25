@@ -98,7 +98,7 @@ fn write_text_styles(x: &mut Xml, cx: &mut Cx) {
     x.close();
     x.open("p:otherStyle");
     x.open("a:defPPr");
-    x.open("a:defRPr").attr("lang", crate::cx::LANG).close();
+    x.open("a:defRPr").attr("lang", "en-US").close();
     x.close();
     for level in 0..9 {
         write_level(
@@ -151,6 +151,7 @@ pub fn write(cx: &mut Cx, layouts: usize) -> Vec<u8> {
         .theme
         .master
         .iter()
+        // So is the number, where the pages of the file are not numbered as the slides are.
         .filter(|e| draws_number(cx) || !shows_field(e, "slideNumber"))
         // The section is written on the slides themselves: it is another on each.
         .filter(|e| !shows_field(e, SECTION_FIELD))

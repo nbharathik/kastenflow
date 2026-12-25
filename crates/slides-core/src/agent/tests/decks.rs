@@ -78,6 +78,34 @@ fn a_title_slide_of_the_outline_becomes_the_cover_and_pictures_take_their_slot()
 }
 
 #[test]
+fn a_quotation_of_an_outline_written_from_a_deck_stays_the_quotation() {
+    let mut kit = Kit::new();
+    let outline = "# D\n\n## Make it work, then make it right. <!-- layout: quote -->\nKent Beck\n\n## Less is more. <!-- layout: quote -->\n\n## Kent Beck <!-- layout: quote -->\n> Make it fast.\n";
+    let made = kit.ok("create_deck", json!({ "outline": outline }));
+    let deck = kit.deck(made["deck"].as_str().unwrap());
+    let slots = |slide: usize| -> Vec<(String, String)> {
+        deck.slides[slide]
+            .elements
+            .iter()
+            .filter_map(|e| Some((e.base().placeholder.clone()?, e.text()?.plain_text())))
+            .collect()
+    };
+    let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    assert_eq!(
+        slots(1),
+        [
+            pair("quote", "Make it work, then make it right."),
+            pair("caption", "Kent Beck")
+        ]
+    );
+    assert_eq!(slots(2), [pair("quote", "Less is more.")]);
+    assert_eq!(
+        slots(3),
+        [pair("quote", "Make it fast."), pair("caption", "Kent Beck")]
+    );
+}
+
+#[test]
 fn an_outline_that_cannot_be_laid_out_is_refused_with_the_fix() {
     let mut kit = Kit::new();
     assert!(kit.err("create_deck", json!({})).contains("`outline`"));

@@ -28,8 +28,8 @@ Commands:
   export <deck> -o <out.pptx> [--assets DIR] [--steps expand|final|animate]
                                           write the deck as an editable PowerPoint file; a
                                           slide with steps is a slide for each state, or
-                                          with --steps final only the last one, or with
-                                          --steps animate one with PowerPoint animations
+                                          with --steps final only the last one, and with
+                                          --steps animate one slide with animations
   export <deck> -o <out.pdf|out.png|out.html> [--format F] [--assets DIR] [--steps final|each]
          [--notes] [--slide N] [--scale S]
                                           draw the deck with Chrome or Chromium: a PDF (a page
@@ -45,7 +45,7 @@ Commands:
                                           make a deck from a PowerPoint file; its pictures go
                                           to assets/ under DIR, and what could not be kept
                                           exactly is listed. --previews has LibreOffice draw
-                                          a picture of each object kept as it was (a chart,
+                                          a picture of each object kept as it was (such as
                                           a diagram), so the deck can show it
   lint <deck> [--json] [--estimate]       the problems in a deck (overlaps, text that does not
                                           fit, contrast ...); exits 1 if there are errors. Text
@@ -60,7 +60,20 @@ Options:
   -V, --version    the version
 ";
 
+/// A reader that has seen enough (`slides ops | head`) is no fault of this program: it stops without a word.
+fn stop_quietly_when_nobody_reads() {
+    let usual = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let said = info.payload().downcast_ref::<String>();
+        if said.is_some_and(|s| s.starts_with("failed printing to stdout")) {
+            std::process::exit(0);
+        }
+        usual(info);
+    }));
+}
+
 fn main() {
+    stop_quietly_when_nobody_reads();
     let args = match Args::parse(std::env::args().skip(1)) {
         Ok(args) => args,
         Err(message) => fail(2, &message),

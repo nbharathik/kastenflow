@@ -43,6 +43,8 @@ mod batch_decide;
 mod batch_person;
 mod batch_rollback;
 mod bibliography;
+mod board_notes;
+pub use board_notes::{MadeNote, Turned};
 mod board_refusals;
 mod board_stats;
 mod boards;
@@ -186,8 +188,10 @@ mod tag_lists;
 mod tag_many;
 pub mod tag_props;
 mod tag_rename;
+mod task_many;
 mod tidy;
 pub use tag_rename::TagRename;
+mod things_search;
 mod thoughts;
 mod trash_agent;
 mod trashing;
@@ -251,6 +255,7 @@ pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
+pub use latex_cite::KeptReferences;
 pub use latex_pack::{PaperFile, PaperPack};
 pub use parity::{NoteTasks, TaskSet};
 pub use placing::Placed;
@@ -272,6 +277,9 @@ pub use skills_add::SkillChoice;
 pub use source_notes::{SourceChapter, SourceNotes};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
+pub use task_many::{
+    DayChange, MAX_TASK_CHANGES, NextWritten, PageChange, TasksChanged, TodoChange,
+};
 pub use thoughts::KeptThought;
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
 pub use undo_page::UndonePage;
@@ -621,9 +629,10 @@ impl Kasten {
                 self.commit_edits_held(history)?;
                 // A batch is undone as one step, and a failed one puts back
                 // only the files it wrote: changes made outside go in first,
-                // for a person's batch as for an agent's. So does a move of a
-                // deck: its undo gives back the bytes that were moved.
-                if actor.is_agent() || matches!(op, "batch" | "move_deck") {
+                // for a person's batch (and to-dos changed together) as for an
+                // agent's. So does a move of a deck: its undo gives back the
+                // bytes that were moved.
+                if actor.is_agent() || matches!(op, "batch" | "change_tasks" | "move_deck") {
                     self.commit_external_held(history)?;
                 } else {
                     self.outside_goes_first(history);

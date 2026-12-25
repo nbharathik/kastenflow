@@ -28,19 +28,21 @@ function landed(note: NoteFile): void {
 /** The last change waiting for each page. */
 const turns = new Map<string, Promise<unknown>>();
 
-/** Changes to the to-dos of one page come one after the other, each on what the one before it wrote. The list is read
- * again after the last. The app waits for them before it closes. */
-function inTurn<T>(path: string, change: () => Promise<T>): Promise<T> {
-  const mine = track((turns.get(path) ?? Promise.resolve()).then(change));
+/** Changes to the to-dos of one page come one after the other, each on what the one before it wrote; one to several pages
+ * waits for its turn on all of them. The list is read again after the last. The app waits for them before it closes. */
+export function inTurn<T>(on: string | readonly string[], change: () => Promise<T>): Promise<T> {
+  const paths = typeof on === "string" ? [on] : on;
+  const mine = track(Promise.all(paths.map((path) => turns.get(path))).then(change));
   const last = mine
     // Whoever asked for the change says why it failed; the next one goes on.
     .catch(() => {})
     .then(() => {
-      if (turns.get(path) !== last) return;
-      turns.delete(path);
+      const over = paths.filter((path) => turns.get(path) === last);
+      if (over.length === 0) return;
+      for (const path of over) turns.delete(path);
       return useTaskRows.getState().load();
     });
-  turns.set(path, last);
+  for (const path of paths) turns.set(path, last);
   return mine;
 }
 

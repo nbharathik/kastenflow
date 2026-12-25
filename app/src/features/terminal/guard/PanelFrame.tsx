@@ -6,6 +6,7 @@ import "./guard.css";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { IconButton } from "../../../ui/Button";
+import { cornerChanged } from "../../chat/button-spot";
 import { focusMovedOn, placeOf, returnTo } from "../../../ui/place";
 
 export interface PanelProps {
@@ -41,6 +42,11 @@ export function PanelFrame({ title, takeFocus = false, onClose, actions, foot, c
       if (wanted && !focusMovedOn(mine)) returnTo(place);
     };
   }, [wanted, place]);
+  const hasFoot = Boolean(foot);
+  useEffect(() => {
+    cornerChanged();
+    return cornerChanged;
+  }, [hasFoot]);
   return (
     <section
       ref={box}
@@ -61,7 +67,7 @@ export function PanelFrame({ title, takeFocus = false, onClose, actions, foot, c
         <IconButton icon="close" size="sm" label="Close" onClick={onClose} />
       </header>
       <div className="kg-panel-body">{children}</div>
-      {foot && <footer className="kg-panel-foot">{foot}</footer>}
+      {foot && <footer className="kg-panel-foot" data-corner-bar="">{foot}</footer>}
     </section>
   );
 }

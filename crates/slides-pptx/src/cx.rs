@@ -33,7 +33,7 @@ pub struct Shared<'m> {
     /// The parts that `raw` elements from an import keep, to be added to the package.
     pub kept: Kept,
     /// The tags of pictures that were animations, a part each.
-    pub animation_tags: Vec<Vec<u8>>,
+    pub shape_tags: Vec<Vec<u8>>,
     /// Whether slide numbers are written as words. PowerPoint counts the pages of the file, so where those are not the deck's own
     /// numbers (a page for each step, a hidden slide on the way) a field would show another number than the slide has.
     pub plain_numbers: bool,
@@ -47,7 +47,7 @@ impl<'m> Shared<'m> {
             warnings: Vec::new(),
             slide_parts: HashMap::new(),
             kept: Kept::default(),
-            animation_tags: Vec::new(),
+            shape_tags: Vec::new(),
             plain_numbers: false,
         }
     }
@@ -109,12 +109,12 @@ pub struct Cx<'a, 'm> {
     pub number: u32,
     /// The step being drawn; None draws every element as it is styled.
     pub step: Option<u32>,
-    /// Whether what is being written is a number the master would draw, written on the slide itself.
-    pub master_number: bool,
     /// Whether the clicks of the slide are written as animations (`StepsMode::Animate`).
     pub animate: bool,
     /// The relationship to the part that holds the page's tags, if it has any.
     pub tags: Option<String>,
+    /// Whether what is being written on the slide is drawn by the theme, and not by the slide.
+    pub theme_drawn: bool,
     /// How much of its colour the element being written keeps after the steps around it
     /// dim it: 1 for one that is not dimmed, the theme's dimmed opacity for one that is (and
     /// what a dimmed group holds is dimmed twice over if it is dimmed itself). A file has no
@@ -135,9 +135,6 @@ pub struct Cx<'a, 'm> {
     fields: u32,
 }
 
-/// What every text is marked with here; the package puts the language the deck says in its place.
-pub const LANG: &str = "en-US";
-
 impl<'a, 'm> Cx<'a, 'm> {
     pub fn new(deck: &'a Deck, shared: &'a mut Shared<'m>) -> Cx<'a, 'm> {
         Cx {
@@ -149,11 +146,11 @@ impl<'a, 'm> Cx<'a, 'm> {
             element: None,
             layout: String::new(),
             master: false,
-            master_number: false,
             number: 1,
             step: None,
             animate: false,
             tags: None,
+            theme_drawn: false,
             dim: 1.0,
             backing: Backings::default(),
             under: Behind::Page,
@@ -229,6 +226,13 @@ impl<'a, 'm> Cx<'a, 'm> {
                 .replace("{n}", &step.to_string())
                 .replace("{total}", &slide.steps.to_string())
         })
+    }
+
+    /// Adds a part of tags for a shape, and gives back the relationship to it.
+    pub fn shape_tag(&mut self, part: Vec<u8>) -> String {
+        self.shared.shape_tags.push(part);
+        let target = format!("../tags/shape{}.xml", self.shared.shape_tags.len());
+        self.rels.add(crate::rels::TAGS, &target)
     }
 
     /// A fresh id for a slide-number field, which PPTX wants as a GUID.

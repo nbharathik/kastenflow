@@ -260,6 +260,14 @@ describe("adding an image to the slide", () => {
 });
 
 describe("the keyboard", () => {
+  it("goes from the search to the pictures with the arrow down", async () => {
+    await mountGallery({ images: [wide, chart, photo] });
+    const search = screen.getByRole("searchbox", { name: "Search images" });
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(screen.getByRole("listbox", { name: "Images" }));
+    expect(option(ATTENTION).getAttribute("aria-selected")).toBe("true");
+  });
+
   it("walks the grid, keeps the picked image in aria-activedescendant, and Escape closes", async () => {
     const kit = await mountGallery({ images: [wide, chart, photo] });
     const list = screen.getByRole("listbox", { name: "Images" });
