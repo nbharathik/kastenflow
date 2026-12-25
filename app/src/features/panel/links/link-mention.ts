@@ -6,8 +6,8 @@ type Range = [start: number, end: number];
 
 const WORD_START = /^[\p{L}\p{N}_]/u;
 const WORD_END = /[\p{L}\p{N}_]$/u;
-/** Scripts written without spaces: a word of theirs has no edge to look for. */
-const UNSPACED = "\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Myanmar}\\p{Script=Khmer}\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ー";
+/** Scripts whose words stand inside longer runs, without a space: they have no edge to look for. */
+const UNSPACED = "\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Myanmar}\\p{Script=Khmer}\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}ー";
 const UNSPACED_START = new RegExp(`^[${UNSPACED}]`, "u");
 const UNSPACED_END = new RegExp(`[${UNSPACED}]$`, "u");
 
