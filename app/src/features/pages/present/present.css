@@ -148,12 +148,6 @@
   padding-block: 4vh;
 }
 
-/* A pane contains its layout for its container queries, which would make it
-   the frame for the fixed page and clip it; not while it presents. */
-.kasten-pane:has(.kasten-page.is-presenting) {
-  container-type: normal;
-}
-
 /* The progress and the way out: faint until the pointer comes near, and a
    moment after the slide changes. */
 .kasten-present-hud {
