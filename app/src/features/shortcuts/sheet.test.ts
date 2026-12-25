@@ -55,4 +55,10 @@ describe("the sheet of all keys", () => {
     expect(textUseOf("Mod+Alt+2")).toBe("Headings");
     expect(textUseOf("Mod+J")).toBeNull();
   });
+
+  it("puts the board's keys first for a board shown inside a page", () => {
+    const groups = sheetGroups({ view: "page", path: "a.md" }, { keymap: {}, overrides: {}, letters: true, deck: [], here: "board" });
+    expect(groups[0]).toMatchObject({ spot: "board", here: true });
+    expect(groups.filter((group) => group.here)).toHaveLength(1);
+  });
 });

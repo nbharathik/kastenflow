@@ -17,6 +17,7 @@ pub mod files;
 pub mod log;
 mod mirror;
 mod out_dirs;
+pub mod pack;
 pub mod paths;
 pub mod pinned;
 pub mod preview;
