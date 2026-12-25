@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { fetchPutOff } from "../../lib/later";
 import { useShell } from "../../lib/store";
 import { AppShell } from "../../shell/AppShell";
 import { usePrefs } from "../workspace/prefs";
@@ -10,6 +11,9 @@ import { derive } from "../workspace/store-layout";
 import { initialLayout } from "../workspace/tabs";
 import { loadPagesBar } from "../pick/PagesBar";
 import { LibraryView } from "./LibraryView";
+
+// As once the window has rested a moment.
+beforeAll(fetchPutOff);
 
 const SEED = {
   "library/welcome.md": "---\nid: W1\ntitle: Welcome\nicon: 👋\ntags: [guide]\n---\nHello [[Roadmap]].\n",
@@ -34,7 +38,7 @@ const fromAll = (name: string) => {
   fireEvent.click(screen.getByRole("option", { name }));
 };
 
-/** Opens the app on `seed` and goes to the Card Library from the sidebar. */
+/** Opens the app on `seed` and goes to All notes from the sidebar. */
 async function openLibrary(seed: Record<string, string> = SEED, prepare?: (vault: MemoryVault) => void) {
   vault = new MemoryVault(seed);
   prepare?.(vault);
@@ -42,7 +46,7 @@ async function openLibrary(seed: Record<string, string> = SEED, prepare?: (vault
   usePrefs.setState({ navPinned: ["library"] });
   render(<AppShell connect={async () => ({ client: vault })} />);
   const sidebar = await screen.findByRole("navigation", { name: "Sidebar" });
-  await act(async () => fireEvent.click(within(sidebar).getByRole("button", { name: "Card Library" })));
+  await act(async () => fireEvent.click(within(sidebar).getByRole("button", { name: "All notes" })));
   return screen.getByRole("searchbox", { name: "Find a card" });
 }
 
@@ -59,13 +63,20 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** Shows one type only, through the filter button. */
+const onlyType = (type: string) => {
+  fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Type/ }));
+  fireEvent.click(screen.getByRole("option", { name: type }));
+};
+
 /** How many the Library holds, after its name. */
 const total = () => document.querySelector(".ui-panebar-count")?.textContent;
 
-describe("Card Library", () => {
+describe("All notes", () => {
   it("shows every note as a card with the total count, search box focused", async () => {
     const search = await openLibrary();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Card Library");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("All notes");
     expect(total()).toBe("5");
     expect(titles().sort()).toEqual(["An idea", "Demo project", "Diff metric", "Roadmap", "Welcome"]);
     expect(document.activeElement).toBe(search);
@@ -246,12 +257,12 @@ describe("Card Library", () => {
 
   it("filters by type, and clears filters when nothing matches", async () => {
     const search = await openLibrary();
-    fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+    onlyType("Cards");
     expect(titles().sort()).toEqual(["An idea", "Diff metric"]);
     expect(JSON.parse(localStorage.getItem("kasten.library")!).filters.kind).toBe("card");
     fireEvent.change(search, { target: { value: "nothing like this" } });
-    expect(await screen.findByText("No cards match. Try fewer filters.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("No card matches “nothing like this” and the filter that is on")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
     await expect.poll(total).toBe("5");
     expect(titles()).toHaveLength(5);
     expect((search as HTMLInputElement).value).toBe("");
@@ -261,7 +272,7 @@ describe("Card Library", () => {
     const search = await openLibrary();
     // Nothing to keep until the Library is searched or filtered.
     expect(screen.queryByRole("button", { name: "Save as collection" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+    onlyType("Cards");
     fireEvent.change(search, { target: { value: "diff" } });
     await within(grid()).findByRole("option", { name: "Diff metric" });
     fireEvent.click(screen.getByRole("button", { name: "Save as collection" }));

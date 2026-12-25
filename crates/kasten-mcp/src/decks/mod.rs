@@ -16,7 +16,7 @@ mod code_window;
 pub mod context;
 mod from_note;
 #[cfg(feature = "render")]
-mod gate;
+pub(crate) mod gate;
 mod instructions;
 mod marks;
 mod pptx;
@@ -36,4 +36,4 @@ pub mod words;
 
 pub(crate) use adapt::is_tool;
 pub(crate) use instructions::instructions;
-pub(crate) use run::call_in;
+pub(crate) use run::{call_in, placing};

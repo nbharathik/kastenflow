@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Button, IconButton } from "../../ui/Button";
 import { fixAction } from "./fixable";
 import { arrowFocus } from "./list-keys";
+import { plainWords } from "./plain-words";
 import type { DocFile, Diagnostic, Severity } from "./types";
 
 interface Props {
@@ -109,7 +110,9 @@ function Row({ d, file }: { d: Diagnostic; file: string }) {
     <>
       <span className="latex-problem-kind">{WORD[d.severity]}</span>
       <span className="latex-problem-place">{d.line === null ? file : `${file}:${d.line}`}</span>
-      <span className="latex-problem-text">{d.message}</span>
+      <span className="latex-problem-text" title={d.message}>
+        {plainWords(d)}
+      </span>
     </>
   );
 }

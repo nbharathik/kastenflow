@@ -140,6 +140,10 @@ likes. This needs history to be on: without it, each change is weighed by itself
 
 At most 100 changes of one agent wait in Review at a time.
 
+A plan for a whole project (**Organise with AI…**, or the `organise_project` tool)
+waits in every mode, Autonomous too. **Look at the plan** opens it; only what you
+tick there is made, as one change with one undo.
+
 ## Checkpoints and going back
 
 Before an autonomous session's first change, and before any batch of more than 20
@@ -154,9 +158,10 @@ changes, KastenFlow notes a **restore point**.
 
 ## Undo this chat's changes
 
-When the chat has made changes, its header offers **Undo this chat's changes**. This
-holds for a coding agent such as Claude Code in the chat too: all its messages in one
-chat are one session, also after you restart KastenFlow.
+When the chat has made changes, a line under the answer and the chat's **…** menu offer
+**Undo this chat's changes**. This holds for a coding agent such as Claude Code in the chat
+too, and for a chat in which you switched from one AI to another: all of its changes go, also
+after you restart KastenFlow.
 
 - Five changes or fewer are taken back at once, with **Undo the undo** in the
   notice.

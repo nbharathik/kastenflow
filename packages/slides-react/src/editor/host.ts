@@ -31,6 +31,15 @@ export type SaveOutcome =
   /** The file changed since the editor read it. `theirs` is what is there now; `copy` is where the editor's text was kept, if the host kept it. */
   | { status: "conflict"; theirs: string; copy?: string | null };
 
+/** The Undo of a notice about something just done. */
+export interface NoticeUndo {
+  label: "Undo";
+  /** Takes it back; answers whether that worked. */
+  run(): boolean;
+  /** Whether it still can: nothing else was changed since. */
+  fits(): boolean;
+}
+
 /** An image the host holds, with what it remembers of it. Everything past `name` is optional: a host tells what it knows. */
 export interface HostImage {
   /** The path a deck stores in an image element's `src`. */
@@ -72,6 +81,8 @@ export interface ImageUse {
   boards: { path: string; title: string }[];
   /** Decks that show it: the slides (from 1) and whether the deck's theme does. */
   decks: { path: string; title: string; slides: { number: number; id: string }[]; theme: boolean }[];
+  /** Animations that are given it as an input. */
+  animations?: { path: string; title: string }[];
 }
 
 /**
@@ -374,8 +385,11 @@ export interface SlidesHost {
   systemFonts?(): Promise<string[]>;
   /** The words, of those given, that the system's dictionary does not know. Left out, the spelling check asks the browser's own checker. */
   misspelled?(words: string[]): Promise<string[]>;
-  /** Tells the person something short; `"failed"` for something that went wrong, which should stay until it is read. */
-  notify?(message: string, how?: "failed"): void;
+  /**
+   * Tells the person something short; `"failed"` for something that went wrong, which should stay until it is read. With a `NoticeUndo` the
+   * notice has an Undo button; a host whose notices have no buttons shows the words alone.
+   */
+  notify?(message: string, how?: "failed" | NoticeUndo): void;
   /**
    * Opens the presenter's window and resolves to the link to it, or null when it could not be opened. Without this the
    * editor opens a browser window on the page's own address (`?presenter=…`), which the page has to show as the presenter's view.

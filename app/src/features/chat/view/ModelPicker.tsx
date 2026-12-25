@@ -14,6 +14,7 @@ import { useChat } from "../store";
 import type { ComposerThread } from "../thread";
 import type { ChatKind } from "../types";
 import { Icon } from "../../../ui/Icon";
+import { Words } from "../../../ui/Words";
 import { AdvancedPopover } from "./AdvancedPopover";
 import { ChangesChoice, useChanges } from "./ChangesChoice";
 import { ModelList } from "./ModelList";
@@ -107,7 +108,7 @@ export function ModelPicker({ thread }: { thread: ComposerThread }) {
               else openProviders();
             }}
           >
-            {agent ? "Manage coding agents…" : "Manage AI providers…"}
+            <Words room="Manage coding agents…">{agent ? "Manage coding agents…" : "Manage AI providers…"}</Words>
           </button>
         </Popup>
       )}

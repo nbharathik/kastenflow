@@ -1,6 +1,7 @@
 import type { StoryEntry } from "@kasten-slides/wasm";
 import { type KeyboardEvent, memo, useRef, useState } from "react";
 
+import { FoldBox } from "../../../../lib/FoldBox";
 import { IconButton } from "../../../../ui/Button";
 import { Icon } from "../../../../ui/Icon";
 import { LayoutPicker } from "./LayoutPicker";
@@ -161,6 +162,7 @@ export const RowEditor = memo(function RowEditor({ row, index, count, slide, sli
                 onChange={(evidence, typed) => actions.edit(key, { evidence }, typed === null ? null : `evidence ${typed}`)}
               />
             </div>
+            <FoldBox open={notesOpen}>
             <div className="sb-foot">
               <button type="button" className="sb-notes" aria-expanded={notesOpen} aria-label={`Notes of slide ${index + 1}`} onClick={() => setNotesOpen(!notesOpen)}>
                 <Icon name="chevron" className={`size-3 ${notesOpen ? "rotate-90" : ""}`} />
@@ -171,10 +173,11 @@ export const RowEditor = memo(function RowEditor({ row, index, count, slide, sli
               </span>
             </div>
             {notesOpen && (
-              <div data-field="notes" className="sb-said">
+              <div data-fold-body="" data-field="notes" className="sb-said">
                 <WordsEditor blocks={notes} first="words" label={`Notes of slide ${index + 1}`} placeholder="What you say on this slide" onChange={(blocks, typed) => actions.edit(key, { notes: blocks.join("\n\n") }, typed === null ? null : `notes ${typed}`)} />
               </div>
             )}
+            </FoldBox>
           </>
         )}
       </div>

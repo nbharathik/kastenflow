@@ -14,6 +14,12 @@ export const clientName = (client: string): string => CLIENTS[client] ?? client;
 /** Works in a copy whose changes are neither brought in nor let go. */
 export const copyWaits = (session: GuardSession): boolean => session.copy !== null && !session.copySettled;
 
+/** The sessions nobody saw the end of: a copy that waits, and the newest one when the app went while it worked. */
+export function leftToSee(all: readonly GuardSession[]): GuardSession[] {
+  const newest = all.reduce<GuardSession | null>((last, s) => (last && last.started >= s.started ? last : s), null);
+  return all.filter((s) => s.ended !== null && (copyWaits(s) || (s === newest && s.cutShort && s.client !== "shell")));
+}
+
 /** What the bar says after the session's name; null when there is nothing to have a bar for. */
 export function barWords(report: GuardReport | null): string[] | null {
   const shell = report?.session.client === "shell";

@@ -196,12 +196,20 @@
 }
 
 .kasten-card-bar button {
+  position: relative;
   display: grid;
   place-items: center;
   width: 22px;
   height: 22px;
   border-radius: var(--radius-lg);
   color: var(--color-muted);
+}
+
+/* At least 24 px to press, without a larger look. */
+.kasten-card-bar button::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
 }
 
 .kasten-card-bar button:hover {
@@ -320,11 +328,11 @@
   color: inherit;
 }
 
-/* Easier to hit than it looks. */
+/* At least 24 px to press, without a larger look. */
 .kasten-stale-mark button::before {
+  content: "";
   position: absolute;
   inset: -3px;
-  content: "";
 }
 
 .kasten-stale-mark button:hover {

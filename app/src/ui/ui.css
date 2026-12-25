@@ -360,8 +360,18 @@
     align-items: flex-start;
     justify-content: center;
     padding: 6vh 24px 24px;
+  }
+  /* What dims the window is a layer of its own, so that a panel that was seen already does not fade in with it (a peek moved to the centre). */
+  .ui-overlay::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
     background: var(--color-scrim);
-    animation: kasten-fade var(--motion-fast) var(--ease-standard);
+    transition: opacity var(--motion-base) var(--ease-standard);
+    @starting-style {
+      opacity: 0;
+    }
   }
   /* Taken away: a copy fades out (lib/presence.ts), the panel with it. */
   .ui-overlay[data-state="closing"] {
@@ -384,7 +394,20 @@
     background: var(--color-canvas);
     box-shadow: var(--shadow-modal);
     outline: none;
-    animation: kasten-rise var(--motion-fast) var(--ease-standard);
+  }
+  /* The way in of every panel in an overlay: a transition, so that closing one turns it round from where it is seen. */
+  .ui-overlay > .ui-modal,
+  .ui-overlay > .kasten-palette,
+  .ui-overlay > .kasten-shortcuts,
+  .ui-overlay > .kasten-gallery,
+  .ui-overlay > .kasten-whatsnew {
+    transition:
+      opacity var(--motion-base) var(--ease-standard),
+      translate var(--motion-base) var(--ease-standard);
+    @starting-style {
+      opacity: 0;
+      translate: 0 var(--motion-rise);
+    }
   }
   /* A small dialog: a question or a short form. */
   .ui-dialog {

@@ -39,7 +39,7 @@ class CalloutView implements NodeView {
     main.append(this.label, this.contentDOM);
     this.arrow = foldButton("kasten-callout-arrow", (beside) => (beside ? this.fold.flipBeside() : this.fold.flip()));
     this.dom.append(this.icon, main, this.arrow);
-    this.fold = Fold.of(node, view, getPos, node.attrs.fold !== "-", () => this.render());
+    this.fold = Fold.of(node, view, getPos, node.attrs.fold !== "-", () => this.render(), { block: this.dom, body: this.contentDOM });
     this.render();
   }
 

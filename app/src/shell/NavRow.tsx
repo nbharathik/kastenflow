@@ -23,7 +23,7 @@ export function useActive(id: string): boolean {
 
 /** Opens a view the way asked. */
 export function openView(id: string, how: OpenHow = "here"): void {
-  // With a deck open in a tab, Slides brings that tab forward rather than replacing it with the list of decks.
+  // From inside a deck, the page of all decks takes a tab of its own.
   if (id === "slides") return goToSlides(how);
   // Settings is a window over the app, so there is no tab or pane to open it in.
   if (id === "settings") return openSettingsAt();

@@ -23,6 +23,7 @@ pub fn list_proposals(state: State<'_, OpenVault>) -> Result<Vec<Proposal>, Stri
 #[tauri::command(async)]
 pub fn accept_proposal(state: State<'_, OpenVault>, id: String) -> Result<Value, String> {
     state.run(|k| {
+        super::plans::not_unseen(k, &id)?;
         k.commit_edits()?;
         k.accept_proposal(&id, &owner(), Instant::now())
     })
@@ -75,11 +76,20 @@ pub fn happened(
     state.run(|k| k.happened(&since, to.as_deref(), project.as_deref()))
 }
 
+/// Takes a session back; with `chat`, all that was done in the chat it belongs to, whichever agent answered.
 #[tauri::command(async)]
-pub fn undo_session(state: State<'_, OpenVault>, session: String) -> Result<Undone, String> {
+pub fn undo_session(
+    state: State<'_, OpenVault>,
+    session: String,
+    chat: Option<bool>,
+) -> Result<Undone, String> {
     state.run(|k| {
         k.commit_edits()?;
-        k.undo_session(&session, Instant::now())
+        if chat == Some(true) {
+            k.undo_chat(&session, Instant::now())
+        } else {
+            k.undo_session(&session, Instant::now())
+        }
     })
 }
 

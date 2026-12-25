@@ -15,6 +15,7 @@ import { AnswerScopeContext } from "../../widgets/ask/answer-scope";
 import { ApprovalCard } from "../agents/ApprovalCard";
 import { copyToClipboard } from "../copy";
 import { EDIT_QUESTION, type EditRequest } from "../edit-request";
+import { AnswerPlaceContext } from "../markdown/answer-place";
 import { wholeText } from "../markdown/half-written";
 import { Markdown } from "../markdown/Markdown";
 import { askToSaveAction } from "../saved-actions/dialogs";
@@ -195,6 +196,7 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
   const scope = useMemo(() => ({ thread, answer: answer.id }), [thread, answer.id]);
   // The step the model is on, said quietly while it works.
   const step = useChat((s) => (streaming ? s.threads[thread]?.round : undefined));
+  const place = useMemo(() => ({ thread, answer: answer.id, live: streaming }), [thread, answer.id, streaming]);
   const items = grouped(answer.parts);
   const last = items.at(-1);
   // While a step is under way its own line says it, and the time.
@@ -205,9 +207,11 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
         "run" in item ? (
           <ToolRun key={`run-${item.at}`} parts={item.run} live={streaming} since={answer.startedAt} />
         ) : item.part.kind === "text" ? (
-          <AnswerScopeContext key={item.at} value={scope}>
-            <Markdown text={streaming && item.at === answer.parts.length - 1 ? wholeText(item.part.text) : item.part.text} onOpenTitle={links.openTitle} />
-          </AnswerScopeContext>
+          <AnswerPlaceContext key={item.at} value={place}>
+            <AnswerScopeContext value={scope}>
+              <Markdown text={streaming && item.at === answer.parts.length - 1 ? wholeText(item.part.text) : item.part.text} onOpenTitle={links.openTitle} />
+            </AnswerScopeContext>
+          </AnswerPlaceContext>
         ) : item.part.kind === "approval" ? (
           // A coding agent's question, with Allow and Deny.
           <ApprovalCard key={item.part.ask.id} thread={thread} ask={item.part.ask} />

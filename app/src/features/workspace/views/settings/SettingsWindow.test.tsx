@@ -121,8 +121,8 @@ describe("the Settings window", () => {
   it("keeps a half-filled form through a search, and asks before a link takes it away", async () => {
     render(<App />);
     act(() => openSettingsAt("ai"));
-    fireEvent.click(await within(dialog()!).findByRole("button", { name: "Add a provider" }));
-    const key = () => within(dialog()!).getByLabelText(/^API key/) as HTMLInputElement;
+    fireEvent.click(await within(dialog()!).findByRole("button", { name: "Add an AI" }));
+    const key = () => within(dialog()!).getByLabelText("Key") as HTMLInputElement;
     fireEvent.change(key(), { target: { value: "sk-half" } });
     search().focus();
     fireEvent.change(search(), { target: { value: "zoom" } });

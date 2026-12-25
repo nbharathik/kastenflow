@@ -6587,6 +6587,13 @@
           "items": {
             "$ref": "#/$defs/DeckFont"
           }
+        },
+        "language": {
+          "description": "The language the slides are written in, by its code (`da`, `pt-BR`), for the voice that reads them. Absent until a person picks one.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

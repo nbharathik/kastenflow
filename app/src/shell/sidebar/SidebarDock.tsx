@@ -10,6 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { boxOf } from "../../features/browser/bounds";
 import { holdWhile, useOccludes } from "../../features/browser/occlusion";
 import { SIDEBAR_WIDTH, usePrefs } from "../../features/workspace/prefs";
+import { useWorkspace } from "../../features/workspace/store";
 import { modalOpen, typingIn } from "../../lib/keys";
 import { useShell } from "../../lib/store";
 import { byKeyboard } from "../../ui/last-input";
@@ -17,6 +18,7 @@ import { focusIsLost } from "../../ui/place";
 import { ResizeHandle } from "../../ui/ResizeHandle";
 import { goToPage, goToSidebar } from "../parts";
 import { Sidebar } from "../Sidebar";
+import { putSidebarAway, useSidebarAsked } from "./shown";
 
 /** The pointer rests at the edge this long before the sidebar comes out, so that one that only passes does not bring it. */
 const REST_MS = 120;
@@ -92,13 +94,43 @@ function useKeysAlong(slide: RefObject<HTMLElement | null>, open: boolean, shown
   }, [slide, open, shown]);
 }
 
+/** In a narrow window it was asked for with a key or the button: it goes with Escape, a press beside it, or as another place opens. */
+function useAskedFor(slide: RefObject<HTMLElement | null>): boolean {
+  const asked = useSidebarAsked();
+  useEffect(() => {
+    if (!asked) return;
+    const beside = (event: PointerEvent) => {
+      const at = event.target as Element;
+      if (!slide.current?.contains(at) && !at.closest('[role="menu"], [role="dialog"], [aria-controls="sidebar"]')) putSidebarAway();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      putSidebarAway();
+    };
+    const stop = useWorkspace.subscribe((now, before) => {
+      if (now.layout !== before.layout) putSidebarAway();
+    });
+    window.addEventListener("pointerdown", beside);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      stop();
+      window.removeEventListener("pointerdown", beside);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [asked, slide]);
+  return asked;
+}
+
 /** `edge`: whether the hidden sidebar comes out at the window's edge (not in focus mode, which leaves only the page). */
 export function SidebarDock({ open, edge }: { open: boolean; edge: boolean }) {
   const width = usePrefs((s) => s.sidebarWidth);
   const dock = useRef<HTMLDivElement>(null);
-  const { over, slide, come, stay, leave } = useOverPage(open, edge);
+  const { over: rested, slide, come, stay, leave } = useOverPage(open, edge);
+  const asked = useAskedFor(slide);
+  const over = rested || asked;
   const shown = open || over;
-  useKeysAlong(slide, open, shown);
+  useKeysAlong(slide, open || asked, shown);
   // A browser tab's page, which is drawn over everything, steps aside for it.
   useOccludes(over, () => (slide.current ? boxOf(slide.current.getBoundingClientRect()) : null));
   // A new project's name is typed in it.

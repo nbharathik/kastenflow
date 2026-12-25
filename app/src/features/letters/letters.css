@@ -3,7 +3,7 @@
   position: fixed;
   inset: 0;
   /* Over everything there is: the slide editor, which can be in another page, has its menus near the top of all numbers. */
-  z-index: 2147483647;
+  z-index: var(--z-letters);
   overflow: hidden;
   pointer-events: none;
 }

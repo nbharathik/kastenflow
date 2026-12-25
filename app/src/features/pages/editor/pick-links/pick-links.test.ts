@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useTestEditor } from "../../../../test/editor";
+import { refreshMentions } from "../blocks/wikilink-view";
 import type { LinkProvider } from "../links";
 import { rangeBetween } from "../menus/block-range";
 import { pickLines } from "./lines";
@@ -46,6 +47,17 @@ describe("the lines that can be picked", () => {
 });
 
 describe("ticking", () => {
+  it("leaves a link its role and its name each time the page looks at its links again", () => {
+    editor.open(LINKS);
+    const says = () => [link("A").getAttribute("role"), link("A").getAttribute("aria-label")];
+    expect(says()).toEqual(["link", "A"]);
+    refreshMentions();
+    refreshMentions();
+    expect(says()).toEqual(["link", "A"]);
+    down(box("A"));
+    expect(says()).toEqual(["checkbox", "A"]);
+  });
+
   it("starts at the checkbox; then a click ticks, Shift+click a run, and Escape lets go", () => {
     editor.open(LINKS);
     down(link("B"));

@@ -1,0 +1,75 @@
+/* The board worked on with the keys: the focus ring round what they chose,
+   the line of a connection being made, and what the keys do meanwhile. */
+
+/* Nothing chosen yet: the ring is the board's own. */
+.kasten-board:focus-visible:not([data-chosen]) {
+  outline: var(--focus-ring);
+  outline-offset: -3px;
+}
+
+/* Only while the board has the keys: in a field or a bar, the focus shows there. */
+.kasten-key-ring {
+  position: absolute;
+  z-index: 5;
+  border-radius: var(--radius-lg);
+  outline: 2px solid transparent;
+  pointer-events: none;
+}
+
+.kasten-board:focus .kasten-key-ring {
+  outline-color: var(--color-accent);
+}
+
+.kasten-key-link {
+  position: absolute;
+  z-index: 4;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+
+  & path {
+    fill: none;
+    stroke: var(--color-accent);
+  }
+}
+
+.kasten-key-hint {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: var(--radius-xl);
+  transform: translateX(-50%);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-muted);
+  font-size: var(--text-13);
+  white-space: nowrap;
+}
+
+.kasten-key-hint-name {
+  overflow: hidden;
+  max-width: 260px;
+  color: var(--color-ink);
+  text-overflow: ellipsis;
+}
+
+@media (forced-colors: active) {
+  .kasten-board:focus .kasten-key-ring {
+    outline-color: Highlight;
+  }
+
+  .kasten-key-link path {
+    stroke: Highlight;
+  }
+
+  .kasten-key-hint {
+    border: 1px solid;
+  }
+}

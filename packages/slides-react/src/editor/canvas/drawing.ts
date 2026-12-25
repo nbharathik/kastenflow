@@ -5,7 +5,7 @@
 import { type Point, type Rect, boundsOf } from "@kasten-slides/canvas";
 import type { Element, Route } from "@kasten-slides/wasm";
 
-import { clickBox, line, shape, textBox } from "../factory.ts";
+import { clickBox, growingTextBox, line, shape, textBox } from "../factory.ts";
 import { markFresh } from "../quick-add/fresh.ts";
 import { SNAP, spotAt } from "../quick-add/spot.ts";
 import type { EditorSession } from "../session/session.ts";
@@ -71,7 +71,7 @@ export function finishDraw(session: EditorSession, zoom: number, tool: string, f
     const size = tool === "text" ? CLICK_SIZE.text : CLICK_SIZE.shape;
     const click = tool === "text" ? clickSpot(session, zoom, from, size, snap) : clickBox(from, size);
     const box = dragged ? boxOfPoints(from, to) : click;
-    const [id] = session.elements.insert([tool === "text" ? textBox(box) : shape(tool.slice("shape:".length), box)]);
+    const [id] = session.elements.insert([tool === "text" ? (dragged ? textBox(box) : growingTextBox(box)) : shape(tool.slice("shape:".length), box)]);
     if (id && tool === "text") {
       markFresh(session, id);
       session.startEditing(id);

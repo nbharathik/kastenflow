@@ -17,7 +17,9 @@ import { insertFiles, pickFiles } from "../paste-files";
 import { inColumn, insertColumns } from "../columns/ops";
 import { startPagesView } from "../pages-view/ops";
 import { smartPage } from "../sections/smart-page";
+import { takesAnimations } from "../blocks/animation-block";
 import { onlySlash, templatePickerOf } from "../template-pick";
+import { startAnimation } from "./animate";
 import { askForBlock } from "../widgets/ask-place";
 import { insertWidget } from "../widgets/insert";
 import { colorBlocks, insertBlock } from "./block-ops";
@@ -142,6 +144,13 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
       return Boolean(view);
     };
   }
+  if (action.type === "animation") {
+    const { how } = action;
+    return (state, _dispatch, view) => {
+      if (view) startAnimation(view, how, state.selection.from);
+      return Boolean(view);
+    };
+  }
   if (action.type === "smart-block") {
     return (state, _dispatch, view) => {
       if (view) startSmartPick(view, ctx, state.selection.from);
@@ -170,12 +179,25 @@ const choicesOf = (ctx: Ctx): Choice[] => {
   return [...withActions(slashChoices(), views.length > 0), ...projectChoices(views)];
 };
 
+/** What the page can take where the menu is open. */
+interface Offers {
+  templates: boolean;
+  nested: boolean;
+  animations: boolean;
+  /** A model may be asked. */
+  asks: boolean;
+}
+
 /** Menu sections for a query: Notion's sections when empty, best matches
- * first otherwise. "Template…" only when the page can offer templates, "Ask for a block" only when a model may be asked. */
-function sections(query: string, pick: (choice: Choice) => void, templates: boolean, nested: boolean, choices: readonly Choice[], asks: boolean): MenuSection[] {
+ * first otherwise. "Template…", the animations and "Ask for a block" only when the page can take them. */
+function sections(query: string, pick: (choice: Choice) => void, choices: readonly Choice[], { templates, nested, animations, asks }: Offers): MenuSection[] {
   // Columns do not nest, so the entries are not offered inside one.
   const found = matchChoices(choices, query, habit).filter(
-    (choice) => (templates || choice.action.type !== "template") && (asks || choice.key !== "ask-block") && !(nested && choice.action.type === "columns"),
+    (choice) =>
+      (templates || choice.action.type !== "template") &&
+      (asks || choice.key !== "ask-block") &&
+      !(nested && choice.action.type === "columns") &&
+      (animations || choice.action.type !== "animation"),
   );
   const toItem = (choice: Choice) => ({ ...choice, boxed: true, onPick: () => pick(choice) });
   if (query.trim() !== "") return [{ items: found.map(toItem) }];
@@ -201,32 +223,34 @@ class SlashMenuView {
       this.hide();
       return;
     }
-    // Filling from a template needs an empty page: nothing but the "/query".
-    const templates = templatePickerOf(this.ctx) !== null && onlySlash(this.view.state);
-    const nested = inColumn(this.view.state.doc, this.view.state.selection.from);
-    const asks = linksOf(this.ctx).canAskForBlock?.() ?? false;
+    const offers = this.offers();
     if (!this.popover) {
-      this.popover = new Popover(sections(query, this.pick, templates, nested, choicesOf(this.ctx), asks), {
+      this.popover = new Popover(sections(query, this.pick, choicesOf(this.ctx), offers), {
         anchor: () => writtenRect(this.view, slashKey.getState(this.view.state)?.from),
         label: "Insert block",
         onClose: () => this.onPopoverClosed(),
       });
       this.readActions();
     } else if (query !== this.query) {
-      this.popover.setSections(sections(query, this.pick, templates, nested, choicesOf(this.ctx), asks));
+      this.popover.setSections(sections(query, this.pick, choicesOf(this.ctx), offers));
     } else {
       this.popover.position();
     }
     this.query = query;
   }
 
+  private offers(): Offers {
+    // Filling from a template needs an empty page: nothing but the "/query".
+    const templates = templatePickerOf(this.ctx) !== null && onlySlash(this.view.state);
+    const nested = inColumn(this.view.state.doc, this.view.state.selection.from);
+    return { templates, nested, animations: takesAnimations(this.view), asks: linksOf(this.ctx).canAskForBlock?.() ?? false };
+  }
+
   /** The AI actions are read each time, so one just kept is here; the menu has those of last time until then. */
   private readActions(): void {
     void readActions().then((changed) => {
       if (!changed || !this.popover || this.query === null) return;
-      const nested = inColumn(this.view.state.doc, this.view.state.selection.from);
-      const templates = templatePickerOf(this.ctx) !== null && onlySlash(this.view.state);
-      this.popover.setSections(sections(this.query, this.pick, templates, nested, choicesOf(this.ctx), linksOf(this.ctx).canAskForBlock?.() ?? false));
+      this.popover.setSections(sections(this.query, this.pick, choicesOf(this.ctx), this.offers()));
     });
   }
 

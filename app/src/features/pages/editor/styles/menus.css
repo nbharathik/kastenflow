@@ -202,6 +202,12 @@
   will-change: transform;
   box-sizing: content-box;
   animation: kasten-block-lift var(--motion-base) var(--ease-standard);
+  transition: box-shadow var(--motion-base) var(--ease-standard);
+
+  /* Let go: it lies down as it glides to its place. */
+  &[data-settling] {
+    box-shadow: none;
+  }
 
   /* A tall block fades out at the bottom; the fade is on the block, so the
      card keeps its shadow. */

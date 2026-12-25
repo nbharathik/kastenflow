@@ -22,6 +22,7 @@ use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::id::ulid_at;
 use crate::note::NoteFile;
+use crate::rollback::Rollback;
 use crate::text_highlights::TextHighlights;
 use crate::time::Instant;
 use crate::vault::Vault;
@@ -43,10 +44,27 @@ pub(super) fn read_sidecar(vault: &Vault, rel: &str, suffix: &str) -> Result<Opt
     }
 }
 
-fn read_comments(vault: &Vault, page: &str) -> Result<Comments> {
+pub(super) fn read_comments(vault: &Vault, page: &str) -> Result<Comments> {
     let rel = comments::sidecar_of(page)?;
     read_sidecar(vault, &rel, COMMENTS)?
         .map_or_else(|| Ok(Comments::new()), |t| Comments::parse(&t))
+}
+
+/// Writes `page`'s comments as a step of a larger op, which `done` can put back.
+pub(super) fn write_comments(
+    vault: &Vault,
+    page: &str,
+    file: &Comments,
+    done: &mut Rollback,
+) -> Result<()> {
+    let rel = comments::sidecar_of(page)?;
+    let was = read_sidecar(vault, &rel, COMMENTS)?.map(String::into_bytes);
+    let path = vault.file_of(&rel, &[COMMENTS])?;
+    match was {
+        Some(was) => done.write(&path, file.to_text().as_bytes(), Some(was))?,
+        None => done.create(&path, file.to_text().as_bytes())?,
+    }
+    Ok(())
 }
 
 impl Kasten {

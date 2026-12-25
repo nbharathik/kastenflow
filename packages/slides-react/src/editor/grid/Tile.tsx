@@ -2,6 +2,7 @@ import type { Deck, Slide } from "@kasten-slides/wasm";
 import { type JSX, type MouseEvent, type PointerEvent, memo } from "react";
 
 import type { ImageUrl } from "../../render/index.ts";
+import { slideName } from "../filmstrip/slide-name.ts";
 import { SlideThumb } from "../filmstrip/SlideThumb.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { TILE_W } from "./layout.ts";
@@ -41,7 +42,7 @@ export const Tile = memo(function Tile({ slide, index, count, backup, deck, show
       role="option"
       aria-selected={selected}
       aria-current={shown ? "true" : undefined}
-      aria-label={`Slide ${index + 1}${slide.hidden ? ", skipped when presenting" : ""}${backup ? ", backup" : ""}`}
+      aria-label={slideName(slide, index)}
       className={classes.filter(Boolean).join(" ")}
       data-slide={slide.id}
       onPointerDown={(event) => handlers.down(event, slide.id)}

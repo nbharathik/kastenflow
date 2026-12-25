@@ -12,6 +12,7 @@ use crate::comments::Anchor;
 use crate::diagrams::steps::Step;
 use crate::engine::ProjectState;
 use crate::pages::PageStep;
+use crate::plan::Plan;
 
 mod meta;
 #[cfg(test)]
@@ -360,15 +361,27 @@ pub enum AgentOp {
     /// A new smart page made whole: the page with `layout: smart` and its
     /// code folder (`files`, text only, with an `index.html`), in one commit.
     /// Nothing is there yet to be read, so no base.
+    ///
+    /// With `into` the new page is also shown in that page: an embed on a line
+    /// of its own, in the same commit. Where it goes is worked out against the
+    /// page as it is when the op runs, so writing in the page meanwhile is kept.
     SmartCreate {
         title: String,
-        /// The project folder to put it in; none means the library.
+        /// The project folder to put it in; none means the project of `into`,
+        /// else the library.
         #[serde(default)]
         project: Option<String>,
         /// Path of the parent page.
         #[serde(default)]
         parent: Option<String>,
         files: Vec<SmartNewFile>,
+        /// Path of the page to show it in.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        into: Option<String>,
+        /// Where in that page: under this heading, or after the block with
+        /// this text; its end when none is given.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<String>,
         #[serde(default)]
         reason: Option<String>,
     },
@@ -391,6 +404,38 @@ pub enum AgentOp {
         content: String,
         #[serde(default)]
         base: String,
+        #[serde(default)]
+        reason: Option<String>,
+    },
+    /// A new animation in `assets/` and, with `place`, where it is shown: words added to a page
+    /// (`append`) or a picture put on a slide (`edit_deck`). `asset` is the path the file would get;
+    /// `place` names it by that, and is told the real one when the name is taken meanwhile. The file
+    /// and its place are one change, which one undo takes back.
+    MakeAnimation {
+        /// `title`, and whatever else is set (`description`, `inputs`, the steps of a run).
+        settings: Map<String, Value>,
+        code: String,
+        /// The picture a run of the program drew; without it the file says it is not drawn yet.
+        #[serde(default)]
+        still: Option<String>,
+        asset: String,
+        #[serde(default)]
+        place: Option<Box<AgentOp>>,
+        #[serde(default)]
+        reason: Option<String>,
+    },
+    /// A change to an animation: each part that is given takes the old one's place (settings key by
+    /// key, null takes one out). `base` is what the agent read (`animation::version`): a file that
+    /// somebody wrote in since is left as it is.
+    EditAnimation {
+        path: String,
+        base: String,
+        #[serde(default)]
+        code: Option<String>,
+        #[serde(default)]
+        settings: Option<Map<String, Value>>,
+        #[serde(default)]
+        still: Option<String>,
         #[serde(default)]
         reason: Option<String>,
     },
@@ -505,8 +550,8 @@ pub enum AgentOp {
     RestoreNote {
         path: String,
     },
-    /// One page header key: `icon`, `cover`, `font`, `width`, `text`, `layout`
-    /// or `slides-theme`. No value takes the key off.
+    /// One page header key: `icon`, `cover`, `font`, `width`, `text`, `opens`,
+    /// `layout`, `slides-theme` or `language`. No value takes the key off.
     SetNoteMeta {
         path: String,
         key: String,
@@ -629,6 +674,13 @@ pub enum AgentOp {
         headings: Vec<String>,
         #[serde(default)]
         level: Option<u8>,
+    },
+    /// A plan for a whole project (the `plan` module). It is always kept for
+    /// the person, in every mode: they tick what they want, and only that is
+    /// made, as one change.
+    #[serde(rename = "organise_project")]
+    Organise {
+        plan: Plan,
     },
 }
 

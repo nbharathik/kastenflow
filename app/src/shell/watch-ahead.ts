@@ -1,7 +1,7 @@
 // Gets a thing ready while the pointer rests on what opens it, when the
 // keyboard reaches it, and as it is pressed. One listener for the whole
-// window: whatever opens a file says which with `data-ahead` (the Open menu's
-// props bring it), and links in a page name theirs. Lists of rows have the
+// window: whatever opens a file says which with `data-ahead` or `data-opens` (the Open
+// menu's props bring both), and links in a page name theirs. Lists of rows have the
 // same built in (`prefetch` in useListKeys).
 
 import { linkParts } from "../features/workspace/links";
@@ -14,12 +14,13 @@ import { createPrefetcher } from "../ui/usePrefetch";
 /** The file that a press on `target` would open, if it says so. */
 export function aheadOf(target: EventTarget | null): string | null {
   if (!(target instanceof Element)) return null;
-  const at = target.closest<HTMLElement>("[data-ahead], [data-wiki-link]");
+  const at = target.closest<HTMLElement>("[data-ahead], [data-opens], [data-wiki-link]");
   if (!at) return null;
   if (at.dataset.ahead !== undefined) {
     // A tab that kept its page has nothing to fetch.
     return at.dataset.tab && pageFor(at.dataset.ahead) ? null : at.dataset.ahead || null;
   }
+  if (at.dataset.opens) return at.dataset.opens;
   // A page or board shown in place opens from its header only.
   if (at.classList.contains("kasten-embed") && !target.closest(".kasten-embed-head")) return null;
   const { target: name } = linkParts(at.dataset.wikiLink ?? "");

@@ -17,7 +17,7 @@ export function saveText(snap: Pick<Snapshot, "dirty" | "saveProblem" | "conflic
 export function StatusLine({ snap }: { snap: Snapshot }) {
   const { build } = snap;
   const working = snap.requesting || build.phase === "queued" || build.phase === "running";
-  const text = snap.requesting && build.phase !== "running" ? "Building…" : statusText(build);
+  const text = snap.noEngine ? "Nothing to build with yet" : snap.requesting && build.phase !== "running" ? "Building…" : statusText(build);
   const saving = saveText(snap);
   const errors = errorCount(build);
   return (
@@ -29,7 +29,7 @@ export function StatusLine({ snap }: { snap: Snapshot }) {
           <span />
         </span>
       )}
-      <span className="latex-spacer" />
+      {/* At the left: the assistant's button lies over the right end of the line. */}
       <span className={saving.bad ? "is-error" : undefined}>{saving.text}</span>
     </div>
   );

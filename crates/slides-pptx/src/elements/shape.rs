@@ -8,6 +8,8 @@ use super::Site;
 use super::common::{Frame, name_of, write_c_nv_pr, write_xfrm};
 use super::presets::is_preset;
 use crate::cx::Cx;
+use crate::markers;
+use crate::numbers;
 use crate::style::{write_effects, write_fill, write_line};
 use crate::text::{self, Look};
 use crate::units::thousandths;
@@ -81,6 +83,7 @@ fn write_sp(x: &mut Xml, cx: &mut Cx, sp: Sp) {
         Some(ph) if sp.base.name.is_none() => name_of(sp.base, ph.label(), *id),
         _ => name_of(sp.base, sp.label, *id),
     };
+    let number = sp.text.as_ref().and_then(|(t, _)| numbers::tag(cx, t));
     x.open("p:sp");
     x.open("p:nvSpPr");
     write_c_nv_pr(x, cx, *id, &name, sp.base);
@@ -98,6 +101,9 @@ fn write_sp(x: &mut Xml, cx: &mut Cx, sp: Sp) {
     }
     if let Some(ph) = ph {
         ph.write(x);
+    }
+    if let Some(tags) = number {
+        markers::write_link(x, &tags);
     }
     x.close();
     x.close();

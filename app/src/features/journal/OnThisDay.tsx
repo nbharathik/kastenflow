@@ -15,6 +15,7 @@ import { swatch } from "../panel/properties/schemas";
 import { dragNotes } from "../workspace/drag";
 import { iconOf, titleOf } from "../workspace/names";
 import { howFromView, useWorkspace } from "../workspace/store";
+import { usePlaceState } from "../workspace/place-state";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Icon } from "../../ui/Icon";
 
@@ -88,7 +89,7 @@ export function OnThisDay({ day, ongoing, due, tasks, made, edited, events = NO_
 }
 
 function Group({ label, tone, children }: { label: string; tone: string; children: ReactNode[] }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = usePlaceState(`on this day ${label}`, false);
   const items = children.flat();
   const shown = all ? items : items.slice(0, SHOWN);
   return (
@@ -115,6 +116,7 @@ function Chip({ note, detail, extra }: { note: NoteMeta; detail?: string; extra?
       onDragStart={(e) => dragNotes(e, [note.path])}
       aria-label={extra ? `${title} · ${extra}` : undefined}
       title={detail ? `${title} (${detail}${extra ? `, ${extra}` : ""})` : title}
+      data-opens={note.path}
       onClick={(e) => useWorkspace.getState().openPath(note.path, howFromView(e))}
       onAuxClick={(e) => e.button === 1 && useWorkspace.getState().openPath(note.path, "tab")}
     >
@@ -154,6 +156,7 @@ function TaskChip({ task }: { task: TaskRow }) {
       type="button"
       className="kasten-otd-chip"
       title={`A to-do in ${task.title}`}
+      data-opens={task.path}
       onClick={(e) => useWorkspace.getState().openPath(task.path, howFromView(e))}
     >
       <Icon name={task.done ? "todo" : "stop"} className="size-3.5 text-muted" />

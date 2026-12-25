@@ -160,6 +160,10 @@ impl<'a> KastenStore<'a> {
     /// Runs an op in the session: at once through the guardrails, or staged
     /// in the chat's set. A review is kept.
     pub(super) fn run(&mut self, op: &AgentOp) -> StoreResult<Ran> {
+        if self.unkept.is_some() {
+            self.placed = Some(op.clone());
+            return Ok(Ran::Waiting);
+        }
         let session = self.session()?;
         let outcome = match self.stage {
             Some(set) => self

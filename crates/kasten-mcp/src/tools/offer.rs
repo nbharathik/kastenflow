@@ -30,7 +30,12 @@ const SLIDES_FIRST: [&str; 15] = [
 
 /// Tools of a group that a conversation about it seldom needs: a request has room
 /// for so many tools, and `find_tools` has these when they are asked for.
-const FOUND_LATER: [&str; 3] = ["rename_board", "move_board", "duplicate_board"];
+const FOUND_LATER: [&str; 4] = [
+    "rename_board",
+    "move_board",
+    "duplicate_board",
+    "save_project_setup",
+];
 
 /// The few tools, then those of `groups` in the order given: what is the same
 /// in every request comes first, so a provider can keep it.

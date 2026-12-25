@@ -240,7 +240,9 @@ export async function ring(page, stops = 40) {
       const active = el.getAttribute("aria-activedescendant");
       if (!shows && active) {
         const row = document.getElementById(active);
-        shows = row !== null && (draws(row) || draws(row, "::before") || draws(row, "::after"));
+        // Or on a part of the row, such as a card's picture.
+        const ringed = (one) => getComputedStyle(one).outlineStyle !== "none" && parseFloat(getComputedStyle(one).outlineWidth) >= 1;
+        shows = row !== null && (draws(row) || draws(row, "::before") || draws(row, "::after") || [...row.querySelectorAll("*")].some(ringed));
       }
       return { text, shows, place };
     });

@@ -11,6 +11,7 @@ import { useState } from "react";
 
 import type { DigestSession } from "../../lib/vault/types";
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
 import { DashCard, DashEmpty } from "../dashboard/DashCard";
 import { SeeAll } from "../dashboard/Minis";
 import { clock } from "../review/group";
@@ -148,7 +149,7 @@ function AgentRow({ session, onChanged }: { session: DigestSession; onChanged():
         </Button>
         {session.canUndo && (
           <Button size="sm" icon="undo" aria-label={`Undo everything ${session.client} changed`} disabled={busy} onClick={() => void undo()}>
-            {busy ? "Undoing…" : "Undo"}
+            <Words room="Undoing…">{busy ? "Undoing…" : "Undo"}</Words>
           </Button>
         )}
       </div>

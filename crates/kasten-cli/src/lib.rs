@@ -114,7 +114,7 @@ fn usage(program: &str) -> String {
         let about = about.replace("{cmd}", program);
         text.push_str(&format!("  {name:<13} {about}\n"));
     }
-    text.push_str("\nOptions:\n  --vault DIR    the vault (else KASTEN_VAULT, else the current folder)\n  --json         print JSON\n  --agent NAME   an agent is calling (else KASTEN_AGENT): its rules hold\n  -h, --help     print this help\n  -V, --version  print the version\n");
+    text.push_str("\nOptions:\n  --vault DIR    the vault (else KASTEN_VAULT, else the current folder)\n  --json         print JSON\n  --agent NAME   an agent is calling (or KASTEN_AGENT): its rules hold\n  -h, --help     print this help\n  -V, --version  print the version\n");
     text
 }
 
@@ -150,7 +150,10 @@ pub fn run_with(program: &'static str, raw: Vec<String>) -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let command = command.unwrap_or_default();
-    let agent = agent::calling(&args);
+    let agent = match agent::calling(&args) {
+        Ok(agent) => agent,
+        Err(why) => return finished(Err(why)),
+    };
     if let Some(outcome) = agent
         .as_deref()
         .and_then(|name| agent::instead(name, command, &args))
@@ -206,6 +209,19 @@ fn finished(outcome: commands::Outcome) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_guide_lists_every_command() {
+        let guide = include_str!("../../../docs/guide.md");
+        let part = guide.split("\n## The command line\n").nth(1).unwrap();
+        let part = part.split("\n## ").next().unwrap();
+        let told: Vec<&str> = part
+            .lines()
+            .filter_map(|line| line.strip_prefix("| `")?.split(['`', ' ']).next())
+            .collect();
+        let known: Vec<&str> = COMMANDS.iter().map(|(name, _)| *name).collect();
+        assert_eq!(told, known);
+    }
 
     #[test]
     fn help_names_the_command_as_typed() {

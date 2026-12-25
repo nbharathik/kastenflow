@@ -69,6 +69,14 @@ pub fn estimated_scale(theme: &Theme, base: &str, text: &Text, width: f64, heigh
     }
 }
 
+/// Whether `text` fits an area `width` by `height` units at the smallest size a box may shrink it to, by the same estimate.
+pub fn fits_smallest(theme: &Theme, base: &str, text: &Text, width: f64, height: f64) -> bool {
+    let least = steps_of(theme, base)
+        .and_then(|steps| steps.last().copied())
+        .unwrap_or(MIN_SCALE);
+    text_size_scaled(theme, base, text, width, least).height <= height * ESTIMATE_SLACK + 0.5
+}
+
 /// The group of texts of a slide that `text` shrinks with, if any: the columns of a layout, or the texts
 /// of a ready-made part, which name the style they are set in. Only in the designs made for it, so that a
 /// deck of an older one keeps its look. The renderer has the same rule (`fit-peers.ts`).

@@ -50,26 +50,16 @@ impl Kasten {
         Ok(note)
     }
 
+    /// The notes that fit `query`, the best first, for agents and commands:
+    /// forgiving as the search box is (engine/finding.rs).
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<Hit>> {
-        let mut hits = self.with_index(|index| index.search(query, limit))?;
-        // With the LaTeX plugin on, the words of documents' .tex files are found too,
-        // after the notes. A document that cannot be read only goes unfound.
-        if hits.len() < limit && self.config().plugin_enabled("latex") {
-            let more = self
-                .latex_hits(query, limit - hits.len())
-                .unwrap_or_default();
-            hits.extend(more);
-        }
-        // The words a smart page's index.html shows lead to the page, after the rest.
-        if hits.len() < limit {
-            let seen: std::collections::HashSet<String> =
-                hits.iter().map(|hit| hit.path.clone()).collect();
-            let more = self
-                .smart_hits(query, limit - hits.len(), &seen)
-                .unwrap_or_default();
-            hits.extend(more);
-        }
-        Ok(hits)
+        let (found, _) = self.find(&crate::index::Asked {
+            query,
+            limit,
+            recent: &[],
+            typing: false,
+        })?;
+        Ok(crate::index::hits(found))
     }
 
     /// Notes whose links go to the note at `path`.
@@ -146,9 +136,12 @@ impl Kasten {
         Ok(found)
     }
 
-    /// A file's text at a commit.
+    /// A file's text at a commit; a deck's from where it was then, when it was moved since.
     pub fn file_at(&self, rev: &str, path: &str) -> Result<Option<String>> {
         match self.history.get() {
+            Some(history) if path.ends_with(".deck") => {
+                history.file_at(rev, &history.path_at(rev, path)?)
+            }
             Some(history) => history.file_at(rev, path),
             None => Ok(None),
         }

@@ -10,6 +10,7 @@ import { isoDay } from "../../../lib/dates";
 import type { NewNote, NoteFile, VaultClient } from "../../../lib/vault/types";
 import type { ChatClient } from "../client";
 import { MAX_IDEAS, type Brainstormed, type ChatEvent, type ChatProvider, type ChatRequest, type FoundHere, type Idea, type ToolResult, type Used } from "../types";
+import { animationAsk, animationReply } from "./animation-reply";
 import { BUILT_IN_ACTIONS, previewCatalog } from "./actions";
 import { afterCard, cardBody, pieces, replyFor } from "./canned";
 import { type DeckVault, playDeck, slideAsk } from "./deck-reply";
@@ -147,6 +148,7 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
         const played = await playDiagram({ vault: vault(), request, say, stream, pause: () => wait(pace * 30), id: () => nextId("tool") }, drawing);
         return say(played ? { kind: "done" } : { kind: "done", stopped: true });
       }
+      if (animationAsk(request)) return say((await stream(animationReply(request.text))) ? { kind: "done" } : { kind: "done", stopped: true });
       for (const step of replyFor(request)) {
         if (typeof step === "string") {
           if (!(await stream(step))) return say({ kind: "done", stopped: true });

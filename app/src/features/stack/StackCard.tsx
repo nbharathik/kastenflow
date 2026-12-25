@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { dragNotes } from "../workspace/drag";
 import { iconOf, titleOf } from "../workspace/names";
 import { LazyNotePage } from "../workspace/page/LazyNotePage";
@@ -19,7 +20,7 @@ export function StackCard({ path, first, last }: { path: string; first: boolean;
   const ws = useWorkspace.getState();
   if (!client) return null;
   return (
-    <article className="kasten-stack-card" aria-label={note ? titleOf(note) : path}>
+    <FoldBox as="article" open={open} className="kasten-stack-card" aria-label={note ? titleOf(note) : path}>
       <header className="kasten-stack-card-bar" draggable onDragStart={(e) => dragNotes(e, [path])}>
         <button type="button" className={button} aria-label={open ? "Collapse" : "Expand"} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <Icon name="chevron" className={`size-3.5 transition-transform ${open ? "rotate-90" : ""}`} />
@@ -42,11 +43,11 @@ export function StackCard({ path, first, last }: { path: string; first: boolean;
         </button>
       </header>
       {open && (
-        <div className="kasten-stack-card-body">
+        <div data-fold-body="" className="kasten-stack-card-body">
           {/* A link followed from a card opens in a new tab, keeping the page beside it. */}
           <LazyNotePage client={client} path={path} compact linksOpen="tab" />
         </div>
       )}
-    </article>
+    </FoldBox>
   );
 }
