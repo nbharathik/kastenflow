@@ -205,8 +205,9 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
   const carryOver = () => {
     const range = aiRange(view.state);
     const passage = range ? pageText(view.state.doc, "ask", range, serialize).selection : "";
-    continueInChat({ title, passage, answer: cleanAnswer(text) });
+    // Closed first: closing gives the page the cursor, and it belongs in the chat's box.
     discard();
+    continueInChat({ title, passage, answer: cleanAnswer(text) });
   };
 
   const answered = phase === "done" || phase === "failed";

@@ -7,9 +7,9 @@ import "./ask-pages.css";
 
 import { useMemo, useRef, useState } from "react";
 
-import { useShell } from "../../../lib/store";
 import type { Highlight } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
+import { openChat } from "../../chat/frame";
 import { useChat } from "../../chat/store";
 import { Popup } from "../../pages/page/Popup";
 import { MAX_PAGES, parsePages, pdfChip } from "./ai-context";
@@ -48,8 +48,8 @@ function Form({ source, title, current, pages: total, highlights, onDone }: Prop
     if (!("pages" in checked)) return;
     const chip = pdfChip(source, title, checked.pages, withMarks ? marked.map((h) => h.id) : []);
     useChat.getState().start({ context: [chip], open: true, follow: false });
-    useShell.getState().toggleChat(true);
     onDone();
+    openChat();
   };
   return (
     <form
