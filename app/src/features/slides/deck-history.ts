@@ -5,6 +5,7 @@
 import type { DeckHistoryHost, DeckVersion, VersionKind } from "@kasten-slides/react";
 
 import type { CommitInfo, VaultClient } from "../../lib/vault/types";
+import { tellGiven } from "./find/given";
 
 /** The most versions listed. */
 const MOST = 200;
@@ -49,6 +50,7 @@ export function deckHistory(client: Pick<VaultClient, "history" | "version"> & P
       ? {
           async name(label: string) {
             await nameVersion(path, label);
+            tellGiven(path);
           },
         }
       : {}),

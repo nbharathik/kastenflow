@@ -7,11 +7,11 @@ import { seeAsItems } from "../see-as/items.ts";
 import type { MenuItem } from "../ui/Menu.tsx";
 import { SEPARATOR, commandItem, groups, submenu } from "./build.ts";
 import { historyLabel } from "./history-label.ts";
-import { alignHorizontalItems, alignVerticalItems, distributeItems, orderItems, rotateItems } from "./items-arrange.ts";
+import { alignHorizontalItems, alignVerticalItems, distributeItems, orderItems, rotateItems, togetherItems } from "./items-arrange.ts";
 import { tableItems } from "./items-cells.ts";
 import { insertGroupItems } from "./items-insert.tsx";
 import { layoutItems } from "./items-layout.ts";
-import { moveSlideItems, newSlidesItems, stepItems } from "./items-slide.ts";
+import { keepSlideItems, moveSlideItems, newSlidesItems, stepItems } from "./items-slide.ts";
 import { textFormatRows } from "../text-ui/items.ts";
 import { alignItems, indentItems, markItems } from "./items-text.ts";
 import { viewModeItems, zoomItems } from "./items-view.ts";
@@ -33,7 +33,7 @@ function fileItems(ctx: CommandContext): MenuItem[] {
     // The deck's look as a template of your own, and a template put on this deck (both need a host that keeps templates).
     [commandItem("deck.save-template", ctx), commandItem("deck.apply-template", ctx)],
     // The saved versions of the deck (needs a host that keeps them).
-    [commandItem("deck.history", ctx), commandItem("deck.scripts", ctx)],
+    [commandItem("deck.history", ctx), ...(ctx.session.host.keep?.version ? [commandItem("deck.keep-version", ctx)] : []), commandItem("deck.scripts", ctx)],
     [commandItem("file.export", ctx, { disabledIf: !exportAs }), commandItem("file.print", ctx, { disabledIf: !print })],
   );
 }
@@ -105,6 +105,7 @@ function formatItems(ctx: CommandContext): MenuItem[] {
 function slideItems(ctx: CommandContext): MenuItem[] {
   return groups(
     [commandItem("slide.new", ctx), commandItem("slide.duplicate", ctx), commandItem("slide.delete", ctx), commandItem("slide.archive", ctx), commandItem("slide.archive-copy", ctx)],
+    keepSlideItems(ctx),
     [commandItem("slide.skip", ctx), commandItem("slide.backup", ctx), submenu("move", "Move slide", moveSlideItems(ctx), "arrow-up")],
     [submenu("steps", "Steps", stepItems(ctx), "list")],
     // The layouts: one picked from the list, or from the dialog; saving this slide as one, editing the one in use, putting the slide's
@@ -131,6 +132,7 @@ function arrangeItems(ctx: CommandContext): MenuItem[] {
       submenu("distribute", "Distribute", distributeItems(ctx), "align-horizontal-distribute-center"),
       submenu("rotate", "Rotate", rotateItems(ctx), "rotate-cw"),
     ],
+    togetherItems(ctx),
     ["arrange.group", "arrange.ungroup", "arrange.ungroup-composite", "arrange.lock"].map((id) => commandItem(id, ctx)),
   );
 }

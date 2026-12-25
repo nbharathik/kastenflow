@@ -2,8 +2,9 @@
 // with the hash they were read with, and decks in the trash. Inside the app
 // the core does this (kasten-core's deck module and engine/decks.rs).
 
-import type { DeckFile, DeckInfo, DeckSaved, DecksSaved, DeckVoice, MathMacros, MathMacrosSaved, NoteFile, SaveDecksRequest, Trashed } from "../../../lib/vault/types";
+import type { DeckFile, DeckInfo, DeckSaved, DecksSaved, DeckVoice, MathMacros, MathMacrosSaved, NoteFile, SaveDecksRequest, SlideQuery, SlidesFound, Trashed } from "../../../lib/vault/types";
 import { MemoryBoards } from "./memory-boards";
+import { findSlides } from "./slide-search";
 import { contentHash, slugify, stamps } from "./vault-text";
 
 const FORMAT = "kasten-deck";
@@ -17,6 +18,7 @@ const TEMPLATES = "templates/slides/";
 interface Head {
   title: string | null;
   slides: number;
+  kept: boolean;
 }
 
 /** The envelope of a deck's text, or why it is not a deck (deck/head.rs). */
@@ -34,7 +36,7 @@ export function deckHead(text: string): Head {
   if (!Number.isInteger(deck.formatVersion) || (deck.formatVersion as number) < 1) throw bad("it has no format version");
   if (!Array.isArray(deck.slides)) throw bad("it has no slides list");
   if (deck.title !== undefined && deck.title !== null && typeof deck.title !== "string") throw bad("its title is not text");
-  return { title: typeof deck.title === "string" ? deck.title : null, slides: deck.slides.length };
+  return { title: typeof deck.title === "string" ? deck.title : null, slides: deck.slides.length, kept: deck["x-kept"] === true };
 }
 
 const stemOf = (path: string) => path.slice(path.lastIndexOf("/") + 1).replace(/\.deck$/, "");
@@ -70,7 +72,7 @@ export class MemoryDecks extends MemoryBoards {
         const size = new TextEncoder().encode(text).length;
         try {
           const head = deckHead(text);
-          return { path, title: head.title?.trim() ? head.title : stemOf(path), project, slides: head.slides, modified: this.now(), size, problem: null };
+          return { path, title: head.title?.trim() ? head.title : stemOf(path), project, slides: head.slides, modified: this.now(), size, ...(head.kept ? { kept: true as const } : {}), problem: null };
         } catch (err) {
           return { path, title: stemOf(path), project, slides: 0, modified: this.now(), size, problem: err instanceof Error ? err.message : String(err) };
         }
@@ -80,6 +82,10 @@ export class MemoryDecks extends MemoryBoards {
 
   async decks(): Promise<DeckInfo[]> {
     return this.listed(false);
+  }
+
+  async searchSlides(ask: SlideQuery): Promise<SlidesFound> {
+    return findSlides(this.listed(false).map(({ path, title, project, modified }) => ({ path, title, project, modified, text: this.deckText(path) })), ask);
   }
 
   async deckTemplates(): Promise<DeckInfo[]> {

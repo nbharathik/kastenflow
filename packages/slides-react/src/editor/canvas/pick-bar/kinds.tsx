@@ -14,7 +14,7 @@ import { choosePicture, isPictureSlot } from "../../gallery/choose.ts";
 import { type Row, SEPARATOR, commandItem, groups, plainItem } from "../../menus/build.ts";
 import { contextItems } from "../../menus/context-items.ts";
 import { DropMenu } from "../../menus/DropMenu.tsx";
-import { alignHorizontalItems, alignVerticalItems, distributeItems, orderItems } from "../../menus/items-arrange.ts";
+import { alignHorizontalItems, alignVerticalItems, distributeItems, orderItems, togetherItems } from "../../menus/items-arrange.ts";
 import { ArrowPreview, WeightPreview } from "../../menus/previews.tsx";
 import { useDropdown } from "../../menus/useDropdown.ts";
 import { chooseImage } from "../../panels/format/background.ts";
@@ -284,7 +284,7 @@ function CompositeTools({ element, ...props }: Picked & { element: Element }): J
   );
 }
 
-/** What can be done to several things at once. Anything that puts them in order together belongs beside Align. */
+/** What can be done to several things at once. What puts them in order together is in the Align menu. */
 function SeveralTools(props: Picked): JSX.Element {
   const { ui, elements } = props;
   return (
@@ -295,7 +295,7 @@ function SeveralTools(props: Picked): JSX.Element {
         ui={ui}
         label="Align"
         icon="align-center-vertical"
-        items={() => [...alignHorizontalItems(props), SEPARATOR, ...alignVerticalItems(props), SEPARATOR, ...distributeItems(props)]}
+        items={() => [...alignHorizontalItems(props), SEPARATOR, ...alignVerticalItems(props), SEPARATOR, ...distributeItems(props), SEPARATOR, ...togetherItems(props)]}
       />
       <Divider />
       <Order {...props} />

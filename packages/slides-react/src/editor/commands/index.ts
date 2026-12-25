@@ -22,6 +22,7 @@ import { formatCommands } from "./format.ts";
 import { importingCommands } from "./importing.ts";
 import { insertCommands } from "./insert.ts";
 import { comboOf, showCombo } from "./keys.ts";
+import { keepingCommands } from "./keeping.ts";
 import { layoutCommands } from "./layouts.ts";
 import { mediaExtrasCommands } from "./media-extras.ts";
 import { lintCommands } from "./lint.ts";
@@ -73,6 +74,7 @@ const ALL: Command[] = [
   ...presentCommands,
   ...importingCommands,
   ...layoutCommands,
+  ...keepingCommands,
   ...aidsCommands,
   ...lintCommands,
   ...agentCommands,

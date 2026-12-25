@@ -35,6 +35,14 @@ const distribute = (id: string, label: string, axis: Axis, icon: IconName): Comm
   run: ({ session }) => session.elements.distribute(axis),
 });
 
+const sameSize = (what: "width" | "height" | "size", label: string): Command => ({
+  id: `arrange.same-${what}`,
+  label,
+  icon: "maximize",
+  enabled: two,
+  run: ({ session }) => session.elements.sameSize(what),
+});
+
 /** Arrange: stacking order, alignment, turning, grouping. */
 export const arrangeCommands: Command[] = [
   order("front", "Bring to front", "front", "bring-to-front", "Mod+Shift+Up"),
@@ -49,6 +57,24 @@ export const arrangeCommands: Command[] = [
   align("bottom", "Align bottom", "bottom", "align-end-horizontal"),
   distribute("horizontal", "Distribute horizontally", "horizontal", "align-horizontal-distribute-center"),
   distribute("vertical", "Distribute vertically", "vertical", "align-vertical-distribute-center"),
+  // As wide, as tall or as big as the first one picked.
+  sameSize("width", "Same width"),
+  sameSize("height", "Same height"),
+  sameSize("size", "Same size"),
+  {
+    id: "arrange.tidy",
+    label: "Tidy up",
+    icon: "layout-dashboard",
+    enabled: two,
+    run: ({ session }) => session.elements.tidy(),
+  },
+  {
+    id: "arrange.swap",
+    label: "Swap places",
+    icon: "arrow-left-right",
+    enabled: (s) => s.selection.length === 2,
+    run: ({ session }) => session.elements.swap(),
+  },
   {
     id: "arrange.rotate-cw",
     label: "Rotate clockwise 90°",

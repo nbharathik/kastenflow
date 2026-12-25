@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { Suspense, lazy, useEffect } from "react";
 
 import { useDiagramHost } from "../features/diagrams/host-store";
+import { SlideAsksHost } from "../features/slides/find/SlideAsksHost";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { flushBeforeLeaving } from "../features/workspace/page/open-page";
 import { writeWaiting } from "../features/workspace/page/before-exit";
@@ -124,6 +125,7 @@ export function PageWindow({ place, connect = connectVault }: { place: Place; co
           <DiagramHost />
         </Suspense>
       )}
+      <SlideAsksHost />
       <Toasts />
       <Announcer />
       <Tooltips />

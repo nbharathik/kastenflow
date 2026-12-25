@@ -32,7 +32,7 @@ const HEIGHT: f64 = 780.0;
 /// screen, hidden cursor, slide numbers, loop, auto-advance), a note for the person presenting, what a living animation does, and
 /// the person's voice being recorded in a rehearsal (whether it is, and how loud; never the sound). `toolarge` is this file's own
 /// word that a message was too large.
-const KINDS: [&str; 22] = [
+const KINDS: [&str; 23] = [
     "hello",
     "deck",
     "state",
@@ -55,6 +55,7 @@ const KINDS: [&str; 22] = [
     "question",
     "animation",
     "voice",
+    "page",
 ];
 
 /// The most one message may weigh: a deck with its pictures' addresses, and nothing like a picture itself.

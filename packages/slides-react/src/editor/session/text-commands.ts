@@ -302,6 +302,30 @@ export class TextCommands {
     if (operations.length > 0) this.s.run(() => this.s.core.applyBatch(operations as Parameters<typeof this.s.core.applyBatch>[0]));
   }
 
+  /**
+   * After a drag of the handles of text boxes: the ones that resize to fit their words are as tall as the words are at the new width, in
+   * the step of the drag. Left as it is when something else was done before the words could be laid out.
+   */
+  async fitHeights(ids: readonly string[]): Promise<void> {
+    const { theme } = this.s.deck;
+    const { layout } = this.s.slide;
+    const boxes = this.targets(ids).flatMap(({ element, text, baseStyle }) => {
+      const box = element.type === "text" && text.fit === "resize" ? boxOf(theme, layout, element) : null;
+      return box ? [{ id: element.id, h: box.h, probe: { id: element.id, areaWidth: box.w, areaHeight: box.h, parts: [{ base: baseStyle, text }] } satisfies Probe }] : [];
+    });
+    if (boxes.length === 0) return;
+    const { revision, slideId: slide } = this.s.state;
+    const { loadMeasurer, measureProbes } = await import("../lint/measure.ts");
+    await loadMeasurer();
+    if (this.s.state.revision !== revision) return;
+    const heights = measureProbes(theme, boxes.map(({ probe }) => probe));
+    const patches = boxes.flatMap(({ id, h }) => {
+      const needed = heights[id]?.textHeight;
+      return needed && Math.abs(needed - h) > 0.5 ? [{ id, patch: { h: Math.ceil(needed) } }] : [];
+    });
+    if (patches.length > 0) this.s.run(() => this.s.core.applyIntoLast("patch_elements", { slide, patches }));
+  }
+
   /** Removes bold, colours, sizes and the rest, keeping the words, links and lists. */
   clearFormatting(ids: readonly string[] = this.s.state.selection): void {
     this.apply(() => clearFormatting, ids);

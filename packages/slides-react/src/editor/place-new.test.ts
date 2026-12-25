@@ -70,6 +70,39 @@ describe("an empty slot", () => {
     expect(session.slide.elements).toHaveLength(2);
   });
 
+  it.each(["chart", "table"])("that a layout keeps for a %s takes one, in the stead of the sample", async (role) => {
+    const { session, slot, last, box } = await open(role);
+    const place = box(slot(role));
+    const before = JSON.stringify(session.slide);
+    insertComposite(session, "chart");
+    expect(last()).toMatchObject({ type: "chart", placeholder: role, title: "Sales by quarter" });
+    expect(box(last())).toEqual(place);
+    expect(session.slide.elements).toHaveLength(3);
+    // What was put there is somebody's now: the next one goes elsewhere.
+    insertComposite(session, "chart");
+    expect(session.slide.elements).toHaveLength(4);
+    session.undo();
+    session.undo();
+    expect(JSON.stringify(session.slide)).toBe(before);
+  });
+
+  it("for a picture at the edge of the slide takes a chart inside the margins", async () => {
+    const { session, slot, last, box, write } = await open("title-image");
+    const place = box(slot("image"));
+    write("body", "One");
+    insertComposite(session, "chart");
+    expect(last().placeholder).toBe("image");
+    expect(box(last()).x + box(last()).w).toBeLessThan(960 - 20);
+    expect(box(last()).x).toBe(place.x);
+  });
+
+  it("for a line of words does not make a chart tiny beside its prompt", async () => {
+    const { session, last, box, write } = await open("title");
+    write("title", "Talk");
+    insertComposite(session, "chart");
+    expect(box(last()).w).toBeGreaterThan(200);
+  });
+
   it("takes a part and leaves the title alone", async () => {
     const { session, slot } = await open("title-body");
     session.select([slot("title").id]);

@@ -164,18 +164,22 @@ function ToastCard({ toast, held, giveBack }: { toast: Toast; held: boolean; giv
           Details
         </button>
       )}
-      {toast.action && (
-        <button
-          type="button"
-          className="kasten-toast-action"
-          onClick={() => {
-            giveBack();
-            dismiss(toast.id);
-            void toast.action!.run();
-          }}
-        >
-          {toast.action.label}
-        </button>
+      {[toast.also, toast.action].map(
+        (action) =>
+          action && (
+            <button
+              key={action.label}
+              type="button"
+              className="kasten-toast-action"
+              onClick={() => {
+                giveBack();
+                dismiss(toast.id);
+                void action.run();
+              }}
+            >
+              {action.label}
+            </button>
+          ),
       )}
       <button type="button" aria-label="Dismiss" className="kasten-toast-close" onClick={close}>
         <Icon name="close" className="size-3" />

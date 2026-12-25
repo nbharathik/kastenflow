@@ -6,7 +6,7 @@ import { dayFrom, isDay } from "../../../lib/dates";
 import { withDays } from "../../../lib/day-words";
 import { useShell } from "../../../lib/store";
 import { mark } from "../../../lib/trace";
-import type { BoardInfo, Hit, NoteMeta, SourceInfo } from "../../../lib/vault/types";
+import type { BoardInfo, DeckInfo, Hit, NoteMeta, SlidesFound, SourceInfo } from "../../../lib/vault/types";
 import { projectTitle, useBoards } from "../../boards/store";
 import { iconOf, readable, titleOf } from "../names";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
@@ -21,6 +21,7 @@ import { newCollectionFromQuery } from "../../collections/requests";
 import { searchLibrary } from "../../library/request";
 import { tagPlace } from "../../tags/place";
 import { findByTitle, noteAt, tagCounts } from "../tree";
+import { useDecks } from "../../slides/store";
 import { useSources } from "../../sources/store";
 import { getReady } from "../page/get-ready";
 import { openAt, searchedWords } from "../page/jump";
@@ -28,6 +29,7 @@ import { openSettingsAt } from "../views/settings/jump";
 import { usePluginsVersion } from "../../../plugins/registry";
 import { allCommands } from "./commands";
 import { keepSearch, pdfRows, recentSearches, settingsRows, type Row } from "./palette-rows";
+import { deckRows, slideRows, slidesFor } from "./palette-slides";
 import { byModified, matchTitles, score, searchKeys } from "./match";
 import { editorKeys } from "../../shortcuts/editor-keys";
 import { keyLabel, useKeys } from "../../shortcuts/store";
@@ -61,6 +63,8 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
   const typed = query.trim();
   const pending = typed.length >= 2 && found.query !== typed;
   const hits = found.query === typed || (pending && found.hits.length > 0) ? found.hits : NO_HITS;
+  // The slides come after the pages, in their own time; like the hits, the last ones stay until the next are there.
+  const [slides, setSlides] = useState<SlidesFound | null>(null);
   const [dim, setDim] = useState(false);
   useEffect(() => {
     if (!pending) {
@@ -76,13 +80,14 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
 
   useEffect(() => {
     const q = query.trim();
-    if (!client || q.length < 2) return;
+    if (!client || q.length < 2) return setSlides(null);
     let cancelled = false;
     const timer = setTimeout(() => {
       client.search(withDays(q, dayFrom(0), usePrefs.getState().weekStart), 12).then(
         (result) => !cancelled && setFound({ query: q, hits: result }),
         () => !cancelled && setFound({ query: q, hits: [] }),
       );
+      void slidesFor(client, q).then((result) => !cancelled && setSlides(result));
     }, 120);
     return () => {
       cancelled = true;
@@ -109,6 +114,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
 
   const boards = useBoards((s) => s.list);
   const sources = useSources((s) => s.list);
+  const decks = useDecks((s) => s.list);
   // Read once as the palette opens; a search run now shows next time.
   const [searches] = useState(recentSearches);
   const ask = useCallback(
@@ -127,7 +133,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
   const rows = useMemo(() => {
     if (byMeaning) return meaningRows(byMeaning);
     const q = query.trim();
-    const found = buildRows(notes, boards, recent, hits, query, sources);
+    const found = buildRows(notes, boards, recent, hits, query, sources, decks, slides);
     if (!q && searches.length > 0) {
       const again = searches.slice(0, 3).map((text): Row => ({ key: `again:${text}`, icon: lineIcon("search"), label: text, detail: "Recent search", stay: true, run: () => setQuery(text) }));
       const pages = found.filter((r) => !r.key.startsWith("cmd:"));
@@ -136,7 +142,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
     if (!meaning.available() || q.length < 3 || q.startsWith("#")) return found;
     const row: Row = { key: "meaning", icon: lineIcon("sparkle"), label: `Find notes about “${q}” by meaning`, stay: true, run: () => ask(q) };
     return [...found.slice(0, -1), row, ...found.slice(-1)];
-  }, [notes, boards, recent, hits, query, byMeaning, meaning, ask, sources, searches, plugins]);
+  }, [notes, boards, recent, hits, query, byMeaning, meaning, ask, sources, searches, plugins, decks, slides]);
   const current = Math.min(selected, Math.max(0, rows.length - 1));
 
   useEffect(() => {
@@ -270,7 +276,7 @@ function place(note: NoteMeta): string {
 /** A command's name to compare: "Add a paper…" is also "add a paper". */
 const plainName = (label: string) => label.toLowerCase().replace(/…$/, "").trim();
 
-function buildRows(notes: NoteMeta[], boards: readonly BoardInfo[], recent: string[], hits: Hit[], query: string, sources: readonly SourceInfo[] | null): Row[] {
+function buildRows(notes: NoteMeta[], boards: readonly BoardInfo[], recent: string[], hits: Hit[], query: string, sources: readonly SourceInfo[] | null, decks: readonly DeckInfo[], slides: SlidesFound | null): Row[] {
   const { openPath, openJournal, create } = useWorkspace.getState();
   const { keymap } = useKeys.getState();
   const q = query.trim();
@@ -351,10 +357,11 @@ function buildRows(notes: NoteMeta[], boards: readonly BoardInfo[], recent: stri
   // The search kept under a name, asked for from the same box.
   const keep: Row = { key: "collection", icon: lineIcon("filter"), label: `Save “${q}” as a collection…`, run: () => newCollectionFromQuery(q) };
   if (q.startsWith("#")) return [...tags, everything, keep];
-  // A board named just so comes first; others follow the pages.
-  const exact = boardRows.filter((r) => r.label.toLowerCase() === q.toLowerCase());
-  const others = boardRows.filter((r) => !exact.includes(r));
+  // A board or a deck named just so comes first; others follow the pages.
+  const drawn = [...boardRows, ...deckRows(decks, q, (project) => projectTitle(notes, project))];
+  const exact = drawn.filter((r) => r.label.toLowerCase() === q.toLowerCase());
+  const others = drawn.filter((r) => !exact.includes(r));
   // So does a command: its whole name typed out means that one, not the settings called the same.
   const named = strong.filter((r) => plainName(r.label) === plainName(q));
-  return [...exact, ...named, ...byTitle, ...others, ...pdfRows(sources, q), ...tags, ...settingsRows(q), ...strong.filter((r) => !named.includes(r)).slice(0, 5), ...inText, ...weak.slice(0, Math.max(0, 5 - strong.length)), ...extra, everything, keep];
+  return [...exact, ...named, ...byTitle, ...others, ...pdfRows(sources, q), ...tags, ...settingsRows(q), ...strong.filter((r) => !named.includes(r)).slice(0, 5), ...inText, ...slideRows(slides), ...weak.slice(0, Math.max(0, 5 - strong.length)), ...extra, everything, keep];
 }

@@ -11,7 +11,7 @@ import type { AssetOps } from "./asset-types";
 import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardMoved, BoardView } from "./board-types";
 import type { BundleOps } from "./bundle-types";
 import type { CollectionOps } from "./collection-types";
-import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
+import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest, SlideQuery, SlidesFound } from "./deck-types";
 import type { AnimationOps } from "./animation-types";
 import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
@@ -79,7 +79,7 @@ export { BATCH_LIMITS } from "./batch-types";
 export type { JournalOps, ProjectJournalDay, ProjectJournalPage, ProjectJournalRef } from "./journal-types";
 
 // Slide decks: see deck-types.ts.
-export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckInfo, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, DeckVoice, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
+export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckHits, DeckInfo, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, DeckVoice, MathMacros, MathMacrosSaved, SaveDecksRequest, SlideCopy, SlideHas, SlideHit, SlideQuery, SlidesFound, TextRange } from "./deck-types";
 export { saveDecksWasStale } from "./deck-types";
 
 // Diagrams (a `.drawio` source and its `.drawio.svg` picture): see diagram-types.ts.
@@ -236,6 +236,8 @@ export interface VaultClient
   restoreVersion(path: string, rev: string): Promise<NoteFile>;
   /** Names the file as it stands (a deck's "Before the committee"): a new entry in its history that changes nothing in it. Returns the entry's id. */
   nameVersion(path: string, label: string): Promise<string>;
+  /** The versions of the file that were given a name, newest first, however long ago. Left out in the browser preview, which keeps no history. */
+  namedVersions?(path: string): Promise<CommitInfo[]>;
   /** Puts every file back as it was at `rev`, as one commit; files made
    * since go to the trash. Undo takes it back with `undoCommit`. */
   restoreVault(rev: string): Promise<VaultRestore>;
@@ -293,6 +295,8 @@ export interface VaultClient
   decks(): Promise<DeckInfo[]>;
   /** A deck's text with the hash a save brings back. */
   deck(path: string): Promise<DeckFile>;
+  /** The slides that hold the words of `ask` and have what it asks for, by deck, the best first. While `waiting` is not 0 some decks are not read yet: ask again. */
+  searchSlides(ask: SlideQuery): Promise<SlidesFound>;
   /** The bibliography the citations of decks are looked up in: the text of every `.bib` file in the vault, one after another. Empty when there are none. */
   references(): Promise<string>;
   /** Creates a deck holding `text` (the Slides engine makes it) in the project or the library; resolves to its path. */

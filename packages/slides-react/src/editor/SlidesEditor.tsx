@@ -6,6 +6,7 @@ import { readyWhenNew } from "./canvas/ready.ts";
 import { SlideCanvas } from "./canvas/SlideCanvas.tsx";
 import { clearSelection, isBareBackground } from "./canvas/outside.ts";
 import { copyEvent, pasteEvent, useNativeClipboard } from "./clipboard/events.ts";
+import { LookHost } from "./clipboard/LookHost.tsx";
 import { dispatchKey } from "./commands/index.ts";
 import { Dialogs } from "./dialogs/Dialogs.tsx";
 import { focusHome, forgetEditor, noteEditor } from "./focus/home.ts";
@@ -274,6 +275,7 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
         <RightDock session={session} ui={ui} />
       </div>
       <Dialogs session={session} ui={ui} />
+      <LookHost session={session} />
       <ContextMenus session={session} ui={ui} />
       <RecoveryHost session={session} />
       <DeckFonts session={session} />
