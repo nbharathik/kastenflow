@@ -183,6 +183,7 @@ impl Kasten {
             let mut state = self.state();
             if state.outside == seen {
                 state.outside = None;
+                state.outside_since = None;
             }
         }
     }
