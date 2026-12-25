@@ -34,6 +34,8 @@ describe("opWords for the structure and parity ops", () => {
       [op("set_note_meta", { path: "a.md", key: "icon", value: null }), "Take off the icon"],
       [op("apply_template", { path: "a.md", template: "meeting" }), "Fill the page from the template “meeting”"],
       [op("journal_day", { date: "2026-10-22" }), "Open the journal for 2026-10-22"],
+      [op("make_animation", { settings: { title: "Search" }, code: "", place: { kind: "append" } }), "Make the animation “Search” and place it"],
+      [op("edit_animation", { path: "a", code: "x" }), "Change the program of the animation"],
       [op("set_task", { path: "a.md", line: 2, done: true }), "Tick a to-do"],
       [op("set_task", { path: "a.md", line: 2, done: false }), "Untick a to-do"],
       [op("add_comment", { path: "a.md", text: "Source?" }), "Comment: “Source?”"],

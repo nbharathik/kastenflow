@@ -68,9 +68,10 @@ impl Kasten {
     pub(super) fn refuse_unsaved(&self, ops: &[AgentOp], unsaved: &BTreeSet<String>) -> Result<()> {
         if !unsaved.is_empty() {
             for op in ops {
-                let Ok((paths, _)) = self.touches(op) else {
+                let Ok((mut paths, _)) = self.touches(op) else {
                     continue;
                 };
+                paths.extend(self.links_follow(op));
                 if let Some(path) = paths.iter().find(|p| unsaved.contains(*p)) {
                     return Err(Error::Invalid(format!(
                         "{path} has changes that History has not saved (it may be too big to back up), so a batch will not touch it. Nothing in the batch was changed. Make these changes one at a time"
@@ -79,6 +80,27 @@ impl Kasten {
             }
         }
         self.refuse_unheld(ops)
+    }
+
+    /// The notes a merge or a split only rewrites the links of, which the
+    /// limits do not count (`touches`).
+    fn links_follow(&self, op: &AgentOp) -> Vec<String> {
+        let (paths, cuts) = match op {
+            AgentOp::MergeNotes { from, .. } => (from.clone(), Vec::new()),
+            AgentOp::SplitPage {
+                path,
+                headings,
+                level,
+            } => {
+                let cuts = self.split_sections(path, headings, *level);
+                (vec![path.clone()], cuts.unwrap_or_default())
+            }
+            _ => return Vec::new(),
+        };
+        let notes = self.notes_at(&paths).unwrap_or_default();
+        let titles: Vec<&str> = cuts.iter().map(|c| c.title.as_str()).collect();
+        self.linking_any(&notes.iter().collect::<Vec<_>>(), &titles)
+            .unwrap_or_default()
     }
 
     /// A note on disk that no commit holds (one the vault's own ignore list
@@ -91,7 +113,8 @@ impl Kasten {
             return Ok(());
         };
         for op in ops {
-            let touched = self.touches(op).map(|(paths, _)| paths).unwrap_or_default();
+            let mut touched = self.touches(op).map(|(paths, _)| paths).unwrap_or_default();
+            touched.extend(self.links_follow(op));
             let named = super::batch_person::named(op);
             let all = named.into_iter().chain(touched.iter().map(String::as_str));
             self.refuse_unheld_among(history, all)?;
