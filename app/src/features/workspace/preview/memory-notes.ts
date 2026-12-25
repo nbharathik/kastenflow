@@ -69,9 +69,14 @@ export class MemoryNotes {
     };
   }
 
+  /** Whether this browser kept the preview from an earlier visit. */
+  protected keptBefore(): boolean {
+    return readStored(this.storage?.load()) !== null;
+  }
+
   /** Dates the samples by what they say themselves (`updated`), so that a list of what is recent has an order. Notes kept from an earlier visit stay as they are. */
   datedAsWritten(): this {
-    if (readStored(this.storage?.load())) return this;
+    if (this.keptBefore()) return this;
     for (const [path, file] of Object.entries(this.data.files)) {
       const at = Date.parse(metaFor(path, file.text, file.modified).updated ?? "");
       if (at < file.modified) file.modified = at;
