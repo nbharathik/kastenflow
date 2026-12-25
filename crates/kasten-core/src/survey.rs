@@ -86,8 +86,8 @@ pub fn is_logseq(dir: &Path) -> bool {
 }
 
 fn is_note(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+    path.file_name()
+        .is_some_and(|name| crate::note_name::is_note(&name.to_string_lossy()))
 }
 
 fn add(found: &mut Survey) {

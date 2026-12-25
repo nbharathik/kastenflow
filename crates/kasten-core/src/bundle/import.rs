@@ -88,7 +88,10 @@ fn read_verified(root: &Path, manifest: &Manifest) -> Result<HashMap<String, Str
             return Err(changed());
         }
         if file.path.starts_with(&own)
-            && matches!(ext(&file.path).as_str(), "md" | "canvas" | "deck")
+            && matches!(
+                ext(&file.path).as_str(),
+                "md" | "markdown" | "canvas" | "deck"
+            )
             && let Ok(text) = String::from_utf8(bytes)
         {
             texts.insert(file.path.clone(), text);
@@ -174,7 +177,10 @@ pub(crate) fn prepare(kasten: &Kasten, root: &Path, now: Instant) -> Result<Prep
 
     // Notes whose ids the vault has get new ones.
     let mut ids: Vec<(String, String)> = Vec::new();
-    let mut pages: Vec<&String> = texts.keys().filter(|p| ext(p) == "md").collect();
+    let mut pages: Vec<&String> = texts
+        .keys()
+        .filter(|p| crate::note_name::is_note(p))
+        .collect();
     pages.sort();
     for path in pages {
         if let Some(id) = meta_for(path, &texts[path], 0).id
@@ -217,7 +223,7 @@ pub(crate) fn prepare(kasten: &Kasten, root: &Path, now: Instant) -> Result<Prep
             let how = match ext(path).as_str() {
                 // A smart page's code and data come in exactly as they are.
                 _ if crate::companions::in_folder(path) => How::Plain,
-                "md" => How::Note,
+                "md" | "markdown" => How::Note,
                 "canvas" => How::Board,
                 "deck" => How::Deck,
                 "json" => How::Json,

@@ -329,7 +329,7 @@ impl Kasten {
         let worked = self.work_out_tag_rename(from, to)?;
         // A template gets nothing but the tag's new name, so it does not stand
         // in the way as it does for an agent's own words.
-        let note = |p: &&String| p.ends_with(".md") && !crate::vault::in_templates(p);
+        let note = |p: &&String| crate::note_name::is_note(p) && !crate::vault::in_templates(p);
         for path in worked.edits.paths().iter().filter(note) {
             self.writable(path)?;
         }

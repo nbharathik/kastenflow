@@ -115,7 +115,7 @@ pub(super) fn note(path: &str, text: &str, lookup: &Lookup, found: &mut Found) {
                     !ext.is_empty()
                         && ext.len() <= 6
                         && ext.bytes().all(|b| b.is_ascii_alphanumeric())
-                        && ext != "md"
+                        && !crate::note_name::is_note(target)
                 });
                 if attachment && target.contains('/') {
                     if let Some(p) = resolve_link("", target) {

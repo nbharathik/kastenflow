@@ -102,6 +102,21 @@ pub fn parse_query(query: &str) -> (Vec<String>, Filters) {
             rest = tail.trim_start();
             continue;
         }
+        // Names with spaces: `project:"Photo Organiser"`, `tag:"big idea"`.
+        if let Some((filter, after)) = ["project", "tag"].iter().find_map(|filter| {
+            let after = rest.strip_prefix(filter)?.strip_prefix(":\"")?;
+            Some((*filter, after))
+        }) {
+            let (name, tail) = after.split_once('"').unwrap_or((after, ""));
+            let name = name.trim_start_matches('#').to_lowercase();
+            match filter {
+                _ if name.is_empty() => {}
+                "tag" => filters.tags.push(name),
+                _ => filters.project = Some(name),
+            }
+            rest = tail.trim_start();
+            continue;
+        }
         let (token, tail) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
         rest = tail.trim_start();
         let value = |prefix: &str| {
@@ -162,13 +177,18 @@ fn within(column: &str, range: &DateRange, params: &mut Vec<Box<dyn ToSql>>) -> 
     parts.join(" AND ")
 }
 
+/// The files a path without its ending can name.
+fn with_endings(root: &str) -> [String; 2] {
+    crate::note_name::ENDINGS.map(|ending| format!("{root}{ending}"))
+}
+
 /// The numbers of the page `root` (a note id, or a path with or without
 /// `.md`) and every page below it through `parent`. `UNION` drops a row
 /// seen before, so a page that is its own ancestor cannot loop forever.
-fn subtree(root: usize, root_md: usize) -> String {
+fn subtree([root, md, markdown]: [usize; 3]) -> String {
     format!(
         "WITH RECURSIVE sub(num, id) AS (
-           SELECT num, id FROM notes WHERE id = ?{root} OR path = ?{root} OR path = ?{root_md}
+           SELECT num, id FROM notes WHERE id = ?{root} OR path IN (?{root}, ?{md}, ?{markdown})
            UNION
            SELECT c.num, c.id FROM notes c JOIN sub s ON c.parent = s.id
          ) SELECT num FROM sub"
@@ -219,10 +239,10 @@ pub(super) fn filter_sql(filters: &Filters, params: &mut Vec<Box<dyn ToSql>>) ->
     }
     if let Some(root) = &filters.under {
         let by_name = push(params, root.clone());
-        let with_extension = push(params, format!("{root}.md"));
+        let [md, markdown] = with_endings(root).map(|path| push(params, path));
         sql.push_str(&format!(
             " AND n.num IN ({})",
-            subtree(by_name, with_extension)
+            subtree([by_name, md, markdown])
         ));
     }
     sql
@@ -235,17 +255,16 @@ impl Index {
     pub fn under(&self, root: &str) -> Result<Vec<String>> {
         let mut found = self.conn.prepare_cached(&format!(
             "SELECT n.path FROM notes n WHERE n.num IN ({}) ORDER BY n.path",
-            subtree(1, 2)
+            subtree([1, 2, 3])
         ))?;
-        let rows = found.query_map(params![root, format!("{root}.md")], |r| {
-            r.get::<_, String>(0)
-        })?;
+        let [md, markdown] = with_endings(root);
+        let rows = found.query_map(params![root, md, markdown], |r| r.get::<_, String>(0))?;
         let mut paths: Vec<String> = rows.collect::<std::result::Result<_, _>>()?;
         let mut page = self
             .conn
-            .prepare_cached("SELECT path FROM notes WHERE id = ?1 OR path = ?1 OR path = ?2")?;
+            .prepare_cached("SELECT path FROM notes WHERE id = ?1 OR path IN (?1, ?2, ?3)")?;
         let first: Option<String> = page
-            .query_map(params![root, format!("{root}.md")], |r| r.get(0))?
+            .query_map(params![root, md, markdown], |r| r.get(0))?
             .next()
             .transpose()?;
         if let Some(first) = first

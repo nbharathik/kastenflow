@@ -18,7 +18,7 @@ pub use titles::Titles;
 /// A note's title as the app shows it.
 fn shown_title(note: &NoteMeta) -> &str {
     let stem = note.path.rsplit('/').next().unwrap_or(&note.path);
-    let stem = stem.strip_suffix(".md").unwrap_or(stem);
+    let stem = crate::note_name::without_ending(stem);
     let unnamed = stem.strip_prefix("untitled").is_some_and(|rest| {
         rest.is_empty()
             || rest

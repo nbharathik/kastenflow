@@ -15,7 +15,7 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
 /// A page as the person would name it: a title as given, a path as its file name.
 fn page(reference: &str) -> String {
     let last = reference.rsplit('/').next().unwrap_or_default();
-    match last.trim_end_matches(".md") {
+    match kasten_core::note_name::without_ending(last) {
         "" => "the page".to_owned(),
         name => format!("“{name}”"),
     }

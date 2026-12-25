@@ -12,6 +12,7 @@ use crate::cite::scan::code_spans;
 use crate::extract::fence_after;
 use crate::frontmatter::split;
 use crate::import::link_path;
+use crate::note_name::note_stem;
 
 /// Where the files that a text may name are now.
 #[derive(Default)]
@@ -43,7 +44,7 @@ impl Places {
         for (old, new) in files {
             out.files.insert(old.clone(), new.clone());
             // `[[path]]` names a note without its ending.
-            if let (Some(old), Some(new)) = (old.strip_suffix(".md"), new.strip_suffix(".md")) {
+            if let (Some(old), Some(new)) = (note_stem(old), note_stem(new)) {
                 out.files.insert(old.to_owned(), new.to_owned());
             }
         }

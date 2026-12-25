@@ -233,7 +233,7 @@ pub fn verify(args: &Args) -> Outcome {
 
 /// A note named by path or by title.
 fn note_path(kasten: &Kasten, name: &str) -> Result<String, String> {
-    if name.ends_with(".md") && kasten.vault().exists(name) {
+    if kasten_core::note_name::is_note(name) && kasten.vault().exists(name) {
         return Ok(name.to_owned());
     }
     kasten
