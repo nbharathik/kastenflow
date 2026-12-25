@@ -15,7 +15,7 @@ const slide = (id: string, extra: Partial<Slide> = {}): Slide => ({ id, layout: 
 const deck: Deck = { ...plainDeck([]).deck, slides: [slide("a"), slide("b"), slide("c")] };
 
 function session(current = "b", extra: Record<string, unknown> = {}): EditorSession {
-  return { deck, state: { slideId: current }, exports: {}, goTo: () => {}, ...extra } as unknown as EditorSession;
+  return { deck, state: { slideId: current }, exports: {}, goTo: () => {}, commitOpen: () => {}, ...extra } as unknown as EditorSession;
 }
 
 const host = (extra: Partial<SlidesHost> = {}): SlidesHost => ({ save: async () => ({ status: "saved" }), imageUrl: () => undefined, addImage: async () => "", deliver: async () => {}, notify: vi.fn(), ...extra });
