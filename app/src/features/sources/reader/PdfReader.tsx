@@ -337,6 +337,7 @@ export default function PdfReader({ path }: { path: string }) {
     setOpened(null);
     setClipping((on) => !on);
   };
+  const toPages = useCallback(() => scroller.current?.focus({ preventScroll: true }), []);
   const openFind = () => {
     if (!doc) return;
     if (finding) findAgain.current?.();
@@ -345,7 +346,8 @@ export default function PdfReader({ path }: { path: string }) {
   const closeFind = () => {
     setFinding(false);
     setFound(null);
-    if (document.activeElement === document.body) scroller.current?.focus({ preventScroll: true });
+    // Once the bar is gone, and with it the field that had the focus.
+    setTimeout(() => document.activeElement === document.body && toPages(), 0);
   };
 
   useReaderKeys(frame, scroller, {
@@ -404,7 +406,7 @@ export default function PdfReader({ path }: { path: string }) {
 
   const total = doc?.numPages ?? 0;
   const middle = useMemo(
-    () => (total > 0 ? <ReaderBar page={shown.current} pages={total} scale={scale} zoom={zoom} onZoom={setZoom} onGo={jump} /> : undefined),
+    () => (total > 0 ? <ReaderBar page={shown.current} pages={total} scale={scale} zoom={zoom} onZoom={setZoom} onGo={jump} onDone={toPages} /> : undefined),
     [total, shown.current, scale, zoom, setZoom, jump],
   );
   const aside = useMemo(
