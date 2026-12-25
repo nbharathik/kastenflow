@@ -47,6 +47,11 @@
   }
 }
 
+/* `@2027-01-01` as the file has it, while it is drawn as a day (blocks/at-dates.ts). */
+.kasten-page-editor .kasten-day-src {
+  display: none;
+}
+
 /* A page link alone on its line, as /page makes for a sub-page: a full-width
    row with the page's icon and title (wikilink-view.ts). */
 .kasten-page-editor .kasten-mention.is-block {

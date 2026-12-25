@@ -15,6 +15,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
 import { applyColor, lastColor } from "../blocks/color";
+import { openPickedDay } from "../blocks/date-mention";
 import { openFormula, pickFormula } from "../blocks/inline-picked";
 import { backspaceInToggle, enterInToggle } from "../blocks/toggle-keys";
 import { flipToggleAt } from "../blocks/folds";
@@ -109,7 +110,7 @@ function bindings(ctx: Ctx): Record<string, Command> {
     // In focus mode it is the way out, also with the caret in the text.
     Escape: (state, dispatch, view) => leaveRange(state, dispatch, view) || leaveFocus(dispatch !== undefined) || selectCurrentBlock(state, dispatch, view),
     "Mod-Enter": flip,
-    Enter: (state, dispatch, view) => openFormula(state, dispatch, view) || enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
+    Enter: (state, dispatch, view) => openFormula(state, dispatch, view) || openPickedDay(state, dispatch, view) || enterInTitle(state, dispatch, view) || enterInTodo(state, dispatch, view) || enterInToggle(state, dispatch, view),
     "Shift-Enter": (state, dispatch, view) => enterInTitle(state, dispatch, view) || newLine(state, dispatch, view),
     Backspace: (state, dispatch, view) => deleteRange(state, dispatch, view) || backspaceInTitle(state, dispatch, view) || backspaceInToggle(state, dispatch, view) || backspaceAtStart(state, dispatch, view) || stopAtColumnEdge("start")(state, dispatch, view),
     Delete: (state, dispatch, view) => deleteRange(state, dispatch, view) || deleteInTitle(state, dispatch, view) || deleteAtItemEnd(state, dispatch, view) || stopAtColumnEdge("end")(state, dispatch, view),

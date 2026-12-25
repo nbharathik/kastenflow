@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { linkWords } from "../../../lib/dates";
 import type { NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { dragNotes } from "../../workspace/drag";
@@ -72,7 +73,7 @@ function OutRow({ link }: { link: LinkOut }) {
       <li className="kasten-link">
         <button type="button" className="kasten-link-open" title={`Open the journal on ${link.target}`} onClick={(e) => void openJournal(link.target, howFrom(e))}>
           <span className="kasten-link-title">
-            <Icon name="journal" className="inline size-3.5 align-[-2px]" /> {link.note ? titleOf(link.note) : link.target}
+            <Icon name="journal" className="inline size-3.5 align-[-2px]" /> {link.note ? titleOf(link.note) : linkWords(link.target)}
           </span>
         </button>
       </li>
