@@ -1,0 +1,49 @@
+// The pictures of the app, one entry each: the size of the window, the place that is open, what is done there first, and the folder
+// and width it is written with. A picture without a place is one of the phone viewer.
+
+const SITE = { width: 1200, height: 750 };
+const WIDE = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 780 };
+
+const site = (name, place, more = {}) => ({ name, place, size: SITE, folder: "site/img", width: 1600, ...more });
+const docs = (name, place, more = {}) => ({ name, place, size: WIDE, folder: "docs/screenshots", width: 2000, ...more });
+
+/** Types into the search of Ctrl+K and takes the first thing it finds. */
+const find = async (page, words) => {
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type(words);
+  await page.waitForTimeout(700);
+  await page.keyboard.press("Enter");
+};
+const boardReady = async (page) => {
+  await page.locator(".react-flow").waitFor();
+  await page.waitForTimeout(1000);
+};
+
+export const SHOTS = [
+  site("page", { view: "page", path: "library/seaside-trip.md" }),
+  site("inbox", { view: "inbox" }),
+  site("library", { view: "library" }),
+  site("database", { view: "tags", path: "#paper" }),
+  site("pdf", { view: "home" }, {
+    then: async (page) => {
+      await find(page, "zettelkasten-primer");
+      await page.waitForTimeout(4000);
+    },
+  }),
+  site("references", { view: "references" }),
+  site("agents", { view: "agents" }),
+  site("talk-page", { view: "home" }, {
+    size: WIDE,
+    then: async (page) => {
+      await find(page, "Write a talk");
+      await page.getByText("A heading starts a slide").first().waitFor();
+      await page.keyboard.press("ArrowRight");
+      await page.waitForTimeout(3000);
+    },
+  }),
+  { name: "phone", size: PHONE, folder: "site/img", width: 660, then: (page) => page.getByText("Notes", { exact: true }).last().click() },
+  docs("home", { view: "home" }),
+  docs("project", { view: "page", path: "projects/note-taking-study/_project.md" }),
+  docs("whiteboard", { view: "boards", path: "projects/photo-organiser/boards/brainstorm.canvas" }, { then: boardReady }),
+];

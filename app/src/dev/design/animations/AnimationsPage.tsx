@@ -30,7 +30,7 @@ import { GALLERY, titleOf } from "@kasten-slides/animation/gallery";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 /** What the drawing script of the gallery calls (`scripts/animation-gallery.mjs`). */
-const tools = { checkAnimation, editAnimation, filmKinds, filmOf, readAnimation, sayCheck, standalonePage, stepsOf, stillOf, stillSvg, themeFromDeck, wasRunning, writeAnimation, GALLERY };
+const tools = { DARK, LIGHT, checkAnimation, editAnimation, filmKinds, filmOf, readAnimation, sayCheck, standalonePage, stepsOf, stillOf, stillSvg, themeFromDeck, wasRunning, writeAnimation, GALLERY };
 (window as unknown as { animationTools: typeof tools }).animationTools = tools;
 
 type Look = { name: string; theme: AnimationTheme };
