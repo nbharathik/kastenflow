@@ -175,7 +175,7 @@ export const COMMANDS: Command[] = [
   { id: "print", label: "Print or save as PDF", words: "export pdf paper", run: () => window.print() },
   { id: "save", label: "Save now", run: () => void saveNow() },
   { id: "new-tab", label: "New tab", words: "open", run: () => newTab() },
-  { id: "close-tab", label: "Close tab", run: () => workspace().closeTab() },
+  { id: "close-tab", label: "Close tab", needs: "unpinned", run: () => workspace().closeTab() },
   { id: "reopen-tab", label: "Reopen closed tab", words: "undo close", run: () => (workspace().layout.closed.length > 0 ? workspace().reopenTab() : workspace().toast("No closed tab to open again")) },
   { id: "split", label: "Open in split view", words: "side by side pane", run: () => workspace().splitRight() },
   { id: "open-right", label: "Open this page to the right", words: "beside next pane side by side", needs: "place", run: () => onOpenPlace((place) => workspace().openRight(place)) },

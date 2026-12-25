@@ -8,8 +8,10 @@ import { useShell } from "../../../lib/store";
 import { usePrefs } from "../prefs";
 import { MemoryVault } from "../preview/memory-vault";
 import { useWorkspace } from "../store";
-import { activeTab, focusedPane } from "../tabs";
+import { derive } from "../store-layout";
+import { activeTab, focusedPane, initialLayout } from "../tabs";
 import { COMMANDS } from "./commands";
+import { missing } from "./needs";
 
 const PATH = "library/trip.md";
 const run = (id: string) => COMMANDS.find((c) => c.id === id)!.run();
@@ -40,6 +42,15 @@ describe("page commands in the palette", () => {
 
     await act(async () => run("trash-page"));
     await expect.poll(() => useWorkspace.getState().notes.some((n) => n.path === PATH)).toBe(false);
+  });
+
+  it("says that a pinned tab stays when it is asked to close", () => {
+    useWorkspace.setState(derive(initialLayout()));
+    const close = COMMANDS.find((c) => c.id === "close-tab")!;
+    expect(missing(close)).toBeNull();
+    run("pin-tab");
+    expect(missing(close)).toBe("This tab is pinned. Unpin it to close it");
+    run("pin-tab");
   });
 
   it("locks the open page for agents, and Undo unlocks it", async () => {

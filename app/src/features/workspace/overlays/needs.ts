@@ -4,6 +4,7 @@
 
 import type { NoteMeta } from "../../../lib/vault/types";
 import { useWorkspace } from "../store";
+import { currentTab } from "../tabs";
 import { movable, noteAt } from "../tree";
 
 /** The page open in the focused pane, if one is. */
@@ -26,6 +27,8 @@ const NEEDS = {
   movable: { met: canMove, say: "Open a page or a card first" },
   /** Something in front that has a file: a page, a whiteboard, a deck. */
   place: { met: () => Boolean(useWorkspace.getState().place.path), say: "Open a page, a whiteboard or a deck first" },
+  /** A tab that may close: a pinned one stays. */
+  unpinned: { met: () => !currentTab(useWorkspace.getState().layout).pinned, say: "This tab is pinned. Unpin it to close it" },
   project: { met: () => openNote()?.kind === "project", say: "Open a project's page first" },
 } as const;
 
