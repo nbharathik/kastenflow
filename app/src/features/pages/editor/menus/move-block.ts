@@ -11,6 +11,7 @@ import { Fragment, type Node, type NodeType } from "@milkdown/kit/prose/model";
 import { NodeSelection, type EditorState, type Transaction } from "@milkdown/kit/prose/state";
 import { insertPoint } from "@milkdown/kit/prose/transform";
 
+import { besideRiders, putRiders, ridersOf, takeRiders } from "../talk/riders";
 import { isList, type BlockAt } from "./units";
 
 /** The range the block at `pos` leaves, and what fills it so its parent stays valid. */
@@ -88,25 +89,30 @@ export function landing(doc: Node, at: number, node: Node, from: NodeType | null
 }
 
 /**
- * Moves the block `from` to `target`, a position between blocks; null when
+ * Moves the block `from` to `to`, a position between blocks; null when
  * it cannot go there or would not move (a drop on or inside itself).
  */
-export function moveBlockTo(state: EditorState, from: BlockAt, target: number): Transaction | null {
+export function moveBlockTo(state: EditorState, from: BlockAt, to: number): Transaction | null {
   const { doc } = state;
   const end = from.pos + from.node.nodeSize;
-  if (doc.nodeAt(from.pos) !== from.node || (target >= from.pos && target <= end)) return null;
+  if (doc.nodeAt(from.pos) !== from.node || (to >= from.pos && to <= end)) return null;
+  const target = besideRiders(doc, to);
   const $from = doc.resolve(from.pos);
   const list = isList($from.parent) ? $from.parent.type : null;
   const tr = state.tr;
   const gone = leaving(doc, from.pos, from.node);
+  // A talk's comments go with the block they are for.
+  const riders = ridersOf(doc, gone.from, gone.to);
+  if (target >= riders.from && target <= riders.to && riders.to - riders.from > gone.to - gone.from) return null;
   if (gone.fill) tr.replaceWith(gone.from, gone.to, gone.fill);
   else tr.delete(gone.from, gone.to);
+  takeRiders(tr, riders, gone.from, gone.to);
   const land = landing(tr.doc, tr.mapping.map(target), from.node, list);
   if (!land) return null;
   if (land.split) tr.split(land.pos);
   const at = land.split ? land.pos + 1 : land.pos;
   tr.insert(at, land.node);
-  const select = land.select + (land.split ? 1 : 0);
+  const select = land.select + (land.split ? 1 : 0) + putRiders(tr, riders, at, at + land.node.nodeSize);
   if (NodeSelection.isSelectable(tr.doc.nodeAt(select)!)) tr.setSelection(NodeSelection.create(tr.doc, select));
   return tr.setMeta("uiEvent", "drop");
 }

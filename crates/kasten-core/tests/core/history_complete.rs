@@ -20,6 +20,7 @@ fn open() -> (TempVault, Kasten) {
     (t, k)
 }
 
+#[cfg(unix)]
 fn later(minutes: u64) -> Instant {
     Instant {
         millis: NOW.millis + minutes * 60_000,

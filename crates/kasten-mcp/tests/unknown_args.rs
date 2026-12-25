@@ -288,7 +288,7 @@ fn the_tool_list_does_not_grow_past_its_budget() {
         "schema bytes: note tools {notes}, all tools {total}, tools {}",
         all.len()
     );
-    assert_eq!(all.len(), 103 + decks.len() + 1);
+    assert_eq!(all.len(), 109 + decks.len() + 1);
     assert!(
         notes <= NOTE_SCHEMA_BUDGET,
         "{notes} bytes of note tool schemas"

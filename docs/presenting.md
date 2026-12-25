@@ -10,6 +10,8 @@ in [Slides](guide.md#slides).
 - [Pen, highlighter and laser](#pen-highlighter-and-laser)
 - [Links and web pages](#links-and-web-pages)
 - [The presenter view](#the-presenter-view)
+- [Questions, and the end of the talk](#questions-and-the-end-of-the-talk)
+- [Rehearse](#rehearse)
 - [If something goes wrong](#if-something-goes-wrong)
 
 ## Start a show
@@ -20,20 +22,23 @@ in [Slides](guide.md#slides).
 | Present from the slide you are on | **Shift+F5** (or **Ctrl+Enter**) |
 | Present with the presenter view open | **Alt+F5** (or **Ctrl+Alt+Enter**) |
 
-Or use the **Slideshow** button at the top right: its arrow, **Slideshow options**,
+Or use the **Present** button at the top right: its arrow
 lists the other ways to start. The keys work from anywhere in the editor, including
 while you are typing in a text box. A deck shown in a page has a **Present** button
-of its own, which starts the show at the slide you see there, without the presenter
-view.
+of its own, which starts the show at the slide you see there. It opens no presenter
+view; press **M** in the show for your notes.
 
 - **A show starts at once.** If a picture is missing, or a page that a slide links to
   is gone, a line at the top of the presenter view says so, where the audience does
   not see it. To look before the talk, choose **Tools → Check before presenting…**.
-- **Some of the slides:** **Custom show** in the Slideshow options presents a list of
+- **On a call:** **In a window, for a call** keeps the show in the KastenFlow window,
+  so that you can share that one window. Your notes are in the presenter view beside
+  it, which the others do not see.
+- **Some of the slides:** **Custom show** in the same menu presents a list of
   slides that you choose.
-- **By itself:** **Move on by itself** goes on after some seconds and **Loop until
-  Esc** starts again after the last slide, for a screen at a stand. A key stops the
-  slides from moving on, and **A** lets them go on.
+- **By itself:** under **Options** there, **Move on by itself** goes on after some
+  seconds and **Loop until Esc** starts again after the last slide, for a screen at a
+  stand. A key stops the slides from moving on, and **A** lets them go on.
 - When the show ends, the editor stands on the last slide you showed.
 
 ## Full screen and your displays
@@ -46,20 +51,21 @@ elsewhere in KastenFlow never shows through.
 - **Leave** with **Esc**. Close an open layer first (such as the list of keys); one
   more press leaves the show. **F** switches full screen on and off without ending
   the show.
-- **Two displays.** Open the **Slideshow** arrow → **Present on**. It lists
+- **Two displays.** Open the arrow beside **Present** → **Present on**. It lists
   **Automatic**, **This screen** and each display by name, and appears only when you
   have two or more. *Automatic* puts the show on the other display and the presenter
-  view on the one you are working on. Your choice is remembered on this computer.
-  If the display you chose is unplugged, *Automatic* is used.
+  view on the one you are working on. Your choice, and a move with **Swap screens**
+  during the show, is remembered for each set of displays, so the seminar room and
+  your desk each keep their own. If the display you chose is unplugged, *Automatic* is used.
 - When the show ends, the window goes back to where it was, on the display it was on.
-- **Arrows and progress bar** (the same menu) shows a pair of arrows and a thin bar
+- **Arrows and progress bar** (**Options** in the same menu) shows a pair of arrows and a thin bar
   on the slide. They are off by default so the slide stays clean. The pointer hides
   itself after two seconds.
 - If the display changes while you present (a different scale, a cable pulled), the
   window fills the display it is on.
 
 A slide whose shape differs from the screen's is shown whole, centred in black bars
-(or the theme's colour; **Slideshow options** sets it).
+(or the theme's colour; the menu beside **Present** sets it).
 
 ## Keys during the show
 
@@ -72,7 +78,7 @@ which window is in front.
 | ← or Shift+Space | Back a step, then the slide before |
 | ↓ and ↑ | Into and out of the backup slides |
 | Home and End | First and last slide |
-| O or G | Overview of all the slides |
+| O or G | All the slides. Type some words to find one, then Enter |
 | 1 2 … then Enter | Go to a slide by its number, or to the nearest one there is |
 | B or . | Black screen |
 | W or , | White screen |
@@ -80,6 +86,9 @@ which window is in front.
 | P | Pen |
 | H | Highlighter |
 | E | Clear the ink on this slide |
+| Z | Show the part under the pointer larger, or the whole slide again |
+| M | Your notes at the foot of the slide, when there is one screen only |
+| Q | Note a question from the audience |
 | F | Full screen on or off |
 | S | Presenter view: opens it, or brings its window to the front |
 | ? | The list of keys |
@@ -100,8 +109,9 @@ presenter view: both windows show the same ink. A small bar offers six colours,
 dot that the audience sees.
 
 The ink goes when the slide changes. With **Keep pen ink on its slide** in the
-Slideshow options (or **Keep ink** in the bar) each slide keeps its ink until the
-show ends. It is never written into the deck.
+menu beside **Present** (or **Keep ink** in the bar) each slide keeps its ink until the
+show ends. After a show in which you drew, the editor asks whether to put the ink on
+the slides, as a picture over each one, or to let it go. **Undo** takes it off again.
 
 ## Links and web pages
 
@@ -128,8 +138,17 @@ also has a **Preview** button, and an embedded web page has **Preview live**.
 
 ## The presenter view
 
-The presenter view is a second window with your notes, the next slide, a clock and
-a timer. Open it with **Alt+F5**, or press **S** during the show.
+The presenter view is a second window. The slide that the audience sees is large, with
+what the next press brings beside it and your notes under that. The time you have
+spoken stands at the top, and every slide is in a strip at the foot. It is always
+dark, for a dark room. Open it with **Alt+F5**, or press **S** during the show.
+
+- **How long the talk is.** Press the time and choose a length. Then it also says how
+  much is left and, in a few quiet words, whether you are on time. The plan comes from
+  your last rehearsal, or else from how much there is to say on each slide.
+- **Notes.** **+** and **−** change their size, which is remembered. **D** lets them
+  scroll by themselves, slowly; it is off until you ask. Write `[click]` in the notes
+  where you press for the next step: what you have said already goes pale.
 
 - It shows what the audience sees and moves with it: press next or back in either
   window and both follow, even when you press in both at once. Code, charts, formulas,
@@ -138,7 +157,9 @@ a timer. Open it with **Alt+F5**, or press **S** during the show.
   link or a picture is a click there.
 - **Keys:** the [keys of the show](#keys-during-the-show) work here too. The number you
   type is shown as "Go to slide 12 ↵". Two more are for the timer: **T** pauses or
-  starts it, **R** starts it again. **Ctrl +/−/0** changes the size of the notes.
+  starts it, **R** starts it again.
+- **Tools.** One row has the pointer, pen, black screen, larger view, all slides and the
+  size of the notes; **More** has the rest, with what the window shows and where.
 - **O** opens all the slides in a grid that only you see. The arrows go from slide to
   slide there, Enter or Space shows the one you chose, and Esc closes the grid. The
   audience's slide stays as it is until you choose.
@@ -151,8 +172,27 @@ a timer. Open it with **Alt+F5**, or press **S** during the show.
   and says "The show is not answering". It goes on as soon as the show answers, and joins
   the next show by itself. When the show ends it says "Waiting for the show…"; a rehearsal
   keeps its view then, so a timed run is not lost.
-- **Rehearse** (Slideshow → Rehearse) times each slide; see
-  [Slides](guide.md#slides).
+
+## Questions, and the end of the talk
+
+Press **Q** when somebody asks something you want to keep, type it in one line and press
+Enter. The show goes on. After the show the questions are on a page in the deck's
+project, each with its slide, and how long you were on each slide is there too. Nothing
+is made when nothing was asked.
+
+After the last slide comes a dark screen that says **End of show**. Another press forward
+does nothing there, so a press too many shows nobody your editor. Esc leaves, and
+the back key returns to the last slide. A looping show and a custom show go on or end
+without it.
+
+## Rehearse
+
+**Rehearse** (the arrow beside **Present**) opens the presenter view with a clock on every
+slide and step. Talk the deck through; nothing moves on by itself. **Pause**, **Start over** and
+**Finish** are at the top. The summary says how long each slide took, against its plan
+and against your last run. A run you keep is the plan for the time in the next talk, and
+the foot of the slide list in the editor says how long the talk is ("About 9 minutes").
+Press that to see the runs. They stay on this computer.
 
 ## If something goes wrong
 
@@ -160,8 +200,8 @@ a timer. Open it with **Alt+F5**, or press **S** during the show.
   to try again.
 - *The presenter view does not open.* Nothing else is affected; the show goes on, and
   you get a notice.
-- *One slide cannot be drawn.* A page that says so stands in its place, and the next key
-  goes on to the next slide.
+- *One slide cannot be drawn.* The audience keeps the slide before it, and the presenter
+  view says which one it is. The next key goes on.
 - *The show or the presenter view stops with a message.* It has buttons to show it
   again, to go to the next slide and to end the show. The other window goes on.
 - *"This deck is too large for the presenter view."* The pictures and text of the deck

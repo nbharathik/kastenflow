@@ -7,8 +7,15 @@
   overflow: hidden;
   border-radius: 3px;
   background: var(--ks-canvas);
-  box-shadow: inset 0 0 0 1px var(--ks-line-strong);
   line-height: 0;
+}
+/* The edge lies over the picture: a white layout on a white menu ends where the line is. */
+.ks-lt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--ks-line-strong);
 }
 .ks-lt > .ks-thumb {
   border-radius: inherit;

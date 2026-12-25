@@ -29,8 +29,11 @@ export const useBackupStatus = create<State>()((set) => ({
 
 /** Reads it again whenever the vault's own status moves (a commit, a push), for as long as the window is open. */
 export function useBackupWatch(): void {
-  const vault = useVaultStatus((s) => s.status);
+  // What it goes by and no more: the status is read every minute, and the window that calls this would be drawn again each time.
+  const lastPush = useVaultStatus((s) => s.status?.backup.lastPush);
+  const state = useVaultStatus((s) => s.status?.backup.state);
+  const pending = useVaultStatus((s) => s.status?.pending);
   useEffect(() => {
     void useBackupStatus.getState().refresh();
-  }, [vault?.backup.lastPush, vault?.backup.state, vault?.pending]);
+  }, [lastPush, state, pending]);
 }

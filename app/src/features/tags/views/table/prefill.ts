@@ -3,8 +3,8 @@
 
 import { dayFrom, dayOf } from "../../../../lib/dates";
 import { daySpan, dayWordOf } from "../../../../lib/day-words";
-import type { PropDef, TagSchema, ViewFilter } from "../../../../lib/vault/types";
-import { BUILT_IN } from "../../model";
+import type { PropDef, TagSchema, TagView, ViewFilter } from "../../../../lib/vault/types";
+import { BUILT_IN, spans } from "../../model";
 import { own } from "./format";
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "");
@@ -40,6 +40,9 @@ function valueFor(def: PropDef, filter: ViewFilter): unknown {
       const span = word && daySpan(word, dayFrom(0));
       return span ? (span.from !== null && span.from === span.to ? span.from : undefined) : (dayOf(raw) ?? undefined);
     }
+    // Worked out from the others, so there is nothing to write.
+    case "formula":
+      return undefined;
     case "url":
       return raw.includes("://") || raw.startsWith("mailto:") ? raw : undefined;
     default:
@@ -71,4 +74,28 @@ export function prefill(filters: readonly ViewFilter[] | undefined, schema: TagS
     }
   }
   return out;
+}
+
+/** The values a new note takes from a view, so it shows up where it was made. With "match any" one filter is enough: the first that gives a value. */
+export function fillOf(view: Pick<TagView, "filter" | "filter_mode">, schema: TagSchema | null): Record<string, unknown> {
+  if (view.filter_mode !== "any") return prefill(view.filter, schema);
+  for (const filter of view.filter ?? []) {
+    const values = prefill([filter], schema);
+    if (Object.keys(values).length > 0) return values;
+  }
+  return {};
+}
+
+/** What a view that spans tags and projects gives a new note besides its properties: its tags, and whether it is a card. */
+export function placeOf(view: TagView): { tags: string[]; kind: "card" | "page" } {
+  const filters = spans(view) ? (view.filter ?? []) : [];
+  const wanted = (key: string) => filters.filter((f) => f.key === key && f.op === "is" && typeof f.value === "string" && f.value.trim() !== "").map((f) => (f.value as string).trim());
+  const tags = wanted("tags");
+  return { tags: view.filter_mode === "any" ? tags.slice(0, 1) : tags, kind: wanted("type")[0] === "card" ? "card" : "page" };
+}
+
+/** `fillOf` for a table that spans tags and projects: its project, type and tags are not properties. */
+export function rowFill(view: TagView): Record<string, unknown> {
+  const own = (view.filter ?? []).filter((f) => !["project", "type", "tags"].includes(f.key));
+  return fillOf({ ...view, filter: own }, null);
 }

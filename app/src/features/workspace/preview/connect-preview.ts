@@ -5,7 +5,7 @@
 import { inDemo } from "../../../demo/flag";
 import type { Connection } from "../vault";
 import { bigBoard, bigBoardSize } from "./big-board";
-import { bigVault, bigVaultSize } from "./big-vault";
+import { bigVault, bigVaultSize, longPage, longPageSize } from "./big-vault";
 import { MemoryVault, type PreviewStorage } from "./memory-vault";
 import { PREVIEW_KEY } from "./fresh-start";
 import { readStored } from "./stored";
@@ -43,15 +43,16 @@ export function resetPreview(): void {
 }
 
 export async function connectPreview(): Promise<Connection> {
-  // `?big=10000` swaps in a synthetic vault, `?board=500` adds a synthetic
-  // whiteboard and `?samples=dev` the dev vault's fuller samples, all kept
+  // `?big=10000` swaps in a synthetic vault, `?blocks=5000` adds a page of that
+  // many blocks, `?board=500` a synthetic whiteboard and `?samples=dev` the dev vault's fuller samples, all kept
   // in memory only, to check speed, demo and take screenshots.
   const big = bigVaultSize(location.search);
   const board = bigBoardSize(location.search);
+  const blocks = longPageSize(location.search);
   const dev = new URLSearchParams(location.search).get("samples") === "dev";
   const animations = await loadAnimations();
   const samples = dev ? { ...(await loadDevSamples()), ...animations.page } : await loadSamples();
-  const client = big || board || dev ? new MemoryVault({ ...samples, ...(big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}) }) : new MemoryVault(samples, browserStorage);
+  const client = big || board || blocks || dev ? new MemoryVault({ ...samples, ...(big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}), ...(blocks ? longPage(blocks) : {}) }) : new MemoryVault(samples, browserStorage);
   if (dev) for (const [path, load] of devSources()) client.addSampleSource(path, load);
   // Pictures are kept for the session only, so they are put there each time. These programs came with the app and may start.
   for (const [name, text] of animations.files) {

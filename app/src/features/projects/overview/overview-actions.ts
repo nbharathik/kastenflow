@@ -7,7 +7,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { NoteMeta } from "../../../lib/vault/types";
+import type { NoteMeta, TagView } from "../../../lib/vault/types";
+import { placeOf, rowFill } from "../../tags/views/table/prefill";
 import { writeProps } from "../../calendar/write";
 import { useWorkspace } from "../../workspace/store";
 import type { Say } from "../../workspace/undo";
@@ -57,8 +58,9 @@ export function useSavedOverview(project: NoteMeta): [Overview, (next: Overview,
   return [overview, save];
 }
 
-/** A new page called `title` in the project's folder, not opened (a table lists it); null, with a notice, if it could not be made. */
-export async function makeProjectPage(folder: string, title: string): Promise<NoteMeta | null> {
-  const made = await useWorkspace.getState().create({ kind: "page", title, project: folder }, false);
+/** A new page called `title` in the project's folder, with what the table's filters ask for, not opened (the table lists it); null, with a notice, if it could not be made. */
+export async function makeProjectPage(folder: string, title: string, table?: TagView): Promise<NoteMeta | null> {
+  const wanted = table ? { ...placeOf(table), props: rowFill(table) } : { kind: "page" as const };
+  const made = await useWorkspace.getState().create({ ...wanted, title, project: folder }, false);
   return made?.meta ?? null;
 }

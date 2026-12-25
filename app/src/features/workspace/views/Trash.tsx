@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import type { Trashed } from "../../../lib/vault/types";
@@ -15,6 +15,7 @@ import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { lineIcon } from "../../../ui/glyph";
 import { EmptyState } from "../../../ui/States";
 import { ViewFrame } from "../../../ui/ViewFrame";
+import { focusIsLost, giveFocus } from "../../../ui/place";
 import { useReveal } from "../../../ui/useReveal";
 import { undoCommitted } from "../undo";
 
@@ -93,6 +94,25 @@ export function Trash() {
   const q = query.trim().toLowerCase();
   const found = useMemo(() => (items ?? []).filter((item) => !q || item.title.toLowerCase().includes(q) || item.original.toLowerCase().includes(q)), [items, q]);
   const { shown, more } = useReveal(found.length);
+  const list = useRef<HTMLUListElement>(null);
+  const find = useRef<HTMLInputElement>(null);
+  const none = useRef<HTMLDivElement>(null);
+  // Which row was restored, counted from the top, until the list is without it.
+  const restored = useRef<number | null>(null);
+  const started = useRef(false);
+
+  // The keyboard goes on from the row that took the place of a restored one, and has a place as the view opens.
+  useEffect(() => {
+    if (!items) return;
+    const at = restored.current;
+    const opening = !started.current;
+    started.current = true;
+    if (at === null && !opening) return;
+    restored.current = null;
+    if (!focusIsLost() && (opening || !list.current?.contains(document.activeElement))) return;
+    const rows = at === null ? [] : [...(list.current?.querySelectorAll<HTMLElement>("[data-restore]") ?? [])];
+    if (!giveFocus(rows[Math.min(at ?? 0, rows.length - 1)]) && !giveFocus(find.current)) giveFocus(none.current);
+  }, [items]);
 
   useEffect(() => {
     let cancelled = false;
@@ -116,9 +136,16 @@ export function Trash() {
       if (!next.delete(trashed)) next.add(trashed);
       return next;
     });
+  const bringBack = (trashed: string, at: number) => {
+    restored.current = at;
+    void restore(trashed).then((back) => {
+      if (!back) restored.current = null;
+    });
+  };
   const restorePicked = async () => {
     const { client: vault, toast } = useWorkspace.getState();
     if (!vault) return;
+    restored.current = 0;
     const chosen = [...picked];
     let back = 0;
     for (const trashed of chosen) {
@@ -141,6 +168,7 @@ export function Trash() {
       {items && items.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <input
+            ref={find}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -161,12 +189,16 @@ export function Trash() {
           )}
         </div>
       )}
-      {items?.length === 0 && <EmptyState icon="trash" title="The trash is empty." text="Pages, whiteboards, decks, diagrams, animations and collections you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages, and everything in a project, go and come back with it." />}
+      {items?.length === 0 && (
+        <div ref={none} tabIndex={-1} className="outline-none">
+          <EmptyState icon="trash" title="The trash is empty." text="Pages, whiteboards, decks, diagrams, animations and collections you trash wait here, in the vault's .trash folder, until you restore them. A page's sub-pages, and everything in a project, go and come back with it." />
+        </div>
+      )}
       {items && items.length > 0 && found.length === 0 && <EmptyState icon="search" title="Nothing in the trash matches." action={{ label: "Clear the search", run: () => setQuery("") }} />}
       {found.length > 0 && (
-        <ul className="mt-4 divide-y divide-line border-y border-line">
-          {found.slice(0, shown).map((item) => (
-            <TrashRow key={item.trashed} item={item} picked={picked.has(item.trashed)} onPick={() => toggle(item.trashed)} onRestore={() => void restore(item.trashed).then((back) => back && trashChanged())} />
+        <ul ref={list} className="mt-4 divide-y divide-line border-y border-line">
+          {found.slice(0, shown).map((item, at) => (
+            <TrashRow key={item.trashed} item={item} picked={picked.has(item.trashed)} onPick={() => toggle(item.trashed)} onRestore={() => bringBack(item.trashed, at)} />
           ))}
         </ul>
       )}
@@ -242,7 +274,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
             {text === null ? "Read" : "Hide"}
           </button>
         )}
-        <button type="button" className="rounded-md border border-line px-2.5 py-1 text-13 hover:bg-panel" onClick={onRestore}>
+        <button type="button" data-restore className="rounded-md border border-line px-2.5 py-1 text-13 hover:bg-panel" onClick={onRestore}>
           Restore
         </button>
       </div>

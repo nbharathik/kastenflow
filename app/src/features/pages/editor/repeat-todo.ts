@@ -14,8 +14,9 @@ import { $prose } from "@milkdown/kit/utils";
 import { dayFrom } from "../../../lib/dates";
 import { dueAt } from "../../../lib/due";
 import { EVERY_MONTHS, goesOn, nextDay, ownDay, ownDayOf, ownDayWords, repeatOf } from "../../../lib/repeat";
+import { insideOneBlock } from "./changed-span";
 import { sourceText } from "./menus/source-text";
-import { LOAD_META } from "./sections/key";
+import { fromFile } from "./sections/key";
 
 /** The to-do's own line as Markdown spells it. */
 const lineOf = (item: Node): string => (item.firstChild?.type.name === "paragraph" ? sourceText(item.firstChild.content).split("\n")[0]! : "");
@@ -110,7 +111,7 @@ function flipped(before: Node, after: Node): number | null {
   return before.content.size === after.content.size ? at : null;
 }
 
-const isTick = (tr: Transaction) => tr.docChanged && tr.steps.length === 1 && !isHistoryTransaction(tr) && !tr.getMeta(LOAD_META) && tr.getMeta("addToHistory") !== false;
+const isTick = (tr: Transaction) => tr.docChanged && tr.steps.length === 1 && !isHistoryTransaction(tr) && !fromFile(tr) && tr.getMeta("addToHistory") !== false;
 
 export const repeatTodo = $prose(
   () =>
@@ -118,6 +119,8 @@ export const repeatTodo = $prose(
       key: new PluginKey("KASTEN_REPEAT_TODO"),
       appendTransaction(trs, before, { doc, tr }) {
         if (trs.filter((t) => t.docChanged).length !== 1 || !trs.some(isTick)) return null;
+        // Words typed or taken out tick nothing: there is no need to look for what changed.
+        if (trs.every(insideOneBlock)) return null;
         const at = flipped(before.doc, doc);
         const item = at === null ? null : doc.nodeAt(at);
         if (at === null || !item) return null;

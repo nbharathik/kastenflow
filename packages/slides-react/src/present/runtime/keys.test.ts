@@ -31,9 +31,9 @@ describe("what a key does in a talk", () => {
   it("takes a letter of another alphabet for the one on the same key, and never an ordinary letter for its neighbour", () => {
     expect(of("и", { code: "KeyB" })).toBe("black");
     expect(of("ц", { code: "KeyW" })).toBe("white");
-    // A is where Q is on an English keyboard: it stays an A. Z is no key of a talk wherever it is.
+    // A is where Q is on an English keyboard: it stays an A, and Z a Z.
     expect(of("a", { code: "KeyQ" })).toBe("auto");
-    expect(of("z", { code: "KeyW" })).toBeNull();
+    expect(of("z", { code: "KeyW" })).toBe("magnify");
   });
 
   it("gives the figures as themselves, from the row of a French keyboard too", () => {

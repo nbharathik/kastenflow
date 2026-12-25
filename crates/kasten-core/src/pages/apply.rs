@@ -288,7 +288,7 @@ fn verify(old: &Page, new: &str, spans: &[Span]) -> Result<()> {
 
 /// A line without its spaces or quote marks, so a block set in a callout still
 /// counts as the text it was.
-fn plain(line: &str) -> &str {
+pub(crate) fn plain(line: &str) -> &str {
     let mut text = line.trim();
     while let Some(rest) = text.strip_prefix('>') {
         text = rest.trim_start();

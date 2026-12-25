@@ -6,13 +6,18 @@ the same rules as the app: locked pages are read-only, large removals wait for y
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
 
-The list below was taken from the tools the server registers: **103 tools** for notes, tags,
+The list below was taken from the tools the server registers: **109 tools** for notes, tags,
 boards, diagrams, animations, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
 **Changes?** column, *no* means the tool only looks. When a plugin ([Plugins](plugins.md)) is
 off, its tools are not offered: the diagram tools need draw.io, the LaTeX tools need the LaTeX
 plugin, and the smart page tools need Smart pages, which is off until you turn it on. An agent
 can ask for the current list at any time.
 
+An agent is not sent all of them. It gets the few that most requests need, and finds the rest
+when it needs them (see [Few tools first](#few-tools-first)).
+
+- [Few tools first](#few-tools-first)
+- [From a terminal](#from-a-terminal)
 - [Working with an outside AI](#working-with-an-outside-ai)
 - [When the app has to be open](#when-the-app-has-to-be-open)
 - [What an AI can read of your selection](#what-an-ai-can-read-of-your-selection)
@@ -31,13 +36,51 @@ can ask for the current list at any time.
 - [Skills, styles and memory](#skills-styles-and-memory)
 - [Slide decks](#slide-decks)
 
+## Few tools first
+
+Every tool an AI is sent costs words, time and money at each step, and some AI services refuse
+a long list. So an agent is sent 28 tools: enough to find, read, write and tidy notes, and two
+that reach the others.
+
+| Tool | Changes? | What it does |
+| --- | --- | --- |
+| `find_tools` | no | Finds the other tools: by what you want to do ("merge two notes"), by a group's name (`slides`, `boards`, `tables`, `diagrams`, `latex`, `smart`, `projects`, `pages`, `days`, `review`, `notes`), which also says how its tools go together, or by tools' names for their arguments. |
+| `use_tool` | yes | Uses any of them, by the same rules as if it had been sent. |
+
+KastenFlow's own chat does the same, and is also sent the tools for what you attached: a slide
+brings the slide tools, a whiteboard the board tools. For an AI app that should have the whole
+list at once, add `--tools all` to the line that starts the server.
+
+## From a terminal
+
+An agent with only a terminal uses the same tools through the `kastenflow` command (`kasten` for
+short), held by the same rules: your agent mode, the limits, locked pages, review and undo.
+
+```sh
+kasten tools                       # the groups of tools
+kasten tools merge two notes       # the tools for a task, with their arguments
+kasten tool append note="Trip plan" markdown="- [ ] Book the ferry"
+```
+
+KastenFlow knows an agent by `KASTEN_AGENT` or `--agent NAME`, and knows coding agents such as
+Claude Code, Codex, Cursor, Gemini and OpenCode without it. Your own commands (`capture`, `restore`,
+`accept`…) then follow the agent's rules too, and the ones that decide for you, such as `accept` and
+`trust`, are refused. What one agent does in a terminal is one session until it has been quiet for
+30 minutes. For you nothing changes. An agent that hides who it is, or changes the files itself, is
+not held by this: keep a backup, and set your agent's own permissions with care.
+
 ## Working with an outside AI
 
 An outside AI (Claude Desktop, Claude Code, Codex or another client) works in your vault
 through these tools and never by editing your files on its own. What to expect:
 
 - **One visit is one session.** Everything it changes in a visit is one session in
-  History, and one **Undo** takes the whole session back, keeping edits you made since.
+  History, and one **Undo** takes the whole session back, keeping edits you made since. A
+  coding agent in KastenFlow's chat stays in the chat's own session, message after message and
+  after a restart.
+- **It hears what its change did.** After a change to a page it gets back the blocks that are
+  new, and is told of a link that leads nowhere, a skipped heading level, an empty section or a
+  very long paragraph. A block you changed since it read the page is refused, with what it holds now.
 - **You decide how much it may do alone.** Review everything holds each change for you,
   Balanced (the usual) lets ordinary changes through and holds bigger or riskier ones, and
   Autonomous lets it work without asking. Locked pages and LaTeX documents are read-only
@@ -108,8 +151,9 @@ have selected in the app right now.
 | Tool | Changes? | What it does |
 | --- | --- | --- |
 | `search` | no | Ranked full-text search with snippets; filters by tag, project, type and date, and `on:`, `created:`, `updated:` and `under:` in the query. |
-| `read_note` | no | A note's frontmatter, properties and Markdown body, by id, title or path; optionally the notes linking to it. |
-| `list_notes` | no | Notes' metadata without bodies, filtered by project, tag or type. |
+| `read_note` | no | A note: what it is, its properties and its Markdown, by id, title or path; optionally the notes linking to it. A long page comes in parts, cut at the end of a line, and each says how to get the next; `heading` reads one section. |
+| `list_notes` | no | Notes without their text, newest first, filtered by project, tag or type; with `excerpts`, the first words of each. |
+| `find_duplicates` | no | Notes that say the same, or almost, in the vault, in a project or like one note, the most alike first. |
 | `query_tag` | no | Rows of a tag's database, filtered and sorted, with each row's parent and sub-page count; formula properties are worked out for today. |
 | `get_journal` | no | A day's journal note (today by default); reading never creates it. |
 | `get_history` | no | The changes made to a note, newest first, with who made them. |
@@ -124,7 +168,7 @@ have selected in the app right now.
 | `list_references` | no | The vault's bibliography, filtered by words. |
 | `list_sessions` | no | Sessions of agents that changed the vault, newest first, and whether each was taken back. |
 | `activity_digest` | no | What agents did lately, session by session, read from History; your own edits are never in it. |
-| `server_status` | no | How the server is doing: version, vault, whether history is on, your session, whether slides can be drawn. |
+| `server_status` | no | How the server is doing: version, vault, whether history is on, your session, whether slides can be drawn, what your agent mode lets it do, and what to do about a problem. |
 | `get_selection` | no | What you have selected in KastenFlow: up to five pieces of text from a page, a PDF, a slide or a LaTeX file, each with its file, title, heading and place (for a slide, the selected elements). The app must be open; it says plainly when nothing is selected, the selection is out of date or the app is closed. See [What an AI can read of your selection](#what-an-ai-can-read-of-your-selection). |
 
 ## Write notes
@@ -144,19 +188,20 @@ have selected in the app right now.
 | `journal_day` | yes | Opens a day of the journal and makes it from the template if it is not there yet. |
 | `duplicate_note` | yes | Makes a copy of a page or card next to it, with its comments. Locked notes are refused. |
 | `restore_note` | yes | Brings a note back from the trash, with the sub-pages that went with it; a project's page brings the whole project back. |
+| `merge_notes` | yes | Puts one or more notes at the end of another, moves the links to them along, and sends them to the trash, where you can restore them. |
 | `trash_note` | yes | Moves a note and its sub-pages to the trash, where you can restore them. Never deletes. A project's page takes the whole project along, and always waits for review. |
 | `set_note_meta` | yes | Changes one setting in a page's header: icon, cover, font, width, text size or layout. |
 | `apply_template` | yes | Fills an empty page from a template; a page that has text is refused. |
 | `set_task` | yes | Ticks or unticks one to-do in a note; a note that changed since is refused. A to-do that repeats ("every monday") gets its next one in the same change. |
-| `propose_edit` | yes | Sends a full rewrite of a note's body to your review queue. |
+| `propose_edit` | yes | Sends a full rewrite of a note's body to your review queue. Agents are told to use it last. |
 | `batch` | yes | Up to 100 changes (1 MB) made as one, all or none, with one undo; one refusal refuses all. |
 
 ## Edit a page by its blocks
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `read_page_blocks` | no | A page as blocks (paragraph, heading, list, todo, table, code, quote, callout, toggle, columns, embed, math and more), each with an id and a hash. |
-| `edit_page` | yes | Changes a page by its blocks in one step: insert, replace, move or delete blocks, tick a task, put blocks in columns, a toggle or a callout, change table cells, add an embed. Blocks that no step names keep every byte. |
+| `read_page_blocks` | no | A page as blocks (paragraph, heading, list, todo, table, code, quote, callout, toggle, columns, embed, math and more), each with an id and a hash; `heading` for one section, `whole` for the full text of long blocks. |
+| `edit_page` | yes | Changes a page by its blocks in one step: insert, replace, move or delete blocks, tick a task, put blocks in columns, a toggle or a callout, change table cells, add an embed. Blocks that no step names keep every byte. The answer gives the changed blocks, ready for the next change, and warnings. |
 
 ## Projects, tags and structure
 
@@ -164,6 +209,8 @@ have selected in the app right now.
 | --- | --- | --- |
 | `set_parent` | yes | Puts a page inside another page as a sub-page, or takes it out. |
 | `reorder_children` | yes | Sets the order a page's sub-pages are shown in. |
+| `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. |
+| `project_outline` | no | A whole project in one call: its state and its pages as a tree, with their headings and open to-dos. |
 | `create_project` | yes | Starts a new project, empty or from a setup. |
 | `save_project_setup` | yes | Saves a project as a setup new projects can start from; waits for your review. |
 | `set_project_state` | yes | Sets a project's status, health, next action and review days, checked first. |
@@ -322,7 +369,7 @@ server offers them; each has its own description in the server's list.
   `expand_composite`, `replace_all`, `set_logo`
 - **Steps and motion:** `set_steps`, `set_slide_steps`, `set_transition`, `set_morph`
 - **Files:** `add_asset`, `export` (PowerPoint, or a PNG picture of each slide drawn by the app;
-  PDF and HTML are File, Download in the editor), `trash_deck` (always waits for review)
+  PDF and HTML are File, Export in the editor), `trash_deck` (always waits for review)
 - **Comments and access:** `add_deck_comment`, `list_deck_comments`, `reply_deck_comment` and
   `resolve_deck_comment` (pointing at a slide or an element without changing it), and
   `set_slide_access` (what a slide tells a person who cannot see it: a title it does not draw, and
@@ -353,7 +400,8 @@ server offers them; each has its own description in the server's list.
 
 Until the vault has a deck, an outside AI is offered only the tools that start one
 (`list_decks`, `create_deck`, `build_deck`, `deck_from_note`, `import_pptx`) and `slides_help`;
-the rest are offered once there is a deck. KastenFlow's own chat is offered all of them.
+the rest are offered once there is a deck. This is about the whole list (`--tools all`); an agent
+that is sent the few tools finds the slide tools with `find_tools`.
 
 Taking slides out of decks, or leaving them empty, waits for your review once more than 3
 are taken out in ten minutes (a limit you can change). Such limits count what an agent did

@@ -15,6 +15,7 @@ import { clickShow, showPointer, watchZoom, zoomShow, zoomedOn } from "./mirror.
 import { BEAT_MS, imagesOf } from "./show-images.ts";
 import type { ShowLook } from "./show-look.ts";
 import type { ShowScreens } from "./runtime/chrome.js";
+import type { OverStore } from "./show-over.ts";
 import type { PresentStore } from "./store.ts";
 import type { PresentSync } from "./sync.ts";
 import { withCitationsWritten } from "./written-citations.ts";
@@ -36,14 +37,17 @@ export interface ShowSyncInput {
   applying: MutableRefObject<boolean>;
   media: MediaLink;
   ink: InkStore;
+  over: OverStore;
+  /** The presenter's window took down a question. */
+  onQuestion(text: string, slide: string | null): void;
   latest: MutableRefObject<{ onExit(): void; screens?: ShowScreens | undefined; look?: ((look: ShowLook) => void) | undefined; uncover(): boolean; store: PresentStore }>;
 }
 
-export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, since, applying, media, ink, latest }: ShowSyncInput): void {
+export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, since, applying, media, ink, over, onQuestion, latest }: ShowSyncInput): void {
   const maker = useRef(new PatchMaker());
   // The deck as it is now, for a window that asks for it later.
-  const current = useRef({ deck, imageUrl, note });
-  current.current = { deck, imageUrl, note };
+  const current = useRef({ deck, imageUrl, note, onQuestion });
+  current.current = { deck, imageUrl, note, onQuestion };
 
   // The presenter's window: it gets the deck when it comes and when it asks, and after that only where the talk is.
   useEffect(() => {
@@ -53,13 +57,15 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, sinc
       const shown = withCitationsWritten(now);
       const images = imagesOf(shown, urls);
       maker.current.reset(shown, images);
-      sync.post({ type: "deck", deck: shown, images, state: { ...reveal.getState(), white: latest.current.store.getSnapshot().white }, since: since.current });
+      sync.post({ type: "deck", deck: shown, images, state: { ...reveal.getState(), white: latest.current.store.getSnapshot().white, ended: over.getSnapshot().ended }, since: since.current });
       // Said with every deck: the presenter's window may open after the talk began, or be loaded again in the middle of it, and then has what
       // it would have had from the start.
       if (rehearse) sync.post({ type: "rehearse" });
       for (const event of ink.known()) sync.post({ type: "ink", ink: event });
       const large = zoomedOn(reveal.getRevealElement());
       if (large !== null) sync.post({ type: "zoom", element: large });
+      const { larger } = over.getSnapshot();
+      if (larger) sync.post({ type: "magnify", at: larger });
       if (told) sync.post({ type: "note", text: told });
     };
     const beat = setInterval(() => sync.post({ type: "beat" }), BEAT_MS);
@@ -82,12 +88,16 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, sinc
         if (!latest.current.uncover()) clickShow(reveal.getRevealElement(), message.at);
       }
       else if (message.type === "zoom") zoomShow(reveal.getRevealElement(), message.element);
-      else if (message.type === "bye") showPointer(reveal.getRevealElement(), null);
+      else if (message.type === "magnify") over.setLarger(message.at, true);
+      else if (message.type === "question") {
+        if (message.text !== undefined) current.current.onQuestion(message.text, message.slide ?? null);
+      } else if (message.type === "bye") showPointer(reveal.getRevealElement(), null);
       else if (message.type === "state") {
         applying.current = true;
         try {
           // reveal.js takes a state with any part left out; its typing says every part is there. The white screen is the show's own.
           reveal.setState(message.state as unknown as Parameters<RevealApi["setState"]>[0]);
+          if (message.state.ended === false) over.setEnded(false);
           if (message.state.white !== undefined) latest.current.look?.({ white: message.state.white });
         } finally {
           applying.current = false;
@@ -102,7 +112,7 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, sinc
       unwatch();
       stop();
     };
-  }, [reveal, sync, rehearse, since, applying, media, ink, latest]);
+  }, [reveal, sync, rehearse, since, applying, media, ink, over, latest]);
 
   useEffect(() => {
     if (reveal && sync && note) sync.post({ type: "note", text: note });

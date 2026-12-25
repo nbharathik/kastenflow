@@ -6,12 +6,40 @@ diagram or LaTeX document you have open. This page covers how it picks up your
 selected text, how chats are kept, what happens when you switch pages, how many
 can work at once, and where links in its answers open.
 
+- [Open, fold and move the chat](#open-fold-and-move-the-chat)
 - [Ask about the text you selected](#ask-about-the-text-you-selected)
 - [Your chats and the archive](#your-chats-and-the-archive)
 - [When you switch pages](#when-you-switch-pages)
 - [Several chats at once](#several-chats-at-once)
 - [Links from the assistant](#links-from-the-assistant)
 - [Settings → AI → Chat panel](#settings--ai--chat-panel)
+
+## Open, fold and move the chat
+
+The round button with the star at the lower right opens the chat over the page.
+The page does not move, and you can go on writing in it or go to another one: the
+chat stays, with the conversation, the words you have not sent and the answer that
+is being written.
+
+- **Ctrl+Shift+A** (Cmd+Shift+A on a Mac) opens the chat with the cursor in its
+  box. Pressed in the box, it folds the chat. You can start typing at once, also
+  while the chat is still opening.
+- **Esc** stops an answer that is being written; the next Esc folds the chat. A
+  folded chat goes on with its answer.
+- **The button** shows a dot while an answer is written, and a number when chats
+  have finished or need you.
+- **Move and resize.** Drag the chat by its top to another corner, or choose **Move
+  to the left** or **Move to the top** in its ••• menu, and drag its
+  edges to change its size (the arrow keys work on an edge too). Both are
+  remembered.
+- **Open at the side** and **Open in the Chat view** at the top of the chat change
+  where it stands and keep the conversation. In a narrow window the chat always opens over the page.
+- The button moves up when a bar needs its corner, and is hidden while you present
+  and in focus mode. In a deck, the deck's own assistant takes its place.
+
+Settings → AI → Chat panel → *Show the AI button* takes the button away; the chat
+then has a button at the top right. *Open the chat* chooses between over the page
+and at the side.
 
 ## Ask about the text you selected
 
@@ -39,10 +67,12 @@ part of your vault or its backup.
 
 - **New chat** starts a fresh one and keeps the old one. In a deck's assistant tab
   too: the old chat is not lost.
-- **Archive chat** (the list's menu, or the button in the chat header) takes a
-  chat out of the main list without deleting it. Nothing is ever archived or
-  deleted for you by a timer: when the list grows past its size (30 chats by
-  default) the oldest ones are *marked archived*, which keeps them saved,
+- **All your chats** are one click away: press the chat's name at its top. The
+  search there looks at the names and at what was said, also in archived chats.
+  Each chat can be renamed, pinned to the top and saved as a note.
+- **Delete** moves a chat to *Archived*, and the notice has **Undo**. Nothing is
+  ever deleted for you by a timer: when the list grows past its size (30 chats by
+  default) the oldest ones move to *Archived* too, which keeps them saved,
   searchable and reopenable.
 - **Archived** is a fold at the end of the chat list. It shows how many there
   are, has its own search, and a click reopens a chat. **Move back to the list**
@@ -64,8 +94,8 @@ you go to another page, deck or board:
   chat tied to it; if it has none, the first message you send there ties a new one.
 - **Start a new chat** every time you switch.
 
-A chat can also be tied by hand. The chip under the chat's name says *Tied to
-Plan*; its menu has **Bind to this page** and **Unbind**. A tie follows the page
+A chat can also be tied by hand: the ••• menu at the top of the chat has **Tie to
+this page** and **Untie from** the page it is tied to. A tie follows the page
 when you rename or move it. Decks and their assistant tabs work the same way, and
 a deck's chat is tied to the deck.
 
@@ -90,6 +120,8 @@ picks a tab, a stack or a split as everywhere else.
 
 | Setting | Choices | Default |
 | --- | --- | --- |
+| Show the AI button | On, Off | On |
+| Open the chat | Over the page, At the side | Over the page |
 | Selected text | Add automatically, Only with “Add to chat”, Never | Add automatically |
 | When I switch pages | Keep this chat and follow the page, Use that page’s chat, Start a new chat | Keep |
 | Links from the assistant open | Beside the deck, In a new tab, In the deck’s tab | Beside the deck |

@@ -478,10 +478,34 @@ impl Kasten {
         }
     }
 
+    /// `changes`, where an animation the app has drawn since counts as the
+    /// commit left it: what it left is then the file with its new picture. A
+    /// file that cannot be read stays as it is, and the plan says why.
+    pub(super) fn as_drawn_since(&self, vault: &Vault, changes: &[FileChange]) -> Vec<FileChange> {
+        let drawn = |change: &FileChange| {
+            let file = vault.committed_file(&change.path).ok()?;
+            let current = crate::atomic::read_if_there(&file).ok()?;
+            self.only_drawn_since(change, &current, changes)
+                .then_some(current)
+        };
+        changes
+            .iter()
+            .map(|change| {
+                let mut change = change.clone();
+                if change.path.contains(EXT)
+                    && let Some(current) = drawn(&change)
+                {
+                    change.after = current;
+                }
+                change
+            })
+            .collect()
+    }
+
     /// Whether `current` is what the commit left at `change.path`, but for the
     /// picture the app has drawn of an animation since. That drawing is no
     /// edit of anybody's, so it does not stand in the way of an undo.
-    pub(super) fn only_drawn_since(
+    fn only_drawn_since(
         &self,
         change: &FileChange,
         current: &Option<Vec<u8>>,

@@ -6,6 +6,7 @@ import type { NoteMeta, TagSchema } from "../../../lib/vault/types";
 import { directoryOf, linkParts } from "../../workspace/links";
 import { treeOf } from "../../workspace/tree";
 import { asList } from "../properties/values";
+import { isPagePath } from "../../../lib/vault/note-name";
 
 export interface RelatedFrom {
   note: NoteMeta;
@@ -30,7 +31,7 @@ export function relatedNote(notes: readonly NoteMeta[], value: string): NoteMeta
   const byId = treeOf(notes).byId.get(wanted);
   if (byId) return byId;
   const directory = directoryOf(notes);
-  if (wanted.includes("/") || wanted.toLowerCase().endsWith(".md")) {
+  if (wanted.includes("/") || isPagePath(wanted)) {
     const note = directory.note(wanted);
     if (note) return note;
   }
@@ -40,7 +41,7 @@ export function relatedNote(notes: readonly NoteMeta[], value: string): NoteMeta
 
 /** The notes a relation value names by path, as a picker sends a note with
  * no id yet: saving gives them ids, which the page list then reads. */
-export const namedByPath = (value: unknown): string[] => asList(value).filter((item) => item.trim().endsWith(".md"));
+export const namedByPath = (value: unknown): string[] => asList(value).filter((item) => isPagePath(item.trim()));
 
 /**
  * The notes whose properties point at `target`: by its id in any property

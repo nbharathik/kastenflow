@@ -8,28 +8,27 @@ import "./styles/menus.css";
 import "./styles/agent.css";
 
 import type { Crepe } from "@milkdown/crepe";
-import { editorViewCtx, parserCtx, serializerCtx } from "@milkdown/kit/core";
-import type { Node as ProseNode } from "@milkdown/kit/prose/model";
+import { parserCtx, serializerCtx } from "@milkdown/kit/core";
 import type { EditorView } from "@milkdown/kit/prose/view";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { mark, painted } from "../../../lib/trace";
+import { useGone } from "../../../lib/use-kept";
 import type { AgentMark } from "../../../lib/vault/types";
 import { closeAi, onAiOpen, type AiOpen } from "./ai/ai";
 import { AiPanel } from "./ai/AiPanel";
-import { setAgentMarks, type AgentActions } from "./blocks/agent-marks";
-import { createKastenCrepe } from "./crepe";
+import type { AgentActions } from "./blocks/agent-marks";
 import type { FileProvider } from "./files";
 import { FindBar, useFindKeys, type FindOpen } from "./find/FindBar";
 import type { SubPageFind } from "./find/sub-pages";
 import { forwardLinks } from "./forward-links";
 import type { LinkProvider } from "./links";
-import { handleFor, type PageEditorHandle } from "./page-handle";
-import { finishBigPaste } from "./paste-big";
+import { holdPage, type HeldPage } from "./held-page";
+import type { PageEditorHandle } from "./page-handle";
+import { editorReady, takeEditor } from "./pool";
 import { setSmart } from "./sections/api";
 import { foldKeyCtx } from "./sections/key";
-import { openNote, type OpenNote } from "./session";
 
 export type { PageEditorHandle } from "./page-handle";
 
@@ -74,7 +73,8 @@ export interface PageEditorProps {
   subPageFind?: SubPageFind;
 }
 
-/** The Milkdown page editor. Reloads when `body` changes identity. */
+/** The Milkdown page editor. Another `body` is another page: its editor is given back, and one that is ready takes the new page. A change to
+ * the page's file goes in through the handle's `show`. */
 export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
@@ -89,6 +89,8 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
   const smartRef = useRef(smart);
   const smartPageRef = useRef(onSmartPage);
   const crepeRef = useRef<Crepe | null>(null);
+  /** The page this editor holds. It lasts while the tab is only hidden, with its undo, its caret and everything drawn. */
+  const held = useRef<HeldPage | null>(null);
   const [view, setView] = useState<EditorView | null>(null);
   const [find, setFind] = useState<FindOpen | null>(null);
   useFindKeys(rootRef, crepeRef, setFind);
@@ -117,97 +119,73 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
     if (view && crepe && pageKey) crepe.editor.ctx.set(foldKeyCtx.key, pageKey);
   }, [view, pageKey]);
 
-  // New marks reach the open editor without rebuilding it.
+  // New marks reach the open editor without rebuilding it, with the blocks of the text they were made for.
   useEffect(() => {
     marksRef.current = marks;
-    const crepe = crepeRef.current;
-    if (crepe) setAgentMarks(crepe.editor.ctx.get(editorViewCtx), { marks: marks ?? [] });
+    held.current?.setMarks(marks);
   }, [marks]);
 
-  useEffect(() => {
+  const drop = () => {
+    const last = held.current;
+    held.current = null;
+    crepeRef.current = null;
+    last?.leave(pageKeyRef.current);
+  };
+  useGone(drop);
+
+  // Before the page is painted, so that its text comes with its title, in one frame.
+  useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    let disposed = false;
-    let crepe: Crepe | undefined;
-    let note: OpenNote | undefined;
-    let stopAi: (() => void) | undefined;
-    /** The document last handed to onChange. */
-    let sent: ProseNode | null = null;
-    const send = (doc: ProseNode) => {
-      if (!note || doc === sent) return;
-      let body: string;
-      try {
-        body = note.save();
-      } catch (err) {
-        // A page the editor cannot turn into Markdown must not throw out of the editor, nor look saved: the page is told, with the
-        // words as plain text for a crash copy. `sent` stays, so the next change is tried again.
-        const words = doc.textBetween(0, doc.content.size, "\n\n", " ");
-        onSaveFailedRef.current?.(words, `This page could not be turned into text to save${err instanceof Error && err.message ? ` (${err.message})` : ""}`);
-        return;
+    let here = true;
+    const show = () => {
+      if (!here) return;
+      if (!held.current?.shows(body)) {
+        drop();
+        const editor = takeEditor();
+        // Only in the first moments of a window, or when more pages open at once than there are editors ready.
+        if (!editor) return void editorReady().then(show);
+        root.append(editor.host);
+        const now = (held.current = holdPage(editor, body, {
+          onChange: (text) => onChangeRef.current?.(text),
+          onSaveFailed: (words, message) => onSaveFailedRef.current?.(words, message),
+          pageKey: pageKeyRef.current,
+          openFind: (seed) => setFind((was) => ({ replace: false, seed, opened: (was?.opened ?? 0) + 1 })),
+          options: {
+            // Always the latest pages and handlers, without rebuilding the editor.
+            links: forwardLinks(() => linksRef.current),
+            // The page's own, not whichever is here by the time a file is kept.
+            files: filesRef.current,
+            agent: {
+              accept: () => agentRef.current?.accept() ?? Promise.resolve(),
+              undo: (session) => agentRef.current?.undo(session) ?? Promise.resolve(),
+              history: (session) => agentRef.current?.history(session),
+            },
+            onTemplate: templateRef.current && (() => templateRef.current?.()),
+            foldKey: pageKeyRef.current,
+            smart: smartRef.current,
+            onSmartPage: () => smartPageRef.current?.(),
+          },
+        }));
+        crepeRef.current = editor.crepe;
+        now.setMarks(marksRef.current);
+        // Heard from the moment the editor is there, so no opening is missed.
+        onAiOpen(now.view, setAi);
+        setView(now.view);
+        setFind(null);
+        setAi(null);
       }
-      sent = doc;
-      onChangeRef.current?.(body);
-    };
-    const flush = () => {
-      if (!crepe || disposed) return;
-      const view = crepe.editor.ctx.get(editorViewCtx);
-      finishBigPaste(view);
-      send(view.state.doc);
-    };
-    mark("open:editor");
-    void createKastenCrepe(root, {
-      onUpdate: (_ctx, doc) => send(doc),
-      // Always the latest pages and handlers, without rebuilding the editor.
-      links: forwardLinks(() => linksRef.current),
-      files: filesRef.current && {
-        save: (file) => filesRef.current?.save(file) ?? Promise.reject(new Error("This page keeps no files")),
-        url: (src) => filesRef.current?.url(src) ?? src,
-        path: (src) => filesRef.current?.path?.(src) ?? null,
-        link: (path) => filesRef.current?.link?.(path) ?? path,
-        // The page's own from when the editor was made: another page may be here by now.
-        late: filesRef.current.late,
-      },
-      agent: {
-        accept: () => agentRef.current?.accept() ?? Promise.resolve(),
-        undo: (session) => agentRef.current?.undo(session) ?? Promise.resolve(),
-        history: (session) => agentRef.current?.history(session),
-      },
-      onTemplate: templateRef.current && (() => templateRef.current?.()),
-      ...(pageKeyRef.current ? { foldKey: pageKeyRef.current } : {}),
-      smart: smartRef.current,
-      onSmartPage: () => smartPageRef.current?.(),
-    }).then((created) => {
-      if (disposed) {
-        void created.destroy();
-        return;
-      }
-      crepe = created;
-      note = openNote(created, body);
-      mark("open:parsed");
-      setAgentMarks(created.editor.ctx.get(editorViewCtx), { blocks: note.blocks, marks: marksRef.current ?? [] });
-      crepeRef.current = created;
-      // Heard from the moment the editor is there, so no opening is missed.
-      stopAi = onAiOpen(created.editor.ctx.get(editorViewCtx), setAi);
-      setView(created.editor.ctx.get(editorViewCtx));
-      // Opening a page is not a change: the document as loaded is the one the page already has, so it is not
-      // written back (a pass over the whole page) and the editor's own "loaded" notice is not answered either.
-      sent = created.editor.ctx.get(editorViewCtx).state.doc;
-      const openFind = (seed: string) => setFind((was) => ({ replace: false, seed, opened: (was?.opened ?? 0) + 1 }));
-      onReadyRef.current?.(handleFor(created, flush, openFind));
+      onReadyRef.current?.(held.current!.handle);
       mark("open:ready");
       painted();
-    });
+    };
+    show();
     return () => {
+      here = false;
+      if (!held.current) return;
       // Typing still inside the 200 ms pause is handed on, not dropped.
-      flush();
-      disposed = true;
-      crepeRef.current = null;
-      setView(null);
-      setFind(null);
-      stopAi?.();
-      setAi(null);
-      if (crepe) onReadyRef.current?.(null);
-      void crepe?.destroy();
+      held.current.rest();
+      onReadyRef.current?.(null);
     };
   }, [body]);
 

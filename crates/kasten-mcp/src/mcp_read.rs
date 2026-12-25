@@ -21,7 +21,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "A note's frontmatter, properties and Markdown body, by id, title or path; optionally the notes linking to it.",
+        description = "A note: what it is, its properties and its Markdown, by id, title or path. A long one comes in parts, and each says how to get the next; `heading` reads one section.",
         annotations(read_only_hint = true)
     )]
     async fn read_note(&self, Parameters(args): Parameters<ReadNoteArgs>) -> CallToolResult {
@@ -29,7 +29,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Notes' metadata without bodies, filtered by project, tag or type.",
+        description = "Notes without their text, newest first, filtered by project, tag or type.",
         annotations(read_only_hint = true)
     )]
     async fn list_notes(&self, Parameters(args): Parameters<ListNotesArgs>) -> CallToolResult {
@@ -77,13 +77,13 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "How this server is doing: version, vault, whether the vault keeps history (so your changes can be undone), your session, the mode, and whether slides can be drawn here. Read it when something does not work.",
+        description = "How this server is doing: version, vault, whether the vault keeps history (so your changes can be undone), your session, the mode, and whether slides can be drawn here, and what to do about a problem. Read it when something does not work.",
         annotations(read_only_hint = true)
     )]
     async fn server_status(&self, context: RequestContext<RoleServer>) -> CallToolResult {
         let session = self.peek_session(&context);
-        let transport = self.transport();
-        self.run(move |k| tools::server_status_over(k, session.as_ref(), transport))
+        let (transport, sent) = (self.transport(), self.sent());
+        self.run(move |k| tools::server_status_over(k, session.as_ref(), transport, sent))
             .await
     }
 }
