@@ -269,7 +269,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
     <div className="flex h-full flex-col">
       {/* The first Tab stop: past the sidebar and the tabs in one press. Out of sight until it has the focus. */}
       {ready && !choosing && !problem && (
-        <button type="button" className="kasten-skip" onClick={goToPage}>
+        <button type="button" className="kasten-skip" onClick={() => goToPage()}>
           Go to the page
         </button>
       )}

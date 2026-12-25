@@ -84,17 +84,19 @@ interface PaneBodyProps {
   tab: Tab;
   /** The pane was already showing something when this tab mounted: it fades in. */
   fadeOnMount: boolean;
+  /** It was just opened, and takes the keys: a tab, or a pane. */
+  opened?: boolean;
 }
 
 /** One tab's scroller and view. A tab kept ready is this, hidden, with its state. */
-export function PaneBody({ tab, fadeOnMount }: PaneBodyProps) {
+export function PaneBody({ tab, fadeOnMount, opened = fadeOnMount }: PaneBodyProps) {
   const place = placeIn(tab.id, tab.place);
   const scroller = useScrollMemory(place);
   // The journal's days are one place as you move between them.
   useViewEnter(scroller, tab.place.view === "journal" ? placeIn(tab.id, { view: "journal" }) : place, fadeOnMount);
   usePauseWhenHidden(scroller);
   const remember = useFocusMemory(scroller);
-  useFocusOnOpen(scroller, place, tab.place.view === "page" || tab.place.view === "journal", fadeOnMount);
+  useFocusOnOpen(scroller, place, tab.place.view === "page" || tab.place.view === "journal", opened);
   return (
     <div
       ref={scroller}
