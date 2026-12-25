@@ -213,7 +213,11 @@ fn a_property_added_leaves_the_lines_of_the_others_as_they_are() {
     // Taken away again, the file is as it was but for the one line.
     k.set_tag_properties(&Actor::Human, "trip", &props[..2], NOW)
         .unwrap();
-    assert!(fs::read_to_string(&file).unwrap().contains("hint: Where to"));
+    assert!(
+        fs::read_to_string(&file)
+            .unwrap()
+            .contains("hint: Where to")
+    );
 }
 
 /// A kanban drag updates the file and commits; views persist in the tag
