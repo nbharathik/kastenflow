@@ -58,7 +58,7 @@ describe("undo on a page", () => {
     let older = false;
     remember("Moved something", { run: () => (older = true) });
     await open();
-    const mood = within(screen.getByRole("region", { name: "Properties" })).getByLabelText("mood");
+    const mood = await within(screen.getByRole("region", { name: "Properties" })).findByLabelText("mood");
     fireEvent.change(mood, { target: { value: "bright" } });
     await act(async () => fireEvent.blur(mood));
     await expect.poll(text).toContain("mood: bright");
