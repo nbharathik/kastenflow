@@ -7,6 +7,7 @@ use std::sync::TryLockError;
 use serde::{Deserialize, Serialize};
 
 use super::Kasten;
+use super::sync::BETWEEN_MS;
 use crate::backup::{BackupNotice, NOT_CONFIRMED};
 use crate::error::{Error, Result};
 use crate::history::{BackupState, BackupStatus};
@@ -61,10 +62,21 @@ pub struct BackupRecord {
     pub fetched: Option<String>,
     #[serde(default)]
     pub fetched_from: Option<String>,
+    /// The backup holds the history from before a new one was started here,
+    /// and is not joined with it yet (engine/backup_join.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restarted: Option<super::Restarted>,
     /// When the backup was last looked at for changes from other computers.
     /// Not kept: a new run looks at once.
     #[serde(skip)]
     pub last_checked: Option<u64>,
+    /// When a sync last went all the way through.
+    #[serde(default)]
+    pub last_sync: Option<u64>,
+    /// The last try did not reach the backup's server. Not kept: a new run
+    /// finds out by itself.
+    #[serde(skip)]
+    pub offline: bool,
     /// When the backup was last read back, whether or not it was found whole;
     /// a check that failed is not repeated at once. Not kept.
     #[serde(skip)]
@@ -214,7 +226,7 @@ impl Kasten {
             );
         }
         // Saturating: the waits come from a config file anyone can edit.
-        let delay = config.git.push_delay_seconds.saturating_mul(1000);
+        let delay = config.push_delay_seconds().saturating_mul(1000);
         let interval = config.git.push_interval_minutes.saturating_mul(60_000);
         // Settled after the delay since the last commit, or overdue after the
         // interval since the last push: whichever comes first.
@@ -223,7 +235,17 @@ impl Kasten {
             .backup
             .last_push
             .map_or(0, |t| t.saturating_add(interval));
-        Some(settled.min(overdue))
+        let due = settled.min(overdue);
+        // A page was left: soon, but with a pause since the last push.
+        Some(match state.push_soon {
+            Some(asked) => due.min(
+                state
+                    .backup
+                    .last_push
+                    .map_or(asked, |t| asked.max(t.saturating_add(BETWEEN_MS))),
+            ),
+            None => due,
+        })
     }
 
     /// Whether one last push is worth trying as Kasten closes: the backup
@@ -278,9 +300,20 @@ impl Kasten {
         if lost == Some(true) || stays_lost {
             return Err(self.stop_for_lost_history(now));
         }
-        let result = history
-            .push_as(&url, token.as_ref())
-            .map_err(|err| crate::history::redacted(err, token.as_ref()));
+        let send = || {
+            self.join_after_new_start(&url, token.as_ref())?;
+            history.push_as(&url, token.as_ref())
+        };
+        let mut result = send();
+        if let Err(Error::Git(_)) = &result {
+            // Not the network: something in the history itself cannot be read.
+            let sent = self.state().backup.pushed_head.clone();
+            let again = self.lock.hold(|| history.put_unsent_right(sent.as_deref()));
+            if again.unwrap_or(false) {
+                result = send();
+            }
+        }
+        let result = result.map_err(|err| crate::history::redacted(err, token.as_ref()));
         let mut record = self.state().backup.clone();
         record.last_attempt = Some(now);
         if lost == Some(false) {
@@ -288,7 +321,9 @@ impl Kasten {
         }
         match &result {
             Ok(sent) => {
+                history.was_sent();
                 record.last_push = Some(now);
+                record.offline = false;
                 record.pushed_head.clone_from(sent);
                 record.pushed_to = Some(url);
                 record.lost_history = false;
@@ -303,12 +338,18 @@ impl Kasten {
                 record.failing_since.get_or_insert(now);
                 let why = words(err);
                 record.behind = why.contains(crate::history::BEHIND);
+                record.offline = crate::history::unreachable(err);
                 record.last_error = Some(why);
                 record.refused = if record.behind { record.refused + 1 } else { 0 };
             }
         }
         self.save_backup(&record);
-        self.state().backup = record;
+        {
+            let mut state = self.state();
+            state.backup = record;
+            // Whatever a left page asked for has gone, or waits its turn.
+            state.push_soon = None;
+        }
         // The next try (or none) is counted from this one.
         self.wake_workers();
         result.map(|_| ())
@@ -345,6 +386,9 @@ impl Kasten {
             status.state = BackupState::Unconfirmed;
         }
         status.behind = record.behind;
+        status.offline = on && record.offline;
+        status.syncing = self.syncing();
+        status.last_sync = record.last_sync.max(record.last_push);
         self.add_backup_facts(&mut status, &record, remote.as_deref());
         status
     }

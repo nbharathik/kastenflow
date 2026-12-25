@@ -202,6 +202,25 @@ export function writeCells(data: Required<Pick<DataLike, "setData">>, texts: rea
   data.setData("text/plain", tsvOfRows(rowsOfTexts(texts)));
 }
 
+/** The most rows and columns a pasted table may have to be a table on the slide: past that its words could not be read there. */
+const MOST_ON_SLIDE = { rows: 20, columns: 10 };
+
+/**
+ * The cells of a table that is all there is on the clipboard (a spreadsheet's, or one copied out of a page), for a new table on the slide.
+ * Null when there are words beside it, which would be lost, when it is a single row or column, or when it is too large for a slide.
+ */
+export function newTableFrom(contents: Pick<ClipContents, "html" | "text">): Text[][] | null {
+  if (!rowsOfHtml(contents.html)) return null;
+  const { body } = new DOMParser().parseFromString(contents.html, "text/html");
+  body.querySelectorAll("style, script, template, noscript").forEach((node) => node.remove());
+  body.querySelector("table")?.remove();
+  if ((body.textContent ?? "").trim() !== "" || body.querySelector("img, table")) return null;
+  const cells = cellsFromContents(contents);
+  const columns = Math.max(0, ...(cells ?? []).map((row) => row.length));
+  if (!cells || cells.length < 2 || columns < 2 || cells.length > MOST_ON_SLIDE.rows || columns > MOST_ON_SLIDE.columns) return null;
+  return cells.map((row) => Array.from({ length: columns }, (_, at) => row[at] ?? textOfWords("")));
+}
+
 /** The cells a paste is made of: those Kasten copied, else a table in HTML, else rows of text. Null when the clipboard holds none of them. */
 export function cellsFromContents(contents: Pick<ClipContents, "html" | "text">): Text[][] | null {
   const own = textsOfHtml(contents.html);

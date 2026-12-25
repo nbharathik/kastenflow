@@ -12,8 +12,10 @@ import { usePrefs } from "../features/workspace/prefs";
 import { hasOwnWindow, openInOwnWindow } from "../features/workspace/own-window";
 import { useWorkspace } from "../features/workspace/store";
 import { stepOf } from "../features/workspace/tab-moves";
-import { activeTab, type Pane, type Tab } from "../features/workspace/tabs";
+import { activeTab, type Pane, type Place, type Tab } from "../features/workspace/tabs";
 import { useFlip } from "../lib/flip";
+import { viewById } from "../plugins/contributions";
+import { usePluginsVersion } from "../plugins/registry";
 import { Icon } from "../ui/Icon";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
 import { usePress } from "../ui/press";
@@ -48,6 +50,8 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
   const alone = first && isDeckPlace(activeTab(pane).place);
   const inUse = useWorkspace((s) => s.layout.focus === pane.id);
   const faceOf = useTabFace();
+  // A plugin that arrives names its own tabs.
+  usePluginsVersion();
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const ws = useWorkspace.getState();
   const row = useRef<HTMLDivElement>(null);
@@ -150,6 +154,7 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
                 onKeyDown={(event) => onKeyDown(event, index)}
               >
                 <Face face={face} pinned={tab.pinned} />
+                <PluginMark place={tab.place} />
               </button>
               {!tab.pinned && (
                 // For the pointer. With the keyboard: Delete on the tab, its menu, or the key for closing.
@@ -173,6 +178,12 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
       {menu && <TabMenu pane={pane} at={menu} onClose={() => setMenu(null)} />}
     </div>
   );
+}
+
+/** What a plugin's view says about how it stands, beside its name. */
+function PluginMark({ place }: { place: Place }) {
+  const Mark = place.view.startsWith("plugin:") ? viewById(place.view)?.mark : undefined;
+  return Mark ? <Mark place={place} /> : null;
 }
 
 function Face({ face, pinned }: { face: TabFace; pinned: boolean }) {
@@ -199,8 +210,8 @@ function TabMenu({ pane, at, onClose }: { pane: Pane; at: MenuAt; onClose: () =>
   const { layout } = ws;
   const { tab } = at;
   const items: MenuEntry[] = [
-    { label: tab.pinned ? "Unpin tab" : "Pin tab", onSelect: () => ws.togglePin(pane.id, tab.id) },
-    { label: "Open in split view", onSelect: () => ws.splitRight(tab.place) },
+    { label: tab.pinned ? "Unpin tab" : "Pin tab", command: "pin-tab", onSelect: () => ws.togglePin(pane.id, tab.id) },
+    { label: "Open in split view", command: "split", onSelect: () => ws.splitRight(tab.place) },
     ...(hasOwnWindow(tab.place.path) ? [{ label: "Open in its own window", command: "own-window", onSelect: () => void openInOwnWindow(tab.place.path!) }] : []),
     ...(tab.place.view === "page" && tab.place.path ? [{ label: "Open in side stack", onSelect: () => ws.openInStack(tab.place.path!) }] : []),
     "divider",
@@ -211,7 +222,7 @@ function TabMenu({ pane, at, onClose }: { pane: Pane; at: MenuAt; onClose: () =>
     { label: "Close tab", command: "close-tab", disabled: tab.pinned, onSelect: () => ws.closeTab(pane.id, tab.id) },
     { label: "Close other tabs", disabled: !pane.tabs.some((t) => t.id !== tab.id && !t.pinned), onSelect: () => pane.tabs.filter((t) => t.id !== tab.id && !t.pinned).forEach((t) => ws.closeTab(pane.id, t.id)) },
     ...(pane.tabs.findIndex((t) => t.id === tab.id) < pane.tabs.length - 1 ? [{ label: "Close tabs to the right", onSelect: () => ws.closeRight(pane.id, tab.id) }] : []),
-    ...(layout.panes.length > 1 ? [{ label: "Close pane", onSelect: () => ws.closePane(pane.id) }] : []),
+    ...(layout.panes.length > 1 ? [{ label: "Close pane", command: "close-pane", onSelect: () => ws.closePane(pane.id) }] : []),
   ];
   return <PointMenu x={at.x} y={at.y} label="Tab options" items={items} onClose={onClose} />;
 }

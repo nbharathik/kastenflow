@@ -115,6 +115,8 @@ pub(super) const EDITOR_ONLY: &[&str] = &[
     "acknowledge_source",
     "set_dictionary",
     "set_deck_fonts",
+    // Takes items of a part out too, with what a person placed in them.
+    "grow_part",
 ];
 
 /// Whether an assistant's batch may not hold the operation.

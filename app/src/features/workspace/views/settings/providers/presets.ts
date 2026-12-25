@@ -1,37 +1,48 @@
-// The services the provider form starts from. Each fills in the kind and
-// the address; "Custom" leaves both to you. Local servers speak the
-// OpenAI-compatible API on their usual port.
+// The services the provider form starts from. Each fills in the kind and the
+// address; "Another server" leaves both to you. Servers on this computer speak
+// the OpenAI-compatible API on their usual port.
 
 import type { ProviderKind } from "../../../../chat/types";
 
 export type PresetId = "anthropic" | "openai" | "openrouter" | "ollama" | "lmstudio" | "vllm" | "custom";
 
+/** Where a service is, which decides what the form asks for first. */
+export type PresetGroup = "key" | "here" | "other";
+
 export interface Preset {
   id: PresetId;
+  group: PresetGroup;
+  /** Its short name, which a new provider takes. */
   label: string;
+  /** What the choice says, when people know the service by another name too. */
+  title?: string;
   kind: ProviderKind;
   baseUrl: string;
-  /** Where the key comes from, or that a local server needs none. */
-  keyHint: string;
-  /** A server on this computer. */
-  local?: boolean;
+  /** The page where the person makes a key. */
+  keyUrl?: string;
 }
 
+export const GROUPS: readonly { id: PresetGroup; label: string }[] = [
+  { id: "key", label: "With a key" },
+  { id: "here", label: "On this computer" },
+  { id: "other", label: "Somewhere else" },
+];
+
 export const PRESETS: readonly Preset[] = [
-  { id: "anthropic", label: "Anthropic", kind: "anthropic", baseUrl: "https://api.anthropic.com", keyHint: "Make one at console.anthropic.com, under API keys." },
-  { id: "openai", label: "OpenAI", kind: "openai", baseUrl: "https://api.openai.com/v1", keyHint: "Make one at platform.openai.com, under API keys." },
-  { id: "openrouter", label: "OpenRouter", kind: "openai", baseUrl: "https://openrouter.ai/api/v1", keyHint: "Make one at openrouter.ai, under Keys." },
-  { id: "ollama", label: "Ollama", kind: "openai", baseUrl: "http://localhost:11434/v1", keyHint: "Ollama on this computer needs no key.", local: true },
-  { id: "lmstudio", label: "LM Studio", kind: "openai", baseUrl: "http://localhost:1234/v1", keyHint: "LM Studio's server needs no key unless you turned one on.", local: true },
-  { id: "vllm", label: "vLLM", kind: "openai", baseUrl: "http://localhost:8000/v1", keyHint: "vLLM needs a key only if it was started with one.", local: true },
-  { id: "custom", label: "Custom", kind: "openai", baseUrl: "", keyHint: "A local server may need none." },
+  { id: "anthropic", group: "key", label: "Anthropic", title: "Anthropic (Claude)", kind: "anthropic", baseUrl: "https://api.anthropic.com", keyUrl: "https://console.anthropic.com/settings/keys" },
+  { id: "openai", group: "key", label: "OpenAI", title: "OpenAI (ChatGPT models)", kind: "openai", baseUrl: "https://api.openai.com/v1", keyUrl: "https://platform.openai.com/api-keys" },
+  { id: "openrouter", group: "key", label: "OpenRouter", kind: "openai", baseUrl: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/keys" },
+  { id: "ollama", group: "here", label: "Ollama", kind: "openai", baseUrl: "http://localhost:11434/v1" },
+  { id: "lmstudio", group: "here", label: "LM Studio", kind: "openai", baseUrl: "http://localhost:1234/v1" },
+  { id: "vllm", group: "here", label: "vLLM", kind: "openai", baseUrl: "http://localhost:8000/v1" },
+  { id: "custom", group: "other", label: "Another server", kind: "openai", baseUrl: "" },
 ];
 
 export const presetById = (id: PresetId): Preset => PRESETS.find((p) => p.id === id)!;
 
 const bare = (url: string) => url.trim().replace(/\/+$/, "").toLowerCase();
 
-/** The preset a provider matches by kind and address, else Custom. */
+/** The preset a provider matches by kind and address, else Another server. */
 export function presetOf(kind: ProviderKind, baseUrl: string): Preset {
   const url = bare(baseUrl);
   return PRESETS.find((p) => p.id !== "custom" && p.kind === kind && bare(p.baseUrl) === url) ?? presetById("custom");

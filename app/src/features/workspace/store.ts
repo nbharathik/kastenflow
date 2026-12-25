@@ -4,6 +4,7 @@
 
 import { create } from "zustand";
 
+import { exampleOpen } from "../../lib/example";
 import { reportStartup } from "../../lib/api";
 import { isDay, isoDay } from "../../lib/dates";
 import { useShell } from "../../lib/store";
@@ -14,11 +15,12 @@ import { isDraft } from "./drafts";
 import { wayToOpen } from "./go-how";
 import { directoryOf } from "./links";
 import { openKind } from "./open-kind";
+import { isProjectPage, opensChoice } from "./opens-in";
 import { inOwnWindow } from "./own-window";
 import { MAX_RECENT, saveRecent } from "./recent";
 import { merged, patched, sameMeta, settledPresent, upserted } from "./note-list";
 import { dropStats, holdStats } from "./note-stats";
-import { usePeek } from "../peek/store";
+import { isBeside, usePeek } from "../peek/store";
 import { keepNotice, noticeOf, useNoticeLog, withNotice } from "./notices";
 import { usePrefs } from "./prefs";
 import { names } from "./saved";
@@ -170,9 +172,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       set({ ready: true });
       // The very first time, open the guide when the vault has one, unless
       // the person went somewhere while the window was opening.
+      // The example opens on Home, which shows it best.
       // Vaults made before the KastenFlow name have the guide by its old title.
       const welcome = findByTitle(get().notes, "Welcome to KastenFlow") ?? findByTitle(get().notes, "Welcome to Kasten");
-      if (welcome && !get().navigated && get().recent.length === 0 && get().place.view === "home") get().openPath(welcome.path);
+      if (welcome && !exampleOpen() && !get().navigated && get().recent.length === 0 && get().place.view === "home") get().openPath(welcome.path);
     },
 
     async refresh() {
@@ -210,13 +213,25 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       set({ notes });
     },
 
-    go(place, how = "here") {
+    go(place, how = "full") {
       if (!get().navigated) set({ navigated: true });
-      const { newTabs, peekMode } = usePrefs.getState();
       // A page's own window shows one place: a link is followed in it.
       if (inOwnWindow) return opened(tabs.navigate(get().layout, place), place);
-      const way = wayToOpen(how, place, { current: get().place, layout: get().layout, newTabs, peekMode, peekOpen: usePeek.getState().peek?.mode ?? null });
-      if ("peek" in way) return usePeek.getState().open(place.path!, way.peek ?? undefined);
+      const { newTabs, peekMode } = usePrefs.getState();
+      const { peek } = usePeek.getState();
+      const { path } = place;
+      const way = wayToOpen(how, place, {
+        current: get().place,
+        layout: get().layout,
+        newTabs,
+        peekMode,
+        peekOpen: peek?.mode ?? null,
+        beside: Boolean(path && isBeside(path)),
+        chosen: path ? (opensChoice(get().notes, path)?.opens ?? null) : null,
+        project: Boolean(path && isProjectPage(get().notes, path)),
+      });
+      // Another row of the list beside is one more look along it: Back closes the peek rather than going through every row.
+      if ("peek" in way) return usePeek.getState().open(path!, way.peek ?? undefined, { along: how === "peek-side" && Boolean(path && isBeside(path)) });
       if (way.how === "tab") return get().openTab(place);
       if (way.how === "split") return get().splitRight(place);
       if (way.how === "right") return get().openRight(place);

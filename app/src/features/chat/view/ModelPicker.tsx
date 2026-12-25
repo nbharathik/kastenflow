@@ -1,7 +1,8 @@
 // The model and how its changes reach the notes, as one quiet control in the
 // message box: the model's short name and, only when it is not the default,
 // what happens to changes. Its panel has the providers, the model (picked from
-// what the provider lists, or typed), the generation settings and "Changes".
+// what the provider lists, or typed), the generation settings, what the chat
+// used and "Changes".
 
 import { useEffect, useRef, useState } from "react";
 
@@ -92,7 +93,7 @@ export function ModelPicker({ thread }: { thread: ComposerThread }) {
               }}
             />
           )}
-          {!agent && <AdvancedPopover thread={thread} choice={choice} />}
+          <AdvancedPopover thread={thread} choice={choice} agent={agent} />
           <ChangesChoice thread={thread} held={held} agent={agent} />
           <button
             type="button"

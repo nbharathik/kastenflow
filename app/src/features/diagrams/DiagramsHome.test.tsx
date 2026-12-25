@@ -63,7 +63,7 @@ afterEach(() => {
 describe("Diagrams", () => {
   it("offers to draw the first one while there are none", async () => {
     await open(INSTALLED, false);
-    expect(await screen.findByText("No diagrams yet")).toBeTruthy();
+    expect(await screen.findByText(/^No diagrams yet/)).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Draw your first diagram" })));
     await waitFor(() => expect(useWorkspace.getState().place).toEqual({ view: "plugin:diagrams", path: "library/Untitled-diagram.drawio" }));
     expect((await useDiagrams.getState().list).map((d) => d.title)).toEqual(["Untitled diagram"]);
@@ -173,10 +173,10 @@ describe("Diagrams", () => {
 
   it("brings in the files dropped on it", async () => {
     const vault = await open(INSTALLED, false);
-    await screen.findByText("No diagrams yet");
+    await screen.findByText(/^No diagrams yet/);
     const file = new File([XML], "Sketch.drawio", { type: "application/octet-stream" });
     await act(async () => {
-      fireEvent.drop(screen.getByText("No diagrams yet"), { dataTransfer: { files: [file], types: ["Files"] } });
+      fireEvent.drop(screen.getByText(/^No diagrams yet/), { dataTransfer: { files: [file], types: ["Files"] } });
     });
     await waitFor(async () => expect((await vault.diagrams()).map((d) => d.title)).toEqual(["Sketch"]));
   });

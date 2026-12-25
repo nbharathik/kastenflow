@@ -26,7 +26,7 @@ export function Panes() {
   const row = useRef<HTMLDivElement>(null);
   usePaneGlide(row, shown.map((p) => p.id).join(" "), shown.filter((p) => !canKeep(activeTab(p))).map((p) => p.id));
   return (
-    <div ref={row} className="flex min-h-0 min-w-0 flex-1 overflow-clip">
+    <div ref={row} className="kasten-panes flex min-h-0 min-w-0 flex-1 overflow-clip">
       {shown.map((pane, i) => (
         <Fragment key={pane.id}>
           {i > 0 && <PaneDivider left={shown[i - 1]!} right={pane} />}

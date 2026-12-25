@@ -42,6 +42,8 @@ export type BackupState = "off" | "ok" | "stale" | "failing" | "unconfirmed";
 export interface LeftOut {
   path: string;
   why: string;
+  /** Somebody arranged it so: a Git submodule, or a link to a folder. */
+  chosen?: boolean;
 }
 
 export interface BackupStatus {
@@ -52,6 +54,12 @@ export interface BackupStatus {
   /** The last push was refused because the backup has changes this
    * computer lacks: get the latest first. */
   behind?: boolean;
+  /** The backup's server could not be reached at the last try; a later one goes through by itself. */
+  offline?: boolean;
+  /** A sync is under way. */
+  syncing?: boolean;
+  /** When this computer and the backup last held the same. */
+  lastSync?: number | null;
   /** Files history could not take in, and why: they are in no backup until they can be read. */
   leftOut?: LeftOut[];
 }

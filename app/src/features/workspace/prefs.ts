@@ -62,6 +62,10 @@ interface Stored extends VaultLists, EasyRead {
   foldedSections: string[];
   /** Where a plain click on a link or sub-page opens, unless the page says otherwise. */
   pageLinksOpen: Opens;
+  /** Where a plain click in the sidebar opens a page; null for as links do. */
+  sidebarOpens: Opens | null;
+  /** A small button to open beside shows on pages and links under the pointer. */
+  openButton: boolean;
   /** Where "Project overview" opens it: the page's panel, a side peek, the project's page or full size. */
   projectOverview: ProjectPlace;
   /** "Open to the right" puts the page in the tab already there (true) or adds a tab beside it. */
@@ -88,8 +92,10 @@ interface Stored extends VaultLists, EasyRead {
   subItemsOpen: Record<string, string[]>;
   /** Pages tint what an agent wrote today, with Keep and Undo on hover. Off unless turned on in the page menu. */
   agentTint: boolean;
-  /** Single letters act in lists (J, K, X, C, S…). Off for people whose assistive tools send letters of their own. */
+  /** Single letters act in lists (J, K, X, C, S…), and G and a letter go to a view. Off for people whose assistive tools send letters of their own. */
   singleKeys: boolean;
+  /** One line names the key of something done with the mouse again and again. */
+  keyTips: boolean;
   /** The bar at the foot of the window. Off, how things stand is at the foot of the sidebar. */
   statusBar: boolean;
   /** The row of tabs is left out while there is one tab in one pane. */
@@ -102,6 +108,8 @@ interface Stored extends VaultLists, EasyRead {
   /** How close together the sidebar's rows stand, and those of lists, tables and pages. */
   sidebarDensity: Density;
   contentDensity: Density;
+  /** Ctrl+K shows the start of the chosen page beside its list, where there is room. */
+  palettePreview: boolean;
   /** Under a page, up to three pages that share its telling words and are not linked yet (features/come-back). */
   comeBack: boolean;
 }
@@ -194,6 +202,8 @@ const DEFAULTS: Stored = {
   motion: "system",
   foldedSections: [],
   pageLinksOpen: "here",
+  sidebarOpens: null,
+  openButton: true,
   projectOverview: "panel",
   rightReplaces: false,
   plusOpensRight: false,
@@ -208,6 +218,7 @@ const DEFAULTS: Stored = {
   subItemsOpen: {},
   agentTint: false,
   singleKeys: true,
+  keyTips: true,
   statusBar: false,
   hideOneTab: false,
   hideSidebarInDecks: true,
@@ -215,6 +226,7 @@ const DEFAULTS: Stored = {
   talkWidth: TALK_WIDTH.initial,
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
+  palettePreview: true,
   comeBack: true,
 };
 
@@ -257,6 +269,8 @@ function load(): Stored {
       motion: MOTION_PREFS.includes(saved.motion as MotionPref) ? (saved.motion as MotionPref) : "system",
       foldedSections: names(saved.foldedSections),
       pageLinksOpen: isOpens(saved.pageLinksOpen) ? saved.pageLinksOpen : "here",
+      sidebarOpens: isOpens(saved.sidebarOpens) ? saved.sidebarOpens : null,
+      openButton: saved.openButton !== false,
       projectOverview: isProjectPlace(saved.projectOverview) ? saved.projectOverview : "panel",
       rightReplaces: saved.rightReplaces === true,
       plusOpensRight: saved.plusOpensRight === true,
@@ -271,6 +285,7 @@ function load(): Stored {
       subItemsOpen: openRows(saved.subItemsOpen),
       agentTint: saved.agentTint === true,
       singleKeys: saved.singleKeys !== false,
+      keyTips: saved.keyTips !== false,
       statusBar: saved.statusBar === true,
       hideOneTab: saved.hideOneTab === true,
       hideSidebarInDecks: saved.hideSidebarInDecks !== false,
@@ -278,6 +293,7 @@ function load(): Stored {
       talkWidth: talkWidth(saved.talkWidth),
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
+      palettePreview: saved.palettePreview !== false,
       comeBack: saved.comeBack !== false,
     };
   } catch {

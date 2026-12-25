@@ -6,7 +6,7 @@ import { GitHub } from "../github/client";
 import { MemoryStore } from "../store/store";
 import { Session, type Account } from "./session";
 
-const account: Account = { owner: "sam", name: "notes", branch: "kasten-sync", token: "github_pat_sample" };
+const account: Account = { owner: "sam", name: "notes", branch: "main", token: "github_pat_sample" };
 let hub: FakeGitHub;
 /** What is on the device: it stays when the page is closed. */
 let disk: { own: Map<string, Map<string, unknown>>; notes: Map<string, Map<string, unknown>> };
@@ -48,7 +48,7 @@ describe("a session", () => {
     hub.offline = true;
     const second = open();
     await second.start();
-    expect(second.get()).toMatchObject({ status: "in", place: { owner: "sam", name: "notes", branch: "kasten-sync" } });
+    expect(second.get()).toMatchObject({ status: "in", place: { owner: "sam", name: "notes", branch: "main" } });
     expect(second.get().vault.library).toHaveLength(1);
     expect(JSON.stringify(second.get())).not.toContain("github_pat");
     await second.refresh();
@@ -174,9 +174,48 @@ describe("a session", () => {
     expect([session.get().waiting.size, session.get().sending]).toEqual([0, ""]);
   });
 
+  it("finds the notes by itself when its branch is gone, and sends there what waits, each once", async () => {
+    hub.options.branch = "old";
+    hub.set(".kasten/config.yaml", "name: Notes");
+    const first = open();
+    await first.signIn({ ...account, branch: "old" });
+    await settle(first);
+    hub.fail({ on: "PUT", lost: true });
+    const arrived = await first.capture("Arrived, but nobody said so");
+    hub.offline = true;
+    const waits = await first.capture("Still waits");
+    await settle(first);
+    expect(first.get().waiting.size).toBe(2);
+    hub.offline = false;
+    hub.options.branch = "main";
+    const later = open();
+    await later.start();
+    expect(later.get().place?.branch).toBe("old");
+    await later.refresh();
+    await settle(later);
+    expect(later.get()).toMatchObject({ place: { branch: "main" }, sync: { trouble: null }, sending: "" });
+    expect([later.get().waiting.size, hub.files.has(arrived), hub.files.has(waits)]).toEqual([0, true, true]);
+    expect(hub.commits.filter((commit) => commit.path === arrived)).toHaveLength(1);
+    expect(later.get().vault.library).toHaveLength(1);
+    const after = open();
+    await after.start();
+    expect(after.get().place?.branch).toBe("main");
+  });
+
+  it("stays where it is while no branch holds notes, and keeps what waits", async () => {
+    const session = open();
+    await session.signIn({ ...account, branch: "old" });
+    await session.capture("Keep me");
+    await settle(session);
+    await session.refresh();
+    expect(session.get()).toMatchObject({ place: { branch: "old" }, sync: { trouble: "missing" }, sending: "missing" });
+    expect(session.get().waiting.size).toBe(1);
+  });
+
   it("reads another branch without mixing the two", async () => {
     const session = open();
-    await session.signIn(account);
+    hub.options.branch = "old";
+    await session.signIn({ ...account, branch: "old" });
     await settle(session);
     hub.options.branch = "main";
     hub.remove("library/a.md");

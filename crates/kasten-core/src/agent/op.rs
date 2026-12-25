@@ -505,8 +505,8 @@ pub enum AgentOp {
     RestoreNote {
         path: String,
     },
-    /// One page header key: `icon`, `cover`, `font`, `width`, `text`, `layout`
-    /// or `slides-theme`. No value takes the key off.
+    /// One page header key: `icon`, `cover`, `font`, `width`, `text`, `opens`,
+    /// `layout` or `slides-theme`. No value takes the key off.
     SetNoteMeta {
         path: String,
         key: String,

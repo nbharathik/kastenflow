@@ -84,7 +84,8 @@ export const textColorSchema = colorMark("text_color", "color");
 export const bgColorSchema = colorMark("bg_color", "background-color");
 
 export interface LastColor {
-  mark: "text_color" | "bg_color";
+  /** `highlight` is `==words==`, which has one colour of its own. */
+  mark: "text_color" | "bg_color" | "highlight";
   color: NotionColor;
 }
 
@@ -94,7 +95,7 @@ let last: LastColor = { mark: "bg_color", color: "yellow" };
 export const lastColor = (): LastColor => last;
 
 export function rememberColor(mark: string, color: NotionColor | null): void {
-  if (color && (mark === "text_color" || mark === "bg_color")) last = { mark, color };
+  if (color && (mark === "text_color" || mark === "bg_color" || mark === "highlight")) last = { mark, color };
 }
 
 /** Colours the selection, or clears it with `null`. With an empty selection

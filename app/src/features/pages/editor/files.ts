@@ -5,6 +5,21 @@
 import type { Ctx } from "@milkdown/kit/ctx";
 import { $ctx } from "@milkdown/kit/utils";
 
+/** The way to a page's pictures that are on the web. Nothing here is called
+ * before the person asks for a picture. */
+export interface WebPictures {
+  /** Gets the picture once and keeps nothing; rejects with a sentence to show. */
+  fetch(address: string): Promise<File>;
+  /** Keeps a fetched picture with the vault; resolves to its path there. */
+  keep(picture: File): Promise<string>;
+  /** The link from the page, where it is now, to the vault's file at `path`. */
+  link(path: string): string;
+  /** Says how it went. */
+  tell(text: string, failed: boolean): void;
+  /** Offers something in one line; returns how to take the offer away. */
+  offer(text: string, label: string, run: () => void): () => void;
+}
+
 export interface FileProvider {
   /** Keeps `file` with the vault and resolves to the link to write into
    * the page, relative to it. Rejects, having said why, when it cannot. */
@@ -12,13 +27,11 @@ export interface FileProvider {
   /** The URL the window loads the picture at `src`, a link as the page has
    * it, from. */
   url(src: string): string;
-  /** Fetches the picture at a web address into the vault, once a person asked
-   * for it, and resolves to the link to write into the page. Rejects with the
-   * reason, which the caller says. Left out where there is no vault to keep it. */
-  keepWeb?(address: string): Promise<string>;
   /** Takes the links to files that were kept after their page had been left
    * or loaded again (each a line of Markdown), to put them in the page. */
   late?(links: string[]): void;
+  /** Without it, a picture on the web is only named. */
+  web?: WebPictures;
 }
 
 export const fileProviderCtx = $ctx<FileProvider | null, "kastenFiles">(null, "kastenFiles");

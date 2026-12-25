@@ -5,6 +5,7 @@
 import type { NoteMeta } from "../../lib/vault/types";
 import { rekeyBoard } from "../boards/canvas/state/registry";
 import { usePeek } from "../peek/store";
+import { closeAfterAsking } from "./before-close";
 import { keepPane, keepYesterday } from "./earlier";
 import { settleStats } from "./note-stats";
 import { openKind, opensBesideStack } from "./open-kind";
@@ -17,19 +18,20 @@ import type { Layout, Place } from "./tabs";
 import { names, type Saved } from "./saved";
 import { keep } from "./vault-window";
 
-/** How to open something: in the current tab, a new tab, a new pane
+/** How to open something: in the current tab (`here`: a plain click, which
+ * follows the page's own "Opens in"; `full`: asked for), a new tab, a new pane
  * (`split`), the pane to the right of this one (`right`), the side stack
  * (Heptabase's card column), or a peek over the view: `peek` as Settings
  * chooses, `peek-side` and `peek-center` as asked (Notion's peeks). */
-export type OpenHow = "here" | "tab" | "split" | "right" | "stack" | "peek" | "peek-side" | "peek-center";
+export type OpenHow = "here" | "full" | "tab" | "split" | "right" | "stack" | "peek" | "peek-side" | "peek-center";
 
-const HOWS: readonly OpenHow[] = ["here", "tab", "split", "right", "stack", "peek", "peek-side", "peek-center"];
+const HOWS: readonly OpenHow[] = ["here", "full", "tab", "split", "right", "stack", "peek", "peek-side", "peek-center"];
 
 /** `how` when it is a way to open, else `here`: for the editor's own link
  * kinds (`LinkHow`) and the `opens` key of a page, which share these names. */
 export const howFromName = (how: string | null | undefined): OpenHow => (HOWS.includes(how as OpenHow) ? (how as OpenHow) : "here");
 
-type ClickKeys = { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number };
+type ClickKeys = { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number; key?: string };
 
 /** The way a click asks to open: Ctrl or Cmd for a tab, Ctrl or Cmd with Alt
  * for the pane to the right, Shift for the stack, Alt for a split pane; the
@@ -44,10 +46,13 @@ export function howFrom(event: ClickKeys): OpenHow {
 }
 
 /** As `howFrom`, for a page picked in a view of many (a calendar, a
- * table, a board of cards): a plain click peeks at it, as in Notion. */
+ * table, a board of cards): a plain click opens it as Settings say for views,
+ * and beside the view while a page is open there. Enter then opens in full:
+ * the arrows and Space have shown the page beside already. */
 export function howFromView(event: ClickKeys): OpenHow {
   const how = howFrom(event);
-  return how === "here" ? "peek" : how;
+  if (how !== "here") return how;
+  return event.key === "Enter" && usePeek.getState().peek ? "full" : "peek";
 }
 
 export interface LayoutState {
@@ -86,6 +91,10 @@ export interface LayoutState {
   splitTab(paneId: string, tabId: string, beside: string): void;
   /** A browser tab went to an address: its place keeps it, with no step in its way back. */
   setWebUrl(tabId: string, url: string): void;
+  /** A search tab looks for something else: its place keeps it, with no step in its way back. */
+  setSearchQuery(tabId: string, query: string): void;
+  /** A tab's place is known better now (a terminal that was started in it), with no step in its way back. */
+  settlePlace(tabId: string, place: Place): void;
   openInStack(path: string): void;
   /** Puts pages on the side stack in the given order, first on top. */
   stackAll(paths: readonly string[]): void;
@@ -171,12 +180,19 @@ export function layoutSlice(set: Set, get: Get) {
         apply(tabs.openTabs(get().layout, places, pinned));
       },
       closeRight(paneId: string, tabId: string) {
-        apply(tabs.closeRight(get().layout, paneId, tabId));
+        const pane = get().layout.panes.find((p) => p.id === paneId);
+        const at = pane?.tabs.findIndex((t) => t.id === tabId) ?? -1;
+        const closing = at < 0 ? [] : pane!.tabs.slice(at + 1).filter((t) => !t.pinned);
+        closeAfterAsking(closing, () => apply(tabs.closeRight(get().layout, paneId, tabId)));
       },
       closeTab(paneId?: string, tabId?: string) {
         const { layout } = get();
         const pane = paneId ? (layout.panes.find((p) => p.id === paneId) ?? tabs.focusedPane(layout)) : tabs.focusedPane(layout);
-        apply(tabs.closeTab(layout, pane.id, tabId ?? pane.active));
+        const id = tabId ?? pane.active;
+        closeAfterAsking(
+          pane.tabs.filter((t) => t.id === id && !t.pinned),
+          () => apply(tabs.closeTab(get().layout, pane.id, id)),
+        );
       },
       reopenTab() {
         apply(tabs.reopenTab(get().layout));
@@ -198,9 +214,12 @@ export function layoutSlice(set: Set, get: Get) {
         opened(tabs.openRight(get().layout, place, usePrefs.getState().rightReplaces), place);
       },
       closePane(paneId: string) {
-        const { layout, notes } = get();
-        keepPane(layout.panes.length > 1 ? layout.panes.find((p) => p.id === paneId) : undefined, notes);
-        apply(tabs.closePane(layout, paneId));
+        const closing = get().layout.panes.length > 1 ? (get().layout.panes.find((p) => p.id === paneId)?.tabs ?? []) : [];
+        closeAfterAsking(closing, () => {
+          const { layout, notes } = get();
+          keepPane(layout.panes.length > 1 ? layout.panes.find((p) => p.id === paneId) : undefined, notes);
+          apply(tabs.closePane(layout, paneId));
+        });
       },
       cycleTab(step: 1 | -1) {
         apply(tabs.cycleTab(get().layout, step));
@@ -210,6 +229,14 @@ export function layoutSlice(set: Set, get: Get) {
       },
       setWebUrl(tabId: string, url: string) {
         const next = tabs.setWebUrl(get().layout, tabId, url);
+        if (next !== get().layout) apply(next);
+      },
+      setSearchQuery(tabId: string, query: string) {
+        const next = tabs.setSearchQuery(get().layout, tabId, query);
+        if (next !== get().layout) apply(next);
+      },
+      settlePlace(tabId: string, place: Place) {
+        const next = tabs.settlePlace(get().layout, tabId, place);
         if (next !== get().layout) apply(next);
       },
       moveTab(paneId: string, tabId: string, toPane: string, index: number) {
@@ -259,9 +286,7 @@ export function layoutSlice(set: Set, get: Get) {
         followLeft(moves);
         const stack = get().stack.map((p) => moves.get(p) ?? p);
         if (stack.some((p, i) => p !== get().stack[i])) stackChange(stack, get().stackOpen);
-        const peek = usePeek.getState().peek;
-        const moved = peek && moves.get(peek.path);
-        if (moved) usePeek.getState().open(moved, peek.mode);
+        usePeek.getState().follow(moves);
         // Chats tied to a moved page, deck or diagram follow it (loaded on demand).
         void import("../chat/binding/moves").then((m) => m.rebindChats(moves), () => {});
       },

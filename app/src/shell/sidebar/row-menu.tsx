@@ -23,6 +23,7 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { Icon, type IconName } from "../../ui/Icon";
 import type { MenuEntry, MenuItem } from "../menu-types";
 import { openItems } from "../open-menu";
+import { opensEntry } from "../PageOpens";
 import { showOverviewTab } from "../../features/projects/overview/overview-tab";
 import type { SideRow } from "./rows";
 import { setOpen } from "./tree-state";
@@ -104,6 +105,7 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
     ...(note.kind === "page" ? [{ label: pinned ? "Unpin from the top" : "Pin to the top", icon: icon("pin"), onSelect: () => togglePinnedPage(path) }] : []),
     "divider",
     ...openItems(path),
+    opensEntry(note),
     publishItem(note, icon("globe")),
     "divider",
     ...(note.kind === "journal" ? [] : [{ label: "Rename", icon: icon("edit"), hint: "F2", onSelect: around.rename }]),

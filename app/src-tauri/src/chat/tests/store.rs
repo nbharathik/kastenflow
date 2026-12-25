@@ -150,6 +150,7 @@ fn a_call_that_never_ran_is_answered_as_not_run_and_never_run_afterwards() {
         attachments: vec![],
         archived: false,
         bound: None,
+        used: Default::default(),
         rev: 1,
     };
     store_of(&data, &v).save(&record).unwrap();

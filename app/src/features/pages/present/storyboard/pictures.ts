@@ -6,7 +6,7 @@ import type { Deck, Slide, StoryEntry } from "@kasten-slides/wasm";
 import { useEffect, useState } from "react";
 
 import type { VaultClient } from "../../../../lib/vault/types";
-import { MINE } from "../../../slides/TemplateGallery";
+import { MINE } from "../../../slides/make-deck";
 import { deckFromTemplate } from "../../../slides/templates";
 import { useWorkspace } from "../../../workspace/store";
 import { said } from "./model";
