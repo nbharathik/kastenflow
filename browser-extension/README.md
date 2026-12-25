@@ -7,7 +7,7 @@ KastenFlow, the notes app on your computer. A capture becomes a card tagged `cap
 It talks to KastenFlow and nothing else: every request goes to `http://127.0.0.1` (this
 computer), on port 7434 unless you change it in KastenFlow's Settings. It can **add**
 captures and list where they can go. It cannot read a note, change one or delete one.
-KastenFlow has to be running, with **Settings → Browser extension** turned on; what you
+KastenFlow has to be running, with **Settings → Browser** turned on; what you
 send while it is not waits in the browser (see below).
 
 ## Put it in Chrome or Edge
@@ -32,7 +32,7 @@ press the extension's reload button on that page.
 
 ## Pair it with KastenFlow, once
 
-1. In KastenFlow, open **Settings → Browser extension** and turn the extension on.
+1. In KastenFlow, open **Settings → Browser** and turn the extension on.
 2. Press **Pair**: a code of eight letters and digits appears. It works once, for two
    minutes and five tries.
 3. Click the extension's button, and type the code. (Under **Advanced** you can set a

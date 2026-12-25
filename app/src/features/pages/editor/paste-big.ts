@@ -6,8 +6,8 @@
 // the line at the cursor, and the cursor is after them. The rest lands between
 // them. Only that first change is kept for undo: what lands later lies inside
 // it, so one undo takes back all of it, however long it took and whatever else
-// was typed meanwhile. The note is told what is still to come, so a page that is
-// saved or closed half-way has all of the text (markdown/arrivals.ts).
+// was typed meanwhile. The note is told what is still to come (paste-note.ts), so
+// a page that is saved or closed half-way has all of the text.
 
 import type { Ctx } from "@milkdown/kit/ctx";
 import { schemaCtx } from "@milkdown/kit/core";
@@ -17,13 +17,12 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@milkdown
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
-import type { Arrival } from "../markdown/arrivals";
 import { tabbedRows, tableOf } from "./clipboard/tables";
 import { wordsAlone } from "./clipboard/words-alone";
-import { milkdownCodec, topLevel } from "./milkdown-codec";
+import { milkdownCodec } from "./milkdown-codec";
 import { sliceFeed, textFeed, weightOf, type Feed, type Part } from "./paste-feed";
+import { forget, landed, tellNote, untold, type Told } from "./paste-note";
 import { LOAD_META } from "./sections/key";
-import { arrivalsIn } from "./session";
 
 /** A paste longer than this many characters goes in parts. */
 export const BIG_PASTE_CHARS = 20_000;
@@ -33,16 +32,10 @@ const [LEAST, MOST] = [3_000, 40_000];
 const PART_MS = 24;
 
 /** A paste on its way in. */
-interface Going {
-  feed: Feed;
+interface Going extends Told {
+  /** The size asked for next. */
   size: number;
   running: boolean;
-  /** How the note knows it; null while its blocks are saved like anything typed. */
-  arrival: Arrival<Node> | null;
-  /** Blocks that landed last and the note was not told of, because they are written together with the next ones. */
-  waiting: number;
-  /** The last block the note was told of, as it was then: the next part may go on with it. */
-  told: Node | null;
 }
 
 /** Where a paste is in the page, kept in step with every change. */
@@ -65,18 +58,26 @@ const live = (state: EditorState) => tracksOf(state).filter((track) => track.sea
 /** Taken back pastes are kept this long back, in case they are brought back. */
 const KEPT = 4;
 
-const listeners = new WeakMap<EditorView, Set<() => void>>();
+/** What hears of the large pastes into a page. */
+interface Listener {
+  /** The first is on its way in. */
+  began?(): void;
+  /** The last has ended: all in, or taken back. */
+  settled?(): void;
+}
+const listeners = new WeakMap<EditorView, Set<Listener>>();
 
-/** Whether a large paste is still going into this page; the page's own save waits for its end. */
+/** Whether a large paste is still going into this page. */
 export const bigPasteBusy = (view: EditorView): boolean => live(view.state).length > 0;
 
-/** Calls `fn` each time a large paste into `view` has ended (all in, or taken back). Returns how to stop. */
-export function onBigPasteSettled(view: EditorView, fn: () => void): () => void {
-  const set = listeners.get(view) ?? new Set<() => void>();
+/** Tells `listener` of the large pastes into `view`. Returns how to stop. */
+export function onBigPaste(view: EditorView, listener: Listener): () => void {
+  const set = listeners.get(view) ?? new Set<Listener>();
   listeners.set(view, set);
-  set.add(fn);
-  return () => void set.delete(fn);
+  set.add(listener);
+  return () => void set.delete(listener);
 }
+const tell = (view: EditorView, what: keyof Listener) => [...(listeners.get(view) ?? [])].forEach((one) => one[what]?.());
 
 /** The window's next turn, or one some time later: whatever it has waiting (keys, scrolling, painting) runs first. */
 const nextTurn = (after = 0) => new Promise<void>((done) => setTimeout(done, after));
@@ -141,6 +142,9 @@ function put(tr: Transaction, seam: number, part: Part): { seam: number; joined:
   return { seam: at, joined };
 }
 
+/** Where `going` is, unless it was taken back. */
+const trackOf = (view: EditorView, going: Going) => live(view.state).find((one) => one.going === going);
+
 /** Puts the first and the last blocks in at the cursor. False when this is not a place for blocks: then it is pasted in one go. */
 function begin(view: EditorView, feed: Feed): boolean {
   const { state } = view;
@@ -164,28 +168,14 @@ function begin(view: EditorView, feed: Feed): boolean {
     const later = tr.mapping.slice(i + 1);
     map.forEach((_from, _to, start, end) => void ([from, to] = [Math.min(from, later.map(start, -1)), Math.max(to, later.map(end, 1))]));
   });
-  const going: Going = { feed, size: PART_CHARS, running: false, arrival: null, waiting: feed.open, told: null };
+  const going: Going = { ...untold(feed), size: PART_CHARS, running: false };
   view.dispatch(closeHistory(tr).scrollIntoView().setMeta("paste", true).setMeta("uiEvent", "paste").setMeta(key, { start: { going, from, to, seam, gone: null } } satisfies Meta));
-  tellNote(view, going);
+  const track = trackOf(view, going);
+  if (track?.seam != null) tellNote(view, going, { ...track, seam: track.seam }, () => trackOf(view, going) !== undefined);
   return true;
 }
 
 const inTable = ($from: { depth: number; node(depth: number): Node }) => Array.from({ length: $from.depth }, (_, i) => $from.node(i + 1)).some((node) => node.type.name === "table");
-
-/** Tells the note of the blocks that just went in, and how to write what is still to come. */
-function tellNote(view: EditorView, going: Going): void {
-  const track = live(view.state).find((one) => one.going === going);
-  const { doc } = view.state;
-  const $seam = track && doc.resolve(track.seam!);
-  if (!$seam || $seam.depth > 0) return;
-  const { feed } = going;
-  const seam = $seam.index();
-  const at = { from: doc.resolve(track.from).index(0), whole: seam - going.waiting, seam, to: doc.resolve(track.to).indexAfter(0) };
-  // Nothing is still to come with a paste that was taken back.
-  const rest = () => (live(view.state).some((one) => one.going === going) ? feed.rest() : null);
-  going.arrival = arrivalsIn(view)?.begin(topLevel(doc), at, rest, { first: feed.first.own, last: feed.last.own }) ?? null;
-  going.told = $seam.nodeBefore;
-}
 
 /** Whether the caret is on the screen: the page then goes on showing it while blocks land above it. */
 function caretShown(view: EditorView): boolean {
@@ -209,34 +199,8 @@ function land(view: EditorView, track: Track): boolean {
   const { joined } = put(tr, seam, part);
   if (caretShown(view)) tr.scrollIntoView();
   view.dispatch(tr.setMeta("addToHistory", false));
-  landed(view, going, part, joined ? before : null);
+  landed(view, going, part, joined ? before : null, trackOf(view, going)?.seam ?? null);
   return true;
-}
-
-/** Hands the note the blocks that landed before the seam, with their own Markdown. `grown` is the block the first of them went on
- * with, as it was before. */
-function landed(view: EditorView, going: Going, part: Part, grown: Node | null): void {
-  const arrivals = arrivalsIn(view);
-  const seam = live(view.state).find((one) => one.going === going)?.seam;
-  if (!going.arrival || !arrivals || seam == null) return;
-  const { doc } = view.state;
-  const $seam = doc.resolve(seam);
-  const [untold, waiting] = [going.waiting + part.nodes.length - (grown && !part.own ? 1 : 0), going.feed.open];
-  going.waiting = waiting;
-  if (!part.own && untold === waiting) return;
-  const at = $seam.index();
-  const nodes = $seam.depth > 0 ? [] : topLevel(doc).slice(Math.max(0, at - untold), at - waiting);
-  const { told } = going;
-  // Somebody wrote in the list this part goes on with: the note is told what was pasted, so that a save sees what is new in it.
-  if (part.own && grown && told && nodes[0] && !grown.eq(told)) nodes[0] = told.copy(told.content.append(part.nodes[0]!.content));
-  going.told = nodes.at(-1) ?? told;
-  if (!arrivals.land(going.arrival, nodes, part.own, grown !== null && part.own !== null)) forget(view, going);
-}
-
-/** The note treats what is still to come like anything typed. */
-function forget(view: EditorView, going: Going): void {
-  if (going.arrival) arrivalsIn(view)?.end(going.arrival);
-  going.arrival = null;
 }
 
 /** All of it is in. */
@@ -247,7 +211,7 @@ function end(view: EditorView, going: Going): void {
 
 /** Nothing is on its way in any more: the page can be saved. */
 function settled(view: EditorView): void {
-  if (!view.isDestroyed && !bigPasteBusy(view)) for (const fn of [...(listeners.get(view) ?? [])]) fn();
+  if (!view.isDestroyed && !bigPasteBusy(view)) tell(view, "settled");
 }
 
 /** Puts the parts in one after the other, each when the window had its turn. */
@@ -258,7 +222,7 @@ async function run(view: EditorView, going: Going): Promise<void> {
     for (;;) {
       await nextTurn(view.composing ? COMPOSING_MS : 0);
       if (view.isDestroyed) return;
-      const track = live(view.state).find((one) => one.going === going);
+      const track = trackOf(view, going);
       if (!track) break;
       // A word being put together with an input method is not disturbed.
       if (view.composing) continue;
@@ -272,19 +236,19 @@ async function run(view: EditorView, going: Going): Promise<void> {
   }
 }
 
-/** Puts in at once what is still to come and could not be written for the note otherwise: the page is about to be saved. */
-export function finishBigPaste(view: EditorView): void {
-  for (const { going } of live(view.state)) {
-    if (going.arrival && going.feed.open === 0) continue;
-    forget(view, going);
-    const seam = live(view.state).find((one) => one.going === going)?.seam;
-    if (seam == null) continue;
-    const tr = view.state.tr;
-    let at = betweenBlocks(tr.doc, seam);
-    for (let part = going.feed.next(Infinity); part; part = going.feed.next(Infinity)) at = put(tr, at, part).seam;
-    view.dispatch(tr.setMeta("addToHistory", false).setMeta(key, { end: going } satisfies Meta));
+/** The page as it is once all of its pastes are in, which is how it is saved meanwhile. What the note writes as the text it was pasted
+ * as is not in it. */
+export function wholePage(view: EditorView): Node {
+  const { tr } = view.state;
+  for (const { going, seam } of live(view.state)) {
+    if (going.arrival && going.feed.unread) continue;
+    going.feed.left().reduce((at, part) => put(tr, at, part).seam, betweenBlocks(tr.doc, tr.mapping.map(seam!)));
   }
+  return tr.doc;
 }
+
+/** Writes some of what is still to come ahead of a save; false when a save has all of it at once. */
+export const spellAhead = (view: EditorView): boolean => live(view.state).some(({ going }) => going.arrival !== null && going.feed.spell());
 
 /** Shown where the next part goes in. */
 function sign(): HTMLElement {
@@ -316,6 +280,7 @@ export const pasteBig = $prose((ctx: Ctx) => {
     view: () => ({
       update(view, was) {
         for (const track of live(view.state)) if (!track.going.running) void run(view, track.going);
+        if (live(was).length === 0 && bigPasteBusy(view)) tell(view, "began");
         // All in, or taken back half-way.
         if (live(was).length > 0 && !bigPasteBusy(view)) queueMicrotask(() => settled(view));
       },

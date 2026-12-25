@@ -59,6 +59,6 @@ function pairingView(env, root, port, notice, again) {
             void pair();
         },
     }, h("label", { for: "code" }, "Pairing code"), code, go, result, h("details", {}, h("summary", {}, "Advanced"), h("label", { for: "port" }, "Port KastenFlow listens on"), portField, h("p", { class: "hint" }, `KastenFlow's own default is ${DEFAULT_PORT}.`)));
-    fill(root, noticeLine(notice), h("p", {}, "This browser is not paired with KastenFlow yet."), h("ol", { class: "steps" }, h("li", {}, "In KastenFlow, open Settings → Browser extension and turn the extension on."), h("li", {}, "Press Pair. A code appears for two minutes."), h("li", {}, "Type it here.")), form);
+    fill(root, noticeLine(notice), h("p", {}, "This browser is not paired with KastenFlow yet."), h("ol", { class: "steps" }, h("li", {}, "In KastenFlow, open Settings → Browser and turn the extension on."), h("li", {}, "Press Pair. A code appears for two minutes."), h("li", {}, "Type it here.")), form);
     code.focus();
 }

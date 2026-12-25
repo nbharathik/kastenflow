@@ -11,7 +11,7 @@ use crate::Kasten;
 use crate::error::Result;
 use crate::history::Actor;
 use crate::ops::{Kind, NewNote};
-use crate::skills::{FORS, KINDS, PROJECT, STATUSES, TAG};
+use crate::skills::{FORS, KINDS, PROJECT, STATUSES, TAG, WHEN};
 use crate::tags::PropDef;
 use crate::time::Instant;
 
@@ -68,6 +68,7 @@ fn wanted_properties() -> Vec<Value> {
         prop("For", "multi_select", &FORS),
         prop("Status", "select", &STATUSES),
         prop("Example", "text", &[]),
+        prop(WHEN, "text", &[]),
     ]
 }
 
@@ -88,21 +89,15 @@ fn table_view() -> Value {
 }
 
 impl Kasten {
-    /// Sets up skills as `actor`: the Skills project, the `#skill` database (properties Kind, For, Status and Example,
-    /// and a table view) and three starter pages tagged `#skill`, each a few plain lines to edit. Each step is an
+    /// Sets up skills as `actor`: the Skills project, the `#skill` database (properties Kind, For, Status, Example
+    /// and When to use, and a table view) and three starter pages tagged `#skill`, each a few plain lines to edit. Each step is an
     /// ordinary op, so history shows them and undo takes them back one at a time. Safe to run again.
     pub fn setup_skills(&self, actor: &Actor, now: Instant) -> Result<SkillsSetup> {
-        let mut written: Vec<String> = Vec::new();
-        let (project, folder) = match self.skills_project_page()? {
-            Some(found) => found,
-            None => {
-                let made = self.create_project(actor, PROJECT, None, now)?;
-                written.extend(made.written);
-                (made.path, made.folder)
-            }
-        };
-        self.ensure_skill_database(actor, &mut written, now)?;
-
+        let SkillsSetup {
+            project,
+            folder,
+            mut written,
+        } = self.prepare_skills(actor, now)?;
         let day = now.day();
         let have: Vec<String> = self
             .skill_notes()?
@@ -145,9 +140,30 @@ impl Kasten {
         })
     }
 
+    /// A place for skills: the Skills project and the `#skill` database, without the starter pages. What saves the first
+    /// skill calls it, so nobody has to set anything up. Safe to run again.
+    pub fn prepare_skills(&self, actor: &Actor, now: Instant) -> Result<SkillsSetup> {
+        let mut written: Vec<String> = Vec::new();
+        let (project, folder) = match self.skills_project_page()? {
+            Some(found) => found,
+            None => {
+                let made = self.create_project(actor, PROJECT, None, now)?;
+                written.extend(made.written);
+                (made.path, made.folder)
+            }
+        };
+        self.ensure_skill_database(actor, &mut written, now)?;
+        written.dedup();
+        Ok(SkillsSetup {
+            project,
+            folder,
+            written,
+        })
+    }
+
     /// The `#skill` database: made when there is none; otherwise only the properties it lacks are added, and a table
     /// view when it has no views at all.
-    fn ensure_skill_database(
+    pub(crate) fn ensure_skill_database(
         &self,
         actor: &Actor,
         written: &mut Vec<String>,
