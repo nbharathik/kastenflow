@@ -3,9 +3,9 @@
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { Customize } from "./Customize";
+import { Customize, loadCustomize } from "./Customize";
 import { sameList, type SectionDef } from "./sections";
 
 type Id = "a" | "b" | "c" | "d";
@@ -37,6 +37,9 @@ function Host({ start = USUAL, onChange = () => {}, resetLabel }: { start?: Id[]
     </>
   );
 }
+
+// The menu's code is here, as it is once the pointer reached the button.
+beforeAll(() => loadCustomize());
 
 const open = () => {
   fireEvent.click(screen.getByRole("button", { name: "Customize home" }));
