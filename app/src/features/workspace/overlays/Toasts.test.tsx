@@ -112,4 +112,20 @@ describe("where the notices go", () => {
     box.remove();
     expect(noticeSpot(60, false)).toBeNull();
   });
+
+  it("does not move as a notice is pressed, so that the press on Undo arrives", async () => {
+    document.body.innerHTML = '<button class="kasten-ai-button"></button><button id="page"></button>';
+    const ai = document.querySelector(".kasten-ai-button")!;
+    place(ai, 1310, 712, 1350, 752);
+    useWorkspace.setState({ toasts: [] });
+    render(<Toasts />);
+    act(() => useWorkspace.getState().toast("Moved it", { label: "Undo", run: () => true }));
+    const notices = screen.getByRole("region", { name: "Notices" });
+    expect(notices.style.bottom).toBe("64px");
+    place(ai, 1310, 600, 1350, 640);
+    act(() => screen.getByRole("button", { name: "Undo" }).focus());
+    expect(notices.style.bottom).toBe("64px");
+    act(() => document.getElementById("page")!.focus());
+    expect(notices.style.bottom).toBe("176px");
+  });
 });

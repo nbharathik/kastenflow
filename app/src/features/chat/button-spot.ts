@@ -1,12 +1,14 @@
 // How far the AI button moves up so that it covers nothing: a bar over a
 // list's picked rows, or what stands at the foot of the graph. Anything else
 // that stands in the window's lower right corner says so with `data-corner-bar`.
+// A bar for picked rows tells when it comes and goes (`kasten:corner`).
 
 import { useEffect, useState } from "react";
 
 import { useWorkspace } from "../workspace/store";
 
-const IN_THE_CORNER = ".ui-pickbar, .kasten-graph-foot > *, [data-corner-bar]";
+/** Not the copy of a bar that is fading out: its place is free. */
+const IN_THE_CORNER = ".ui-pickbar:not([data-ghost]), .kasten-graph-foot > *, [data-corner-bar]";
 const SIZE = 40;
 const EDGE = 16;
 const APART = 8;
@@ -42,11 +44,13 @@ export function useButtonSpot(on: boolean): number {
     // A bar comes and goes with what is picked, by a press or a key.
     const later = () => setTimeout(soon, 0);
     window.addEventListener("resize", soon);
+    window.addEventListener("kasten:corner", soon);
     window.addEventListener("click", later);
     window.addEventListener("keyup", later);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", soon);
+      window.removeEventListener("kasten:corner", soon);
       window.removeEventListener("click", later);
       window.removeEventListener("keyup", later);
     };

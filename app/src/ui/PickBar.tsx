@@ -97,6 +97,12 @@ function Bar({ label, count, says, total, onPickAll, pickAllLabel, onAll, onClea
       if (el?.contains(document.activeElement) && from.current?.isConnected) from.current.focus({ preventScroll: true });
     };
   }, [box]);
+  // What stands in the window's corner makes room for the bar, and comes back when it goes, whatever took it away.
+  useEffect(() => {
+    const tell = () => window.dispatchEvent(new Event("kasten:corner"));
+    tell();
+    return tell;
+  }, []);
   useLayoutEffect(() => {
     if (place !== "inline" && box.current) fitBar(box.current);
   });
