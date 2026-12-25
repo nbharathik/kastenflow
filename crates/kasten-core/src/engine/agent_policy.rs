@@ -167,7 +167,7 @@ impl Kasten {
         }
         // So is a plan for a project: the person ticks what is made of it.
         if let AgentOp::Organise { plan } = op {
-            return self.decide_organise(plan);
+            return self.decide_organise(op, plan);
         }
         if let Err(err) = self.refusals(op) {
             return Ok(Decision::Refuse(err));

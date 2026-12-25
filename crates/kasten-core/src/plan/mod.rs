@@ -8,9 +8,15 @@
 //! what the person ticked is applied as one change that one undo takes back
 //! (engine/plan_apply.rs).
 
+mod names;
+mod text;
+pub(crate) mod together;
+
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+
+pub(crate) use text::{Target, at_end, fix_links, lift_tasks, link_at_end, link_words};
 
 /// The most changes one plan holds.
 pub const MAX_CHANGES: usize = 300;
