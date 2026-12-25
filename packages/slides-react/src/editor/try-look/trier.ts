@@ -31,6 +31,8 @@ export class Trier {
   private byKey = false;
   private walking = false;
   private pointer: Point | null = null;
+  /** Where the pointer was when the deck changed under it: a look picked there, and the list drew other options in its place. */
+  private rested: Point | null = null;
   private said: { owner: string; text: string } | null = null;
 
   constructor(session: EditorSession) {
@@ -55,6 +57,9 @@ export class Trier {
   point(owner: string, make: Make, at: Point): void {
     // The arrows scrolled the list under a pointer that did not move: the keys still lead.
     if (this.byKey && this.looking && this.pointer?.clientX === at.clientX && this.pointer.clientY === at.clientY) return;
+    // Another option came under a pointer that did not move: what was picked is what the slide shows.
+    if (this.rested && at.clientX === this.rested.clientX && at.clientY === this.rested.clientY) return;
+    this.rested = null;
     this.moved(at);
     if (!this.begin(owner)) return;
     if (this.looking) return this.show(make, false);
@@ -144,6 +149,7 @@ export class Trier {
   /** The deck changed (a look was picked, an undo, the file), another slide is shown or a text box was opened. */
   private follow = (): void => {
     const { deck, slideId, editing } = this.session.state;
+    if (this.from && deck !== this.from.deck) this.rested = this.pointer;
     if (this.from && (deck !== this.from.deck || slideId !== this.from.slideId || editing !== null)) this.stop();
   };
 

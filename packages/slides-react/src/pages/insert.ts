@@ -142,6 +142,16 @@ export async function insertPage(session: EditorSession, choice: PageChoice): Pr
   return done.output.id;
 }
 
+/** The box of a link's words: as wide as they are likely to run on one line, and as tall as their lines where the slide is too narrow for that. */
+function linkSize(session: EditorSession, words: string): { w: number; h: number } {
+  const { size = 20 } = session.deck.theme.textStyles.body ?? {};
+  const type = (size * 96) / 72;
+  const widest = session.deck.size.w - 128;
+  const long = words.length * type * 0.52 + 24;
+  const w = Math.min(Math.max(Math.ceil(long), CLICK_SIZE.text.w), widest);
+  return { w, h: Math.max(Math.ceil(Math.ceil(long / widest) * type * 1.3 + 16), CLICK_SIZE.text.h) };
+}
+
 /** A link to a page (or to a section of one) as words on the slide, or as a card. */
 function insertLink(session: EditorSession, page: HostPage, section: string | null, card: boolean): string | undefined {
   const address = makePageLink(page.path, section);
@@ -164,7 +174,7 @@ function insertLink(session: EditorSession, page: HostPage, section: string | nu
     name: `Link: ${page.title}`,
     source,
   } as unknown as Element;
-  return insertPlaced(session, element, CLICK_SIZE.text);
+  return insertPlaced(session, element, linkSize(session, words));
 }
 
 /** What an element says about the page it came from, when it came from one. */

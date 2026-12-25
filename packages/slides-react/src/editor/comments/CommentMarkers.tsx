@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditor } from "../useEditor.ts";
-import { focusComment, stopPinning, useFocusedComment, usePinning } from "./pinning.ts";
+import { endPinning, focusComment, stopPinning, useFocusedComment, usePinning } from "./pinning.ts";
 import "./comments.css";
 
 /** The size of a marker in pixels on screen, and the gap between those of the slide as a whole. */
@@ -53,8 +53,9 @@ export function CommentMarkers({ session, ui, zoom, hidden = false }: { session:
             const x = Math.round((event.clientX - rect.left) / zoom);
             const y = Math.round((event.clientY - rect.top) / zoom);
             const made = session.review.add(pinning, { pin: { x, y } }, slide.id);
-            stopPinning(session);
-            if (made) focusComment(session, made);
+            if (made === undefined) return stopPinning(session);
+            endPinning(session);
+            focusComment(session, made);
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape") stopPinning(session);
