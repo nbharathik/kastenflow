@@ -176,6 +176,22 @@ await page.keyboard.press("Escape");
 const bar = await nodeNearCentre(".kasten-section-bar");
 if (bar) results.push({ ...(await measure("drag a section and its 12 nodes at 100%", () => drag(bar, 3000))), zoom: await zoom() });
 
+// Everything at once: held, moved and let go, then nothing chosen again.
+await page.locator(".kasten-board").focus();
+await page.keyboard.press("Shift+Digit1");
+await page.waitForTimeout(500);
+await page.keyboard.press("Control+a");
+const any = await nodeNearCentre(".react-flow__node-card");
+if (any) results.push({ ...(await measure("drag everything, all in view", () => drag(any, 3000))), zoom: await zoom() });
+results.push({ ...(await measure("choose everything and let go", async () => {
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Control+a");
+    await page.waitForTimeout(150);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+  }
+})), zoom: await zoom() });
+
 const heap = await page.evaluate(() => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null));
 console.log(JSON.stringify({ nodes, openMs, heapMb: heap, results, errors }, null, 2));
 await browser.close();
