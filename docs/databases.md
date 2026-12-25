@@ -273,6 +273,16 @@ table under the chart), *Largest first* and *Hide empty groups*. A pie shows at 
 other charts thirty groups; what is more is one part, "Other". On paper the numbers go with the
 chart.
 
+The arrow at the end of the line takes the chart elsewhere:
+
+- **Put on a slide** makes a slide with a real chart, in a new presentation or at the end of one
+  you have. The slide remembers which chart it is of: when its numbers have changed since, the
+  presentation says so, and **Review** shows the old numbers beside the new ones before anything
+  changes. A chart that is one number has no slide.
+- **Copy the numbers** for a spreadsheet, or save the chart as a picture (PNG) or a drawing (SVG).
+
+A page that is published shows the chart as a picture, with its numbers behind a line that opens.
+
 KastenFlow 1.2.5 does not know this kind of view. It leaves the chart out of the tabs, shows the
 other views as before (a tag that has only charts shows its pages as a table), and keeps the
 chart in the file when you change another view there.

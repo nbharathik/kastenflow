@@ -70,6 +70,12 @@ they go together, or with tools' names for their arguments. Then call them with
   and a kanban view comes with its columns and counts. Moving a card to
   another column is `update_props` on its select property, such as
   `{"status": "Done"}`.
+- **A chart is a view too.** `set_tag_views` with
+  `{"name": "Spent", "type": "chart", "chart": "column", "group_by": "day",
+  "interval": "month", "measure": "sum", "value": "price", "color_by": "kind"}`:
+  `chart` is column, bar, line, area, pie, ring or number; without `measure` it
+  counts pages. `![[tags/expense.yaml#Spent]]` shows it in a page. Send all the
+  tag's views, the ones it has included.
 - **Brainstorm on boards.** For ideas, plans and comparisons, make cards
   (`create_note`, type `card`), then put them on a whiteboard:
   `create_board`, then `add_to_board` with `layout: "grid"` or
