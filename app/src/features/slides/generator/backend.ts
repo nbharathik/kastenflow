@@ -21,6 +21,9 @@ export const generatorAllowed = (deck: string, hash: string): Promise<boolean> =
 /** A person's "Allow to run" for this code (its `hash`) in the deck, for good. Other code in the deck asks again. */
 export const allowGenerator = (deck: string, hash: string): Promise<void> => invoke<void>("generator_allow", { deck, hash });
 
+/** A person's "Allow to run" for an animation's program (its `hash`), wherever it is shown. */
+export const allowAnimation = (hash: string): Promise<void> => invoke<void>("animation_allow", { hash });
+
 /** A text file of the vault's `assets/` (a CSV) for the code to read. */
 export const textAsset = (path: string): Promise<string> => invoke<string>("generator_text_asset", { path });
 

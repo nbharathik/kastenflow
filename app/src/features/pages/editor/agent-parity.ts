@@ -154,6 +154,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "talk-page": "tool exists: set_note_meta; layout talk",
   "project-talk": "tool exists: deck_from_note; its `notes`",
   "peek-page": "UI only: windows and tabs",
+  "open-link": "UI only: follows a link; an agent reads the page it names with read_note",
   "save-template": "tool exists: create_template; waits for review",
   "page-mind-map": "tool exists: create_board, board_edit, connect",
   "ask-page": "UI only: opens the assistant panel",

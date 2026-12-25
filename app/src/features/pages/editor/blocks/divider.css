@@ -16,16 +16,6 @@
     background: var(--notion-line);
   }
 
-  &.ProseMirror-selectednode,
-  &.kasten-range-picked {
-    background: transparent;
-    outline: none;
-
-    & .kasten-divider-line {
-      background: var(--notion-accent);
-    }
-  }
-
   & .kasten-divider-tools {
     position: absolute;
     right: 0;

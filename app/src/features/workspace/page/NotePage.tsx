@@ -330,7 +330,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
       )}
       {sourceOpen && !compact && !peek && <WithBody store={typed}>{(text) => <SourcePanel session={session} client={client} body={text} />}</WithBody>}
       {captured && <HighlightPopHost model={highlights} page={frame} />}
-      <PagePresenter root={frame} scroller={scroller} />
+      <PagePresenter root={frame} scroller={scroller} place={tab === null ? null : `${tab}:${live.id || live.path}`} />
     </div>
   );
 }
