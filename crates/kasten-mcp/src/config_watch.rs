@@ -10,6 +10,7 @@ use kasten_core::{Config, Kasten};
 use rmcp::service::{Peer, RoleServer};
 
 use crate::groups::Sent;
+use crate::presence::{BEAT, Connected};
 use crate::tools::plugins;
 
 /// How often the config is looked at. The engine reads the file at most
@@ -98,12 +99,32 @@ impl ToolsWatch {
 }
 
 /// Watches both what the tools depend on and the skills, which are the prompts, until the client goes away.
-pub(crate) async fn watch(kasten: Arc<Kasten>, peer: Peer<RoleServer>, sent: Sent) {
+pub(crate) async fn watch(
+    kasten: Arc<Kasten>,
+    peer: Peer<RoleServer>,
+    sent: Sent,
+    connected: Arc<Connected>,
+) {
     // Each stops when the client goes away; the tools' may stop at once, and the skills are still watched.
-    tokio::join!(
-        watch_tools(Arc::clone(&kasten), peer.clone(), sent),
-        crate::mcp_prompts::watch(kasten, peer),
-    );
+    // The beat has no end of its own, so it goes when the other two are over or this task is stopped.
+    let watching = async {
+        tokio::join!(
+            watch_tools(Arc::clone(&kasten), peer.clone(), sent),
+            crate::mcp_prompts::watch(kasten, peer),
+        );
+    };
+    tokio::select! {
+        () = watching => {}
+        () = beats(&connected) => {}
+    }
+}
+
+/// Notes now and then that the client is still here, for one that asks for nothing.
+async fn beats(connected: &Connected) {
+    loop {
+        tokio::time::sleep(BEAT).await;
+        connected.beat();
+    }
 }
 
 /// Looks at the config for as long as the client is connected, and sends it

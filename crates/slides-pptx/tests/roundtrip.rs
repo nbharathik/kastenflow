@@ -189,3 +189,46 @@ fn the_comparison_notices_what_went_wrong() {
     let hidden = broken(&|d| d.slides[2].hidden = !d.slides[2].hidden);
     assert!(hidden.iter().any(|m| m.contains("hidden")), "{hidden:?}");
 }
+
+#[test]
+fn the_adjust_values_of_shapes_come_back_as_they_went() {
+    let mut deck = slides_core::Engine::create("Pieces", "Light", 3)
+        .unwrap_or_else(|e| panic!("{e}"))
+        .deck()
+        .clone();
+    let given: [(&str, &[i64]); 5] = [
+        ("blockArc", &[16_200_000, 5_400_000, 12_000]),
+        ("rightArrow", &[30_000, 80_000]),
+        ("wedgeRectCallout", &[-45_000, 90_000]),
+        ("chevron", &[20_000]),
+        ("ellipse", &[]),
+    ];
+    let pieces = given.iter().enumerate().map(|(i, (shape, adjust))| {
+        let base = slides_core::Base::new(format!("e-{i}")).place(
+            40.0 + 160.0 * i as f64,
+            200.0,
+            120.0,
+            80.0,
+        );
+        let mut piece = slides_core::Element::shape(base, shape, None);
+        if let slides_core::Element::Shape(s) = &mut piece {
+            s.adjust = adjust.to_vec();
+        }
+        piece
+    });
+    deck.slides[0].elements = pieces.collect();
+    let (imported, _) = there_and_back("pieces", &deck, Files::default());
+    let back: Vec<(String, Vec<i64>)> = imported.deck.slides[0]
+        .elements
+        .iter()
+        .filter_map(|e| match e {
+            slides_core::Element::Shape(s) => Some((s.shape.clone(), s.adjust.clone())),
+            _ => None,
+        })
+        .collect();
+    let given: Vec<(String, Vec<i64>)> = given
+        .iter()
+        .map(|(shape, adjust)| ((*shape).to_owned(), adjust.to_vec()))
+        .collect();
+    assert_eq!(back, given);
+}

@@ -1,9 +1,10 @@
 // What undoing a session needs to know, and taking an undo back: how many of its
 // changes are left to undo (a chat asks first only when there are many), and
-// "Undo the undo", which undoes the commits an undo made.
+// "Undo the undo", which undoes the commits an undo made. And taking back some of
+// a session's changes, which says how far it came as undoing all of it does.
 
 import type { Undone, VaultClient } from "../../lib/vault/types";
-import { changesLeft } from "./group";
+import { changesLeft, undoneIds } from "./group";
 
 /** How far back the history is read for a session's commits. */
 const LOOK_BACK = 300;
@@ -19,6 +20,18 @@ export async function changesInSession(client: VaultClient, session: string): Pr
   return found ? changesLeft(found, commits) : 0;
 }
 
+/** Takes single changes back, the newest first, each as a new commit. Stops, and
+ * says where, at one that something written since stands in the way of. */
+export async function undoChanges(client: VaultClient, newestFirst: readonly string[]): Promise<Undone> {
+  const reverted: string[] = [];
+  for (const id of newestFirst) {
+    const outcome = await client.undoCommit(id);
+    reverted.push(...outcome.reverted);
+    if (outcome.conflict) return { reverted, conflict: outcome.conflict };
+  }
+  return { reverted, conflict: null };
+}
+
 /** Takes an undo back: the commits that undid `reverted` are themselves undone,
  * newest first, so the notes are as they were before the undo. Stops, and says
  * where, at a change made since that it would overwrite. */
@@ -26,7 +39,9 @@ export async function undoTheUndo(client: VaultClient, reverted: readonly string
   const wanted = new Set(reverted);
   const log = await client.history(null, LOOK_BACK);
   const redone: string[] = [];
-  for (const commit of log.filter((c) => c.undoes !== null && c.undoes !== undefined && wanted.has(c.undoes))) {
+  // An undo that was itself taken back earlier has nothing left to take back.
+  const gone = undoneIds(log);
+  for (const commit of log.filter((c) => c.undoes !== null && c.undoes !== undefined && wanted.has(c.undoes) && !gone.has(c.id))) {
     const outcome = await client.undoCommit(commit.id);
     redone.push(...outcome.reverted);
     if (outcome.conflict) return { reverted: redone, conflict: outcome.conflict };

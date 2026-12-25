@@ -155,6 +155,10 @@ impl Kasten {
     /// op is classed by the limits it is over, and the mode of what it touches
     /// (the strictest, where it touches more than one project) decides.
     pub fn decide(&self, session: &Session, op: &AgentOp, now: Instant) -> Result<Decision> {
+        // What a person said of this agent comes before anything else.
+        if let Err(err) = self.agent_may_write(&session.client) {
+            return Ok(Decision::Refuse(err));
+        }
         // A batch is decided as a whole: one refusal refuses it, one change
         // that waits makes all of it wait (engine/batch_decide.rs).
         if let AgentOp::Batch { ops, .. } = op {
@@ -178,7 +182,7 @@ impl Kasten {
         let class = self.op_class(session, op, now)?;
         let mut projects = self.touched_projects(op)?;
         projects.extend(self.floor_of(session));
-        let mode = self.mode_among(&projects, now);
+        let mode = self.mode_for(session, &projects, now);
         Ok(policy::decide(mode, class))
     }
 

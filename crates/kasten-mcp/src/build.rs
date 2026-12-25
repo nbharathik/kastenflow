@@ -3,7 +3,7 @@
 //! of their names), in `server_status`, in the version it announces, and in a small file each connection leaves in
 //! the vault's cache for the app to compare with its own build.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 
 use kasten_core::agent::{McpSeen, save_mcp_seen};
 use kasten_core::{Instant, Kasten, content_hash};
@@ -85,7 +85,7 @@ pub(crate) fn block(kasten: &Kasten, transport: &str, sent: Option<Sent>) -> Val
 
 /// Leaves the build a client was offered in the cache. Best effort: a vault that cannot be written to is no reason
 /// to refuse the client.
-pub(crate) fn record_connection(kasten: &Arc<Kasten>, client: &str) {
+pub(crate) fn record_connection(kasten: &Kasten, client: &str) {
     let (tools, router_hash) = shipped();
     let _ = save_mcp_seen(
         kasten.root(),

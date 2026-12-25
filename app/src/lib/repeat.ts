@@ -175,6 +175,10 @@ export function withoutDay(text: string): string {
   return text;
 }
 
+/** What a list calls the to-do `text`: its words without its day, which the
+ * list says beside them. One that is only a day keeps it. */
+export const todoName = (text: string): string => withoutDay(text) || text;
+
 const TH = ["th", "st", "nd", "rd"];
 
 /** From a rule's "every" to its last word, for the rules that go by the month. The rule is the last one in a text. */

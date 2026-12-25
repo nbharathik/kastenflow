@@ -21,6 +21,12 @@ pub(super) struct State {
     pub(super) typed: Option<u64>,
     /// When the watcher last saw a change made outside Kasten.
     pub(super) outside: Option<u64>,
+    /// When the first of the outside changes that wait was seen.
+    pub(super) outside_since: Option<u64>,
+    /// The agents' sessions this program started and that still run (engine/guard).
+    pub(super) guards: Vec<crate::guard::GuardSession>,
+    /// Where the history is held while an agent works.
+    pub(super) shelter: Option<super::guard::Shelter>,
     /// Recent versions by hash, so a save can merge with edits made meanwhile.
     pub(super) bases: VecDeque<(String, String)>,
     pub(super) last_commit: Option<u64>,
@@ -51,6 +57,8 @@ pub(super) struct State {
     /// A session held to the mode of a project besides the ones its ops touch
     /// (a smart page's own project), by session id (engine/agent_policy.rs).
     pub(super) floors: HashMap<String, Option<String>>,
+    /// The pages the agent op being run names (engine/agent_reads.rs).
+    pub(super) named: Option<super::agent_reads::Named>,
     /// The batch being run (engine/batch_apply.rs): its ops' writes wait for
     /// the batch's one commit.
     pub(super) batch: Option<super::batch_apply::Running>,

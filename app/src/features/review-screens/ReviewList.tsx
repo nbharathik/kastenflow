@@ -166,7 +166,7 @@ const ReviewLine = memo(function ReviewLine({ row, kept, held, onSeeChange }: { 
           </Button>
         ) : source.is === "inbox" ? (
           <Button size="sm" onClick={() => useWorkspace.getState().go({ view: "inbox", path: "triage" })}>
-            Triage
+            Sort
           </Button>
         ) : undefined
       }

@@ -1,0 +1,277 @@
+/* The numbers beside a chart: a small spreadsheet, the choice of a table to take them from, and the old and new numbers side by side. */
+.ks-chs-scope[hidden] {
+  display: none;
+}
+.ks-chs {
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 16px));
+  max-height: min(440px, calc(100vh - 16px));
+  overflow: hidden;
+}
+.ks-chs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 2px 12px;
+}
+.ks-chs-title {
+  font-weight: 600;
+}
+.ks-chs-wrap {
+  min-height: 0;
+  margin: 4px 12px 0;
+  overflow: auto;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: var(--ks-radius-md);
+}
+.ks-chs-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: max-content;
+  min-width: 100%;
+}
+.ks-chs-grid td {
+  position: relative;
+  width: 84px;
+  min-width: 84px;
+  max-width: 84px;
+  height: 28px;
+  padding: 0;
+  border-right: 1px solid var(--ks-line);
+  border-bottom: 1px solid var(--ks-line);
+  background: var(--ks-raised);
+  cursor: cell;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ks-chs-grid td.is-side {
+  width: 112px;
+  min-width: 112px;
+  max-width: 112px;
+}
+/* The names stay in sight while the numbers scroll under them. */
+.ks-chs-grid td.is-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ks-panel);
+}
+.ks-chs-grid td.is-side {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--ks-panel);
+}
+.ks-chs-grid td.is-top.is-side {
+  z-index: 2;
+}
+.ks-chs-grid td.is-picked::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ks-soft);
+  pointer-events: none;
+}
+.ks-chs-grid td.is-open::before {
+  background: none;
+  outline: 2px solid var(--ks-accent);
+  outline-offset: -2px;
+  z-index: 1;
+}
+.ks-chs-words,
+.ks-chs-input {
+  display: block;
+  width: 100%;
+  height: 27px;
+  padding: 0 8px;
+  font: inherit;
+  line-height: 27px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-chs-input {
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ks-ink);
+  cursor: cell;
+  caret-color: transparent;
+}
+.ks-chs-input.is-typing {
+  background: var(--ks-raised);
+  cursor: text;
+  caret-color: var(--ks-ink);
+}
+.ks-chs-input:not(.is-typing)::selection {
+  background: transparent;
+  color: inherit;
+}
+.is-number > .ks-chs-words,
+.is-number > .ks-chs-input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ks-chs-grid td.is-odd > .ks-chs-words,
+.ks-chs-grid td.is-odd > .ks-chs-input {
+  color: var(--ks-danger);
+  text-decoration: underline wavy;
+  text-underline-offset: 3px;
+}
+.ks-chs-more {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: var(--ks-panel);
+  color: var(--ks-muted);
+  opacity: 0;
+}
+td:hover > .ks-chs-more,
+.ks-chs-more:focus-visible {
+  opacity: 1;
+}
+.ks-chs-says {
+  min-height: 17px;
+  margin: 6px 12px 0;
+  color: var(--ks-muted);
+  font-size: 12px;
+}
+.ks-chs-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 6px 12px 10px;
+}
+.ks-chs-from {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ks-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-chs-quiet {
+  border-color: transparent;
+  background: transparent;
+}
+.ks-chs-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 6px 12px 0;
+  overflow: auto;
+}
+.ks-chs-pane > .ks-chs-foot {
+  padding: 4px 0 10px;
+}
+.ks-chs-pane > .ks-chs-says {
+  margin: 0;
+}
+.ks-chs-tags {
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.ks-chs-tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+}
+.ks-chs-tag:hover {
+  background: var(--ks-hover);
+}
+.ks-chs-count {
+  color: var(--ks-muted);
+  font-size: 12px;
+}
+.ks-chs-names {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ks-chs-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+}
+.ks-chs-columns legend {
+  padding: 0 0 4px;
+}
+
+/* Old and new. */
+.ks-chs-note {
+  margin: 0;
+  color: var(--ks-muted);
+}
+.ks-chs-both {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+.ks-chs-side {
+  min-width: 0;
+}
+.ks-chs-side h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ks-chs-scroll {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--ks-line-strong);
+  border-radius: var(--ks-radius-md);
+}
+.ks-chs-scroll:focus-visible {
+  outline: 2px solid var(--ks-accent);
+}
+.ks-chs-side table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.ks-chs-side th,
+.ks-chs-side td {
+  height: 28px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--ks-line);
+  font-weight: normal;
+  text-align: right;
+}
+.ks-chs-side th[scope="row"] {
+  text-align: left;
+}
+.ks-chs-side .is-changed {
+  color: var(--ks-accent);
+  font-weight: 600;
+}
+.ks-chs-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ks-chs-unlink {
+  margin-right: auto;
+}

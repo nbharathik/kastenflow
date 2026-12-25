@@ -38,7 +38,9 @@ pub fn empty_placeholders(scene: &Scene, sink: &mut Sink) {
             rank: 0.0,
             element: Some(element_of(scene, leaf.unit)),
             message: format!("The {role} slot of the \"{layout}\" layout is empty."),
-            hint: &format!("{fill}, or delete the empty box. An empty slot shows nothing when presenting."),
+            hint: &format!(
+                "{fill}, or delete the empty box. An empty slot shows nothing when presenting."
+            ),
         });
     }
 }

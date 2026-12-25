@@ -6,6 +6,7 @@ import { fireEvent, waitFor, within } from "@testing-library/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sendNow } from "../../../../../browser-extension/src/background";
+import { MAX_NOTE } from "../../../../../browser-extension/src/capture";
 import type { PageRead, Tab } from "../../../../../browser-extension/src/env";
 import { startPopup, type PopupEnv } from "../../../../../browser-extension/src/popup";
 import { FULL, type Clip } from "../../../../../browser-extension/src/waiting";
@@ -48,6 +49,7 @@ const within_ = () => within(root);
 const text = (label: string) => (within_().getByLabelText(label) as HTMLInputElement | HTMLSelectElement).value;
 const type = (label: string, value: string) => fireEvent.input(within_().getByLabelText(label), { target: { value } });
 const press = (name: string | RegExp) => fireEvent.click(within_().getByRole("button", { name }));
+const captured = ({ calls }: { calls: Call[] }) => calls.find((c) => c.path === "/v1/capture")!.body;
 const send = async () => {
   fireEvent.submit(root.querySelector("form")!);
   await waitFor(() => expect(within_().getByRole("button", { name: "Done" }).hidden).toBe(false));
@@ -120,7 +122,7 @@ describe("a paired browser", () => {
     expect((within_().getByRole("radio", { name: "The page" }) as HTMLInputElement).checked).toBe(false);
     const where = within_().getByLabelText("Send to") as HTMLSelectElement;
     expect([...where.options].map((o) => [o.value, o.textContent])).toEqual([
-      ["inbox", "Captures (a card in your inbox)"],
+      ["inbox", "Captures (a note in your Inbox)"],
       ["project:trip", "Trip"],
       ["project:work", "Work"],
       ["page:library/reading.md", "Reading list"],
@@ -154,6 +156,50 @@ describe("a paired browser", () => {
     expect(fake.calls.find((c) => c.path === "/v1/capture")!.body).toEqual({ url: TAB.url, title: "My own title", html: READ.html, target: { kind: "project", project: "trip" }, tags: ["reading", "rust", "later"] });
     expect(storage.data["lastTarget"]).toEqual({ kind: "project", project: "trip" });
     expect(within_().getByText(/Sent to trip/)).toBeTruthy();
+  });
+
+  it("sends a note typed in the popup beside the page, with when it was written", async () => {
+    const { started, fake } = open();
+    await started;
+    expect(within_().getByPlaceholderText("Why you keep it, or a to-do")).toBe(within_().getByLabelText("Note"));
+    type("Note", "  read again tomorrow #work\n");
+    await send();
+    expect(captured(fake)).toEqual({ url: TAB.url, title: "Slip-box basics", html: READ.selectionHtml, target: { kind: "inbox" }, note: "read again tomorrow #work", noted: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/) });
+  });
+
+  it("says that a note is too long and keeps every word of it in the field", async () => {
+    const { started, fake } = open();
+    await started;
+    const long = "x".repeat(MAX_NOTE + 2);
+    type("Note", long);
+    fireEvent.submit(root.querySelector("form")!);
+    expect((await within_().findByRole("alert")).textContent).toBe("The note is 2 characters too long. Up to 2000 fit.");
+    expect(text("Note")).toBe(long);
+    expect(fake.calls.map((c) => c.path)).toEqual(["/v1/targets"]);
+  });
+
+  it("lets a clip with a note wait for a KastenFlow that knows notes", async () => {
+    const old = { status: 400, body: { error: "That request is not what KastenFlow expects: unknown field `note`, expected one of `url`, `title`" } };
+    const { started, fake, storage } = open(undefined, (call) => (call.path === "/v1/capture" ? old : undefined));
+    await started;
+    type("Note", "Why I keep it");
+    await send();
+    expect(within_().getByText(/too old to take a note\. Update it.*waits in this browser/)).toBeTruthy();
+    // Not tried in the Inbox as well, and nothing of it is dropped.
+    expect(fake.calls.filter((c) => c.path === "/v1/capture")).toHaveLength(1);
+    expect(kept<Clip>(storage, "clip:")).toMatchObject([{ request: { note: "Why I keep it", html: READ.selectionHtml } }]);
+    expect(kept<Clip>(storage, "clip:")[0]!.held).toBeUndefined();
+  });
+
+  it("keeps the note that was typed when it tries again", async () => {
+    let closed = true;
+    const { started } = open(undefined, () => (closed ? "closed" : undefined));
+    await started;
+    type("Note", "Why I keep it");
+    closed = false;
+    press("Try again");
+    await within_().findByRole("button", { name: "Send to KastenFlow" });
+    await waitFor(() => expect(text("Note")).toBe("Why I keep it"));
   });
 
   it("sends only the link when asked, and a quote into a page", async () => {
@@ -257,6 +303,12 @@ describe("a paired browser", () => {
       const { started, fake, close } = open(undefined, (call) => (call.path === "/v1/capture" ? { body: { ok: true, path: "", title: "", place: "KastenFlow, to check as a paper" } } : undefined), { page: { ...READ, paper } });
       await started;
       type("Title", "My paper");
+      // The form there has no room for a note, so it is not dropped in silence.
+      type("Note", "Why I keep it");
+      fireEvent.click(button());
+      expect(within_().getByRole("alert").textContent).toContain("A paper goes without a note");
+      expect(fake.calls.filter((c) => c.path === "/v1/capture")).toEqual([]);
+      type("Note", "");
       fireEvent.click(button());
       await waitFor(() => expect(within_().getByRole("button", { name: "Done" }).hidden).toBe(false));
       const sent = fake.calls.filter((c) => c.path === "/v1/capture");
@@ -378,7 +430,7 @@ describe("a paired browser", () => {
     const { started } = open(undefined, () => ({ body: { inbox: null, projects: [null, { id: 4 }, { id: "trip" }], pages: "none" } }));
     await started;
     expect([...(within_().getByLabelText("Send to") as HTMLSelectElement).options].map((o) => [o.value, o.textContent])).toEqual([
-      ["inbox", "Captures (a card in your inbox)"],
+      ["inbox", "Captures (a note in your Inbox)"],
       ["project:trip", "trip"],
     ]);
   });

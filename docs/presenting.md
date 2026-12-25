@@ -120,7 +120,7 @@ which window is in front.
 | Home and End | First and last slide |
 | O or G | All the slides. Type some words to find one, then Enter |
 | 1 2 … then Enter | Go to a slide by its number, or to the nearest one there is |
-| B or . | Black screen |
+| B or . | Black screen (a video waits until the slide is back) |
 | W or , | White screen |
 | L | Laser pointer |
 | R | Play the slide's animations again (Shift+R in the presenter view) |
