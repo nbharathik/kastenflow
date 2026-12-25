@@ -38,6 +38,21 @@ describe("unsaved typing", () => {
     expect(unsavedFor("library/notes.md")).toBeNull();
   });
 
+  it("leaves what another window keeps for the same page when this one has saved", () => {
+    const at = "kasten.unsaved:\u0000library/notes.md";
+    const theirs = JSON.stringify(typed({ body: "Theirs\n", at: 42 }));
+    expect(unsavedFor("library/notes.md")).toBeNull();
+    localStorage.setItem(at, theirs);
+    keepUnsaved("library/notes.md", null);
+    writeUnsavedNow();
+    expect(localStorage.getItem(at)).toBe(theirs);
+    // Once it was read here it is this window's to save, and to forget.
+    expect(unsavedFor("library/notes.md")?.body).toBe("Theirs\n");
+    keepUnsaved("library/notes.md", null);
+    writeUnsavedNow();
+    expect(localStorage.getItem(at)).toBeNull();
+  });
+
   it("goes back into the note it was typed in, and nowhere else", () => {
     expect(toRestore(typed(), note("h1"), "Saved\n")).toBe("restore");
     // The note changed since: its save joins the two or keeps a copy.

@@ -12,7 +12,7 @@ use std::path::Path;
 
 use kasten_core::backup::{BackupConfig, GetLatest, Held, SyncAnswer, Synced};
 use kasten_core::history::Actor;
-use kasten_core::{Instant, Kasten, frontmatter};
+use kasten_core::{Instant, Kasten, Saved, frontmatter};
 
 const NOTE: &str = "library/zettelkasten-method.md";
 
@@ -155,6 +155,47 @@ fn the_same_lines_keep_the_other_version_beside_ours() {
     assert!(synced(&two.b, 5).copies.is_empty());
     assert_eq!(body(&two.b, &done.copies[0]), "Written on the laptop.\n");
     assert_eq!(head_of(&two.a), head_of(&two.b));
+}
+
+/// Typing the app did not know of when the sync began (a key pressed while it
+/// ran): saved on the version it was typed on, it is joined or kept beside.
+#[test]
+fn words_typed_while_it_ran_are_kept_by_the_save_after_it() {
+    for (theirs, typed, copies) in [
+        (
+            "One, laptop\n\nTwo\n\nThree\n",
+            "One\n\nTwo\n\nThree, desk\n",
+            false,
+        ),
+        (
+            "One, laptop\n\nTwo\n\nThree\n",
+            "One, desk\n\nTwo\n\nThree\n",
+            true,
+        ),
+    ] {
+        let two = two_computers();
+        write(&two.a, NOTE, "One\n\nTwo\n\nThree\n", 1);
+        synced(&two.a, 2);
+        synced(&two.b, 3);
+        let base = two.a.read(NOTE).unwrap().hash;
+        write(&two.b, NOTE, theirs, 4);
+        synced(&two.b, 5);
+        assert!(synced(&two.a, 6).copies.is_empty());
+        let saved = two
+            .a
+            .save_body(&Actor::Human, NOTE, typed, &base, at(7))
+            .unwrap();
+        match saved {
+            Saved::Conflict { copy, .. } if copies => {
+                assert_eq!(body(&two.a, &copy), typed);
+                assert_eq!(body(&two.a, NOTE), theirs);
+            }
+            Saved::Merged { .. } if !copies => {
+                assert_eq!(body(&two.a, NOTE), "One, laptop\n\nTwo\n\nThree, desk\n");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
 }
 
 #[test]

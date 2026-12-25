@@ -86,6 +86,7 @@ fn between_dollars(line: &str) -> Vec<Region> {
 
 /// What makes a line of Markdown a list item, a row of a table and so on,
 /// or the whole line when it holds no text.
+#[allow(clippy::single_range_in_vec_init)] // A list of pieces, here with one.
 fn structure(line: &str) -> Vec<Range<usize>> {
     let start = marks::text_start(line);
     let text = &line[start..];

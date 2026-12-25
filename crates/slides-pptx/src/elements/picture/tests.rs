@@ -47,7 +47,13 @@ struct Run {
 }
 
 fn run_element(el: Element, master: bool) -> Run {
+    run_cropped(el, master, true)
+}
+
+/// The same, with the cropped parts of pictures cut out of their pixels or only hidden.
+fn run_cropped(el: Element, master: bool, cut: bool) -> Run {
     with_deck(&deck(), &media(), |cx| {
+        cx.shared.cut_cropped = cut;
         cx.master = master;
         let xml = xml_of(cx, &el);
         Run {
@@ -152,7 +158,10 @@ fn a_crop_is_the_fractions_cut_from_each_edge() {
         bottom: 0.0,
         extra: Extra::new(),
     });
-    let out = run(el);
+    let gone = run(el.clone());
+    assert!(!gone.xml.contains("a:srcRect"), "{}", gone.xml);
+    assert!(gone.xml.contains(r#"noChangeAspect="1""#), "{}", gone.xml);
+    let out = run_cropped(Element::Image(el), false, false);
     assert!(
         out.xml
             .contains(r#"<a:srcRect l="25000" t="0" r="25000" b="0"/><a:stretch>"#),

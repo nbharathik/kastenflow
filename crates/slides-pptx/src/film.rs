@@ -95,7 +95,7 @@ pub fn prepare(cx: &mut Cx, el: &ImageEl, shape: u32) -> Living {
         let path = film.get("src").and_then(Value::as_str).unwrap_or_default();
         match cx.film(path) {
             Ok(stored) => {
-                let target = stored.target();
+                let target = cx.target_of(&stored);
                 living.video = Some((
                     cx.rels.add(rels::VIDEO, &target),
                     cx.rels.add(rels::MEDIA, &target),

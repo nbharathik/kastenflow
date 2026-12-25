@@ -4,6 +4,140 @@ Every release of KastenFlow (called Kasten before 1.1.0), newest first.
 Versions follow [Semantic Versioning](https://semver.org); the vault format
 has its own version, described in [docs/vault-format.md](docs/vault-format.md).
 
+## 1.2.6
+
+The largest release so far. Your notes stay the Markdown files they were, and a
+vault from 1.2.5 opens as it is.
+
+### Speed and feel
+
+- **Pages open faster, and nothing jumps.** The old page stays until the new one is
+  complete. Panels, peeks, dialogs and menus come in the next moment and glide, and what
+  you drag slides to its place. With reduced motion things only fade.
+- **Long pages and large tables stay quick**, and a large paste goes in while you go on
+  working.
+- **Undo from anywhere.** `Ctrl+Z` outside a text takes back the last thing you did: a
+  move, a rename, a tag, a property, a ticked to-do. An undo that fails says why.
+- **Your place is kept.** Folds, scroll position and words not sent yet are there when
+  you come back.
+
+### Home, Tasks and Inbox
+
+- **A new Home.** It opens on what you were on, today's to-dos and calendar, and what
+  needs you. One line writes a note, finds things or asks the AI. Pin pages, whiteboards
+  and slides there.
+- **To-dos in plain words.** Type "Call Ana tomorrow 14:00 #work" and it becomes a to-do
+  with its day and tag. To-dos can repeat: "every monday", "every 2 weeks".
+- **Tasks** shows to-dos and task pages in one list and changes many with one undo.
+- **Inbox** is sorted with single keys and suggests where a note belongs.
+- **Days as you write them**: "2 oct", "24.12.2026", "next friday", "in three weeks".
+
+### Pages
+
+- **Calmer pages and panels.** Handles appear where you point, groups fold, and nothing
+  empty shows.
+- **Turn blocks into a page, move them to another page, or merge pages.** Links,
+  footnotes, comments and pictures go along, and one undo brings everything back.
+- **Link to any block**, or show it on another page.
+- **Comments in the page**: a soft line under the words and a card to answer or resolve.
+- **Pick pages anywhere** and show them as a list, table, gallery, board or chart.
+- **Widgets**: clocks, countdowns, counters, progress, habits, charts and calculators,
+  kept as plain text.
+- **Smart pages** put a small live tool in a page from a starter. A page whose code
+  changed asks before it runs.
+- **Links in properties** follow when a page is renamed or moved.
+
+### Animations
+
+- **Custom animations** for pages, whiteboards and slides. Ask your AI for one, step
+  through it, and drag things in it while you present. Where it cannot play, other apps
+  and exports show it as a picture.
+
+### Slides
+
+- **A new Slides page.** Go on with the slides you left, see your next talk, and start
+  from a design in one press. Drop a PowerPoint, PDF or Markdown file to make slides of it.
+- **A calmer editor.** A small bar beside what you pick, `/` to add anything, new
+  designs and layouts, and pictures and charts go to a free place.
+- **Write a talk as a page** and watch its slides draw themselves beside it.
+- **Find any slide by its words**, take slides from other presentations, and keep good
+  ones to use again.
+- **A better presenter window**, with pace, rehearsal and questions from the room. A
+  show goes on where it was cut off.
+- **Exports**: PDF with words you can search and copy, handouts, PowerPoint with steps as
+  animations, pictures and web pages, all with a preview.
+
+### Projects and whiteboards
+
+- **Projects** have tabs for tasks, board, timeline and pages, and layouts to start from.
+- **Tidy this project** finds copies, empty pages and broken links. **Organise with AI**
+  proposes one plan; nothing changes until you tick it.
+- **Whiteboards** work without a mouse, start from templates, can be searched, and save
+  as a picture or PDF.
+
+### Databases
+
+- Rename a property, an option or a tag and every page follows, as one change you can undo.
+- Select cells, fill, copy and paste. Group lists and galleries. Rows sort the way you expect.
+
+### Search
+
+- Search finds words inside words, also in Chinese, Japanese, Thai and Korean, and a
+  misspelt word finds the nearest one. It looks in whiteboards, diagrams and slides too.
+
+### AI and agents
+
+- **One assistant** on every page, in a small window. **Look only** is a chat that cannot
+  change your notes, and **What the AI saw** lists what it read.
+- **Hide from AI** for pages, projects, slides, whiteboards and diagrams.
+- **Skills** has a page of its own: tell your AI once how you want things done.
+- **See every agent at work.** Pause one, take back trust, or undo one page of its work.
+- **A terminal** for Claude Code, Codex or your shell. See what an agent changed, undo all
+  of it, or let it work in a copy.
+- **Automations** do something at a time, when you capture, or when a note gets a tag.
+  An AI in an automation only proposes.
+- Setting up an AI takes three fields, or starts with what is already on your computer.
+
+### Reading and capture
+
+- **PDFs**: highlights over two pages, find with match case and whole words, links and
+  passwords, and the reader keeps its place.
+- **The browser extension** keeps clips while KastenFlow is closed.
+- **Phone**: capture notes and journal lines, and each arrives once.
+
+### In and out
+
+- **Import** from Obsidian, Notion, Logseq, Roam, Evernote, Bear, Apple Notes, Heptabase
+  and plain folders, with a preview first and one undo.
+- **Export a page or a whole project** as PDF, Word, web page or Markdown.
+- **Publish** a page, a project or slides on the web. You see exactly what goes out first,
+  and locked pages stay.
+
+### Your notes are safe
+
+- **A vault always opens**, also with a damaged history or settings file. Vault health
+  helps to put it right, and nothing is thrown away.
+- **Sync with GitHub** runs by itself. When two computers change the same lines, you see
+  both side by side and choose.
+- **A project goes to the trash whole** and comes back whole.
+- **Stricter limits** for agents, web pages, imported vaults and LaTeX documents. A
+  document that came from elsewhere asks once before it is built.
+
+### Easy to use for everybody
+
+- Press `F4` and everything you can press gets a letter. Every view works with the
+  keyboard, a screen reader and high contrast.
+- Pages, selections and speaker notes can be read aloud with a voice of your computer.
+- **Easy to read** in Settings gives more contrast, more space and larger buttons.
+- **Settings** is a window with a search and a way back to the default for each setting.
+
+### What works differently
+
+- On Home, `Ctrl+Shift+Enter` asks the AI. `Ctrl+Enter` keeps the note and opens it, as before.
+- LaTeX documents made before 1.2.6 ask once before they are built.
+- A web link in a saved copy of a smart page shows its address and does not open.
+- Smart pages changed in another program ask once before they run.
+
 ## 1.2.5
 
 ### Speed and polish

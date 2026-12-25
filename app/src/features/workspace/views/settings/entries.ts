@@ -292,7 +292,7 @@ export const ENTRIES: SettingEntry[] = [
   ...make("search", [
     ["provider", "Provider for search", "An OpenAI-compatible one: OpenAI, or a local server such as vLLM or Ollama. Add one under AI providers first.", "embeddings openai vllm ollama", { only: "desktop" }],
     ["model", "Embedding model", "OpenAI's text-embedding-3-small, or the embedding model your server runs.", "embeddings vectors text-embedding", { only: "desktop" }],
-    ["vectors", "Prepare your notes", "Make a vector for each note, so searching by meaning can find it.", "make stop index embeddings notes", { only: "desktop", quiet: true }],
+    ["vectors", "Prepare your notes", "Lets searching by meaning find each note.", "make stop index embeddings notes", { only: "desktop", quiet: true }],
     ["unavailable", "Search by meaning works in the desktop app", "It asks an embedding model, with a key kept in your system keychain.", "embeddings vectors", { only: "preview" }],
   ]),
   ...make("diagrams", [

@@ -17,6 +17,8 @@ export interface ExportOptions {
   steps?: "expand" | "final" | "animate";
   /** Write this slide alone, by id, even when it is hidden. */
   only?: string;
+  /** Cut the cropped part of a picture out of its pixels (default true). When false it is only hidden in the file, and whoever has the file can bring it back. */
+  cutCropped?: boolean;
   /** The day it is, as `2026-03-05`: what today's date on the slides says until a program that opens the file brings it up to date. Without it, it says its format. */
   today?: string;
 }

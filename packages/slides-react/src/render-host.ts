@@ -17,6 +17,7 @@ export { DEFAULT_PNG, entryName, pngPages, slidePictures } from "./export/png.ts
 export type { PngOptions, PngResult, PngScale, SlidePicture } from "./export/png.ts";
 export { DEFAULT_PRINT, mountPrintLayout, pagesOf } from "./export/print.tsx";
 export type { PrintOptions, PrintPage } from "./export/print.tsx";
+export { safeAddresses } from "./export/photos.ts";
 export { stillsFor } from "./render/stills-ahead.ts";
 export { paperOf } from "./render/paper.ts";
 export { nothingToShow } from "./present/plan.ts";

@@ -9,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use common::{NOW, dev_vault};
+use kasten_core::backup::SyncAnswer;
 use kasten_core::history::{self, Actor, History};
 use kasten_core::{Instant, Kasten, Kind, LatestOutcome, NewNote};
 
@@ -407,6 +408,22 @@ fn asking_again_after_a_stop_says_what_came_in() {
     assert_eq!(
         two.a.get_latest(at(3)).unwrap().outcome,
         LatestOutcome::UpToDate
+    );
+}
+
+#[test]
+fn a_sync_after_a_stop_says_what_came_in() {
+    let two = two_computers();
+    two.b
+        .create(&Actor::Human, &page("Written on the laptop"), NOW)
+        .unwrap();
+    two.b.push(NOW.millis).unwrap();
+    two.a.stop_get_latest_before_the_branch_moves();
+    assert!(two.a.sync(at(1), false, true).is_err());
+    let answer = two.a.sync(at(2), false, true).unwrap();
+    assert!(
+        matches!(&answer, SyncAnswer::Synced(done) if done.brought == 1 && done.files == 1),
+        "{answer:?}"
     );
 }
 

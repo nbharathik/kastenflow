@@ -283,14 +283,7 @@ pub fn allow_run(
 ) -> Result<(), String> {
     let _held = NOTING.read().unwrap_or_else(PoisonError::into_inner);
     let at = kasten.newest_entry();
-    let code = Reading::of(kasten, &note.meta.path)
-        .map_err(|e| format!("The page's code could not be read, so it was not allowed: {e}"))?;
-    if seen.is_some_and(|seen| !seen.is_empty() && seen != code.stamp) {
-        return Err(
-            "The code changed after you looked at it. Look at what it is now, then allow it."
-                .to_owned(),
-        );
-    }
+    let code = as_seen(kasten, &note.meta.path, seen)?;
     if !settings::vault_allowed(Some(dir)) {
         // "This vault has pages that run code": the ones it has now.
         settings::see_what_is_here(dir, kasten)?;
@@ -301,6 +294,37 @@ pub fn allow_run(
     let id = note.meta.id.as_deref().unwrap_or_default();
     settings::set_seen(dir, id, &code.stamp, at.as_deref())?;
     settings::set_allowed_code(dir, id, &code.stamp)
+}
+
+/// The page's code as it is now, when it still is what the person looked at (`seen`, its stamp).
+fn as_seen(kasten: &Kasten, page: &str, seen: Option<&str>) -> Result<Reading, String> {
+    let code = Reading::of(kasten, page)
+        .map_err(|e| format!("The page's code could not be read, so it was not allowed: {e}"))?;
+    if seen.is_some_and(|seen| !seen.is_empty() && seen != code.stamp) {
+        return Err(
+            "The code changed after you looked at it. Look at what it is now, then allow it."
+                .to_owned(),
+        );
+    }
+    Ok(code)
+}
+
+/// A person's choice whether the page may show pictures from the web. A leave is for the code they
+/// looked at (`seen`): when it changed since, nothing is given. Taking it back always works.
+pub fn set_pictures(
+    kasten: &Kasten,
+    dir: &Path,
+    page: &str,
+    allow: bool,
+    seen: Option<&str>,
+) -> Result<(), String> {
+    let id = super::page::read(kasten, page)?.meta.id.unwrap_or_default();
+    let leave = if allow {
+        as_seen(kasten, page, seen)?.leave
+    } else {
+        String::new()
+    };
+    settings::set_web_images(dir, &id, allow, &leave)
 }
 
 /// What a person's own change did to one file of the page's folder.

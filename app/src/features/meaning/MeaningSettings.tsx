@@ -71,7 +71,7 @@ export function MeaningSettings({ api = meaningApi }: { api?: MeaningApi }) {
     try {
       const made = await api.make();
       setStatus(made);
-      if (gone()) useWorkspace.getState().toast(`Search by meaning is ready: ${made.done} of ${made.total} notes have a vector`);
+      if (gone()) useWorkspace.getState().toast(`Search by meaning is ready: ${made.done} of ${made.total} notes are prepared`);
     } catch (err) {
       if (gone()) useWorkspace.getState().toast(message(err), "failed");
       setProblem(message(err));

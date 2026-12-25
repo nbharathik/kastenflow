@@ -14,6 +14,7 @@ import { BoardChange, DiagramChange, PictureChange } from "./DiagramChange";
 import { DiffStats, DiffView } from "./DiffView";
 import { bodyOf } from "./page-blocks";
 import { PageChange } from "./PageChange";
+import { ProposalFile, proposalIn } from "./ProposalFile";
 import { Pill } from "./ui";
 
 /** A deck a commit changed is drawn as slides. The slides code is large, so it loads with the first one shown. */
@@ -39,7 +40,8 @@ export function FileChange({ file, note, withSource, look = "lines", bare = fals
   const diagram = !binary && file.path.endsWith(".drawio");
   const board = !binary && file.path.endsWith(".canvas");
   const picture = !binary && file.path.endsWith(".drawio.svg");
-  const status = binary ? null : file.before === null ? "added" : file.after === null ? "removed" : null;
+  const proposal = useMemo(() => proposalIn(file.path, file.after ?? file.before), [file]);
+  const status = binary || proposal ? null : file.before === null ? "added" : file.after === null ? "removed" : null;
   const textChanged = lines.some((l) => l.kind !== "same");
   return (
     <div className="overflow-hidden rounded-md border border-line bg-canvas">
@@ -50,13 +52,13 @@ export function FileChange({ file, note, withSource, look = "lines", bare = fals
               {titleOf(note)}
             </button>
           ) : (
-            <span className="min-w-0 truncate font-mono text-muted" title={isPagePath(file.path) ? "This note is no longer here" : undefined}>
-              {file.path}
+            <span className={`min-w-0 truncate text-muted ${proposal ? "" : "font-mono"}`} title={isPagePath(file.path) ? "This note is no longer here" : undefined}>
+              {proposal ? "Proposal" : file.path}
             </span>
           )}
           {status && <Pill>{status}</Pill>}
           <span className="ml-auto" />
-          {textChanged && !deck && !diagram && !board && !picture && <DiffStats lines={lines} />}
+          {textChanged && !proposal && !deck && !diagram && !board && !picture && <DiffStats lines={lines} />}
         </div>
       )}
       {details.length > 0 && (
@@ -67,6 +69,8 @@ export function FileChange({ file, note, withSource, look = "lines", bare = fals
       )}
       {binary ? (
         <p className="px-3 py-2 text-13 text-muted">No text to show for this file.</p>
+      ) : proposal ? (
+        <ProposalFile proposal={proposal} gone={file.after === null} />
       ) : diagram ? (
         <DiagramChange path={file.path} before={file.before} after={file.after} />
       ) : board ? (

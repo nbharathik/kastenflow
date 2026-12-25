@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use super::{Kasten, QUIET_MS};
+use super::Kasten;
 use crate::error::Result;
 use crate::history::{Actor, History};
 
@@ -75,6 +75,7 @@ impl Kasten {
         }
         if state.edits.is_empty() {
             state.last_edit = None;
+            state.edits_since = None;
         }
         if id.is_some() {
             state.last_commit = Some(crate::time::Instant::now().millis);
@@ -191,6 +192,7 @@ impl Kasten {
             let mut state = self.state();
             if state.outside == seen {
                 state.outside = None;
+                state.outside_since = None;
             }
         }
     }
@@ -214,7 +216,7 @@ impl Kasten {
         let (edits_due, outside_due, outside_seen) = {
             let state = self.state();
             (
-                !state.edits.is_empty() && state.last_edit.is_some_and(|t| now >= t + QUIET_MS),
+                state.edits_due_at().is_some_and(|due| now >= due),
                 state.outside_due_at().is_some_and(|due| now >= due),
                 state.outside,
             )
