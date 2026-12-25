@@ -3,9 +3,11 @@
 
 import { describe, expect, it } from "vitest";
 
+import cases from "../../../../../fixtures/text/replace.json";
 import type { FindSpec, NoteMatches, ReplaceRequest } from "../../../lib/vault/types";
 import { MemoryVault } from "./memory-vault";
-import { checkSpec, checkWith, findInBody, replaceInBody, samplesOf, titleMatches } from "./replace-text";
+import { findInBody, samplesOf, titleMatches } from "./replace-text";
+import { checkSpec, checkWith, replaceInBody } from "./replace-write";
 
 const spec = (query: string, more: Partial<FindSpec> = {}): FindSpec => ({ query, matchCase: false, wholeWord: false, ...more });
 const count = (body: string, s: FindSpec) => findInBody(body, s).length;
@@ -117,6 +119,12 @@ describe("writing the replacement", () => {
     expect(() => replaceInBody("a `foo` b", spec("foo"), "x`y")).toThrow(/backtick/);
     expect(replaced("a foo b", spec("foo"), "x`y")).toBe("a x\\`y b");
     expect(() => replaceInBody("```\nfoo\n```\n", spec("foo"), "```")).toThrow(/fence/);
+  });
+
+  it.each(cases as { body: string; find: string; with: string; word?: boolean; text: string | null }[])("keeps the marks of a page: $body", (c) => {
+    const run = () => replaced(c.body, spec(c.find, { wholeWord: c.word ?? false }), c.with);
+    if (c.text === null) expect(run).toThrow(/nothing was replaced/);
+    else expect(run()).toBe(c.text);
   });
 
   it("keeps line endings and everything else", () => {

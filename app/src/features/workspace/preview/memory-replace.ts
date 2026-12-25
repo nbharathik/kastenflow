@@ -6,7 +6,8 @@
 import { REPLACE_LIMITS } from "../../../lib/vault/replace-types";
 import type { FindSpec, NoteFile, NoteMatches, NoteMeta, ReplaceRequest } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
-import { checkSpec, checkWith, findInBody, replaceInBody, samplesOf, titleMatches } from "./replace-text";
+import { findInBody, samplesOf, titleMatches } from "./replace-text";
+import { checkSpec, checkWith, replaceInBody } from "./replace-write";
 
 const SAMPLES = 3;
 const STALE = "Some pages changed since the preview, so nothing was replaced. Look again.";
