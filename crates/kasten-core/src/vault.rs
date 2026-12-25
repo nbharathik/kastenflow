@@ -44,7 +44,7 @@ fn within(prefix: &str, name: &str) -> String {
 }
 
 /// Folders Kasten never lists or writes notes into.
-fn private(name: &str) -> bool {
+pub(crate) fn private(name: &str) -> bool {
     name.starts_with('.') || name == "node_modules"
 }
 
