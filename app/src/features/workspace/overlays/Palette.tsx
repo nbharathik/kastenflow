@@ -11,6 +11,7 @@ import { REST_MS } from "../../../ui/usePrefetch";
 import { getReady } from "../page/get-ready";
 import { usePrefs } from "../prefs";
 import { howFrom, type OpenHow } from "../store";
+import { withKeysToPage } from "./palette/keys-to-page";
 import { ActionList } from "./palette/ActionList";
 import { LIST_ID } from "./palette/PaletteHost";
 import { PaletteFoot } from "./palette/PaletteFoot";
@@ -71,12 +72,13 @@ export function Palette({ query, setQuery, picked, field, press, held, meaning }
       if (!what.quiet) keepSearch(query);
       close();
     }
-    what.run(how);
+    if (what.stay) what.run(how);
+    else withKeysToPage(() => what.run(how), what.path !== undefined);
   };
   const act = (action: PaletteAction | undefined) => {
     if (!action) return;
     close();
-    action.run();
+    withKeysToPage(action.run, false);
   };
   const showMore = (what: PaletteRow | undefined) => {
     const actions = what?.actions?.() ?? [];
