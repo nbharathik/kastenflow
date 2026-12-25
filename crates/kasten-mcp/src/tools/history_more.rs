@@ -9,6 +9,26 @@ use super::as_json;
 use super::lookup::Lookup;
 use crate::params_parity::*;
 
+pub(crate) fn rename_board(k: &dyn Lookup, a: RenameBoardArgs) -> Result<AgentOp> {
+    Ok(AgentOp::RenameBoard {
+        path: k.resolve_board(&a.board)?,
+        title: a.title,
+    })
+}
+
+pub(crate) fn move_board(k: &dyn Lookup, a: MoveBoardArgs) -> Result<AgentOp> {
+    Ok(AgentOp::MoveBoard {
+        path: k.resolve_board(&a.board)?,
+        project: a.project.filter(|p| !p.trim().is_empty()),
+    })
+}
+
+pub(crate) fn duplicate_board(k: &dyn Lookup, a: DuplicateBoardArgs) -> Result<AgentOp> {
+    Ok(AgentOp::DuplicateBoard {
+        path: k.resolve_board(&a.board)?,
+    })
+}
+
 pub(crate) fn rename_diagram(k: &dyn Lookup, a: RenameDiagramArgs) -> Result<AgentOp> {
     Ok(AgentOp::RenameDiagram {
         path: k.resolve_diagram(&a.diagram)?,

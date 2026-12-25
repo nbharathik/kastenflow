@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { openUrl } from "../../lib/api";
 import { said } from "../../lib/said";
 import { useWorkspace } from "../workspace/store";
+import { looksLikePdf } from "./address";
 import { browserBackend } from "./backend";
 import { startChildFocus } from "./child-focus";
 import { PREVIEW_ID, sendPreviewSignal } from "./preview-events";
@@ -64,6 +65,11 @@ function refuseDownload(url: string | null | undefined): void {
   useWorkspace.getState().toast("KastenFlow's browser does not download files.", url ? { label: "Open in your browser", run: () => void openUrl(url).catch(said("Could not open the system browser")) } : undefined);
 }
 
+/** Offers to keep a PDF a page wanted to download. */
+function offerPdf(url: string): void {
+  useWorkspace.getState().toast("That link is a PDF.", { label: "Keep this PDF", run: () => void import("../sources/keep-pdf").then((m) => m.keepPdf(url)) });
+}
+
 /** How a page's events change the window. The deck preview's are no tab's: they go to whoever listens for it. */
 export function handleEvent(event: BrowserEvent): void {
   if (event.id === PREVIEW_ID) {
@@ -91,7 +97,9 @@ export function handleEvent(event: BrowserEvent): void {
       if (event.url) void import("./open").then((m) => m.openInBrowserTab(event.url!));
       break;
     case "download":
-      refuseDownload(event.url);
+      // On some systems the page view hands a PDF over as a download instead of showing it.
+      if (event.url && looksLikePdf(event.url)) offerPdf(event.url);
+      else refuseDownload(event.url);
       break;
     case "closed":
       tabs.patch(event.id, { live: false, loading: false });

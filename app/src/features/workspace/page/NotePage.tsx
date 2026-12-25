@@ -12,6 +12,7 @@ import { ViewBoundary } from "../../../ui/ViewBoundary";
 import { Wait } from "../../../ui/Wait";
 import { isCaptured } from "../../annotations/captured";
 import { useHighlighter } from "../../annotations/highlight-actions";
+import { HighlightPopHost } from "../../annotations/HighlightPopHost";
 import { useTextHighlights } from "../../annotations/use-text-highlights";
 import type { LinkHow } from "../../pages/editor/links";
 import { PageEditor, type PageEditorHandle } from "../../pages/editor/PageEditor";
@@ -327,6 +328,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         </WithBody>
       )}
       {sourceOpen && !compact && !peek && <WithBody store={typed}>{(text) => <SourcePanel session={session} client={client} body={text} />}</WithBody>}
+      {captured && <HighlightPopHost model={highlights} page={frame} />}
       <PagePresenter root={frame} scroller={scroller} />
     </div>
   );

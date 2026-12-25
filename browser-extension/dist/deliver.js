@@ -22,6 +22,8 @@ export async function sendClip(env, clip) {
 async function attempt(env, settings, clip) {
     try {
         const saved = await new Kasten(settings.port, settings.token, env.send).capture(clip.request, clip.id);
+        if (clip.request.pdf)
+            return { kind: "sent", text: saved.already ? `Already in KastenFlow: ${saved.title}` : `Kept in ${saved.place}: ${saved.title}` };
         return { kind: "sent", text: `Sent to ${saved.place}: ${saved.title}${clip.note ? `. ${clip.note}` : ""}` };
     }
     catch (error) {

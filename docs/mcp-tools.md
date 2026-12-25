@@ -6,7 +6,7 @@ the same rules as the app: locked pages are read-only, large removals wait for y
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
 
-The list below was taken from the tools the server registers: **109 tools** for notes, tags,
+The list below was taken from the tools the server registers: **113 tools** for notes, tags,
 boards, diagrams, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
 **Changes?** column, *no* means the tool only looks. When a plugin ([Plugins](plugins.md)) is
 off, its tools are not offered: the diagram tools need draw.io, the LaTeX tools need the LaTeX
@@ -165,6 +165,7 @@ have selected in the app right now.
 | `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. |
 | `list_collections` | no | The saved searches, with the hash `update_collection` needs. |
 | `list_references` | no | The vault's bibliography, filtered by words. |
+| `list_highlights` | no | What you marked in PDFs and in pages kept from the web: the words, your comment, the colour and the place, with a link to each. Filtered by words, by one PDF or page, or by colour, 50 at a time. Nothing from the trash is in it. |
 | `list_sessions` | no | Sessions of agents that changed the vault, newest first, and whether each was taken back. |
 | `activity_digest` | no | What agents did lately, session by session, read from History; your own edits are never in it. |
 | `server_status` | no | How the server is doing: version, vault, whether history is on, your session, whether slides can be drawn, what your agent mode lets it do, and what to do about a problem. |
@@ -244,6 +245,9 @@ have selected in the app right now.
 | `list_boards` | no | Every whiteboard with its title, project and number of nodes. |
 | `read_board` | no | A whiteboard's nodes and connections. With a `kind` it answers differently: `help` (how to lay a board out), `lint` (overlaps, nodes that cross a section's edge, cut-off words and other things to fix), `preview` (a picture) or `outline` (the board as a list). |
 | `create_board` | yes | A new, empty whiteboard in a project or the library. |
+| `rename_board` | yes | Gives a whiteboard a new title; its file, links, embeds and cards follow. |
+| `move_board` | yes | Moves a whiteboard into a project or the library; what links to it keeps working. |
+| `duplicate_board` | yes | Makes a copy of a whiteboard next to it. |
 | `add_to_board` | yes | Puts notes on a whiteboard as cards, in a grid, clustered by tag, or at given positions. |
 | `connect` | yes | Draws an arrow between two nodes, with an optional label. |
 | `group_on_board` | yes | Gathers nodes into a titled section. |

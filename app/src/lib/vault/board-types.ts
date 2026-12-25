@@ -166,3 +166,12 @@ export interface BoardAdded {
   created: string[];
   groups: string[];
 }
+
+/** What a rename or a move did: where the board is now, the [from, to] move of
+ * its file (none when only its title changed), and what was rewritten to keep
+ * going to it. */
+export interface BoardMoved {
+  path: string;
+  moves: [string, string][];
+  relinked: string[];
+}
