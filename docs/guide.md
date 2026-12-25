@@ -892,12 +892,12 @@ Browser. What you send while KastenFlow is closed waits in the browser.
   turn on Developer mode, choose **Load unpacked** and pick that folder. There is no
   store listing yet.
 - **Pair it once.** Settings → Browser → **Pair** shows a code of eight
-  letters and digits. Open the extension, press **Pair** and type the code. It works
+  letters and digits. Open the extension, type the code and press **Pair**. It works
   once, for two minutes and five tries. You can revoke a paired extension in the same
   place, and it never works again.
 - **Send.** Press the extension's button, or right-click a page, a selection, a link
   or a picture and choose **Send to KastenFlow**. The popup lets you pick where it goes
-  (Captures, a project or a page), and add tags and a **Note**: why you keep it, or a
+  (Captures, a project or a page; **Another page…** finds any page by words of its title), and add tags and a **Note**: why you keep it, or a
   to-do. Your note is written above the page's text, and "read again tomorrow #work" in
   it becomes a to-do with a day and gives the tag. A page sent to a page becomes a quote
   with a link to its source; nothing in the page is changed. A page you already sent is
