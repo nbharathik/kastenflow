@@ -1,4 +1,4 @@
-//! `kasten-mcp --setup claude-code|claude-desktop|codex|http`: the lines that point
+//! `kasten-mcp --setup claude-code|claude-desktop|cursor|codex|http`: the lines that point
 //! an agent at a vault, for this very program. Settings in the app shows the
 //! same lines (`connect.ts`); `fixtures/mcp-setup.json` holds what both must
 //! say, and both are tested against it.
@@ -33,8 +33,12 @@ pub(crate) enum Target {
     ClaudeCode,
     ClaudeDesktop,
     Codex,
+    Cursor,
     Http,
 }
+
+/// The words `--setup` takes, for the messages.
+pub(crate) const TARGETS: &str = "claude-code, claude-desktop, cursor, codex or http";
 
 impl Target {
     pub(crate) fn parse(word: &str) -> Option<Target> {
@@ -42,6 +46,7 @@ impl Target {
             "claude-code" => Some(Target::ClaudeCode),
             "claude-desktop" => Some(Target::ClaudeDesktop),
             "codex" => Some(Target::Codex),
+            "cursor" => Some(Target::Cursor),
             "http" => Some(Target::Http),
             _ => None,
         }
@@ -139,11 +144,10 @@ pub(crate) fn codex_block(server: &Server, vault: &str) -> String {
     )
 }
 
-/// What `--setup codex` prints: where the block goes, then the block. The
-/// program writes nothing to the person's Codex settings.
+/// What `--setup codex` prints: where the block goes, then the block.
 fn codex(server: &Server, vault: &str) -> String {
     format!(
-        "Add this to Codex's settings file, ~/.codex/config.toml (on Windows .codex\\config.toml in your user folder), then start Codex again. KastenFlow does not change that file itself.\n\n{}",
+        "Add this to Codex's settings file, ~/.codex/config.toml (on Windows .codex\\config.toml in your user folder), then start Codex again. `--setup codex --write` does it for you and leaves the rest of that file as it is.\n\n{}",
         codex_block(server, vault)
     )
 }
@@ -182,7 +186,9 @@ pub(crate) fn token_path(vault: &str) -> String {
 pub(crate) fn text(target: Target, server: &Server, vault: &str, port: u16) -> String {
     match target {
         Target::ClaudeCode => format!("{}\n", claude_code(server, vault)),
-        Target::ClaudeDesktop => format!("{}\n", pretty(&mcp_config(server, vault))),
+        Target::ClaudeDesktop | Target::Cursor => {
+            format!("{}\n", pretty(&mcp_config(server, vault)))
+        }
         Target::Codex => codex(server, vault),
         Target::Http => format!(
             "Start the server:\n{}\n\nThen point a client at {} with the token that is kept in {}:\n{}\n",

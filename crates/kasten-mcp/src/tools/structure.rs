@@ -42,7 +42,7 @@ pub(crate) fn create_project(_: &dyn Lookup, a: CreateProjectArgs) -> Result<Age
 }
 
 /// A project's page from the project's title, folder name or page path.
-fn project_page(k: &dyn Lookup, reference: &str) -> Result<String> {
+pub(super) fn project_page(k: &dyn Lookup, reference: &str) -> Result<String> {
     k.resolve(reference).or_else(|first| {
         k.resolve(&format!("projects/{}/_project.md", reference.trim()))
             .map_err(|_| first)

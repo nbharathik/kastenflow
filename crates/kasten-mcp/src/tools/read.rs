@@ -2,62 +2,30 @@
 //! query_tag, get_journal, get_history and list_tags.
 
 use kasten_core::days::moment;
-use kasten_core::frontmatter::split;
 use kasten_core::tag_query::{apply_view, board_columns};
 use kasten_core::tags::formula::Day;
-use kasten_core::{Error, Kasten, NoteFile, NoteMeta, Result};
+use kasten_core::{Error, Kasten, NoteMeta, Result};
 use serde_json::{Value, json};
 
+use super::part::{Wanted, part, without_empty};
 use super::{as_json, today};
 use crate::params::*;
 
-/// A note's metadata as agents see it in lists.
-fn row(meta: &NoteMeta) -> Value {
-    json!({
+/// A note's metadata as agents see it in lists; with its id and an excerpt when they are asked for.
+fn row(meta: &NoteMeta, excerpts: bool) -> Value {
+    let mut out = json!({
         "path": meta.path,
-        "id": meta.id,
         "title": meta.title,
         "type": meta.kind,
         "project": meta.project,
         "tags": meta.tags,
         "updated": meta.updated,
-        "excerpt": meta.excerpt,
-    })
-}
-
-fn full(kasten: &Kasten, path: &str, with_backlinks: bool) -> Result<Value> {
-    let note = kasten.read(path)?;
-    let mut out = note_json(&note);
-    if with_backlinks {
-        out["backlinks"] = json!(kasten.backlinks(&note.meta.path)?);
+    });
+    if excerpts {
+        out["id"] = json!(meta.id);
+        out["excerpt"] = json!(meta.excerpt);
     }
-    Ok(out)
-}
-
-/// A note as `read_note` tells it, without its backlinks.
-pub(crate) fn note_json(note: &NoteFile) -> Value {
-    let parts = split(&note.text);
-    let yaml = parts
-        .prefix
-        .trim_start_matches('\u{feff}')
-        .trim_start_matches("---")
-        .trim_end()
-        .trim_end_matches("---")
-        .trim_matches(['\r', '\n']);
-    json!({
-        "path": note.meta.path,
-        "id": note.meta.id,
-        "title": note.meta.title,
-        "type": note.meta.kind,
-        "tags": note.meta.tags,
-        "props": note.meta.props,
-        "locked": note.meta.locked,
-        "hash": note.hash,
-        "created": note.meta.created,
-        "updated": note.meta.updated,
-        "frontmatter": yaml,
-        "body": parts.body,
-    })
+    without_empty(out)
 }
 
 pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
@@ -73,13 +41,24 @@ pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
             query.push_str(&format!(" {key}:{}", v.trim().replace(' ', "-")));
         }
     }
-    let limit = args.limit.unwrap_or(20).clamp(1, 100);
-    as_json(k.search(&query, limit)?)
+    let limit = args.limit.unwrap_or(10).clamp(1, 100);
+    let hits: Vec<Value> = k
+        .search(&query, limit)?
+        .into_iter()
+        .map(|hit| {
+            without_empty(json!({ "path": hit.path, "title": hit.title, "snippet": hit.snippet }))
+        })
+        .collect();
+    Ok(Value::Array(hits))
 }
 
 pub(crate) fn read_note(k: &Kasten, args: ReadNoteArgs) -> Result<Value> {
     let path = k.resolve(&args.note)?;
-    full(k, &path, args.with_backlinks)
+    let mut out = part(&k.read(&path)?, &args.wanted())?;
+    if args.with_backlinks {
+        out["backlinks"] = json!(k.backlinks(&path)?);
+    }
+    Ok(out)
 }
 
 pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
@@ -114,7 +93,7 @@ pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
     let rows: Vec<Value> = notes
         .iter()
         .take(args.limit.unwrap_or(50).clamp(1, 500))
-        .map(row)
+        .map(|note| row(note, args.excerpts))
         .collect();
     Ok(json!({ "total": total, "notes": rows }))
 }
@@ -247,7 +226,7 @@ pub(crate) fn get_journal(k: &Kasten, args: JournalArgs) -> Result<Value> {
     if !k.vault().exists(&path) {
         return Ok(json!({ "date": date, "exists": false }));
     }
-    full(k, &path, false)
+    part(&k.read(&path)?, &Wanted::default())
 }
 
 pub(crate) fn get_history(k: &Kasten, args: HistoryArgs) -> Result<Value> {

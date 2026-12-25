@@ -762,7 +762,7 @@ KastenFlow serves its vault over [MCP](https://modelcontextprotocol.io). Agents 
 
 Turn on history for the vault first, in Settings or with `kastenflow start-history --vault ~/Notes`. The command-line tool is `kastenflow`; the older name `kasten` still works as an alias.
 
-**Connect an app.** The quickest way is **Settings → AI agents → Connect an app**. It lists Claude Code (also the Code tab in Claude Desktop), Claude Desktop, Cursor, VS Code and Codex, each with how it stands: not on this computer, ready, connected to this vault, or set up for another vault. Press **Connect** and it is done. Claude Code is set up with its own `claude mcp add`, using the app path saved in Settings. For the others, KastenFlow shows the settings file first, keeps a copy beside it the first time (`<name>.before-kastenflow`), and adds or updates only the `kasten` entry; every other entry stays. Codex's comments are kept. A file with comments in JSON, or a layout KastenFlow cannot edit safely, is refused and left as it was; use the lines below instead. If a connect fails, the row shows the error and **Try again**.
+**Connect an app.** The quickest way is **Settings → AI agents → Connect an app**. It lists Claude Code (also the Code tab in Claude Desktop), Claude Desktop, Cursor, VS Code and Codex, each with how it stands: not on this computer, ready, connected to this vault, or set up for another vault. Press **Connect** and it is done. Claude Code is set up with its own `claude mcp add`, using the app path saved in Settings. For the others, KastenFlow shows the settings file first, keeps a copy beside it the first time (`<name>.before-kastenflow`), and adds or updates only the `kasten` entry; everything else in the file stays as it is, to the last space. Codex's comments are kept. **Disconnect** takes the entry out again. A file with comments in JSON, or a layout KastenFlow cannot edit safely, is refused and left as it was; use the lines below instead. If a connect fails, the row shows the error and **Try again**.
 
 The installed app is the MCP server: `kasten-app --mcp`. **Settings → AI agents** copies each line below with the app's full path on your computer, which is `/usr/bin/kasten-app` on Linux and `/Applications/KastenFlow.app/Contents/MacOS/kasten-app` on macOS.
 
@@ -780,11 +780,15 @@ For Claude Desktop, Cursor and other apps with an `mcpServers` setting, Settings
 The command-line `kasten-mcp` prints these lines for itself, with its own path and your vault's full path, and checks itself (the installed app has no console on Windows, so Settings is where it shows the same lines):
 
 ```sh
-kasten-mcp --vault ~/Notes --setup claude-code   # or claude-desktop, codex, or http
+kasten-mcp --vault ~/Notes --setup claude-code   # or claude-desktop, cursor, codex, or http
+kasten-mcp --vault ~/Notes --setup cursor --write    # puts the entry in the app's own settings file
+kasten-mcp --vault ~/Notes --setup cursor --remove   # takes it out again
 kasten-mcp --vault ~/Notes --check               # says how it is doing; exits 1 when something is wrong
 ```
 
-`--setup codex` prints a block for Codex's settings file, `~/.codex/config.toml` (`.codex\config.toml` in your user folder on Windows): a stdio server that runs `kasten-mcp` with its full path and your vault in `KASTEN_VAULT`. It only prints; paste it in yourself.
+`--setup codex` prints a block for Codex's settings file, `~/.codex/config.toml` (`.codex\config.toml` in your user folder on Windows): a stdio server that runs `kasten-mcp` with its full path and your vault in `KASTEN_VAULT`. Without `--write` it only prints. `--write` and `--remove` work for Claude Desktop, Cursor and Codex and change nothing else in their files; for Claude Code you get its own `claude mcp` line to run.
+
+**An agent in a terminal** needs no connection: it uses the same tools through the `kastenflow` command, under the same rules. See [MCP tools](mcp-tools.md#from-a-terminal).
 
 ### Working with an outside AI
 
@@ -794,7 +798,7 @@ An AI in Claude Desktop, Claude Code or Codex works in your vault only through K
 
 Skills are pages you keep for your AI: how you want pages written, how slides should look, and what it should know about you. Choose **Set up Skills** in the Projects view or the palette. It makes a **Skills** project with a `#skill` tag database (**Kind**: skill, style or memory; **For**: pages, slides, boards, diagrams or any; **Status**: active or draft; **Example**: a link) with a table view, and three starter pages. Run it again and it adds only what is missing. Edit the pages like any other; a draft is not followed.
 
-Agents are told to read the active skills before they write pages, slides or boards, through the `skills` tool and the `kasten://skills` resource. An agent's change to a skill page waits for your review in Review and Balanced modes and is made at once in Autonomous. See [MCP tools](mcp-tools.md#skills-styles-and-memory).
+Agents are told to read the active skills before they write pages, slides or boards, through the `skills` tool and the `kasten://skills` resource, and are reminded with their first change. **Ask AI**, **Continue writing** and the AI actions that write in a page follow the active skills for pages too. An agent's change to a skill page waits for your review in Review and Balanced modes and is made at once in Autonomous. See [MCP tools](mcp-tools.md#skills-styles-and-memory).
 
 ### Routines and what agents did today
 
