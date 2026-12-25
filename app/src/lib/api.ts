@@ -138,10 +138,15 @@ export async function revealInFolder(path?: string): Promise<void> {
   await invoke<void>("reveal_in_folder", { path: path ?? null });
 }
 
-/** Copies files dropped on the window into the app's cache, outside the
- * vault, for Import to look at; returns that folder. */
-export async function stageDrop(name: string, files: { rel: string; data: number[] }[]): Promise<string> {
-  return invoke<string>("stage_drop", { name, files });
+/** Makes a folder in the app's cache, outside the vault, for files dropped on
+ * the window, for Import to look at; returns it. */
+export async function startDrop(name: string): Promise<string> {
+  return invoke<string>("start_drop", { name });
+}
+
+/** Adds the next piece of a dropped file to the folder `startDrop` made. */
+export async function dropPiece(folder: string, rel: string, first: boolean, bytes: Uint8Array): Promise<void> {
+  await invoke<void>("drop_piece", bytes, { headers: { "x-folder": encodeURIComponent(folder), "x-rel": encodeURIComponent(rel), ...(first ? { "x-first": "1" } : {}) } });
 }
 
 /** Resolves once the app has opened the vault; rejects with why it could

@@ -2,7 +2,7 @@
 //! write, the import as one commit, and undoing it, or any one commit, as a
 //! new one. The window hears how far a long one is, and can stop it.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant as Clock};
@@ -68,20 +68,25 @@ impl<'a> Teller<'a> {
     }
 }
 
-/// The folder to read: the one named, or a zip's files unpacked.
-fn ready(app: &AppHandle, source: &str, teller: &Teller) -> Result<PathBuf, String> {
+/// The folder to read: the one named, or a zip's files unpacked, whose
+/// entries that were not go into `options` to be named.
+fn ready(
+    app: &AppHandle,
+    source: &str,
+    options: &mut ImportOptions,
+    teller: &Teller,
+) -> Result<PathBuf, String> {
     let source = folder(source);
     if !import_zip::is_zip(&source) {
         return Ok(source);
     }
     let cache = app.path().app_cache_dir().map_err(|e| e.to_string())?;
-    unzipped(&source, &cache.join("imports"), teller)
-}
-
-fn unzipped(source: &Path, cache: &Path, teller: &Teller) -> Result<PathBuf, String> {
-    import_zip::unpack(source, cache, import_zip::LIMITS, &|done, total| {
+    let cache = cache.join("imports");
+    let done = import_zip::unpack(&source, &cache, import_zip::LIMITS, &|done, total| {
         teller.tell("unpacking", done, total)
-    })
+    })?;
+    options.left_out = done.left_out;
+    Ok(done.folder)
 }
 
 /// A folder as a person types or pastes it: quotes around it (as Windows'
@@ -108,10 +113,10 @@ pub fn plan_import(
     state: State<'_, OpenVault>,
     stop: State<'_, ImportStop>,
     source: String,
-    options: ImportOptions,
+    mut options: ImportOptions,
 ) -> Result<ImportSummary, String> {
     let teller = Teller::new(&app, &stop);
-    let folder = ready(&app, &source, &teller)?;
+    let folder = ready(&app, &source, &mut options, &teller)?;
     state.run(|k| k.plan_import_watched(&folder, &options, Instant::now(), &|p| teller.step(p)))
 }
 
@@ -121,10 +126,10 @@ pub fn import_notes(
     state: State<'_, OpenVault>,
     stop: State<'_, ImportStop>,
     source: String,
-    options: ImportOptions,
+    mut options: ImportOptions,
 ) -> Result<Imported, String> {
     let teller = Teller::new(&app, &stop);
-    let folder = ready(&app, &source, &teller)?;
+    let folder = ready(&app, &source, &mut options, &teller)?;
     state.run(|k| {
         k.import_watched(&HUMAN, &folder, &options, Instant::now(), &|p| {
             teller.step(p)
