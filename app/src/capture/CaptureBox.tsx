@@ -149,7 +149,7 @@ export function CaptureBox({ host }: { host: CaptureHost }) {
   /** A form is filled in on its page: what is written here begins its entry, when it has none yet. */
   const fill = async (form: FoundForm) => {
     const { beginWith } = await import("../features/forms/drafts");
-    if (text.trim() && beginWith(form.page, form.spec.tag, text)) write("");
+    if (text.trim() && beginWith(form.page, form.tag, text)) write("");
     if (host.form) host.form(form.path);
     else host.done({ path: form.path, title: form.title, place: form.title, open: true });
   };

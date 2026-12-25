@@ -80,6 +80,6 @@ describe("the lines of a form", () => {
   });
 
   test("are found in a page, and only as a widget", () => {
-    expect(formsIn("Hi\n\n```widget\nform\ntag: book\n```\n\n```widget\nclock\n```\n\n```yaml\nform\ntag: no\n```\n").map((f) => f.tag)).toEqual(["book"]);
+    expect(formsIn("Hi\n\n```widget\nform\ntag: book\n```\n\n```widget\nclock\n```\n\n```yaml\nform\ntag: no\n```\n")).toEqual(["book"]);
   });
 });

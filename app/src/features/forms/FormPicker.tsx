@@ -55,7 +55,7 @@ export function FormPicker({ tag, project, onClose }: { tag: string | null; proj
     const fits = (row: Row) => !q || `${row.label} ${row.detail}`.toLowerCase().includes(q);
     if (choosesTag) return (schemas ?? []).map((s): Row => ({ id: s.name, label: `#${s.name}`, detail: `${s.properties.length} ${s.properties.length === 1 ? "property" : "properties"}`, run: then(() => void makeForm(s.name, project)) })).filter(fits);
     if (forms === null) return [];
-    const found = forms.map((form): Row => ({ id: form.path, label: form.title, detail: form.spec.tag ? `#${form.spec.tag}` : "", run: then(() => openForm(form.path)) })).filter(fits);
+    const found = forms.map((form): Row => ({ id: form.path, label: form.title, detail: form.tag ? `#${form.tag}` : "", run: then(() => openForm(form.path)) })).filter(fits);
     const fresh: Row = { id: "new", label: tag ? `New form for #${tag}` : "New form…", detail: "", fresh: true, run: tag ? then(() => void makeForm(tag, project)) : () => (setMaking(true), setQuery(""), setActive(0)) };
     return [...found, fresh];
   }, [choosesTag, forms, schemas, query, tag, project, onClose]);
