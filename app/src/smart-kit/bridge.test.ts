@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BRIDGE_ERROR_CODES, WRITE_KINDS, isBridgeError, parseBridgeRequest, type BridgeKind } from "../lib/vault/smart-types";
+import { BRIDGE_ERROR_CODES, WRITE_KINDS, type BridgeKind } from "../lib/vault/smart-types";
+import { isBridgeError, parseBridgeRequest } from "../lib/vault/smart-parse";
 import { fakeHost, flush, loadKit, type Kit } from "./test-support/env";
 
 let kit: Kit;

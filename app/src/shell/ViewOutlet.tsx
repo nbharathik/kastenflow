@@ -4,9 +4,8 @@ import { LazyBoard } from "../features/boards/canvas/LazyBoard";
 import { WithClashLine } from "../features/clashes/ClashLine";
 import { LazyDeck } from "../features/slides/LazyDeck";
 import { LazyNotePage } from "../features/workspace/page/LazyNotePage";
-import { Home } from "../features/home/Home";
 import { howFromView, useWorkspace, type Place } from "../features/workspace/store";
-import { AgentsView, AutomationsView, BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, PublishedView, ReferencesView, Review, ReviewScreens, SearchView, SkillsView, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
+import { AgentsView, AutomationsView, BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, Home, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, PublishedView, ReferencesView, Review, ReviewScreens, SearchView, SkillsView, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
 import { viewById } from "../plugins/contributions";
 import { PluginOffView } from "../plugins/OffView";
 import { usePlugins, usePluginsVersion } from "../plugins/registry";
@@ -85,11 +84,11 @@ function View({ place }: { place: Place }) {
     if (plugin) return <plugin.lazy waiting={waiting} place={place} />;
     // A plugin that was turned off shows its file as a row with the button that turns it on; one just turned on is on its way; one that is gone leaves its tabs on Home.
     if (choice === false) return <PluginOffView view={place.view} path={place.path} />;
-    return choice === true ? null : <Home />;
+    return choice === true ? null : <Home waiting={waiting} />;
   }
   switch (place.view) {
     case "home":
-      return <Home />;
+      return <Home waiting={waiting} />;
     case "page":
       // Not keyed by path: a rename moves the open page, which keeps its
       // editor and caret; another page reloads inside it.
@@ -128,7 +127,7 @@ function View({ place }: { place: Place }) {
       // Around the page it was opened from, when it names one.
       return <GraphView waiting={waiting} key={place.path ?? ""} path={place.path} />;
     case "overview":
-      return place.path ? <ProjectOverview waiting={waiting} key={place.path} path={place.path} /> : <Home />;
+      return place.path ? <ProjectOverview waiting={waiting} key={place.path} path={place.path} /> : <Home waiting={waiting} />;
     case "projects":
       return <ProjectsHub waiting={waiting} />;
     case "web":
@@ -154,6 +153,6 @@ function View({ place }: { place: Place }) {
     case "skills":
       return <SkillsView waiting={waiting} />;
     default:
-      return <Home />;
+      return <Home waiting={waiting} />;
   }
 }

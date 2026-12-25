@@ -30,6 +30,7 @@ import * as tabs from "./tabs";
 import { findByTitle, noteAt } from "./tree";
 import { forgetSteps, offered, type Say } from "./undo";
 import { keepYesterday } from "./earlier";
+import { homePins } from "../home/home-pins";
 import { worked } from "./worked";
 import { openVaultWindow, ownShare, readLists } from "./vault-window";
 import { withDrafts } from "./with-drafts";
@@ -133,7 +134,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       if (get().client !== client) return;
       const { kept, fresh } = client ? openVaultWindow(client.label, id) : { kept: null, fresh: false };
       // What was worked on in it, for the first frame of Home.
-      if (client) worked();
+      if (client) {
+        worked();
+        homePins();
+      }
       if (kept) {
         const { layout, stack, stackOpen } = readLayout(kept);
         // Someone may have gone somewhere while the vault was opening: that stays in front.

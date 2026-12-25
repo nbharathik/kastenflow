@@ -174,7 +174,7 @@ fn a_call_that_never_ran_is_answered_as_not_run_and_never_run_afterwards() {
     let sent = model.sent();
     let back = results(&sent[0][2]);
     assert_eq!(back[0].id, "call_1");
-    assert!(back[0].is_error && back[0].content.starts_with("Not run: the app closed"));
+    assert!(back[0].is_error && back[0].content.starts_with("No result: the app closed"));
 }
 
 #[test]
@@ -327,6 +327,44 @@ fn a_chat_with_a_damaged_file_is_skipped_and_the_name_is_free_again() {
 }
 
 #[test]
+fn a_change_made_before_the_app_went_is_known_as_made_when_the_chat_goes_on() {
+    let v = vault();
+    let data = Scratch::new();
+    let chats = open(&data, &v);
+    let capture = |words: &str| ("capture", json!({"markdown": words}));
+    let model = Fake::new(vec![Step::Reply(
+        "",
+        vec![capture("First"), capture("Second"), capture("Third")],
+        Stop::Tools,
+    )]);
+    // The computer goes down as the second change begins: what is on disk then is all there is.
+    let left = Arc::new(Mutex::new(None));
+    let (store, kept) = (store_of(&data, &v), Arc::clone(&left));
+    let seen = Seen::with(move |e| {
+        if e.tool.as_ref().is_some_and(|t| t.id == "call_1_1") {
+            *kept.lock().unwrap() = store.load("c1");
+        }
+    });
+    let asked = ChatRequest {
+        writes: WriteMode::Direct,
+        ..request("c1", "Capture three things")
+    };
+    turn(&chats, &v, &model, &seen, asked);
+    let record = left.lock().unwrap().take().unwrap();
+    store_of(&data, &v).save(&record).unwrap();
+
+    let again = open(&data, &v);
+    let next = Fake::new(vec![]);
+    go_on(&again, &v, &next, &Seen::new());
+    let sent = next.sent();
+    let back = results(&sent[0][2]);
+    assert_eq!(back.len(), 3);
+    assert!(!back[0].is_error, "{}", back[0].content);
+    assert!(back[1].content.contains("may have been done already"));
+    assert!(back[2].content.starts_with("Not run: the app closed"));
+}
+
+#[test]
 fn staged_changes_come_back_with_the_chat() {
     let v = vault();
     let data = Scratch::new();
@@ -348,7 +386,11 @@ fn staged_changes_come_back_with_the_chat() {
     assert!(!staged.is_empty());
 
     let again = open(&data, &v);
-    again.loaded("c1", &v.kasten).unwrap();
+    let loaded = again.loaded("c1", &v.kasten).unwrap();
+    assert_eq!(
+        loaded.changes.count, 1,
+        "said to a window that never heard of it"
+    );
     let back = again.changes("c1").unwrap().lock().unwrap().clone();
     assert_eq!(back, staged, "the same set, read from the vault's cache");
     // A chat with changes waiting cannot be deleted.

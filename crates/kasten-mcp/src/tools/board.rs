@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use super::as_json;
 use super::lookup::Lookup;
+use super::structure::project_folder;
 use crate::board_help::BOARD_HELP;
 use crate::params::*;
 
@@ -69,10 +70,10 @@ pub(crate) fn board_json(view: &BoardView) -> Result<Value> {
     Ok(board)
 }
 
-pub(crate) fn create_board(_: &dyn Lookup, a: CreateBoardArgs) -> Result<AgentOp> {
+pub(crate) fn create_board(k: &dyn Lookup, a: CreateBoardArgs) -> Result<AgentOp> {
     Ok(AgentOp::CreateBoard {
         title: a.title,
-        project: a.project,
+        project: project_folder(k, a.project)?,
     })
 }
 

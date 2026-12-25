@@ -628,3 +628,26 @@ fn what_an_agent_makes_never_lands_in_the_folder() {
     assert!(k.automations().unwrap().is_empty());
     assert!(!k.root().join("automations").exists());
 }
+
+#[test]
+fn the_examples_are_the_ones_the_window_offers() {
+    #[derive(serde::Deserialize)]
+    struct Shared {
+        id: String,
+        line: String,
+        draft: Draft,
+    }
+    let file = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fixtures/automations/starters.json"
+    );
+    let shared: Vec<Shared> =
+        serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    let ours = kasten_core::automation::starters::starters();
+    assert_eq!(ours.len(), shared.len());
+    for (ours, shared) in ours.into_iter().zip(shared) {
+        assert_eq!((ours.id, ours.about), (shared.id, shared.line));
+        assert_eq!(ours.title, shared.draft.title);
+        assert_eq!(ours.draft, shared.draft);
+    }
+}

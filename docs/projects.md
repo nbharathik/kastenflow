@@ -161,9 +161,9 @@ the trash, under **More setups…**.
 
 ## Copy a project to another vault
 
-**Export project…** in a project's menu opens the export window. Its choice **Folder** writes the project into a folder outside the vault,
-with the pictures and PDFs it uses and the works it cites. You see what goes in first. Its
-history, your chats and your settings are not part of it.
+**Export project…** in a project's menu opens the export window. Its choice **Folder**
+writes the project into a folder outside the vault, with the pictures and PDFs it uses and the
+works it cites. You see what goes in first. Its history, your chats and your settings are not part of it.
 
 To bring it in, choose **Import notes…** in `Ctrl+K` and then **KastenFlow**. Nothing in the
 vault is overwritten: the preview says what will be renamed or kept.

@@ -64,7 +64,7 @@ function factsOf({ last, next, on, waiting }: Automation) {
           </span>,
         ]
       : []),
-    ...(on && next !== null ? [<span key="next">Next {momentWords(next)}</span>] : []),
+    ...(on && next !== null ? [<span key="next">Next run {momentWords(next)}</span>] : []),
     ...(waiting > 0 ? [<span key="waiting" className="text-warning">{`${waiting} ${waiting === 1 ? "waits" : "wait"} for you`}</span>] : []),
   ];
 }

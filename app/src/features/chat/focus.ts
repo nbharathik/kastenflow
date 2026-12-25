@@ -6,7 +6,7 @@
 
 import { useShell } from "../../lib/store";
 import { isShown } from "../../shell/visible-dom";
-import { placeOf, returnTo, type Place } from "../../ui/place";
+import { focusIsLost, placeOf, returnTo, type Place } from "../../ui/place";
 import { useWorkspace } from "../workspace/store";
 import { activeTab } from "../workspace/tabs";
 
@@ -121,6 +121,13 @@ export function stopCatching(): void {
 /** Whether the box was asked for and is not there yet. */
 export const boxIsWanted = (): boolean => catcher !== null;
 
+/** Puts the cursor in `box`, after words that were put there for the person to go on with ("My question: "). */
+function enter(box: HTMLTextAreaElement): void {
+  box.focus({ preventScroll: true });
+  // A browser starts at the front of a box nobody has been in yet.
+  if (box.value && box.selectionEnd === 0) box.setSelectionRange(box.value.length, box.value.length);
+}
+
 /** Called by a message box as it appears or can be written in: it gets the cursor, and `give` what was typed meanwhile, when it was asked for. */
 export function takeWantedBox(box: HTMLTextAreaElement, give: (words: string) => void): void {
   if ((!catcher && !kept) || box.disabled || box.closest(OWN) || !isShown(box)) return;
@@ -128,13 +135,14 @@ export function takeWantedBox(box: HTMLTextAreaElement, give: (words: string) =>
   const words = kept + dropCatcher();
   kept = "";
   if (words) give(words);
-  if (had) box.focus({ preventScroll: true });
+  if (had) enter(box);
 }
 
 /** There is no box to write in (no AI is set up): the first thing to press gets the focus instead. */
 export function giveUpBox(chat: HTMLElement): void {
-  if (!catcher) return;
-  const had = document.activeElement === catcher;
+  const now = document.activeElement;
+  // The box may have the cursor already: it could be written in until the list of AIs was read.
+  const had = now !== null && (now === catcher || (chat.contains(now) && now.matches(BOX)));
   stopWaiting();
   if (had) chat.querySelector<HTMLElement>(".kasten-chat-empty button")?.focus();
 }
@@ -148,9 +156,15 @@ export function focusComposer(): void {
     if (box.closest(".kasten-chat-dock") && !useShell.getState().chatOpen) {
       useShell.getState().toggleChat(true);
       // It takes no focus until it is drawn as open again.
-      requestAnimationFrame(() => box.focus());
+      requestAnimationFrame(() => enter(box));
     }
-    return box.focus();
+    enter(box);
+    // A chat started in the same breath brings a box of its own, and this one goes with the cursor in it.
+    requestAnimationFrame(() => {
+      const next = !box.isConnected && focusIsLost() ? chatBox() : null;
+      if (next) enter(next);
+    });
+    return;
   }
   rememberPage();
   // No AI is set up: the way to do so is what there is to press.

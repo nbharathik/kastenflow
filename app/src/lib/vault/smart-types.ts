@@ -3,7 +3,7 @@
 // index.html, scripts, styles, data/*.json, assets/). It runs in a sandboxed
 // frame loaded from `smart://` (see `kitUrl`, `SMART_CSP`) and talks
 // to the app only through the messages below. These types mirror, field for field,
-// crates/kasten-core/src/smart/. `parseBridgeRequest` is the schema check the app
+// crates/kasten-core/src/smart/. `parseBridgeRequest` (smart-parse.ts) is the schema check the app
 // runs on everything a page sends.
 //
 // Page to app, `{ id, kind, args }` (50 calls a second, answers up to 2 MB):
@@ -47,4 +47,3 @@
 // `console.error`) go to the app as `report`, which keeps the last 50 per page.
 
 export * from "./smart-contract";
-export { isBridgeError, parseBridgeRequest, requestIdOf } from "./smart-parse";

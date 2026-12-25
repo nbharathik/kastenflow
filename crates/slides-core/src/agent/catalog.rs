@@ -79,7 +79,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "create_deck",
             false,
-            "Makes a new deck from a Markdown outline. `# Title` names the deck and each `## Slide title` starts a slide; the blocks under it, separated by blank lines, choose its layout (a list of dates: a timeline; a numbered list of short points: steps; a table; a `>` quote; a title that is a figure, such as `73%`; a picture `![alt](assets/x.png)`; a fenced block: code; two lists: two columns; nothing: a section). `<!-- layout: name -->` after a title names a layout or a design (see build_deck); `Notes:` starts speaker notes. Answers with a picture of every slide. A deck is never replaced.",
+            "Makes a new deck from a Markdown outline. `# Title` names the deck and each `## Slide title` starts a slide; the blocks under it, separated by blank lines, choose its layout (a list of dates: a timeline; a numbered list of short points: steps; a table; a `>` quote; a title that is a figure, such as `73%`; a picture `![alt](assets/x.png)`; a fenced block: code; two lists: two columns; nothing: a section). `<!-- layout: name -->` after a title names a layout or a design (see build_deck); a line with only `Notes:` starts speaker notes. Answers with a picture of every slide. A deck is never replaced.",
             object(
                 json!({
                     "outline": { "type": "string", "description": "The deck as Markdown." },
