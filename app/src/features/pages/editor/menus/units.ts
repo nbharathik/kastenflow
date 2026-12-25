@@ -15,7 +15,7 @@ export interface BlockAt {
 /** Blocks whose insides move with them: no handle of their own inside. */
 const WHOLE = new Set(["table", "blockquote", "code_block"]);
 /** Blocks whose children each get a handle. */
-const HOLDERS = new Set(["doc", "toggle", "callout", "column"]);
+export const HOLDERS = new Set(["doc", "toggle", "callout", "column"]);
 const LISTS = new Set(["bullet_list", "ordered_list"]);
 
 export const isList = (node: Node) => LISTS.has(node.type.name);
@@ -68,6 +68,9 @@ export function outerUnit(doc: Node, at: BlockAt): BlockAt | null {
 /** How far left of a level's insides, in pixels, a dragged block goes out of it. */
 export const STEP = 12;
 
+/** Holders whose first block can be their first line: above it is above them, for a block held left of it. */
+const UNTITLED = new Set(["blockquote", "callout"]);
+
 export interface Gap {
   /** Where the block lands. */
   pos: number;
@@ -78,7 +81,8 @@ export interface Gap {
 
 /**
  * Where a block dropped on one side of `unit` lands. After the last block
- * of a list, toggle or callout, and before the first item of a list, a
+ * of a list, toggle or callout, and before the first item of a list or the
+ * first line of a quote, a
  * block held more than STEP left of those insides (`inset`, in pixels)
  * lands outside instead, one level at a time, so a paragraph dragged to
  * the end of a list stays a paragraph unless it is moved in.
@@ -90,7 +94,7 @@ export function dropGap(doc: Node, unit: BlockAt, after: boolean, inset: (at: Bl
     const index = $pos.index();
     const outer = outerUnit(doc, at);
     // Above a list's first item is above the list, when the list is a block of its own.
-    const edge = after ? index === $pos.parent.childCount - 1 : index === 0 && isList($pos.parent) && outer?.node === $pos.parent;
+    const edge = after ? index === $pos.parent.childCount - 1 : index === 0 && ((isList($pos.parent) && outer?.node === $pos.parent) || UNTITLED.has($pos.parent.type.name));
     if (!edge || !outer || inset(at) <= STEP) break;
     at = outer;
   }

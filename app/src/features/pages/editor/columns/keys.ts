@@ -9,6 +9,7 @@ import { keydownHandler } from "@milkdown/kit/prose/keymap";
 import { NodeSelection, Plugin, PluginKey } from "@milkdown/kit/prose/state";
 import { $prose } from "@milkdown/kit/utils";
 
+import { tableAround } from "../tables/ops";
 import { moveAcross } from "./ops";
 
 const mac = () => typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
@@ -24,6 +25,8 @@ export const columnsKeys = $prose(() => {
       handleKeyDown(view, event) {
         // Option+Shift+Arrow selects by word on a Mac, where it moves a selected block only.
         if (mac() && event.altKey && !(view.state.selection instanceof NodeSelection)) return false;
+        // In a table they move its columns (tables/move-keys.ts).
+        if (!(view.state.selection instanceof NodeSelection) && tableAround(view.state)) return false;
         return handle(view, event);
       },
     },
