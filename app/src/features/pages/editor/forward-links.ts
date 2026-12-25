@@ -32,6 +32,7 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     createDiagram: (title) => current()?.createDiagram?.(title) ?? Promise.resolve(null),
     mountDiagram: (host, path) => current()?.mountDiagram?.(host, path) ?? (() => {}),
     openDiagram: (path, how) => current()?.openDiagram?.(path, how),
+    mountAnimation: (host, path, how) => current()?.mountAnimation?.(host, path, how) ?? (() => {}),
     mountSmart: (host, spec) => current()?.mountSmart?.(host, spec) ?? (() => {}),
     smartOff: () => current()?.smartOff?.() ?? null,
     smartStarters: (then) => current()?.smartStarters?.(then) ?? [],

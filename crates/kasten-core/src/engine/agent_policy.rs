@@ -219,6 +219,10 @@ impl Kasten {
                     out.extend(self.parity_projects(each)?);
                 }
             }
+            // It changes what the pages, boards and decks that show it look like.
+            AgentOp::EditAnimation { path, .. } => {
+                out.extend(self.animation_projects(path)?);
+            }
             other => out.extend(self.parity_projects(other)?),
         }
         Ok(out)

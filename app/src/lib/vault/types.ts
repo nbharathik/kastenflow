@@ -95,7 +95,7 @@ export type { DiagramFile, DiagramInfo, DiagramMoved, DiagramOps, DiagramPreview
 export type { AnimationDoc, AnimationInfo, AnimationOps, NewAnimation } from "./animation-types";
 
 // The gallery's pictures: see asset-types.ts.
-export type { AddedAsset, AssetEdit, AssetInfo, AssetOps, AssetSourceName, AssetUsage, ClipRect, DeckUse, NewAsset, PdfClip, SlideUse, UsePlace } from "./asset-types";
+export type { AddedAsset, AssetEdit, AssetInfo, AssetOps, AssetSourceName, AssetUsage, ClipRect, DeckUse, NewAsset, PdfClip, SlideUse, TableFile, UsePlace } from "./asset-types";
 
 // Whiteboards: see board-types.ts.
 export type { BoardAdded, BoardApplied, BoardChange, BoardDrawing, BoardEdge, BoardEnd, BoardInfo, BoardMoved, BoardNode, BoardSide, BoardSource, BoardView, LineStyle, RawItems, ShapeKind, SourceBranch } from "./board-types";

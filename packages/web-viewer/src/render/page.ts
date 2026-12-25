@@ -177,9 +177,12 @@ function build(root: Md, src: string, ask: Resolver): Page {
   }
 
   function figureOf(url: string, alt: string, caption: string): Block {
-    // The editor keeps a picture's size where its alt text would be.
-    const size = /^\d+\.\d{2}$/.test(alt) ? Number(alt) : 0;
-    return { type: "figure", picture: pictureOf(url, ask), alt: size ? "" : alt, caption, scale: size > 0 ? Math.min(size, 10) : 1 };
+    // The editor keeps a picture's size where its alt text would be, and an animation's behind its title.
+    const behind = /\.animation\.svg$/i.test(url) ? /^(.*)\|(\d+\.\d{2})$/s.exec(alt) : null;
+    const only = /^\d+\.\d{2}$/.test(alt);
+    const words = behind ? behind[1]! : only ? "" : alt;
+    const size = Number(behind ? behind[2] : only ? alt : 0);
+    return { type: "figure", picture: pictureOf(url, ask), alt: words, caption, scale: size > 0 ? Math.min(size, 10) : 1 };
   }
 
   /** A callout's title or a toggle's summary, which are one line of Markdown. */

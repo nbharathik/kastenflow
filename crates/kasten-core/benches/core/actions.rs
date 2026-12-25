@@ -3,7 +3,7 @@
 //! should grow with the notes (KASTEN_BENCH_NOTES) or the entries of history.
 
 use criterion::Criterion;
-use kasten_core::history::Actor;
+use kasten_core::history::{Actor, History};
 use kasten_core::{Instant, frontmatter};
 
 use super::saves::{Typist, app_engine};
@@ -46,6 +46,13 @@ pub fn group(c: &mut Criterion) {
     group.bench_function("backlinks", |b| b.iter(|| k.backlinks(&old).unwrap()));
     group.bench_function("history of a page", |b| {
         b.iter(|| k.log(Some(&old), 100).unwrap())
+    });
+    // What the first look costs: nothing is kept yet.
+    group.bench_function("history of a page, first look", |b| {
+        b.iter(|| {
+            let fresh = History::open(k.root()).unwrap().unwrap();
+            fresh.log(Some(&old), 100).unwrap()
+        })
     });
     group.bench_function("history of a page after a commit", |b| {
         b.iter_batched(
