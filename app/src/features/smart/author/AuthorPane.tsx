@@ -146,7 +146,7 @@ export function AuthorPane({ pagePath, pageId, title, backend, author }: Props) 
             <SmartLoading />
           ) : waits ? (
             // Whoever has read the code decides here, beside it.
-            <AllowRun madeBy={waits.madeBy ?? "an agent"} unknownMaker={waits.unknownMaker} writtenOutside={waits.writtenOutside} vaultBlocked={waits.vaultBlocked} changed={waits.changed} onAllow={() => void trust.allow()} busy={trust.busy} problem={trust.problem} />
+            <AllowRun madeBy={waits.madeBy ?? "an agent"} unknownMaker={waits.unknownMaker} writtenOutside={waits.writtenOutside} elsewhere={waits.elsewhere} vaultBlocked={waits.vaultBlocked} changed={waits.changed} onAllow={() => void trust.allow()} busy={trust.busy} problem={trust.problem} />
           ) : (
             <SmartFrame pagePath={pagePath} pageId={pageId} title={title} backend={asked} fill showErrors={false} reloadKey={`code:${reload}`} onErrors={onErrors} />
           )}
