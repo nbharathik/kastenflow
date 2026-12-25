@@ -2,7 +2,7 @@
 // kasten-core op (app/src-tauri/src/commands/notes.rs).
 
 import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { UnlistenFn } from "@tauri-apps/api/event";
 
 import { listenHere } from "../listen-here";
 import { tauriAgentModes } from "./agent-mode-tauri";
@@ -18,6 +18,7 @@ import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
 import type { Happened } from "./happened-types";
 import { tauriHealth } from "./health-tauri";
+import { tauriDesk } from "./desk-types";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriSearch } from "./search-tauri";
 import { tauriJournals } from "./journal-tauri";
@@ -53,6 +54,7 @@ import type {
   DeckSaved,
   DeckMoved,
   DecksSaved,
+  SlidesFound,
   Digest,
   Highlight,
   Hit,
@@ -161,6 +163,7 @@ export function tauriVault(label: string): VaultClient {
     version: (rev, path) => invoke<string | null>("note_version", { rev, path }),
     restoreVersion: (path, rev) => invoke<NoteFile>("restore_version", { path, rev }),
     nameVersion: (path, label, rev) => invoke<string>("name_version", { path, label, rev: rev ?? null }),
+    namedVersions: (path) => invoke<CommitInfo[]>("named_versions", { path }),
     restoreVault: (rev) => invoke<VaultRestore>("restore_vault", { rev }),
     commitEdits: () => invoke<string | null>("commit_edits"),
     status: () => invoke<VaultStatus>("vault_status"),
@@ -232,6 +235,7 @@ export function tauriVault(label: string): VaultClient {
     boardsWith: (path) => invoke<BoardInfo[]>("boards_with", { path }),
     decks: () => invoke<DeckInfo[]>("list_decks"),
     deck: (path) => invoke<DeckFile>("read_deck", { path }),
+    searchSlides: (ask) => invoke<SlidesFound>("search_slides", { ask }),
     references: () => invoke<string>("references"),
     createDeck: (title, project, text, copyScriptsFrom) => invoke<string>("create_deck", { title, project, text, copyScriptsFrom: copyScriptsFrom ?? null }),
     moveDeck: (path, project) => invoke<DeckMoved>("move_deck", { path, project }),
@@ -265,7 +269,7 @@ export function tauriVault(label: string): VaultClient {
     importNotes: (source, options) => invoke<Imported>("import_notes", { source, options }),
     cancelImport: () => invoke("cancel_import"),
     onImportProgress: (heard) => {
-      const stop = listen<ImportProgress>("import-progress", (e) => heard(e.payload));
+      const stop = listenHere<ImportProgress>("import-progress", (e) => heard(e.payload));
       return () => void stop.then((fn) => fn(), () => {});
     },
     undoCommit: (commit, watched = false) => invoke<Undone>("undo_commit", { commit, watched }),
@@ -289,6 +293,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriHealth,
     ...tauriAutomations,
     ...tauriRescue,
+    ...tauriDesk,
     ...tauriSearch,
     ...tauriAgentModes,
     ...tauriAgentsNow,

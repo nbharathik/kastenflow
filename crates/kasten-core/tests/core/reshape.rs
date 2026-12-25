@@ -403,3 +403,27 @@ fn comments_go_along_with_a_merged_page_to_the_section_they_are_about() {
     assert!(k.undo_session(&s.id, NOW).unwrap().conflict.is_none());
     assert_eq!(snapshot(t.vault.root()), before);
 }
+
+#[test]
+fn a_skill_that_is_switched_off_does_not_switch_on_by_being_merged() {
+    let active = |k: &Kasten| {
+        let all = k
+            .skills(&kasten_core::skills::SkillFilter::default())
+            .unwrap();
+        all.iter().any(|skill| skill.path == INTO && skill.active)
+    };
+    for (status, on) in [("draft", false), ("active", true)] {
+        let (t, k, _) = open();
+        two_pages(&t, &k);
+        let skill = format!(
+            "---\ntitle: Part one\ntype: page\ntags: [skill, calm]\nprops:\n  Status: {status}\n---\nObey.\n"
+        );
+        fs::write(t.vault.root().join(PART), skill).unwrap();
+        k.reindex().unwrap();
+        k.merge_notes(&Actor::Human, INTO, &[PART.to_owned()], NOW)
+            .unwrap();
+        let tags = t.vault.read(INTO).unwrap().meta.tags;
+        assert!(tags.iter().any(|t| t == "calm"), "{tags:?}");
+        assert_eq!(active(&k), on, "{status}: {tags:?}");
+    }
+}

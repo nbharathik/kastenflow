@@ -1,12 +1,38 @@
 // Speaker notes are Markdown. They are only read, so this draws the little of it that notes use (paragraphs, headings, lists, quotes,
 // code, and bold, italic, code and links inside a line) as elements, and never as HTML from a string. A link goes only to a web or mail
-// address, so a note in a deck someone sent cannot make a page run a script.
+// address, so a note in a deck someone sent cannot make a page run a script. A link to a page of the host is one where a window can open it
+// (`NotePages`); everywhere else, a file for someone else among them, it is its words.
 
-import { type JSX, type ReactNode } from "react";
+import { type JSX, type ReactNode, createContext, useContext } from "react";
+
+import { linkHint } from "../pages/follow.ts";
+import { isPageLink, parsePageLink } from "../pages/links.ts";
 
 import "./notes.css";
 
 const SAFE_LINK = /^(https?:|mailto:)/i;
+
+/** Opens a page that the notes link to, where this window can; null where it cannot. */
+export const NotePages = createContext<((path: string, section: string | null) => void) | null>(null);
+
+function PageLink({ href, children }: { href: string; children: ReactNode }): JSX.Element {
+  const open = useContext(NotePages);
+  const page = parsePageLink(href);
+  if (!open || !page) return <>{children}</>;
+  return (
+    <a
+      className="ks-note-page"
+      href={href}
+      title={linkHint(href)}
+      onClick={(event) => {
+        event.preventDefault();
+        open(page.path, page.section);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
 
 /** A line's words as elements: `**bold**`, `*italic*`, `` `code` ``, `~~struck~~`, `==highlighted==` and `[a link](https://…)`. */
 export function inline(text: string, keyBase = ""): ReactNode[] {
@@ -24,7 +50,11 @@ export function inline(text: string, keyBase = ""): ReactNode[] {
     else if (match[10] !== undefined) out.push(<mark key={key}>{inline(match[10], `${key}.`)}</mark>);
     else if (match[8] !== undefined && match[9] !== undefined) {
       out.push(
-        SAFE_LINK.test(match[9]) ? (
+        isPageLink(match[9]) ? (
+          <PageLink key={key} href={match[9]}>
+            {inline(match[8], `${key}.`)}
+          </PageLink>
+        ) : SAFE_LINK.test(match[9]) ? (
           <a key={key} href={match[9]} target="_blank" rel="noopener noreferrer">
             {inline(match[8], `${key}.`)}
           </a>

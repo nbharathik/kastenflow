@@ -1,5 +1,6 @@
 //! Speaker notes. The notes of a slide are Markdown in the deck; PowerPoint's
-//! notes are plain paragraphs, so the markers are taken off and the words kept.
+//! notes are plain paragraphs, so the markers are taken off and the words kept. So are the marks
+//! only the app reads: where a click comes, what is highlighted, and links into its own pages.
 
 use crate::cx::Cx;
 use crate::layouts::{open_root, write_tree_header};
@@ -35,6 +36,49 @@ fn link_at(chars: &[char], at: usize) -> Option<(String, String, bool, usize)> {
     Some((words, address, picture, end + 1))
 }
 
+/// Whether an address leads somewhere from a file: on the web, or to a mailbox.
+fn leads_somewhere(address: &str) -> bool {
+    let address = address.trim().to_ascii_lowercase();
+    ["http://", "https://", "mailto:"]
+        .iter()
+        .any(|scheme| address.starts_with(scheme))
+}
+
+/// The lines of notes at the clicks, `[click]`: each is a gap between what is said before and after it. Brackets may
+/// have a backslash before them, and a link that is called click is a link.
+fn at_clicks(line: &str) -> Vec<&str> {
+    const MARK: &str = "[click";
+    let lower = line.to_ascii_lowercase();
+    let mut parts = Vec::new();
+    let (mut from, mut at) = (0, 0);
+    while let Some(found) = lower[at..].find(MARK).map(|i| i + at) {
+        let after = found + MARK.len();
+        let rest = &lower[after..];
+        let end = rest.strip_prefix('\\').unwrap_or(rest).strip_prefix(']');
+        at = after;
+        let Some(rest) = end.filter(|rest| !rest.starts_with('(')) else {
+            continue;
+        };
+        let before = &line[from..found];
+        parts.push(before.strip_suffix('\\').unwrap_or(before));
+        at = lower.len() - rest.len();
+        from = at;
+    }
+    parts.push(&line[from..]);
+    parts
+}
+
+/// The words from `at` to the end of a highlight, `==words==`, and where it ends.
+fn highlight_at(chars: &[char], at: usize) -> Option<(String, usize)> {
+    let is_mark = |i: usize| chars.get(i) == Some(&'=') && chars.get(i + 1) == Some(&'=');
+    let first = chars
+        .get(at + 2)
+        .filter(|c| !c.is_whitespace() && **c != '=');
+    first.filter(|_| is_mark(at))?;
+    let end = at + 2 + chars[at + 2..].iter().position(|c| *c == '=')?;
+    is_mark(end).then(|| (chars[at + 2..end].iter().collect(), end + 2))
+}
+
 /// How many characters of emphasis, strike-through or code marker start at
 /// `chars[at]`; none when it is an ordinary `*` or `_` (a product, a snake_case name).
 fn marker_len(chars: &[char], at: usize) -> usize {
@@ -65,9 +109,12 @@ fn inline(line: &str) -> String {
     while i < chars.len() {
         if let Some((words, address, picture, next)) = link_at(&chars, i) {
             out.push_str(&words);
-            if !picture && !address.is_empty() && address != words {
+            if !picture && leads_somewhere(&address) && address != words {
                 out.push_str(&format!(" ({address})"));
             }
+            i = next;
+        } else if let Some((words, next)) = highlight_at(&chars, i) {
+            out.push_str(&inline(&words));
             i = next;
         } else if chars[i] == '\\' && chars.get(i + 1).is_some_and(char::is_ascii_punctuation) {
             out.push(chars[i + 1]);
@@ -82,35 +129,18 @@ fn inline(line: &str) -> String {
     out
 }
 
-/// The paragraphs of notes: one per line, blank lines kept once as a gap.
-pub fn plain(markdown: &str) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    let mut in_code = false;
-    for raw in markdown.replace("\r\n", "\n").lines() {
-        let line = raw.trim_end();
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            in_code = !in_code;
-            continue;
-        }
-        if in_code {
-            out.push(line.to_owned());
-            continue;
-        }
-        if trimmed.is_empty() {
-            if out.last().is_some_and(|l| !l.is_empty()) {
-                out.push(String::new());
-            }
-            continue;
-        }
-        if is_rule(trimmed) {
-            continue;
-        }
-        let depth = (line.len() - trimmed.len())
-            .div_ceil(2)
-            .min(BULLETS.len() * 3);
-        let indent = "  ".repeat(depth);
-        let text = if let Some(rest) = trimmed
+/// The words of a line outside code, with its bullet or its number; none for a rule, which says nothing.
+fn line_words(line: &str) -> Option<String> {
+    let trimmed = line.trim_start();
+    if is_rule(trimmed) {
+        return None;
+    }
+    let depth = (line.len() - trimmed.len())
+        .div_ceil(2)
+        .min(BULLETS.len() * 3);
+    let indent = "  ".repeat(depth);
+    Some(
+        if let Some(rest) = trimmed
             .trim_start_matches('#')
             .strip_prefix(' ')
             .filter(|_| trimmed.starts_with('#'))
@@ -139,8 +169,35 @@ pub fn plain(markdown: &str) -> Vec<String> {
                 }
                 _ => inline(trimmed),
             }
-        };
-        out.push(text);
+        },
+    )
+}
+
+/// The paragraphs of notes: one per line, blank lines kept once as a gap.
+pub fn plain(markdown: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut in_code = false;
+    for raw in markdown.replace("\r\n", "\n").lines() {
+        let line = raw.trim_end();
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            in_code = !in_code;
+            continue;
+        }
+        if in_code {
+            out.push(line.to_owned());
+            continue;
+        }
+        for (n, said) in at_clicks(line).into_iter().enumerate() {
+            let said = if n > 0 { said.trim() } else { said.trim_end() };
+            let is_empty = said.trim().is_empty();
+            if (n > 0 || is_empty) && out.last().is_some_and(|l| !l.is_empty()) {
+                out.push(String::new());
+            }
+            if !is_empty {
+                out.extend(line_words(said));
+            }
+        }
     }
     while out.last().is_some_and(String::is_empty) {
         out.pop();

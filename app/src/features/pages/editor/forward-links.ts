@@ -29,7 +29,7 @@ export function forwardLinks(current: () => LinkProvider | undefined): LinkProvi
     openBoard: (path, how) => current()?.openBoard?.(path, how),
     decks: () => current()?.decks?.() ?? [],
     createDeck: (title) => current()?.createDeck?.(title) ?? Promise.resolve(null),
-    mountDeck: (host, path) => current()?.mountDeck?.(host, path) ?? (() => {}),
+    mountDeck: (host, path, slide) => current()?.mountDeck?.(host, path, slide) ?? (() => {}),
     openDeck: (path, how) => current()?.openDeck?.(path, how),
     diagrams: () => current()?.diagrams?.() ?? [],
     createDiagram: (title) => current()?.createDiagram?.(title) ?? Promise.resolve(null),

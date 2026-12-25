@@ -22,3 +22,10 @@ describe("the notices on show", () => {
     expect(noticeOf(1, "No answer", { failed: true, again: () => {} }, 0).action?.label).toBe("Try again");
   });
 });
+
+describe("a notice with a second button", () => {
+  it("keeps both", () => {
+    const run = () => {};
+    expect(noticeOf(1, "Copied 2 slides", { action: { label: "Keep", run }, also: { label: "Open", run } }, 0)).toMatchObject({ action: { label: "Keep" }, also: { label: "Open" } });
+  });
+});

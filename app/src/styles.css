@@ -447,12 +447,24 @@ body {
   body,
   #root,
   #root * {
-    height: auto !important;
     max-height: none !important;
     overflow: visible !important;
   }
 
+  /* The window's own parts grow with the page. What is in the page keeps its height: a to-do's box,
+     a picture made smaller. */
+  html,
+  body,
+  #root,
+  #root *:not(svg, .ProseMirror *) {
+    height: auto !important;
+  }
+
   nav[aria-label="Sidebar"],
+  .side-dock,
+  .kasten-tabs,
+  .kasten-ai-corner,
+  .kasten-skip,
   #root header:not(.kasten-page-header),
   footer[role="contentinfo"],
   .kasten-side-panel,

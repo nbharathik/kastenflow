@@ -1,7 +1,9 @@
 import { type DragEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useCalmOrder } from "../../lib/calm-order";
+import { longDay } from "../../lib/dates";
 import { useKeptList } from "../../lib/kept-list";
+import { useToday } from "../../lib/use-today";
 import type { DeckInfo } from "../../lib/vault/types";
 import { PointMenu } from "../../shell/PointMenu";
 import { EmptyState, ErrorState } from "../../ui/States";
@@ -13,6 +15,7 @@ import { usePaneId } from "../workspace/pane-context";
 import { usePrefs } from "../workspace/prefs";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { projects as projectsOf } from "../workspace/tree";
+import { leafThrough } from "./cards/leaf";
 import { duplicateDecks, moveDecks, openBeside, tell, trashDecks } from "./deck-bulk";
 import { renameDeck } from "./deck-actions";
 import { deckMenu, type DeckDeeds } from "./deck-menu";
@@ -21,13 +24,18 @@ import { type DeckSort, sortDecks, writeSort } from "./deck-sort";
 import { DeckGrid } from "./DeckGrid";
 import { DeckPickBar } from "./DeckPickBar";
 import { DeckTools } from "./DeckTools";
+import { DropDecks } from "./DropDecks";
+import { GoOn } from "./GoOn";
 import { type DeckView, readHomeSort, readView, writeView } from "./home-prefs";
 import { KEPT_DECKS } from "./kept-decks";
 import { NewDeck } from "./NewDeck";
 import { NewDeckButton } from "./NewDeckButton";
 import { continueDeck, deckTabs } from "./return-to-slides";
+import { goOnIn, type Leave, leavingKey } from "./sections";
 import { shelfOf } from "./shelf";
+import { StartSection } from "./StartSection";
 import { useDecks } from "./store";
+import { givenDay, KeepGiven, NextTalk, useTalkFacts } from "./talk-day";
 import { useDeckFind } from "./use-deck-find";
 import { useWidth } from "./use-width";
 import "./home.css";
@@ -66,7 +74,22 @@ export function SlidesHome() {
 
   const allProjects = useMemo(() => projectsOf(notes).flatMap((note) => (note.project ? [{ key: note.project, title: note.title }] : [])), [notes]);
   const titles = useMemo(() => new Map(allProjects.map(({ key, title }) => [key, title])), [allProjects]);
-  const find = useDeckFind({ list, notes, titles });
+  const today = useToday();
+  const talks = useTalkFacts();
+  const given = useMemo(
+    () =>
+      new Map(
+        list.flatMap((deck) => {
+          const day = talks.facts.size > 0 ? givenDay(deck, today) : null;
+          return day ? [[deck.path, day] as const] : [];
+        }),
+      ),
+    [list, talks, today],
+  );
+  const givenAt = useCallback((path: string) => (given.has(path) ? Date.parse(given.get(path)!) : null), [given]);
+  const givenWords = useMemo(() => new Map([...given].map(([path, day]) => [path, `given ${longDay(day)}`])), [given]);
+  // Whether a talk was given is asked about only once one was.
+  const find = useDeckFind({ list, notes, titles, given: given.size > 0 ? givenAt : undefined });
   const sorted = useMemo(() => sortDecks(find.found, sort), [find.found, sort]);
   // The decks never move while somebody aims at one: a new order waits until the pointer and the keyboard have left them.
   const { rows: shown, section } = useCalmOrder(sorted, pathOf, `${find.asked} ${sort}`);
@@ -79,17 +102,20 @@ export function SlidesHome() {
     if (paths.length === 1) return void trashOne(paths[0]!);
     if (client) tell(await trashDecks(client, paths.flatMap((path) => byPath.get(path) ?? [])));
   };
+  const columns = view === "list" ? 1 : shelf.columns;
+  const toFilter = useCallback(() => tools.current?.querySelector("input")?.focus(), []);
+  const onLeave = useCallback((to: Leave) => goOnIn(box.current, to), []);
   const keys = useListKeys({
     rows,
     layout: view === "list" ? "list" : "gallery",
-    columns: view === "list" ? 1 : shelf.columns,
+    columns,
     main: true,
     pickable: true,
     onOpen: (path, event) => continueDeck(path, howFrom(event)),
-    // A deck opens beside in a pane of its own, which stays: there is no page that follows the keys.
-    onTick: openBeside,
+    // Space shows a deck large beside the list; several picked ones open in panes of their own.
+    onTick: (paths) => (paths.length > 1 ? openBeside(paths) : leafThrough(paths[0], keys)),
     onNew: start,
-    onFilter: () => tools.current?.querySelector("input")?.focus(),
+    onFilter: toFilter,
     onMenu: (path, at) => setMenu({ path, ...at }),
     textOf: (path) => byPath.get(path)?.title ?? "",
     actions: {
@@ -115,18 +141,20 @@ export function SlidesHome() {
   // One of the picked decks takes them all along.
   const onDrag = useCallback((path: string, event: DragEvent) => dragNotes(event, keys.state.picked.has(path) ? keys.subjects() : [path]), [keys]);
 
+  const fromPages = useCallback(() => {
+    setFromPage(true);
+    start();
+  }, []);
   const newDeck = useMemo(
     () => (
       <NewDeckButton
         onDesigns={start}
-        onPages={() => {
-          setFromPage(true);
-          start();
-        }}
+        onPages={fromPages}
       />
     ),
-    [],
+    [fromPages],
   );
+  const begin = <StartSection onDesigns={start} onPages={fromPages} onFilter={toFilter} onLeave={onLeave} />;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "n" || creating) return;
     // Before the app's own Ctrl+N, which makes a page.
@@ -134,47 +162,60 @@ export function SlidesHome() {
     start();
   };
 
+  const menuFor = (deck: DeckInfo) =>
+    deckMenu(deck, { starred: usePrefs.getState().favourites.includes(deck.path), hasNotes: findDeckNotes(deck.path, deck.title, notes) !== null, projects: allProjects }, deedsFor(deck, () => setNaming(deck.path)));
   const asked = menu ? byPath.get(menu.path) : undefined;
   return (
     <div className="flex min-h-full flex-col" onKeyDown={onKeyDown}>
-      <ViewFrame title="Slides" count={total || undefined} aside={newDeck} className="pb-6">
-        <div ref={box}>
-          {problem !== null && known === "none" ? (
-            <ErrorState title="The decks could not be read" message={problem} onRetry={() => void useDecks.getState().load()} />
-          ) : (
-            <Loading when={known === "none"} label="Reading the decks" shape="cards">
-              {list.length === 0 ? (
-                <EmptyState icon="present" title="No decks yet" action={{ label: "New deck", run: start, keys: "C" }} />
-              ) : (
-                <>
-                  <DeckTools
-                    row={tools}
-                    keys={keys}
-                    find={find}
-                    sort={sort}
-                    onSort={(next) => {
-                      setSort(next);
-                      writeSort(next);
-                    }}
-                    view={view}
-                    onView={(next) => {
-                      setView(next);
-                      writeView(next);
-                    }}
-                  />
-                  {shown.length === 0 ? (
-                    <EmptyState title={find.words.trim() ? `No deck is called “${find.words.trim()}”` : "No deck is like that"} action={{ label: "Show all", run: find.showAll }} />
-                  ) : (
-                    <div ref={section}>
-                      <DeckGrid decks={shown} keys={keys} view={view} shelf={shelf} projects={titles} open={open} naming={naming} onNamed={onNamed} onMenu={onMenu} onDrag={onDrag} />
+      <DropDecks project={find.filters.project || null}>
+        <ViewFrame title="Slides" count={total || undefined} aside={newDeck} className="pb-6">
+          <div ref={box}>
+            {problem !== null && known === "none" ? (
+              <ErrorState title="The decks could not be read" message={problem} onRetry={() => void useDecks.getState().load()} />
+            ) : (
+              <Loading when={known === "none"} label="Reading the decks" shape="cards">
+                {list.length === 0 ? (
+                  <div className="sh-page">
+                    <EmptyState icon="present" title="No decks yet" action={{ label: "New deck", run: start, keys: "C" }} />
+                    {begin}
+                  </div>
+                ) : (
+                  <div className="sh-page">
+                    <GoOn decks={list} idle={() => keys.state.current === null} menuOf={menuFor} onFilter={toFilter} onLeave={onLeave} />
+                    <NextTalk decks={list} onFilter={toFilter} onLeave={onLeave} />
+                    <KeepGiven decks={list} />
+                    {begin}
+                    <div>
+                      <DeckTools
+                        row={tools}
+                        keys={keys}
+                        find={find}
+                        sort={sort}
+                        onSort={(next) => {
+                          setSort(next);
+                          writeSort(next);
+                        }}
+                        view={view}
+                        onView={(next) => {
+                          setView(next);
+                          writeView(next);
+                        }}
+                      />
+                      {shown.length === 0 ? (
+                        <EmptyState title={find.words.trim() ? `No deck is called “${find.words.trim()}”` : "No deck is like that"} action={{ label: "Show all", run: find.showAll }} />
+                      ) : (
+                        <div ref={section} onKeyDownCapture={(event) => leavingKey(event, keys, rows, columns, onLeave)}>
+                          <DeckGrid decks={shown} keys={keys} view={view} shelf={shelf} projects={titles} open={open} given={givenWords} naming={naming} onNamed={onNamed} onMenu={onMenu} onDrag={onDrag} />
+                        </div>
+                      )}
                     </div>
-                  )}
-                </>
-              )}
-            </Loading>
-          )}
-        </div>
-      </ViewFrame>
+                  </div>
+                )}
+              </Loading>
+            )}
+          </div>
+        </ViewFrame>
+      </DropDecks>
       <DeckPickBar keys={keys} byPath={byPath} projects={allProjects} moving={moving} onMoving={setMoving} />
       {menu && asked && (
         <PointMenu
@@ -182,7 +223,7 @@ export function SlidesHome() {
           y={menu.y}
           label={`More for ${asked.title}`}
           onClose={() => setMenu(null)}
-          items={deckMenu(asked, { starred: usePrefs.getState().favourites.includes(asked.path), hasNotes: findDeckNotes(asked.path, asked.title, notes) !== null, projects: allProjects }, deedsFor(asked, () => setNaming(asked.path)))}
+          items={menuFor(asked)}
         />
       )}
       {creating && inUse && (

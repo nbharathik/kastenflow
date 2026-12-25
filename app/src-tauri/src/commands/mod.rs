@@ -15,6 +15,7 @@ pub mod bundles;
 pub mod collections;
 pub mod deck_scripts;
 pub mod decks;
+pub mod desk;
 pub mod diagrams;
 pub mod folders;
 pub mod formulas;

@@ -9,24 +9,20 @@ use super::Block;
 use super::beside::{beside, inside, row, shape};
 use super::build::{Sizes, contents, element_of, is_media, media_elements, text_element};
 use super::text_paragraphs;
-use crate::arrange::{are_dates, are_explained, are_short, entries, figure, halves, quotation};
+use crate::arrange::{
+    are_dates, are_explained, are_short, entries, few_points, figure, halves, over, quotation,
+    spread, statement,
+};
 use crate::composites::insets;
 use crate::model::{Element, ListKind, Paragraph, Run, Text, Theme};
-use crate::parts::{self, PartItem, PartKind};
+use crate::parts::{self, PartItem, PartKind, Points};
 use crate::resolve::Rect;
 use crate::table_fit::suit_columns;
-use crate::text_fit::{ESTIMATE_SLACK, needed_height};
 
 /// The longest sentence that stands over a part, a table or code, in characters.
 const LEAD_LINE: usize = 140;
-/// The space under that sentence.
-const UNDER_LEAD: f64 = 28.0;
-/// The same in a box of words, in points.
-const AFTER_LEAD: f64 = 18.0;
 /// How tall the rows of a table get when there is room, so that a short one does not huddle under the title.
 const TALL_ROW: f64 = 54.0;
-/// How far down its room a quotation begins, as a share of it.
-const QUOTE_DOWN: f64 = 0.12;
 /// The space between two columns.
 const GUTTER: f64 = 48.0;
 
@@ -36,10 +32,14 @@ const GUTTER: f64 = 48.0;
 pub enum Form {
     /// The words in one box, with the pictures and tables beside it.
     Text,
-    /// One short sentence, larger than a point.
+    /// A short sentence or two, or one point: large, in the middle of its room.
     Lead,
     /// A few short points, larger and with more room between them.
     Large,
+    /// A few points, each on a line of its own across the slide.
+    Lines,
+    /// A few points, each in a field of its own.
+    Fields,
     /// A quotation and who said it.
     Quote,
     /// A figure and what it counts.
@@ -144,33 +144,12 @@ fn under_lead<'a>(
         return (blocks, area);
     };
     let words = text_paragraphs(std::slice::from_ref(lead));
-    let tall = |style: &str| {
-        let text = Text {
-            insets: Some(insets(0.0, 0.0, 0.0, 0.0)),
-            ..Text::from_paragraphs(styled(words.clone(), style))
-        };
-        needed_height(theme, style, &text, area.w)
+    let [sentence] = words.as_slice() else {
+        return (blocks, area);
     };
-    // Larger than a point while it takes one line; a longer one is as large as the words under it.
-    let one_line = theme
-        .text_style("lead")
-        .map(|s| crate::units::points_to_units(s.size) * 1.6);
-    let style = if one_line.is_some_and(|most| tall("lead") <= most) {
-        "lead"
-    } else {
-        "body"
-    };
-    let h = tall(style).min(area.h * 0.4).ceil();
-    out.push(flush(styled(words, style), Rect { h, ..area }));
-    let taken = h + UNDER_LEAD;
-    (
-        rest,
-        Rect {
-            y: area.y + taken,
-            h: (area.h - taken).max(1.0),
-            ..area
-        },
-    )
+    let (sentence, left) = over(theme, sentence, area);
+    out.push(sentence);
+    (rest, left)
 }
 
 /// A list as entries, when making entries of it loses nothing: a to-do would lose its tick.
@@ -288,39 +267,13 @@ fn rows(blocks: &[Block]) -> Option<Block> {
     })
 }
 
-/// A few short points, larger; None when they would not fit at that size.
-fn large(theme: &Theme, blocks: &[Block], area: Rect) -> Option<Vec<Element>> {
-    if !theme.is_calm()
-        || theme.text_style("agenda").is_none()
-        || theme.text_style("lead").is_none()
-    {
-        return None;
+/// Words in one box, set as one of the looks for little of them.
+fn one_box(text: Option<Text>, area: Rect) -> Option<Vec<Element>> {
+    let mut element = text_element(Vec::new(), area);
+    if let Element::Text(t) = &mut element {
+        t.text = text?;
     }
-    let list = after_lead(blocks).map_or(blocks, |(_, rest)| rest);
-    let few = list.len() <= 4
-        && list.iter().all(|b| {
-            matches!(b, Block::Item { level: 0, runs, .. }
-                if runs.iter().map(|r| r.t.chars().count()).sum::<usize>() <= 80)
-        });
-    if !few || list.is_empty() {
-        return None;
-    }
-    let paragraphs: Vec<Paragraph> = text_paragraphs(blocks)
-        .into_iter()
-        .map(|p| {
-            let is_point = p.list.is_some();
-            Paragraph {
-                style: Some(if is_point { "agenda" } else { "lead" }.to_owned()),
-                space_after: (!is_point).then_some(AFTER_LEAD),
-                ..p
-            }
-        })
-        .collect();
-    let element = text_element(paragraphs, area);
-    let fits = element
-        .text()
-        .is_some_and(|t| needed_height(theme, "agenda", t, area.w) <= area.h * ESTIMATE_SLACK);
-    fits.then(|| vec![element])
+    Some(vec![element])
 }
 
 /// Tables, code and formulas in `room`; a table alone in it has taller rows while there is room for them.
@@ -348,8 +301,14 @@ pub fn make(
         Form::Text => contents(blocks, area, sizes),
         Form::Lead => {
             let words = text_paragraphs(blocks);
+            if has_media {
+                return None;
+            }
+            if let Some(made) = one_box(statement(theme, &words, (area.w, area.h)), area) {
+                return Some(made);
+            }
             let plain = words.iter().all(|p| p.list.is_none() && p.style.is_none());
-            if has_media || !plain || chars(&words) > 200 || theme.text_style("lead").is_none() {
+            if !plain || chars(&words) > 200 || theme.text_style("lead").is_none() {
                 return None;
             }
             vec![text_element(styled(words, "lead"), area)]
@@ -358,7 +317,25 @@ pub fn make(
             if has_media {
                 return None;
             }
-            large(theme, blocks, area)?
+            one_box(
+                spread(theme, &text_paragraphs(blocks), (area.w, area.h)),
+                area,
+            )?
+        }
+        Form::Lines | Form::Fields => {
+            if has_media {
+                return None;
+            }
+            let words = text_paragraphs(blocks);
+            few_points(&words)?;
+            let (rest, room) = under_lead(theme, blocks, area, &mut out);
+            let look = if form == Form::Lines {
+                Points::Lines
+            } else {
+                Points::Fields
+            };
+            out.extend(parts::points(theme, look, &text_paragraphs(rest), room)?);
+            out
         }
         Form::Columns => {
             let (rest, room) = under_lead(theme, blocks, area, &mut out);
@@ -411,17 +388,7 @@ pub fn make(
         }
         Form::Quote | Form::KeyNumber => {
             let (kind, items) = part_items(form, blocks)?;
-            let down = if form == Form::Quote {
-                area.h * QUOTE_DOWN
-            } else {
-                0.0
-            };
-            let place = Rect {
-                y: area.y + down,
-                h: area.h - down,
-                ..area
-            };
-            parts::part(theme, kind, &items, place).children().to_vec()
+            parts::part(theme, kind, &items, area).children().to_vec()
         }
         Form::Steps | Form::Timeline | Form::Comparison | Form::TwoByTwo => {
             let (rest, room) = under_lead(theme, blocks, area, &mut out);

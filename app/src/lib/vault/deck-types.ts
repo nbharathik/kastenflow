@@ -9,6 +9,8 @@ export interface DeckInfo {
   slides: number;
   modified: number;
   size: number;
+  /** It is the deck that holds the slides kept for use again (found by a mark in its file, whatever it is called). */
+  kept?: true;
   /** Why the deck can't be read, when it can't: it is still listed. */
   problem: string | null;
 }
@@ -19,6 +21,73 @@ export interface DeckFile {
   text: string;
   hash: string;
   modified: number;
+}
+
+/** A kind of thing a slide can be looked for by. */
+export type SlideHas = "chart" | "picture" | "formula" | "table" | "animation";
+
+/** What to look for among the slides of every deck. */
+export interface SlideQuery {
+  /** The words, all of them wanted. None: the slides of the decks changed last. */
+  query: string;
+  /** Only decks of this project (its folder name). */
+  project?: string | null;
+  /** Not the slides of this deck: the one they are looked for from. */
+  except?: string;
+  /** Only slides with all of these on them. */
+  has?: SlideHas[];
+  /** At most this many slides (60 when left out, 500 at most). */
+  limit?: number;
+}
+
+/** A part of a text: from, and up to but not with. */
+export type TextRange = [from: number, to: number];
+
+/** A slide that was found. */
+export interface SlideHit {
+  id: string;
+  /** Its place in the deck, from 1. */
+  number: number;
+  /** Its title, else the first words on it; empty when it has none. */
+  title: string;
+  titleRanges: TextRange[];
+  /** The words around the first match, or the first words of the slide. */
+  snippet: string;
+  ranges: TextRange[];
+  /** The snippet is from the notes. */
+  inNotes: boolean;
+  has: SlideHas[];
+  /** The other slides found that say and show the same, the latest changed deck's first: this one is the newest of them. */
+  copies: SlideCopy[];
+}
+
+/** Where a slide with the same content is. */
+export interface SlideCopy {
+  path: string;
+  deckTitle: string;
+  modified: number;
+  of: number;
+  id: string;
+  number: number;
+}
+
+/** The slides found in one deck, the best first. */
+export interface DeckHits {
+  path: string;
+  title: string;
+  project: string | null;
+  modified: number;
+  /** How many slides the deck has. */
+  of: number;
+  slides: SlideHit[];
+}
+
+export interface SlidesFound {
+  decks: DeckHits[];
+  /** How many slides match, the ones past the limit too; slides that say and show the same count once. */
+  total: number;
+  /** Decks that are not read yet: ask again for what they hold. */
+  waiting: number;
 }
 
 /** One deck of a save of several: the text it is to hold, and the hash of the file as it was when that text was worked out. */

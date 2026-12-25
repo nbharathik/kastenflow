@@ -36,6 +36,8 @@ export interface BackupFile {
 export interface GitHubAccount {
   login: string | null;
   signedIn: boolean;
+  /** No keychain could keep the sign-in, so it ends when KastenFlow closes. */
+  sessionOnly?: boolean;
   /** This build can sign in with GitHub, not only take a token. */
   canSignIn: boolean;
   /** A name for a new backup repository, from the vault's. */
