@@ -1,6 +1,6 @@
 // Backup files for Dropbox, Google Drive, OneDrive or a disk: a file of the
 // whole vault, history and all, written daily into a folder those keep,
-// once the vault is quiet. The newest 7 from this computer are kept.
+// once the vault is quiet. The newest from this computer are kept.
 // Backup files are not encrypted; the folder's own service keeps them.
 
 import { useState } from "react";
@@ -58,7 +58,7 @@ export function BackupFileRow({ Row }: { Row: RowComponent }) {
   const failing = file?.state === "failing" && file.lastError ? file.lastError : "";
   // What it did last stays in view; where it writes and what it keeps are behind the ?.
   const help = folder
-    ? `Writes into ${folder}. The newest 7 from ${status.computer ?? "this computer"} are kept. Backup files are not encrypted; the folder's own service keeps them.`
+    ? `Writes into ${folder}. The newest from ${status.computer ?? "this computer"} are kept, as many as you choose below. Backup files are not encrypted; the folder's own service keeps them.`
     : "For Dropbox, Google Drive, OneDrive or a disk: a file of the whole vault in their folder, written daily. Not encrypted.";
   return (
     <>
