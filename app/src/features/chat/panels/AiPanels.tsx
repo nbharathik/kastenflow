@@ -15,6 +15,8 @@ import "./ai-panels.css";
 
 import { useEffect, useRef, useState } from "react";
 
+import { useLeaveGhost } from "../../../lib/presence";
+import { useTakesRoom } from "../../../lib/room-glide";
 import { Icon } from "../../../ui/Icon";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
@@ -202,11 +204,20 @@ export default function AiPanels() {
   if (list.length === 0) return null;
   return (
     <LinksContext.Provider value={LINKS}>
-      <aside className="kasten-ai-panels" aria-label="AI panels">
-        {list.map((entry) => (
-          <AiPanel key={entry.key} entry={entry} />
-        ))}
-      </aside>
+      <Column list={list} />
     </LinksContext.Provider>
+  );
+}
+
+function Column({ list }: { list: PanelEntry[] }) {
+  const column = useRef<HTMLElement>(null);
+  useTakesRoom(column);
+  useLeaveGhost(column, 140, true);
+  return (
+    <aside ref={column} className="kasten-ai-panels" aria-label="AI panels">
+      {list.map((entry) => (
+        <AiPanel key={entry.key} entry={entry} />
+      ))}
+    </aside>
   );
 }

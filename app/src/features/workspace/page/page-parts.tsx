@@ -3,11 +3,13 @@
 // the page can be read. Until it is here their room is kept, so the page does
 // not move.
 
-import { type ComponentProps } from "react";
+import { useRef, type ComponentProps, type ReactNode } from "react";
 
 import { whenIdle } from "../../../lib/idle";
 import { fetchPutOff, laterPart } from "../../../lib/later";
 import { lazyNow } from "../../../lib/lazy-now";
+import { usePresence } from "../../../lib/presence";
+import { ROOM_MS, useSidePanel } from "../../../lib/room-glide";
 import { editorReady } from "../../pages/editor/pool";
 import { PANEL_SHARE, usePanelWidth } from "../../panel/panel-store";
 import { usePaneId } from "../pane-context";
@@ -20,6 +22,22 @@ const Source = laterPart(() => import("./SourcePanel").then((m) => m.SourcePanel
 function PanelPlace() {
   const width = usePanelWidth(usePaneId());
   return <div className="kasten-panel-place" style={{ width, maxWidth: `${PANEL_SHARE * 100}%` }} aria-hidden="true" />;
+}
+
+/** The right panel, beside the page while `open`. It slides in and out, and the page beside it glides in step; a page that opens with its panel simply has it. */
+export function PanelRoom({ open, children }: { open: boolean; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const { present, state } = usePresence(open, ROOM_MS);
+  useSidePanel(
+    () => box.current?.closest<HTMLElement>(".kasten-page") ?? null,
+    () => (box.current?.firstElementChild as HTMLElement | null) ?? null,
+    open,
+  );
+  return (
+    <div ref={box} className="kasten-panel-room" data-state={state} inert={state === "closing"}>
+      {present && children}
+    </div>
+  );
 }
 
 export function RightPanel(props: ComponentProps<typeof Panel>) {

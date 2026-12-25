@@ -11,7 +11,7 @@ import { PANEL_SHARE, PANEL_WIDTH, usePanel, usePanelWidth } from "./panel-store
 
 /** The widest the panel beside `handle` shows, from its page's width. */
 function limitOf(handle: HTMLElement): number {
-  const page = handle.closest(".kasten-side-panel")?.parentElement?.clientWidth ?? 0;
+  const page = handle.closest(".kasten-side-panel")?.parentElement?.closest<HTMLElement>(".kasten-page")?.clientWidth ?? 0;
   return page > 0 ? page * PANEL_SHARE : PANEL_WIDTH.max;
 }
 

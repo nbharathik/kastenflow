@@ -49,7 +49,7 @@ import { onAhead } from "./ahead";
 import { forgetPages, parseAhead } from "../../pages/editor/warm";
 import { keepLayout, readLayout, setLayout, shownLayout, takeLayout, usePageLayouts } from "./page-layout";
 import { inProject, placeLabel } from "./place-label";
-import { CommentsColumn, fetchPageParts, RightPanel, SourcePanel } from "./page-parts";
+import { CommentsColumn, fetchPageParts, PanelRoom, RightPanel, SourcePanel } from "./page-parts";
 import { TodayStrip } from "../../journal/project/TodayStrip";
 import { pageFontSize } from "./text-size";
 import { inTauri } from "../../../lib/api";
@@ -301,10 +301,12 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
           <TalkSide client={client} session={session} note={live} title={header.title} theme={own["slides-theme"]} body={typed} editor={editor} ready={editorReady} root={bodyRoot} />
         </ViewBoundary>
       )}
-      {panelOpen && !compact && !peek && (
-        <WithBody store={typed}>
-          {(text) => <RightPanel note={live} body={text} root={bodyRoot} client={client} session={session} onReload={reloadHere} editor={editor} ready={editorReady} highlights={captured ? highlights : undefined} />}
-        </WithBody>
+      {!compact && !peek && (
+        <PanelRoom open={panelOpen}>
+          <WithBody store={typed}>
+            {(text) => <RightPanel note={live} body={text} root={bodyRoot} client={client} session={session} onReload={reloadHere} editor={editor} ready={editorReady} highlights={captured ? highlights : undefined} />}
+          </WithBody>
+        </PanelRoom>
       )}
       {sourceOpen && !compact && !peek && <WithBody store={typed}>{(text) => <SourcePanel session={session} client={client} body={text} />}</WithBody>}
       <PagePresenter root={frame} scroller={scroller} />

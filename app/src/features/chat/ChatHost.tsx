@@ -8,20 +8,18 @@ import { Activity, useState } from "react";
 import { lazyNow } from "../../lib/lazy-now";
 import { useShell } from "../../lib/store";
 import { usePresence } from "../../lib/presence";
+import { ROOM_MS } from "../../lib/room-glide";
 import { ViewBoundary } from "../../ui/ViewBoundary";
 import { AiButton } from "./AiButton";
 
 const ChatDock = lazyNow(() => import("./ChatDock").then((m) => m.ChatDock));
-
-/** As long as the pop-up takes to fold (dock.css). */
-const FOLD_MS = 140;
 
 // Only ahead of time: a load that fails here is tried again, and told, when the chat opens.
 const warm = () => void ChatDock.load().catch(() => {});
 
 export default function ChatHost() {
   const open = useShell((s) => s.chatOpen && !s.focusMode);
-  const { present, state } = usePresence(open, FOLD_MS);
+  const { present, state } = usePresence(open, ROOM_MS);
   const [opened, setOpened] = useState(open);
   if (open && !opened) setOpened(true);
   return (

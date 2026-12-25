@@ -86,6 +86,15 @@
   transition: none !important;
 }
 
+/* While things glide beside a panel that opens or closes (lib/room-glide.ts): the panel is cut off at the edge of its room, and what is in
+   a pane where the next one begins (not at its left, where the sidebar goes over it). */
+:is(.kasten-page, [data-window-room])[data-gliding] {
+  overflow: clip;
+}
+[data-gliding] .kasten-pane {
+  clip-path: inset(0 0 0 -100vw);
+}
+
 /* The setting is Off: the tokens take no time, and neither does anything
    else that moves, but for spinners and progress bars, which show that
    work goes on. Until the setting is read, the computer's own choice

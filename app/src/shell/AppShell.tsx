@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { laterPart } from "../lib/later";
 import { lazyNow } from "../lib/lazy-now";
@@ -24,6 +24,8 @@ import { inTauri } from "../lib/api";
 import { Button } from "../ui/Button";
 import { useWorkspace } from "../features/workspace/store";
 import { connectVault, type Connection } from "../features/workspace/vault";
+import { usePresence } from "../lib/presence";
+import { ROOM_MS, useRoomGlide } from "../lib/room-glide";
 import { useShell } from "../lib/store";
 import { useFileDropGuard } from "./file-drops";
 import { useWebLinks } from "./web-links";
@@ -141,7 +143,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const moving = useShell((s) => s.moving);
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
-  const peeking = usePeek((s) => s.peek !== null);
+  const peeking = usePresence(usePeek((s) => s.peek !== null), ROOM_MS).present;
   const projectAtSide = useProjectSide((s) => s.path !== null);
   const panelsOpen = usePanels((s) => s.list.length > 0);
   const ready = useWorkspace((s) => s.ready);
@@ -164,6 +166,8 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const leaving = useLeaving((s) => s.asked !== null);
   const noStatusBar = useNoStatusBar();
   const rescuing = useRescue((s) => s.asking !== null);
+  const main = useRef<HTMLElement>(null);
+  useRoomGlide(main, sidebarShown && !focusMode, () => document.querySelector(".side-slide"));
   useGlobalShortcuts();
   useWeeklyCheck();
   useFileDropGuard();
@@ -238,7 +242,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       )}
       <div className="flex min-h-0 flex-1">
         {!choosing && <SidebarDock open={sidebarShown && !focusMode} edge={!focusMode} />}
-        <main className="flex min-w-0 flex-1 flex-col">
+        <main ref={main} className="flex min-w-0 flex-1 flex-col">
           {focusMode && ready && !choosing && !problem && <LeaveFocus />}
           {!ready ? (
             <p className="p-8 text-14 text-muted">Opening your notes…</p>
@@ -249,7 +253,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           ) : problem ? (
             <Problem text={problem} />
           ) : (
-            <div className="relative flex min-h-0 flex-1" data-peek-closes>
+            <div className="relative flex min-h-0 flex-1" data-peek-closes data-window-room>
               <Panes />
               {stackOpen && !focusMode && (
                 <SideStack />
