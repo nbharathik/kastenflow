@@ -60,7 +60,7 @@ import { linkingByNote } from "./keep-links";
 import { eolOf } from "./memory-notes";
 import { checkProps, relationIds, relationKeys } from "./props-check";
 import { similarNotes } from "./similar";
-import { checkProperties, checkViews, setList, tagFile } from "./tag-yaml";
+import { checkProperties, checkViews, setList, tagFile, withTheirKeys } from "./tag-yaml";
 import { newestFirst, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
 
 export { metaFor, type PreviewStorage } from "./memory-notes";
@@ -338,7 +338,7 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
   async setTagProperties(tag: string, properties: PropDef[]): Promise<TagSchema> {
     const name = tag.trim().replace(/^#+/, "").trim();
     checkProperties(name, properties);
-    return this.setTagList(name, "properties", properties);
+    return this.setTagList(name, "properties", (yaml) => withTheirKeys(yaml, properties));
   }
 
   /** The browser preview has no formula engine: cells stay empty. */
@@ -351,13 +351,14 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
   }
 
   /** One list in the tag's file replaced, found by the name inside it. */
-  private setTagList(name: string, key: string, items: readonly unknown[]): TagSchema {
+  private setTagList(name: string, key: string, items: readonly unknown[] | ((yaml: string) => readonly unknown[])): TagSchema {
     const slug = slugify(name);
     if (!slug) throw new Error(`Not a tag name: “${name}”`);
     const files = (this.data.tags ??= {});
     const found = Object.entries(files).find(([path, yaml]) => parseSchema(path, yaml).name.toLowerCase() === name.toLowerCase());
     const path = found?.[0] ?? `tags/${slug}.yaml`;
-    const yaml = setList(found?.[1] ?? tagFile(name), key, items);
+    const before = found?.[1] ?? tagFile(name);
+    const yaml = setList(before, key, typeof items === "function" ? items(before) : items);
     const schema = parseSchema(path, yaml);
     files[path] = yaml;
     this.persist();

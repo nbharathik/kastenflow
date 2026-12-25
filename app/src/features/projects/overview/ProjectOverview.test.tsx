@@ -170,7 +170,7 @@ describe("saved tables", () => {
     await open();
     await makeTable("Blank table");
     const panel = screen.getByRole("tabpanel");
-    fireEvent.click(await within(panel).findByRole("button", { name: "+ Filter" }));
+    fireEvent.click(await within(panel).findByRole("button", { name: "Filter" }));
     fireEvent.click(screen.getByRole("button", { name: /^Property:/ }));
     fireEvent.click(within(screen.getByRole("listbox", { name: "Property" })).getByRole("option", { name: "Tags" }));
     fireEvent.click(screen.getByRole("button", { name: /^Condition:/ }));

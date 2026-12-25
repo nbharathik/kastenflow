@@ -19,7 +19,7 @@ import { projectKey } from "../../features/workspace/project-order";
 import { TreeDrag } from "./drag";
 import { listedProjects } from "./landing";
 import { addTo, foldRow, foldSection, startRename } from "./open-row";
-import { PickedBar, type PickedMenu } from "./PickedBar";
+import type { PickedMenu } from "./PickedBar";
 import { addPage, hasMenu, rowMenu } from "./row-menu";
 import type { SideRow as Row, SideSection } from "./rows";
 import { SectionHead } from "./SectionHead";
@@ -30,6 +30,7 @@ import { useTree, useTreeKeys } from "./use-tree-keys";
 import { howFromPage } from "../../features/workspace/open-how";
 
 /** The new-Studio dialog loads when it is first opened. */
+const PickedBar = lazy(() => import("./PickedBar").then((m) => ({ default: m.PickedBar })));
 const NewStudioDialog = lazy(() => import("../../features/studio/NewStudioDialog").then((m) => ({ default: m.NewStudioDialog })));
 
 /** The rows' height, as `--row-nav` has it (styles.css). */
@@ -109,7 +110,7 @@ export function SideTree({ onAbove, enter, after }: Props) {
     // One page goes the way its own menu sends it; several, by the bar.
     move: (ids) => {
       const row = tree.row(ids[0]!);
-      if (keys.state.picked.size > 0) setAsking("project");
+      if (keys.state.picked.size > 0) setAsking("move");
       else if (row?.note && row.kind === "note") useShell.getState().setMoving(row.path);
     },
     tag: (ids) => {
@@ -237,7 +238,11 @@ export function SideTree({ onAbove, enter, after }: Props) {
         </div>
         {after?.(sections)}
       </div>
-      <PickedBar keys={keys} asking={asking} ask={setAsking} />
+      {picking && (
+        <Suspense fallback={null}>
+          <PickedBar keys={keys} asking={asking} ask={setAsking} />
+        </Suspense>
+      )}
       {menu && row && <PointMenu x={menu.x} y={menu.y} label={`More for ${row.title}`} items={rowMenu(row, around(row))} onClose={() => setMenu(null)} />}
       {makingStudio && (
         <Suspense fallback={null}>
