@@ -71,6 +71,18 @@ export function flipMoves(before: Map<string, Spot>, after: Map<string, Spot>): 
 
 const places = (found: Map<string, { at: Spot }>) => new Map([...found].map(([key, { at }]) => [key, at] as const));
 
+/** Whether the last thing the person did was writing in a field. A list that such words narrow changes with every key, and takes its
+ * places at once; a press, or a key that writes nothing (Enter in "Add a to-do"), is an action, and its rows glide. */
+let writing = false;
+
+if (typeof window !== "undefined") {
+  const acts = () => void (writing = false);
+  window.addEventListener("pointerdown", acts, { capture: true, passive: true });
+  window.addEventListener("keydown", acts, { capture: true, passive: true });
+  // It comes after its key. A box that is ticked and a choice that is made are said this way too, and write nothing.
+  window.addEventListener("input", ({ target }) => void (writing = !(target instanceof HTMLSelectElement || (target instanceof HTMLInputElement && ["checkbox", "radio", "range", "color"].includes(target.type)))), { capture: true, passive: true });
+}
+
 /** The slides still running, to be ended where they are when the next begins. */
 const running = new WeakMap<HTMLElement, Animation>();
 
@@ -97,15 +109,24 @@ export function slide(el: HTMLElement, frames: Keyframe[], how: "slide" | "fade"
   running.set(el, el.animate(frames, { duration: how === "fade" ? FADE_MS : FLIP_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" }));
 }
 
+/** What `value` was at the last drawing, to tell what changed since: for lists where only some changes are to glide. */
+export function useNow<T>(value: T): T {
+  const was = useRef(value);
+  useLayoutEffect(() => {
+    was.current = value;
+  });
+  return was.current;
+}
+
 /** Slides the rows of `list` into place whenever `order` changes (their keys
- * in order, or the array they come from). The first draw is not animated, and
- * while `still` is set nothing is. */
+ * in order, or the array they come from). The first draw is not animated, nor
+ * is what changes while the person writes, and while `still` is set nothing is. */
 export function useFlip(list: RefObject<HTMLElement | null>, order: unknown, still = false): void {
   const last = useRef<{ order: unknown; before: Map<string, Spot> | null }>({ order, before: null });
   // While drawing, the page still shows the rows as they were.
   if (last.current.order !== order) {
     const el = list.current;
-    const moving = !still && el !== null && motionKind() !== null && typeof el.animate === "function";
+    const moving = !still && !writing && el !== null && motionKind() !== null && typeof el.animate === "function";
     const found = moving ? spots(el) : null;
     last.current = { order, before: found && places(found) };
   }
@@ -113,7 +134,7 @@ export function useFlip(list: RefObject<HTMLElement | null>, order: unknown, sti
     const el = list.current;
     const { before } = last.current;
     last.current.before = null;
-    if (!el || !before || before.size === 0) return;
+    if (!el || !before) return;
     const how = motionKind();
     // A slide that is still running ends here, before its row's new place is read: the new one starts from where it was seen.
     for (const row of el.querySelectorAll<HTMLElement>("[data-flip]")) stopSlide(row);

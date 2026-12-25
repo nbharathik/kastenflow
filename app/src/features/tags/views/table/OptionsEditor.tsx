@@ -5,6 +5,7 @@
 
 import { useRef, type RefObject } from "react";
 
+import { useFlip } from "../../../../lib/flip";
 import type { PropDef, TagSchema } from "../../../../lib/vault/types";
 import { chipStyle, optionSwatch } from "../../../panel/properties/schemas";
 import type { Column } from "./columns";
@@ -24,6 +25,8 @@ interface OptionsEditorProps {
 export function OptionsEditor({ anchor, column, schema, onClose }: OptionsEditorProps) {
   const panel = useRef<HTMLDivElement>(null);
   const options = schema.properties.find((p) => p.key === column.key)?.options ?? [];
+  const rows = useRef<HTMLUListElement>(null);
+  useFlip(rows, options.join("\n"));
   const run = (properties: PropDef[] | null, renamed?: { from: string; to: string }) => {
     if (!properties) return;
     const options = renamed ? [{ key: column.key, ...renamed }] : [];
@@ -46,9 +49,9 @@ export function OptionsEditor({ anchor, column, schema, onClose }: OptionsEditor
         {options.length === 0 ? (
           <p className="kasten-table-pop-empty">No options yet. Type a new value in a cell to create one.</p>
         ) : (
-          <ul aria-label="Options" className="kasten-table-option-rows">
+          <ul ref={rows} aria-label="Options" className="kasten-table-option-rows">
             {options.map((option, i) => (
-              <li key={`${i}:${option}`}>
+              <li key={`${option}:${options.indexOf(option) === i ? "" : i}`} data-flip={option}>
                 <span className="kasten-table-chip kasten-table-option-dot" style={chipStyle(optionSwatch(option, options))} aria-hidden="true" />
                 <input
                   autoFocus={i === 0}

@@ -6,6 +6,7 @@ import "./history.css";
 
 import { useEffect, useRef, useState } from "react";
 
+import { useFlip } from "../../../lib/flip";
 import { relativeTime } from "../../../lib/dates";
 import type { CommitInfo, NoteMeta } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
@@ -54,6 +55,9 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
       clearTimeout(timer);
     };
   }, [client, note.path, note.modified, status, restores]);
+
+  const list = useRef<HTMLOListElement>(null);
+  useFlip(list, versions);
 
   const index = versions ? Math.max(0, versions.findIndex((v) => v.id === picked)) : 0;
   const selected = useRef<HTMLLIElement | null>(null);
@@ -105,9 +109,9 @@ export function HistoryTab({ note, body, page }: { note: NoteMeta; body: string;
           </div>
         </div>
       )}
-      <ol className="kasten-timeline" aria-label="Versions">
+      <ol ref={list} className="kasten-timeline" aria-label="Versions">
         {versions.map((v, i) => (
-          <li key={v.id} ref={i === index ? selected : undefined} className={i === index ? "is-selected" : undefined}>
+          <li key={v.id} data-flip={v.id} ref={i === index ? selected : undefined} className={i === index ? "is-selected" : undefined}>
             <button type="button" aria-current={i === index ? "true" : undefined} onClick={() => setPicked(v.id)}>
               <span className="kasten-version-line">
                 <span className="kasten-version-when" title={new Date(v.time).toLocaleString()}>

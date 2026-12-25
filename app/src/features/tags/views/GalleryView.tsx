@@ -4,8 +4,9 @@
 
 import "../../dashboard/dashboard.css";
 
-import { useContext } from "react";
+import { useContext, useRef } from "react";
 
+import { useFlip } from "../../../lib/flip";
 import type { NoteMeta, PropDef } from "../../../lib/vault/types";
 import { NoteTile } from "../../dashboard/NoteTiles";
 import { usePlaceState } from "../../workspace/place-state";
@@ -50,13 +51,15 @@ export function GalleryView({ tag, schema, view, notes, project = null, add: mak
   const defs = rowDefs(schema);
   const [limit, setLimit] = usePlaceState("gallery limit", PAGE);
   const more = notes.length - limit;
+  const tiles = useRef<HTMLDivElement>(null);
+  useFlip(tiles, notes);
   return (
     <div className="kasten-tag-gallery">
-      <div className="kasten-tiles is-four" aria-label="Notes">
+      <div ref={tiles} className="kasten-tiles is-four" aria-label="Notes">
         {notes.slice(0, limit).map((note) => (
           <Tile key={note.path} note={note} defs={defs} />
         ))}
-        <button type="button" className="kasten-tile is-new" onClick={() => void add()}>
+        <button type="button" data-flip="+" className="kasten-tile is-new" onClick={() => void add()}>
           <span className="kasten-tile-body">+ New</span>
         </button>
       </div>
