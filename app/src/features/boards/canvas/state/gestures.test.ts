@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { isoDay } from "../../../../lib/dates";
 import { MemoryVault } from "../../../workspace/preview/memory-vault";
 import { BoardController, type BoardDeps } from "./controller";
-import { EXPANDED, layout, nudge, removeSelection, setCardSize, setText } from "./gestures";
+import { EXPANDED, layout, nudge, removeSelection, restyleEdges, setCardSize, setText } from "./gestures";
 import { addLink, addNotes, newCard, projectOf } from "./making";
 import { select } from "./store";
 
@@ -81,6 +81,17 @@ describe("board gestures", () => {
     const disk = await vault.board(BOARD);
     expect(disk.nodes.map((n) => n.id)).toEqual(["s", "c", "l"]);
     expect(disk.edges).toEqual([]);
+  });
+
+  it("changes several connections as one step to undo", async () => {
+    const { board } = await setup();
+    await board.commit([{ kind: "connect", from: "t", to: "l" }]);
+    const colours = () => board.doc.edges.map((e) => e.color ?? null);
+    restyleEdges(board, board.doc.edges.map((e) => e.id), { color: "4" });
+    await board.queue.idle();
+    expect(colours()).toEqual(["4", "4"]);
+    await board.undo();
+    expect(colours()).toEqual([null, null]);
   });
 
   it("reads a typed address as a web address", async () => {

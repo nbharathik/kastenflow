@@ -18,7 +18,7 @@ import { PEN_SIZES, setPen } from "../state/pen";
 import { setTool, shapeOfTool, type Tool } from "../state/tools";
 import { AddMenu } from "./AddMenu";
 import { ColorDot } from "./ColorDot";
-import { moveAlong } from "./dismiss";
+import { focusBoard, moveAlong } from "./dismiss";
 import { ERASER, Glyph, SELECT, ToolIcon } from "./icons";
 
 function ShapeGlyph({ kind }: { kind: ShapeKind }) {
@@ -108,8 +108,10 @@ export function ToolBar({ centre }: { centre: () => Point }) {
                 aria-pressed={shape === kind}
                 aria-label={name}
                 title={name}
-                onClick={() => {
+                onClick={(event) => {
                   setLastShape(kind);
+                  // Its button goes: Enter, which places the shape, and Escape are the board's.
+                  focusBoard(event.currentTarget);
                   pick(`shape:${kind}`);
                 }}
               >

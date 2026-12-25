@@ -25,12 +25,12 @@ import { makeTodos, stickiesOf, turnOver } from "../state/convert";
 import type { Direction } from "../model/by-keys";
 import { addNext, backToThing, chooseNext, chooseToward, cursorOf, dropLink, finishLink, moveByKeys, moveLink, nextConnection, sizeByKeys, startLink, toggleBeside, writeIn } from "../state/by-keys";
 import type { BoardController } from "../state/controller";
-import { removeSelection, restyleEdge, setCardSize, setColor, stackNodes, wrapInSection } from "../state/gestures";
-import { addChild, addSticky, newCard, openFile } from "../state/making";
+import { removeSelection, restyleEdges, setCardSize, setColor, stackNodes, wrapInSection } from "../state/gestures";
+import { addChild, addSticky, newCard, openFile, placeShape } from "../state/making";
 import { select, selectedEdges, selectedNodes } from "../state/store";
 import { present } from "../state/present";
 import { setFocus } from "../state/focus";
-import { setTool, type Tool } from "../state/tools";
+import { setTool, shapeOfTool, type Tool } from "../state/tools";
 
 /** What the keys ask of the canvas around the board. */
 export interface CanvasKeys {
@@ -52,7 +52,7 @@ function colourSelection(board: BoardController, color: string | null): boolean 
     return true;
   }
   const edges = selectedEdges(state);
-  for (const edge of edges) restyleEdge(board, edge.id, { color: color ?? "" });
+  restyleEdges(board, edges.map((e) => e.id), { color: color ?? "" });
   return edges.length > 0;
 }
 
@@ -221,6 +221,7 @@ export function useBoardKeys(board: BoardController, canvas: CanvasKeys) {
       chooseToward(board, arrow[0], canvas.centre(), event.shiftKey);
     } else if ((key === "Delete" || key === "Backspace") && any) removeSelection(board);
     else if (key === "Enter" && event.shiftKey && one(chosen)) next(chosen[0]!.id);
+    else if (key === "Enter" && shapeOfTool(state.tool)) void writeIn(board, () => placeShape(board, canvas.centre()));
     else if (key === "Enter" && any) enterSelection(board);
     else if (key === "Escape") {
       // A page open beside the board closes first.

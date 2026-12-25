@@ -40,7 +40,7 @@ export const BOARD_KEYS: readonly KeyTable[] = [
       ["H", "Hand: drag to pan"],
       ["D", "Pen; pick a width and colour beside the bar"],
       ["X", "Erase drawings: drag across them"],
-      ["R, O", "Rectangle, ellipse: click or drag out; more beside the bar"],
+      ["R, O", "Rectangle, ellipse: click, drag out or press Enter; more beside the bar"],
       ["L", "Connector: drag from one thing to another, or click both"],
       ["Esc", "Back to selecting"],
     ],

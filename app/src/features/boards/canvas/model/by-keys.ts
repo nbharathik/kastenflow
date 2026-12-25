@@ -18,7 +18,7 @@ export function keyRect(node: BoardNode): Rect {
 }
 
 /** Top to bottom in rows, each from left to right. What starts above the middle of a row's first thing is in that row. */
-function inRows(nodes: readonly BoardNode[]): BoardNode[] {
+export function inRows(nodes: readonly BoardNode[]): BoardNode[] {
   const down = nodes.map((node) => ({ node, r: keyRect(node) })).sort((a, b) => a.r.y - b.r.y || a.r.x - b.r.x);
   const rows: (typeof down)[] = [];
   let until = -Infinity;

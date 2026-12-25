@@ -9,13 +9,14 @@ import { editDiagram } from "../../../diagrams/host-store";
 import { usePeek } from "../../../peek/store";
 import type { OpenHow } from "../../../workspace/store";
 import { CARD, STICKY, bounds, shownRect } from "../model/geometry";
-import { toStroke } from "../nodes/outlines";
+import { shapeSize, toStroke } from "../nodes/outlines";
 import { childSpot } from "../model/mind-map";
 import { centredAt, dropGrid, freeSpot, obstacles, type Point } from "../model/placement";
 import type { BoardController } from "./controller";
 import { besideNewCard } from "./fresh-card";
 import { EXPANDED, webAddress } from "./gestures";
 import { select } from "./store";
+import { setTool, shapeOfTool } from "./tools";
 import { isPagePath } from "../../../../lib/vault/note-name";
 
 /** A new, empty section. */
@@ -106,6 +107,16 @@ export async function addShape(board: BoardController, kind: ShapeKind, box: { x
   select(board.store, [id]);
   board.store.setState({ editing: id });
   return id;
+}
+
+/** The shape its tool is out for, near the middle of what is in view: for a board without a mouse. */
+export function placeShape(board: BoardController, at: Point): Promise<string | null> {
+  const kind = shapeOfTool(board.store.getState().tool);
+  if (!kind) return Promise.resolve(null);
+  const size = shapeSize(kind);
+  const spot = spotFor(board, at, size, {});
+  setTool(board, "select");
+  return addShape(board, kind, { ...spot, ...size });
 }
 
 /** A line drawn through `points` (board units) with the board's pen. */
