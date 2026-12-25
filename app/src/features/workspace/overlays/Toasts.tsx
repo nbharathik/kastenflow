@@ -15,11 +15,13 @@ import { useShowing } from "../../browser/show";
 import { useNoticeLog } from "../notices";
 import { useWorkspace, type Toast } from "../store";
 import { useNoticeSpot } from "./use-notice-spot";
+import { useFlip } from "../../../lib/flip";
+import { useLeaveGhost } from "../../../lib/presence";
 import { say } from "../../../lib/say";
 import { placeOf, returnTo, type Place } from "../../../ui/place";
 import { Icon } from "../../../ui/Icon";
 
-/** How long a toast stays, and how long it takes to go. */
+/** How long a toast stays, and how long what is left of it takes to fade. */
 export const TOAST_MS = { plain: 5000, action: 12_000, leave: 140 };
 /** Longer for a long text: about the time it takes to read, up to this. */
 const PER_LETTER_MS = 65;
@@ -80,6 +82,8 @@ export function Toasts() {
   useEffect(() => {
     if (wrong.length < 2) setAll(false);
   }, [wrong.length]);
+  // The others slide to their place as one comes or goes.
+  useFlip(stack, empty ? "" : `${behind.length > 0 ? "more " : ""}${toasts.filter((t) => !behind.includes(t)).map((t) => t.id).join(" ")}`);
   const showAll = () => {
     setAll(true);
     // The button goes, and the keyboard with it: on to the first of them.
@@ -109,7 +113,7 @@ export function Toasts() {
       {empty ? null : (
         <>
           {behind.length > 0 && (
-            <div className="kasten-toast is-failed">
+            <div className="kasten-toast is-failed" data-flip="more">
               <div className="kasten-toast-text">{behind.length === 1 ? "1 more thing went wrong" : `${behind.length} more things went wrong`}</div>
               <button type="button" className="kasten-toast-action" onClick={showAll}>
                 Show
@@ -125,25 +129,21 @@ export function Toasts() {
 
 function ToastCard({ toast, held, giveBack }: { toast: Toast; held: boolean; giveBack: () => void }) {
   const dismiss = useWorkspace((s) => s.dismiss);
-  const [leaving, setLeaving] = useState(false);
+  const card = useRef<HTMLDivElement>(null);
+  // It goes at once, so that the others have its room, and a copy of it slips out.
+  useLeaveGhost(card, TOAST_MS.leave, true);
   const [open, setOpen] = useState(false);
   const stays = staysFor(toast);
 
   useEffect(() => {
-    if (held || leaving || stays === null) return;
-    const timer = setTimeout(() => setLeaving(true), stays);
+    if (held || stays === null) return;
+    const timer = setTimeout(() => dismiss(toast.id), stays);
     return () => clearTimeout(timer);
-  }, [held, leaving, stays]);
-
-  useEffect(() => {
-    if (!leaving) return;
-    const timer = setTimeout(() => dismiss(toast.id), TOAST_MS.leave);
-    return () => clearTimeout(timer);
-  }, [leaving, dismiss, toast.id]);
+  }, [held, stays, dismiss, toast.id]);
 
   const close = () => {
     giveBack();
-    setLeaving(true);
+    dismiss(toast.id);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
@@ -153,7 +153,7 @@ function ToastCard({ toast, held, giveBack }: { toast: Toast; held: boolean; giv
   };
 
   return (
-    <div className={`kasten-toast${leaving ? " is-leaving" : ""}${toast.failed ? " is-failed" : ""}`} onKeyDown={onKeyDown}>
+    <div ref={card} data-flip={toast.id} className={`kasten-toast${toast.failed ? " is-failed" : ""}`} onKeyDown={onKeyDown}>
       {toast.failed && <Icon name="alert" className="kasten-toast-mark size-4" />}
       <div className="kasten-toast-text">
         {toast.text}

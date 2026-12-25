@@ -2,6 +2,8 @@ import "./stack.css";
 
 import { useRef, useState } from "react";
 
+import { useLeaveGhost } from "../../lib/presence";
+import { useTakesRoom } from "../../lib/room-glide";
 import { Icon } from "../../ui/Icon";
 import { ResizeHandle } from "../../ui/ResizeHandle";
 import { useWorkspace } from "../workspace/store";
@@ -36,6 +38,8 @@ export function SideStack() {
   const [width, setWidth] = useState(savedWidth);
   const ws = useWorkspace.getState();
   const column = useRef<HTMLElement>(null);
+  useTakesRoom(column);
+  useLeaveGhost(column, 140, true);
 
   return (
     <aside ref={column} className="kasten-stack" style={{ width }} aria-label="Side stack">

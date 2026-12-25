@@ -8,6 +8,7 @@ import "./changes.css";
 
 import { useState } from "react";
 
+import { FoldBox } from "../../../lib/FoldBox";
 import { Icon } from "../../../ui/Icon";
 import { Words } from "../../../ui/Words";
 import { BUTTON, Callout, ConfirmBar, PRIMARY } from "../../review/ui";
@@ -44,7 +45,7 @@ export function ChangeSetBar({ thread }: { thread: Thread }) {
   };
 
   return (
-    <section className="kasten-changes" aria-label="This chat's staged changes">
+    <FoldBox as="section" open={open} className="kasten-changes" aria-label="This chat's staged changes">
       {open && <ChangeSetView thread={thread} />}
       {problem && (
         <Callout tone="bad" icon="alert" role="alert">
@@ -70,6 +71,6 @@ export function ChangeSetBar({ thread }: { thread: Thread }) {
           </button>
         </div>
       )}
-    </section>
+    </FoldBox>
   );
 }

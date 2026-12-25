@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { relativeTime } from "../../lib/dates";
 import type { NoteStats } from "../../lib/vault/types";
 import { openMenuHandlers } from "../../shell/open-menu";
@@ -98,7 +99,7 @@ export function CardTable({ groups, grouped, onFold, selected, stats, tagColors,
           </tr>
         </thead>
         {groups.map((group) => (
-          <tbody key={group.key}>
+          <FoldBox as="tbody" key={group.key} open={!group.folded}>
             {grouped && (
               <tr>
                 <th colSpan={COLUMNS.length + 1} scope="colgroup" className="border-b border-line/70 bg-panel/40 px-2 py-1 text-left font-normal">
@@ -109,7 +110,7 @@ export function CardTable({ groups, grouped, onFold, selected, stats, tagColors,
             {group.rows.map((row) => (
               <TableRow key={row.path} row={row} on={selected.has(row.path)} selected={selected} stats={stats?.get(row.path)} tagColors={tagColors} marked={marked.has(row.path)} words={words} onRowClick={onRowClick} onCheck={onCheck} />
             ))}
-          </tbody>
+          </FoldBox>
         ))}
       </table>
     </div>

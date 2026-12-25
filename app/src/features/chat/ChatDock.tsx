@@ -36,6 +36,7 @@ import { usePopup } from "./use-popup";
 import { useSelectionContext } from "./selection/use-selection";
 import { useChat } from "./store";
 import { following } from "./thread";
+import { useSideDock } from "./use-side";
 import { useSpace } from "./use-space";
 import { Conversation, useChatSetup } from "./view/Conversation";
 
@@ -92,6 +93,7 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
     useFrame.setState({ form });
   }, [form]);
   const popup = usePopup(dock, { on: form === "popup" && mounted, closing, button });
+  useSideDock(dock, form, mounted && !closing);
 
   // There is always a thread to write in.
   useLayoutEffect(() => {

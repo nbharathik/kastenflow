@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { FoldBox } from "../../../lib/FoldBox";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { useFlip } from "../../../lib/flip";
 import type { Trashed } from "../../../lib/vault/types";
@@ -229,7 +230,7 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
     }
   };
   return (
-    <li data-flip={item.trashed} className="py-2.5">
+    <FoldBox as="li" open={text !== null} data-flip={item.trashed} className="py-2.5">
       <div className="flex items-center gap-3">
         <input type="checkbox" checked={picked} onChange={onPick} aria-label={`Pick ${item.title}`} className="size-4 shrink-0 accent-[var(--color-accent)]" />
         <span className="min-w-0 flex-1">
@@ -281,10 +282,10 @@ function TrashRow({ item, picked, onPick, onRestore }: { item: Trashed; picked: 
         </button>
       </div>
       {text !== null && (
-        <div role="region" aria-label={`${item.title}, in the trash`} className="mt-2 ml-7 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-panel px-3 py-2 text-13 text-muted">
+        <div data-fold-body="" role="region" aria-label={`${item.title}, in the trash`} className="mt-2 ml-7 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-panel px-3 py-2 text-13 text-muted">
           {text}
         </div>
       )}
-    </li>
+    </FoldBox>
   );
 }

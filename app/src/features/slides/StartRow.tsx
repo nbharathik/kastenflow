@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Icon, type IconName } from "../../ui/Icon";
 import { writeTalk } from "../talk/state";
@@ -52,7 +53,7 @@ export function StartRow({ onGallery }: { onGallery(): void }) {
   };
 
   return (
-    <section aria-label="Start a new presentation" className="mt-7">
+    <FoldBox as="section" open={picking} aria-label="Start a new presentation" className="mt-7">
       <div className="mb-2.5 flex items-center justify-between gap-3">
         <h2 className="text-12 font-medium text-muted">Start a new presentation</h2>
         <button type="button" onClick={onGallery} className="flex h-7 items-center gap-1 rounded-md px-2 text-12 text-muted outline-none transition hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent">
@@ -78,6 +79,6 @@ export function StartRow({ onGallery }: { onGallery(): void }) {
         </ImportButton>
       </div>
       {picking && <NotePicker onPick={fromNote} onClose={() => setPicking(false)} />}
-    </section>
+    </FoldBox>
   );
 }

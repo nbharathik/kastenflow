@@ -6,6 +6,7 @@
 import { useState, type ReactNode } from "react";
 
 import { FlipList } from "../../../lib/FlipList";
+import { glideDetails } from "../../../lib/fold-glide";
 import { Button } from "../../../ui/Button";
 import { Words } from "../../../ui/Words";
 import { useWorkspace } from "../../workspace/store";
@@ -193,7 +194,7 @@ function Subscribe({ onDone }: { onDone(): void }) {
         </div>
       </div>
       <details className="text-12 text-muted">
-        <summary className="cursor-pointer">Where to find the address</summary>
+        <summary className="cursor-pointer" onClick={glideDetails}>Where to find the address</summary>
         <ul className="mt-1 list-disc pl-5">
           <li>Google Calendar: Settings, pick the calendar, Integrate calendar, “Secret address in iCal format”.</li>
           <li>Outlook: Settings, Calendar, Shared calendars, Publish a calendar, then copy the ICS link.</li>
