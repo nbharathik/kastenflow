@@ -5,7 +5,8 @@
   "use strict";
   const read = (id) => JSON.parse(document.getElementById(id).textContent || "null");
   const page = read("page");
-  // An animation that stands alone in an exported page brings its own work with it: nobody outside has to say anything.
+  // An animation that stands alone in an exported page brings its own work with it: nobody outside has to say anything. One without words
+  // for its button has none: the deck around it says when it goes on, and hears its keys.
   const job = read("job");
   const out = (message) => window.parent.postMessage(message, "*");
   const inner = document.createElement("iframe");
@@ -43,6 +44,7 @@
   const cover = (on) => (document.documentElement.style.background = on ? job.load.theme.background : "");
   const own = (message) => {
     if (message.type === "ready") give({ ...job.load, sharp: Math.min(4, Math.max(0.5, (innerWidth / job.load.width) * (devicePixelRatio || 1))) });
+    if (!job.words) return;
     if (message.type === "built") steps = message.steps;
     if (message.type === "state") now = message;
     if (message.type === "state" || message.type === "error") cover(message.type === "state");
@@ -70,5 +72,5 @@
   setTimeout(alone, 4000);
   inner.srcdoc = page;
   document.body.append(inner);
-  if (job) document.body.append(button);
+  if (job?.words) document.body.append(button);
 })();

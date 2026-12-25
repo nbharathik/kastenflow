@@ -3,14 +3,18 @@
 // (a toggle's title took the dragged text) and felt different in every
 // webview. A press on the grip that travels a few pixels lifts the block: it
 // dims, a copy follows the pointer, and a line shows the gap it will land
-// in, between blocks only. The page scrolls near its edges, letting go moves
+// in, between blocks, or upright at a block's edge to put it beside (in columns).
+// The page scrolls near its edges, letting go moves
 // the block in one step (move-block.ts), and Escape puts it back.
 
+import type { Transaction } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { nudge, scrollerOf, SLOP, swallowClick } from "../../../../ui/pointer-drag";
 import { carryFolds } from "../blocks/folds";
+import { placeBeside, tidyColumn } from "../columns/edit";
 import { columnProbe } from "../columns/probe";
+import { sideAt } from "../columns/side-drop";
 import { el } from "../ui/dom";
 import { blocksIn, type BlocksAt } from "./block-range";
 import { moveBlockTo } from "./move-block";
@@ -88,7 +92,12 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
   const several = range && range.count > 1 ? range : null;
   const start = several ? several.from : source.pos;
   const end = several ? several.to : source.pos + source.node.nodeSize;
-  const moveTo = (state: typeof view.state, pos: number) => (several ? moveBlocksTo(state, several, pos) : moveBlockTo(state, source, pos));
+  const carriedRange: BlocksAt = several ?? { from: start, to: end, count: 1 };
+  const moveTo = (state: typeof view.state, pos: number) => {
+    const tr = several ? moveBlocksTo(state, several, pos) : moveBlockTo(state, source, pos);
+    // A column that gave its last block goes.
+    return tr && tidyColumn(tr, state.doc, carriedRange);
+  };
   const x0 = event.clientX;
   const y0 = event.clientY;
   let x = x0;
@@ -98,7 +107,8 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
   let grab = { x: 0, y: 0 };
   let level = 0;
   let scroller: HTMLElement | null = null;
-  let target: number | null = null;
+  /** What letting go does, or null where the block cannot land. */
+  let drop: (() => Transaction | null) | null = null;
   let frame = 0;
   let done = false;
 
@@ -118,19 +128,28 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     const edge = beside.getBoundingClientRect();
     // In a column the line is as wide as the column, not the page.
     const right = beside.closest(".kasten-column") ? edge.right : Math.max(edge.right, box.right);
-    return { pos: gap.pos, left: levelOf(view, gap.at), right, y: gap.after ? edge.bottom : edge.top };
+    const left = levelOf(view, gap.at);
+    return { drop: () => moveTo(view.state, gap.pos), left, top: (gap.after ? edge.bottom : edge.top) - 1, width: right - left, height: null };
+  };
+
+  /** The place beside a block or in a new column, at the pointer. */
+  const beside = () => {
+    const side = sideAt(view, x, y);
+    if (!side || !placeBeside(view.state, carriedRange, side.beside)) return null;
+    return { drop: () => placeBeside(view.state, carriedRange, side.beside), left: side.x - 1, top: side.top, width: 3, height: side.bottom - side.top };
   };
 
   const draw = () => {
     if (!ghost || !line) return;
     const box = root.getBoundingClientRect();
     ghost.style.transform = `translate3d(${Math.round(x - grab.x - box.left)}px, ${Math.round(y - grab.y - box.top)}px, 0)`;
-    const gap = gapAt();
-    target = gap?.pos ?? null;
+    const gap = beside() ?? gapAt();
+    drop = gap?.drop ?? null;
     line.dataset.show = String(gap !== null);
     if (!gap) return;
-    line.style.width = `${Math.round(gap.right - gap.left)}px`;
-    line.style.transform = `translate3d(${Math.round(gap.left - box.left)}px, ${Math.round(gap.y - box.top) - 1}px, 0)`;
+    line.style.width = `${Math.round(gap.width)}px`;
+    line.style.height = gap.height === null ? "" : `${Math.round(gap.height)}px`;
+    line.style.transform = `translate3d(${Math.round(gap.left - box.left)}px, ${Math.round(gap.top - box.top)}px, 0)`;
   };
 
   const tick = () => {
@@ -209,7 +228,7 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     }
     if (ghost && !quiet) {
       onLift(null);
-      const tr = land && target !== null ? moveTo(view.state, target) : null;
+      const tr = land && drop ? drop() : null;
       if (tr) {
         // An open toggle stays open where it lands.
         carryFolds(view, start, end);

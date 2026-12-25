@@ -11,6 +11,7 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { Working } from "../../../ui/BrandMark";
 import { Icon } from "../../../ui/Icon";
 
+import { AnswerScopeContext } from "../../widgets/ask/answer-scope";
 import { ApprovalCard } from "../agents/ApprovalCard";
 import { copyToClipboard } from "../copy";
 import { EDIT_QUESTION, type EditRequest } from "../edit-request";
@@ -176,6 +177,7 @@ function WorkingLine({ since, step }: { since: number | undefined; step: number 
 function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string; enters: boolean }) {
   const links = useChatLinks();
   const streaming = answer.status === "streaming";
+  const scope = useMemo(() => ({ thread, answer: answer.id }), [thread, answer.id]);
   // The step the model is on, said quietly while it works.
   const step = useChat((s) => (streaming ? s.threads[thread]?.round : undefined));
   const place = useMemo(() => ({ thread, answer: answer.id, live: streaming }), [thread, answer.id, streaming]);
@@ -190,7 +192,9 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
           <ToolRun key={`run-${item.at}`} parts={item.run} live={streaming} since={answer.startedAt} />
         ) : item.part.kind === "text" ? (
           <AnswerPlaceContext key={item.at} value={place}>
-            <Markdown text={streaming && item.at === answer.parts.length - 1 ? wholeText(item.part.text) : item.part.text} onOpenTitle={links.openTitle} />
+            <AnswerScopeContext value={scope}>
+              <Markdown text={streaming && item.at === answer.parts.length - 1 ? wholeText(item.part.text) : item.part.text} onOpenTitle={links.openTitle} />
+            </AnswerScopeContext>
           </AnswerPlaceContext>
         ) : item.part.kind === "approval" ? (
           // A coding agent's question, with Allow and Deny.

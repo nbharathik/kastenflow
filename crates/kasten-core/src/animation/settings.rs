@@ -37,6 +37,9 @@ pub struct Step {
     pub at: f64,
     #[serde(default)]
     pub seconds: f64,
+    /// It goes on with the next step by itself, without a click.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
 }

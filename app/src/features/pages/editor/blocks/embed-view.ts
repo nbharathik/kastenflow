@@ -11,6 +11,7 @@ import { DOMSerializer, Fragment, type Node as DocNode } from "@milkdown/kit/pro
 import { sectionOf } from "../../markdown/sections";
 import { isFileTarget, linksOf, parseWikiTarget, type EmbeddedPage } from "../links";
 import { el, withGlyph } from "../ui/dom";
+import { freshHost } from "./embed-host";
 import { embedTool } from "./embed-tools";
 import { isAnimationLink, LivingPicture } from "./animation-live";
 import { SmartEmbed } from "./smart-embed";
@@ -21,7 +22,7 @@ const MAX_BLOCKS = 60;
 /** Puts the living animation in the place of its picture on a line of its own; null when the window cannot show it. */
 function living(ctx: Ctx, page: EmbeddedPage, img: Element): LivingPicture | null {
   const src = img.getAttribute("src") ?? "";
-  const path = img.getAttribute("data-type") === "image-block" && isAnimationLink(src) ? page.path?.(src) : null;
+  const path = img.getAttribute("data-type") === "image-block" && isAnimationLink(src) ? page.fileOf?.(src) : null;
   if (!path || !linksOf(ctx).mountAnimation) return null;
   const picture = new LivingPicture(ctx);
   const caption = img.getAttribute("caption");
@@ -72,6 +73,8 @@ export class EmbedCard {
   private ticket = 0;
   private smart: SmartEmbed | null = null;
   private animations: LivingPicture[] = [];
+  /** The widgets drawn live in the content, to take away with it. */
+  private widgets: (() => void)[] = [];
 
   constructor(
     private readonly dom: HTMLElement,
@@ -110,18 +113,19 @@ export class EmbedCard {
     this.drawn = null;
     this.ticket++;
     this.smart?.unmount();
-    this.still();
+    this.letGo();
   }
 
-  /** Whether an event belongs to a smart page's live view or an animation in this embed, so the page around it leaves it alone. */
+  /** Whether an event belongs to something live in this embed (a smart page's view, an animation, a widget), so the page around it leaves it alone. */
   owns(target: EventTarget | null): boolean {
+    if (this.widgets.length > 0 && target instanceof Element && this.dom.contains(target.closest("[data-widget]"))) return true;
     return (this.smart?.owns(target) ?? false) || this.animations.some((picture) => picture.owns(target));
   }
 
-  /** Lets go of the animations that lived in what was drawn. */
-  private still(): void {
-    for (const picture of this.animations) picture.unmount();
-    this.animations = [];
+  /** Lets go of the animations and widgets that lived in what was drawn. */
+  private letGo(): void {
+    for (const picture of this.animations.splice(0)) picture.unmount();
+    for (const unmount of this.widgets.splice(0)) queueMicrotask(unmount);
   }
 
   /** A page's content: a smart page as its live view (its `#view` named), any other as its Markdown. */
@@ -137,10 +141,23 @@ export class EmbedCard {
     const content = embedContent(this.ctx, page, heading, alive);
     this.draw(label, page.icon, content);
     this.animations = alive;
+    this.drawWidgets(page);
+  }
+
+  /** The content's widgets, live and only to look at, in place of their words. */
+  private drawWidgets(page: EmbeddedPage): void {
+    const mount = linksOf(this.ctx).mountWidget;
+    if (!mount) return;
+    for (const still of this.dom.querySelectorAll<HTMLElement>("[data-widget]")) {
+      const source = still.dataset.widget ?? "";
+      const nothing = () => {};
+      const mounted = mount(freshHost(still), { source, editable: false, ...(page.path ? { path: page.path } : {}), body: () => page.markdown, write: nothing, remove: nothing, leave: nothing });
+      this.widgets.push(mounted.unmount);
+    }
   }
 
   private draw(label: string, icon: string | undefined, content: Node): void {
-    this.still();
+    this.letGo();
     const head = el("span", "kasten-embed-head");
     head.append(
       withGlyph(el("span", "kasten-embed-icon"), icon ?? "icon:page", 16),

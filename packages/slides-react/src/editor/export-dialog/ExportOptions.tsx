@@ -3,6 +3,7 @@
 import type { Deck } from "@kasten-slides/wasm";
 import type { JSX, ReactNode } from "react";
 
+import { hasAnimations } from "../../animation/use.ts";
 import type { PngScale } from "../../export/png.ts";
 import { pixelsOf } from "../../export/raster.ts";
 import { Segmented, Toggle } from "../ui/Fields.tsx";
@@ -43,6 +44,13 @@ const POWERPOINT: Record<ExportChoices["pptx"]["steps"], string> = {
   final: "One slide as it stands after the last click.",
 };
 
+/** PowerPoint cannot run a living animation: what one becomes there. */
+const LIVING: Record<ExportChoices["pptx"]["animations"], string> = {
+  still: "Each animation is one picture, in the colours of the deck.",
+  steps: "A slide for each step of an animation, so you can click through it.",
+  film: "Each animation plays as a film. Making the films can take a few minutes.",
+};
+
 export function ExportOptions({ deck, kind, choices, onChange }: OptionsProps): JSX.Element {
   const stepped = deck.slides.some((slide) => !slide.hidden && (slide.steps ?? 0) > 0);
   const set = <K extends "pdf" | "handout" | "pptx" | "png" | "html" | "print">(key: K, change: Partial<ExportChoices[K]>): void => onChange({ ...choices, [key]: { ...choices[key], ...change } });
@@ -78,6 +86,20 @@ export function ExportOptions({ deck, kind, choices, onChange }: OptionsProps): 
                   { value: "final", label: "As they end", title: "Each slide once, as it ends" },
                 ]}
                 onPick={(steps) => set("pptx", { steps })}
+              />
+            </Field>
+          ) : null}
+          {hasAnimations(deck.slides) ? (
+            <Field label="Living animations" hint={LIVING[choices.pptx.animations]}>
+              <Segmented
+                label="Living animations"
+                value={choices.pptx.animations}
+                options={[
+                  { value: "still", label: "Picture", title: "One picture of each animation" },
+                  { value: "steps", label: "One slide per step", title: "A slide for each step of an animation" },
+                  { value: "film", label: "Film", title: "A film of each animation" },
+                ]}
+                onPick={(animations) => set("pptx", { animations })}
               />
             </Field>
           ) : null}

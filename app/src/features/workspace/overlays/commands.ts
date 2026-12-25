@@ -15,6 +15,7 @@ import { startNewBoard } from "../../boards/store";
 import { useSlideNumbers } from "../../slides/slide-numbers-state";
 import { goToSlides } from "../../slides/return-to-slides";
 import { startNewDeck } from "../../slides/store";
+import { writeTalk } from "../../talk/state";
 import { onBrowserTab, openWebTab } from "../../browser/commands";
 import { chatShortcut, focusComposer } from "../../chat/focus";
 import { newCollection } from "../../collections/requests";
@@ -40,7 +41,7 @@ import { nextSteps, redoStep, undoStep } from "../undo";
 import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject } from "../../projects/export/request";
-import { openCurrentOverview } from "../../projects/overview/open";
+import { openProjectHere } from "../../projects/panel/open";
 import { setUpSkills } from "../../projects/skills/setup-skills";
 import { saveCurrentProjectAsSetup } from "../../projects/setups/request";
 import { trashCurrentProject } from "../../projects/trash/request";
@@ -99,6 +100,7 @@ export const COMMANDS: Command[] = [
   { id: "new-board", label: "New whiteboard", words: "board canvas map brainstorm create", run: () => startNewBoard() },
   { id: "slides", label: "Go to Slides", words: "decks presentation talk powerpoint continue back return", run: () => goToSlides() },
   { id: "new-deck", label: "New deck", words: "slides presentation talk powerpoint create", run: () => startNewDeck() },
+  { id: "write-talk", label: "Write a talk", words: "slides presentation speak deck page new create outline", run: () => void writeTalk() },
   { id: "slide-numbers-off", label: "Turn off slide numbers in every deck…", words: "slides decks presentation page numbers footer remove hide all", run: () => useSlideNumbers.getState().show() },
   { id: "highlights", label: "Go to Highlights", words: "pdf reader sources papers annotations quotes", run: () => workspace().go({ view: "highlights" }) },
   { id: "references", label: "Go to References", words: "bibliography citations bibtex papers zotero doi arxiv cite sources library", run: () => workspace().go({ view: "references" }) },
@@ -115,7 +117,11 @@ export const COMMANDS: Command[] = [
   { id: "review-daily", label: "Daily review", words: "today day overdue due captures routine check in", run: () => workspace().go({ view: "reviews", path: "daily" }) },
   { id: "review-weekly", label: "Weekly review", words: "week routine decisions completed projects reminder look back", run: () => workspace().go({ view: "reviews", path: "weekly" }) },
   { id: "calendar-subscribe", label: "Subscribe to a calendar…", words: "calendar ics ical google outlook icloud webcal feed url add events", run: () => openSettingsAt({ group: "calendar", row: "calendar.subscribe" }) },
-  { id: "project-overview", label: "Open project overview", words: "project expand full screen tabs tables captures tasks board dashboard", run: () => openCurrentOverview() },
+  { id: "project-overview", label: "Open project overview", words: "project expand full screen tabs tables captures tasks board dashboard", run: () => openProjectHere() },
+  { id: "project-panel", label: "Open project overview in the panel", words: "project tab right status progress pinned page tree quick add", run: () => openProjectHere("panel") },
+  { id: "project-side", label: "Open project overview in a side peek", words: "project look over beside status progress", run: () => openProjectHere("side") },
+  { id: "project-full", label: "Open project overview full size", words: "project expand full screen tabs tables captures tasks board dashboard", run: () => openProjectHere("full") },
+  { id: "project-layout", label: "Change project layout", words: "project page columns board notes timeline tasks sub-pages arrange", run: () => void import("../../projects/layouts/request").then((m) => m.changeCurrentLayout()) },
   { id: "import-pdf", label: "Import a PDF…", words: "open file paper source reader highlight", run: () => pickPdfs() },
   { id: "import-notes", label: "Import notes…", words: "obsidian notion logseq roam evernote bear apple notes heptabase markdown vault zip export migrate move bring", run: () => workspace().go({ view: "import" }) },
   { id: "save-project-setup", label: "Save project as a setup…", words: "template kit start new project copy structure pages tags reuse save as setup", run: () => saveCurrentProjectAsSetup() },
@@ -279,7 +285,8 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["Esc, then ↑ / ↓", "Select blocks"],
       ["Esc, then Shift+↑ / ↓", "Select several blocks"],
       ["Ctrl+Alt+T", "Group blocks into a toggle"],
-      ["Alt+Shift+← / →", "Move into the column on the left / right"],
+      ["Ctrl+Shift+M", "In a talk: say the block, or show it"],
+      ["Alt+Shift+← / →", "Put the block into the column on the left / right, or beside the block above"],
       ["Ctrl+/", "Turn into, colour, delete"],
     ],
   },

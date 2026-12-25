@@ -36,6 +36,8 @@ export interface StepInfo {
   /** The moment it begins, in seconds. */
   at: number;
   seconds: number;
+  /** It goes on with the next step by itself, without a click. */
+  auto?: boolean;
   notes?: string;
 }
 

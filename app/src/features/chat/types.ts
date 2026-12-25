@@ -5,6 +5,7 @@
 
 import type { AttachmentRef } from "./agent-types";
 import type { Approval } from "./agents/types";
+import type { LiveBlocks } from "./panel-prefs";
 
 /** The kinds of provider an API key goes with. */
 export type ProviderKind = "anthropic" | "openai";
@@ -58,8 +59,8 @@ export type WriteAction = "ask" | "continue" | "summarize" | "explain";
 /** How much of the page "explain" is given around the selection. */
 export type ExplainScope = "nearby" | "page";
 
-/** What `write` is asked: one of those, or the program of an animation, which the window runs before anyone sees it. */
-export type WriteAsk = WriteAction | "animate";
+/** What `write` is asked: one of those, the program of an animation, which the window runs before anyone sees it, or a widget for a page. */
+export type WriteAsk = WriteAction | "animate" | "block";
 
 /** One request from the page editor: no tools, the page as data. */
 export interface WriteRequest {
@@ -68,8 +69,9 @@ export interface WriteRequest {
   provider: string;
   /** Empty means the provider's own model. */
   model: string;
+  /** "block" answers with one ```widget fence, or with a line `needs code: why`; its `selection` is a block to change, if any. */
   action: WriteAsk;
-  /** What the person asked, for "ask". */
+  /** What the person asked, for "ask" and "block". */
   instruction: string;
   title: string;
   /** The selected Markdown; for "summarize", the whole page. */
@@ -218,6 +220,8 @@ export interface ChatRequest {
   writes?: WriteMode;
   /** Files kept with `chat_attach` that go with this message. */
   attachments?: AttachmentRef[];
+  /** Whether the answer may hold live blocks; left out, when they help. */
+  blocks?: LiveBlocks;
 }
 
 /** `preview` holds the chat's writes as staged changes for the person to review

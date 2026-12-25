@@ -155,7 +155,7 @@ describe("putting an animation into a page", () => {
 
 describe("an animation in an embedded page", () => {
   it("lives there too, by the path from its own page, and other pictures stay pictures", () => {
-    const page: EmbeddedPage = { title: "P", markdown: `${SWING}\n![](p.png)\n`, url: (src) => `there:${src}`, path: () => "assets/pendulum.animation.svg" };
+    const page: EmbeddedPage = { title: "P", markdown: `${SWING}\n![](p.png)\n`, url: (src) => `there:${src}`, fileOf: () => "assets/pendulum.animation.svg" };
     const alive: { unmount(): void }[] = [];
     const host = document.createElement("div");
     host.append(embedContent(editor.ctx, page, "", alive as never));

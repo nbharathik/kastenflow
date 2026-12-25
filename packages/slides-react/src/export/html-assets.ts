@@ -4,6 +4,7 @@
 import type { Deck } from "@kasten-slides/wasm";
 import { picturePaths } from "@kasten-slides/wasm";
 
+import { isAnimationPath } from "../animation/use.ts";
 import type { SlidesHost } from "../editor/host.ts";
 import { type ExportJob, eachOf } from "./job.ts";
 import { type FontReader, readFont } from "./katex-css.ts";
@@ -40,7 +41,7 @@ export const VIDEO_FILE = /\.(mp4|webm|mov|m4v|ogv|mkv)$/i;
 /**
  * Every picture the deck names that the host can give, by the path the deck names it with: a data URL, written as the JSON the page
  * holds it as. Each is a Blob, which a browser can keep outside the memory of the window, so that the pictures of a large deck are never
- * all in it as text. `weigh` is told how long each is, so that it can say when they are too many for a file.
+ * all in it as text. An animation is not read here: its file holds a program, and only its still goes in (html-animations.ts). `weigh` is told how long each is, so that it can say when they are too many for a file.
  */
 export async function readPictures(host: Pick<SlidesHost, "imageUrl" | "readImage">, deck: Deck, job: ExportJob = {}, weigh?: (bytes: number) => void): Promise<{ found: Map<string, Blob>; missing: string[] }> {
   const found = new Map<string, Blob>();
@@ -61,7 +62,7 @@ export async function readPictures(host: Pick<SlidesHost, "imageUrl" | "readImag
       return null;
     }
   };
-  const paths = [...new Set([...picturePaths(deck), ...posterPaths(deck)])].filter((path) => !VIDEO_FILE.test(path));
+  const paths = [...new Set([...picturePaths(deck), ...posterPaths(deck)])].filter((path) => !VIDEO_FILE.test(path) && !isAnimationPath(path));
   const take = async (path: string): Promise<void> => {
     const url = await read(path);
     if (url === null) {

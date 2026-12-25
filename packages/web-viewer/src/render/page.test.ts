@@ -39,8 +39,9 @@ const words = (html: string) =>
 describe("every kind of page the app keeps", () => {
   const files = readdirSync(FIXTURES, { recursive: true }).map(String).filter((f) => f.endsWith(".md"));
   it.each(files)("%s loses no word", (name) => {
-    const md = body(name);
-    const shown = words(pageToHtml(page(md), { href: (t) => ("href" in t ? t.href : "path" in t ? t.path : null) }));
+    // In a widget the names of its parts and settings are markup too: only what they say is read out.
+    const md = body(name).replace(/^( *)(```|~~~)widget\n[\s\S]*?(?:^\1\2|(?![\s\S]))/gm, (widget) => widget.replace(/^[ -]*[\p{L}]+:/gmu, ""));
+    const shown = words(pageToHtml(page(body(name)), { href: (t) => ("href" in t ? t.href : "path" in t ? t.path : null) }));
     // The words that are markup: they are drawn, not read out.
     const markup = /<\/?(?:details|summary|u|span|br)\b[^>]*>|<!--\s*\/?column[^>]*-->|^\s*(?:```|~~~).*$|\[![\w-]+\]|^\[[^\]]+\]:.*$|\[\^[^\]]+\]|&\w+;|&#\w+;|\]\([^)]*\)|\][[][^\]]*\]|\[\[[^\]|]*\||@[\p{L}\w:.]+/gmu;
     const wanted = md.replace(/\\(?=[\p{P}])/gu, "").replace(markup, " ").match(/[\p{L}\p{N}]{3,}/gu) ?? [];
@@ -157,6 +158,32 @@ describe("formulas, footnotes and citations", () => {
     const labels = (md: string) => inlines(first(md)).flatMap((n) => (n.type === "cite" ? [n.label] : []));
     expect(labels("[see @vaswani2017attention, p. 4; @other] and [-@vaswani2017attention]")).toEqual(["(see Vaswani et al., 2017, p. 4; other)", "(2017)"]);
     expect(labels("me@example.com, [@not a cite](https://e.org), \\[@vaswani2017attention]")).toEqual([]);
+  });
+});
+
+describe("a widget", () => {
+  const widget = (source: string) => pageToHtml(page("```widget\n" + source + "\n```"));
+
+  it("is the text it stands for", () => {
+    expect(widget("counter: Glasses of water\nvalue: 3\ngoal: 8")).toBe("<p>Glasses of water: 3 of 8</p>");
+    expect(page("```widget\nbox: Trip\n- steps: Pack\n  step: Tent\n  step: Stove\n  done: 2\n- table\n  columns: What | Cost\n  row: Tent | 120\n- field: Nights\n  value: 3\n```").blocks).toMatchObject([
+      { type: "paragraph", children: [{ text: "Trip" }] },
+      { type: "paragraph", children: [{ text: "Pack" }] },
+      { type: "list", items: [{ checked: false }, { checked: true }] },
+      { type: "table", head: [[{ text: "What" }], [{ text: "Cost" }]], rows: [[[{ text: "Tent" }], [{ text: "120" }]]] },
+      { type: "paragraph", children: [{ text: "Nights: 3" }] },
+    ]);
+  });
+
+  it("is shown as it is written when this version cannot read it", () => {
+    for (const source of ["hologram: Hall\nsize: 4", "counter: Later\nversion: 2", ""]) {
+      expect(first("```widget\n" + source + "\n```")).toEqual({ type: "code", lang: "widget", text: source });
+    }
+    expect(first("```widgets\ncounter\n```").type).toBe("code");
+  });
+
+  it("puts nothing of its text in the page as markup", () => {
+    expect(widget("text: <img src=x onerror=alert(1)>")).not.toContain("<img");
   });
 });
 

@@ -7,10 +7,13 @@ import type { Deck, Slide } from "@kasten-slides/wasm";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
+import { hasAnimations } from "../animation/use.ts";
 import { nothingToShow } from "../present/plan.ts";
+import { stillsFor } from "../render/animation-still.ts";
 import type { ImageUrl } from "../render/index.ts";
 import { SlideBoundary, SlideView } from "../render/index.ts";
 import { engineFor } from "../render/engine.ts";
+import { paperOf } from "../render/paper.ts";
 import { PAPER, type PerPage, SheetView, sheetsOf } from "./handout.tsx";
 // Formulas must be drawn when the pages are, so KaTeX is loaded with this file.
 import "../render/math.ts";
@@ -138,9 +141,10 @@ function layOut(deck: Deck, imageUrl: ImageUrl, options: PrintOptions): Layout {
   draw(1);
   // Where no editor has loaded the engine yet, what it writes out (code, charts) is drawn once it is there.
   const whole = async (): Promise<void> => {
-    const loaded = await engineFor(deck.slides);
+    const animated = hasAnimations(deck.slides);
+    const [loaded] = await Promise.all([engineFor(deck.slides), animated && stillsFor(deck.slides, deck.theme, imageUrl, (slide) => paperOf(deck.theme, slide))]);
     if (gone) return;
-    if (loaded) draw(2);
+    if (loaded || animated) draw(2);
     await ready(host);
   };
   return {

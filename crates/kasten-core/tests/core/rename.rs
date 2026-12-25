@@ -169,3 +169,24 @@ fn a_linking_note_the_vault_will_not_open_keeps_its_links_and_the_rename_goes_on
     );
     assert_eq!(fs::read_to_string(&odd).unwrap(), "See [[Budget]].\n");
 }
+
+#[test]
+fn a_view_of_a_project_shown_in_a_page_follows_the_projects_name() {
+    let t = dev_vault();
+    let project = "projects/photo-organiser/_project.md";
+    let title = t.vault.read(project).unwrap().meta.title;
+    let line = format!("![[{title}#view:Board]]");
+    let journal = "journal/2026/2026-09-23.md";
+    for path in [project, journal] {
+        let file = t.vault.root().join(path);
+        let text = fs::read_to_string(&file).unwrap();
+        fs::write(&file, format!("{text}\n{line}\n")).unwrap();
+    }
+
+    rename_note(&t.vault, project, "Picture shelf", NOW).unwrap();
+    for path in [project, journal] {
+        let text = t.vault.read(path).unwrap().text;
+        assert!(text.contains("![[Picture shelf#view:Board]]"), "{path}");
+        assert!(!text.contains(&line), "{path}");
+    }
+}

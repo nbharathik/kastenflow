@@ -52,5 +52,6 @@ export function found(warnings: number, error?: string): CheckResult {
     logs: [],
     sheet: null,
     still: error ? null : { step: 1, time: 2, svg: "<circle/>" },
+    settings: null,
   };
 }

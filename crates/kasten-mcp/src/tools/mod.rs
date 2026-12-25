@@ -40,6 +40,7 @@ mod studio_help;
 mod studio_lint;
 mod templates;
 mod told;
+mod widget;
 mod write;
 
 use std::sync::atomic::AtomicBool;
@@ -94,6 +95,7 @@ pub(crate) use structure::*;
 pub(crate) use studio::studio;
 pub(crate) use templates::*;
 pub use told::knows_skills;
+pub(crate) use widget::{widget, widget_op};
 pub(crate) use write::*;
 
 use crate::server::KastenServer;
@@ -511,6 +513,7 @@ pub fn call_full(
         }
         "studio" => studio(k, s, writes, parse(args)?),
         "skills" => skills(k, s, writes, parse(args)?),
+        "widget" => widget(k, s, writes, parse(args)?),
         "server_status" => status::server_status(k, Some(s)),
         // The deck tools: slides-core's, on the vault (see decks/).
         other if crate::decks::is_tool(other) => {

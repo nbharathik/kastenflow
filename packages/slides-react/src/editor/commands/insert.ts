@@ -1,3 +1,4 @@
+import { isAnimationPath } from "../../animation/use.ts";
 import { pickFiles, readImage } from "../files.ts";
 import { pastedName } from "../gallery/files.ts";
 import { type Picture, insertPictures } from "../gallery/pictures.ts";
@@ -24,7 +25,8 @@ export async function insertImageFiles({ session }: Pick<CommandContext, "sessio
     const read = await readImage(file);
     const name = options.source === "pasted" ? pastedName(file, new Date()) : read.name;
     const path = await session.host.addImage(name, read.bytes, options.source ? { source: options.source } : undefined);
-    pictures.push({ path, size: read.size ?? FALLBACK_SIZE, alt: read.name.replace(/\.[^.]+$/, "") });
+    const picture: Picture = { path, size: read.size ?? FALLBACK_SIZE, alt: read.name.replace(/\.[^.]+$/, "") };
+    pictures.push(isAnimationPath(path) ? await (await import("../animation/insert.ts")).asAnimation(session, picture) : picture);
   }
   insertPictures(session, pictures, options.at);
 }

@@ -102,6 +102,12 @@ export interface LinkProvider {
   mountAnimation?(host: HTMLElement, path: string, how?: AnimationMount): () => void;
   /** Draws the smart page `spec` names into `host`, live (`![[Conference tracker]]`, or one named view of it with `#deadlines`), and returns how to take it away. */
   mountSmart?(host: HTMLElement, spec: SmartBlockSpec): () => void;
+  /** Draws a widget of the page into `host`, live; without it the editor shows its text. */
+  mountWidget?(host: HTMLElement, spec: WidgetSpec): MountedWidget;
+  /** Whether a model can be asked for a block here ("/ask for a block"). */
+  canAskForBlock?(): boolean;
+  /** Draws the box that asks a model for a block into `host`; returns how to take it away. */
+  mountAskBlock?(host: HTMLElement, spec: AskBlockSpec): () => void;
   /** Shows the Open menu at a right-click on a link to the vault file at
    * `path`; true when it did (it has taken the click, so the browser's own
    * menu stays away). */
@@ -126,6 +132,14 @@ export interface LinkProvider {
   /** The name of `tag`'s first view of kind `view`, one added when it has
    * none; null when that was refused. */
   viewOf?(tag: string, view: TagViewKind): Promise<string | null>;
+  /** The views of the project this page is in; none for a page in no project. */
+  projectViews?(): ProjectViewLink[];
+  /** Draws the view called `name` into `host`, live, of the project that the link target `project` means ("" for the page's own); returns how to take it away. */
+  mountProjectView?(host: HTMLElement, project: string, name: string): () => void;
+  /** Opens that view in its project. */
+  openProjectView?(project: string, name: string, how?: LinkHow): void;
+  /** Columns were made in this page: the page may offer them more room. */
+  madeColumns?(): void;
   /** Copies `text` to the clipboard and tells the person `done` ("Copied the table as CSV"). */
   copyText?(text: string, done: string): void;
   /** Turns a table into a tag database: the tag with its properties, a note per
@@ -136,6 +150,55 @@ export interface LinkProvider {
    * Resolves to the database file and its view, or to one sentence saying why not
    * (nothing is changed then). Without it the block menu offers nothing. */
   turnTableIntoDatabase?(plan: DatabasePlan, spot: TableSpot): Promise<{ path: string; view: string } | { error: string }>;
+}
+
+/** A view of a project a page can show (`![[Trip#view:Board]]`), as the slash menu offers it. */
+export interface ProjectViewLink {
+  /** The inside of the link to it from this page. */
+  value: string;
+  label: string;
+  icon: string;
+  description: string;
+  keywords: string[];
+}
+
+/** What a widget opens with: its settings, the box to change it by asking, or its lines as text. */
+export type WidgetOpen = "settings" | "ask" | "text";
+
+/** A widget of the page, as its block has it now, and how it is changed. */
+export interface WidgetSpec {
+  /** The block's lines. */
+  source: string;
+  editable: boolean;
+  /** The page whose widget it is, when that is another than the editor's (a page shown inside this one). */
+  path?: string;
+  /** Set once, when something is to open. */
+  open?: WidgetOpen;
+  /** The page's Markdown as it is now. */
+  body(): string;
+  /** Writes the block's new lines; `gather` joins quick changes into one step for Undo. */
+  write(source: string, gather?: boolean): void;
+  /** Takes the block out of the page. */
+  remove(): void;
+  /** Gives the keys back to the page, with the block picked. */
+  leave(): void;
+}
+
+/** The place a block is asked for in, and what becomes of it. */
+export interface AskBlockSpec {
+  /** The page's words before and after the caret. */
+  before: string;
+  after: string;
+  body(): string;
+  /** Puts the block's lines in the page, at the caret. */
+  take(source: string): void;
+  close(): void;
+}
+
+export interface MountedWidget {
+  /** Shows the widget as it is now. */
+  show(spec: WidgetSpec): void;
+  unmount(): void;
 }
 
 export interface DatabaseLink {
@@ -282,6 +345,8 @@ export interface SmartBlockSpec {
 }
 
 export interface EmbeddedPage {
+  /** Its vault path, for the widgets in it. */
+  path?: string;
   title: string;
   icon?: string;
   /** Set when the page is a smart page: it is drawn as its live view, not as its Markdown. */
@@ -291,7 +356,7 @@ export interface EmbeddedPage {
   /** Where the window loads a picture the page links to, as written in it. */
   url(src: string): string;
   /** The vault path of a file the page links to; null for the web. */
-  path?(src: string): string | null;
+  fileOf?(src: string): string | null;
 }
 
 export const NO_LINKS: LinkProvider = { pages: () => [], open: () => {} };

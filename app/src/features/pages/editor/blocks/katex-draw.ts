@@ -1,8 +1,11 @@
-// Draws TeX with KaTeX, for the page editor and for the chat (which loads this
-// without the editor). TeX anyone may have written can be nested so deep that
-// KaTeX runs out of room reading it, or that KaTeX reads it and the browser
-// runs out of room laying it out, which takes the whole window with it. Both
-// are shown as they are written instead.
+// Draws TeX with KaTeX, for the page editor and for the chat: both load this,
+// with KaTeX's stylesheet and fonts, when there is a formula to draw. TeX
+// anyone may have written can be nested so deep that KaTeX runs out of room
+// reading it, or that KaTeX reads it and the browser runs out of room laying
+// it out, which takes the whole window with it. Both are shown as they are
+// written instead.
+
+import "katex/dist/katex.min.css";
 
 import katex from "katex";
 

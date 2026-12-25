@@ -1,16 +1,17 @@
 //! What a project's bundle holds: its folder with every sidecar, the pictures,
 //! files and PDFs its notes, boards and decks use (each with its sidecar), the
 //! tag schemas its notes use, and the works it cites, copied as written into
-//! one `references.bib`. Nothing else of the vault: no history, `.kasten/`,
+//! one `references.bib`. The project's own files that nothing links to are told
+//! apart, and go in when asked. Nothing else of the vault: no history, `.kasten/`,
 //! trash, chats or settings. Links to notes outside the project are counted.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use slides_assets::{Sidecar, sidecar_path};
 
-use super::super::Kasten;
+use super::super::{Kasten, asset_files};
 use super::uses::{Found, board, lookup, note};
 use crate::animation;
 use crate::bib::{copy, edit};
@@ -101,8 +102,26 @@ fn outside_sentence(n: usize) -> Vec<String> {
     }
 }
 
-/// Works out the bundle of the project in `projects/<folder>/`.
-pub(super) fn collect(kasten: &Kasten, folder: &str) -> Result<Collected> {
+/// The files the vault keeps for the project under `top` (`assets/<folder>/`,
+/// `sources/<folder>/`, where an import puts them) that are not in `linked`.
+fn loose(
+    paths: impl Iterator<Item = String>,
+    top: &str,
+    folder: &str,
+    linked: &BTreeSet<String>,
+) -> Vec<String> {
+    let own = format!("{top}/{folder}/");
+    paths
+        .filter(|path| {
+            path.starts_with(&own) && !linked.contains(path) && check_path(path, folder).is_ok()
+        })
+        .collect()
+}
+
+/// Works out the bundle of the project in `projects/<folder>/`. `take_unlinked`
+/// puts the project's files that nothing in it links to among the rest;
+/// without it they are listed apart.
+pub(super) fn collect(kasten: &Kasten, folder: &str, take_unlinked: bool) -> Result<Collected> {
     let vault = &kasten.vault;
     if !plain_folder(folder) {
         return Err(refuse(format!("“{folder}” is not the folder of a project")));
@@ -145,6 +164,12 @@ pub(super) fn collect(kasten: &Kasten, folder: &str) -> Result<Collected> {
         }
     }
 
+    let kept = asset_files::walk(vault).into_iter().map(|file| file.rel);
+    let mut loose_assets = loose(kept, "assets", folder, &found.assets);
+    if take_unlinked {
+        found.assets.extend(std::mem::take(&mut loose_assets));
+    }
+
     // Pictures and files, each with its sidecar; the sidecar can name a work and a paper.
     while let Some(path) = found.assets.pop_first() {
         if files.contains_key(&path) || !present(vault, &path, BundleFileKind::Asset, &mut files) {
@@ -172,11 +197,32 @@ pub(super) fn collect(kasten: &Kasten, folder: &str) -> Result<Collected> {
             }
         }
     }
+    let pdfs = vault.files(".pdf").unwrap_or_default();
+    let pdfs = pdfs.into_iter().map(|file| file.path);
+    let mut loose_pdfs = loose(pdfs, "sources", folder, &found.sources);
+    if take_unlinked {
+        found.sources.extend(std::mem::take(&mut loose_pdfs));
+    }
     for path in std::mem::take(&mut found.sources) {
         if present(vault, &path, BundleFileKind::Source, &mut files)
             && let Ok(card) = sidecar_of(&path)
         {
             present(vault, &card, BundleFileKind::Source, &mut files);
+        }
+    }
+    let mut unlinked = BTreeMap::new();
+    for path in loose_assets {
+        if present(vault, &path, BundleFileKind::Asset, &mut unlinked)
+            && let Some(card) = sidecar_path(&path)
+        {
+            present(vault, &card, BundleFileKind::Asset, &mut unlinked);
+        }
+    }
+    for path in loose_pdfs {
+        if present(vault, &path, BundleFileKind::Source, &mut unlinked)
+            && let Ok(card) = sidecar_of(&path)
+        {
+            present(vault, &card, BundleFileKind::Source, &mut unlinked);
         }
     }
     for tag in &found.tags {
@@ -247,6 +293,7 @@ pub(super) fn collect(kasten: &Kasten, folder: &str) -> Result<Collected> {
             .cloned()
             .collect(),
         outside,
+        unlinked: unlinked.into_values().collect(),
     })
 }
 

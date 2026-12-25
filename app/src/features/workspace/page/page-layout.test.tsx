@@ -30,6 +30,8 @@ describe("a page's layout", () => {
     for (const text of ["small", "normal", "large", "xl"] as const) expect(readLayout(`---\ntext: ${text}\n---\n`)).toEqual({ text });
     expect(readLayout("---\ntext: huge\n---\n")).toEqual({});
     expect(readLayout("---\nopens: peek-side\nlayout: sections\n---\n")).toEqual({ opens: "peek-side", layout: "sections" });
+    // A talk, and what its slides look like.
+    expect(readLayout("---\nlayout: talk\nslides-theme: templates/slides/ours.deck\n---\n")).toEqual({ layout: "talk", "slides-theme": "templates/slides/ours.deck" });
     // Another tool's `layout: post` is not Kasten's: it stays in the file and nothing is read.
     expect(readLayout("---\nopens: sideways\nlayout: post\n---\n")).toEqual({});
   });

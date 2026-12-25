@@ -12,17 +12,20 @@ import type { Rect } from "../ui/dom";
 import { composing } from "../ui/ime";
 import { Popover, type MenuSection } from "../ui/popover";
 import { filesOf } from "../files";
+import { linksOf } from "../links";
 import { insertFiles, pickFiles } from "../paste-files";
 import { inColumn, insertColumns } from "../columns/ops";
 import { smartPage } from "../sections/smart-page";
 import { takesAnimations } from "../blocks/animation-block";
 import { onlySlash, templatePickerOf } from "../template-pick";
 import { startAnimation } from "./animate";
+import { askForBlock } from "../widgets/ask-place";
+import { insertWidget } from "../widgets/insert";
 import { colorBlocks, insertBlock } from "./block-ops";
-import { matchChoices, slashChoices, type Choice } from "./catalog";
+import { matchChoices, projectChoices, slashChoices, type Choice } from "./catalog";
 import { startCitePick } from "../cite/cite-pick";
 import { startDeckPick } from "./deck-pick";
-import { startLink } from "./mention";
+import { placeEmbed, startLink } from "./mention";
 import { isFixedText } from "./places";
 import { recentChoices, rememberPick } from "./recents";
 import { turnInto } from "./transform";
@@ -55,7 +58,7 @@ export function slashAllowed(state: EditorState, pos: number): boolean {
   return before === "" || /\s/.test(before);
 }
 
-function nextState(tr: Transaction, prev: SlashState, state: EditorState): SlashState {
+function nextState(tr: Transaction, prev: SlashState, state: EditorState, choices: () => readonly Choice[]): SlashState {
   const meta = tr.getMeta(slashKey) as SlashMeta | undefined;
   if (meta && "close" in meta) return CLOSED;
   if (meta && "open" in meta) return { from: meta.open };
@@ -68,7 +71,7 @@ function nextState(tr: Transaction, prev: SlashState, state: EditorState): Slash
   const query = doc.textBetween(from + 1, selection.head, "\n", "￼");
   // A space right after "/", or one after a query that finds nothing, means plain text.
   if (/^\s/.test(query) || query.length > MAX_QUERY) return CLOSED;
-  if (/\s$/.test(query) && matchChoices(slashChoices(), query).length === 0) return CLOSED;
+  if (/\s$/.test(query) && matchChoices(choices(), query).length === 0) return CLOSED;
   return { from };
 }
 
@@ -106,6 +109,16 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
   }
   if (action.type === "smart") return smartPage(ctx);
   if (action.type === "columns") return insertColumns(action.count);
+  if (action.type === "project-view") {
+    return (state, _dispatch, view) => {
+      if (view) placeEmbed(view, state.selection.from, action.value);
+      return Boolean(view);
+    };
+  }
+  if (action.type === "widget") {
+    if ("ask" in action) return (_state, _dispatch, view) => Boolean(view && askForBlock(view, ctx));
+    return insertWidget(action.source(), action.open ? "settings" : undefined);
+  }
   if (action.type === "plugin") {
     const { run } = action;
     return (state, _dispatch, view) => {
@@ -142,19 +155,28 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
   return colorBlocks(action.mark, action.color);
 }
 
+/** What the menu has on this page: with the views of its project, when it is in one. */
+const choicesOf = (ctx: Ctx): Choice[] => [...slashChoices(), ...projectChoices(linksOf(ctx).projectViews?.() ?? [])];
+
 /** What the page can take where the menu is open. */
 interface Offers {
   templates: boolean;
   nested: boolean;
   animations: boolean;
+  /** A model may be asked. */
+  asks: boolean;
 }
 
 /** Menu sections for a query: Notion's sections when empty, best matches
- * first otherwise. "Template…" and the animations only when the page can take them. */
-function sections(query: string, pick: (choice: Choice) => void, { templates, nested, animations }: Offers): MenuSection[] {
+ * first otherwise. "Template…", the animations and "Ask for a block" only when the page can take them. */
+function sections(query: string, pick: (choice: Choice) => void, choices: readonly Choice[], { templates, nested, animations, asks }: Offers): MenuSection[] {
   // Columns do not nest, so the entries are not offered inside one.
-  const found = matchChoices(slashChoices(), query).filter(
-    (choice) => (templates || choice.action.type !== "template") && !(nested && choice.action.type === "columns") && (animations || choice.action.type !== "animation"),
+  const found = matchChoices(choices, query).filter(
+    (choice) =>
+      (templates || choice.action.type !== "template") &&
+      (asks || choice.key !== "ask-block") &&
+      !(nested && choice.action.type === "columns") &&
+      (animations || choice.action.type !== "animation"),
   );
   const toItem = (choice: Choice) => ({ ...choice, boxed: true, onPick: () => pick(choice) });
   if (query.trim() !== "") return [{ items: found.map(toItem) }];
@@ -183,15 +205,15 @@ class SlashMenuView {
     // Filling from a template needs an empty page: nothing but the "/query".
     const templates = templatePickerOf(this.ctx) !== null && onlySlash(this.view.state);
     const nested = inColumn(this.view.state.doc, this.view.state.selection.from);
-    const offers = { templates, nested, animations: takesAnimations(this.view) };
+    const offers = { templates, nested, animations: takesAnimations(this.view), asks: linksOf(this.ctx).canAskForBlock?.() ?? false };
     if (!this.popover) {
-      this.popover = new Popover(sections(query, this.pick, offers), {
+      this.popover = new Popover(sections(query, this.pick, choicesOf(this.ctx), offers), {
         anchor: () => this.caretRect(),
         label: "Insert block",
         onClose: () => this.onPopoverClosed(),
       });
     } else if (query !== this.query) {
-      this.popover.setSections(sections(query, this.pick, offers));
+      this.popover.setSections(sections(query, this.pick, choicesOf(this.ctx), offers));
     } else {
       this.popover.position();
     }
@@ -266,7 +288,7 @@ export const slashMenu = $prose((ctx) => {
     key: slashKey,
     state: {
       init: () => CLOSED,
-      apply: (tr, prev, _old, state) => nextState(tr, prev, state),
+      apply: (tr, prev, _old, state) => nextState(tr, prev, state, () => choicesOf(ctx)),
     },
     props: {
       handleTextInput(view, from, to, text) {

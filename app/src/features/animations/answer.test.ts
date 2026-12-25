@@ -22,6 +22,7 @@ const result: CheckResult = {
   logs: [],
   sheet: null,
   still: { step: 1, time: 2, svg: "<circle/>" },
+  settings: null,
 };
 
 function deps(over: Partial<AnswerDeps> = {}) {
