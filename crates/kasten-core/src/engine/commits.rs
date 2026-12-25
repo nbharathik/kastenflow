@@ -18,6 +18,8 @@ pub struct Tick {
     pub edits: Option<String>,
     /// The commit for outside changes, if one was made.
     pub external: Option<String>,
+    /// An agent deleted the history, and it was brought back.
+    pub history_back: bool,
     pub pushed: bool,
 }
 
@@ -197,7 +199,7 @@ impl Kasten {
     pub fn commit_tick(&self, now: u64) -> Result<Tick> {
         let mut tick = Tick::default();
         if let Some(history) = self.history.get() {
-            self.guard_tick(history, now)?;
+            tick.history_back = self.guard_tick(history, now)?;
         }
         let (edits_due, outside_due, outside_seen) = {
             let state = self.state();
