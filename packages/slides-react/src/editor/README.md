@@ -16,10 +16,11 @@ SlidesEditor (SlidesEditor.tsx)         makes an EditorSession and an EditorUi, 
 ├─ Filmstrip    filmstrip/              thumbnails, reorder, sections
 ├─ Gallery      gallery/                the images drawer: search, filters, drag onto the slide, where each is used
 ├─ SlideCanvas  canvas/                 the slide, selection, handles, guides, the text editor
-├─ NotesPane    notes/                  speaker notes, folded by the strip over them
+├─ NotesPane    notes/                  speaker notes: one line with their first words, which opens into the editor
 ├─ OutlineView  outline/   GridView grid/    the other two views
-├─ PanelHost    panels/                 the side panel's width (drag its edge) and how it opens; SidePanel has the tabs:
-│                                       format options, themes and layouts, transitions, steps, the assistant
+├─ PanelHost    panels/                 the side panel's width (drag its edge) and how it opens; SidePanel has the tabs, named in registry.tsx:
+│                                       format options, themes and layouts, transitions, steps, comments …
+├─ RightDock    dock/                   the assistant and the deck notes, which take turns with the panel in the same place
 ├─ Dialogs      dialogs/                find and replace, layouts, theme, background, shortcuts …
 └─ ContextMenus menus/                  right-click menus
 ```

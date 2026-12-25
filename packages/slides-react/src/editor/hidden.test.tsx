@@ -53,6 +53,9 @@ async function open() {
   return { session: told[0]!.session!, ui: told[0]!.ui!, told, host, journal, go, useAgain, container: view.container };
 }
 
+// The notes are open here: several of these are about the words in them.
+beforeEach(() => localStorage.setItem("ks-notes-open", "1"));
+
 describe("a deck in a tab that is hidden and shown again", () => {
   it("goes on with the same deck: the slide, what is selected, and an undo that works", async () => {
     const { session, told, go, container } = await open();

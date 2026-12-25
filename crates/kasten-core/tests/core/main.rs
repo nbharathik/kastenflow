@@ -90,6 +90,7 @@ mod deck_agent;
 mod deck_animation;
 mod deck_import;
 mod deck_limits;
+mod deck_move;
 mod deck_pictures;
 mod deck_review;
 mod deck_script_limits;
