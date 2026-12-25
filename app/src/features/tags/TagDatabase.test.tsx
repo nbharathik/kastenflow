@@ -76,6 +76,16 @@ describe("Tag Database", () => {
     expect(within(notes).getAllByRole("checkbox")).toHaveLength(3);
   });
 
+  it("renames a view with F2, and the keys stay on its tab", async () => {
+    render(<TagDatabase tag="task" />);
+    fireEvent.keyDown(await screen.findByRole("tab", { name: "Board" }), { key: "F2" });
+    const field = screen.getByLabelText("View name");
+    fireEvent.change(field, { target: { value: "Flow" } });
+    await act(async () => fireEvent.keyDown(field, { key: "Enter" }));
+    await expect.poll(async () => (await schema()).views.map((v) => v.name)).toEqual(["Flow", "All"]);
+    await expect.poll(() => document.activeElement?.textContent).toBe("Flow");
+  });
+
   it("filters and sorts a view, and keeps both with it", async () => {
     render(<TagDatabase tag="task" />);
     fireEvent.click(await screen.findByRole("tab", { name: /All/ }));
