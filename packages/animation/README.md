@@ -72,5 +72,9 @@ A script runs there only with the nonce of that one page, which both sides make 
 program's own script, hides it and then forbids every further script, because a page a program wrote into a frame of its own would have
 all the ways out again (Chromium lets a peer connection past the policy). `scripts/animation-walls.mjs` tries that in a browser.
 
+`runner/seal.js` keeps elements that ask for an address (`<link>`, a frame inside, `<object>`) from ever coming into being: a browser looks a
+host up for them before it asks the policy. A new way to write HTML into a page has to be closed there. Code pictures use the same
+seal and the same two frames.
+
 `guardedProgram` (`src/guard.ts`) writes a look at the clock into every loop and function before the program is sent; `guardCode` does the
 same for any other code and tells the line it could not read. Such code is never run.

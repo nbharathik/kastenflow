@@ -105,6 +105,9 @@ not run, what was noticed before the mistake is told with it: a table asked for 
 - One thing cannot be stopped from the inside: a single step of the browser itself that takes very long, such as a badly built regular
   expression or `new Array(4e8).fill(0)`. On a system where the frame shares the app's process, the app waits with it. If that
   happens, the animation waits for a click the next time.
+- One small way out is left. A program can send its own frame to another address. The page is never opened and the animation is ended
+  at the first try, but the browser may already have looked up the name of the host, and a name can hold a few words. This is why a
+  program that nobody here has seen waits for a click.
 - It never keeps the keyboard. Keys it has no use for go to the page or the show.
 - The still is cleaned like every other picture: no scripts, no links to the web.
 - Published pages run no scripts. They show the still.

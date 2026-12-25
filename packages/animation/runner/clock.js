@@ -171,6 +171,10 @@
   const tick = () => {
     clock.ms += TICK;
     A.seedAt(Math.round(clock.ms / TICK));
+    if (!frames.length && !timers.some((t) => t.at <= clock.ms + 1e-6)) return;
+    // What the code changes may set off a transition, from where one stands that is still on its way: so these are brought to this very
+    // moment before it, and new ones are found right after, whether every moment is seen or a hundred are passed in a jump.
+    holdStyles();
     for (let guard = 0; guard < 1000; guard++) {
       const due = timers.filter((t) => t.at <= clock.ms + 1e-6).sort((a, b) => a.at - b.at)[0];
       if (!due) break;
@@ -181,6 +185,7 @@
     const now = frames;
     frames = [];
     for (const frame of now) frame.run(clock.ms);
+    holdStyles();
   };
   /** Brings ordinary web code to `ms` in equal ticks, so playing and jumping give the same picture; false when `until` came first. */
   A.runTo = (ms, until = Infinity) => {
