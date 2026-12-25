@@ -1,11 +1,10 @@
-// One of the views that were added to a project: the view itself, and a menu
-// to rename, duplicate or delete it. Every change is saved with the view in
+// One of the views that were added to a project: the view itself, whose menu
+// also renames, duplicates or deletes it. Every change is saved with the view in
 // the project page's `overview` property.
 
 import { useMemo, useRef, useState } from "react";
 
 import type { NoteMeta, TagView } from "../../../lib/vault/types";
-import { Menu } from "../../../shell/Menu";
 import { Icon } from "../../../ui/Icon";
 import { ProjectView } from "../views/ProjectView";
 
@@ -38,11 +37,7 @@ export function TableTab({ table, project, onChange, onDuplicate, onDelete }: Pr
       view={table}
       onChange={onChange}
       before={renaming ? <Rename name={table.name} onDone={rename} /> : undefined}
-      after={
-        <Menu label={`Options of ${table.name}`} items={items} buttonClass="ui-icon-btn is-sm">
-          <Icon name="more" className="size-4" />
-        </Menu>
-      }
+      own={items}
     />
   );
 }

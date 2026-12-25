@@ -6,11 +6,12 @@
 // (usePresentation) shows the sections one at a time and nothing else.
 
 import { Background, BackgroundVariant, ConnectionMode, MiniMap, ReactFlow, SelectionMode, useReactFlow, useStore, useStoreApi, type Viewport } from "@xyflow/react";
-import { useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 
 import { useShell } from "../../../lib/store";
 import { useOverWindow } from "../../../lib/use-over-window";
 import { Kbd } from "../../../ui/Kbd";
+import { usePrefs } from "../../workspace/prefs";
 import { useBoardPrefs } from "../board-prefs";
 import { useMapSync } from "../map-live";
 import { registerBoard } from "./active";
@@ -34,7 +35,7 @@ import type { FlowEdge, FlowNode } from "./model/flow";
 import { CursorName, KeyCursor, useCursorProps } from "./nodes/KeyCursor";
 import { NODE_TYPES } from "./nodes/node-types";
 import { setFocus } from "./state/focus";
-import { FIT, FIT_EMBEDDED } from "./fit";
+import { FIT, FIT_EMBEDDED, fitted } from "./fit";
 import { watchFreshCard } from "./state/fresh-card";
 import { addSticky, newCard } from "./state/making";
 import { present } from "./state/present";
@@ -56,9 +57,31 @@ const PAN_BUTTONS = [1, 2];
 
 const minimapColor = (node: FlowNode) => (node.type === "section" ? "var(--board-minimap-section)" : "var(--board-minimap-node)");
 
-/** `embedded`: the board is shown inside a page, which keeps its bars away
- * until it is worked on, and presents it from its own header. */
-export function Canvas({ embedded = false }: { embedded?: boolean }) {
+interface CanvasProps {
+  /** The board is shown inside a page, which keeps its bars away until it is worked on, and presents it from its own header. */
+  embedded?: boolean;
+}
+
+/** Waits for one measure of its room, so that a board nobody has moved yet is
+ * drawn where it fits from its first frame. Left to React Flow, a big one is
+ * drawn at its corner first and jumps. */
+export function Canvas({ embedded = false }: CanvasProps) {
+  const board = useBoard();
+  const room = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ view: Viewport | undefined } | null>(() => {
+    const view = viewOf(board.path);
+    return view || board.doc.nodes.length === 0 ? { view } : null;
+  });
+  useLayoutEffect(() => {
+    if (at || !room.current) return;
+    const view = fitted(board.store.getState().nodes, room.current, embedded);
+    if (view) rememberView(board.path, view);
+    setAt({ view });
+  }, [at, board, embedded]);
+  return at ? <Drawing embedded={embedded} from={at.view} /> : <div ref={room} className="kasten-board" />;
+}
+
+function Drawing({ embedded, from }: { embedded: boolean; from: Viewport | undefined }) {
   const board = useBoard();
   const flow = useReactFlow();
   const nodes = useBoardState((s) => s.nodes);
@@ -70,8 +93,9 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   const wrapper = useRef<HTMLDivElement>(null);
   const minimap = useBoardPrefs((s) => s.minimap);
   const doubleClick = useBoardPrefs((s) => s.doubleClick);
+  const letters = usePrefs((s) => s.singleKeys);
   const focus = useBoardState((s) => s.focus);
-  const [start, setStart] = useState<Viewport | undefined>(() => viewOf(board.path));
+  const [start, setStart] = useState(from);
   // Fitting waits for nodes: on an empty board React Flow would fit the
   // first card or stroke the moment it appeared, and the view would jump.
   const [fit] = useState(() => !start && board.doc.nodes.length > 0);
@@ -296,7 +320,14 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
       {empty && (
         <div className="kasten-board-empty" aria-hidden="true">
           <p className="text-16 font-medium text-ink">An empty board</p>
-          <p>Double-click anywhere for a new {doubleClick}, or drag notes in from the sidebar.</p>
+          <p>
+            {letters && (
+              <>
+                Press <Kbd keys="S" /> for a sticky.{" "}
+              </>
+            )}
+            Double-click anywhere for a new {doubleClick}, or drag notes in from the sidebar.
+          </p>
         </div>
       )}
       {presenting ? (

@@ -80,6 +80,8 @@ export const Row = memo(function Row({ id, title, children, mark, detail, facts,
   const grid = list?.as === "grid";
   const cell = grid ? "gridcell" : undefined;
   const pickable = grid && list.keys.options.pickable === true;
+  // A row that cannot be picked among some that can keeps the room.
+  const picks = pickable && (list.keys.options.mayPick?.(id) ?? true);
   // The last fact (a date, as a rule) has a place of its own. The others are laid out from the right, so last first: what does not fit falls off the far end.
   const kept = Children.toArray(facts).map((fact) => (typeof fact === "string" ? <span key={fact}>{fact}</span> : fact));
   const last = kept.pop();
@@ -115,7 +117,7 @@ export const Row = memo(function Row({ id, title, children, mark, detail, facts,
       data-row={id}
       data-flip={id}
       role={list ? (grid ? "row" : "option") : undefined}
-      aria-selected={grid ? (pickable ? picked : undefined) : list ? (flags & CURRENT) !== 0 : undefined}
+      aria-selected={grid ? (picks ? picked : undefined) : list ? (flags & CURRENT) !== 0 : undefined}
       aria-rowindex={grid && flags >= 8 ? flags >> 3 : undefined}
       aria-current={flags & OPEN ? "true" : undefined}
       data-current={flags & CURRENT ? "" : undefined}
@@ -126,10 +128,12 @@ export const Row = memo(function Row({ id, title, children, mark, detail, facts,
       onPointerEnter={tipIfCut}
     >
       {pickable && (
-        <span role="gridcell" className="ui-row-pick" data-pick="">
-          <span role="checkbox" aria-checked={picked} aria-label={`Pick ${title}`} className="ui-row-check">
-            <Icon name="check" className="size-3" strokeWidth={3} />
-          </span>
+        <span role="gridcell" className="ui-row-pick" data-pick={picks ? "" : undefined}>
+          {picks && (
+            <span role="checkbox" aria-checked={picked} aria-label={`Pick ${title}`} className="ui-row-check">
+              <Icon name="check" className="size-3" strokeWidth={3} />
+            </span>
+          )}
         </span>
       )}
       {mark !== undefined && (

@@ -21,6 +21,8 @@ const isCard = (board: BoardController, id: string) => {
 /** The stickies among `ids`, by default of what is selected. */
 export const stickiesOf = (board: BoardController, ids = selectedIds(board)) => ids.filter((id) => hasWords(board, id));
 
+const SLOW_MS = 1000;
+
 async function turn(board: BoardController, ids: string[], change: { kind: "note"; todo?: boolean } | { kind: "unnote" }, said: string): Promise<void> {
   board.store.setState({ menu: null });
   if (ids.length === 0) return;
@@ -28,7 +30,9 @@ async function turn(board: BoardController, ids: string[], change: { kind: "note
   await board.flush();
   // The file did not take them, which was said: the note would be made of the old ones.
   if (ids.some((id) => board.words.ids.has(id))) return;
-  const applied = await board.commit([{ ...change, ids }]);
+  // Each note is a file of its own: many can take a while, and then it says so.
+  const waiting = setTimeout(() => board.deps.toast(change.kind === "note" ? `Making ${ids.length} notes…` : `Making ${ids.length} stickies…`), SLOW_MS);
+  const applied = await board.commit([{ ...change, ids }]).finally(() => clearTimeout(waiting));
   if (!applied) return;
   select(board.store, ids);
   const step = board.history.last;
