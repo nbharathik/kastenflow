@@ -261,7 +261,7 @@ export function tauriVault(label: string): VaultClient {
     importNotes: (source, options) => invoke<Imported>("import_notes", { source, options }),
     cancelImport: () => invoke("cancel_import"),
     onImportProgress: (heard) => {
-      const stop = hear<ImportProgress>("import-progress", (e) => heard(e.payload));
+      const stop = listenHere<ImportProgress>("import-progress", (e) => heard(e.payload));
       return () => void stop.then((fn) => fn(), () => {});
     },
     undoCommit: (commit) => invoke<Undone>("undo_commit", { commit }),

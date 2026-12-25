@@ -24,5 +24,5 @@ export class NotUndone extends NoLongerFits {
 /** Takes the change `commit` back, as a new commit. Throws a sentence when it is not undone: a `NotUndone`, or what went wrong. */
 export async function takeBack(client: Pick<VaultClient, "undoCommit">, commit: string): Promise<void> {
   const { conflict } = await client.undoCommit(commit);
-  if (conflict) throw new NotUndone(conflict.path, conflict.detail.toLowerCase());
+  if (conflict) throw new NotUndone(conflict.path, conflict.detail.charAt(0).toLowerCase() + conflict.detail.slice(1));
 }

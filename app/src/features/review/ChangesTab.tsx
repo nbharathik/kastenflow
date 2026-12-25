@@ -18,7 +18,7 @@ import { BUTTON, Empty, QUIET } from "./ui";
 
 /** Commits drawn per page. */
 export const PAGE = 100;
-/** Commits of one project read at first, and how many more each time. */
+/** Commits of one project read at first; twice as many each time after. */
 const PROJECT_BATCH = 300;
 const NO_COMMITS: CommitInfo[] = [];
 
@@ -35,32 +35,43 @@ interface ChangesProps {
   commits: CommitInfo[];
   /** The list stopped at its limit, so older commits may exist. */
   full: boolean;
+  /** Older commits are being read. */
+  looking?: boolean;
+  /** They could not be read. */
+  failed?: boolean;
   /** Asks for older commits than the list holds. */
   onOlder(): void;
   /** A filter asked for from elsewhere (Home's "Agents today"): it is chosen when it arrives. */
   preset?: { who: Who; at: number } | null;
 }
 
+interface ProjectChanges {
+  list: CommitInfo[] | null;
+  error: string | null;
+  /** How many were asked for when this was read. */
+  limit: number;
+}
+
 /** The changes that touched one project, from the vault: the history of its folder. Null while it is read. */
-function useProjectChanges(folder: string | null, limit: number): { list: CommitInfo[] | null; error: string | null } {
+function useProjectChanges(folder: string | null, limit: number): ProjectChanges {
   const client = useWorkspace((s) => s.client);
   const notes = useWorkspace((s) => s.notes);
-  const [read, setRead] = useState<{ folder: string; list: CommitInfo[] | null; error: string | null } | null>(null);
+  const [read, setRead] = useState<(ProjectChanges & { folder: string }) | null>(null);
   useEffect(() => {
     if (!client || folder === null) return;
     let live = true;
     client.history(folder, limit).then(
-      (list) => live && setRead({ folder, list, error: null }),
-      (err: unknown) => live && setRead({ folder, list: null, error: message(err) }),
+      (list) => live && setRead({ folder, list, error: null, limit }),
+      (err: unknown) => live && setRead({ folder, list: null, error: message(err), limit }),
     );
     return () => {
       live = false;
     };
   }, [client, folder, limit, notes]);
-  return read && read.folder === folder ? read : { list: null, error: null };
+  return read && read.folder === folder ? read : { list: null, error: null, limit };
 }
 
-export function ChangesTab({ commits: everything, full: listFull, onOlder, preset = null }: ChangesProps) {
+export function ChangesTab({ commits: everything, full: listFull, looking: listLooking = false, failed = false, onOlder, preset = null }: ChangesProps) {
   const [shown, setShown] = usePlaceState("changes limit", PAGE);
   const [query, setQuery] = usePlaceState("changes query", "");
   const [who, setWho] = usePlaceState<Who>("changes by", preset?.who ?? "all");
@@ -73,11 +84,23 @@ export function ChangesTab({ commits: everything, full: listFull, onOlder, prese
   const { project } = narrow;
   const ofProject = useProjectChanges(project, projectLimit);
   const commits = project === null ? everything : (ofProject.list ?? NO_COMMITS);
-  const full = project === null ? listFull : commits.length >= projectLimit;
-  const older = project === null ? onOlder : () => setProjectLimit((n) => n + PROJECT_BATCH);
+  const full = project === null ? listFull : commits.length >= ofProject.limit;
+  const looking = project === null ? listLooking : ofProject.limit !== projectLimit;
+  const older = project === null ? onOlder : () => setProjectLimit((n) => n * 2);
   const kept = useMemo(() => filterCommits(commits, typed, who, new Date(), narrow), [commits, typed, who, narrow]);
   const groups = useMemo(() => groupByDay(kept.slice(0, shown), (c) => c.time), [kept, shown]);
   const undone = useMemo(() => undoneIds(everything), [everything]);
+  // Looking further back goes on by itself until something matches or there is no more.
+  const [seeking, setSeeking] = useState(false);
+  useEffect(() => {
+    if (!seeking || looking) return;
+    if (kept.length > 0 || !full || failed) setSeeking(false);
+    else older();
+  }, [seeking, looking, kept, full, failed]);
+  const lookBack = () => {
+    setSeeking(true);
+    older();
+  };
 
   if (everything.length === 0) {
     return (
@@ -117,10 +140,10 @@ export function ChangesTab({ commits: everything, full: listFull, onOlder, prese
         )
       ) : filtered && kept.length === 0 ? (
         <div className="mt-10 flex flex-col items-center gap-2 text-center text-13 text-muted">
-          <p>{who === "today" && typed.trim() === "" && !narrowed ? "No agent changes today" : full ? "No changes match in the ones read so far." : "No changes match."}</p>
+          <p role="status">{who === "today" && typed.trim() === "" && !narrowed ? "No agent changes today" : seeking ? "Looking further back…" : full ? "No changes match in the ones read so far." : "No changes match."}</p>
           <div className="flex gap-2">
-            {full && who !== "today" && (
-              <button type="button" className={BUTTON} onClick={older}>
+            {full && !seeking && who !== "today" && (
+              <button type="button" className={BUTTON} onClick={lookBack}>
                 Look further back
               </button>
             )}

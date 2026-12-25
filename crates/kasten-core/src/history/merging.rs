@@ -6,11 +6,15 @@
 //!   (`merge_note`);
 //! - a phone's capture both computers took in stands once (`twice`);
 //! - an edit wins over a delete;
+//! - a file whose name is a folder on the other computer stands beside it
+//!   under a free name (`collide`);
 //! - when both changed the same lines, or a file can't be merged, this
 //!   computer's version stays and the other's is kept beside it as a copy,
 //!   a note's with a title and id of its own;
 //! - settings and tag schemas that clash stay as they are here, and the
 //!   other computer's go under `.kasten/conflicts/`.
+
+mod collide;
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -22,6 +26,7 @@ use crate::error::{Error, Result};
 use crate::frontmatter::{Front, join, set_key, split, yaml_ok};
 use crate::merge_note::{breaks, marks::is_marks, merge_text};
 use crate::ops::eol_of;
+use collide::{beside, folders_of};
 
 /// How one clashing path is settled.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -258,6 +263,16 @@ impl History {
             .iter()
             .map(|e| String::from_utf8_lossy(&e.path).into_owned())
             .collect();
+        // The folders of every file either side has, which a file of the same
+        // name would lose its place to.
+        let folders = {
+            let either: Vec<String> = index
+                .iter()
+                .filter(|e| (e.flags >> 12) & 3 != 1)
+                .map(|e| String::from_utf8_lossy(&e.path).into_owned())
+                .collect();
+            folders_of(either.iter().map(String::as_str))
+        };
         let blob = |e: &Option<IndexEntry>| -> Result<Option<Vec<u8>>> {
             match e {
                 Some(e) => Ok(Some(repo.find_blob(e.id)?.content().to_vec())),
@@ -293,6 +308,11 @@ impl History {
             index.conflict_remove(Path::new(&path))?;
             match settled {
                 Settled::Keep(None) => {}
+                Settled::Keep(Some(bytes)) if folders.contains(&path) => {
+                    let free = beside(&path, &|p| taken.contains(p) || folders.contains(p));
+                    add_blob(&repo, &mut index, &free, &bytes, mode)?;
+                    taken.insert(free);
+                }
                 Settled::Keep(Some(bytes)) => add_blob(&repo, &mut index, &path, &bytes, mode)?,
                 Settled::Copy { ours, copy, theirs } => {
                     add_blob(&repo, &mut index, &path, &ours, mode)?;

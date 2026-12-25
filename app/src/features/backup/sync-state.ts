@@ -47,6 +47,12 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** "3 changes". */
 export const changes = (n: number): string => plural(n, "change");
 
+/** How many files are in no backup: too big for GitHub, or not readable. */
+export const leftOut = (facts: Pick<VaultStatus, "backup"> | null, backup: BackupStatus | null): number => (backup?.skipped?.length ?? 0) + (facts?.backup.leftOut?.length ?? 0);
+
+/** ", 1 file left out", after a word that all is well; nothing when none is. */
+export const butLeftOut = (n: number): string => (n > 0 ? `, ${plural(n, "file")} left out` : "");
+
 /** The repository is public and nobody said they want that, so nothing is sent. */
 export const pausedAsPublic = (backup: BackupStatus | null): boolean => backup?.visibility === "public" && backup.paused;
 
@@ -65,12 +71,12 @@ const aboutSignIn = (why: string) => /nobody is signed in|no longer takes the si
 const attention = (detail: string, action: SyncAction, tone: Tone = "stale"): SyncState => ({ state: "attention", tone, label: ATTENTION, detail, action });
 
 /** Backup files in a folder, where there is no repository to sync with. */
-function fromFile(file: BackupFileStatus, now: number): SyncState {
+function fromFile(file: BackupFileStatus, but: string, now: number): SyncState {
   const last = file.lastWritten ? `Backed up to a file ${relativeTime(file.lastWritten, now)}` : "No backup file yet";
   const open: SyncAction = { id: "folder", label: "Backup files" };
   switch (file.state) {
     case "ok":
-      return { state: "upToDate", tone: "ok", label: last, detail: file.path ?? "", action: null };
+      return { state: "upToDate", tone: "ok", label: `${last}${but}`, detail: file.path ?? "", action: null };
     case "stale":
       return { state: "attention", tone: "stale", label: last, detail: "The newest backup file is over a day old.", action: open };
     case "failing":
@@ -85,7 +91,7 @@ export function syncStateOf(facts: SyncFacts, backup: BackupStatus | null, clash
   const { backup: remote } = facts;
   if (!facts.history) return { state: "off", tone: "off", label: "History is off", detail: "Turn history on in Settings to keep every version and to sync.", action: { id: "history", label: "Open settings" } };
   if (remote.state === "off") {
-    if (facts.backupFile) return fromFile(facts.backupFile, now);
+    if (facts.backupFile) return fromFile(facts.backupFile, butLeftOut(leftOut(facts, backup)), now);
     return { state: "off", tone: "off", label: "Sync is off", detail: "Your notes and their history are on this computer only.", action: { id: "setUp", label: "Set up sync" } };
   }
 
@@ -122,5 +128,5 @@ export function syncStateOf(facts: SyncFacts, backup: BackupStatus | null, clash
   const synced = `${syncedWords(last, now)}.`;
   if (waiting > 0) return { state: "pending", tone: "ok", label: `${changes(waiting)} waiting`, detail: synced, action: NOW };
   if (backup?.waiting) return { state: "pending", tone: "ok", label: "Changes waiting", detail: synced, action: NOW };
-  return { state: "upToDate", tone: "ok", label: "Up to date", detail: synced, action: null };
+  return { state: "upToDate", tone: "ok", label: `Up to date${butLeftOut(leftOut(facts, backup))}`, detail: synced, action: null };
 }
