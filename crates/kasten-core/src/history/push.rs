@@ -205,6 +205,10 @@ impl History {
         let mut told = String::new();
         // The commit that went, which a commit made during the upload is not.
         let mut sent = self.head();
+        // Whether the backup has the newest entry. Git would still send a pack
+        // with nothing in it, always the same file, which Windows does not
+        // replace in a backup folder: the push after the next would fail.
+        let mut nothing_new = false;
         let pushed = {
             let mut callbacks = RemoteCallbacks::new();
             callbacks.credentials(|url, username, allowed| {
@@ -226,6 +230,10 @@ impl History {
             callbacks.push_negotiation(|updates| {
                 if let Some(update) = updates.first() {
                     sent = Some(update.dst().to_string());
+                    nothing_new = update.src() == update.dst();
+                }
+                if nothing_new {
+                    return Err(git2::Error::from_str("nothing new to send"));
                 }
                 Ok(())
             });
@@ -235,6 +243,9 @@ impl History {
             let refspec = format!("refs/heads/{local}:refs/heads/{remote}");
             connection.push(&[refspec.as_str()], Some(&mut options))
         };
+        if nothing_new {
+            return Ok(sent);
+        }
         match (pushed, rejected) {
             (Err(err), _) if err.code() == git2::ErrorCode::NotFastForward => {
                 Err(Error::Backup(BEHIND.into()))
@@ -393,6 +404,22 @@ mod tests {
         });
         let err = history.send(&url, None, &branch, "main").unwrap_err();
         assert!(err.to_string().starts_with("big.mov is 123.45 MB"), "{err}");
+    }
+
+    #[test]
+    fn a_push_with_nothing_new_writes_nothing_into_the_backup() {
+        let (vault, history) = Vault::new("nothing-new");
+        let backup = vault.0.join("backup.git");
+        git2::Repository::init_bare(&backup).unwrap();
+        let url = backup.to_string_lossy().into_owned();
+        let packs = || std::fs::read_dir(backup.join("objects/pack")).map_or(0, Iterator::count);
+        let sent = history.push(&url).unwrap();
+        let held = packs();
+        assert!(sent.is_some());
+        for _ in 0..3 {
+            assert_eq!(history.push(&url).unwrap(), sent);
+        }
+        assert_eq!(packs(), held);
     }
 
     #[test]
