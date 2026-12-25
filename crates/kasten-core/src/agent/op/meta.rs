@@ -43,6 +43,8 @@ impl AgentOp {
             AgentOp::SmartWrite { .. } => "smart_write",
             AgentOp::SmartDelete { .. } => "smart_delete",
             AgentOp::DeckScript { .. } => "deck_script",
+            AgentOp::MakeAnimation { .. } => "make_animation",
+            AgentOp::EditAnimation { .. } => "edit_animation",
             AgentOp::StudioWrite { .. } => "studio_write",
             AgentOp::StudioCreate { .. } => "studio_create",
             AgentOp::RequestSmartPages { .. } => "request_smart_pages",
@@ -76,6 +78,7 @@ impl AgentOp {
             AgentOp::SaveProjectSetup { .. } => "save_project_setup",
             AgentOp::MergeNotes { .. } => "merge_notes",
             AgentOp::SplitPage { .. } => "split_page",
+            AgentOp::Organise { .. } => "organise_project",
         }
     }
 
@@ -110,7 +113,10 @@ impl AgentOp {
             | AgentOp::DuplicateBoard { path }
             | AgentOp::SplitPage { path, .. }
             | AgentOp::MergeNotes { into: path, .. }
+            | AgentOp::EditAnimation { path, .. }
             | AgentOp::EditDeck { path, .. } => Some(path),
+            // The page or deck that shows the new file.
+            AgentOp::MakeAnimation { place, .. } => place.as_deref().and_then(AgentOp::path),
             // The deck the saved file belongs to.
             AgentOp::DeckScript { deck, .. } => Some(deck),
             // The smart page whose folder changes; the file is inside it.
@@ -215,6 +221,16 @@ impl AgentOp {
             AgentOp::SmartWrite { content, .. } => content.len(),
             AgentOp::SmartDelete { .. } => 0,
             AgentOp::DeckScript { file, content, .. } => file.len() + content.len(),
+            // The still is the app's drawing, not the agent's words; the place is weighed as the op it is.
+            AgentOp::MakeAnimation { settings, code, .. } => {
+                code.len() + serde_json::to_string(settings).map_or(0, |s| s.len())
+            }
+            AgentOp::EditAnimation { code, settings, .. } => {
+                code.as_ref().map_or(0, String::len)
+                    + settings.as_ref().map_or(0, |settings| {
+                        serde_json::to_string(settings).map_or(0, |s| s.len())
+                    })
+            }
             AgentOp::StudioWrite { path, content, .. } => path.len() + content.len(),
             AgentOp::StudioCreate { title, starter, .. } => {
                 title.len() + starter.as_ref().map_or(0, String::len)
@@ -271,6 +287,7 @@ impl AgentOp {
             AgentOp::RenameBoard { title, .. } => title.len(),
             AgentOp::MergeNotes { from, .. } => sum(from),
             AgentOp::SplitPage { headings, .. } => sum(headings),
+            AgentOp::Organise { plan } => plan.bytes(),
             AgentOp::SaveProjectSetup {
                 project,
                 slug,

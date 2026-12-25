@@ -25,7 +25,9 @@ mod outline;
 mod picture;
 mod removals;
 mod source;
+mod stacking;
 mod style;
+mod templates;
 #[cfg(test)]
 mod tests;
 mod text_fit;
@@ -53,6 +55,7 @@ pub use outline::outline;
 pub use picture::svg as picture;
 pub use removals::{Taken, removed_by};
 pub(crate) use style::document_with as json_document;
+pub use templates::{BoardTemplate, create_board_from, is_template, save_template, templates};
 pub use view::{BoardView, Drawing, EdgeView, NodeView, file_title, view};
 
 /// The top-level key for Kasten-only extras.

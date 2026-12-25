@@ -206,6 +206,17 @@ describe("the button under the filmstrip", () => {
     expect(screen.queryByRole("listbox", { name: "Layouts" }), "the menu closes").toBeNull();
   });
 
+  it("has the keys as soon as it is open: the arrows walk the layouts, and Delete is not for the slides", async () => {
+    const { session } = await strip();
+    fireEvent.click(screen.getByRole("button", { name: "Choose a layout for the new slide" }));
+    const options = screen.getAllByRole("option").filter((option) => option.hasAttribute("data-layout"));
+    expect(document.activeElement).toBe(options[0]);
+    fireEvent.keyDown(options[0]!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(options[1]);
+    fireEvent.keyDown(options[1]!, { key: "Delete" });
+    expect(slides(session)).toBe(2);
+  });
+
   it("has the setting under the layouts, where it can be changed", async () => {
     const { session, ui } = await strip();
     fireEvent.click(screen.getByRole("button", { name: "Choose a layout for the new slide" }));

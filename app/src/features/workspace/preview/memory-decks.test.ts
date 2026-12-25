@@ -102,6 +102,24 @@ describe("decks in the preview", () => {
     expect(saveDecksWasStale(new Error("nope"))).toBe(false);
   });
 
+  it("says when each deck was edited: a save counts, a look, a move and a way through the trash do not", async () => {
+    let now = 1000;
+    const vault = new MemoryVault({ [PROJECT]: "---\ntitle: Trip\n---\n" }, undefined, () => now);
+    const path = await vault.createDeck("Tool use", null, deck("Tool use"));
+    const at = async () => (await vault.decks())[0]!.modified;
+    now = 2000;
+    expect(await at()).toBe(1000);
+    const { path: moved } = await vault.moveDeck(path, "trip");
+    const back = await vault.restoreDeck(await vault.trash(moved));
+    expect(await at()).toBe(1000);
+    const file = await vault.deck(back);
+    expect(file.modified).toBe(1000);
+    now = 3000;
+    await vault.saveDeck(back, deck("Tool use", 2), file.hash);
+    now = 4000;
+    expect(await at()).toBe(3000);
+  });
+
   it("trashes a deck, lists it by title and puts it back beside one that took its place", async () => {
     const vault = ready();
     const path = await vault.createDeck("Tool use", "trip", deck("Tool use", 2));

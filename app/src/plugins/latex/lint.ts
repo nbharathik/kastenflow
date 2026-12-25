@@ -4,12 +4,13 @@
 // along as the text above it changes, so it stays on its line until the next
 // build says something new. F8 goes to the next one.
 
-import { type Diagnostic as Mark, lintGutter, nextDiagnostic, setDiagnostics } from "@codemirror/lint";
+import { type Diagnostic as Mark, diagnosticCount, lintGutter, nextDiagnostic, setDiagnostics } from "@codemirror/lint";
 import type { Extension, Text } from "@codemirror/state";
 import { keymap, type PluginValue, ViewPlugin, type EditorView } from "@codemirror/view";
 
 import { aiAsk, assist } from "./completion/binding";
 import { forFile, useDiagnostics } from "./diagnostics";
+import { plainWords } from "./plain-words";
 import type { Diagnostic } from "./types";
 
 /** The marks for the diagnostics that name a line of `doc`. Lines past the end go to the last line; diagnostics with no line have no mark (the list under the editor still shows them). With `ask`, each mark offers "Fix this one" and "Explain" in its tooltip. */
@@ -27,7 +28,7 @@ export function toMarks(doc: Text, diagnostics: readonly Diagnostic[], ask?: (ki
       from: Math.min(from, line.to),
       to: line.to,
       severity: d.severity,
-      message: d.message,
+      message: plainWords(d),
       source: "LaTeX",
       ...(ask
         ? {
@@ -48,7 +49,6 @@ class FromBuild implements PluginValue {
   private lastAll: readonly Diagnostic[] | undefined;
   private lastFile: string | null | undefined;
   private lastAsk: unknown;
-  private marked = 0;
   private gone = false;
   private readonly stop: () => void;
 
@@ -70,8 +70,8 @@ class FromBuild implements PluginValue {
     this.lastAsk = ask;
     const mine = bound && file ? forFile(all, bound.index.rel(file), bound.main) : [];
     const marks = toMarks(this.view.state.doc, mine, ask ?? undefined);
-    if (marks.length === 0 && this.marked === 0) return;
-    this.marked = marks.length;
+    // The state of a file shown again has the marks it was left with.
+    if (marks.length === 0 && diagnosticCount(this.view.state) === 0) return;
     this.view.dispatch(setDiagnostics(this.view.state, marks));
   }
 

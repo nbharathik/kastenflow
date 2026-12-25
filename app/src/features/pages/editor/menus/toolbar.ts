@@ -3,10 +3,9 @@
 // ("A"), Turn into and what else can be done with the words. How the bar comes
 // and goes is in toolbar-view.ts.
 
-import { toggleLinkCommand } from "@milkdown/kit/component/link-tooltip";
 import { commandsCtx, editorViewCtx, schemaCtx, type CmdKey } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
-import { toggleEmphasisCommand, toggleInlineCodeCommand, toggleStrongCommand } from "@milkdown/kit/preset/commonmark";
+import { toggleEmphasisCommand, toggleStrongCommand } from "@milkdown/kit/preset/commonmark";
 import { toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
 
 import { selectionTools } from "../../../../plugins/contributions";
@@ -19,6 +18,8 @@ import { Popover } from "../ui/popover";
 import { colorSections, openBlockMenu } from "./block-menu";
 import { currentBlock } from "./block-nav";
 import { blocksOfSelection } from "./block-range";
+import { inlineCode } from "./keymap";
+import { linkPicked } from "./link-keys";
 import { selectionMarkdown } from "./selection-markdown";
 import { ToolbarBuilder, type ToolbarGroup, type ToolbarItem } from "./toolbar-groups";
 
@@ -105,6 +106,12 @@ function markItem(mark: string, command: CmdKey<unknown>, icon: string, label: s
   return { icon, label, shortcut: shortcut(keys), toggles: true, active: (ctx) => markActive(ctx, mark), onRun: (ctx) => void ctx.get(commandsCtx).call(command) };
 }
 
+/** Turns the picked words into code, or back. */
+function runCode(ctx: Ctx): void {
+  const view = ctx.get(editorViewCtx);
+  inlineCode(view.state, view.dispatch);
+}
+
 /** Adds everything to a builder that has the groups "formatting" and "function". */
 export function buildToolbar(builder: ToolbarBuilder): void {
   const formatting = builder.getGroup("formatting").group.items;
@@ -158,8 +165,8 @@ export function toolbarGroups(): ToolbarGroup[] {
     .addItem("strikethrough", markItem("strike_through", toggleStrikethroughCommand.key, STRIKE_ICON, "Strikethrough", "Ctrl+Shift+S"));
   builder
     .addGroup("function", "Code and link")
-    .addItem("code", markItem("inlineCode", toggleInlineCodeCommand.key, CODE_ICON, "Inline code", "Ctrl+E"))
-    .addItem("link", { ...markItem("link", toggleLinkCommand.key, LINK_ICON, "Link", "Ctrl+K"), toggles: false });
+    .addItem("code", { icon: CODE_ICON, label: "Inline code", shortcut: shortcut("Ctrl+E"), toggles: true, active: (ctx) => markActive(ctx, "inlineCode"), onRun: runCode })
+    .addItem("link", { icon: LINK_ICON, label: "Link", shortcut: shortcut("Ctrl+K"), active: (ctx) => markActive(ctx, "link"), onRun: (ctx) => void linkPicked(ctx) });
   buildToolbar(builder);
   return builder.build();
 }

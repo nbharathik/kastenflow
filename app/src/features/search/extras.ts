@@ -12,6 +12,4 @@ export const BY_FILTER: boolean = false;
 export const OldHits: ComponentType<{ query: string }> | null = lazy(() => import("./old/OldHits").then((m) => ({ default: m.OldHits })));
 
 /** Replacing what was found, in every page it stands in. */
-export const ReplacePanel: ComponentType<{ query: string; scope: ReplaceScope; onClose(): void }> | null = lazy(() =>
-  import("./replace/ReplacePanel").then((m) => ({ default: m.ReplacePanel })),
-);
+export const ReplaceDialog: ComponentType<{ query: string; scope: ReplaceScope; onClose(): void }> | null = lazy(() => import("./replace/ReplaceDialog"));

@@ -84,6 +84,10 @@
 .ks-titlebar.is-stacked .ks-title-block {
   display: contents;
 }
+/* A row that may wrap would send Present under the menus before the name gave way: the name starts small and takes what is left. */
+.ks-titlebar.is-stacked .ks-title-field {
+  flex: 1000 1 60px;
+}
 .ks-titlebar.is-stacked .ks-conflict,
 .ks-titlebar.is-stacked .ks-save.is-error {
   order: 9;

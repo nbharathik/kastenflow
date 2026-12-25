@@ -331,7 +331,7 @@ fn the_server_tells_agents_to_use_skills_and_lists_the_active_ones_as_a_resource
     }
 }
 
-/// The names `prompts/list` gives.
+/// The names `prompts/list` gives: the server's own first, then the skills in use.
 fn prompts(c: &mut Client) -> Vec<String> {
     let list = c.request("prompts/list", json!({}));
     list["prompts"]
@@ -348,7 +348,10 @@ fn the_skills_in_use_are_commands_and_one_switched_off_or_trashed_is_nowhere() {
     let k = Kasten::open(&v.0).unwrap();
     k.setup_skills(&Actor::Human, Instant::now()).unwrap();
     let mut c = Client::start(&v.0, "claude-code");
-    assert_eq!(prompts(&mut c), ["about-me", "how-i-write", "slide-style"]);
+    assert_eq!(
+        prompts(&mut c),
+        ["organise_project", "about-me", "how-i-write", "slide-style"]
+    );
     let list = c.request("prompts/list", json!({}));
     let bytes = list["prompts"].to_string().len();
     assert!(bytes < 3 * 400, "three commands cost {bytes} bytes");
@@ -372,7 +375,7 @@ fn the_skills_in_use_are_commands_and_one_switched_off_or_trashed_is_nowhere() {
     k.update_props(&Actor::Human, &path, &off, Instant::now())
         .unwrap();
     let gone = |c: &mut Client| {
-        assert_eq!(prompts(c), ["about-me", "how-i-write"]);
+        assert_eq!(prompts(c), ["organise_project", "about-me", "how-i-write"]);
         let list = c.call("skills", json!({"kind": "list"})).unwrap();
         assert_eq!(titles(&list), ["About me", "How I write"]);
         let err = c
