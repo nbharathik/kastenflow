@@ -52,13 +52,13 @@ pub struct StoryEntry {
     /// The point the slide makes: the first sentence of the section's first paragraph. It leads the slide's words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub point: Option<String>,
-    /// What backs the point up, one Markdown block each in the order of the page: a list item (nested ones indented by two spaces), a picture, a table, code or a formula.
+    /// What backs the point up, one Markdown block each in the order of the page: a list item (nested ones indented by two spaces), a picture, a table, code or a formula, and a quotation that is all the section says.
     #[serde(default)]
     pub evidence: Vec<String>,
     /// What the speaker says: the section's prose, as Markdown. It goes to the slide's notes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
-    /// The layout of the slide; `title-body`, or `section` for a slide with no words, when absent.
+    /// The layout of the slide; the one that suits its content when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<String>,
     /// Whether the evidence holds a picture, a table, code or a formula.
@@ -181,16 +181,63 @@ fn is_media(block: &Block) -> bool {
     )
 }
 
+/// The most characters of a quotation that a slide shows whole.
+const QUOTE_CHARS: usize = 400;
+
+/// The evidence of a section that is only a quotation, perhaps with a line on who said it: the words themselves, which
+/// are all there is to show. A callout is a sentence like any other. None for a section that holds anything else.
+fn quoted(under: &[Block]) -> Option<Vec<String>> {
+    let said: Vec<&Block> = under.iter().filter(|b| !matches!(b, Block::Rule)).collect();
+    let (last, before) = said.split_last()?;
+    let is_quote = |b: &Block| matches!(b, Block::Quote { .. });
+    let by = |b: &Block| {
+        matches!(b, Block::Paragraph { runs }
+            if plain(runs).trim_start().starts_with(['\u{2014}', '\u{2013}']))
+    };
+    let quotes = before.iter().all(|b| is_quote(b));
+    if !quotes || !(is_quote(last) || (by(last) && !before.is_empty())) {
+        return None;
+    }
+    let mut is_callout = false;
+    let lines: Vec<String> = said
+        .iter()
+        .filter_map(|b| match b {
+            Block::Quote { callout, runs } => {
+                is_callout |= callout.is_some();
+                let words = inline(runs);
+                Some(if is_callout {
+                    words
+                } else {
+                    format!("> {words}")
+                })
+            }
+            Block::Paragraph { runs } => Some(inline(runs)),
+            _ => None,
+        })
+        .collect();
+    let whole = lines.iter().map(|l| l.chars().count()).sum::<usize>() <= QUOTE_CHARS;
+    if whole {
+        return Some(lines);
+    }
+    // A long one is shown by its first sentence, as prose is; the speaker has all of it.
+    let first = lines.first()?;
+    Some(vec![match first.strip_prefix("> ") {
+        Some(words) => format!("> {}", first_sentence(words)),
+        None => first_sentence(first),
+    }])
+}
+
 /// An entry from the blocks under a heading (the heading itself is `title`).
 fn entry_of(title: &str, under: &[Block], sources: Vec<StorySource>) -> StoryEntry {
     let mut evidence = Vec::new();
     let mut prose = Vec::new();
     let mut point = None;
+    let quote = quoted(under);
     for block in under {
         match block {
             Block::Paragraph { runs } => {
                 let words = inline(runs);
-                if point.is_none() && !words.is_empty() {
+                if quote.is_none() && point.is_none() && !words.is_empty() {
                     point = Some(first_sentence(&words));
                 }
                 prose.push(words);
@@ -198,6 +245,9 @@ fn entry_of(title: &str, under: &[Block], sources: Vec<StorySource>) -> StoryEnt
             Block::Quote { runs, .. } => prose.push(format!("> {}", inline(runs))),
             other => evidence.extend(evidence_of(other)),
         }
+    }
+    if let Some(quote) = quote {
+        evidence = quote;
     }
     StoryEntry {
         title: title.to_owned(),

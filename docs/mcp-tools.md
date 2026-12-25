@@ -348,10 +348,13 @@ server offers them; each has its own description in the server's list.
 
 - **Look:** `list_decks`, `get_deck`, `get_slide`, `get_outline`, `list_layouts`, `get_theme`,
   `search_assets`, `lint_deck`
-- **Make:** `create_deck`, `build_deck` (a whole deck from one checked spec: a layout, slots,
-  elements, notes and steps for each slide, written as one change), `deck_from_note` (a deck from
-  one of your notes, or from up to 20 of them with `notes`: a section slide opens each, and an
-  agent that may not read one of them gets no deck), `import_pptx`, and `slides_help` (the order of work)
+- **Make:** `create_deck` (from a Markdown outline), `build_deck` (a whole deck from one checked
+  spec: slots, a ready-made design, a table, a chart or a picture, and notes for each slide, written
+  as one change), `deck_from_note` (a deck from one of your notes, or from up to 20 of them with
+  `notes`: a section slide opens each, and an agent that may not read one of them gets no deck),
+  `import_pptx`, and `slides_help` (the order of work). `create_deck` and `build_deck` answer with a small picture of
+  every slide when something can draw it (`picture: false` turns it off) and with what the check
+  found. The designs are agenda, steps, timeline, comparison, two-by-two, team, quote and key-number
 - **Slides:** `add_slide`, `duplicate_slide`, `delete_slides`, `reorder_slides`, `move_slides`,
   `apply_layout`, `apply_theme`, `apply_deck_template`, `edit_theme`, `set_title`, `set_present`,
   `set_page_size`, `set_notes`, `set_notes_bulk`, `set_background`, `set_slide_flags`
