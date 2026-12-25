@@ -1,16 +1,43 @@
 //! The weekly check of the backup itself (backup/verify.rs): it holds the
-//! commit this computer last sent, and what was fetched from it reads back
-//! whole. Nothing is changed on the remote or in the vault.
+//! commit this computer last sent, and all of it reads back whole. Nothing is
+//! changed on the remote or in the vault.
 
-use super::Kasten;
+use super::{Kasten, Problem, Report};
 use crate::backup::{CHECK_EVERY_MS, RemoteCheck};
 use crate::error::{Error, Result};
-use crate::history::{History, LeftOut, redacted};
+use crate::history::{History, LeftOut, redacted, unreachable};
 
 /// A failed check is not tried again for this long.
 const RETRY_AFTER_MS: u64 = 60 * 60 * 1000;
 
+/// A backup up to this size is fetched whole to read it back. Of a larger one
+/// only what is new since the last look is, not to fill a slow line each week.
+const READ_WHOLE: u64 = 200 * 1024 * 1024;
+
 impl Kasten {
+    /// `verify`, and the backup read back with it when there is one. A backup
+    /// that cannot be reached is a problem that `verify` itself reports.
+    pub fn verify_with_backup(&self, now: u64) -> Result<Report> {
+        let mut report = self.verify()?;
+        let sent = self
+            .confirmed_remote()
+            .is_some_and(|url| self.state().backup.known_at(&url).is_some());
+        if sent
+            && let Ok(check) = self.verify_remote(now)
+            && !check.ok
+        {
+            report
+                .problems
+                .extend(check.problems.into_iter().map(|detail| Problem {
+                    kind: "backup".to_owned(),
+                    path: None,
+                    detail,
+                }));
+            self.remember_check(&report);
+        }
+        Ok(report)
+    }
+
     /// Whether the weekly check of the backup is due: something was sent to
     /// it, and it was never checked or the last good check is a week old. A
     /// check that was just tried (and failed) waits an hour.
@@ -41,7 +68,7 @@ impl Kasten {
     }
 
     /// Reads the backup back: it must hold the commit this computer last sent
-    /// it, and the history fetched from it must be readable. An error when
+    /// it, and its history must be readable from end to end. An error when
     /// the backup cannot be reached; otherwise what was found, with the time
     /// kept as the last good check when nothing is wrong.
     pub fn verify_remote(&self, now: u64) -> Result<RemoteCheck> {
@@ -88,8 +115,27 @@ impl Kasten {
         let known: Vec<&str> = std::iter::once(sent.as_str())
             .chain(head.as_deref())
             .collect();
-        let (objects, unreadable) = history.read_back(&tip, &known)?;
+        let (mut objects, unreadable) = history.read_back(&tip, &known)?;
         problems.extend(unreadable);
+        if problems.is_empty()
+            && history
+                .history_size()
+                .is_some_and(|size| size <= READ_WHOLE)
+        {
+            let scratch = self.root().join(".kasten/cache");
+            match history.read_whole(&url, token.as_ref(), &scratch) {
+                Ok(read) => objects = u32::try_from(read).unwrap_or(u32::MAX),
+                Err(err) => {
+                    let err = redacted(err, token.as_ref());
+                    if unreachable(&err) {
+                        return Err(err);
+                    }
+                    problems.push(format!(
+                        "Part of the backup cannot be read, so it could not be restored as it is. {err}"
+                    ));
+                }
+            }
+        }
         if !problems.is_empty() {
             return Ok(unwell(problems, objects));
         }

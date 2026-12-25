@@ -200,7 +200,7 @@ pub fn set_config(
 
 #[tauri::command(async)]
 pub fn verify_vault(state: State<'_, OpenVault>) -> Result<Report, String> {
-    state.run(|k| k.verify())
+    state.run(|k| k.verify_with_backup(Instant::now().millis))
 }
 
 /// The vault's change counters as they are now; the window also hears each
