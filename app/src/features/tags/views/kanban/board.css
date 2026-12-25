@@ -16,10 +16,8 @@
     min-height: 380px;
     flex-direction: column;
   }
-  .kasten-kanban[data-dragging] {
+  .kasten-kanban[data-carrying] {
     cursor: grabbing;
-    user-select: none;
-    -webkit-user-select: none;
   }
 
   .kasten-kanban-board {
@@ -111,7 +109,7 @@
   .kasten-kanban-tools:has([aria-expanded="true"]) {
     opacity: 1;
   }
-  .kasten-kanban[data-dragging] .kasten-kanban-tools {
+  .kasten-kanban[data-carrying] .kasten-kanban-tools {
     opacity: 0;
   }
   @media (hover: none) {

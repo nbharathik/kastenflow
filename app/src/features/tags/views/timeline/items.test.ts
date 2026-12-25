@@ -143,3 +143,14 @@ describe("timeline lanes", () => {
     expect(lanesOf(items, null)).toEqual([{ key: "", label: "", items }]);
   });
 });
+
+it("makes one new item when one of the notes is saved", () => {
+  const keys = keysOf(VIEW, SCHEMA)!;
+  const notes = Array.from({ length: 30 }, (_, i) => note(`n${i}`, { begin: "2026-10-01" }));
+  const before = new Set(readItems(notes, keys).dated);
+  const saved = notes.map((n, i) => (i === 4 ? note("n4", { begin: "2026-10-02" }) : n));
+  const after = readItems(saved, keys).dated;
+  expect(after.filter((item) => !before.has(item)).map((item) => item.id)).toEqual(["n4"]);
+  // Another start date is another item.
+  expect(readItems(saved, { ...keys, start: "finish", end: null }).undated).toHaveLength(30);
+});

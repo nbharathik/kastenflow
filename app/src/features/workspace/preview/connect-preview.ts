@@ -8,6 +8,7 @@ import { exampleOpen } from "../../../lib/example";
 import type { Connection } from "../vault";
 import { sampleWork, standInsFor } from "./agents-at-work";
 import { bigBoard, bigBoardSize } from "./big-board";
+import { answerFormulas, databaseSize, withDatabase } from "./big-database";
 import { bigVault, bigVaultSize, longPage, longPageSize } from "./big-vault";
 import { MemoryVault, type PreviewStorage } from "./memory-vault";
 import { PREVIEW_KEY } from "./fresh-start";
@@ -58,10 +59,11 @@ const leaveDeck = async () => (await import("./sample-left")).leaveSampleDeck();
 
 export async function connectPreview(): Promise<Connection> {
   if (exampleOpen()) return connectExample();
-  // `?big=10000` swaps in a synthetic vault, `?blocks=5000` adds a page of that
+  // `?big=10000` swaps in a synthetic vault (`&tagged=3000` makes a database of so many of its notes), `?blocks=5000` adds a page of that
   // many blocks, `?board=500` a synthetic whiteboard and `?samples=dev` the dev vault's fuller samples, all kept
   // in memory only, to check speed, demo and take screenshots.
   const big = bigVaultSize(location.search);
+  const tagged = databaseSize(location.search, big);
   const board = bigBoardSize(location.search);
   const blocks = longPageSize(location.search);
   const dev = new URLSearchParams(location.search).get("samples") === "dev";
@@ -72,7 +74,8 @@ export async function connectPreview(): Promise<Connection> {
   // Projects with weeks of life in them, but not where a week of its own or a vault of another size is shown.
   const life = big || board || blocks || week || inDemo() ? { files: {}, times: {}, lately: [] } : (await import("./samples-projects")).projectSamples();
   const samples = { ...(dev ? { ...(await loadDevSamples()), ...animations.page } : await loadSamples()), ...life.files };
-  const client = big || board || blocks || dev ? new MemoryVault({ ...samples, ...(big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}), ...(blocks ? longPage(blocks) : {}) }, undefined, clock?.now, life.times) : new MemoryVault(samples, browserStorage, undefined, life.times).datedAsWritten();
+  const client = big || board || blocks || dev ? new MemoryVault({ ...samples, ...(tagged ? withDatabase(bigVault(big), big, tagged) : big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}), ...(blocks ? longPage(blocks) : {}) }, undefined, clock?.now, life.times) : new MemoryVault(samples, browserStorage, undefined, life.times).datedAsWritten();
+  if (tagged) answerFormulas(client);
   client.atWork = standInsFor(samples);
   if (!dev) void leaveDeck();
   // Only the vault that is gone on a reload gets changes nobody made.

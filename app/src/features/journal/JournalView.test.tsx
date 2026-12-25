@@ -91,15 +91,19 @@ describe("journal", () => {
   });
 
   it("says where the journal begins only under its first day", async () => {
-    // Nothing is written yet: today and yesterday are listed, and neither is a first day.
+    const end = (days: HTMLElement) => within(days).queryAllByText("The first day of this journal");
+    // Yesterday has no page, so a journal with nothing in it begins nowhere yet.
     const { [journalPath(twoDaysAgo)]: _, ...empty } = SEED;
     vault = new MemoryVault(empty);
-    const days = await openJournal();
-    expect(within(days).queryByText("The first day of this journal")).toBeNull();
+    expect(end(await openJournal())).toHaveLength(0);
     cleanup();
     const first = dayFrom(-25);
     vault = new MemoryVault({ ...SEED, [journalPath(first)]: `---\ntitle: "${first}"\ntype: journal\n---\nBegun.\n` });
-    expect(within(await openJournal()).getByText("The first day of this journal")).toBeTruthy();
+    const days = await openJournal();
+    expect(end(days)).toHaveLength(1);
+    const rows = [...days.querySelectorAll<HTMLElement>("[data-day]")];
+    expect(rows.at(-1)!.dataset.day).toBe(first);
+    expect(rows.at(-1)!.compareDocumentPosition(end(days)[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("puts the cursor below what today's template wrote, not among its words", async () => {

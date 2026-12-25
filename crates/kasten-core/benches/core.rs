@@ -14,6 +14,8 @@ use kasten_core::{Instant, Kasten, Outcome, frontmatter};
 
 #[path = "core/actions.rs"]
 mod actions;
+#[path = "core/database.rs"]
+mod database;
 #[path = "core/diagrams.rs"]
 mod diagrams;
 #[path = "core/files.rs"]
@@ -353,6 +355,7 @@ criterion_group!(
     benches,
     budgets,
     files::facts,
+    database::group,
     diagrams::group,
     saves::group,
     actions::group,

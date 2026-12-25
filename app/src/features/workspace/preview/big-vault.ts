@@ -33,6 +33,13 @@ function rng(seed: number) {
   return { below, word, sentence };
 }
 
+/** Where note `i` is. */
+export function bigVaultPath(i: number): string {
+  const slot = i % 10;
+  const dir = slot === 0 ? "inbox" : slot === 1 ? "library" : slot <= 6 ? `projects/p${i % PROJECTS}/pages` : `projects/p${i % PROJECTS}/cards`;
+  return `${dir}/n${i}.md`;
+}
+
 /** Files by vault path, like the dev vault's samples. */
 export function bigVault(count: number, seed = 42): Record<string, string> {
   const r = rng(seed);
@@ -43,7 +50,6 @@ export function bigVault(count: number, seed = 42): Record<string, string> {
   }
   for (let i = 0; i < count; i++) {
     const slot = i % 10;
-    const dir = slot === 0 ? "inbox" : slot === 1 ? "library" : slot <= 6 ? `projects/p${i % PROJECTS}/pages` : `projects/p${i % PROJECTS}/cards`;
     const kind = slot === 0 || slot >= 7 ? "card" : "page";
     const lines: string[] = [
       "---",
@@ -64,7 +70,7 @@ export function bigVault(count: number, seed = 42): Record<string, string> {
       else if (k === 7) lines.push(`See [[${titles[r.below(count)]}]] and **${r.word()}**.`, "");
       else lines.push(r.sentence(12), "");
     }
-    files[`${dir}/n${i}.md`] = `${lines.join("\n")}\n`;
+    files[bigVaultPath(i)] = `${lines.join("\n")}\n`;
   }
   for (let d = 0; d < Math.min(60, count); d++) {
     const day = `2026-${String(7 + Math.floor(d / 28)).padStart(2, "0")}-${String(1 + (d % 28)).padStart(2, "0")}`;
