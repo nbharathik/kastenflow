@@ -65,6 +65,7 @@ fn an_import_that_fails_part_way_leaves_the_vault_as_it_was() {
     let options = ImportOptions {
         kind: None,
         project: Some("Field notes".into()),
+        ..ImportOptions::default()
     };
 
     let before = snapshot(root);

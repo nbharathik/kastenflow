@@ -156,6 +156,7 @@ use state::State;
 use crate::config::{Config, FORMAT};
 use crate::error::{Error, Result};
 use crate::history::{Actor, History};
+use crate::import::unfinished::{self, TakenBack};
 use crate::index::{InUse, Index};
 use crate::lock::WriteLock;
 use crate::vault::Vault;
@@ -271,6 +272,18 @@ impl std::fmt::Debug for Kasten {
     }
 }
 
+/// Takes back an import that was cut short. One that another program is
+/// making right now holds the lock, and is left to it.
+fn take_back_import(vault: &Vault, lock: &WriteLock, history: Option<&History>) -> TakenBack {
+    if !unfinished::is_noted(vault) {
+        return TakenBack::default();
+    }
+    lock.hold_if_free(|| Ok(unfinished::take_back(vault, history)))
+        .ok()
+        .flatten()
+        .unwrap_or_default()
+}
+
 impl Kasten {
     /// Opens a vault: its config, its history if it has one, and the index,
     /// built or caught up with the files.
@@ -293,11 +306,13 @@ impl Kasten {
                 "This vault was made by a newer version of KastenFlow (format {format}; this one reads up to {FORMAT}). Update KastenFlow to open it."
             )));
         }
-        let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
         let history = OnceLock::new();
         if let Some(found) = History::open(vault.root())? {
             let _ = history.set(found);
         }
+        let lock = WriteLock::new(vault.root());
+        let unfinished = take_back_import(&vault, &lock, history.get());
+        let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
         // Settings that do not read keep nobody from their notes.
         let (config, watch) = match settings {
             Ok(config) => (config, live_config::ConfigWatch::new(vault.root())),
@@ -305,14 +320,17 @@ impl Kasten {
         };
         let vectors = vault.root().join(crate::vectors::VECTORS_PATH);
         let kasten = Kasten {
-            lock: WriteLock::new(vault.root()),
+            lock,
             agents_lock: WriteLock::for_agents(vault.root()),
             vault,
             config: RwLock::new(config),
             config_watch: Mutex::new(watch),
             history,
             index: Mutex::new(index),
-            state: Mutex::new(State::default()),
+            state: Mutex::new(State {
+                import_taken_back: unfinished.told,
+                ..State::default()
+            }),
             agent_turn: Mutex::new(()),
             backup_turn: Mutex::new(()),
             push_turn: Mutex::new(()),
@@ -413,7 +431,22 @@ impl Kasten {
         // Each lock is taken and let go on its own line.
         let settings = self.config_notice();
         let index = self.index().notice();
-        settings.into_iter().chain(index).collect()
+        let import = self.state().import_taken_back.clone();
+        settings.into_iter().chain(index).chain(import).collect()
+    }
+
+    /// Takes back an import that was cut short in this vault since it was
+    /// opened, by another program or by an error nobody saw coming.
+    pub(crate) fn take_back_import(&self) {
+        let back = take_back_import(&self.vault, &self.lock, self.history.get());
+        if !back.paths.is_empty() {
+            self.refresh_or_later(&back.paths);
+            let revision = self.bump(&back.paths);
+            self.announce(revision);
+        }
+        if back.told.is_some() {
+            self.state().import_taken_back = back.told;
+        }
     }
 
     /// Runs one op under the write lock, indexes what it touched, and

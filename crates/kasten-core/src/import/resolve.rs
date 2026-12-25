@@ -5,9 +5,10 @@
 //! block of a note (`[[Note#^id]]`) becomes a link to the note that shows the
 //! block's words.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::markdown::{Link, link_path, percent_decode, relative, rewrite_links, wiki_link};
+use super::plan::Note;
 
 /// Where something linked is now.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,6 +30,9 @@ pub(crate) struct Resolver {
     by_name: HashMap<String, Vec<(String, Target)>>,
     /// By Notion's page id, for links to `notion.so` addresses.
     by_id: HashMap<String, Target>,
+    /// The bare names that notes from other kinds of file have, which a
+    /// Markdown note may take.
+    second: HashSet<String>,
     /// By another name a note goes by, lowercase.
     by_alias: HashMap<String, Target>,
     /// The words of the blocks something links to, by the note's title and
@@ -81,6 +85,39 @@ impl Resolver {
     /// A note at `rel` in the source (with `.md`), linked by `title`.
     pub fn add_note(&mut self, rel: &str, title: &str) {
         self.add(without_md(rel), Target::Note(title.to_owned()));
+    }
+
+    /// A note from a file of any kind. One that does not end in `.md` is
+    /// linked with its ending (`data.txt`); by its bare name only when no
+    /// other note has that.
+    pub fn add_named(&mut self, note: &Note, title: &str) {
+        let target = Target::Note(title.to_owned());
+        let ending = note.key.strip_prefix(&note.place).unwrap_or("");
+        let other = ending.starts_with('.')
+            && !ending.contains([' ', '/'])
+            && !ending.eq_ignore_ascii_case(".md");
+        if other {
+            self.add(&note.key, target.clone());
+        }
+        self.bare(&note.place, target, !other);
+    }
+
+    /// Adds a note by its bare name. A Markdown note (`first`) takes it from
+    /// one of another kind.
+    fn bare(&mut self, place: &str, target: Target, first: bool) {
+        let key = place.to_lowercase();
+        if first {
+            if self.second.remove(&key)
+                && let Some(named) = self.by_name.get_mut(name_of(&key))
+            {
+                named.retain(|(path, _)| *path != key);
+            }
+        } else if self.by_path.contains_key(&key) {
+            return;
+        } else {
+            self.second.insert(key);
+        }
+        self.add(place, target);
     }
 
     /// A file at `rel` in the source, now at `path` in the vault.

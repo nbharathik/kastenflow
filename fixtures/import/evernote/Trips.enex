@@ -8,7 +8,7 @@
     <tag>travel</tag><tag>two words</tag><note-attributes><author>Mira</author><source-url>https://lake.example/stay</source-url><reminder-time>20261003T090000Z</reminder-time></note-attributes>
     <content><![CDATA[<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE en-note SYSTEM "http://xml.evernote.com/pub/enml2.dtd">
-<en-note><div>Two nights at the <b>lake</b> &amp; back by train.</div><div><br/></div><en-media type="image/png" hash="57cde00efaac950420c2c282d1547d04"/><div><en-todo checked="true"/>Book the boat</div><div><en-todo/>Ask Ana about ropes</div><div>The list: <a href="evernote:///view/1/s1/a/b/">Packing</a>. Timetable: <a href="https://trains.example/lake">trains</a>.</div><en-media type="application/pdf" hash="bf659254ce336111f6827df7bd655cfa"/></en-note>]]></content>
+<en-note><div>Two nights at the <b>lake</b> &amp; back by train.</div><div><br/></div><en-media type="image/png" hash="57cde00efaac950420c2c282d1547d04"/><div><en-todo checked="true"/>Book the boat</div><div><en-todo/>Ask Ana about ropes</div><div style="--en-task-group:true; --en-id:g1-lake;"></div><div>The list: <a href="evernote:///view/1/s1/a/b/">Packing</a>. Timetable: <a href="https://trains.example/lake">trains</a>.</div><en-media type="application/pdf" hash="bf659254ce336111f6827df7bd655cfa"/></en-note>]]></content>
     <resource><data encoding="base64">
 iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQqDgBAAI0AWkYRiUP
 AAAAAElFTkSuQmCC
@@ -16,6 +16,8 @@ AAAAAElFTkSuQmCC
     <resource><data encoding="base64">
 JVBERi0xLjQKMSAwIG9iaiA8PCA+PiBlbmRvYmoKdHJhaWxlciA8PCA+PgolJUVPRgo=
 </data><mime>application/pdf</mime><width>4</width><resource-attributes><file-name>timetable.pdf</file-name></resource-attributes></resource>
+    <task><title>Reserve the hut</title><created>20260912T081600Z</created><updated>20260912T081600Z</updated><taskStatus>open</taskStatus><taskFlag>true</taskFlag><sortWeight>B</sortWeight><noteLevelID>t1</noteLevelID><taskGroupNoteLevelID>g1-lake</taskGroupNoteLevelID><dueDate>20261004T090000Z</dueDate><reminder><created>20260912T081600Z</created><reminderDate>20261003T080000Z</reminderDate></reminder></task>
+    <task><title>Tell the neighbours</title><created>20260912T081700Z</created><taskStatus>completed</taskStatus><sortWeight>C</sortWeight><noteLevelID>t2</noteLevelID><taskGroupNoteLevelID>g1-lake</taskGroupNoteLevelID></task>
   </note>
   <note>
     <title>Packing</title>

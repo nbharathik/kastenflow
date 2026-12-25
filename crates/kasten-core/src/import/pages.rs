@@ -15,11 +15,14 @@ use super::again::{Standing, standing};
 use super::canvas;
 use super::files::place_files;
 use super::front::{Keys, own_title, with_keys};
+use super::front_links::with_links;
 use super::journal::journal_days;
 use super::markdown::{inline_tags, without_title};
 use super::mend::{linked_blocks, take_blocks};
 use super::page_tree::{Page, hush_known, name_pages, page_tree};
-use super::plan::{Board, Context, Gathered, Names, Note, Plan, Written, parent_folder, stamp};
+use super::plan::{
+    Board, Context, Gathered, Names, Note, Plan, Written, loses_marks, parent_folder, stamp,
+};
 use super::resolve::{Resolver, Target, rewrite_body};
 use super::walk::stem_of;
 use super::warnings::{Warn, Warnings};
@@ -49,13 +52,14 @@ pub(crate) fn plan(ctx: &Context, gathered: Gathered, warnings: Warnings) -> Res
         page.standing = standing(ctx.before.as_ref(), &page.key());
     }
     name_pages(ctx, &mut names, &mut pages);
+    tell_titles(&pages, &mut plan.warnings);
     for page in &pages {
         if let (Some(note), false) = (&page.note, matches!(page.standing, Standing::Gone(_))) {
-            resolver.add_note(&note.place, &page.title);
+            resolver.add_named(note, &page.title);
         }
     }
     for note in &days {
-        resolver.add_note(&note.place, note.day.as_deref().unwrap_or_default());
+        resolver.add_named(note, note.day.as_deref().unwrap_or_default());
     }
     for (note, title) in pages
         .iter()
@@ -106,6 +110,19 @@ pub(crate) fn plan(ctx: &Context, gathered: Gathered, warnings: Warnings) -> Res
         }
     }
     Ok(plan)
+}
+
+/// Names the new pages whose own title holds what a link cannot.
+fn tell_titles(pages: &[Page], warnings: &mut Warnings) {
+    for page in pages.iter().filter(|p| p.standing == Standing::New) {
+        let Some(note) = &page.note else {
+            continue;
+        };
+        let title = own_title(split(&note.text).prefix).unwrap_or_else(|| note.name().to_owned());
+        if loses_marks(&title) {
+            warnings.add_words(Warn::Titles, &note.key, title);
+        }
+    }
 }
 
 /// The boards that come in, each with its place and, when it is written
@@ -275,6 +292,8 @@ fn write_pages(
         let source = page.key();
         let (text, hash) = match &page.note {
             Some(note) => {
+                let note = with_links(note, &page.path, resolver, &mut plan.warnings);
+                let note = note.as_ref();
                 let body = body_of(note, &page.title, &page.path, blocks, resolver);
                 let tags = joined(note.tags.clone(), &inline_tags(&body));
                 let updated = stamp(note.updated, ctx.now);

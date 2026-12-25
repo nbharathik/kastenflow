@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use serde_json::map::Entry;
 use serde_json::{Map, Number, Value};
 
 use super::days::parse_day;
@@ -54,13 +55,12 @@ impl Inline<'_> {
             });
             let part = self.blocks(&part);
             let part = self.wide_tags(&part);
-            let part = self.sizes(&part);
-            let (part, plain) = highlights(&part, "==");
-            let (part, caret) = highlights(&part, "^^");
-            self.warnings
-                .add_many(Warn::Highlights, self.source, plain + caret);
-            part
+            self.sizes(&part)
         });
+        let (text, plain) = highlights(&text, "==");
+        let (text, caret) = highlights(&text, "^^");
+        self.warnings
+            .add_many(Warn::Highlights, self.source, plain + caret);
         self.day_links(&text)
     }
 
@@ -304,8 +304,8 @@ pub(crate) fn typed(value: &str) -> Value {
     if let Some(number) = value
         .parse::<f64>()
         .ok()
-        .filter(|n| n.to_string() == value)
         .and_then(Number::from_f64)
+        .filter(|n| n.to_string() == value)
     {
         return Value::Number(number);
     }
@@ -413,12 +413,23 @@ pub(crate) fn value_bullets(props: &[(String, String)]) -> Vec<Block> {
         .collect()
 }
 
-/// A page's values as properties, its keys as frontmatter can hold them.
+/// A page's values as properties, its keys as frontmatter can hold them. A
+/// key that is there more than once keeps every value, as a list.
 pub(crate) fn as_props(props: &[(String, String)]) -> Map<String, Value> {
-    props
-        .iter()
-        .map(|(key, value)| (key.replace([':', '#'], "-"), typed(value)))
-        .collect()
+    let mut all: Map<String, Value> = Map::new();
+    for (key, value) in props {
+        let value = typed(value);
+        match all.entry(key.replace([':', '#'], "-")) {
+            Entry::Vacant(free) => {
+                free.insert(value);
+            }
+            Entry::Occupied(mut there) => match there.get_mut() {
+                Value::Array(values) => values.push(value),
+                first => *first = Value::Array(vec![first.take(), value]),
+            },
+        }
+    }
+    all
 }
 
 /// `note` with its blocks as its text, after its frontmatter.

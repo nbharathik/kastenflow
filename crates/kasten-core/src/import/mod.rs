@@ -30,13 +30,17 @@ mod csv;
 mod days;
 mod enml;
 mod evernote;
+mod evernote_tasks;
+mod evernote_xml;
 mod files;
 mod folder;
 mod front;
+mod front_links;
 mod held;
 mod heptabase;
 mod heptabase_board;
 mod highlight;
+mod html_more;
 mod journal;
 mod load;
 mod logseq;
@@ -60,6 +64,7 @@ mod report;
 mod resolve;
 mod roam;
 mod types;
+pub(crate) mod unfinished;
 mod walk;
 mod warnings;
 mod watch;
@@ -112,6 +117,7 @@ impl Kasten {
         now: Instant,
         go_on: &dyn Fn(ImportProgress) -> bool,
     ) -> Result<ImportSummary> {
+        self.take_back_import();
         if let Some(root) = self.bundle_folder(source, options)? {
             return Ok(bundle::prepare(self, &root, now)?.summary);
         }
@@ -140,16 +146,18 @@ impl Kasten {
         now: Instant,
         go_on: &dyn Fn(ImportProgress) -> bool,
     ) -> Result<Imported> {
+        self.take_back_import();
         if let Some(root) = self.bundle_folder(source, options)? {
             let prepared = bundle::prepare(self, &root, now)?;
-            let ((), commit) =
-                self.apply_committing(actor, "import", false, now.millis, &[], |vault| {
-                    Ok(Change {
-                        value: (),
-                        paths: bundle::write_import(vault, &prepared)?,
-                        message: prepared.message.clone(),
-                    })
-                })?;
+            let done = self.apply_committing(actor, "import", false, now.millis, &[], |vault| {
+                Ok(Change {
+                    value: (),
+                    paths: bundle::write_import(vault, &prepared)?,
+                    message: prepared.message.clone(),
+                })
+            });
+            unfinished::end(self.vault());
+            let ((), commit) = done?;
             return Ok(Imported {
                 summary: prepared.summary,
                 commit,
@@ -165,15 +173,17 @@ impl Kasten {
             });
         }
         let message = plan.message();
-        let ((), commit) =
-            self.apply_committing(actor, "import", false, now.millis, &[], |vault| {
-                let paths = apply::write(vault, &plan, now, &watch)?;
-                Ok(Change {
-                    value: (),
-                    paths,
-                    message,
-                })
-            })?;
+        let done = self.apply_committing(actor, "import", false, now.millis, &[], |vault| {
+            let paths = apply::write(vault, &plan, now, &watch)?;
+            Ok(Change {
+                value: (),
+                paths,
+                message,
+            })
+        });
+        // Written, or put back: either way it was not cut short.
+        unfinished::end(self.vault());
+        let ((), commit) = done?;
         Ok(Imported { summary, commit })
     }
 
@@ -185,7 +195,7 @@ impl Kasten {
         watch: &Watch,
     ) -> Result<plan::Plan> {
         let source = walk::check_source(self.root(), source)?;
-        let files = source.files()?;
+        let walk::Found { files, skipped } = source.files()?;
         if files.is_empty() {
             return Err(Error::Invalid(format!(
                 "Nothing to import in {}: it has no notes or files",
@@ -200,6 +210,17 @@ impl Kasten {
             return Err(no_manifest());
         }
         let mut warnings = warnings::Warnings::default();
+        for (link, rel) in skipped {
+            let why = if link {
+                warnings::Warn::Elsewhere
+            } else {
+                warnings::Warn::Hidden
+            };
+            warnings.add(why, rel);
+        }
+        for rel in &options.left_out {
+            warnings.add(warnings::Warn::Elsewhere, rel);
+        }
         let loaded = load::load(files, kind, watch, &mut warnings)?;
         let read = match kind {
             ImportKind::Notion => Read::Notion(notion_read::read(loaded)?),
