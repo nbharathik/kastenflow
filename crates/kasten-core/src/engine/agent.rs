@@ -98,8 +98,13 @@ impl Kasten {
                 Decision::Refuse(err) => Err(err),
                 Decision::Propose(reason) => self.hold_for_review(session, op, reason, now),
                 Decision::Commit(how) => {
-                    let result = self.execute_committed(session, op, how, now)?;
-                    Ok(Outcome::Done { result })
+                    let made = self.execute_committed(session, op, how, now);
+                    match (made, self.why_held_back()) {
+                        (Ok(result), _) => Ok(Outcome::Done { result }),
+                        // It is taken back whole, and waits (engine/last_look.rs).
+                        (Err(_), Some(why)) => self.hold_for_review(session, op, why, now),
+                        (Err(err), None) => Err(err),
+                    }
                 }
             }
         })

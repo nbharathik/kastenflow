@@ -242,4 +242,16 @@ fn the_users_writing_skills_are_named_first_and_once_more_with_the_first_writing
     );
     let next = c.call("capture", json!({"markdown": "Two"})).unwrap();
     assert!(next.get("skills").is_none(), "{next}");
+
+    // One that the person turned off is told how the server works and nothing of the user's.
+    let k = Kasten::open(&v.0).unwrap();
+    k.set_agent_access(
+        &kasten_core::history::Actor::Human,
+        "claude-code",
+        kasten_core::config_keys::AgentAccess::Off,
+        kasten_core::Instant::now(),
+    )
+    .unwrap();
+    let off = Client::start_few(&v.0, "claude-code");
+    assert!(!off.instructions.is_empty() && !off.instructions.contains("Plain words"));
 }

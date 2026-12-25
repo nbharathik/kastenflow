@@ -51,6 +51,12 @@ pub(crate) fn is_skill_tag(tag: &str) -> bool {
     tag.trim().trim_start_matches('#').eq_ignore_ascii_case(TAG)
 }
 
+/// Whether `text`, as the note at `path`, is a skill: it carries the tag and is no template.
+pub(crate) fn is_skill_text(path: &str, text: &str) -> bool {
+    let meta = crate::note::meta_for(path, text, 0);
+    meta.kind != "template" && meta.tags.iter().any(|t| is_skill_tag(t))
+}
+
 /// Text that came from somewhere else (an import, a page clipped from the web), with its skill switched off when it is
 /// one: what others wrote instructs an assistant only once the person has switched it on. Other text stays as it is.
 pub(crate) fn switched_off(text: String) -> String {

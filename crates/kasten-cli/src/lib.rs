@@ -179,7 +179,7 @@ pub fn run_with(program: &'static str, raw: Vec<String>) -> ExitCode {
         "accept" => agents::accept(&args),
         "reject" => agents::reject(&args),
         "trust" => agents::trust(&args),
-        "tools" => agent::tools(&args),
+        "tools" => agent::tools(&args, agent.as_deref()),
         "tool" => agent::tool(&args, agent),
         "backup-file" => backup::backup_file(&args),
         "clone-backup" => backup::clone(&args),

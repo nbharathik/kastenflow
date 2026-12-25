@@ -209,16 +209,25 @@ function PlanChange({ proposal: p }: { proposal: Proposal }) {
 function TextChange({ proposal: p, mode, asPage }: { proposal: Proposal; mode: ChangeMode; asPage: boolean }) {
   const lines = useMemo(() => (p.after === null ? null : diffLines(p.before ?? "", p.after)), [p.before, p.after]);
   const words = descriptionOf(p.diff);
+  // A new page brings more than its text: its tags, properties and place are lines of their own under the first.
+  const [head = "", ...facts] = words.split("\n").filter((line) => line.trim());
   const label = `Changes to ${p.target?.title ?? "the new note"}`;
   if (!lines) {
-    return <p className="rounded-md border border-line bg-panel px-3 py-2 text-13">{words || p.diff || "No details."}</p>;
+    return <p className="whitespace-pre-line rounded-md border border-line bg-panel px-3 py-2 text-13">{words || p.diff || "No details."}</p>;
   }
   return (
     <div className="overflow-hidden rounded-md border border-line">
       <div className="flex items-center gap-2 border-b border-line bg-panel px-3 py-1.5 text-12 text-muted">
-        <span className="min-w-0 flex-1 truncate">{words || (p.before === null ? "New text" : p.target?.path ?? "Changes")}</span>
+        <span className="min-w-0 flex-1 truncate">{head || (p.before === null ? "New text" : p.target?.path ?? "Changes")}</span>
         <DiffStats lines={lines} />
       </div>
+      {facts.length > 0 && (
+        <ul aria-label="What the page gets besides its text" className="border-b border-line px-3 py-1.5 text-13">
+          {facts.map((fact, i) => (
+            <li key={i} className="break-words">{fact}</li>
+          ))}
+        </ul>
+      )}
       {asPage ? (
         <PageChange title={p.target?.title ?? "the new note"} before={bodyOf(p.before)} after={bodyOf(p.after)} lines={lines} />
       ) : mode === "page" && (isTextChange(p) || isNewPage(p)) ? (

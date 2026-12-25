@@ -110,7 +110,7 @@ fn rule(command: &str, args: &Args) -> Rule {
 /// Runs `command` for the agent `name` when its rules differ from the person's; none when they do not.
 pub fn instead(name: &str, command: &str, args: &Args) -> Option<Outcome> {
     match rule(command, args) {
-        Rule::Allowed => None,
+        Rule::Allowed => refused_read(name, command, args),
         Rule::Refused => Some(Err(format!(
             "`{command}` is for the person, not for an agent ({name}). Ask the user to run it. What an agent can do is in `{} tools`",
             crate::program()
@@ -125,6 +125,17 @@ pub fn instead(name: &str, command: &str, args: &Args) -> Option<Outcome> {
             run(name, "undo_session", input, args)
         }),
     }
+}
+
+/// The refusal for looking into a vault that the person closed to the agent `name`; none where it may look.
+fn refused_read(name: &str, command: &str, args: &Args) -> Option<Outcome> {
+    // A new vault holds nothing to read yet.
+    if matches!(command, "init" | "dev-generate") {
+        return None;
+    }
+    // A vault that cannot be opened is told of by the command itself.
+    let refused = open(args).ok()?.agent_may_read(name).err()?;
+    Some(Err(refused.to_string()))
 }
 
 fn capture(name: &str, args: &Args) -> Outcome {
@@ -208,10 +219,10 @@ fn pictures(called: &Called) -> Result<Vec<String>, String> {
 }
 
 /// `kasten tools [WORDS]`: the tools there are, or the ones that do what the words say.
-pub fn tools(args: &Args) -> Outcome {
+pub fn tools(args: &Args, name: Option<&str>) -> Outcome {
     let query = args.positional[1..].join(" ");
     let kasten = open(args)?;
-    let session = Session::named("agent", Instant::now());
+    let session = Session::named(name.unwrap_or("agent"), Instant::now());
     let input = json!({ "query": query });
     let found = call_full(&kasten, &session, Writes::Direct, None, "find_tools", input)?;
     let mut value = found.value;

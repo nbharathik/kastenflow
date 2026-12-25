@@ -246,6 +246,7 @@ impl Kasten {
             _ => 1,
         };
         let _autonomous = self.autonomous_scope_for(session, how, changes, now)?;
+        let _look = self.look_scope(session, how, now);
         self.execute(&session.actor(), op, now)
     }
 

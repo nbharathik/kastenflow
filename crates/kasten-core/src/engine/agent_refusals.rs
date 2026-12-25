@@ -28,6 +28,34 @@ pub(super) fn locked_for_agents(note: &NoteFile) -> bool {
     }
 }
 
+/// The longest title an agent may give, in characters. A title is copied into every page that links to it, so it is a
+/// name and no place for a text.
+const MOST_TITLE: usize = 200;
+
+fn title_fits(op: &AgentOp) -> Result<()> {
+    let title = match op {
+        AgentOp::CreateNote { title, .. }
+        | AgentOp::Rename { title, .. }
+        | AgentOp::CreateBoard { title, .. }
+        | AgentOp::CreateDeck { title, .. }
+        | AgentOp::CreateDiagram { title, .. }
+        | AgentOp::CreateLatexDoc { title, .. }
+        | AgentOp::SmartCreate { title, .. }
+        | AgentOp::StudioCreate { title, .. }
+        | AgentOp::CreateProject { title, .. }
+        | AgentOp::RenameBoard { title, .. }
+        | AgentOp::RenameDiagram { title, .. } => title,
+        _ => return Ok(()),
+    };
+    let long = title.chars().count();
+    if long <= MOST_TITLE {
+        return Ok(());
+    }
+    Err(Error::Invalid(format!(
+        "A title may be at most {MOST_TITLE} characters; this one has {long}. Put the rest in the page"
+    )))
+}
+
 impl Kasten {
     /// A path agents may write by its form alone: not a template, an
     /// automation or a private file. The whole folder of automations is
@@ -161,6 +189,7 @@ impl Kasten {
                 op.bytes() / 1024
             )));
         }
+        title_fits(op)?;
         if let Some(path) = op.path() {
             writable(path)?;
         }
