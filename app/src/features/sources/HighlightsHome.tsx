@@ -8,7 +8,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent 
 
 import type { Highlight, HighlightColor, NoteMeta } from "../../lib/vault/types";
 import { ViewFrame } from "../../ui/ViewFrame";
-import { Icon } from "../../ui/Icon";
 import { EmptyState } from "../../ui/States";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { colorOf } from "./colors";
@@ -128,16 +127,7 @@ export function HighlightsHome() {
       )}
 
       {list && list.length === 0 ? (
-        <div className="kasten-hls-empty">
-          <span aria-hidden="true">
-            <Icon name="book" className="size-6" />
-          </span>
-          <h2>Read and highlight PDFs</h2>
-          <p>Drop a PDF anywhere in KastenFlow, or import one. Select a passage to highlight it; a highlight becomes a card that links back to the exact spot.</p>
-          <button type="button" className="ui-btn is-primary" onClick={pickPdfs}>
-            Import PDF…
-          </button>
-        </div>
+        <EmptyState icon="highlight" title="Read a PDF here, and keep what you highlight." action={{ label: "Import PDF…", run: pickPdfs }} />
       ) : nothing ? (
         <div className="kasten-hls-nomatch">
           <p>No highlights match these filters.</p>
@@ -148,7 +138,7 @@ export function HighlightsHome() {
       ) : layout === "newest" ? (
         <section className="kasten-hls-source" aria-label="Newest highlights">
           {newest.length === 0 ? (
-            <EmptyState icon="highlight" title="Nothing highlighted yet" text="Open a PDF to read and highlight." />
+            <EmptyState icon="highlight" title="Nothing highlighted yet. Open a PDF to read and highlight." />
           ) : (
             <ol>
               {newest.map(({ source, h }) => (

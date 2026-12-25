@@ -95,7 +95,7 @@ describe("the Highlights view", () => {
     useSources.setState({ list: null, highlights: {} });
     await useWorkspace.getState().connect({ client: new MemoryVault({}) });
     render(<HighlightsHome />);
-    expect(await screen.findByRole("heading", { name: "Read and highlight PDFs" })).toBeTruthy();
+    expect(await screen.findByText("Read a PDF here, and keep what you highlight.")).toBeTruthy();
     expect(head()).toBe("Highlights");
     // One clear action, and no filters for nothing.
     expect(screen.queryByRole("toolbar", { name: "Filters" })).toBeNull();

@@ -225,7 +225,7 @@ describe("empty states", () => {
   it("invite the first project", async () => {
     setup([]);
     render(<ProjectsHub />);
-    expect(await screen.findByRole("heading", { name: "No projects yet" })).toBeTruthy();
+    expect(await screen.findByText(/^No projects yet/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Create your first project" }));
     expect(screen.getByRole("dialog", { name: "New project" })).toBeTruthy();
   });

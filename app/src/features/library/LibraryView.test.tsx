@@ -344,7 +344,7 @@ describe("Card Library", () => {
 
   it("points an empty vault to quick capture", async () => {
     await openLibrary({});
-    expect(screen.getByText("Your library is empty")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "New quick note" })).toBeTruthy();
+    expect(screen.getByText("Every note you make shows here as a card.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^New quick note/ })).toBeTruthy();
   });
 });

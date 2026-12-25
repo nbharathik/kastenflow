@@ -83,7 +83,7 @@ describe("Whiteboards", () => {
 
   it("invites you to make the first one", async () => {
     await open({ "library/welcome.md": "---\ntitle: Welcome\n---\nHi\n" });
-    expect(await screen.findByText("No whiteboards yet")).toBeTruthy();
+    expect(await screen.findByText(/^No whiteboards yet/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Make your first whiteboard" }));
     expect(screen.getByRole("form", { name: "New whiteboard" })).toBeTruthy();
   });
