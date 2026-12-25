@@ -44,11 +44,22 @@ pub fn survey(root: impl AsRef<Path>) -> Result<Survey> {
         return Err(Error::Invalid(format!("No folder at {}", root.display())));
     }
     let kasten = root.join(CONFIG_PATH).is_file().then(|| {
-        let config = Config::load(root).unwrap_or_default();
+        // Settings that do not read here still say the format they are in,
+        // which is how a newer vault is known before it is opened.
+        let (name, format) = match Config::load(root) {
+            Ok(config) => (config.name, config.format),
+            Err(_) => (
+                root.file_name().map_or_else(
+                    || Config::default().name,
+                    |name| name.to_string_lossy().into_owned(),
+                ),
+                Config::named_format(root).unwrap_or(FORMAT),
+            ),
+        };
         SurveyedVault {
-            name: config.name,
-            readable: config.format <= FORMAT,
-            format: config.format,
+            name,
+            readable: format <= FORMAT,
+            format,
         }
     });
     let mut found = Survey {
