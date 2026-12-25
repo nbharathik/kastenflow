@@ -298,8 +298,8 @@ fn reviews_agent_proposals_and_undoes_sessions() {
     // What is decided or undone already, or never was, is said so in words.
     for (command, said) in [
         ("undo-session", "nothing left to undo"),
-        ("accept", "is waiting for review"),
-        ("reject", "is waiting for review"),
+        ("accept", "does not wait for review"),
+        ("reject", "does not wait for review"),
     ] {
         let id = if command == "undo-session" {
             &session
