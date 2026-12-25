@@ -36,93 +36,68 @@
 .ks-panel-edge.is-active::after {
   background: var(--ks-accent);
 }
-/* The panel on the right: a strip of tabs over a body that scrolls. It adds to
+/* The panel on the right: its name over a body that scrolls. It adds to
    the layout rules of the shell, which fix its width and border. */
 .ks-side-panel.ks-sp {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-.ks-sp-tabs {
+.ks-sp-head {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 2px;
+  justify-content: space-between;
+  gap: 4px;
   height: 40px;
-  padding: 0 6px 0 6px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--ks-line);
 }
-/* The tabs scroll when the panel is narrower than all of them; the button that closes the panel does not go with them. */
-.ks-sp-tablist {
-  flex: 1;
-  min-width: 0;
-  display: flex;
+/* What the panel is, and the way to the others. */
+.ks-btn.ks-sp-name {
+  display: inline-flex;
   align-items: center;
-  gap: 2px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
+  gap: 4px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--ks-ink);
+  font-size: 13px;
+  font-weight: 600;
 }
-.ks-sp-tablist::-webkit-scrollbar {
-  display: none;
+.ks-sp-name > svg {
+  flex: none;
+  color: var(--ks-muted);
+}
+.ks-sp-name-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-btn.ks-sp-name:hover,
+.ks-btn.ks-sp-name[aria-expanded="true"] {
+  background: var(--ks-hover);
+}
+.ks-btn.ks-sp-name:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: -2px;
 }
 /* In a narrow editor the panel lies over the slide instead of squeezing it. */
-.ks-body.is-panel-over > .ks-panel-host {
+.ks-body.is-panel-over > .ks-panel-host,
+.ks-body.is-panel-over > .ks-dock {
   position: absolute;
   z-index: 6;
   top: 0;
   right: 0;
   bottom: 0;
-  max-width: calc(100% - 48px);
+  max-width: var(--ks-panel-most, calc(100% - 48px));
   box-shadow: var(--ks-shadow-pop);
 }
 /* The slide is then at the left of its room, not in the middle of what the panel covers, and there is room at its right to scroll the rest of it clear of the panel. */
 .ks-body.is-panel-over .ks-page-wrap {
   margin-left: 0;
   padding-right: calc(24px + var(--ks-panel-width, 0px));
-}
-/* Each tab is its icon; the one that is open says its name too. The name of the others stays for a screen reader. */
-.ks-sp-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  height: 40px;
-  padding: 0 8px;
-  border-radius: 0;
-  color: var(--ks-muted);
-  font-weight: 500;
-  white-space: nowrap;
-  transition: color var(--ks-fast) var(--ks-ease);
-}
-.ks-sp-tab:hover {
-  color: var(--ks-ink);
-}
-.ks-sp-tab[aria-selected="true"] {
-  color: var(--ks-ink);
-}
-.ks-sp-tab:not([aria-selected="true"]) .ks-sp-tab-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.ks-sp-tab[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--ks-ink);
-}
-.ks-sp-tab:focus-visible {
-  outline: 2px solid var(--ks-accent);
-  outline-offset: -3px;
 }
 .ks-sp-close {
   flex: none;

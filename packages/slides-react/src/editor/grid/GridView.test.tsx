@@ -138,6 +138,29 @@ describe("picking slides", () => {
     expect(ui.state.view).toBe("edit");
   });
 
+  it("lets go of several slides on Escape, and goes back to the slide on the next", async () => {
+    const { session, ui, ids } = await setup({ slides: 4 });
+    act(() => ui.setView("grid"));
+    fireEvent.click(tiles()[1]!);
+    fireEvent.click(tiles()[2]!, { shiftKey: true });
+    fireEvent.keyDown(grid(), { key: "Escape" });
+    expect(ui.state.view).toBe("grid");
+    expect(session.state.slideSelection).toEqual([ids[1]]);
+    fireEvent.keyDown(grid(), { key: "Escape" });
+    expect(ui.state.view).toBe("edit");
+    expect(session.state.slideId).toBe(ids[1]);
+  });
+
+  it("is as far down as it was when it is shown again", async () => {
+    const made = await setup({ slides: 40 });
+    const scroller = () => made.container.querySelector(".ks-grid-view") as HTMLElement;
+    scroller().scrollTop = 700;
+    fireEvent.scroll(scroller());
+    made.rerender(<></>);
+    made.rerender(<GridView session={made.session} ui={made.ui} />);
+    expect(scroller().scrollTop).toBe(700);
+  });
+
   it("opens the slide menu on a right click, after picking the slide if it was not picked", async () => {
     const { session, ui, ids } = await setup({ slides: 4 });
     fireEvent.contextMenu(tiles()[2]!, { clientX: 300, clientY: 200 });
@@ -208,6 +231,8 @@ describe("the keyboard", () => {
 });
 
 describe("dragging to reorder", () => {
+  /** The tiles that have made room. */
+  const shifted = () => tiles().flatMap((tile, i) => (tile.style.transform ? [i] : []));
   const eight = async () => {
     const made = await setup({ slides: 8 });
     return { ...made, ids: idsOf(made.session) as string[] };
@@ -251,27 +276,24 @@ describe("dragging to reorder", () => {
     drag(tiles()[1]!, [over(1), { x: 4000, y: 100 }]);
     expect(session.deck).toBe(before);
     drag(tiles()[1]!, [over(1), over(6)], { release: false });
-    expect(document.querySelector(".ks-gv-drop")).not.toBeNull();
+    expect(shifted()).toEqual([2, 3, 4, 5]);
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(document.querySelector(".ks-gv-drop")).toBeNull();
+    expect(shifted()).toEqual([]);
     fireEvent.pointerUp(window, { pointerId: 1, clientX: over(6).x, clientY: over(6).y });
     expect(session.deck).toBe(before);
   });
 
-  it("shows a line where the slides would land: before a tile, or at the end of a row", async () => {
+  it("makes room where the slides would land, and only when that changes something", async () => {
     await eight();
     drag(tiles()[0]!, [over(0), over(6)], { release: false });
-    let line = document.querySelector<HTMLElement>(".ks-gv-drop")!;
-    // The sixth tile is in the third column of the second row.
-    expect(line.style.left).toBe(`${2 * PITCH_X - 12 - 1.5}px`);
-    expect(line.style.top).toBe(`${GRID.pitchY}px`);
-    expect(line.style.height).toBe(`${GRID.frameHeight}px`);
+    expect(shifted()).toEqual([1, 2, 3, 4, 5]);
+    // The fifth tile goes from the start of the second row to the end of the first.
+    expect(tiles()[4]!.style.transform).toBe(`translate(${3 * PITCH_X}px, ${-GRID.pitchY}px)`);
     fireEvent.pointerMove(window, { pointerId: 1, clientX: over(7, "right").x, clientY: over(7).y });
-    line = document.querySelector<HTMLElement>(".ks-gv-drop")!;
-    expect(line.style.left).toBe(`${3 * PITCH_X + 262 + 12 - 1.5}px`);
-    // Over the slide itself there is nothing to show.
+    expect(shifted()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    // Over the slide itself nothing moves.
     fireEvent.pointerMove(window, { pointerId: 1, clientX: over(0).x, clientY: over(0).y });
-    expect(document.querySelector(".ks-gv-drop")).toBeNull();
+    expect(shifted()).toEqual([]);
     fireEvent.pointerUp(window, { pointerId: 1, clientX: over(0).x, clientY: over(0).y });
     expect(tiles().some((tile) => tile.classList.contains("is-dragging"))).toBe(false);
   });

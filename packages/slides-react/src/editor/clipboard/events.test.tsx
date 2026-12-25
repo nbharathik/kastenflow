@@ -42,6 +42,9 @@ function copied(made: Made, ids: string[], target: HTMLElement, event: "copy" | 
   return { data, prevented: !dispatched };
 }
 
+// The notes are open here: several of these are about the words in them.
+beforeEach(() => localStorage.setItem("ks-notes-open", "1"));
+
 describe("a copy", () => {
   it("puts the blocks on the event three ways: the Kasten type, HTML that carries them, and their words", async () => {
     const made = await open();

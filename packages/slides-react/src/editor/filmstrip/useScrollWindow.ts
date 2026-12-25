@@ -4,7 +4,13 @@ import { type RefObject, useLayoutEffect, useState } from "react";
 export interface ScrollWindow {
   top: number;
   height: number;
+  /** How much further to look the way a fast scroll is going (down when positive); nothing while it is slow. */
+  lead?: number;
 }
+
+/** A move of this many pixels between two frames is a fast scroll, and the most it looks ahead for that. */
+const FAST = 240;
+const MOST_LEAD = 1800;
 
 /** What is assumed of a scroller that reports no height, such as one in a test. */
 export const FALLBACK_HEIGHT = 900;
@@ -24,7 +30,11 @@ export function useScrollWindow(ref: RefObject<HTMLElement | null>, step = 48): 
       frame = undefined;
       const top = Math.floor(element.scrollTop / step) * step;
       const height = element.clientHeight;
-      setViewport((now) => (now.top === top && now.height === height ? now : { top, height }));
+      setViewport((now) => {
+        const by = top - now.top;
+        const lead = Math.abs(by) < FAST ? 0 : Math.max(-MOST_LEAD, Math.min(MOST_LEAD, by * 3));
+        return now.top === top && now.height === height ? now : { top, height, lead };
+      });
     };
     const later = () => {
       if (frame === undefined) frame = window.requestAnimationFrame(read);
@@ -45,5 +55,6 @@ export function useScrollWindow(ref: RefObject<HTMLElement | null>, step = 48): 
 /** Whether something from `top` for `height` is near enough the window to be worth drawing in full. */
 export function nearWindow(viewport: ScrollWindow, top: number, height: number, margin: number): boolean {
   const seen = viewport.height > 0 ? viewport.height : FALLBACK_HEIGHT;
-  return top + height >= viewport.top - margin && top <= viewport.top + seen + margin;
+  const lead = viewport.lead ?? 0;
+  return top + height >= viewport.top - margin + Math.min(lead, 0) && top <= viewport.top + seen + margin + Math.max(lead, 0);
 }

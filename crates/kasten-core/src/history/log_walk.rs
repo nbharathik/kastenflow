@@ -3,6 +3,7 @@
 use git2::{Oid, Repository, Sort};
 
 use super::log::{CommitInfo, entry_id, info, names_version_of};
+use super::moved::Follow;
 use crate::error::Result;
 
 /// Whether `path` is not the same in `tree` and `before`. A folder the two
@@ -55,6 +56,16 @@ pub(super) fn is_about(
     )
 }
 
+/// Whether a commit is listed for the file followed, which is then where it
+/// was before the commit: a moved deck goes on at its earlier place.
+fn is_next(repo: &Repository, commit: &git2::Commit, file: &mut Option<Follow>) -> Result<bool> {
+    let listed = is_about(repo, commit, file.as_ref().map(|file| file.path.as_str()))?;
+    if let Some(file) = file.as_mut().filter(|_| listed) {
+        file.step(commit)?;
+    }
+    Ok(listed)
+}
+
 /// `log`, walked from `head`. A line of commits with one parent each is
 /// followed as it is; from the first one with two on, git sorts what is left,
 /// for which it has to read every commit there is.
@@ -65,9 +76,10 @@ pub(super) fn walk_log(
     limit: usize,
 ) -> Result<Vec<CommitInfo>> {
     let mut out = Vec::new();
+    let mut file = path.map(Follow::new);
     let mut commit = repo.find_commit(head)?;
     while out.len() < limit && commit.parent_count() < 2 {
-        if is_about(repo, &commit, path)? {
+        if is_next(repo, &commit, &mut file)? {
             out.push(info(&commit));
         }
         if commit.parent_count() == 0 {
@@ -87,7 +99,7 @@ pub(super) fn walk_log(
             break;
         }
         let commit = repo.find_commit(id?)?;
-        if is_about(repo, &commit, path)? {
+        if is_next(repo, &commit, &mut file)? {
             out.push(info(&commit));
         }
     }

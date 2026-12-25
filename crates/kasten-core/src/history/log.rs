@@ -113,8 +113,9 @@ pub(super) fn entry_id(tree: &git2::Tree, path: &str) -> Option<Oid> {
 }
 
 impl History {
-    /// Commits newest first; with a path, only those that changed it. The
-    /// last answers are kept (history/kept_log.rs).
+    /// Commits newest first; with a path, only those that changed it. A deck
+    /// that was moved keeps the entries from where it was before. The last
+    /// answers are kept (history/kept_log.rs).
     pub fn log(&self, path: Option<&str>, limit: usize) -> Result<Vec<CommitInfo>> {
         let repo = self.repo();
         let Some(head) = repo.head().ok().and_then(|head| head.target()) else {
