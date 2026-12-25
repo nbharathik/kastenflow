@@ -43,8 +43,9 @@ const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 type Synced = Extract<SyncAnswer, { result: "synced" }>;
 
 /** What came in with a sync, in a sentence; null when nothing did. */
-export function describeSync({ brought, copies, captured }: Synced): string | null {
+export function describeSync({ brought, copies, setAside, captured }: Synced): string | null {
   if (copies.length > 0) return `${many(copies.length, "page")} changed in the same place on two computers. Both versions are kept`;
+  if (setAside.length > 0) return "Settings changed on two computers. This computer keeps its own, and the others are in the vault's folder, in .kasten/conflicts";
   const phone = captured.notes + captured.lines;
   if (phone > 0) return `${phone} captured on the go`;
   return brought > 0 ? `Brought in ${many(brought, "change")} from another computer` : null;
@@ -70,8 +71,8 @@ function showWhatCame(answer: Synced): { label: string; run: () => void } {
 /** Says what came in, with the way to it, or with Undo where all of it is lines for the journal. */
 function tellCame(said: string, answer: Synced): void {
   const { toast } = useWorkspace.getState();
-  const { captured, copies } = answer;
-  const undo = copies.length === 0 && captured.notes === 0 ? undoCommitted(captured.commit, { said: "Took the captured lines out of the journal. They are in the inbox" }) : undefined;
+  const { captured, copies, setAside } = answer;
+  const undo = copies.length + setAside.length === 0 && captured.notes === 0 ? undoCommitted(captured.commit, { said: "Took the captured lines out of the journal. They are in the inbox" }) : undefined;
   if (undo) toast(said, undo);
   else toast(said, showWhatCame(answer));
 }
