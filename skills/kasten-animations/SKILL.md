@@ -87,4 +87,4 @@ Need something else? `draw((t, s) => { s.ctx … })` draws on a canvas for the m
 
 After writing, look at the sheet of small pictures and every warning. Fix them and check again.
 
-The file is `assets/<name>.animation.svg`, a picture with the program in it. A page shows it with `![What it shows](assets/<name>.animation.svg)`, a slide as a picture element with that `src`.
+The file is `assets/<name>.animation.svg`, a picture with the program in it. A page shows it with `![What it shows](assets/<name>.animation.svg)`, a slide as a picture element with that `src`. For a slide use the tool `place_animation`: it runs the program once in KastenFlow's window, gives you the words of the check and the sheet, and places it only when it runs. `id` with new `code` changes one that is there.

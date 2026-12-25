@@ -145,8 +145,9 @@
   }
 }
 
-/* Notion's placeholder on the empty block with the caret. */
-.kasten-page-editor .ProseMirror-focused .kasten-placeholder::before {
+/* What an empty block with the caret is; an empty page says its line without the caret too. */
+.kasten-page-editor .ProseMirror-focused .kasten-placeholder::before,
+.kasten-page-editor .ProseMirror[contenteditable="true"] .kasten-placeholder.is-page::before {
   content: attr(data-placeholder);
   position: absolute;
   height: 0;
@@ -176,10 +177,6 @@
   &:hover {
     border-color: var(--notion-line);
     box-shadow: 0 1px 4px rgb(15 15 15 / 0.06);
-  }
-
-  &.ProseMirror-selectednode {
-    box-shadow: 0 0 0 2px var(--notion-selection);
   }
 
   & .kasten-embed-head {

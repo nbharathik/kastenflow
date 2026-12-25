@@ -17,15 +17,9 @@
     font-size: 1.1em;
   }
 
-  &:hover,
-  &.is-selected,
-  &.is-open {
+  /* Picked, or its field open: styles/picked.css. */
+  &:hover {
     background: var(--color-hover);
-  }
-
-  &.is-selected,
-  &.is-open {
-    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--color-accent) 55%, transparent);
   }
 
   &.is-empty {
