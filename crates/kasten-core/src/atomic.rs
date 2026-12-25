@@ -82,10 +82,25 @@ fn sync_dir(dir: &Path) {
     }
 }
 
-fn write_temp(target: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
-    if let Some(dir) = target.parent() {
-        fs::create_dir_all(dir)?;
+/// Makes the folder `target` goes in. For one of the vault's own files only
+/// while the vault is there: a program that goes on after its folder was moved
+/// away would leave a `.kasten` in the old place, which then looks like it.
+pub(crate) fn make_folder_of(target: &Path) -> io::Result<()> {
+    let vault = target
+        .ancestors()
+        .find(|at| at.file_name().is_some_and(|name| name == ".kasten"))
+        .and_then(Path::parent);
+    if let Some(gone) = vault.filter(|vault| !vault.as_os_str().is_empty() && !vault.is_dir()) {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("The vault's folder is not at {} any more", gone.display()),
+        ));
     }
+    target.parent().map_or(Ok(()), fs::create_dir_all)
+}
+
+fn write_temp(target: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
+    make_folder_of(target)?;
     let temp = temp_path(target);
     let result = (|| {
         let mut file = OpenOptions::new()

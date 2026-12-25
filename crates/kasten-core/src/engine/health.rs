@@ -261,8 +261,7 @@ impl Kasten {
             problems: report.problems.len(),
         };
         let file = self.vault.root().join(CHECK_PATH);
-        if let (Some(dir), Ok(json)) = (file.parent(), serde_json::to_vec(&check)) {
-            let _ = fs::create_dir_all(dir);
+        if let Ok(json) = serde_json::to_vec(&check) {
             let _ = write_atomic(&file, &json);
         }
     }

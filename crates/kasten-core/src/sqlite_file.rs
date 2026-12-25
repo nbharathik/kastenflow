@@ -5,7 +5,6 @@
 //! SQLite's own locks, and a busy one is waited for.
 
 use std::cell::Cell;
-use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
@@ -85,9 +84,7 @@ pub(crate) fn check(path: &Path) -> Result<()> {
 /// Opens the file at `path`, or makes it.
 pub(crate) fn connect(path: &Path) -> Result<Connection> {
     check(path)?;
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
-    }
+    crate::atomic::make_folder_of(path)?;
     let conn =
         Connection::open_with_flags(path, OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
     // Before anything else is asked of the file, so all of it waits.

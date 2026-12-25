@@ -125,9 +125,6 @@ impl Kasten {
 
     pub(super) fn save_backup(&self, record: &BackupRecord) {
         let path = self.vault.root().join(BACKUP_PATH);
-        if let Some(dir) = path.parent() {
-            let _ = fs::create_dir_all(dir);
-        }
         if let Ok(text) = serde_json::to_string_pretty(record) {
             let _ = crate::atomic::write_atomic(&path, text.as_bytes());
         }

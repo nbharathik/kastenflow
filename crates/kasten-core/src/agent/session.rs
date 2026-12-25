@@ -286,9 +286,6 @@ pub fn load_trust(root: &Path) -> HashMap<String, u64> {
 
 pub fn save_trust(root: &Path, trust: &HashMap<String, u64>) -> Result<()> {
     let path = root.join(TRUST);
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
     let text = serde_json::to_string_pretty(trust).unwrap_or_else(|_| "{}".to_owned());
     write_atomic(&path, text.as_bytes())?;
     Ok(())

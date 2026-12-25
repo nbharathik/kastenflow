@@ -113,6 +113,25 @@ fn the_tour_page_is_added_only_when_asked() {
 }
 
 #[test]
+fn a_vault_moved_away_while_it_is_open_is_not_made_again_where_it_was() {
+    let base = std::env::temp_dir().join(format!("kasten-away-{}", ulid_at(Instant::now().millis)));
+    let dir = base.join("Notes");
+    let k = Kasten::init(&dir, "Notes").unwrap();
+    // Windows lets nobody move a folder with open files in it.
+    if fs::rename(&dir, base.join("Moved")).is_ok() {
+        let now = Instant::now();
+        let err = k.add_tour(&Actor::Human, now).unwrap_err().to_string();
+        assert!(err.contains("moved or renamed"), "{err}");
+        let _ = k.verify();
+        let _ = k.commit_edits();
+        assert!(!dir.exists(), "nothing in the old place");
+    }
+    drop(k);
+    assert!(!dir.exists(), "nor when it is closed");
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
 fn a_vault_names_its_format_and_a_newer_one_is_left_alone() {
     let dir =
         std::env::temp_dir().join(format!("kasten-format-{}", ulid_at(Instant::now().millis)));
@@ -136,6 +155,10 @@ fn a_vault_names_its_format_and_a_newer_one_is_left_alone() {
     let err = Kasten::open(&dir).expect_err("refused").to_string();
     assert!(err.contains("newer version of KastenFlow"), "{err}");
     assert!(err.contains("Update KastenFlow to open it"), "{err}");
+    // Nor is it completed as a new vault would be.
+    fs::remove_dir_all(dir.join("inbox")).unwrap();
+    assert!(Kasten::init(&dir, "Mine").is_err());
+    assert!(!dir.join("inbox").exists());
     assert!(!dir.join(".kasten/cache").exists(), "nothing written");
 
     // Vaults made before formats were numbered are the first format.

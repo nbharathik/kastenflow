@@ -81,9 +81,6 @@ impl Proposal {
 
     pub fn write(&self, root: &Path, rel: &str) -> Result<()> {
         let path = root.join(rel);
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
-        }
         let mut text = serde_json::to_string_pretty(self)
             .map_err(|e| Error::Invalid(format!("Proposal: {e}")))?;
         text.push('\n');
