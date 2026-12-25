@@ -220,12 +220,14 @@ again on the new computer. More ways to back up are under
 - Outside a text, press `G` and then a letter to go to a view: `H` Home, `I` Inbox, `J` Journal, `T` Tasks, `C` Calendar, `P` Projects, `W` Whiteboards, `S` Slides, `L` All notes, `D` Tag Database, `R` References, `A` Chat. If you wait after `G`, a small card lists them.
 - When you have clicked something five times that also has a key, one line names the key, at most once a day. The counts stay on this computer. **Name the key of what I click** in Settings → Keyboard shortcuts turns it off.
 - F6 goes from the sidebar to the tabs, the page, the panel, the chat and the notices, and Shift+F6 goes back; each remembers where you were in it. In a deck they go through the editor's own parts first. The first Tab in the window is **Go to the page**.
+- F8 (or Ctrl+;) puts one or two letters on everything in view that can be pressed: buttons, links, tabs, rows, fields. Type them and it is pressed, so nothing needs a mouse. It works while you write, in a window such as Settings, in an open menu, with two panes and in a deck. Backspace takes a letter back; Escape, a click or a scroll takes the letters away. Settings → Keyboard shortcuts changes the key.
 - In a menu, a letter goes to the entry that starts with it, → opens the menu beside an entry and ← closes it. Escape closes one thing at a time, and you are back where you were.
 - Ctrl+Z in a page, on a whiteboard or in a deck undoes your last edit there, also when you went to another page and came back. A page that changed elsewhere in the meantime starts with nothing to undo, so that Ctrl+Z never puts your older text over it. Anywhere else it takes back the last thing you did in the window, such as a move, a rename, a tag, a property, a table's cell or a ticked to-do, up to twenty of them, and what you last wrote in the open page when that is newer; Ctrl+Shift+Z does it again where that is safe. If something changed since, it is left as it is and a notice says so. If an undo fails, it stays, and the notice has **Try again**. History still has every version.
 
 **Bring your notes.** Choose **Import notes…** in the palette, or **Import…** in Settings → Vault. See [Coming from another app](#coming-from-another-app). An Obsidian vault can also be opened as it is, with its folders kept as folders.
 
 **Keep an eye on things.**
+- **Read aloud** (**Read this page aloud** in the ••• menu, the speaker over selected words, or the palette) has a voice of your computer read a page to you, with the sentence marked as it goes. Nothing is sent anywhere, and it shows only where the computer has a voice. See [Read aloud](pages.md#read-aloud).
 - **Focus mode** (Ctrl+Shift+\\, or the palette) leaves only the page: the sidebar, the tabs, the row above the page, the right panel and the status bar go, and the text stays where it was. The same key or Esc brings them back.
 - Settings → Appearance → **Around the page** sets how close the rows stand in the sidebar and in lists and tables (**Comfortable** or **Compact**), and whether there is a status bar.
 - Settings → Appearance → **Easy to read** has stronger contrast, more space between lines and letters in pages, underlined links and larger buttons, with a sample to see them on.
@@ -405,7 +407,7 @@ KastenFlow Slides is an editor for talks, lectures and reviews. A deck is one pl
 
 **Export and print.** **File → Export…** has every kind of file in one place, with a preview of its pages: a **PDF** whose words can be searched and copied, with working links and a list of the slides; a **Handout**, a PDF for paper with each slide and its notes, or 2, 3 (with lines to write on) or 6 slides to a page; **PowerPoint**, where you choose whether steps become animations, a slide each, or only how they end; **Pictures** (PNG at 1×, 2× or 4×, for each slide or each step); one **Web page** (.html) that plays offline; and a Markdown **Outline**. Your choices are there again the next time. Slide numbers are the same in every kind. **File → Print…** prints it. While a file is being made, a ring in the top bar shows how far it is, and the cross in the ring cancels it. Before an export KastenFlow looks for pictures the deck uses that are not there any more, and asks only when it finds one: each is listed with its slide and a **Show** that goes there, and **Export anyway** always goes ahead. Everything else that may be wrong with a slide is in **Tools → Lint**. A show starts at once, without a check; **Tools → Check before presenting…** opens a panel that lists what to put right before a talk and keeps up while you work. [Presenting](presenting.md) says more about it.
 
-**Import.** **File → Import slides from PowerPoint…** reads a `.pptx` and asks whether to add its slides to the deck, replace the deck with them, or bring them in as a new version of a deck you took to PowerPoint and edited there (what is still in the file keeps its place, what is new is added, and slides the file lacks stay). Runs of similar slides can be collapsed into steps. What KastenFlow cannot draw, such as a chart, is kept as it was and written back untouched, and the import lists what it could not keep exactly. It is one step of undo.
+**Import.** **File → Import slides from PowerPoint…** reads a `.pptx` and asks whether to add its slides to the deck, replace the deck with them, or bring them in as a new version of a deck you took to PowerPoint and edited there (what is still in the file keeps its place, what is new is added, and slides the file lacks stay). Runs of similar slides can be collapsed into steps. Bar, line and pie charts become charts of the deck. What KastenFlow cannot draw, such as a diagram, is kept as it was and written back untouched, and the import lists what it could not keep exactly. It is one step of undo.
 
 **A deck from a page.** **Turn sections into a deck** in a page's ••• menu (or **Turn this page's sections into a deck** in the palette) first opens a storyboard: a row for each slide the page's sections would make, with a picture of the slide as it will look and its words beside it. Type in the title, the point and the lines where they stand: Enter makes a new line, Tab moves it deeper, and the picture follows. Point at a row for its actions: pick a **layout** from small pictures of this slide, move it up or down (Alt+↑ and Alt+↓), split it at the cursor (Ctrl+Enter), merge it with the next, or leave it out. On a picture the arrow keys go from slide to slide, M merges and X leaves out. Ctrl+Z takes back one thing at a time. Choose the deck's name, project, template and slide shape; **Make the deck** builds it and lists anything left out. The slides remember the section they came from. When the page changes later, **Tools → Review sources…** compares every slide with its section: slides you have not touched can be updated, and a slide you edited is kept as it is or replaced, as you choose. An update changes a slide's body, not its title or notes.
 
@@ -643,19 +645,22 @@ AI is optional, and you bring the model.
   reads it again and **Clear** empties it. It is kept on this computer,
   not in your vault.
 - **While you write.** Select text and choose **Ask AI** in the toolbar or the
-  right-click menu: **Make it shorter**, **Make it clearer**, **Translate
-  to…**, **Explain**, **Find related notes**, one of your skills, or a question
-  of your own. The answer comes in the chat with **Replace**, **Insert below**
+  right-click menu: **Make it shorter**, **Make it clearer**, **Fix spelling
+  and grammar**, **Turn into a list**, **Translate to…**, **Explain**, **Find
+  related notes**, one of the AI actions or of your skills, or a question of
+  your own. The answer comes in the chat with **Replace**, **Insert below**
   and **Copy**. Nothing enters the page until you take it, and Ctrl+Z takes it
   back; if the text has changed since you asked, nothing is replaced and you
   are told so. Type `/` in a page for **Ask AI…**, **Continue writing** or
-  **Summarize page**; on an empty page, **Ask AI…** drafts it. Those answer in
-  a preview beside the text, with **Insert**, **Try again** and **Discard**.
+  **Summarize page**, or one of the AI actions; on an empty page, **Ask AI…**
+  drafts it. They open the same chat, and **Insert** under the answer puts it
+  where the cursor was. (A page in a window of its own has no chat: there the
+  answer comes in a panel below the text.)
 - **Explain.** Select words and choose **Explain** in the toolbar (or
   right-click the selection: it offers Explain, Ask AI, Copy and Cut). The
-  answer appears in a read-only panel, for the text nearby or, with a
-  switch, the whole page, with **Copy**, **Continue in chat** and
-  **Discard**. It explains; it never writes into the page.
+  answer comes in the chat, which has the page to read as well; take the
+  page's chip away to send the selected words alone. It explains; it never
+  writes into the page.
 - **The chat** opens from the round AI button at the lower right, or with
   Ctrl+Shift+A, which also puts the cursor in its box; the same key folds it
   again. It opens as a small window over the page, which stays as it is and can
@@ -810,7 +815,13 @@ AI is optional, and you bring the model.
   needs (the selection, the page, sources, the project), whether its answer
   is only read, inserted or proposed for review, and where it is offered
   (the editor, the chat or the PDF reader); the rest is the instruction.
-  They ship with KastenFlow. To change one, or add your own, put a file in
+  They ship with KastenFlow.
+- **Keep a question as an action.** When a question worked well, point at it
+  in the chat and press **Save as action**. Give it a name, select any words
+  that change each time and choose **Make a field**. The action is then behind
+  `/` in the chat and in a page, and under **Ask AI** for selected text; one
+  with fields asks for them first. The notice has **Undo**.
+- **Your own actions as files.** To change an action, or add your own, put a file in
   the vault's `templates/ai/` folder; one named like a built-in, such as
   `Compare sources.md`, replaces it. They are not page templates: they stay
   out of the template gallery, search, backlinks and the graph, and agents

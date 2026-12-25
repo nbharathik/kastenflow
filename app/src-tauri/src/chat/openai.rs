@@ -17,7 +17,7 @@ pub fn url(base: &str) -> Result<String, String> {
     let base = base.trim().trim_end_matches('/');
     if base.is_empty() {
         return Err(
-            "An OpenAI-compatible provider needs its base URL, such as http://localhost:8000/v1"
+            "An OpenAI-compatible provider needs its address, such as http://localhost:8000/v1"
                 .to_owned(),
         );
     }

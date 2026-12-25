@@ -3,6 +3,7 @@
 // (`<Row id="appearance.theme">`) and takes the label and explanation from
 // here, so the page and the search cannot drift apart.
 
+import { canReadAloud } from "../../../aloud/local-voices";
 import { SHOW_OPTIONS } from "../../../calendar/show";
 import { HOME_SECTIONS } from "../../../home/sections";
 import type { SettingEntry } from "./index";
@@ -71,6 +72,7 @@ export const ENTRIES: SettingEntry[] = [
       ["spellcheck", "Check spelling", "Underline words the spell checker does not know.", "spell typos"],
       ["propsFold", "Properties on pages", "Whether a page's properties show under its title or fold into one line. A page you fold or unfold yourself keeps your choice.", "fold unfold collapse hide show tags properties"],
       ["comeBack", "Pages that may belong here", "Under a page, up to three pages that share its telling words and are not linked yet, each with Link and Not this one. Never while you type.", "related similar suggest suggestions connect links come back"],
+      ["aloudRate", "Reading aloud, speed", "How fast Read aloud speaks; 1× is the voice's own speed. The voice is one of this computer's, so nothing is sent anywhere.", "read aloud speak voice listen speech tts fast slow accessibility", { when: canReadAloud }],
     ],
   ),
   ...make(
