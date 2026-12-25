@@ -43,7 +43,7 @@ export function newsOf(env) {
     };
 }
 function waitingList(clips, changed, { storage }) {
-    const goOn = (clip) => changeClip(storage, clip.id, ({ held, why: _said, ...rest }) => ({ ...rest, request: held === "saved" ? { ...rest.request, again: true } : rest.request }));
+    const goOn = (clip) => changeClip(storage, clip.id, ({ held, why: _said, slow: _slow, ...rest }) => ({ ...rest, request: held === "saved" ? { ...rest.request, again: true } : rest.request }));
     const row = (clip) => {
         const title = titleOf(clip);
         const button = (label, name, act) => h("button", { type: "button", class: "quiet", "aria-label": `${name}: ${title}`, onclick: () => void changed(act()) }, label);

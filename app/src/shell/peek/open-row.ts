@@ -36,6 +36,8 @@ export function backToRow(path: string | null): void {
   const row = openRowOf(path);
   // A list or a table has the keys itself and points at its row.
   const list = row?.closest<HTMLElement>('[data-list-keys], [role="grid"][tabindex="0"]');
-  (list ?? row)?.focus({ preventScroll: true });
+  // A whiteboard has no rows: the board itself has the keys.
+  const board = () => [...document.querySelectorAll<HTMLElement>(".kasten-pane .kasten-board")].find(isShown);
+  (list ?? row ?? board())?.focus({ preventScroll: true });
   if (focusIsLost()) goToPage(false);
 }

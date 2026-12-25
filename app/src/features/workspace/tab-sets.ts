@@ -5,7 +5,7 @@
 // renamed meanwhile. Pure.
 
 import type { NoteMeta } from "../../lib/vault/types";
-import { MAX_PANES, samePlace, type Layout, type Pane, type Place } from "./tabs";
+import { MAX_PANES, samePlace, type Layout, type Pane, type Place } from "./layout";
 import { isPagePath } from "../../lib/vault/note-name";
 
 /** A tab in a set: where it was, whether it was pinned and, for a page, its id (so it is found if it moves). */

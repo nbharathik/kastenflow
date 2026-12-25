@@ -115,7 +115,7 @@ describe("the Decks card of Home", () => {
     );
     fireEvent.contextMenu(screen.getAllByRole("button", { name: /^Pitch/ })[0]!);
     const labels = within(screen.getByRole("menu", { name: "Open" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
-    expect(labels).toEqual(["Full page", "To the right", "New tab", "Side stack", "Copy link"]);
+    expect(labels).toEqual(["Full page", "To the right", "New tab", "Side stack", "Show on Home", "Copy link"]);
     fireEvent.click(screen.getByRole("menuitem", { name: /^To the right/ }));
     expect(state().layout.panes).toHaveLength(2);
     expect(state().place).toEqual({ view: "slides", path: "projects/demo/talks/pitch.deck" });
@@ -123,10 +123,10 @@ describe("the Decks card of Home", () => {
 });
 
 describe("a deck among Home's recent things", () => {
-  it("shows a deck opened lately, and opens it", () => {
+  it("shows a deck opened lately, and opens it", async () => {
     useWorkspace.setState({ recent: ["projects/demo/talks/review.deck"] });
     render(<HomeSectionView id="recent" />);
-    const row = within(screen.getByRole("grid", { name: "Recent items" })).getByRole("row", { name: /Review/ });
+    const row = within(await screen.findByRole("grid", { name: "Recent items" })).getByRole("row", { name: /Review/ });
     expect(row.textContent).toContain("Deck");
     fireEvent.click(within(row).getByText("Review"));
     expect(state().place).toEqual({ view: "slides", path: "projects/demo/talks/review.deck" });

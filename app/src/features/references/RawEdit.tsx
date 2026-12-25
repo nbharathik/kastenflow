@@ -3,13 +3,14 @@
 // you type, and again by the vault); everything else in the file is untouched.
 // An entry of a file that is read only is shown, not edited.
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Button } from "../../ui/Button";
 import { Words } from "../../ui/Words";
 import type { Bibliography } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
 import { renderEntry } from "./bibtex";
+import { keepEdit, keptEdit } from "./kept";
 import { checkRaw } from "./raw";
 import type { RefRow } from "./rows";
 import { undoCommitted } from "../workspace/undo";
@@ -30,11 +31,16 @@ export function RawEdit({ row, bib, raw, onSaved }: Props) {
   // Without the entry's own text, a tidy copy built from its fields stands in, and says so.
   const tidy = raw === null;
   const start = raw ?? renderEntry(entry.type, entry.key, entry.fields);
-  const [text, setText] = useState(start);
+  const [text, setText] = useState(() => {
+    const typed = keptEdit<{ start: string; text: string }>(`raw:${row.id}`);
+    return typed?.start === start ? typed.text : start;
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const problem = checkRaw(entry.key, text);
   const dirty = text.trim() !== start.trim();
+  // Another tab or reference may be looked at before this is saved.
+  useEffect(() => keepEdit(`raw:${row.id}`, dirty ? { start, text } : null));
 
   if (!row.managed) {
     return (

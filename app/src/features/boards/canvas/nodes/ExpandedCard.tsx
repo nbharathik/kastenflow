@@ -41,12 +41,11 @@ function useFocusCard(id: string, root: React.RefObject<HTMLDivElement | null>) 
       const text = root.current?.querySelector<HTMLElement>('[contenteditable="true"]');
       if (at === "title" && title) {
         title.focus({ preventScroll: true });
-        // The title was typed before the card was there: put in as typing, so the page hears of it.
-        const ahead = takeAhead(board);
-        if (ahead) document.execCommand("insertText", false, ahead);
-      }
-      else if (at === "end" && text) caretAtEnd(text);
+      } else if (at === "end" && text) caretAtEnd(text);
       else if (tries++ < 240) return void (frame = requestAnimationFrame(attempt));
+      // Typed before the card was there: put in as typing, so the page hears of it.
+      const ahead = takeAhead(board);
+      if (ahead) document.execCommand("insertText", false, ahead);
       board.store.setState({ focusCard: null, ahead: null });
     };
     frame = requestAnimationFrame(attempt);

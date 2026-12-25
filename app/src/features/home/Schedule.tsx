@@ -7,8 +7,9 @@
 // line, and a calendar that could not be read says that instead.
 
 import "../calendar/external/external.css";
+import "../tasks/tasks.css";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { addDays } from "../../lib/dates";
 import { minutesSinceMidnight, useClock, useToday } from "../../lib/use-today";
@@ -19,7 +20,9 @@ import { TodoRow } from "../dashboard/TodoList";
 import { canSubscribe } from "../calendar/external/api";
 import { partsByDay } from "../calendar/external/external";
 import { useExternalFeed, useFeeds } from "../calendar/external/store";
+import { Icon } from "../../ui/Icon";
 import { setDay, tick } from "../tasks/act";
+import { AddTask } from "../tasks/AddTask";
 import { entriesOf, type TaskEntry } from "../tasks/entries";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { usePlaceState } from "../workspace/place-state";
@@ -66,14 +69,20 @@ export function Schedule() {
   const dueRest = day.due.slice(GROUP_LIMIT);
   const empty = day.allDay.length + day.earlier.length + day.upcoming.length + day.due.length + pages.length === 0;
   const over = day.allDay.length + day.upcoming.length + day.due.length + pages.length === 0;
-  const names = namesOf((calendars ?? []).filter((c) => c.shown).map((c) => c.name));
+  const shown = (calendars ?? []).filter((c) => c.shown);
+  // One that could not be read is named: its events may be missing below.
+  const unread = failed ? shown : shown.filter((c) => c.error !== null);
+  const names = namesOf(unread.map((c) => c.name));
+  const again = () => (failed ? retry() : unread.forEach((c) => void useFeeds.getState().refresh(null, c.id)));
+  const [adding, setAdding] = useState(0);
+  const onHere = useCallback(() => {}, []);
 
   return (
     <DashCard title="Today" icon="calendar" actions={<SeeAll label="Open calendar" run={calendar} />}>
-      {failed && (
+      {unread.length > 0 && (
         <DashEmpty>
           Couldn't reach {names}.{" "}
-          <button type="button" className="kasten-dash-link" onClick={retry}>
+          <button type="button" className="kasten-dash-link" onClick={again}>
             Try again
           </button>
         </DashEmpty>
@@ -94,7 +103,7 @@ export function Schedule() {
           <span className="kasten-todo-bone" />
         </div>
       ) : empty ? (
-        !failed && (
+        unread.length === 0 && (
           <>
             <DashEmpty>{ideas.length > 0 && !evening ? "Nothing on today. You could take up:" : "Nothing on today."}</DashEmpty>
             {!evening && (
@@ -159,8 +168,16 @@ export function Schedule() {
               )}
             </section>
           )}
-          {over && <DashEmpty>Nothing more today.</DashEmpty>}
+          {over && unread.length === 0 && <DashEmpty>Nothing more today.</DashEmpty>}
         </div>
+      )}
+      {adding > 0 ? (
+        <AddTask name="Today" to={{ day: today }} today={today} wanted={adding} onHere={onHere} onLeave={() => setAdding(0)} />
+      ) : (
+        <button type="button" data-rove="" className="kasten-today-add" onClick={() => setAdding(1)}>
+          <Icon name="plus" className="size-3.5" />
+          Add for today
+        </button>
       )}
       {evening && (day.due.length + pages.length > 0 || next.length > 0) && (
         <section className="kasten-today-group" aria-label="Tomorrow">

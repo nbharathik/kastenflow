@@ -1,0 +1,29 @@
+/* The Card Library's cards and rows, in the list they stand in (ui/rows.css). */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  /* The least width and the gap are also in selection.ts, for the arrow keys. */
+  .kasten-library-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(224px, 100%), 1fr));
+    gap: 16px;
+  }
+
+  /* A card or row the keys come to is not left under the search bar or the bar for picked cards. */
+  .kasten-library-item {
+    scroll-margin: 176px 0 96px;
+  }
+  .kasten-library-item[data-open] {
+    background: var(--color-selected);
+  }
+
+  .kasten-library-check {
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  .ui-list[data-picking] .kasten-library-check,
+  .ui-list:not([data-by-keys]) .kasten-library-item:hover .kasten-library-check,
+  .ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-library-item[data-current] .kasten-library-check {
+    opacity: 1;
+  }
+}
