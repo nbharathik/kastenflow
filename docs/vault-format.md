@@ -293,9 +293,11 @@ The words for days mean the same in filters, collections, the search box (`updat
 
 ### To-dos that repeat
 
-A to-do repeats when its line ends in plain words for it: `every day`, `every 3 days`, `every weekday`, `every monday`, `every monday and thursday`, `every 2 weeks`, `every month`, `every month on the 1st`. Only its day, a time and `#tags` may stand after them. Any other sentence with "every" in it is left alone.
+A to-do repeats when its line ends in plain words for it: `every day`, `every 3 days`, `every weekday`, `every monday`, `every monday and thursday`, `every 2 weeks`, `every month`, `every month on the 1st`, `every month on the last day`, `every year`. Only its day, a time and `#tags` may stand after them. Any other sentence with "every" in it is left alone.
 
-Ticking such a to-do keeps the done line and writes the next one under it, with the first of its days that is after today, in the same change. Unticking it takes the next one back, unless you changed that one. This is the same on a page, in Tasks, for agents and on the command line. Nothing else is written, so another editor shows ordinary to-dos.
+Ticking such a to-do keeps the done line and writes the next one under it, with the first of its days that is after today, in the same change. Unticking it takes the next one back, unless you changed that one. When the same to-do already stands under it, open or on that day, ticking writes no second one. This is the same on a page, in Tasks and for agents. Nothing else is written, so another editor shows ordinary to-dos.
+
+`every month` and `every year` keep the day of the month the to-do is on. When the next month is too short for that day, the to-do comes back on its last day, and the line says from then on which day is meant: `Report every month @2027-01-31` is followed by `Report every month on the 31st @2027-02-28`, and that one by 31 March.
 
 ## Projects
 
