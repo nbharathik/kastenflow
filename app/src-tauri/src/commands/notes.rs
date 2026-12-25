@@ -6,7 +6,7 @@ use kasten_core::history::Actor;
 use kasten_core::index::{Related, TaskRow};
 use kasten_core::{
     Backlink, DayMention, Emptied, Hit, Instant, Kasten, NewNote, NoteFile, NoteMeta, NoteTasks,
-    Placed, Renamed, Saved, TaskSet, Trashed,
+    PageChange, Placed, Renamed, Saved, TaskSet, TasksChanged, ThingHit, TodoChange, Trashed,
 };
 use tauri::State;
 
@@ -90,6 +90,17 @@ pub fn set_note_task(
     state.run(|k| k.set_task(&HUMAN, &path, line, done, &base_hash, Instant::now()))
 }
 
+/// Ticks, unticks and dates many to-dos, and sets properties of `#task` pages,
+/// as one change.
+#[tauri::command(async)]
+pub fn change_tasks(
+    state: State<'_, OpenVault>,
+    todos: Vec<TodoChange>,
+    pages: Vec<PageChange>,
+) -> Result<TasksChanged, String> {
+    state.run(|k| k.change_tasks(&todos, &pages, Instant::now()))
+}
+
 #[tauri::command(async)]
 pub fn set_note_meta(
     state: State<'_, OpenVault>,
@@ -134,6 +145,16 @@ pub fn search_notes(
     limit: Option<usize>,
 ) -> Result<Vec<Hit>, String> {
     state.run(|k| k.search(&query, limit.unwrap_or(20)))
+}
+
+/// The things on boards and in diagrams whose words match.
+#[tauri::command(async)]
+pub fn search_things(
+    state: State<'_, OpenVault>,
+    query: String,
+    limit: Option<usize>,
+) -> Result<Vec<ThingHit>, String> {
+    state.run(|k| k.search_things(&query, limit.unwrap_or(20)))
 }
 
 /// Notes whose links go to the note at `path`.

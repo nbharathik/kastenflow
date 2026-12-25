@@ -247,6 +247,13 @@ export function openInline(view: EditorView): boolean {
   return true;
 }
 
+/** Another file is about to be shown: the panel closes, and an answer that was not kept is undone (Ctrl+Z in the file brings it back). */
+export function leaveInline(view: EditorView): void {
+  const panel = panels.get(view);
+  if (panel) panel.close(true);
+  else undo(view);
+}
+
 /** Lets go of the panel when the editor's state is replaced (another file) or the editor goes. */
 const tracker = ViewPlugin.fromClass(
   class {

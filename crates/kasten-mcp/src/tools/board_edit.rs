@@ -227,6 +227,10 @@ pub(crate) fn board_edit(k: &dyn Lookup, a: BoardEditArgs) -> Result<AgentOp> {
                 edited += 1;
                 changes.push(BoardChange::Collapse { id, collapsed });
             }
+            BoardStep::Stack { ids, to } => {
+                edited += ids.len();
+                changes.push(BoardChange::Stack { ids, to });
+            }
         }
     }
     let parts: Vec<String> = [

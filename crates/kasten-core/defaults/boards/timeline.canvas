@@ -1,0 +1,21 @@
+{
+  "nodes": [
+    {"id": "s1", "type": "group", "label": "Start", "x": 0, "y": 0, "width": 320, "height": 420},
+    {"id": "s3", "type": "group", "label": "First step", "x": 360, "y": 0, "width": 320, "height": 420},
+    {"id": "s5", "type": "group", "label": "Half way", "x": 720, "y": 0, "width": 320, "height": 420},
+    {"id": "s7", "type": "group", "label": "Last step", "x": 1080, "y": 0, "width": 320, "height": 420},
+    {"id": "s9", "type": "group", "label": "Done", "x": 1440, "y": 0, "width": 320, "height": 420},
+    {"id": "n2", "type": "text", "text": "When, and what happens", "x": 30, "y": 60, "width": 260, "height": 120, "color": "5"},
+    {"id": "n4", "type": "text", "text": "When, and what happens", "x": 390, "y": 60, "width": 260, "height": 120, "color": "5"},
+    {"id": "n6", "type": "text", "text": "When, and what happens", "x": 750, "y": 60, "width": 260, "height": 120, "color": "5"},
+    {"id": "n8", "type": "text", "text": "When, and what happens", "x": 1110, "y": 60, "width": 260, "height": 120, "color": "5"},
+    {"id": "n10", "type": "text", "text": "When, and what happens", "x": 1470, "y": 60, "width": 260, "height": 120, "color": "5"}
+  ],
+  "edges": [
+    {"id": "e1", "fromNode": "n2", "fromSide": "right", "toNode": "n4", "toSide": "left"},
+    {"id": "e2", "fromNode": "n4", "fromSide": "right", "toNode": "n6", "toSide": "left"},
+    {"id": "e3", "fromNode": "n6", "fromSide": "right", "toNode": "n8", "toSide": "left"},
+    {"id": "e4", "fromNode": "n8", "fromSide": "right", "toNode": "n10", "toSide": "left"}
+  ],
+  "x-kasten": {"title": "Timeline"}
+}

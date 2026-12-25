@@ -39,11 +39,11 @@ export function useNoteDrop(board: BoardController) {
           // Each highlight's card, made where it has none yet.
           void Promise.all(droppedHighlights(event).map((h) => useSources.getState().card(h.source, h.id))).then((cards) => {
             const paths = cards.flatMap((card) => (card ? [card.meta.path] : []));
-            if (paths.length > 0) void addNotes(board, paths, where);
+            if (paths.length > 0) void addNotes(board, paths, where, { exact: true });
           });
         } else if (carriesNotes(event)) {
           event.preventDefault();
-          void addNotes(board, droppedNotes(event), at());
+          void addNotes(board, droppedNotes(event), at(), { exact: true });
         } else if (event.dataTransfer.files.length > 0) {
           event.preventDefault();
           void addFiles(board, Array.from(event.dataTransfer.files), at());

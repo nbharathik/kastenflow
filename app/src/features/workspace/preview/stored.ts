@@ -30,6 +30,8 @@ export interface Stored {
   boards?: Record<string, string>;
   /** Slide decks (`.deck` JSON) by path. */
   decks?: Record<string, string>;
+  /** When each deck was last edited, by path. A deck without one is as old as the first look at it. */
+  deckTimes?: Record<string, number>;
   /** Diagram sources (`.drawio` XML) by path, and the pictures beside them (`.drawio.svg`, stamped) by their own path. */
   diagrams?: Record<string, string>;
   drawings?: Record<string, string>;

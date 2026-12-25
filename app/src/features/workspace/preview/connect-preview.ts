@@ -49,8 +49,12 @@ export function resetPreview(): void {
 async function connectExample(): Promise<Connection> {
   const client = new MemoryVault(await loadSamples()).datedAsWritten();
   await client.setConfig({ ...(await client.getConfig()), name: "Example" });
+  void leaveDeck();
   return { client };
 }
+
+/** Loaded later: it needs the store, which waits for this vault. */
+const leaveDeck = async () => (await import("./sample-left")).leaveSampleDeck();
 
 export async function connectPreview(): Promise<Connection> {
   if (exampleOpen()) return connectExample();
@@ -68,6 +72,7 @@ export async function connectPreview(): Promise<Connection> {
   const samples = dev ? { ...(await loadDevSamples()), ...animations.page } : await loadSamples();
   const client = big || board || blocks || dev ? new MemoryVault({ ...samples, ...(big ? bigVault(big) : {}), ...(board ? bigBoard(board) : {}), ...(blocks ? longPage(blocks) : {}) }, undefined, clock?.now) : new MemoryVault(samples, browserStorage).datedAsWritten();
   client.atWork = standInsFor(samples);
+  if (!dev) void leaveDeck();
   // Only the vault that is gone on a reload gets changes nobody made.
   if (dev) client.addVersions(sampleWork(samples, Date.now()));
   if (dev) for (const [path, load] of devSources()) client.addSampleSource(path, load);

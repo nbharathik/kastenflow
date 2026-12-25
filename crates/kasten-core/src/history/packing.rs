@@ -315,10 +315,16 @@ impl History {
             return Ok(None);
         }
         builder.set_progress_callback(|_, _, _| !stop())?;
-        builder.write(&folder, 0o444)?;
+        // Windows puts only a file on the disk that is open for writing, so
+        // the pack turns read-only, as git's own are, once it is there.
+        builder.write(&folder, 0o644)?;
         for entry in fs::read_dir(&folder)? {
             let path = entry?.path();
-            File::open(&path)?.sync_all()?;
+            let file = File::options().write(true).open(&path)?;
+            file.sync_all()?;
+            let mut rights = file.metadata()?.permissions();
+            rights.set_readonly(true);
+            file.set_permissions(rights)?;
             if path.extension().is_some_and(|ext| ext == "idx") {
                 made.pack = path.with_extension("");
             }

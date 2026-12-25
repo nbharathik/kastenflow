@@ -1,0 +1,14 @@
+{
+  "nodes": [
+    {"id": "s1", "type": "group", "label": "Went well", "x": 0, "y": 0, "width": 360, "height": 560, "color": "4"},
+    {"id": "s3", "type": "group", "label": "Went less well", "x": 400, "y": 0, "width": 360, "height": 560, "color": "1"},
+    {"id": "s5", "type": "group", "label": "Ideas", "x": 800, "y": 0, "width": 360, "height": 560, "color": "3"},
+    {"id": "s7", "type": "group", "label": "Next", "x": 1200, "y": 0, "width": 360, "height": 560, "color": "5"},
+    {"id": "n2", "type": "text", "text": "What should we keep doing?", "x": 50, "y": 60, "width": 260, "height": 120, "color": "4"},
+    {"id": "n4", "type": "text", "text": "What got in the way?", "x": 450, "y": 60, "width": 260, "height": 120, "color": "1"},
+    {"id": "n6", "type": "text", "text": "What could we try?", "x": 850, "y": 60, "width": 260, "height": 120, "color": "3"},
+    {"id": "n8", "type": "text", "text": "Who does what, and by when?", "x": 1250, "y": 60, "width": 260, "height": 120, "color": "5"}
+  ],
+  "edges": [],
+  "x-kasten": {"title": "Retrospective"}
+}

@@ -28,7 +28,7 @@ export function DateFilterField({ label, value, onChange }: { label: "Created" |
 }
 
 /** A month to pick, or the two days of a range: each applies as soon as it reads. */
-function CustomDates({ label, value, onChange }: { label: string; value: DateFilter; onChange(value: DateFilter): void }) {
+export function CustomDates({ label, value, onChange }: { label: string; value: DateFilter; onChange(value: DateFilter): void }) {
   const [start, end] = rangeEnds(value);
   const [from, setFrom] = useState(start);
   const [to, setTo] = useState(end);
