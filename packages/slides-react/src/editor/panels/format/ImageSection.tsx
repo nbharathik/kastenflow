@@ -2,9 +2,13 @@ import type { Crop, Mask } from "@kasten-slides/wasm";
 import { useRef } from "react";
 
 import { DEFAULT_MASK_RADIUS } from "../../../render/elements/ImageView.tsx";
-import { presetShapeNames } from "../../../render/shapes/index.ts";
+import { boxForCrop } from "../../aids/crop.ts";
 import { cropMode } from "../../aids/crop-mode.ts";
+import { croppable } from "../../commands/crop.ts";
 import { useFieldFocus } from "../../field-focus.ts";
+import type { Patch } from "../../session/elements.ts";
+import type { EditorSession } from "../../session/session.ts";
+import { SHAPE_GROUPS } from "../../shapes.ts";
 import { TextButton } from "../../ui/Button.tsx";
 import { NumberField, Segmented, Toggle } from "../../ui/Fields.tsx";
 import { chooseImage } from "./background.ts";
@@ -12,7 +16,7 @@ import { AltText } from "./AccessSection.tsx";
 import { Row, ShortNumber } from "./controls.tsx";
 import { PanelSection } from "./PanelSection.tsx";
 import type { SectionProps } from "./types.ts";
-import { agree, json, only, round1 } from "./values.ts";
+import { type Of, agree, json, only, round1 } from "./values.ts";
 import { patchEach, styleEach } from "./write.ts";
 
 type Side = keyof Crop;
@@ -47,6 +51,12 @@ function cropWith(crop: Crop | null | undefined, side: Side, opposite: Side, cut
   const now: Crop = { left: 0, top: 0, right: 0, bottom: 0, ...crop };
   const next: Crop = { ...now, [side]: Math.round(Math.min(Math.max(cut, 0), MOST_CUT - now[opposite]) * 10000) / 10000 };
   return next.left || next.top || next.right || next.bottom ? next : null;
+}
+
+/** What gives a picture another crop: its box follows, so the picture stays as large as it is instead of being squeezed into the old box. */
+function recropped(session: EditorSession, image: Of<"image">, crop: Crop | null): Patch {
+  const box = session.elements.boxOf(image);
+  return { crop: json(crop), ...(box ? boxForCrop(box, image, crop) : {}) };
 }
 
 /** How a picture is cut: the shape it shows through, and how much is cropped from each edge. */
@@ -108,16 +118,16 @@ export function ImageSection({ session, ui, elements }: SectionProps) {
               decimals={1}
               width={52}
               value={agree(images.map((i) => percent(i.crop, side)), 0)}
-              onCommit={(value) => patchEach(session, images, (image) => ({ crop: json(cropWith(image.crop, side, opposite, value / 100)) }))}
+              onCommit={(value) => patchEach(session, images, (image) => recropped(session, image, cropWith(image.crop, side, opposite, value / 100)))}
             />
           ))}
         </div>
       </div>
-      <div>
-        <TextButton disabled={images.length !== 1} onClick={() => cropMode.set(images[0]?.id ?? null)} title="Drag the edges of the picture; Enter or Escape when done">
+      <div className="ks-sp-actions">
+        <TextButton disabled={croppable(session.state) === null} onClick={() => cropMode.set(croppable(session.state))} title="Drag the edges of the picture; Enter or Escape when done">
           Crop…
         </TextButton>
-        <TextButton disabled={!cropped} onClick={() => patchEach(session, images, (image) => (image.crop ? { crop: null } : null))}>
+        <TextButton disabled={!cropped} onClick={() => patchEach(session, images, (image) => (image.crop ? recropped(session, image, null) : null))}>
           Reset crop
         </TextButton>
         <TextButton
@@ -139,10 +149,14 @@ export function ImageSection({ session, ui, elements }: SectionProps) {
           onChange={(event) => styleEach(session, images, () => ({ maskShape: event.target.value === "" ? null : event.target.value }))}
         >
           <option value="">Plain mask above</option>
-          {presetShapeNames().map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
+          {SHAPE_GROUPS.map((group) => (
+            <optgroup key={group.title} label={group.title}>
+              {group.shapes.map(({ preset, label }) => (
+                <option key={preset} value={preset}>
+                  {label}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </Row>

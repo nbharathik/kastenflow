@@ -78,12 +78,18 @@ describe("the empty box", () => {
 });
 
 describe("the box with words in it", () => {
-  it("puts exact names first, then places, to-dos, sources, commands and settings, and the text last", () => {
+  it("puts exact names first, then places, to-dos, sources, commands and settings, then the text, and loose commands last", () => {
     const all = groups("trip", { found: found([hit("library/glaze.md", "Glaze recipes")]), foundFor: "trip" });
     const ids = all.map((g) => g.id);
     expect(all[0]!.rows.map((r) => r.path)).toEqual(["library/trip.md", "library/trip.canvas"]);
     expect(ids.slice(0, 4)).toEqual(["best", "go", "tasks", "sources"]);
-    expect(ids.slice(-2)).toEqual(["text", "more"]);
+    expect(ids.filter((id) => id !== "loose").slice(-2)).toEqual(["text", "more"]);
+  });
+
+  it("puts a command that fits only by its search words after the notes that hold the word", () => {
+    const ids = groups("plan", { found: found([hit("library/glaze.md", "Glaze recipes")]), foundFor: "plan" }).map((g) => g.id);
+    expect(ids.indexOf("loose")).toBeGreaterThan(ids.indexOf("text"));
+    expect(ids).not.toContain("commands");
   });
 
   it("never moves a row above the text when the text comes late", () => {

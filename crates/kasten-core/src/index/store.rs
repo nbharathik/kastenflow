@@ -3,11 +3,11 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
-use super::Index;
+use super::{Index, pairs};
 use crate::error::Result;
 use crate::frontmatter::split;
 use crate::note::meta_with_extract;
@@ -38,17 +38,20 @@ fn remove(tx: &Transaction, path: &str) -> Result<Option<String>> {
         tx.execute(&format!("DELETE FROM {table} WHERE num = ?1"), [num])?;
     }
     tx.execute("DELETE FROM fts WHERE rowid = ?1", [num])?;
+    pairs::remove(tx, num)?;
     tx.execute("DELETE FROM notes WHERE num = ?1", [num])?;
     Ok(project)
 }
 
-/// Indexes the note at `path`; the project it is in, if it is in one.
+/// Indexes the note at `path`; the project it is in, if it is in one. Its
+/// pairs of letters are left for later when `spare` time for them is used up.
 fn insert(
     tx: &Transaction,
     path: &str,
     text: &str,
     modified: u64,
     size: u64,
+    spare: &mut Duration,
 ) -> Result<Option<String>> {
     // One note the parser trips on is listed by its name alone, and the
     // rest of the vault still opens.
@@ -123,6 +126,21 @@ fn insert(
         "INSERT INTO fts (rowid, title, body) VALUES (?1, ?2, ?3)",
         params![num, meta.title, split(text).body],
     )?;
+    if !spare.is_zero() {
+        let started = std::time::Instant::now();
+        pairs::insert(
+            tx,
+            &pairs::Read {
+                num,
+                path: &meta.path,
+                modified: modified as i64,
+                size: size as i64,
+                title: &meta.title,
+                body: split(text).body,
+            },
+        )?;
+        *spare = spare.saturating_sub(started.elapsed());
+    }
     Ok(meta.project)
 }
 
@@ -188,19 +206,22 @@ impl Index {
         for table in ["notes", "tags", "links", "tasks", "fts"] {
             tx.execute(&format!("DELETE FROM {table}"), [])?;
         }
+        pairs::clear(&tx)?;
         // Written in one go, the search index starts out tidy.
         tx.execute("DELETE FROM meta WHERE key = 'unmerged'", [])?;
+        let mut spare = pairs::REBUILD;
         let mut count = 0;
         for file in files
             .iter()
             .filter(|f| f.size <= crate::vault::MOST_NOTE_BYTES)
         {
             if let Ok(text) = crate::note_text::read(&vault.root().join(&file.path)) {
-                insert(&tx, &file.path, &text, file.modified, file.size)?;
+                insert(&tx, &file.path, &text, file.modified, file.size, &mut spare)?;
                 count += 1;
             }
         }
         tx.commit()?;
+        self.filled = None;
         self.touched.all = true;
         Ok(count)
     }
@@ -220,6 +241,8 @@ impl Index {
                 [paths.len() as i64],
             )?;
         }
+        // The pairs of a few notes are never left for later.
+        let mut always = Duration::MAX;
         // The projects the notes were in and are in now.
         let mut projects: Vec<String> = Vec::new();
         for path in &paths {
@@ -237,7 +260,14 @@ impl Index {
                 && meta.len() <= crate::vault::MOST_NOTE_BYTES
                 && let Ok(text) = crate::note_text::read(&full)
             {
-                projects.extend(insert(&tx, path, &text, millis(&meta), meta.len())?);
+                projects.extend(insert(
+                    &tx,
+                    path,
+                    &text,
+                    millis(&meta),
+                    meta.len(),
+                    &mut always,
+                )?);
             }
         }
         tx.commit()?;
@@ -330,12 +360,17 @@ impl Index {
             return Ok(false);
         }
         self.conn
-            .execute_batch("INSERT INTO fts (fts, rank) VALUES ('usermerge', 2);")?;
-        let before = self.conn.total_changes();
-        self.conn
-            .execute("INSERT INTO fts (fts, rank) VALUES ('merge', 500)", [])?;
-        // Fewer than two rows written: nothing was left to merge.
-        let merged = self.conn.total_changes() - before >= 2;
+            .execute_batch("INSERT INTO fts (fts, rank) VALUES ('usermerge', 2); INSERT INTO pairs (pairs, rank) VALUES ('usermerge', 2);")?;
+        let mut merged = false;
+        for table in ["fts", "pairs"] {
+            let before = self.conn.total_changes();
+            self.conn.execute(
+                &format!("INSERT INTO {table} ({table}, rank) VALUES ('merge', 500)"),
+                [],
+            )?;
+            // Fewer than two rows written: nothing was left to merge.
+            merged |= self.conn.total_changes() - before >= 2;
+        }
         if !merged {
             self.conn
                 .execute("DELETE FROM meta WHERE key = 'unmerged'", [])?;

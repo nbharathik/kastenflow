@@ -73,7 +73,7 @@ export function PagePanel({ path: first, section: heading }: PagePanelProps) {
   );
 
   return (
-    <div className="flex h-full flex-col" style={{ background: "var(--color-canvas)" }}>
+    <div className="flex h-full flex-col" style={{ background: "var(--color-canvas)", color: "var(--color-ink)" }}>
       <header className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-2.5 pr-16">
         {trail.length > 1 && (
           <button type="button" className="rounded-md px-2 py-1 text-13 text-muted hover:bg-hover" onClick={() => setTrail((now) => now.slice(0, -1))} aria-label="Back to the page before">

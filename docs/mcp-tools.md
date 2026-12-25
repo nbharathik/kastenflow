@@ -6,8 +6,8 @@ the same rules as the app: locked pages are read-only, large removals wait for y
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
 
-The list below was taken from the tools the server registers: **113 tools** for notes, tags,
-boards, diagrams, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
+The list below was taken from the tools the server registers: **114 tools** for notes, tags,
+boards, diagrams, animations, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
 **Changes?** column, *no* means the tool only looks. When a plugin ([Plugins](plugins.md)) is
 off, its tools are not offered: the diagram tools need draw.io, the LaTeX tools need the LaTeX
 plugin, and the smart page tools need Smart pages, which is off until you turn it on. An agent
@@ -32,6 +32,7 @@ when it needs them (see [Few tools first](#few-tools-first)).
 - [LaTeX](#latex)
 - [Smart pages](#smart-pages)
 - [Studios](#studios)
+- [Animations](#animations)
 - [Skills, styles and memory](#skills-styles-and-memory)
 - [Slide decks](#slide-decks)
 
@@ -336,6 +337,14 @@ run" for exactly that code; a change to the code asks again. One tool, with a `k
 | Tool | Changes? | What it does |
 | --- | --- | --- |
 | `studio` | yes | `help` (the rules, the bridge and the style kit), `create` (a Studio from a starter), `files` (files with hashes, the manifest, what is wrong and the errors the page reported), `read` (one file), `write` (files whole, each against the hash that was read), `manifest` and `lint` (check the work). Nothing is deleted. Waits for review where you want to review changes; refused for a locked project. |
+
+## Animations
+
+A small program in a picture, for a page or a slide ([Animations](animations.md)). One tool, with an `action`:
+
+| Tool | Changes? | What it does |
+| --- | --- | --- |
+| `animation` | yes | `help` (how to write one, and finished examples), `make` (writes one and puts it on a page or a slide, as one change), `change` (small exact edits, or new code, inputs or words), `look` (its code, mistakes, steps and pictures, or one moment in full). The app runs the program and draws it once you press Allow to run; without that, or while the app is closed, the file is written with a plain picture and waits for you to press Play. |
 
 ## Skills, styles and memory
 

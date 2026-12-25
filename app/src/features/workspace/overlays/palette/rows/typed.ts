@@ -8,7 +8,7 @@ import { editorKeys } from "../../../../shortcuts/editor-keys";
 import { EDITOR_SHORTCUTS } from "../../commands";
 import { rankTitles, score } from "../../match";
 import type { PaletteGroup, PaletteRow } from "../types";
-import { commandRow, isNamed, isView, scoreCommands } from "./commands";
+import { commandRow, isNamed, isView, scoreCommands, type Scored } from "./commands";
 import { noteItem, otherFiles, pdfItem, type FileItem } from "./files";
 import type { PaletteInput } from "./input";
 import { marksIn } from "./marks";
@@ -27,9 +27,14 @@ const GO_TO = 10;
 const NAMED = 4;
 const SOURCES = 3;
 const COMMANDS = 5;
+const LOOSE = 3;
 const SHORTCUTS = 2;
 /** What a command must score to count as named by the query, not only touched by it. */
 const STRONG = 60;
+/** What the first letters of a name's words score. */
+const INITIALS = 30;
+/** Whether a command fits only by a typo or its search words: the notes that hold the word come before it. */
+const isLoose = ({ s, command }: Scored, q: string) => s < 40 && score(command.label, q) < INITIALS;
 
 interface Ranked {
   s: number;
@@ -70,6 +75,7 @@ export function typedGroups(input: PaletteInput, q: string): PaletteGroup[] {
     .slice(0, GO_TO)
     .map((x) => x.row());
   const others = commands.filter((x) => !isView(x.command) && !named.includes(x));
+  const loose = others.filter((x) => isLoose(x, q));
   const best = [...(isDay(q) ? [dayRow(q)] : []), ...exact.map((x) => x.item.row()), ...named.map((x) => commandRow(x.command, q))];
   const sources = ranked((input.sources ?? []).map((s) => pdfItem(input, s)), q).slice(0, SOURCES);
   const shown = new Set([...best, ...goTo].flatMap((r) => r.path ?? []));
@@ -78,10 +84,11 @@ export function typedGroups(input: PaletteInput, q: string): PaletteGroup[] {
     { id: "go", name: "Go to", rows: [...goTo, ...tagRows(input, q, TAGS)] },
     { id: "tasks", name: "Tasks", rows: taskRows(input, q) },
     { id: "sources", name: "Sources", rows: sources.map((x) => x.item.row()) },
-    { id: "commands", name: "Commands", rows: others.slice(0, COMMANDS).map((x) => commandRow(x.command, q)) },
+    { id: "commands", name: "Commands", rows: others.filter((x) => !loose.includes(x)).slice(0, COMMANDS).map((x) => commandRow(x.command, q)) },
     { id: "settings", name: "Settings", rows: settingsRows(q) },
     { id: "shortcuts", name: "Shortcuts", rows: shortcutRows(q) },
     { id: "text", name: "Text", rows: textRows(input, q, shown) },
+    { id: "loose", name: "Commands", rows: loose.slice(0, LOOSE).map((x) => commandRow(x.command, q)) },
     { id: "more", name: null, rows: moreRows(input, q) },
   ];
 }
