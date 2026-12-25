@@ -20,7 +20,7 @@ A new vault has **Start here** on Home: write a page, link two, catch a quick no
 project, make a slide, ask the assistant. Each step ticks itself when you have done it,
 and **Show me** points at the place.
 
-![Home. On the left the sidebar with the views, projects and pages; in the middle a line to write in and what you opened last; on the right today, to-dos and an old note that came back](screenshots/home.webp)
+![Home. On the left the sidebar with the views, projects and pages; in the middle a line to write in and what to go on with; on the right what needs an answer, the projects and an old note that came back](screenshots/home.webp)
 
 Four keys are enough to begin:
 

@@ -58,7 +58,7 @@ async function openApp(page, url, place, theme) {
     localStorage.setItem("kasten.prefs.version", "99");
     localStorage.setItem("kasten.layout", JSON.stringify(saved));
     localStorage.setItem("kasten.theme", theme);
-    localStorage.setItem("kasten.recent", JSON.stringify(["library/seaside-trip.md", "library/zettelkasten-method.md"]));
+    localStorage.setItem("kasten.recent", JSON.stringify(["library/seaside-trip.md", "projects/photo-organiser/boards/brainstorm.canvas", "library/zettelkasten-method.md"]));
   }, [layout(place), theme]);
   await page.goto(`${url}/?samples=dev`);
   await page.getByRole("navigation", { name: "Sidebar" }).waitFor({ timeout: 30000 });
