@@ -33,7 +33,9 @@ pub struct SetNoteMetaArgs {
     pub note: String,
     /// What to change: `icon` (an emoji or icon name), `cover` (a picture's
     /// path in the vault), `font` (sans, serif or mono), `width` (normal, wide
-    /// or full), `text` (small, normal, large or xl) or `layout` (sections).
+    /// or full), `text` (small, normal, large or xl), `layout` (sections, or
+    /// talk: its slides stand beside it) or `slides-theme` (the look of a
+    /// talk's slides: a built-in theme's name or a template deck's path).
     pub key: String,
     /// The new value; null or left out takes the setting off the page.
     pub value: Option<String>,

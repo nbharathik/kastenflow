@@ -122,6 +122,7 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
         text.hash,
         lint::summary(&report),
     )];
+    let pages = super::talk_pages::standing_of(store, &deck);
     let mut slides = Vec::new();
     for (i, slide) in deck.slides.iter().enumerate() {
         let (e, w, n) = [Severity::Error, Severity::Warning, Severity::Info]
@@ -143,6 +144,9 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
         if slide.backup {
             notes.push("backup".to_owned());
         }
+        if let Some(older) = pages.notes.get(&slide.id) {
+            notes.push((*older).to_owned());
+        }
         for (count, word) in [(e, "error"), (w, "warning"), (n, "info")] {
             if count > 0 {
                 notes.push(format!(
@@ -161,7 +165,11 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
             if notes.is_empty() { "" } else { "  " },
             notes.join(", ")
         ));
-        slides.push(json!({ "n": i + 1, "id": slide.id, "layout": slide.layout, "title": title, "elements": slide.elements.len(), "steps": slide.steps, "hidden": slide.hidden, "errors": e, "warnings": w, "info": n }));
+        let mut row = json!({ "n": i + 1, "id": slide.id, "layout": slide.layout, "title": title, "elements": slide.elements.len(), "steps": slide.steps, "hidden": slide.hidden, "errors": e, "warnings": w, "info": n });
+        if let Some(older) = pages.notes.get(&slide.id) {
+            row["page"] = json!(older);
+        }
+        slides.push(row);
     }
     // Slides put aside are not in the flow, so they have no number; the ids are what set_slide_flags takes to bring them back.
     let mut aside = Vec::new();
@@ -173,6 +181,7 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
             entry.slide.id, title
         ));
     }
+    lines.extend(pages.lines);
     // What the last session left for this one (deck_script resume_set): read it first and carry on in the same design.
     let resume = super::scripts::resume_of(store, &name);
     if let Some(note) = &resume {
@@ -182,6 +191,9 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
         ));
     }
     let mut data = json!({ "deck": name, "title": deck.title, "theme": deck.theme.name, "size": { "w": deck.size.w, "h": deck.size.h }, "hash": text.hash, "slides": slides, "archived": aside });
+    if !pages.data.is_empty() {
+        data["pages"] = json!(pages.data);
+    }
     if let Some(note) = resume {
         data["resume"] = json!(note);
     }

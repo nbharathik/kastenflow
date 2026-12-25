@@ -84,7 +84,7 @@ export function holdPage(editor: PooledEditor, body: string, calls: PageCalls): 
   return {
     shows: (wanted) => wanted === body || wanted === text,
     view,
-    handle: handleFor(view, { flush, show, openFind: calls.openFind }),
+    handle: handleFor(view, { flush, show, words: opened.words, openFind: calls.openFind }),
     flush,
     setMarks(marks = []) {
       // Most pages have none, and then which line each block came from is never asked for.

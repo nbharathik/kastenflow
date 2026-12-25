@@ -14,12 +14,15 @@ import { loadFolds } from "./blocks/folds";
 import { giveUndo, keepUndo, takeUndo } from "./kept-undo";
 import { milkdownCodec, topLevel } from "./milkdown-codec";
 import { parsed } from "./parsed";
+import { quickWords } from "./quick-words";
 import { LOAD_META, TAKE_META } from "./sections/key";
 import { shownBlocks, takeIn } from "./take-in";
 
 export interface OpenNote {
   /** The body as it should be written to disk now. */
   save(): string;
+  /** The body as it reads now, to draw something from while it is typed: quick, and never written anywhere. */
+  words(): string;
   /** The top-level blocks as loaded: the lines of the body each spans, and
    * the editor's nodes for it. Agent marks come by line. Worked out when asked for. */
   readonly blocks: readonly LoadedBlock<Node>[];
@@ -46,6 +49,7 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
   /** The text the page is as it was loaded with, and the nodes that show it. */
   let base: { text: string; shown: readonly Node[] };
   let blocks: readonly LoadedBlock<Node>[] | null = null;
+  const quick = quickWords(codec);
   /** The page is as `text` says: its blocks are written back as they stand there. */
   const from = (text: string, shown: readonly Node[], made: Arrivals<Node>) => {
     pasted = made;
@@ -71,6 +75,7 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
   else load(body, read(body));
   return {
     save: () => saveMarkdown(codec, pasted.snapshot, topLevel(view.state.doc)),
+    words: () => quick(pasted.snapshot, topLevel(view.state.doc)),
     get blocks() {
       return (blocks ??= loadedBlocks(rebaseSnapshot(codec, read(base.text).snapshot, base.shown)));
     },

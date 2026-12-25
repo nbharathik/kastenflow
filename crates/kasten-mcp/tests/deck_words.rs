@@ -112,6 +112,10 @@ fn a_call_that_waits_or_fails_says_what_it_set_out_to_do() {
         "make a deck from “Plan”"
     );
     assert_eq!(
+        action("deck_from_note", &json!({"notes": ["Plan", "Costs"]})).unwrap(),
+        "make a deck from 2 notes"
+    );
+    assert_eq!(
         action("create_deck", &json!({"title": "Tool use"})).unwrap(),
         "create the deck “Tool use”"
     );

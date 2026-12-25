@@ -39,6 +39,15 @@ fn quoted(words: &str) -> String {
     format!("“{}”", words.trim())
 }
 
+/// The note a deck is made from, or how many there are.
+fn notes_named(input: &Value) -> String {
+    match input["notes"].as_array().map(Vec::as_slice) {
+        Some([one]) => quoted(one.as_str().unwrap_or_default()),
+        Some(several) => count(several.len() as u64, "note"),
+        None => quoted(text(input, "note")),
+    }
+}
+
 /// The deck a call is about, as the person would say it: the title or the name it was given.
 fn deck_words(kasten: &Kasten, input: &Value, path: &str) -> String {
     if !path.is_empty() {
@@ -105,7 +114,7 @@ pub fn action(name: &str, input: &Value) -> Option<String> {
         "place_diagram" => format!("place a diagram in {deck}"),
         "replace_asset" => format!("swap a picture everywhere in {deck}"),
         "set_notes_bulk" => format!("write the speaker notes of {deck}"),
-        "deck_from_note" => format!("make a deck from {}", quoted(text(input, "note"))),
+        "deck_from_note" => format!("make a deck from {}", notes_named(input)),
         "trash_deck" => format!("move {deck} to the trash"),
         "add_asset" => "add a picture".to_owned(),
         "import_pptx" => "import a PowerPoint file".to_owned(),
@@ -295,7 +304,7 @@ pub fn told(kasten: &Kasten, name: &str, input: &Value, value: &Value) -> Option
                 format!(
                     "Made the deck {} from {}: {}{}",
                     quoted(text(done, "title")),
-                    quoted(text(input, "note")),
+                    notes_named(input),
                     count(done["slides"].as_u64().unwrap_or_default(), "slide"),
                     lint_words(&done["lint"])
                 ),

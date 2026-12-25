@@ -138,6 +138,17 @@ impl Images {
         result
     }
 
+    /// The film a deck names by `path`, or why it cannot be used. It has no size here: its poster gives it one.
+    pub fn film(&mut self, media: &dyn Media, path: &str) -> Result<Stored, String> {
+        let bytes = media
+            .read(path)
+            .ok_or_else(|| format!("the film `{path}` was not found"))?;
+        if bytes.get(4..8) != Some(b"ftyp") {
+            return Err(format!("the film `{path}` is not an MP4"));
+        }
+        Ok(self.store(bytes, "mp4", "video/mp4", 0, 0))
+    }
+
     fn read(&mut self, media: &dyn Media, path: &str) -> Result<Picture, String> {
         let bytes = media
             .read(path)

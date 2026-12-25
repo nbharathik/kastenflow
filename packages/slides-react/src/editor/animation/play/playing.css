@@ -1,0 +1,60 @@
+/* An animation that plays where it stands on the canvas. */
+.ks-playing {
+  display: contents;
+  cursor: default;
+  pointer-events: auto;
+}
+/* The slide's rule for what lives in a picture is for its child; here one element is between. */
+.ks-slide .ks-image-live > .ks-playing > .ka {
+  width: min(100cqw, 100cqh * var(--ka-ratio));
+}
+.ks-slide .ks-image-live[data-cover] > .ks-playing > .ka {
+  width: max(100cqw, 100cqh * var(--ka-ratio));
+}
+.ks-slide .ks-playing .ka-picture {
+  border-radius: 0;
+}
+
+/* Its controls, on the page and not in the slide: their size does not follow the zoom. */
+.ks-play-bar.ka {
+  --color-ink: var(--ks-ink);
+  --color-muted: var(--ks-muted);
+  --color-accent: var(--ks-accent);
+  --color-line-strong: var(--ks-line-strong);
+  position: absolute;
+  z-index: 6;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: clamp(280px, var(--ks-play-width), 520px);
+  padding: 0 4px;
+  border-radius: var(--ks-radius-md);
+  background: var(--ks-raised);
+  box-shadow: var(--ks-shadow-pop);
+  color: var(--ks-ink);
+  cursor: default;
+  pointer-events: auto;
+  transform: translate(-50%, 8px);
+}
+.ks-play-bar[data-side="over"] {
+  transform: translate(-50%, calc(-100% - 8px));
+}
+.ks-play-bar[data-side="inside"] {
+  transform: translate(-50%, calc(-100% - 8px));
+}
+.ks-play-bar .ka-row,
+.ks-play-bar .ka-fault {
+  flex: 1;
+  min-width: 0;
+}
+.ks-play-says {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 6px;
+  color: var(--ks-muted);
+  font-size: 12px;
+}
+.ks-play-bar > .ks-btn {
+  flex: none;
+}

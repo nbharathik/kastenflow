@@ -1,0 +1,187 @@
+/* The slides beside a talk: one row over them, then all of them in one column on the quiet ground. */
+
+.kasten-page:has(> .kasten-talk) {
+  position: relative;
+  --page-gutter: 56px;
+}
+
+.kasten-talk {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--color-line);
+  background: var(--color-well);
+  color: var(--color-ink);
+  font-family: var(--notion-font);
+  font-size: var(--text-13);
+
+  /* Over the page, in a pane too narrow for both. */
+  &.is-over {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-float);
+    box-shadow: var(--shadow-pop);
+    animation: kasten-fade var(--motion-fast) var(--ease-standard);
+  }
+}
+
+.kasten-talk-bar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--bar-pane);
+  padding: 0 var(--space-3) 0 var(--space-2);
+}
+
+.kasten-talk-theme {
+  display: inline-flex;
+  min-width: 0;
+
+  & > button {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+}
+
+.kasten-talk-theme-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kasten-talk-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* Slides that come and go above keep what is seen where it is. */
+  overflow-anchor: auto;
+  padding: var(--space-1) var(--space-4) var(--space-12);
+  outline: none;
+}
+
+.kasten-talk-slide {
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+
+.kasten-talk-paper {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-canvas);
+  box-shadow: 0 0 0 1px var(--color-line-strong);
+}
+
+.kasten-talk-slide:hover .kasten-talk-paper {
+  box-shadow: 0 0 0 1px var(--color-faint);
+}
+
+.kasten-talk-slide[data-current] .kasten-talk-paper {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+/* Where the keys are, in a list that has them. */
+.kasten-talk-list:focus-visible .kasten-talk-slide:is([data-active], [data-current]:not(:has(~ [data-active]), [data-active] ~ *)) .kasten-talk-paper {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.kasten-talk-note {
+  display: block;
+  padding-top: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  text-align: right;
+}
+
+.kasten-talk-hint {
+  padding: var(--space-3) 0;
+  color: var(--color-muted);
+}
+
+.kasten-talk-wait {
+  flex: 1;
+}
+
+/* Between the row and the slides, which move down: the slide it is tried on stays in sight. */
+.kasten-talk-looks {
+  position: relative;
+  flex: none;
+  overflow-y: auto;
+  max-height: 45%;
+  margin: 0 var(--space-3) var(--space-2);
+  padding: var(--space-3);
+  font-size: var(--text-12);
+}
+
+.kasten-talk-looks-none {
+  color: var(--color-muted);
+  outline: none;
+}
+
+.kasten-talk-looks-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-2);
+  outline: none;
+}
+
+.kasten-talk-look {
+  min-width: 0;
+  cursor: pointer;
+}
+
+.kasten-talk-look-paper {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 1px var(--color-line-strong);
+}
+
+.kasten-talk-look[aria-selected="true"] .kasten-talk-look-paper {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.kasten-talk-look-name {
+  display: block;
+  overflow: hidden;
+  padding-top: 6px;
+  color: var(--color-muted);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kasten-talk-look[aria-selected="true"] .kasten-talk-look-name {
+  color: var(--color-ink);
+}
+
+@media (forced-colors: active) {
+  .kasten-talk-paper,
+  .kasten-talk-look-paper {
+    border: 1px solid CanvasText;
+  }
+
+  .kasten-talk-slide[data-current] .kasten-talk-paper,
+  .kasten-talk-look[aria-selected="true"] .kasten-talk-look-paper {
+    border: 3px solid Highlight;
+  }
+}
+
+/* The page alone while it is shown to others, or printed. */
+.kasten-page.is-presenting > .kasten-talk {
+  display: none;
+}
+
+@media print {
+  .kasten-talk {
+    display: none;
+  }
+}
