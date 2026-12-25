@@ -333,8 +333,9 @@ pub(crate) const MAX_FILE_BYTES: u64 = 100 * 1024 * 1024;
 
 /// The hash of the vault file at `path`, if it is there.
 pub(crate) fn file_hash(vault: &Vault, path: &str) -> Option<String> {
-    fs::read_to_string(vault.root().join(path))
-        .ok()
+    vault
+        .named_file(path)
+        .and_then(|file| fs::read_to_string(file).ok())
         .map(|text| content_hash(&text))
 }
 
