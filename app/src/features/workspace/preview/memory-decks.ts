@@ -2,12 +2,14 @@
 // with the hash they were read with, and decks in the trash. Inside the app
 // the core does this (kasten-core's deck module and engine/decks.rs).
 
+import { isoDay } from "../../../lib/dates";
 import { deckLink } from "../../../lib/kasten-links";
 import type { DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, MathMacros, MathMacrosSaved, NoteFile, SaveDecksRequest, Trashed } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { relinkBoards } from "./board-extras";
 import { retarget } from "./diagram-text";
 import { MemoryBoards } from "./memory-boards";
+import { sampleDeckTimes } from "./sample-decks";
 import { contentHash, slugify, stamps } from "./vault-text";
 
 const FORMAT = "kasten-deck";
@@ -62,7 +64,40 @@ export class MemoryDecks extends MemoryBoards {
 
   private fileOf(path: string): DeckFile {
     const text = this.deckText(path);
-    return { path, text, hash: contentHash(text), modified: this.now() };
+    return { path, text, hash: contentHash(text), modified: this.editedAt(path, text) };
+  }
+
+  /** The text each deck had when its time was last asked for: other parts of the preview write decks too, and one that reads differently was edited. */
+  private readonly timed = new Map<string, string>();
+
+  /** When the deck was last edited: the time kept for it, or now when it has none or reads differently than before. */
+  private editedAt(path: string, text: string): number {
+    const at = this.data.deckTimes?.[path];
+    const before = this.timed.get(path);
+    this.timed.set(path, text);
+    if (at !== undefined && (before === undefined || before === text)) return at;
+    return this.deckTime(path, this.now());
+  }
+
+  private deckTime(path: string, at: number): number {
+    this.timed.set(path, this.deckText(path));
+    return ((this.data.deckTimes ??= {})[path] = at);
+  }
+
+  /** Dates the example's decks too, by the days they were written on. */
+  override datedAsWritten(): this {
+    // Decks kept from an earlier visit have times of their own by now.
+    if (!this.keptBefore()) {
+      const written = sampleDeckTimes(isoDay(new Date(this.now())));
+      for (const [path, at] of Object.entries(written)) if (this.data.decks?.[path] !== undefined && at < this.now()) this.deckTime(path, at);
+    }
+    return super.datedAsWritten();
+  }
+
+  /** Another window wrote the times beside the texts. */
+  override catchUp(): void {
+    super.catchUp();
+    this.timed.clear();
   }
 
   /** The decks of the vault, templates apart (kasten-core's `Kasten::decks` and `deck_templates`). */
@@ -74,9 +109,9 @@ export class MemoryDecks extends MemoryBoards {
         const size = new TextEncoder().encode(text).length;
         try {
           const head = deckHead(text);
-          return { path, title: head.title?.trim() ? head.title : stemOf(path), project, slides: head.slides, modified: this.now(), size, problem: null };
+          return { path, title: head.title?.trim() ? head.title : stemOf(path), project, slides: head.slides, modified: this.editedAt(path, text), size, problem: null };
         } catch (err) {
-          return { path, title: stemOf(path), project, slides: 0, modified: this.now(), size, problem: err instanceof Error ? err.message : String(err) };
+          return { path, title: stemOf(path), project, slides: 0, modified: this.editedAt(path, text), size, problem: err instanceof Error ? err.message : String(err) };
         }
       });
     return out.sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()) || a.path.localeCompare(b.path));
@@ -98,6 +133,7 @@ export class MemoryDecks extends MemoryBoards {
     let path = `${TEMPLATES}${slugify(name)}.deck`;
     for (let n = 2; decks[path] !== undefined; n++) path = `${TEMPLATES}${slugify(name)}-${n}.deck`;
     decks[path] = text;
+    this.deckTime(path, this.now());
     this.persist();
     return path;
   }
@@ -165,6 +201,7 @@ export class MemoryDecks extends MemoryBoards {
     let path = `${dir}/${slugify(name)}.deck`;
     for (let n = 2; decks[path] !== undefined; n++) path = `${dir}/${slugify(name)}-${n}.deck`;
     decks[path] = text;
+    this.deckTime(path, this.now());
     this.persist();
     return path;
   }
@@ -181,8 +218,11 @@ export class MemoryDecks extends MemoryBoards {
     for (let n = 2; decks[to] !== undefined; n++) to = `${dir}/${stemOf(path)}-${n}.deck`;
     // A link by file name alone follows when no other deck has the name.
     const alone = Object.keys(decks).filter((each) => stemOf(each).toLowerCase() === stemOf(path).toLowerCase()).length === 1;
+    const at = this.editedAt(path, text);
     decks[to] = text;
     delete decks[path];
+    // Moving a deck is not editing it.
+    this.deckTime(to, at);
     const address = (text: string) => text.split(deckLink(path)).map((part, i) => (i === 0 ? part : (/^[\w.%/-]/.test(part) ? deckLink(path) : deckLink(to)) + part)).join("");
     const relinked: string[] = [];
     for (const [page, file] of Object.entries(this.data.files)) {
@@ -208,10 +248,12 @@ export class MemoryDecks extends MemoryBoards {
       let copy = `${stem} (${label}).deck`;
       for (let n = 2; decks[copy] !== undefined; n++) copy = `${stem} (${label} ${n}).deck`;
       decks[copy] = text;
+      this.deckTime(copy, this.now());
       this.persist();
       return { status: "conflict", copy, deck: current };
     }
     decks[path] = text;
+    this.deckTime(path, this.now());
     this.persist();
     return { status: "written", deck: this.fileOf(path) };
   }
@@ -239,6 +281,7 @@ export class MemoryDecks extends MemoryBoards {
     for (const { edit, current } of work) {
       if (current.text === edit.text) continue;
       decks[edit.path] = edit.text;
+      this.deckTime(edit.path, this.now());
       paths.push(edit.path);
     }
     if (paths.length > 0) this.persist();
@@ -273,6 +316,8 @@ export class MemoryDecks extends MemoryBoards {
     let target = entry.original;
     for (let n = 2; decks[target] !== undefined; n++) target = `${stem}-${n}.deck`;
     decks[target] = entry.text;
+    // It comes back as it went: its time is still kept under its old place.
+    this.deckTime(target, this.data.deckTimes?.[entry.original] ?? this.now());
     delete this.data.trash[trashed];
     this.persist();
     return target;

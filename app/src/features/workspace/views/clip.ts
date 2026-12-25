@@ -4,6 +4,7 @@
 
 import { PdfAddress } from "../../../lib/vault/collection-types";
 import type { NoteFile } from "../../../lib/vault/types";
+import { undoCapture } from "../capture";
 import { useWorkspace } from "../store";
 
 /** The page at `url` kept in the Inbox; for a PDF's address, the PDF. */
@@ -12,7 +13,7 @@ async function clip(url: string): Promise<NoteFile | { path: string }> {
   try {
     const note = await client!.clipUrl(url);
     noteChanged(note.meta);
-    toast(`Clipped “${note.meta.title}” to the Inbox`);
+    toast(`Clipped “${note.meta.title}” to the Inbox`, undoCapture(note));
     return note;
   } catch (err) {
     if (!(err instanceof PdfAddress)) throw err;
@@ -29,7 +30,7 @@ export async function clipOrKeep(url: string): Promise<NoteFile | { path: string
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
     const kept = await create({ kind: "card", title: url.trim() }, false);
-    toast(`Kept the link: the page could not be clipped (${why})`);
+    toast(`Kept the link: the page could not be clipped (${why})`, kept ? undoCapture(kept) : undefined);
     return kept;
   }
 }
