@@ -31,9 +31,26 @@ interface Commit {
   base: number;
 }
 
-afterEach(cleanup);
+const HEIGHT = window.innerHeight;
+afterEach(() => {
+  cleanup();
+  window.innerHeight = HEIGHT;
+});
+
+it("draws only what fits on the screen at first, and a little more", async () => {
+  await useWorkspace.getState().connect({ client: new MemoryVault(seed()) });
+  useTags.setState({ schemas: null });
+  await useTags.getState().load();
+  render(<TagDatabase tag="task" />);
+  // 768 pixels hold some ten cards a column, of 250.
+  const drawn = document.querySelectorAll("[data-card]").length;
+  expect(drawn).toBeGreaterThan(4 * 6);
+  expect(drawn).toBeLessThanOrEqual(4 * 24);
+});
 
 it("draws 1,000 cards, redraws nothing while one is carried, and little when it lands", async () => {
+  // A tall window, with many cards beside the ones that move: what a drop draws again is held against all of them.
+  window.innerHeight = 2300;
   const vault = new MemoryVault(seed());
   useWorkspace.setState({ place: { view: "tags" }, toasts: [] });
   await useWorkspace.getState().connect({ client: vault });

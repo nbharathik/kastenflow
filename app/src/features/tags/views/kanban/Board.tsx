@@ -16,7 +16,7 @@ import { usePageActions, type PageActions } from "../../../pick/use-page-actions
 import { titleOf } from "../../../workspace/names";
 import { howFromView, useWorkspace } from "../../../workspace/store";
 import { inFront } from "../../in-front";
-import { applyView, columnsOf, notesWith, type Column } from "../../model";
+import { applyView, columnsOf, filterView, notesWith, type Column } from "../../model";
 import { withRevealed } from "../../use-membership";
 import { useListPeek } from "../../../peek/order";
 import { PageRowMenu, type RowMenuAt } from "../list/PageRowMenu";
@@ -40,14 +40,17 @@ const footOf = (foot: ViewProps["foot"], { value }: Column) => (value === null ?
 const columnOf = (columns: readonly Column[], path: string) => columns.find((c) => c.notes.some((n) => n.path === path));
 
 /** The pages with what is on its way applied: values, and an order by hand. */
-function shownNow(notes: NoteMeta[], pending: Pending, order: readonly string[] | null, { view, schema, reorder }: Pick<ViewProps, "view" | "schema" | "reorder">): NoteMeta[] {
+export function shownNow(notes: NoteMeta[], pending: Pending, order: readonly string[] | null, { view, schema, reorder }: Pick<ViewProps, "view" | "schema" | "reorder">): NoteMeta[] {
   if (pending.size === 0 && !order) return notes;
   const moved = withPending(notes, pending);
   // An order of the source's own is the one it gave, which the view does not know.
   const kept = order ?? (reorder && !view.sort?.length ? notes.map((n) => n.path) : null);
   // Cards shown although the filters hide them stay in sight.
-  const held = new Set(applyView(notes, view, schema).map((n) => n.path));
-  const passing = withRevealed(applyView(moved, view, schema), moved, notes.filter((n) => !held.has(n.path)).map((n) => n.path));
+  const held = new Set(filterView(notes, view, schema));
+  // The order hangs on nothing that moves: the pages stand in it already.
+  const keys = new Set([...pending.values()].map((move) => move.key));
+  const inPlace = held.size === notes.length && !view.sort?.some((sort) => keys.has(sort.key));
+  const passing = withRevealed((inPlace ? filterView : applyView)(moved, view, schema), moved, notes.filter((n) => !held.has(n)).map((n) => n.path));
   return kept ? inOrder(passing, kept) : passing;
 }
 

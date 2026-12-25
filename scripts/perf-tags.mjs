@@ -12,7 +12,7 @@
 // `shift`, how far the page jumped. The preview's own vault runs on the same
 // thread, where the app asks the core instead: with PERF_PROFILE=1 each step is
 // also profiled, which slows it, and `code` says which functions the longest
-// piece of work spent its time in and `preview` how much of it was that vault
+// piece of work spent its time in, `within` with what they called, and `preview` how much of it was that vault
 // (build with `vite build --minify false` to read the names).
 // Needs Playwright with Chromium, a global install works too.
 
@@ -109,6 +109,7 @@ function spentIn({ nodes, samples, timeDeltas, startTime }, { from, ms }) {
   const parent = new Map(nodes.flatMap((n) => (n.children ?? []).map((child) => [child, n.id])));
   const vault = (id) => id !== undefined && (/preview/.test(byId.get(id).callFrame.url) || vault(parent.get(id)));
   const own = new Map();
+  const whole = new Map();
   let preview = 0;
   let at = startTime;
   samples.forEach((id, i) => {
@@ -119,9 +120,15 @@ function spentIn({ nodes, samples, timeDeltas, startTime }, { from, ms }) {
     const name = `${functionName || "(anonymous)"}:${lineNumber}`;
     own.set(name, (own.get(name) ?? 0) + took);
     if (vault(id)) preview += took;
+    const seen = new Set();
+    for (let up = id; up !== undefined; up = parent.get(up)) {
+      const { functionName: called, lineNumber: line } = byId.get(up).callFrame;
+      if (called) seen.add(`${called}:${line}`);
+    }
+    for (const one of seen) whole.set(one, (whole.get(one) ?? 0) + took);
   });
-  const code = [...own].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([name, took]) => `${name} ${took.toFixed(1)}`);
-  return { preview: Math.round(preview * 10) / 10, code };
+  const most = (times, count) => [...times].sort((a, b) => b[1] - a[1]).slice(0, count).map(([name, took]) => `${name} ${took.toFixed(1)}`);
+  return { preview: Math.round(preview * 10) / 10, code: most(own, 14), within: most(whole, 80) };
 }
 
 /** Runs `run` under the browser's trace and gives the work of the window's thread. */

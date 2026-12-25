@@ -186,15 +186,22 @@ const titlesFor = (view: TagView, schema: TagSchema | null): Titles => (asksTitl
 export const asksTitles = (view: TagView, schema: TagSchema | null): boolean =>
   [...(view.filter ?? []), ...(view.sort ?? [])].some((part) => schema?.properties.some((p) => p.key === part.key && p.type === "relation") === true);
 
-/** The notes a view shows: those that pass its filters, in its order (`sort.ts`). */
-export function applyView(notes: readonly NoteMeta[], view: TagView, schema: TagSchema | null, at: ViewNow = viewNow(), titles?: Titles): NoteMeta[] {
-  const defs = new Map((schema?.properties ?? []).map((p) => [p.key, p]));
+const defsOf = (schema: TagSchema | null) => new Map((schema?.properties ?? []).map((p) => [p.key, p]));
+
+/** The notes that pass a view's filters, in the order given. */
+export function filterView(notes: readonly NoteMeta[], view: TagView, schema: TagSchema | null, at: ViewNow = viewNow(), titles?: Titles): NoteMeta[] {
+  const defs = defsOf(schema);
   const known = titles ?? titlesFor(view, schema);
   const filters = view.filter ?? [];
   const some = view.filter_mode === "any" && filters.length > 0;
   const ok = (note: NoteMeta, f: ViewFilter) => passes(note, f, defs.get(f.key), () => at, known);
-  const shown = notes.filter((note) => (some ? filters.some((f) => ok(note, f)) : filters.every((f) => ok(note, f))));
-  return sortRows(shown, view, defs, known);
+  return notes.filter((note) => (some ? filters.some((f) => ok(note, f)) : filters.every((f) => ok(note, f))));
+}
+
+/** The notes a view shows: those that pass its filters, in its order (`sort.ts`). */
+export function applyView(notes: readonly NoteMeta[], view: TagView, schema: TagSchema | null, at: ViewNow = viewNow(), titles?: Titles): NoteMeta[] {
+  const known = titles ?? titlesFor(view, schema);
+  return sortRows(filterView(notes, view, schema, at, known), view, defsOf(schema), known);
 }
 
 /** The select property a board groups by: the view's, else the tag's first. */
