@@ -95,7 +95,7 @@ describe("the list", () => {
     key("x");
     key("ArrowDown");
     key("x");
-    const bar = within(screen.getByRole("toolbar", { name: "Picked projects" }));
+    const bar = within(await screen.findByRole("toolbar", { name: "Picked projects" }));
     fireEvent.click(bar.getByRole("button", { name: /^Status/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Status: Done" }));
     await waitFor(() => expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("2 projects are now Done"));
