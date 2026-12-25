@@ -10,12 +10,12 @@ import { isPagePath } from "../../../../lib/vault/note-name";
 import { usePeek } from "../../../peek/store";
 import { useWorkspace } from "../../../workspace/store";
 import { homes, keyRect, nearest, nearestTo, nextSpot, readingOrder, type Direction } from "../model/by-keys";
-import { describeEdge, nameOf } from "../model/describe";
+import { describeEdge, describeNode, nameOf } from "../model/describe";
 import { shownRect } from "../model/geometry";
 import { parentOf } from "../model/mind-map";
 import type { Point } from "../model/placement";
 import type { BoardController } from "./controller";
-import { connect, nudge, putText, setText } from "./gestures";
+import { connect, nudge, putText, removeSelection, setText } from "./gestures";
 import { addChild, openBeside } from "./making";
 import { select, selectedEdges, selectedNodes, type BoardState } from "./store";
 
@@ -33,9 +33,26 @@ export function cursorOf(state: BoardState): string | null {
   return chosen.at(-1)?.id ?? null;
 }
 
-function goTo(board: BoardController, id: string, chosen: Iterable<string> = [id]): void {
+export function goTo(board: BoardController, id: string, chosen: Iterable<string> = [id]): void {
   select(board.store, chosen);
-  board.store.setState({ cursor: id, byKeys: true });
+  board.store.setState({ cursor: id, byKeys: true, resume: null });
+}
+
+/** Delete: nothing is chosen then, so that a second press takes nothing else, but Tab goes on from the same place. */
+export function removeByKeys(board: BoardController): void {
+  const state = board.store.getState();
+  const all = reachable(state);
+  const chosen = new Set(selectedNodes(state).map((n) => n.id));
+  if (chosen.size === 0) {
+    // A connection: back to the thing it was reached from.
+    const from = cursorOf(state);
+    removeSelection(board);
+    if (from) goTo(board, from);
+    return;
+  }
+  const first = all.findIndex((n) => chosen.has(n.id));
+  removeSelection(board);
+  board.store.setState({ resume: all[first - 1]?.id ?? null, byKeys: true });
 }
 
 /** Tab: the next thing as the board is read, or the one before. False past the last one, where the focus goes on to the tools. */
@@ -45,7 +62,9 @@ export function chooseNext(board: BoardController, step: 1 | -1): boolean {
   const now = cursorOf(state);
   // Backwards from a board with nothing chosen leaves it.
   if (!now && step < 0) return false;
-  const next = all[now ? all.findIndex((n) => n.id === now) + step : 0];
+  // After something was deleted it goes on from there.
+  const from = now ?? state.resume;
+  const next = all[from ? all.findIndex((n) => n.id === from) + step : 0];
   if (!next) return false;
   goTo(board, next.id);
   return true;
@@ -193,6 +212,7 @@ export function backToThing(board: BoardController): boolean {
   const id = cursorOf(state);
   if (!id || selectedNodes(state).length > 0) return false;
   goTo(board, id);
+  say(describeNode(board.node(id)!, board.doc.nodes, board.doc.edges), { about: "board-chosen" });
   return true;
 }
 
@@ -230,7 +250,7 @@ function putAhead(board: BoardController, id: string | undefined, typed: string)
 }
 
 /** Makes a thing to write in, and keeps what is typed before its field is there: a quick writer never waits for the board. */
-export async function writeIn(board: BoardController, make: () => Promise<string | null>): Promise<void> {
+export async function writeIn(board: BoardController, make: () => Promise<string | null>, within = FIELD_WITHIN_MS): Promise<void> {
   const before = waiting.get(board);
   const { ahead } = board.store.getState();
   if (before && ahead !== null) {
@@ -253,7 +273,7 @@ export async function writeIn(board: BoardController, make: () => Promise<string
   };
   if (!made) return give();
   // Its field never came (another view was opened): the letters are the board's keys again.
-  mine.timer = setTimeout(give, FIELD_WITHIN_MS);
+  mine.timer = setTimeout(give, within);
 }
 
 /** What was typed ahead, for the field that takes it over. */
