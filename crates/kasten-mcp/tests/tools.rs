@@ -100,7 +100,7 @@ fn lists_every_tool_with_an_object_schema() {
     ] {
         assert!(names.contains(&name), "missing {name} in {names:?}");
     }
-    // The 113 tools for notes, tags, boards, diagrams, LaTeX, Studios (the one `studio` tool), skills (the one `skills` tool), widgets (the one `widget` tool) and smart pages (the seven smart page tools, and
+    // The 115 tools for notes, tags, boards, diagrams, LaTeX, animations (the one `animation` tool), Studios (the one `studio` tool), skills (the one `skills` tool), widgets (the one `widget` tool) and smart pages (the seven smart page tools, and
     // request_smart_pages that stands in for them while they are off, are named in
     // tests/smart_tools.rs; server_status, batch, the page-block tools, the nine
     // structure tools (save_project_setup, list_setups, set_view_order and rename_tag among them), the twenty-one parity tools, the three diagram file tools, the seven typed diagram tools and
@@ -108,7 +108,7 @@ fn lists_every_tool_with_an_object_schema() {
     // tools for decks, and the one that makes a deck from a note.
     // The tools that draw slides are listed in every program: with no browser they draw in the app's window.
     let decks = slides_core::agent::tools();
-    assert_eq!(specs.len(), 113 + decks.len() + 1, "{names:?}");
+    assert_eq!(specs.len(), 115 + decks.len() + 1, "{names:?}");
     assert!(
         names.contains(&"deck_from_note"),
         "missing deck_from_note in {names:?}"

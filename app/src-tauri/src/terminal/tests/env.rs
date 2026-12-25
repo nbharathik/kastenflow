@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::scratch;
 use crate::terminal::env::{Worker, build};
@@ -95,7 +95,7 @@ fn a_missing_language_is_a_utf8_one() {
 #[cfg(unix)]
 #[test]
 fn the_search_path_keeps_its_order_and_leaves_out_what_cannot_stand_in_it() {
-    let dirs = ["/kasten", "/odd:name", "/usr/bin"].map(PathBuf::from);
+    let dirs = ["/kasten", "/odd:name", "/usr/bin"].map(std::path::PathBuf::from);
     let env = read(build(vec![], Path::new("/n"), &dirs, None));
     assert_eq!(env["PATH"], "/kasten:/usr/bin");
 }

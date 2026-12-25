@@ -46,4 +46,6 @@ export interface AnimationOps {
   animationKnown(codeHash: string): Promise<boolean>;
   /** Somebody pressed Play on a program. */
   allowAnimation(codeHash: string): Promise<void>;
+  /** What an agent of this computer wrote while the app was closed, and which is not drawn yet. Each is told until it is drawn. */
+  animationsToDraw(): Promise<string[]>;
 }

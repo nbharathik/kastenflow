@@ -29,8 +29,10 @@ export function MovePicker({ path }: { path: string }) {
       rows={places}
       note={projects(notes).length === 0 && !query.trim() ? "No projects yet. Type a name to make one." : null}
       onPick={(place) => {
+        const { movingBy } = useShell.getState();
         close();
-        void goTo(path, place.go);
+        if (movingBy) movingBy(place.go);
+        else void goTo(path, place.go);
       }}
       onClose={close}
     />

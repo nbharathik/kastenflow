@@ -158,7 +158,8 @@ describe("the page menu", () => {
     await fetchPutOff();
     bar();
     fireEvent.click(screen.getByRole("button", { name: "Page options" }));
-    expect(within(screen.getByRole("menu", { name: "Page options" })).getByRole("menuitem", { name: "Opens in" })).toBeTruthy();
+    // The entries load when the menu is first opened.
+    expect(await within(screen.getByRole("menu", { name: "Page options" })).findByRole("menuitem", { name: "Opens in" })).toBeTruthy();
     fireEvent.click(within(screen.getByRole("menu", { name: "Page options" })).getByRole("menuitem", { name: "Open in" }));
     const labels = within(screen.getByRole("menu", { name: "Open in" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
     expect(labels).toContain("Side peek");

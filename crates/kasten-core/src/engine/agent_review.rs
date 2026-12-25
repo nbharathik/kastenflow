@@ -27,7 +27,7 @@ impl Kasten {
                 paths.push(path.clone());
                 (paths, 1)
             }
-            AgentOp::Move { path, .. } => {
+            AgentOp::Move { path, .. } | AgentOp::ToInbox { path } => {
                 let notes = self.list()?;
                 let mut tree = vec![path.clone()];
                 let mut i = 0;
@@ -56,6 +56,8 @@ impl Kasten {
             AgentOp::SmartCreate { into, .. } => (into.iter().cloned().collect(), 1),
             // A saved script or note is not a note changed.
             AgentOp::DeckScript { .. } => (vec![], 0),
+            // The file counts as a picture (its own limits); the page it goes into is a note changed.
+            AgentOp::MakeAnimation { place: None, .. } => (vec![], 0),
             // The files of a Studio are not notes changed.
             AgentOp::StudioWrite { .. } => (vec![], 0),
             AgentOp::JournalAppend { date, project, .. } => {
@@ -94,6 +96,13 @@ impl Kasten {
         op: &AgentOp,
         now: Instant,
     ) -> Result<OpClass> {
+        // A new animation takes nothing away: what waits is what its place would wait for.
+        if let AgentOp::MakeAnimation {
+            place: Some(place), ..
+        } = op
+        {
+            return self.op_class(session, place, now);
+        }
         // Skills: an instruction for every agent, so a change to one waits in every mode.
         let class = self.skill_review_reason(op)?;
         if class != OpClass::Ordinary {
@@ -217,37 +226,8 @@ impl Kasten {
                 AgentOp::Trash { .. } => "With its sub-pages this moves",
                 _ => "This moves",
             };
-            // A session counts all it ever sent there; an agent that comes and
-            // goes, what its sessions sent in the last hour.
-            let over = self.over(
-                session,
-                limits.max_trash_per_session,
-                now,
-                |whose, tally| {
-                    let earlier = match whose {
-                        Whose::Session => tally.trashed,
-                        Whose::Agent | Whose::Everyone => tally.trashed_lately(now.millis, HOUR_MS),
-                    };
-                    (earlier, going)
-                },
-            );
-            if let Some(over) = over {
-                let (earlier, max) = (over.earlier, over.limit);
-                let lately = match over.whose {
-                    Whose::Session => "",
-                    Whose::Agent | Whose::Everyone => " in the last hour",
-                };
-                return Ok(Some(if going > 1 {
-                    format!(
-                        "{doing} {going} notes to the trash, after {earlier} already{lately}{} (the limit is {max})",
-                        over.whose.by()
-                    )
-                } else {
-                    format!(
-                        "{} already moved {earlier} notes to the trash{lately} (the limit is {max})",
-                        over.whose.who()
-                    )
-                }));
+            if let Some(over) = self.trash_limit(session, going, doing, now)? {
+                return Ok(Some(over));
             }
         }
         let (paths, new) = self.touches(op)?;
@@ -270,5 +250,50 @@ impl Kasten {
                 over.limit
             )
         }))
+    }
+
+    /// The limit on notes sent to the trash, when `going` more are over it;
+    /// `doing` starts the sentence that says so ("This moves").
+    pub(super) fn trash_limit(
+        &self,
+        session: &Session,
+        going: usize,
+        doing: &str,
+        now: Instant,
+    ) -> Result<Option<String>> {
+        let limits = self.config().guardrails;
+        // A session counts all it ever sent there; an agent that comes and
+        // goes, what its sessions sent in the last hour.
+        let over = self.over(
+            session,
+            limits.max_trash_per_session,
+            now,
+            |whose, tally| {
+                let earlier = match whose {
+                    Whose::Session => tally.trashed,
+                    Whose::Agent | Whose::Everyone => tally.trashed_lately(now.millis, HOUR_MS),
+                };
+                (earlier, going)
+            },
+        );
+        if let Some(over) = over {
+            let (earlier, max) = (over.earlier, over.limit);
+            let lately = match over.whose {
+                Whose::Session => "",
+                Whose::Agent | Whose::Everyone => " in the last hour",
+            };
+            return Ok(Some(if going > 1 {
+                format!(
+                    "{doing} {going} notes to the trash, after {earlier} already{lately}{} (the limit is {max})",
+                    over.whose.by()
+                )
+            } else {
+                format!(
+                    "{} already moved {earlier} notes to the trash{lately} (the limit is {max})",
+                    over.whose.who()
+                )
+            }));
+        }
+        Ok(None)
     }
 }

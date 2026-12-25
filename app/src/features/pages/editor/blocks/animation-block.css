@@ -1,0 +1,106 @@
+/* An animation in a page (animation-block.ts): the still, and the living picture in its place. The row under it has its room from the
+   start, so nothing moves when it comes. */
+
+.kasten-animation-block {
+  display: block;
+  margin: 0;
+  /* The edge the block is picked by. */
+  padding: 6px 0;
+}
+
+.kasten-animation-live {
+  position: relative;
+  /* As a picture: its own width or the page's, whichever is less, times the size it was given. */
+  width: min(100%, calc(min(100%, var(--animation-width, 960px)) * var(--animation-ratio, 1)));
+  margin: 0 auto;
+  border-radius: var(--radius-md);
+}
+
+.kasten-animation-still {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 36px;
+  aspect-ratio: auto 16 / 9;
+  border-radius: var(--radius-md);
+}
+/* The living picture brings a still of its own, in the page's colours; a line says so when the file is gone. */
+.kasten-animation-live:has(.ka, .kasten-animation-living > [role="status"]) > .kasten-animation-still,
+.kasten-animation-living > [aria-hidden="true"] {
+  display: none;
+}
+
+.kasten-animation-block.selected .kasten-animation-live {
+  outline: var(--focus-ring);
+}
+
+.kasten-animation-bar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.kasten-animation-live:hover .kasten-animation-bar,
+.kasten-animation-live:focus-within .kasten-animation-bar,
+.kasten-animation-block.selected .kasten-animation-bar,
+.kasten-animation-bar:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+
+.kasten-animation-resize {
+  position: absolute;
+  top: calc(50% - 18px);
+  right: -7px;
+  width: 14px;
+  height: 48px;
+  margin-top: -24px;
+  cursor: ew-resize;
+  opacity: 0;
+  touch-action: none;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.kasten-animation-resize::after {
+  position: absolute;
+  inset: 0 5px;
+  border-radius: var(--radius-xs);
+  background: var(--color-muted);
+  content: "";
+}
+.kasten-animation-block:hover .kasten-animation-resize,
+.kasten-animation-block.selected .kasten-animation-resize {
+  opacity: 1;
+}
+.ProseMirror[contenteditable="false"] .kasten-animation-resize {
+  display: none;
+}
+
+.kasten-animation-caption {
+  display: block;
+  width: 100%;
+  margin: 4px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+  text-align: center;
+}
+.kasten-animation-caption[hidden] {
+  display: none;
+}
+
+@media print {
+  .kasten-animation-bar,
+  .kasten-animation-resize {
+    display: none;
+  }
+}
+
+/* A block is dragged over it: the frame would take the pointer from the page. What is carried shows the still. */
+:root.kasten-dragging-block .kasten-animation-live iframe {
+  pointer-events: none;
+}
+.kasten-block-ghost :is(iframe, .kasten-animation-bar, .kasten-animation-resize) {
+  display: none;
+}

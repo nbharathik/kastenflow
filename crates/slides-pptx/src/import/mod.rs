@@ -312,6 +312,10 @@ pub fn import(bytes: &[u8], options: &ImportOptions) -> Result<Imported, ImportE
         first.hidden = true;
     }
 
+    // The theme's number, where each slide had to say its own, is one thing the theme draws.
+    let numbers = crate::numbers::of_theme(std::mem::take(&mut imp.theme_numbers));
+    theme.master.extend(numbers);
+
     let numbers = presentation::numbers(&pres.slides);
     let mut sections = Vec::new();
     for (name, members) in &pres.sections {

@@ -117,6 +117,21 @@ describe("addresses", () => {
   });
 });
 
+describe("a page with an animation", () => {
+  const file = readFileSync(join(import.meta.dirname, "../../../../fixtures/animations/ball.animation.svg"), "utf8");
+  const md = '![A ball](assets/ball.animation.svg "Caption")\n\n![[assets/ball.animation.svg]]\n\nwords ![x](assets/ball.animation.svg)';
+  const ask: Resolver = { ...HOSTILE, wiki: (path) => ({ to: "file", path, kind: "picture", title: path }) };
+
+  it("shows it as a picture: no frame, no script and nothing of its program", () => {
+    expect(file).toContain("ball.to(");
+    const html = pageToHtml(readPage(md, ask), { src: (picture) => (picture.from === "vault" ? `files/${picture.path}` : null) });
+    const page = new DOMParser().parseFromString(html, "text/html");
+    expect([...page.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(Array(3).fill("files/assets/ball.animation.svg"));
+    expect(page.querySelectorAll("iframe, script, object, embed, svg")).toHaveLength(0);
+    expect(html).not.toMatch(/ball\.to|metadata|kasten:/);
+  });
+});
+
 describe("a page that is too much", () => {
   const depth = (blocks: Block[]): number => (blocks.length === 0 ? 0 : 1 + Math.max(...blocks.map((b) => ("children" in b && b.type !== "paragraph" && b.type !== "heading" ? depth(b.children as Block[]) : 0))));
 

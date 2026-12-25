@@ -95,6 +95,8 @@ export class PageSession {
   private lost: string | null = null;
   /** Set while the editor takes in a large paste: what it handed over last is not all it has. */
   private expecting = false;
+  /** What waits was typed on an earlier version than `savedBody`. That version is only in the vault, so only the vault can join the two. */
+  private earlier = false;
   /** The text the editor last had, saved or not. */
   private shown: string;
 
@@ -223,6 +225,13 @@ export class PageSession {
     if (this.keeps !== null) this.events.onUnsaved?.(this.keeps, this.hash);
   }
 
+  /** What is typed next was typed on `base`, an earlier version than the note this page was started on: typing that a crash kept, or
+   * that an earlier page of this file could not save. Until the vault has joined it, it never goes on the file as it is now. */
+  typedOn(base: string): void {
+    this.earlier = base !== this.hash;
+    this.hash = base;
+  }
+
   /** Gives up the typing that waits to the page as it starts again on `note`, joined with what the file says there: null when nothing
    * waits, or when both changed the same lines. Those words stay here then, and this session's own save keeps them in a copy. */
   handOver(note: NoteFile): string | null {
@@ -252,6 +261,7 @@ export class PageSession {
   with(note: NoteFile): string | null {
     const theirs = splitFrontmatter(note.text).body;
     if (this.body === null) return theirs;
+    if (this.earlier) return null;
     return mergeWords(this.savedBody, this.body, theirs) ?? (this.inflight === null ? null : mergeWords(this.inflight, this.body, theirs));
   }
 
@@ -259,6 +269,7 @@ export class PageSession {
   goOn(note: NoteFile, body: string): void {
     const { prefix, body: theirs } = splitFrontmatter(note.text);
     this.hash = note.hash;
+    this.earlier = false;
     this.front = prefix;
     this.savedBody = theirs;
     this.name = note.meta.title;
@@ -350,7 +361,14 @@ export class PageSession {
     if (this.waiting) mark("save:asked", this.notePath);
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    this.chain = this.chain.then(() => this.write());
+    this.chain = this.chain.then(async () => {
+      if (this.earlier && this.body !== null) {
+        // A title or a header is written on the file as it is now, so the text has to be joined with that first.
+        await this.write(true);
+        if (this.earlier) return;
+      }
+      await this.write();
+    });
     return this.chain;
   }
 
@@ -379,7 +397,7 @@ export class PageSession {
     this.timer = setTimeout(() => void this.flush(), this.delay);
   }
 
-  private async write(): Promise<void> {
+  private async write(textOnly = false): Promise<void> {
     if (!this.waiting) return;
     this.running = true;
     this.events.onState("saving");
@@ -388,7 +406,7 @@ export class PageSession {
     const header = new Map<HeaderKey, string | null>();
     let body: string | null = null;
     try {
-      if (this.title !== null) {
+      if (this.title !== null && !textOnly) {
         title = this.title;
         this.title = null;
         const from = this.notePath;
@@ -400,7 +418,7 @@ export class PageSession {
         this.name = renamed.note.meta.title;
         this.events.onRenamed(from, renamed);
       }
-      for (const [key, value] of [...this.header]) {
+      for (const [key, value] of textOnly ? [] : [...this.header]) {
         this.header.delete(key);
         header.set(key, value);
         const note = await this.client.setMeta(this.notePath, key, value, this.hash);
@@ -429,6 +447,7 @@ export class PageSession {
           const pending = this.body === null ? null : mergeWords(written, this.body, merged);
           if (this.body !== null && pending === null) return this.events.onState("edited");
           this.hash = saved.note.hash;
+          this.earlier = false;
           this.front = prefix;
           this.savedBody = merged;
           this.body = null;
@@ -449,6 +468,7 @@ export class PageSession {
           // change made outside.
           if (this.body === null) {
             this.hash = saved.note.hash;
+            this.earlier = false;
             this.events.onUnsaved?.(null, this.hash);
           }
           this.stopped = true;
@@ -456,6 +476,7 @@ export class PageSession {
           return this.wroteUnlessOver();
         }
         this.hash = saved.note.hash;
+        this.earlier = false;
         this.follow(saved.note);
         // As written: the vault may spell a rule on top of the page its own way.
         this.front = prefix;
@@ -583,6 +604,7 @@ export class PageSession {
     // The session goes on at the recovered page: what is typed from here on is written there, never dropped.
     this.notePath = saved.note.meta.path;
     this.hash = saved.note.hash;
+    this.earlier = false;
     this.savedBody = splitFrontmatter(saved.note.text).body;
     this.name = saved.note.meta.title;
     if (saved.note.meta.id) this.noteId = saved.note.meta.id;

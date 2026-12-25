@@ -1,0 +1,238 @@
+/* The lists of animations: the Library's and the gallery's. A card is a still with its title under it. */
+
+.kasten-animation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+.kasten-animation-tile {
+  position: relative;
+  min-width: 0;
+  padding: 6px 6px 8px;
+  border-radius: var(--radius-lg);
+  /* A card far from the view is not laid out: hundreds scroll as a few do. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 176px;
+  scroll-margin: 160px 0 48px;
+  color: var(--color-ink);
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.ui-list:not([data-by-keys]) .kasten-animation-tile:hover {
+  background: var(--color-hover);
+}
+.kasten-animation-tile[data-open],
+.kasten-animation-tile:active {
+  background: var(--color-selected);
+}
+.ui-list[data-by-keys]:is(:focus-within, [data-led]) .kasten-animation-tile[data-current] {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
+}
+.kasten-animation-tile-still {
+  display: grid;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+}
+.kasten-animation-tile-still img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.kasten-animation-tile-title,
+.kasten-animation-tile-facts {
+  display: block;
+  overflow: hidden;
+  padding: 0 2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-animation-tile-title {
+  margin-top: 8px;
+  font-size: var(--text-13);
+  font-weight: 500;
+  line-height: 20px;
+}
+.kasten-animation-tile-facts {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  line-height: 18px;
+}
+.kasten-animation-tile-actions {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-canvas);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.ui-list:not([data-by-keys]) .kasten-animation-tile:hover .kasten-animation-tile-actions,
+.ui-list:focus-within .kasten-animation-tile[data-current] .kasten-animation-tile-actions,
+.kasten-animation-tile:focus-within .kasten-animation-tile-actions {
+  visibility: visible;
+  opacity: 1;
+}
+@media (hover: none) {
+  .kasten-animation-tile-actions {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+
+/* The list, and the one that is looked at beside it. */
+.kasten-animation-shelf {
+  container-type: inline-size;
+}
+.kasten-animation-shelf-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+.kasten-animation-shelf-row > .ui-list {
+  flex: 1;
+  min-width: 0;
+}
+.kasten-animation-glance {
+  position: sticky;
+  z-index: 1;
+  top: 128px;
+  display: flex;
+  width: min(420px, 42%);
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+  font-size: var(--text-13);
+}
+.kasten-animation-glance-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kasten-animation-glance-head h2 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-14);
+  font-weight: 600;
+}
+.kasten-animation-glance-places {
+  display: flex;
+  max-height: 168px;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.kasten-animation-glance-places button {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  border-radius: var(--radius-md);
+  outline-offset: var(--focus-inset);
+  text-align: left;
+}
+.kasten-animation-glance-places button:hover {
+  background: var(--color-hover);
+}
+@container (max-width: 720px) {
+  .kasten-animation-shelf-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .kasten-animation-glance {
+    top: auto;
+    bottom: 16px;
+    width: min(100%, 340px);
+    align-self: flex-end;
+    box-shadow: var(--shadow-card);
+  }
+}
+
+/* The gallery: what there is at the left, the picked one alive at the right. */
+.kasten-animation-gallery {
+  --modal-drop: 5vh;
+  width: min(100%, 1080px);
+  height: 82vh;
+}
+.kasten-animation-gallery-head,
+.kasten-animation-gallery-foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.kasten-animation-gallery-head {
+  border-bottom: 1px solid var(--color-line);
+}
+.kasten-animation-gallery-foot {
+  border-top: 1px solid var(--color-line);
+}
+.kasten-animation-gallery-head h2 {
+  font-size: var(--text-16);
+  font-weight: 600;
+}
+.kasten-animation-gallery-body {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.kasten-animation-gallery-list {
+  min-width: 0;
+  padding: 4px 12px 16px;
+  overflow-y: auto;
+}
+.kasten-animation-gallery-list .kasten-animation-grid {
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 4px;
+}
+.kasten-animation-gallery-list .kasten-animation-tile {
+  contain-intrinsic-block-size: auto 130px;
+  scroll-margin: 40px 0 8px;
+}
+.kasten-animation-gallery-list h3 {
+  padding: 14px 8px 4px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  font-weight: 500;
+}
+.kasten-animation-gallery-view {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-left: 1px solid var(--color-line);
+  overflow-y: auto;
+  font-size: var(--text-13);
+}
+.kasten-animation-gallery-view h3 {
+  font-size: var(--text-14);
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .kasten-animation-gallery-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .kasten-animation-gallery-view {
+    max-height: 40vh;
+    border-top: 1px solid var(--color-line);
+    border-left: 0;
+  }
+}

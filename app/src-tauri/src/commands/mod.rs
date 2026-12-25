@@ -28,6 +28,7 @@ pub mod maths;
 pub mod meta;
 pub mod moves;
 pub mod notes;
+pub mod plans;
 pub mod projects;
 pub mod references;
 pub mod replace;

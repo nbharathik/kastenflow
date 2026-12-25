@@ -84,6 +84,15 @@ fn heading_words(title: &str) -> String {
     title.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// Whether the text of `source` is, word for word, the text `own` of the page
+/// at `here`, once its links lead from there to where they led.
+fn says_the_same(sides: &Sides, own: &str, here: Place, source: &NoteFile) -> bool {
+    let text = split(&source.text).body;
+    let moved = redirect(text, sides, Place::of(&source.meta), here, &|_, _| None);
+    let plain = |text: &str| ended_as(text, "\n").trim().to_owned();
+    plain(moved.as_deref().unwrap_or(text)) == plain(own)
+}
+
 /// Saves `body` in the note, noting what the file held. When another program
 /// wrote the file since it was read, the op stops and the file is left to it.
 pub(super) fn put_body(
@@ -125,6 +134,10 @@ pub(super) fn relink(
             continue;
         }
         let note = vault.read(path)?;
+        // An automation runs only as the person last looked at it.
+        if note.meta.kind == crate::note::AUTOMATION {
+            continue;
+        }
         let parts = split(&note.text);
         let place = Place::of(&note.meta);
         if let Some(body) = redirect(parts.body, sides, place, place, route) {
@@ -189,11 +202,17 @@ impl Kasten {
             after: &is,
         };
         let own = split(&target.text).body;
+        let here = Place::of(&target.meta);
+        // A second copy of the page adds nothing: its text is not put in again.
+        let (same, more): (Vec<&NoteFile>, Vec<&NoteFile>) = sources
+            .iter()
+            .partition(|s| says_the_same(&sides, own, here, s));
+        let copies: HashSet<&str> = same.iter().map(|s| s.meta.path.as_str()).collect();
         // Names of blocks that are on the page already get another one.
         let mut named = own.to_owned();
-        let mut texts = Vec::with_capacity(sources.len());
+        let mut texts = Vec::with_capacity(more.len());
         let mut names = HashMap::new();
-        for source in &sources {
+        for source in &more {
             let (text, now_named) = names_apart(split(&source.text).body, &named);
             named = format!("{named}\n\n{text}");
             texts.push(text);
@@ -202,12 +221,15 @@ impl Kasten {
         let sections = Sections::new(
             into,
             own,
-            sources.iter().zip(&texts).map(|(s, text)| {
+            more.iter().zip(&texts).map(|(s, text)| {
                 let title = heading_words(&s.meta.title);
                 (s.meta.path.as_str(), title, text.as_str())
             }),
         );
         let route = |note: &NoteMeta, heading: Option<&str>| {
+            if copies.contains(note.path.as_str()) {
+                return Some((into.to_owned(), heading.map(str::to_owned)));
+            }
             let block = heading.and_then(|h| h.trim().strip_prefix('^'));
             let (Some(name), Some(new)) = (block, names.get(note.path.as_str())) else {
                 return sections.route(note, heading);
@@ -219,11 +241,14 @@ impl Kasten {
         };
 
         let eol = eol_of(&target.text);
-        let here = Place::of(&target.meta);
         let mut body = redirect(own, &sides, here, here, &route).unwrap_or_else(|| own.to_owned());
-        let mut tags = Vec::new();
+        let tags: Vec<String> = sources.iter().flat_map(|s| s.meta.tags.clone()).collect();
         let mut renamed = Vec::with_capacity(sources.len());
-        for (source, was) in sources.iter().zip(&texts) {
+        for copy in &same {
+            let was = split(&copy.text).body;
+            renamed.push((copy.meta.path.clone(), Renamed::new(was, &body)));
+        }
+        for (source, was) in more.iter().zip(&texts) {
             let text = redirect(was, &sides, Place::of(&source.meta), here, &route)
                 .unwrap_or_else(|| was.to_owned());
             let (text, footnotes) = kept_apart(&text, &body);
@@ -243,7 +268,6 @@ impl Kasten {
             let section = format!("{marks} {title}{eol}{eol}{text}");
             body = with_after(&body, &section, eol);
             renamed.push((path.clone(), Renamed::new(was, &body)));
-            tags.extend(source.meta.tags.iter().cloned());
         }
 
         let file = vault.path_of(into)?;

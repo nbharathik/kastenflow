@@ -50,6 +50,11 @@ impl Kasten {
             Ok(None) => {}
             Err(err) => return Ok(Decision::Refuse(err)),
         }
+        match self.batch_trash_limit(session, ops, now) {
+            Ok(Some(why)) => classes.push(OpClass::Soft(why)),
+            Ok(None) => {}
+            Err(err) => return Ok(Decision::Refuse(err)),
+        }
         match self.batch_removes(session, ops, now) {
             Ok(Some(why)) => classes.push(OpClass::Soft(why)),
             Ok(None) => {}
@@ -82,6 +87,25 @@ impl Kasten {
             after: None,
             diff,
         }
+    }
+
+    /// The limit on notes sent to the trash, counted over the whole batch:
+    /// what its merges send there together.
+    fn batch_trash_limit(
+        &self,
+        session: &Session,
+        ops: &[AgentOp],
+        now: Instant,
+    ) -> Result<Option<String>> {
+        let going = ops.iter().map(|op| match op {
+            AgentOp::MergeNotes { from, .. } => from.len(),
+            _ => 0,
+        });
+        let going: usize = going.sum();
+        if going == 0 || self.trusted(&session.id, now) {
+            return Ok(None);
+        }
+        self.trash_limit(session, going, "This batch moves", now)
     }
 
     /// The limit on notes changed in ten minutes, counted over the whole

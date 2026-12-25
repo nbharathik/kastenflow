@@ -111,12 +111,12 @@ pub struct Directory<'a> {
 }
 
 impl<'a> Directory<'a> {
-    /// Templates are left out: no link goes to one.
+    /// Templates and automations are left out: no link goes to one.
     pub fn new(notes: impl IntoIterator<Item = &'a NoteMeta>) -> Directory<'a> {
         let mut by_path = HashMap::new();
         let mut by_title: HashMap<String, Vec<&'a NoteMeta>> = HashMap::new();
         for note in notes {
-            if note.kind == "template" || note.path.starts_with("templates/") {
+            if crate::note::is_aside(&note.kind) || note.path.starts_with("templates/") {
                 continue;
             }
             // Of `a.md` and `a.markdown` the first keeps the short name.

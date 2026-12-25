@@ -35,6 +35,7 @@ function everyCall(): Required<LinkProvider> {
     createDiagram: vi.fn(),
     mountDiagram: vi.fn(),
     openDiagram: vi.fn(),
+    mountAnimation: vi.fn(),
     mountSmart: vi.fn(),
     smartOff: vi.fn(() => null),
     smartStarters: vi.fn(() => []),

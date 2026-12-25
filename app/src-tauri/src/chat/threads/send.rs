@@ -12,6 +12,7 @@ use kasten_core::agent::Session;
 
 use super::launch::{Launch, Mode, Sending, launch, queued_event};
 use super::{AdoptReason, Chats, Queued, day};
+use crate::chat::animation;
 use crate::chat::attach::{MAX_PICTURE_BYTES, MAX_PICTURES, Resolved};
 use crate::chat::capabilities::{DEFAULT_WINDOW, ModelCapabilities, Route};
 use crate::chat::context::{self, TextAttachment};
@@ -76,7 +77,8 @@ impl Profile {
 }
 
 /// The person's words with their chips and attached text before them, and
-/// their pictures with them. Reads the vault: not for an async thread.
+/// their pictures with them. How an animation is written goes along when the
+/// words ask for one. Reads the vault: not for an async thread.
 pub(super) fn compose(
     kasten: &Kasten,
     session: &Session,
@@ -91,6 +93,7 @@ pub(super) fn compose(
         &attached.texts,
         &request.text,
     );
+    let text = animation::with_help(text, &request.text);
     if attached.images.is_empty() {
         Message::User(text)
     } else {
