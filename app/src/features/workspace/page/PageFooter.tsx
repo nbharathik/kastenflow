@@ -24,9 +24,9 @@ const leftOpen = (): boolean => {
   }
 };
 
-/** Below the page: the sub-pages its text does not name, and one quiet line
- * that unfolds the pages that link to it, what else happened that day (on a
- * journal day) and the page's details. */
+/** Below the page: the sub-pages its text does not name, what else happened
+ * that day (on a journal day, with how much of it at a glance), and one quiet
+ * line that unfolds the pages that link to it and the page's details. */
 export function PageFooter({ note, client, body }: { note: NoteMeta; client: VaultClient; body?: BodyStore }) {
   // The footer reads the list itself, so a save elsewhere draws the footer and not the whole page around it.
   const notes = useWorkspace((s) => s.notes);
@@ -59,6 +59,7 @@ export function PageFooter({ note, client, body }: { note: NoteMeta; client: Vau
           ))}
         </section>
       )}
+      {note.kind === "journal" && <DayActivity day={note.title} />}
       <Disclosure id="page.about" defaultOpen={leftOpen()} title={links > 0 ? `${links} ${links === 1 ? "link" : "links"}, details` : "Details"}>
         {links > 0 && (
           <section aria-label="Pages that link here">
@@ -69,7 +70,6 @@ export function PageFooter({ note, client, body }: { note: NoteMeta; client: Vau
           </section>
         )}
         <Details note={note} />
-        {note.kind === "journal" && <DayActivity day={note.title} />}
       </Disclosure>
     </footer>
   );
