@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 
 import { lazyNow } from "../../../../lib/lazy-now";
 import { Button } from "../../../../ui/Button";
+import { Words } from "../../../../ui/Words";
 import { listAgents, testAgent } from "../../../chat/agents/client";
 import type { AgentCheck, AgentInfo } from "../../../chat/agents/types";
 import { useChat } from "../../../chat/store";
@@ -73,7 +74,7 @@ export function CodingAgents() {
                   Settings
                 </Button>
                 <Button size="sm" icon="check" disabled={!agent.found || check === "busy"} onClick={() => void test(agent)} aria-label={`Test ${agent.label}`}>
-                  {check === "busy" ? "Testing…" : "Test connection"}
+                  <Words room="Test connection">{check === "busy" ? "Testing…" : "Test connection"}</Words>
                 </Button>
               </div>
             </Row>

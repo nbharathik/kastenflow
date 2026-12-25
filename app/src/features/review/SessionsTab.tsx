@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNews } from "../../lib/use-kept";
 import type { Checkpoint, CommitInfo, SessionInfo, Undone } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
+import { Words } from "../../ui/Words";
 import { useWorkspace } from "../workspace/store";
 import { CommitRow } from "./CommitRow";
 import { changesLeft, clock, sessionCommits, sessionSpan, undoneIds } from "./group";
@@ -157,7 +158,7 @@ function SessionRow({ session, commits, checkpoints, undone, onChanged, focus }:
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button type="button" className={BUTTON} disabled={busy !== null || left === 0} onClick={() => setAsking(true)}>
                   <Icon name="undo" className="size-4" />
-                  {busy === "undo" ? "Undoing…" : "Undo session"}
+                  <Words room="Undo session">{busy === "undo" ? "Undoing…" : "Undo session"}</Words>
                 </button>
                 <button type="button" className={BUTTON} disabled={busy !== null} onClick={() => void trust()}>
                   <Icon name="review" className="size-4" />

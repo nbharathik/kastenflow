@@ -70,6 +70,15 @@
   --motion-pop-from: 0.96;
 }
 
+/* What is pointed at or pressed looks so in the same frame; only the way back takes its time. While it is pressed, whatever has the wash of
+   the pointer (`--color-hover`) is one step darker, so a press shows on every button without a rule of its own. */
+:is(button, a, summary, [role="option"], [role="menuitem"]):not(:disabled):is(:hover, :active) {
+  transition-duration: 0s;
+}
+:is(button, a, summary, [role="option"], [role="menuitem"]):not(:disabled):active {
+  --color-hover: var(--color-selected);
+}
+
 /* A copy left behind by a panel that has closed (lib/presence.ts) plays
    its own exit only: nothing inside it moves again. */
 [data-ghost] * {

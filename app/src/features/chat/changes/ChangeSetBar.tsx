@@ -9,6 +9,7 @@ import "./changes.css";
 import { useState } from "react";
 
 import { Icon } from "../../../ui/Icon";
+import { Words } from "../../../ui/Words";
 import { BUTTON, Callout, ConfirmBar, PRIMARY } from "../../review/ui";
 import type { Thread } from "../thread";
 import { applyChanges, changesWords, discardChanges } from "./changes";
@@ -62,7 +63,7 @@ export function ChangeSetBar({ thread }: { thread: Thread }) {
             {open ? "Hide" : "Review"}
           </button>
           <button type="button" className={PRIMARY} disabled={waiting || busy !== null} title={waiting ? "Wait for the answer to finish" : "Write these changes to your notes, as one change"} onClick={() => void apply()}>
-            {busy === "apply" ? "Applying…" : "Apply"}
+            <Words room="Applying…">{busy === "apply" ? "Applying…" : "Apply"}</Words>
           </button>
           <button type="button" className={BUTTON} disabled={waiting || busy !== null} title={waiting ? "Wait for the answer to finish" : undefined} onClick={() => setAsking(true)}>
             Discard

@@ -12,6 +12,7 @@ import { inTauri } from "../../../lib/api";
 import type { BundleExported, BundlePlan } from "../../../lib/vault/bundle-types";
 import { Button } from "../../../ui/Button";
 import { Modal } from "../../../ui/Modal";
+import { Words } from "../../../ui/Words";
 import { FolderPicker } from "../../vaults/FolderPicker";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
@@ -176,7 +177,7 @@ export function ExportProject() {
           <>
             <Button onClick={close}>Cancel</Button>
             <Button tone="primary" disabled={busy || !plan || !dest.trim()} onClick={() => void write()}>
-              {busy ? "Exporting…" : "Export"}
+              <Words room="Exporting…">{busy ? "Exporting…" : "Export"}</Words>
             </Button>
           </>
         )}

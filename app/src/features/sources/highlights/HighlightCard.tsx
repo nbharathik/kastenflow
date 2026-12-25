@@ -9,6 +9,7 @@ import { useState, type MouseEvent } from "react";
 
 import type { Highlight, NoteMeta } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
+import { Words } from "../../../ui/Words";
 import { dragHighlights } from "../../workspace/drag";
 import { titleOf } from "../../workspace/names";
 import { howFrom, useWorkspace } from "../../workspace/store";
@@ -74,7 +75,7 @@ export function HighlightCard({ source, sourceTitle, highlight: h, card, showSou
           </button>
           <button type="button" onClick={copy} title="Copy as a quote">
             <Icon name={copied ? "check" : "copy"} className="size-3.5" />
-            {copied ? "Copied" : "Copy"}
+            <Words room="Copied">{copied ? "Copied" : "Copy"}</Words>
           </button>
           {!h.card && (
             <button type="button" className="is-strong" onClick={() => void useSources.getState().card(source, h.id)}>

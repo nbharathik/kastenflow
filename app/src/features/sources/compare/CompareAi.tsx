@@ -7,6 +7,7 @@
 import { useMemo, useState } from "react";
 
 import { Button } from "../../../ui/Button";
+import { Words } from "../../../ui/Words";
 import { openProviders } from "../../chat/actions";
 import { modelFor } from "../../chat/prefs";
 import { excerptsFor } from "../../chat/pdf-excerpts";
@@ -101,7 +102,7 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
       {passages === null ? (
         <div>
           <Button size="sm" disabled={loading || papers.length === 0} onClick={() => void show()}>
-            {loading ? "Reading the pages…" : "Show what would be sent"}
+            <Words room="Show what would be sent">{loading ? "Reading the pages…" : "Show what would be sent"}</Words>
           </Button>
           <p className="mt-1 text-12 text-muted">Nothing is sent until you have seen the pages and chosen to ask.</p>
         </div>

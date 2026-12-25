@@ -17,6 +17,7 @@ import { CheckResult } from "./providers/CheckResult";
 import { ModelField } from "./providers/ModelField";
 import { freeName, presetById, presetOf, type PresetId } from "./providers/presets";
 import { ServicePicker } from "./providers/ServicePicker";
+import { Words } from "../../../../ui/Words";
 
 export const DEFAULT_URLS: Record<ProviderKind, string> = { anthropic: "https://api.anthropic.com", openai: "https://api.openai.com/v1" };
 
@@ -239,7 +240,7 @@ export function ProviderForm({ provider, taken, onDone }: Props) {
       {check?.asked === asked && <CheckResult check={check.result} className="text-13" />}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className={`${BUTTON} mr-auto`} disabled={busy || checking || !isUrl(baseUrl) || !model.trim()} onClick={() => void test()}>
-          {checking ? "Testing…" : "Test connection"}
+          <Words room="Test connection">{checking ? "Testing…" : "Test connection"}</Words>
         </button>
         <button type="button" className={BUTTON} onClick={onDone}>
           Cancel

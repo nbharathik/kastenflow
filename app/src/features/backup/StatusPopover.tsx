@@ -6,6 +6,7 @@ import { useState, type RefObject } from "react";
 
 import type { CarryOn } from "../../lib/vault/backup-types";
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
 import { showInFolder } from "../workspace/page/page-file";
 import { Popup } from "../pages/page/Popup";
 import { useVaultStatus } from "../workspace/status";
@@ -113,7 +114,7 @@ export function StatusPopover({ anchor, side = "right", onClose }: { anchor?: Re
           <Problems view={view} busy={busy !== null} run={act} />
           <div className="flex flex-wrap gap-1.5 pt-1">
             <Button size="sm" tone={view.publicRepo ? "secondary" : "primary"} disabled={busy !== null} onClick={() => void guard("now", runBackUpNow)}>
-              {busy === "now" ? "Backing up…" : "Back up now"}
+              <Words room="Backing up…">{busy === "now" ? "Backing up…" : "Back up now"}</Words>
             </Button>
             <Button size="sm" disabled={busy !== null} onClick={() => void guard("latest", () => runGetLatest())}>
               Get latest

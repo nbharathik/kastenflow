@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { lazyNow } from "../../../lib/lazy-now";
 import { Icon } from "../../../ui/Icon";
+import { Words } from "../../../ui/Words";
 import { DiagramBeforeAfter } from "../../diagrams/ai/BeforeAfter";
 import { diffLines } from "../../review/diff";
 import { DiffStats, DiffView } from "../../review/DiffView";
@@ -80,7 +81,7 @@ export function ChangeSetView({ thread }: { thread: Thread }) {
             {stale.length === 1 ? "A file" : `${stale.length} files`} changed since the chat staged {stale.length === 1 ? "its" : "their"} change, in a way that cannot be put together with it: {stale.map((f) => f.title).join(", ")}. Nothing is written until that is settled.
           </p>
           <button type="button" className={`${BUTTON} mt-2`} disabled={busy} onClick={() => void recalc()}>
-            {busy ? "Recalculating…" : "Recalculate"}
+            <Words room="Recalculating…">{busy ? "Recalculating…" : "Recalculate"}</Words>
           </button>
         </Callout>
       )}
