@@ -13,7 +13,7 @@ import { Details } from "./Details.tsx";
 import { isPictureSlot } from "./choose.ts";
 import { hasFileDrag, hasImageDrag, pictureFiles } from "./drag.ts";
 import { keepFiles } from "./files.ts";
-import { FILTERS, type FilterId, narrow, usedIn, usesInDeck } from "./model.ts";
+import { FILTERS, type FilterId, isUnused, narrow, usedIn, usesInDeck } from "./model.ts";
 import { insertImage } from "./place.ts";
 import { Tile } from "./Tile.tsx";
 import { useImages } from "./useImages.ts";
@@ -36,6 +36,7 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
   const [filter, setFilter] = useState<FilterId>("all");
   const [picked, setPicked] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  const [trashing, setTrashing] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const viewport = useScrollWindow(scroller, ROW_HEIGHT);
@@ -145,11 +146,24 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
     void keep(files, "file");
   };
 
+  /** Moves images nothing uses to the host's trash; the host says so, and what stayed. */
+  const trash = (paths: string[]) => {
+    setTrashing(true);
+    (host.trashImages?.(paths) ?? Promise.resolve())
+      .catch((error: unknown) => host.notify?.(error instanceof Error ? error.message : String(error), "failed"))
+      .finally(() => {
+        setTrashing(false);
+        refresh();
+      });
+  };
+
   const choose = async () => {
     const files = pictureFiles(await pickFiles("image/*", true));
     if (files.length > 0) await keep(files, "file");
   };
 
+  // Unused is a claim about every page, board and deck: nothing is offered to the trash before the host has looked.
+  const canTrash = Boolean(host.trashImages && host.imageUsage && usage !== null && !trashing);
   const narrowed = query.trim() !== "" || filter !== "all";
   return (
     <aside
@@ -190,6 +204,11 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
         ))}
       </div>
 
+      {filter === "unused" && canTrash && shown.length > 1 ? (
+        <div className="ks-gal-all">
+          <TextButton onClick={() => trash(shown.map((image) => image.path))}>Move all {shown.length} to Trash</TextButton>
+        </div>
+      ) : null}
       <div className="ks-gal-scroll" ref={scroller}>
         {loading ? <p className="ks-gal-note">Loading images…</p> : null}
         {failed ? (
@@ -244,7 +263,7 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
         </p>
       </div>
 
-      {current ? <Details session={session} image={current} uses={usedIn(current, { deck: deckUses, usage, deckPath: host.deckPath })} known={usageKnown} onChange={replace} onAdd={() => add(current)} /> : null}
+      {current ? <Details session={session} image={current} uses={usedIn(current, { deck: deckUses, usage, deckPath: host.deckPath })} known={usageKnown} onChange={replace} onAdd={() => add(current)} onTrash={canTrash && isUnused(current, { usage, deck: deckUses }) ? () => trash([current.path]) : undefined} /> : null}
     </aside>
   );
 }

@@ -1,5 +1,6 @@
 import { type JSX, useMemo, useState } from "react";
 
+import { COMMON_LANGUAGES, languageLabel } from "../../languages.ts";
 import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { NumberField } from "../ui/Fields.tsx";
@@ -17,6 +18,12 @@ const CONTENT_CHOICES = [
   { keep: true, label: "Keep size", text: "Leave as it is" },
 ] as const;
 
+/** The common languages by name, with the deck's own among them whatever it is. */
+function languageChoices(own: string): { tag: string; label: string }[] {
+  const tags = own && !COMMON_LANGUAGES.includes(own) ? [own, ...COMMON_LANGUAGES] : COMMON_LANGUAGES;
+  return tags.map((tag) => ({ tag, label: languageLabel(tag) })).sort((a, b) => a.label.localeCompare(b.label, "en"));
+}
+
 /** How big a drawn ratio is at most, in pixels, in the dialog. */
 const SHAPE = 56;
 
@@ -28,10 +35,13 @@ function Shape({ w, h }: { w: number; h: number }): JSX.Element {
 
 /**
  * Page setup: the size of the slides. A preset (16:9, 16:10, 4:3, 1:1) or a width and height of one's own, in inches. Every
- * slide, the theme's layouts and its master are refitted to it as one step of undo.
+ * slide, the theme's layouts and its master are refitted to it as one step of undo. And the language the slides are written in.
  */
 export function PageSetupDialog({ session, onClose }: DialogProps): JSX.Element {
   const size = useEditorValue(session, (state) => state.deck.size);
+  const lang = useEditorValue(session, (state) => state.deck.lang ?? "");
+  const [language, setLanguage] = useState(lang);
+  const languages = useMemo(() => languageChoices(lang), [lang]);
   const presets = useMemo(() => presetSizes(), []);
   const now = presetOf(size, presets);
   const [choice, setChoice] = useState(now?.name ?? CUSTOM);
@@ -42,10 +52,11 @@ export function PageSetupDialog({ session, onClose }: DialogProps): JSX.Element 
   // What is on the slides is scaled with the page, or left as it is (same place and size) and only the theme is refitted.
   const [keep, setKeep] = useState(false);
   const apply = () => {
-    if (!unchanged) {
-      const size = choice === CUSTOM ? { w: custom.w, h: custom.h } : { preset: choice };
-      session.slides.setPageSize(keep ? { ...size, keepSize: true } : size);
-    }
+    const size = choice === CUSTOM ? { w: custom.w, h: custom.h } : { preset: choice };
+    session.slides.setPage({
+      ...(unchanged ? {} : { size: keep ? { ...size, keepSize: true } : size }),
+      ...(language === lang ? {} : { lang: language || null }),
+    });
     onClose();
   };
 
@@ -109,6 +120,17 @@ export function PageSetupDialog({ session, onClose }: DialogProps): JSX.Element 
             ? "What is on the slides stays where it is and as big as it is; only the theme is refitted, so new slides fit. Things may end up off the slide when it gets smaller. You can undo it."
             : "Every slide and the theme are refitted: boxes stretch with the slide, type follows its width, and pictures, turned things and circles keep their shape. Going to another size and back can leave pictures a little smaller. You can undo it."}
         </p>
+        <label className="ks-dg-language">
+          <span>Language</span>
+          <select className="ks-select" value={language} onChange={(event) => setLanguage(event.target.value)}>
+            <option value="">Not set</option>
+            {languages.map(({ tag, label }) => (
+              <option key={tag} value={tag}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
     </Dialog>
   );

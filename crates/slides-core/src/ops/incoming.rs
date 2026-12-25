@@ -135,6 +135,7 @@ impl Op for ReplaceDeck {
         }
         let Deck {
             title,
+            lang,
             size,
             theme,
             slides,
@@ -144,6 +145,7 @@ impl Op for ReplaceDeck {
             ..
         } = self.deck;
         cx.deck.title = title;
+        cx.deck.lang = lang;
         cx.deck.size = size;
         cx.deck.theme = theme;
         cx.deck.slides = slides;

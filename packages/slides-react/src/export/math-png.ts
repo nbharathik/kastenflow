@@ -9,6 +9,7 @@ import { hasFormula, mathSize, renderMath } from "../render/math.ts";
 import { colorOf } from "../theme/index.ts";
 import type { ExportJob } from "./job.ts";
 import { katexStyles } from "./katex-css.ts";
+import { PageReader } from "./page-text.ts";
 import { rasterize } from "./raster.ts";
 
 /** How many pixels a picture of a formula has to each unit of the slide. */
@@ -31,12 +32,12 @@ export function mathPicturesIn(expansion: Element | null): { name: string; w: nu
   return found;
 }
 
-/** The page of a formula: its markup, centred in a box of `w` x `h` units, at the formula's size and colour. Null when there is nothing to draw or KaTeX cannot read it. */
-export function mathPage(element: Extract<Element, { type: "math" }>, theme: Theme, w: number, h: number): string | null {
+/** The page of a formula: its markup, centred in a box of `w` x `h` units, at the formula's size (times `fit`) and colour. Null when there is nothing to draw or KaTeX cannot read it. */
+export function mathPage(element: Extract<Element, { type: "math" }>, theme: Theme, w: number, h: number, fit = 1): string | null {
   if (!hasFormula(element.latex)) return null;
   const rendered = renderMath(element.latex, element.inline === true, "html");
   if (!rendered.ok) return null;
-  const style = `width:${w}px;height:${h}px;font-size:${mathSize(element.fontSize)}px;color:${colorOf(theme, element.color ?? "text1")}`;
+  const style = `width:${w}px;height:${h}px;font-size:${mathSize(element.fontSize) * fit}px;color:${colorOf(theme, element.color ?? "text1")}`;
   return `<div class="ks-math" style="${style}">${rendered.html}</div>`;
 }
 
@@ -69,24 +70,33 @@ export async function mathPictures(deck: Deck, tools: MathPictureTools = {}): Pr
   const made = new Map<string, Uint8Array>();
   const formulas = deck.slides.flatMap((slide) => formulasIn(slide.elements).map((element) => ({ layout: slide.layout, element })));
   let done = 0;
-  for (const { layout, element } of formulas) {
-    job.signal?.throwIfAborted();
-    job.progress?.({ doing: "Drawing the formulas", done: done++, total: formulas.length });
-    let wanted: ReturnType<typeof mathPicturesIn>;
-    try {
-      wanted = mathPicturesIn(expand(deck.theme, layout, element));
-    } catch {
-      continue;
+  const reader = new PageReader();
+  try {
+    for (const { layout, element } of formulas) {
+      job.signal?.throwIfAborted();
+      job.progress?.({ doing: "Drawing the formulas", done: done++, total: formulas.length });
+      let wanted: ReturnType<typeof mathPicturesIn>;
+      try {
+        wanted = mathPicturesIn(expand(deck.theme, layout, element));
+      } catch {
+        continue;
+      }
+      for (const { name, w, h } of wanted) {
+        if (made.has(name)) continue;
+        const page = mathPage(element, deck.theme, w, h);
+        if (!page) continue;
+        const css = await styles(page);
+        if (!css) continue;
+        const rules = `${css}\n${MATH_PAGE_CSS}`;
+        // On a slide a formula may stand out of its box; a picture would cut it there, so it is made to fit.
+        const size = await reader.formulas(page, rules, w, h);
+        const fit = size ? Math.min(1, w / size.w, h / size.h) : 1;
+        const bytes = await raster((fit < 1 ? mathPage(element, deck.theme, w, h, fit) : null) ?? page, rules, w, h, scale);
+        if (bytes) made.set(name, bytes);
+      }
     }
-    for (const { name, w, h } of wanted) {
-      if (made.has(name)) continue;
-      const page = mathPage(element, deck.theme, w, h);
-      if (!page) continue;
-      const css = await styles(page);
-      if (!css) continue;
-      const bytes = await raster(page, `${css}\n${MATH_PAGE_CSS}`, w, h, scale);
-      if (bytes) made.set(name, bytes);
-    }
+  } finally {
+    reader.close();
   }
   return made;
 }

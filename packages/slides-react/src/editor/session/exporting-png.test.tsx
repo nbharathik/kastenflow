@@ -93,7 +93,8 @@ describe("exporting slides as a PDF", () => {
     const told: Progress[] = [];
     const { file } = await session.exports.pdf({ steps: "final" }, { progress: (now) => told.push(now) });
     expect(file.name).toBe("Tool use.pdf");
-    expect(new TextDecoder("latin1").decode(file.bytes).match(/\/Type \/Page /g)).toHaveLength(3);
+    // The pages are packed away in the file; each holds one picture, which is not.
+    expect(new TextDecoder("latin1").decode(file.bytes).match(/\/Filter \/DCTDecode/g)).toHaveLength(3);
     expect(told.filter((now) => now.total > 0)).toEqual([1, 2, 3].map((done) => ({ doing: "Drawing the slides", done, total: 3 })));
     expect(told.at(-1)?.doing).toBe("Writing the file");
   });

@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { textBox } from "../factory.ts";
-import { edit, mountDialogs } from "./test-kit.tsx";
+import { edit, mountDialogs, withSteps } from "./test-kit.tsx";
 
 afterEach(cleanup);
 
@@ -81,7 +81,9 @@ describe("Layouts", () => {
   });
 });
 
-describe("Print or save as PDF", () => {
+describe("Export, opened on a PDF", () => {
+  beforeEach(() => localStorage.clear());
+
   it("prints each slide once, without notes, unless told otherwise", async () => {
     const print = vi.fn();
     const kit = await mountDialogs({ dialog: "export", prepare: () => undefined });
@@ -93,7 +95,7 @@ describe("Print or save as PDF", () => {
 
   it("takes the choices made", async () => {
     const print = vi.fn();
-    const kit = await mountDialogs({ dialog: "export" });
+    const kit = await mountDialogs({ dialog: "export", prepare: withSteps });
     act(() => void (kit.ui.actions = { print }));
     fireEvent.click(screen.getByRole("radio", { name: "A page for every step of a slide that has steps" }));
     fireEvent.click(screen.getByLabelText("Speaker notes under each slide (handout)"));

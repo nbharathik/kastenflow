@@ -62,10 +62,10 @@ pub struct Refs {
     pub slides: Vec<String>,
 }
 
-fn write_text_defaults(x: &mut Xml) {
+fn write_text_defaults(x: &mut Xml, lang: &str) {
     x.open("p:defaultTextStyle");
     x.open("a:defPPr");
-    x.open("a:defRPr").attr("lang", "en-US").close();
+    x.open("a:defRPr").attr("lang", lang).close();
     x.close();
     for level in 1..=9 {
         x.open(&format!("a:lvl{level}pPr"))
@@ -119,7 +119,7 @@ pub fn write(deck: &Deck, pages: &[Page], refs: &Refs) -> Vec<u8> {
         .int("cx", 6_858_000)
         .int("cy", 9_144_000)
         .close();
-    write_text_defaults(&mut x);
+    write_text_defaults(&mut x, crate::cx::lang_of(deck));
     let sections = sections(deck, pages);
     if !sections.is_empty() {
         x.open("p:extLst");

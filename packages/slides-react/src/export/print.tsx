@@ -7,6 +7,7 @@ import type { Deck, Slide } from "@kasten-slides/wasm";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
+import { Notes } from "../present/notes.tsx";
 import { nothingToShow } from "../present/plan.ts";
 import type { ImageUrl } from "../render/index.ts";
 import { SlideBoundary, SlideView } from "../render/index.ts";
@@ -67,8 +68,8 @@ const cssFor = (deck: Deck, options: PrintOptions): string => {
     .ks-print-page { position: relative; width: ${w}px; height: ${h}px; overflow: hidden; break-after: page; page-break-after: always; background: #fff; }
     .ks-print-page:last-child { break-after: auto; page-break-after: auto; }
     .ks-print-slide { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-    .ks-print-notes { position: absolute; left: 48px; right: 48px; font: 13px/1.5 system-ui, sans-serif; color: #222; white-space: pre-wrap; overflow: hidden; }
-    .ks-print-notes h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #777; }
+    .ks-print-notes { position: absolute; left: 48px; right: 48px; font: 13px/1.5 system-ui, sans-serif; color: #222; overflow: hidden; }
+    .ks-print-notes > h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #777; }
   `;
 };
 
@@ -90,7 +91,7 @@ function Pages({ deck, options, imageUrl }: { deck: Deck; options: PrintOptions;
           {options.notes ? (
             <div className="ks-print-notes" style={{ top: 48 + deck.size.h * HANDOUT_SCALE + 32, bottom: 48 }}>
               <h4>Speaker notes, slide {page.number}</h4>
-              {page.slide.notes ?? ""}
+              <Notes markdown={page.slide.notes ?? ""} />
             </div>
           ) : null}
         </section>

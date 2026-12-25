@@ -165,7 +165,7 @@ use citations::AddCitation;
 use collapse::CollapseSlides;
 use comments::{AddDeckComment, ReplyDeckComment, ResolveDeckComment};
 use composites::ExpandComposite;
-use deck_words::{SetDeckFonts, SetDictionary};
+use deck_words::{SetDeckFonts, SetDictionary, SetLanguage};
 use diagram::AddDiagram;
 use elements::*;
 use footer::SetHeaderFooter;
@@ -282,6 +282,7 @@ registry![
     SetGuides,
     SetDictionary,
     SetDeckFonts,
+    SetLanguage,
     ReplacePicture,
     ReplaceAll,
     AcceptMarks,

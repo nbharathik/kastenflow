@@ -6212,6 +6212,13 @@
             "title": {
               "type": "string"
             },
+            "lang": {
+              "description": "The language the slides are written in (`da`, `en-GB`), for spelling, screen readers and exported files. Written only when one was picked.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "size": {
               "$ref": "#/$defs/Size"
             },
@@ -51710,6 +51717,30 @@
           "required": [
             "family",
             "src"
+          ]
+        }
+      }
+    },
+    "output": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "null",
+      "type": "null"
+    }
+  },
+  {
+    "name": "set_language",
+    "about": "Name the language the deck is written in, for spelling, screen readers and exported files. `lang` is a language tag (da, en-GB, zh-Hant); left out or empty, the deck names none.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "SetLanguage",
+      "description": "Names the language the deck is written in.",
+      "type": "object",
+      "properties": {
+        "lang": {
+          "description": "A language tag such as `da`, `en-GB` or `zh-Hant`; left out or empty, the deck names none.",
+          "type": [
+            "string",
+            "null"
           ]
         }
       }

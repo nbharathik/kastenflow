@@ -21,9 +21,24 @@ use slides_core::{Anchor, Element, Side};
 use crate::import::cx::Cx;
 use crate::import::dom::Node;
 
+/// Whether a shape is a slide's number that an export of ours took from the master: it is not the slide's own.
+fn drawn_by_master(node: &Node) -> bool {
+    let ours =
+        |n: &Node| n.name == "a:rPr" && n.attr("bmk") == Some(crate::text::run::MASTER_NUMBER);
+    node.name == "p:sp" && {
+        let mut open: Vec<&Node> = vec![node];
+        let mut found = false;
+        while let Some(next) = open.pop() {
+            found |= ours(next);
+            open.extend(next.elements());
+        }
+        found
+    }
+}
+
 /// Converts what a shape tree (or group, or alternate content) holds, in order.
 pub fn children(cx: &mut Cx, parent: &Node) -> Vec<Element> {
-    let items: Vec<&Node> = parent.elements().collect();
+    let items: Vec<&Node> = parent.elements().filter(|n| !drawn_by_master(n)).collect();
     let mut out = Vec::new();
     let mut at = 0;
     while at < items.len() {

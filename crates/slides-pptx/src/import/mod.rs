@@ -332,6 +332,7 @@ pub fn import(bytes: &[u8], options: &ImportOptions) -> Result<Imported, ImportE
         format_version: slides_core::FORMAT_VERSION,
         id: imp.id(DECK),
         title: String::new(),
+        lang: None,
         size: Size {
             w,
             h,

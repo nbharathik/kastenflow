@@ -98,7 +98,7 @@ fn write_text_styles(x: &mut Xml, cx: &mut Cx) {
     x.close();
     x.open("p:otherStyle");
     x.open("a:defPPr");
-    x.open("a:defRPr").attr("lang", "en-US").close();
+    x.open("a:defRPr").attr("lang", cx.lang()).close();
     x.close();
     for level in 0..9 {
         write_level(
@@ -112,6 +112,11 @@ fn write_text_styles(x: &mut Xml, cx: &mut Cx) {
     }
     x.close();
     x.close();
+}
+
+/// Whether the master and the layouts draw the slide number: the deck has numbers, and they are not on the slides themselves.
+pub fn draws_number(cx: &Cx) -> bool {
+    cx.deck.present.slide_numbers && !cx.shared.plain_numbers
 }
 
 /// The master part. Its layouts are `rId1` to `rIdN` in order, and its theme the one after.
@@ -146,7 +151,7 @@ pub fn write(cx: &mut Cx, layouts: usize) -> Vec<u8> {
         .theme
         .master
         .iter()
-        .filter(|e| cx.deck.present.slide_numbers || !shows_field(e, "slideNumber"))
+        .filter(|e| draws_number(cx) || !shows_field(e, "slideNumber"))
         // The section is written on the slides themselves: it is another on each.
         .filter(|e| !shows_field(e, SECTION_FIELD))
         .cloned()

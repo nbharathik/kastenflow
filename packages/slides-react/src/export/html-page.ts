@@ -13,6 +13,8 @@ const PAGE_CSS = "html,body{margin:0;height:100%;background:#000}body{overflow:h
 
 export interface PageParts {
   title: string;
+  /** The language of its words; English when the deck does not say. */
+  lang?: string | undefined;
   /** All the styles, as text. */
   css: string;
   /** The stage: the `.reveal` element of the slides. */
@@ -29,10 +31,10 @@ export interface PageParts {
  * The page in pieces, one after the other. Each picture is a piece of its own, so that a page of many large pictures is never one string:
  * a browser has no room for a very long one, and each copy of it would take as much memory again.
  */
-export function pagePieces({ title, css, slides, data, pictures, script }: PageParts): BlobPart[] {
+export function pagePieces({ title, lang = "en", css, slides, data, pictures, script }: PageParts): BlobPart[] {
   const before = [
     "<!doctype html>",
-    '<html lang="en">',
+    `<html lang="${escapeHtml(lang)}">`,
     "<head>",
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',

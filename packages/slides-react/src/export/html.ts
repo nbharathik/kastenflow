@@ -7,9 +7,10 @@ import { createElement } from "react";
 
 import { toEmbedUrl } from "../embed/embed-url.ts";
 import type { DeliveredFile, SlidesHost } from "../editor/host.ts";
+import { deckLanguage } from "../languages.ts";
 import notesCss from "../present/notes.css?raw";
 import { fxPlanOf, hasFx } from "../present/fx-plan.ts";
-import { nothingToShow, planOf } from "../present/plan.ts";
+import { type Plan, nothingToShow, planOf } from "../present/plan.ts";
 import presentCss from "../present/present.css?raw";
 import { REVEAL_CSS } from "../present/reveal-css.ts";
 import scrollCss from "../present/scroll.css?raw";
@@ -29,6 +30,8 @@ export interface HtmlOptions {
   name?: string;
   /** Whether the speaker notes go in the file (for the page that scrolls). Off when left out: a page that is handed on is for an audience. */
   notes?: boolean;
+  /** The id of the only slide the page is to show, hidden or not. */
+  only?: string | undefined;
   /** For tests: the style sheets to read the renderer's rules and fonts from, instead of the page's. */
   sheets?: ArrayLike<CSSStyleSheet>;
 }
@@ -73,11 +76,20 @@ function embedAddresses(value: unknown): string[] {
 
 const TOO_LARGE = "The pictures in this deck are too large for one web page: it would be over 512 MB. Make the largest ones smaller and try again.";
 
+/** What is shown of a deck when one of its slides is asked for by itself, hidden or not: that slide, with the number it has. */
+function planOfOne(deck: Deck, id: string): Plan {
+  const shown = deck.slides.filter((slide) => !slide.hidden || slide.id === id);
+  const slides = shown.filter((slide) => slide.id === id).map((slide) => ({ ...slide, hidden: false, backup: false }));
+  return { deck: { ...deck, slides }, columns: [{ slides }], numbers: new Map([[id, shown.findIndex((slide) => slide.id === id) + 1]]), count: shown.length };
+}
+
 /** The deck as a web page. `host` gives the pictures the deck names; `job` hears how far it is, and can stop it. */
 export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" | "readImage">, options: HtmlOptions = {}, job: ExportJob = {}): Promise<HtmlExport> {
+  const whole = deck;
+  const plan = options.only ? planOfOne(whole, options.only) : planOf(whole);
+  deck = plan.deck;
   const nothing = nothingToShow(deck);
   if (nothing !== null) throw new Error(nothing);
-  const plan = planOf(deck);
   const warnings: ExportWarning[] = [];
   const { found, missing } = await readPictures(host, deck, job, roomFor(TOO_LARGE));
   for (const path of missing) warnings.push(told(`The picture ${path} could not be read, so its place is grey.`));
@@ -119,6 +131,7 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
   job.signal?.throwIfAborted();
   const pieces = pagePieces({
     title: deck.title,
+    lang: deckLanguage(deck),
     css: [REVEAL_CSS, presentCss, scrollCss, notesCss, slideCss, carried.css, math ?? ""].join("\n"),
     slides,
     script,

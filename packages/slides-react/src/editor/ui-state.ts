@@ -40,10 +40,12 @@ export type DialogName =
   | "video"
   | "table"
   | "link"
+  // File → Download: one dialog, opened on the PDF, on pictures, a web page, PowerPoint or the outline.
   | "export"
   | "png"
-  // File → Download → Web page: whether the speaker notes go in the file.
   | "web"
+  | "pptx"
+  | "outline"
   | "about"
   | "import"
   | "lint"
@@ -209,14 +211,17 @@ export interface ZoomIntent {
 export interface EditorActions {
   /** Presents the deck from its first slide or the one shown; `view: "scroll"` is the whole deck as a page with its notes, `presenter` also opens the presenter's window. */
   present?(from: "start" | "current", options?: { view?: "slides" | "scroll"; presenter?: boolean; rehearse?: boolean; show?: string }): void;
-  /** `notes` is for the web page: whether the speaker notes go in the file (they do not, unless asked). */
-  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean }): void;
+  /**
+   * `notes`: whether the speaker notes go in the file (not in a web page, unless asked). `steps` is for PowerPoint: what a slide with
+   * steps becomes. `checked`: the person has seen what is missing from the deck and goes on.
+   */
+  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; steps?: "expand" | "final" | "animate"; scope?: PngOptions["scope"]; checked?: boolean }): void;
   /** Prints the deck (the browser's print dialog, where "Save as PDF" is a destination). */
   print?(options?: PrintOptions): void;
   /** Saves the deck as a PDF file: one slide to a page, edge to edge. */
-  pdf?(options: { steps: PrintOptions["steps"] }): void;
+  pdf?(options: { steps: PrintOptions["steps"]; scope?: PngOptions["scope"] }): void;
   /** Saves slides as PNG pictures: one file, or a zip file of them. */
-  png?(options: PngOptions): void;
+  png?(options: PngOptions, checked?: boolean): void;
   close?(): void;
   /**
    * Goes to the host's home for decks (a list of them), leaving this deck as it is. The title bar shows a Home button, and Alt+Home

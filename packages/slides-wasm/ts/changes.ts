@@ -74,6 +74,8 @@ export function applyChanges(deck: Deck, changes: Changes): Deck {
     if (changes.meta.sections.length > 0) next.sections = changes.meta.sections;
     else delete next.sections;
     // The slides put aside: written to the file only when there are some.
+    if (changes.meta.lang) next.lang = changes.meta.lang;
+    else delete next.lang;
     const archive = changes.meta.archive ?? [];
     if (archive.length > 0) next.archive = archive;
     else delete next.archive;

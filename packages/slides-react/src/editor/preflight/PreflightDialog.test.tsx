@@ -179,11 +179,11 @@ describe("the default actions of a window", () => {
   });
 });
 
-describe("the Print or save as PDF dialog", () => {
+describe("the export dialog, opened on a PDF", () => {
   it("shows the same check for a PDF, with a Show for each problem", async () => {
     const here = await open([missing]);
     act(() => here.ui.openDialog("export"));
-    const box = await dialog("Print or save as PDF");
+    const box = await dialog("Export");
     expect(await within(box).findByText(/gone\.png/)).toBeTruthy();
     expect(within(box).getByRole("button", { name: /^Show on slide 2/ })).toBeTruthy();
     expect(within(box).getByRole("button", { name: "Print…" })).toBeTruthy();

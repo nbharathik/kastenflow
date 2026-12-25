@@ -161,3 +161,26 @@ fn unknown_fields_of_a_font_survive_a_round_trip() {
     .expect("fonts");
     assert!(bytes(e.deck()).contains("\"licence\""));
 }
+
+#[test]
+fn the_language_is_set_and_taken_away_and_nothing_else_is_taken_for_one() {
+    let mut e = engine();
+    assert!(!bytes(e.deck()).contains("\"lang\""), "left out until set");
+    done(&mut e, "set_language", json!({ "lang": "da" }));
+    assert_eq!(e.deck().language(), Some("da"));
+    for bad in ["danish please", "x", "da_DK", "da-"] {
+        assert!(refused(&mut e, "set_language", json!({ "lang": bad })).contains(bad));
+    }
+    done(&mut e, "set_language", json!({}));
+    assert_eq!(e.deck().lang, None);
+}
+
+#[test]
+fn a_file_with_a_language_that_is_none_still_opens() {
+    let mut file: Value = serde_json::from_str(&bytes(engine().deck())).expect("json");
+    for bad in [json!("da_DK"), json!(7), json!(null)] {
+        file["lang"] = bad;
+        let deck: crate::model::Deck = serde_json::from_value(file.clone()).expect("a deck");
+        assert_eq!(deck.language(), None);
+    }
+}

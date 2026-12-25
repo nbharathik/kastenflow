@@ -51,15 +51,16 @@ export function defaultActions(session: EditorSession, host: SlidesHost, ui?: Ed
     },
     pdf(options) {
       // The dialog that asks for it has already looked the deck over.
-      unless(noPages(), () => hand((job) => session.exports.pdf(options, job)));
+      unless(options.scope === "current" ? null : noPages(), () => hand((job) => session.exports.pdf(options, job)));
     },
-    png(options) {
+    png(options, checked) {
       // The slide being edited is drawn even when it is hidden.
-      unless(options.scope === "current" ? null : noPages(), () => hand((job) => session.exports.png(options, job), "png"));
+      unless(options.scope === "current" ? null : noPages(), () => hand((job) => session.exports.png(options, job), checked ? undefined : "png"));
     },
     exportAs(format, options) {
-      if (format === "html") unless(nothingToShow(session.deck), () => hand((job) => session.exports.html(options, job), format));
-      else if (format === "pptx" || format === "markdown") hand((job) => (format === "pptx" ? session.exports.pptx({}, job) : session.exports.markdown()), format);
+      const check = options?.checked ? undefined : format;
+      if (format === "html") unless(options?.scope === "current" ? null : nothingToShow(session.deck), () => hand((job) => session.exports.html(options, job), check));
+      else if (format === "pptx" || format === "markdown") hand((job) => (format === "pptx" ? session.exports.pptx(options, job) : session.exports.markdown(options)), check);
       else tell(`Export as ${format} is not available here yet.`);
     },
   };

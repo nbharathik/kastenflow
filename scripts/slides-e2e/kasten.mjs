@@ -62,6 +62,7 @@ export async function run({ browser, previewBase, shots, check }) {
         await page.getByRole("menuitem", { name: "File", exact: true }).first().click();
         await page.locator(".ks-popover").getByText("Download", { exact: true }).first().hover();
         await page.locator(".ks-popover").getByText("Microsoft PowerPoint (.pptx)").click();
+        await page.getByRole("button", { name: "Save PowerPoint" }).click();
       })(),
     ]);
     const file = join(shots, download.suggestedFilename());

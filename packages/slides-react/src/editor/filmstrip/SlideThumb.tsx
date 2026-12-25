@@ -63,7 +63,8 @@ const namesOf = (deck: Deck): string => (namesTalk(deck.theme) ? JSON.stringify(
 function sameDeck(a: Deck, b: Deck): boolean {
   return (
     a === b ||
-    (a.theme === b.theme &&
+    (a.lang === b.lang &&
+      a.theme === b.theme &&
       a.size.w === b.size.w &&
       a.size.h === b.size.h &&
       a.present.slideNumbers === b.present.slideNumbers &&
@@ -101,14 +102,14 @@ export function useImageUrl(session: EditorSession): ImageUrl {
 
 /**
  * The deck to draw thumbnails with. It stays the same object until the theme,
- * the size, the slide-number setting, the header and footer, a name the theme
+ * the size, the language, the slide-number setting, the header and footer, a name the theme
  * writes on its slides or the numbering of the citations changes, so that views of
  * single slides are not asked to draw again whenever any slide changes.
  */
 export function useThumbDeck(deck: Deck): Deck {
-  const { theme, size, present } = deck;
+  const { lang, theme, size, present } = deck;
   const footer = JSON.stringify(present.headerFooter ?? null);
   const works = numbering(deck);
   const names = namesOf(deck);
-  return useMemo(() => deck, [names, theme, size.w, size.h, present.slideNumbers, present.stepLabel, footer, works]);
+  return useMemo(() => deck, [names, lang, theme, size.w, size.h, present.slideNumbers, present.stepLabel, footer, works]);
 }

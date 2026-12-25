@@ -164,8 +164,15 @@ fn xml_that_points_at_nothing_kept_or_can_act_is_not_written() {
                     .any(|w| w.message.contains("no picture to show")),
             )
         });
-        assert_eq!(out, "", "{what}");
-        assert!(warned, "{what}: the element is reported as left out");
+        // None of what it held is written: a box says what it was.
+        assert!(
+            out.starts_with("<p:sp>") && out.contains("<a:t>"),
+            "{what}: {out}"
+        );
+        for held in ["hlinkClick", "p:script", "graphicFrame", "custGeom", "r:id"] {
+            assert!(!out.contains(held), "{what}: {out}");
+        }
+        assert!(warned, "{what}: the element is reported");
     }
 }
 
@@ -177,7 +184,10 @@ fn an_address_that_is_not_the_web_is_not_written_and_the_object_falls_back() {
     el.extra = Extra::new();
     kept.store(&mut el.extra);
     let out = with_cx(|cx| xml_of(cx, &Element::Raw(el)));
-    assert_eq!(out, "");
+    assert!(
+        out.contains("<a:t>") && !out.contains("graphicFrame") && !out.contains("host/share"),
+        "{out}"
+    );
 }
 
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
@@ -234,7 +244,10 @@ fn an_embedded_object_is_never_written_and_the_export_says_what_it_left_out() {
         "ppt/embeddings/oleObject1.bin",
         "oleObject",
     ));
-    assert_eq!(out, "", "the object is not written");
+    assert!(
+        out.starts_with("<p:sp>") && out.contains("<a:t>") && !out.contains("ole"),
+        "a box says what it was, and the object is not written: {out}"
+    );
     assert!(
         names.is_empty(),
         "nothing of it is in the package: {names:?}"
@@ -252,12 +265,12 @@ fn an_embedded_object_is_never_written_and_the_export_says_what_it_left_out() {
 
     // An object of another program is not written whatever its part says it is.
     let (out, names, _) = written_with(ole_object("image/png", "ppt/media/image9.png", "image"));
-    assert_eq!(out, "");
+    assert!(out.starts_with("<p:sp>") && !out.contains("ole"), "{out}");
     assert!(names.iter().all(|n| !n.contains("image9")), "{names:?}");
     // Nor when the part is a workbook: one that is not a chart's is an object of another program.
     let sheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     let (out, names, _) = written_with(ole_object(sheet, "ppt/embeddings/Sheet1.xlsx", "package"));
-    assert_eq!(out, "");
+    assert!(out.starts_with("<p:sp>") && !out.contains("ole"), "{out}");
     assert!(names.is_empty(), "{names:?}");
 }
 
@@ -363,6 +376,9 @@ fn a_hyperlink_is_written_back_and_a_linked_picture_is_not() {
                 .any(|w| w.message.contains("not a hyperlink")),
         )
     });
-    assert_eq!(out, "");
+    assert!(
+        out.contains("<a:t>") && !out.contains("r:link") && !out.contains("r:id"),
+        "{out}"
+    );
     assert!(warned);
 }

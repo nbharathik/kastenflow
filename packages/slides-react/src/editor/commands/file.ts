@@ -1,13 +1,12 @@
+import { DIALOG_OF, type ExportFormat } from "../exporting/choices.ts";
 import type { Command } from "./types.ts";
 
-type Format = "pptx" | "pdf" | "png" | "markdown" | "html";
-
-const download = (format: Format, label: string): Command => ({
+const download = (format: ExportFormat, label: string): Command => ({
   id: `file.export-${format}`,
   label,
   icon: "file-down",
-  // A PDF is made by printing, a picture has a size and a web page may carry the notes, so all three have choices to make first.
-  run: ({ ui }) => (format === "pdf" ? ui.openDialog("export") : format === "png" ? ui.openDialog("png") : format === "html" ? ui.openDialog("web") : ui.actions.exportAs?.(format)),
+  // One dialog for all of them, opened on this one: it shows what the file will be and has its few choices.
+  run: ({ ui }) => ui.openDialog(DIALOG_OF[format]),
 });
 
 /** File: what leaves the editor. */

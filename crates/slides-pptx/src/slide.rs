@@ -1,7 +1,7 @@
 //! A slide part: the background, then the elements in stacking order.
 
 use slides_core::resolve::Rect;
-use slides_core::{Background, Slide};
+use slides_core::{Background, Element, Slide};
 
 use crate::backing::Behind;
 use crate::cx::Cx;
@@ -54,6 +54,30 @@ pub(crate) fn write_background(x: &mut Xml, cx: &mut Cx, background: &Background
     x.close();
 }
 
+/// What the master and the slide's layout draw that shows the number of the slide, when a file has it on the slides
+/// themselves: a field there would count the pages of the file.
+fn number_elements(cx: &Cx) -> Vec<Element> {
+    if !(cx.shared.plain_numbers && cx.deck.present.slide_numbers) {
+        return Vec::new();
+    }
+    let theme = &cx.deck.theme;
+    let layout = theme.layout(&cx.layout);
+    let master = theme
+        .master
+        .iter()
+        .filter(|_| !layout.is_some_and(|l| l.hide_master));
+    let own = layout.into_iter().flat_map(|l| &l.elements);
+    let mut out: Vec<Element> = master
+        .chain(own)
+        .filter(|e| slides_core::shows_field(e, "slideNumber"))
+        .cloned()
+        .collect();
+    for element in &mut out {
+        element.base_mut().locked = true;
+    }
+    out
+}
+
 /// The slide part. `hidden` skips it when the show is played.
 pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     cx.ids.assign(&slide.elements);
@@ -81,10 +105,13 @@ pub fn write(cx: &mut Cx, slide: &Slide, hidden: bool) -> Vec<u8> {
     // So is the name of the section, which a master cannot fill in.
     let mut footer = slides_core::section_elements(cx.deck, slide);
     footer.extend(slides_core::footer_elements(cx.deck, slide));
-    if !footer.is_empty() {
-        cx.ids.assign(&footer);
-        write_all(&mut x, cx, &footer, &Env::default());
+    let numbers = number_elements(cx);
+    for (elements, master_number) in [(footer, false), (numbers, true)] {
+        cx.ids.assign(&elements);
+        cx.master_number = master_number;
+        write_all(&mut x, cx, &elements, &Env::default());
     }
+    cx.master_number = false;
     x.close();
     if let Some(tags) = &cx.tags {
         x.open("p:custDataLst");

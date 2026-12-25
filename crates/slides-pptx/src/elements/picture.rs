@@ -1,8 +1,8 @@
 //! Pictures: a `p:pic` whose box is the element's box and whose crop and mask
 //! are the element's. One that says it covers its box (the poster of a page or a
 //! video) is cut to the shape of the box, as it is on the slide, instead of being
-//! stretched to it. A picture that cannot be used is a grey box and a
-//! warning, never a failed export.
+//! stretched to it. A picture that cannot be used is a box that says what
+//! belongs there and a warning, never a failed export.
 
 use slides_core::{Adjust, Base, Crop, ImageEl, Mask, RawEl};
 
@@ -224,8 +224,60 @@ fn write_pic(
     x.close();
 }
 
-/// A grey box where a picture could not go.
-fn write_stand_in(x: &mut Xml, cx: &mut Cx, base: &Base, site: &Site) {
+/// What a thing is called where it cannot be shown: its description, its name, or `else_`.
+fn said(base: &Base, else_: &str) -> String {
+    [base.alt.as_deref(), base.name.as_deref()]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .find(|words| !words.is_empty())
+        .unwrap_or(else_)
+        .to_owned()
+}
+
+/// What a picture is called by its path: the name of the file, without its folders.
+fn file_of(path: &str) -> &str {
+    if math::is_formula(path) {
+        return "Formula";
+    }
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+/// What an object an import kept is, in a word for a person.
+fn kind_of(original: Option<&str>) -> &'static str {
+    match original.unwrap_or_default().trim_start_matches("pptx:") {
+        "chart" => "Chart",
+        "smartart" => "Diagram",
+        "table" => "Table",
+        "media" => "Film or sound",
+        "picture" => "Picture",
+        _ => "Object from another program",
+    }
+}
+
+/// The words of a box that stands in for something, in its middle.
+fn write_words(x: &mut Xml, cx: &mut Cx, words: &str) {
+    x.open("p:txBody");
+    x.open("a:bodyPr")
+        .attr("wrap", "square")
+        .attr("anchor", "ctr");
+    x.open("a:normAutofit").close();
+    x.close();
+    x.open("a:lstStyle").close();
+    x.open("a:p");
+    x.leaf("a:pPr", &[("algn", "ctr")]);
+    x.open("a:r");
+    x.open("a:rPr").attr("lang", cx.lang()).int("sz", 1200);
+    cx.color("text1").solid_fill(x, None);
+    x.close();
+    x.text_element("a:t", words);
+    x.close();
+    x.close();
+    x.close();
+}
+
+/// A box that says what belongs where a picture could not go.
+fn write_stand_in(x: &mut Xml, cx: &mut Cx, base: &Base, site: &Site, words: &str) {
     let Site {
         id, frame, opacity, ..
     } = site;
@@ -247,6 +299,7 @@ fn write_stand_in(x: &mut Xml, cx: &mut Cx, base: &Base, site: &Site) {
     x.open("a:noFill").close();
     x.close();
     x.close();
+    write_words(x, cx, words);
     x.close();
 }
 
@@ -315,8 +368,10 @@ fn place(
                     math::write_source(x, cx, base, site, latex);
                 }
                 _ => {
-                    cx.warn(format!("{reason}; a grey box is in its place"));
-                    write_stand_in(x, cx, base, site);
+                    cx.warn(format!(
+                        "{reason}; a grey box with its name is in its place"
+                    ));
+                    write_stand_in(x, cx, base, site, &said(base, file_of(path)));
                 }
             }
         }
@@ -349,7 +404,7 @@ pub fn write_image(x: &mut Xml, cx: &mut Cx, el: &ImageEl, site: &Site) {
     );
 }
 
-/// What an import could not understand: its preview picture, or nothing.
+/// What an import could not understand: its preview picture, or a box that says what it was.
 pub fn write_raw(x: &mut Xml, cx: &mut Cx, el: &RawEl, site: &Site) {
     match el
         .preview
@@ -366,10 +421,15 @@ pub fn write_raw(x: &mut Xml, cx: &mut Cx, el: &RawEl, site: &Site) {
             Fit::default(),
             None,
         ),
-        None => cx.warn(format!(
-            "content the import kept as `{}` has no picture to show, so it was left out",
-            el.original.as_deref().unwrap_or("raw")
-        )),
+        None => {
+            let kind = kind_of(el.original.as_deref());
+            cx.warn(format!(
+                "content the import kept as `{}` has no picture to show, so a box with its name is in its place",
+                el.original.as_deref().unwrap_or("raw")
+            ));
+            let site = Site { ph: None, ..*site };
+            write_stand_in(x, cx, &el.base, &site, &said(&el.base, kind));
+        }
     }
 }
 

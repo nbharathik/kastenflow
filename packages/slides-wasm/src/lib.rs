@@ -111,6 +111,7 @@ struct ExportOptions {
     notes: Option<bool>,
     include_hidden: Option<bool>,
     steps: Option<StepsOption>,
+    only: Option<String>,
 }
 
 /// An exported file and what could not be written exactly.
@@ -367,6 +368,7 @@ impl SlidesEngine {
                     Some(StepsOption::Animate) => slides_pptx::StepsMode::Animate,
                     None => defaults.steps,
                 },
+                only: options.only,
                 ..defaults
             },
             shared.as_deref(),

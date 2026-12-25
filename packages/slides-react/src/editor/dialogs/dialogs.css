@@ -384,6 +384,12 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+.ks-dg-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .ks-dg-sizes {
   display: flex;
   gap: 16px;

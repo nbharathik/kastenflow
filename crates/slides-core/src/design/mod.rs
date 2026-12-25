@@ -98,6 +98,7 @@ pub fn design_deck(deck: &Deck, name: &str) -> Result<Deck> {
         format_version: FORMAT_VERSION,
         id: "d-design".to_owned(),
         title: layout.label.clone(),
+        lang: deck.lang.clone(),
         size: deck.size.clone(),
         theme: deck.theme.clone(),
         slides: vec![slide],

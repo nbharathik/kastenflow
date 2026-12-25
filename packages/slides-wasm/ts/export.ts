@@ -10,10 +10,13 @@ export interface ExportOptions {
   includeHidden?: boolean;
   /**
    * What a slide with steps becomes: `expand` (the default) is a slide for each state, in order,
-   * titled "Title (2/5)" with the same words in its notes; `final` is one slide, as it stands
-   * after the last click.
+   * titled "Title (2/5)"; `final` is one slide, as it stands after the last click; `animate` is one
+   * slide with the clicks as PowerPoint animations, and a slide for each state where a step is one
+   * PowerPoint has no animation for. Slides keep the numbers they have in a talk either way.
    */
   steps?: "expand" | "final" | "animate";
+  /** Write this slide alone, by id, even when it is hidden. */
+  only?: string;
 }
 
 /** Something an export could not do exactly, and so did another way. */

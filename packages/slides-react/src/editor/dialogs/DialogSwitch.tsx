@@ -29,8 +29,6 @@ import { AboutDialog } from "./Notices.tsx";
 import { PageDialog } from "./PageDialog.tsx";
 import { PageSetupDialog } from "./PageSetupDialog.tsx";
 import { PresentingDialog } from "./PresentingDialog.tsx";
-import { PngDialog } from "./PngDialog.tsx";
-import { WebDialog } from "./WebDialog.tsx";
 import { RehearsalsDialog } from "./RehearsalsDialog.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { TableDialog } from "./TableDialog.tsx";
@@ -99,11 +97,15 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
     case "spelling":
       return <SpellingDialog {...props} />;
     case "export":
-      return <ExportDialog {...props} />;
+      return <ExportDialog key={dialog} {...props} format="pdf" />;
+    case "pptx":
+      return <ExportDialog key={dialog} {...props} format="pptx" />;
     case "png":
-      return <PngDialog {...props} />;
+      return <ExportDialog key={dialog} {...props} format="png" />;
     case "web":
-      return <WebDialog {...props} />;
+      return <ExportDialog key={dialog} {...props} format="html" />;
+    case "outline":
+      return <ExportDialog key={dialog} {...props} format="markdown" />;
     case "import":
       return <ImportDialog {...props} />;
     case "import-markdown":

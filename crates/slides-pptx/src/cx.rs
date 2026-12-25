@@ -31,6 +31,9 @@ pub struct Shared<'m> {
     pub slide_parts: HashMap<String, String>,
     /// The parts that `raw` elements from an import keep, to be added to the package.
     pub kept: Kept,
+    /// Whether the number of a slide is written on it as words, because a page's place in the file is not that number:
+    /// a slide before it is hidden, or written as several.
+    pub plain_numbers: bool,
 }
 
 impl<'m> Shared<'m> {
@@ -41,6 +44,7 @@ impl<'m> Shared<'m> {
             warnings: Vec::new(),
             slide_parts: HashMap::new(),
             kept: Kept::default(),
+            plain_numbers: false,
         }
     }
 }
@@ -97,10 +101,12 @@ pub struct Cx<'a, 'm> {
     pub layout: String,
     /// Whether the part is the master (or a layout), which has no slide number of its own.
     pub master: bool,
-    /// The slide's place in the file, from 1: what a slide-number field shows.
+    /// The slide's place among those shown, from 1: what a slide-number field shows.
     pub number: u32,
     /// The step being drawn; None draws every element as it is styled.
     pub step: Option<u32>,
+    /// Whether what is being written is a number the master would draw, written on the slide itself.
+    pub master_number: bool,
     /// Whether the clicks of the slide are written as animations (`StepsMode::Animate`).
     pub animate: bool,
     /// The relationship to the part that holds the page's tags, if it has any.
@@ -123,7 +129,17 @@ pub struct Cx<'a, 'm> {
     fields: u32,
 }
 
+/// The language the deck's text is marked with, which decides spelling and hyphenation in PowerPoint.
+pub fn lang_of(deck: &Deck) -> &str {
+    deck.language().unwrap_or("en-US")
+}
+
 impl<'a, 'm> Cx<'a, 'm> {
+    /// The language of the text (see `lang_of`).
+    pub fn lang(&self) -> &'a str {
+        lang_of(self.deck)
+    }
+
     pub fn new(deck: &'a Deck, shared: &'a mut Shared<'m>) -> Cx<'a, 'm> {
         Cx {
             deck,
@@ -134,6 +150,7 @@ impl<'a, 'm> Cx<'a, 'm> {
             element: None,
             layout: String::new(),
             master: false,
+            master_number: false,
             number: 1,
             step: None,
             animate: false,

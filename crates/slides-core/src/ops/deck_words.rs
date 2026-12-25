@@ -7,7 +7,7 @@ use ts_rs::TS;
 
 use super::{Cx, Op, Scope, op_types};
 use crate::error::{Error, Result};
-use crate::model::{Deck, DeckFont};
+use crate::model::{Deck, DeckFont, is_language};
 
 /// The most words a deck's dictionary holds, and the longest one is.
 pub const MOST_WORDS: usize = 2000;
@@ -78,6 +78,42 @@ op_types! {
     pub struct SetDeckFonts {
         /// Every font file of the deck, replacing the ones it has: {family, src (a file under assets/), bold?, italic?, embeddable?}.
         pub fonts: Vec<DeckFont>,
+    }
+}
+
+op_types! {
+    /// Names the language the deck is written in.
+    pub struct SetLanguage {
+        /// A language tag such as `da`, `en-GB` or `zh-Hant`; left out or empty, the deck names none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub lang: Option<String>,
+    }
+}
+
+impl Op for SetLanguage {
+    type Output = ();
+    const NAME: &'static str = "set_language";
+    const ABOUT: &'static str = "Name the language the deck is written in, for spelling, screen readers and exported files. `lang` is a language tag (da, en-GB, zh-Hant); left out or empty, the deck names none.";
+
+    fn scope(&self, _: &Deck) -> Scope {
+        Scope::default().with_meta()
+    }
+
+    fn run(self, cx: &mut Cx) -> Result<()> {
+        let tag = self
+            .lang
+            .as_deref()
+            .map(str::trim)
+            .filter(|tag| !tag.is_empty());
+        if let Some(tag) = tag
+            && !is_language(tag)
+        {
+            return Err(Error::invalid(format!(
+                "\"{tag}\" is not a language. Write a tag such as da, en-GB or zh-Hant."
+            )));
+        }
+        cx.deck.lang = tag.map(str::to_owned);
+        Ok(())
     }
 }
 

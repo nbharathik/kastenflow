@@ -11,6 +11,7 @@ import type { HtmlExport, HtmlOptions } from "./export/html.ts";
 export { SlideView } from "./render/index.ts";
 export type { ImageUrl, SlideMode } from "./render/index.ts";
 export { slideTitle } from "./editor/dialogs/slide-title.ts";
+export { wordsOfElement } from "./editor/clipboard/words.ts";
 export { loadMeasurer, measureProbes } from "./editor/lint/measure.ts";
 export { DEFAULT_PNG, entryName, pngPages, slidePictures } from "./export/png.ts";
 export type { PngOptions, PngResult, PngScale, SlidePicture } from "./export/png.ts";

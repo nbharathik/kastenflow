@@ -91,6 +91,8 @@ export interface PngTools {
   signal?: AbortSignal | undefined;
   /** Told how many bytes each picture has, so that it can say when there are too many for a file. */
   weigh?: (bytes: number) => void;
+  /** Given each page as it is drawn, for a file that holds more of it than its picture. */
+  also?: (page: PrintPage, html: string, css: string) => Promise<void>;
   /** For a file that is worth nothing with a page missing: a page that cannot be drawn ends the export with these words, and is not left out. */
   missing?: (page: PrintPage) => string;
 }
@@ -138,7 +140,7 @@ function pagePictures(deck: Deck, read: PictureReader): (slide: Slide) => Promis
  * cannot draw is left out and told of; when it can draw none, that is an error.
  */
 export async function slidePictures(deck: Deck, options: PngOptions, tools: PngTools = {}): Promise<PngResult> {
-  const { images, read = async (path) => images?.get(path), current, raster = rasterize, styles = slideStyles, katex = katexStyles, progress, signal, weigh, missing: lost } = tools;
+  const { images, read = async (path) => images?.get(path), current, raster = rasterize, styles = slideStyles, katex = katexStyles, progress, signal, weigh, also, missing: lost } = tools;
   const pages = pngPages(deck, options, current);
   const nothing = nothingToShow(deck, pages.length);
   if (nothing !== null) throw new Error(nothing);
@@ -164,9 +166,11 @@ export async function slidePictures(deck: Deck, options: PngOptions, tools: PngT
       warnings.push(`The font ${font} could not be put in the pictures, so another font stands in for it.`);
     }
     const formulas = html.includes('class="katex') ? await katex(html) : null;
-    const bytes = await raster(html, formulas ? `${css}\n${formulas}` : css, deck.size.w, deck.size.h, options.scale);
+    const whole = formulas ? `${css}\n${formulas}` : css;
+    const bytes = await raster(html, whole, deck.size.w, deck.size.h, options.scale);
     if (bytes) {
       weigh?.(bytes.length);
+      await also?.(page, html, whole);
       pictures.push({ name: entryName(page, deck.slides.length, withStep), bytes, number: page.number });
     } else if (lost) {
       throw new Error(lost(page));

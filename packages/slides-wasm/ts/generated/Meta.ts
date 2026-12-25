@@ -7,7 +7,7 @@ import type { Size } from "./Size";
 /**
  * The parts of a deck that are neither slides nor theme.
  */
-export type Meta = { title: string, size: Size, sections: Array<Section>, present: Present, 
+export type Meta = { title: string, lang?: string | null, size: Size, sections: Array<Section>, present: Present, 
 /**
  * The slides put aside, as `Deck::archive` has them.
  */

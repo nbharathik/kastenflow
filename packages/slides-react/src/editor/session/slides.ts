@@ -20,6 +20,9 @@ export function blankLayoutOf(deck: Deck): string | undefined {
   return (layouts.find((layout) => layout.name === BLANK) ?? layouts.find((layout) => layout.placeholders.length === 0))?.name;
 }
 
+/** The size of every slide: a preset (`16:9`, `4:3` ...) or a width and height in slide units. `keepSize` leaves what is on the slides as it is. */
+type PageSize = ({ preset: string } | { w: number; h: number }) & { keepSize?: boolean };
+
 /** What a new section is called until the person names it. */
 export const NEW_SECTION = "Untitled section";
 
@@ -146,8 +149,19 @@ export class SlideCommands {
   }
 
   /** Changes the size of every slide, refitting what is on them and the theme: a preset (`16:9`, `4:3` ...) or a width and height in slide units. With `keepSize` what is on the slides keeps its place and size, and only the theme is refitted. */
-  setPageSize(size: ({ preset: string } | { w: number; h: number }) & { keepSize?: boolean }): void {
+  setPageSize(size: PageSize): void {
     this.s.run(() => this.s.core.apply("set_page_size", size));
+  }
+
+  /** What Page setup changes, as one step: the size, the language (null for none), or both. */
+  setPage({ size, lang }: { size?: PageSize; lang?: string | null }): void {
+    if (lang === undefined) {
+      if (size) this.setPageSize(size);
+      return;
+    }
+    const operations: Parameters<EditorSession["core"]["applyBatch"]>[0] = [["set_language", { ...(lang ? { lang } : {}) }]];
+    if (size) operations.unshift(["set_page_size", size]);
+    this.s.run(() => this.s.core.applyBatch(operations));
   }
 
   setLayout(layout: string, slide: string = this.s.state.slideId): void {

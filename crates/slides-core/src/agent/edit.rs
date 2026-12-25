@@ -112,6 +112,7 @@ pub(super) const EDITOR_ONLY: &[&str] = &[
     "acknowledge_source",
     "set_dictionary",
     "set_deck_fonts",
+    "set_language",
 ];
 
 /// Whether an assistant's batch may not hold the operation.

@@ -1,6 +1,7 @@
 import { type Deck, type Element, type Slide, expandComposite, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
 import { type CSSProperties, type JSX, memo, useMemo, useState, useSyncExternalStore } from "react";
 
+import { deckLanguage } from "../languages.ts";
 import { FitPeers } from "../text/fit-peers.ts";
 import { colorOf, fontStack, layoutOf } from "../theme/index.ts";
 import { citedOrder, holdsCitation } from "./citations.ts";
@@ -130,6 +131,7 @@ export const SlideView = memo(function SlideView({ deck, slide, number, count, s
   return (
     <div
       className={classes("ks-slide", className)}
+      lang={deckLanguage(deck)}
       data-mode={mode}
       data-slide={slide.id}
       style={{

@@ -207,6 +207,7 @@ export type * from "./SetDeckFonts.ts";
 export type * from "./SetDictionary.ts";
 export type * from "./SetGuides.ts";
 export type * from "./SetHeaderFooter.ts";
+export type * from "./SetLanguage.ts";
 export type * from "./SetLayout.ts";
 export type * from "./SetLayoutDesign.ts";
 export type * from "./SetLayoutOutput.ts";
