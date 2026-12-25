@@ -48,7 +48,7 @@ fn extension(kind: FileKind) -> &'static str {
 
 /// `text` with the path `old` named `new` instead, where `old` is a whole
 /// path and not the start of a longer name.
-pub(in crate::engine) fn renamed(text: &str, old: &str, new: &str) -> String {
+pub(crate) fn renamed(text: &str, old: &str, new: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find(old) {

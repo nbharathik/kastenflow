@@ -412,14 +412,15 @@ pub struct BatchArgs {
     /// edit_page (at most one per page; its block ids are those before the
     /// batch), set_parent, reorder_children, set_tag_views, set_view_order,
     /// update_tag_schema (only for a tag with no schema yet; the batch waits
-    /// for review). Name notes that exist already; a later change cannot name
-    /// a note the batch makes.
+    /// for review), animation (`make`, for pages; changes after it show it by
+    /// its title: `![words](animation:Its title)`). Name notes that exist
+    /// already; a later change cannot name a note the batch makes.
     pub ops: Vec<BatchItem>,
     /// Why.
     pub reason: Option<String>,
 }
 
-#[derive(Debug, serde::Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, serde::Serialize, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct BatchItem {

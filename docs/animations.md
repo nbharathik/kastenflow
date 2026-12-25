@@ -118,6 +118,8 @@ review shows the picture and the code. A program an agent wrote waits for your A
 and while the app is closed, the file has a plain picture that says "Not drawn yet". A file that came from elsewhere is never run for
 an agent.
 
+With `batch` an agent makes a whole page with its animations, at most five, in one change and one undo.
+
 On a slide it is the same tool. There a program that does not run is not placed, and the slide and the vault stay as they were.
 KastenFlow has to be open, because its window is what runs the program. The file and the change to the slide are one step to undo.
 

@@ -281,3 +281,108 @@ fn help_is_short_and_has_examples() {
     let one = run(&k, &s, json!({ "action": "help", "example": "sorting" })).unwrap();
     assert!(one.value["code"].as_str().unwrap().contains("step("));
 }
+
+fn batch(k: &Kasten, s: &Session, ops: Value) -> Result<Called, String> {
+    call_full(k, s, Writes::Direct, None, "batch", json!({ "ops": ops }))
+}
+
+fn made(title: &str, code: &str) -> Value {
+    json!({ "tool": "animation", "args": { "action": "make", "title": title, "code": code } })
+}
+
+fn page_with(markdown: &str) -> Value {
+    json!({ "tool": "create_note", "args": { "type": "page", "title": "How search works", "body": markdown } })
+}
+
+#[test]
+fn a_batch_makes_a_page_with_its_animation_and_one_undo_takes_both_back() {
+    let (v, k, s) = open();
+    let seen = Seen::default();
+    let _app = app(&v.0, &seen);
+    let before = k.log(None, 1000).unwrap().len();
+    let told = batch(
+        &k,
+        &s,
+        json!([
+            made("Search", CODE),
+            page_with("Look at it:\n\n![A circle](animation:Search)\n"),
+        ]),
+    )
+    .unwrap();
+    assert_eq!(told.value["status"], "done", "{}", told.value);
+    assert_eq!(told.images.len(), 1);
+    let said = &told.value["animations"][0];
+    assert_eq!((&said["change"], &said["drawn"]), (&json!(1), &json!(true)));
+    assert_eq!(said["warnings"][0]["line"], 1);
+    let page = told.value["result"]["results"][1]["path"].as_str().unwrap();
+    assert!(text(&v, page).contains(&format!("![A circle](/{FILE})")));
+    assert!(animation::read(&text(&v, FILE)).unwrap().is_drawn());
+    assert_eq!(k.log(None, 1000).unwrap().len(), before + 1, "one change");
+    assert_eq!(k.asset_usage(FILE).unwrap().notes.len(), 1);
+
+    k.undo_session(&s.id, Instant::now()).unwrap();
+    assert!(!v.0.join(FILE).exists() && !v.0.join(page).exists());
+}
+
+#[test]
+fn a_batch_that_cannot_be_made_runs_no_program_and_leaves_nothing() {
+    let (v, k, s) = open();
+    let seen = Seen::default();
+    let _app = app(&v.0, &seen);
+    let show = page_with("![A](animation:Search)");
+    for (ops, says) in [
+        (
+            json!([show, made("Search", CODE)]),
+            "Put the change that makes it first",
+        ),
+        (json!([made("Other", CODE), show]), "“Search”"),
+        (
+            json!([made("Search", CODE), made("search", CODE)]),
+            "same title",
+        ),
+        (
+            json!([made("Search", CODE), { "tool": "trash_note", "args": {} }]),
+            "cannot be part of a batch",
+        ),
+        (
+            json!([{ "tool": "animation", "args": { "action": "look", "path": FILE } }]),
+            "a call of its own",
+        ),
+        (
+            json!([{ "tool": "animation", "args": { "action": "make", "title": "A", "code": "x();", "deck": "a", "slide": "1" } }]),
+            "a call of its own",
+        ),
+        (
+            json!(
+                (0..6)
+                    .map(|n| made(&format!("A {n}"), CODE))
+                    .collect::<Vec<_>>()
+            ),
+            "at most 5",
+        ),
+    ] {
+        let why = batch(&k, &s, ops).err().unwrap();
+        assert!(why.contains(says), "{why}");
+        assert!(why.contains("Nothing in the batch was changed"), "{why}");
+    }
+    assert!(seen.lock().unwrap().is_empty(), "no program was run");
+    // A failure half way takes the picture back too.
+    k.fail_batch_after(1);
+    assert!(batch(&k, &s, json!([made("Search", CODE), show])).is_err());
+    assert!(!v.0.join(FILE).exists());
+}
+
+#[test]
+fn a_batch_with_the_app_closed_or_changes_held_back_still_shows_its_animation() {
+    let (v, k, s) = open();
+    let set = Mutex::new(k.begin_changes(&s, Instant::now()));
+    let ops = json!({ "ops": [made("Search", CODE), page_with("![A](animation:Search)")] });
+    let held = call_full(&k, &s, Writes::Staged(&set), None, "batch", ops.clone()).unwrap();
+    assert_eq!(held.value["status"], "staged", "{}", held.value);
+    assert!(!v.0.join(FILE).exists());
+
+    let told = call_full(&k, &s, Writes::Direct, None, "batch", ops).unwrap();
+    assert_eq!(told.value["animations"][0]["drawn"], false);
+    assert!(text(&v, FILE).contains("Not drawn yet"));
+    assert_eq!(sent::to_draw(&k), [FILE]);
+}

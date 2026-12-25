@@ -4,8 +4,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use kasten_core::Instant;
 use kasten_core::agent::Session;
+use kasten_core::{Instant, Kasten};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::service::{RequestContext, RoleServer};
@@ -14,7 +14,7 @@ use slides_core::agent::base64_encode;
 
 use crate::params_animation::{AnimationAction, AnimationArgs};
 use crate::server::{KastenServer, done, failed};
-use crate::tools;
+use crate::tools::{self, Called};
 
 #[tool_router(router = animation_tools, vis = "pub")]
 impl KastenServer {
@@ -33,8 +33,25 @@ impl KastenServer {
                 .peek_session(&context)
                 .unwrap_or_else(|| Session::start("agent", Instant::now())),
         };
+        self.drawing(&context, move |k, cancel| {
+            tools::animation(k, &session, tools::Writes::Direct, cancel, a)
+        })
+        .await
+    }
+}
+
+impl KastenServer {
+    /// Runs what may have the app run a program: off the async threads, with the pictures in the answer.
+    pub(crate) async fn drawing<F>(
+        &self,
+        context: &RequestContext<RoleServer>,
+        work: F,
+    ) -> CallToolResult
+    where
+        F: FnOnce(&Kasten, Option<&AtomicBool>) -> kasten_core::Result<Called> + Send + 'static,
+    {
         let kasten = Arc::clone(&self.kasten);
-        // The client may withdraw the request while the program waits to be run.
+        // The client may withdraw the request while a program waits to be run.
         let withdrawn = Arc::new(AtomicBool::new(false));
         let watch = {
             let (token, withdrawn) = (context.ct.clone(), Arc::clone(&withdrawn));
@@ -43,9 +60,7 @@ impl KastenServer {
                 withdrawn.store(true, Ordering::SeqCst);
             })
         };
-        let direct = tools::Writes::Direct;
-        let work = move || tools::animation(&kasten, &session, direct, Some(&withdrawn), a);
-        let worked = tokio::task::spawn_blocking(work).await;
+        let worked = tokio::task::spawn_blocking(move || work(&kasten, Some(&withdrawn))).await;
         watch.abort();
         match worked {
             Ok(Ok(called)) => {

@@ -198,7 +198,7 @@ have selected in the app right now.
 | `apply_template` | yes | Fills an empty page from a template; a page that has text is refused. |
 | `set_task` | yes | Ticks or unticks one to-do in a note; a note that changed since is refused. A to-do that repeats ("every monday") gets its next one in the same change. |
 | `propose_edit` | yes | Sends a full rewrite of a note's body to your review queue. Agents are told to use it last. |
-| `batch` | yes | Up to 100 changes (1 MB) made as one, all or none, with one undo; one refusal refuses all. |
+| `batch` | yes | Up to 100 changes (1 MB) made as one, all or none, with one undo; one refusal refuses all. A batch can make a page together with its animation: a change after the animation shows it as `![words](animation:Its title)`. |
 
 ## Edit a page by its blocks
 

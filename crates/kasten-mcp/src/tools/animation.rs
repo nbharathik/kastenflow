@@ -229,7 +229,7 @@ fn with_found(mut settings: Map<String, Value>, found: Map<String, Value>) -> Ma
     settings
 }
 
-fn is_on_slide(a: &AnimationArgs) -> bool {
+pub(super) fn is_on_slide(a: &AnimationArgs) -> bool {
     a.on_slide.is_some()
         || given(a.deck.as_deref()).is_some()
         || given(a.slide.as_deref()).is_some()
@@ -324,7 +324,16 @@ fn place_of(
     })))
 }
 
-fn make(k: &Kasten, s: &Session, writes: Writes, a: AnimationArgs) -> Result<Called> {
+/// A new animation that is not written yet: the change that makes it, and what the app said of its program.
+pub(super) struct Prepared {
+    pub(super) op: AgentOp,
+    asset: String,
+    hash: String,
+    checked: Checked,
+}
+
+/// The change that makes the animation the arguments describe, with a plain picture.
+pub(super) fn undrawn(k: &Kasten, writes: Writes, a: &AnimationArgs) -> Result<AgentOp> {
     let title = given(a.title.as_deref())
         .ok_or_else(|| invalid("A new animation needs a title"))?
         .to_owned();
@@ -335,38 +344,72 @@ fn make(k: &Kasten, s: &Session, writes: Writes, a: AnimationArgs) -> Result<Cal
         .ok_or_else(|| {
             invalid("A new animation needs its code. Ask with action help how it is written")
         })?;
-    let settings = settings_of(&a);
-    let file = animation::write(&NewAnimation {
-        settings: settings.clone(),
-        code: code.clone(),
-        still: Some(animation::undrawn_still(&settings)?),
-    })?;
     let asset = match writes {
         Writes::Direct => k.new_animation_path(&title, None)?,
         Writes::Staged(set) => k.new_animation_path(&title, Some(&locked(set)))?,
     };
-    let place = place_of(k, writes, &a, &title, &asset)?;
-    let checked = check(k, s, &file, None, (None, None))?;
-    let found = drawn_of(&checked);
-    let drawn = found.is_some();
-    let (still, settings) = match found {
-        Some((still, found)) => (Some(still), with_found(settings, found)),
-        None => (None, settings),
-    };
-    let hash = animation::code_hash(&code);
-    let op = AgentOp::MakeAnimation {
+    let place = place_of(k, writes, a, &title, &asset)?;
+    Ok(AgentOp::MakeAnimation {
+        settings: settings_of(a),
+        code,
+        still: None,
+        asset,
+        place,
+        reason: a.reason.clone(),
+    })
+}
+
+/// Has the app run the program of a new animation; its picture goes into the change.
+pub(super) fn prepared(k: &Kasten, s: &Session, mut op: AgentOp) -> Result<Prepared> {
+    let AgentOp::MakeAnimation {
         settings,
         code,
         still,
-        asset: asset.clone(),
-        place,
-        reason: a.reason,
+        asset,
+        ..
+    } = &mut op
+    else {
+        return Err(invalid("This makes no animation"));
     };
-    let out = agent_in(k, s, writes, |_| Ok(op))?;
-    let path = out["result"]["path"].as_str().unwrap_or(&asset).to_owned();
-    // What was run and has a mistake is not run again by itself.
-    sent::note(k, &path, &hash, !matches!(checked, Checked::Ran(_)));
-    Ok(answered(out, &checked, drawn))
+    let file = animation::write(&NewAnimation {
+        settings: settings.clone(),
+        code: code.clone(),
+        still: Some(animation::undrawn_still(settings)?),
+    })?;
+    let checked = check(k, s, &file, None, (None, None))?;
+    if let Some((drawn, found)) = drawn_of(&checked) {
+        *still = Some(drawn);
+        *settings = with_found(std::mem::take(settings), found);
+    }
+    Ok(Prepared {
+        asset: asset.clone(),
+        hash: animation::code_hash(code),
+        checked,
+        op,
+    })
+}
+
+impl Prepared {
+    /// Once it is written: notes it for the app, and says what the check found in `out`. `result` is what making it answered.
+    pub(super) fn written(&self, k: &Kasten, result: &Value, out: Value) -> Called {
+        let path = result["path"].as_str().unwrap_or(&self.asset);
+        // What was run and has a mistake is not run again by itself.
+        sent::note(
+            k,
+            path,
+            &self.hash,
+            !matches!(self.checked, Checked::Ran(_)),
+        );
+        let drawn = matches!(&self.op, AgentOp::MakeAnimation { still: Some(_), .. });
+        answered(out, &self.checked, drawn)
+    }
+}
+
+fn make(k: &Kasten, s: &Session, writes: Writes, a: AnimationArgs) -> Result<Called> {
+    let made = prepared(k, s, undrawn(k, writes, &a)?)?;
+    let out = agent_in(k, s, writes, |_| Ok(made.op.clone()))?;
+    let result = out["result"].clone();
+    Ok(made.written(k, &result, out))
 }
 
 /// The code with each edit made: every `old` must be there exactly once.

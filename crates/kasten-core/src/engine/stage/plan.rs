@@ -223,7 +223,9 @@ impl Kasten {
         let total = ops.len();
         let mut paths = Vec::new();
         let mut results = Vec::with_capacity(total);
+        let mut names = crate::batch::Renamed::default();
         for (index, op) in ops.iter().enumerate() {
+            let op = &names.told_in(op)?;
             let planned = self
                 .staged_refusals(set, op)
                 .and_then(|()| self.plan_op(set, op, now))
