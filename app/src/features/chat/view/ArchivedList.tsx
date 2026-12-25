@@ -6,10 +6,11 @@
 
 import "../history.css";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Menu, openRowMenu } from "../../../shell/Menu";
 import { Icon } from "../../../ui/Icon";
+import { focusIsLost } from "../../../ui/place";
 import { useWorkspace } from "../../workspace/store";
 import { useChat } from "../store";
 import { DeleteChat } from "./DeleteChat";
@@ -33,11 +34,13 @@ export function ArchivedList({ rows, active, onOpen }: { rows: ArchivedRow[]; ac
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<ArchivedRow | null>(null);
   const said = useSaid(query);
+  const section = useRef<HTMLDetailsElement>(null);
   if (rows.length === 0) return null;
   const shown = query.trim() ? rows.filter((row) => foundIn(row, query, said) !== null) : rows;
 
   const remove = async () => {
     setBusy(true);
+    const list = section.current?.closest(".kasten-chat-list");
     try {
       const result = await useChat.getState().deleteArchived(rows.map((row) => row.id));
       if (result.skipped.length > 0) useWorkspace.getState().toast(skippedSentence(result.skipped));
@@ -46,11 +49,13 @@ export function ArchivedList({ rows, active, onOpen }: { rows: ArchivedRow[]; ac
     } finally {
       setBusy(false);
       setAsking(false);
+      // The button that was pressed is gone, and the section with it when nothing was kept: the search above the list is next.
+      requestAnimationFrame(() => focusIsLost() && list?.querySelector("input")?.focus());
     }
   };
 
   return (
-    <details className="kasten-chat-archived">
+    <details ref={section} className="kasten-chat-archived">
       <summary>
         <Icon name="archive" className="size-3.5" />
         Archived ({rows.length})

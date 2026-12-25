@@ -16,6 +16,7 @@ import "./ai-panels.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Icon } from "../../../ui/Icon";
+import { focusIsLost, placeOf, returnTo } from "../../../ui/place";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import { ChangeSetBar } from "../changes/ChangeSetBar";
@@ -82,6 +83,11 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
   const composer = useRef<ComposerHandle>(null);
   const section = useRef<HTMLElement>(null);
   const asked = useRef(0);
+  // Closed, it gives the keyboard back to where it was before the panel took it.
+  useEffect(() => {
+    const from = placeOf(document.activeElement);
+    return () => void requestAnimationFrame(() => focusIsLost() && returnTo(from));
+  }, []);
   // An answer that no longer fits can ask its question in a new chat of this page, shown here.
   const links = useMemo(
     () => ({
