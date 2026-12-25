@@ -122,7 +122,7 @@ impl Kasten {
         // it again.
         let left_out = crate::backup::skip::read_list(self.vault.root());
         let paths: Vec<String> = history
-            .dirty()?
+            .dirty_and_remember()?
             .into_iter()
             .filter(|p| !waiting.contains(p))
             .filter(|p| !crate::backup::skip::already_left_out(self.vault.root(), &left_out, p))
