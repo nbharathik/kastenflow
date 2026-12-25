@@ -6,6 +6,7 @@ import { useTaskRows } from "../dashboard/task-rows";
 import { journalPath } from "../journal/feed";
 import { useTags } from "../tags/store";
 import { MemoryVault } from "../workspace/preview/memory-vault";
+import { usePageJump } from "../workspace/page/jump";
 import { useWorkspace } from "../workspace/store";
 import { Tasks } from "./TasksView";
 
@@ -87,6 +88,46 @@ describe("Tasks", () => {
     fireEvent.change(add, { target: { value: "Buy sunscreen" } });
     await act(async () => fireEvent.submit(add.closest("form")!));
     await expect.poll(async () => (await vault.read("projects/trip/_project.md")).text).toContain("- [ ] Buy sunscreen");
+  });
+
+  it("says so when the filters hide the to-do just added, and shows it on request", async () => {
+    render(<Tasks />);
+    await screen.findByRole("checkbox", { name: /Fix the bike/ });
+    const notices = () => useWorkspace.getState().toasts.filter((t) => t.text.includes("the filters hide"));
+    const add = screen.getByRole("textbox", { name: "Add a to-do" });
+    const put = async (text: string) => {
+      fireEvent.change(add, { target: { value: text } });
+      await act(async () => fireEvent.submit(add.closest("form")!));
+      await expect.poll(() => (add as HTMLInputElement).value).toBe("");
+    };
+    fireEvent.change(screen.getByRole("combobox", { name: "Day" }), { target: { value: "today" } });
+    await put(`Water the plants @${TODAY}`);
+    expect(notices()).toEqual([]);
+    await put("Call the plumber");
+    expect(notices().map((t) => t.text)).toEqual(["Added “Call the plumber”, which the filters hide"]);
+    await act(async () => void notices()[0]!.action!.run(() => {}));
+    expect(await screen.findByRole("checkbox", { name: "Call the plumber" })).toBeTruthy();
+  });
+
+  it("goes on to the next to-do when the ticked one leaves the list", async () => {
+    render(<Tasks />);
+    const box = await screen.findByRole("checkbox", { name: "Adapters" }, { timeout: 5000 });
+    const next = screen.getAllByRole("checkbox")[screen.getAllByRole("checkbox").indexOf(box) + 1]?.getAttribute("aria-label") ?? screen.getAllByRole("checkbox").at(-2)!.getAttribute("aria-label");
+    act(() => box.focus());
+    fireEvent.click(box);
+    await expect.poll(() => screen.queryByRole("checkbox", { name: "Adapters" }), { timeout: 5000 }).toBeNull();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(next);
+  });
+
+  it("opens the page at the to-do, with the pointer and with Enter", async () => {
+    render(<Tasks />);
+    const box = await screen.findByRole("checkbox", { name: "Adapters" }, { timeout: 5000 });
+    fireEvent.click(screen.getByRole("button", { name: "Adapters" }));
+    expect(useWorkspace.getState().place).toMatchObject({ view: "page", path: "projects/trip/pages/packing.md" });
+    expect(usePageJump.getState().jump).toMatchObject({ path: "projects/trip/pages/packing.md", find: ["Adapters"] });
+    usePageJump.setState({ jump: null });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(usePageJump.getState().jump).toMatchObject({ find: ["Adapters"] });
   });
 
   it("moves between to-dos with the arrows", async () => {

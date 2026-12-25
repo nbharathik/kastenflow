@@ -1,17 +1,18 @@
 // The Tasks list: to-dos in their groups, ticked in place.
 
-import { useMemo, type KeyboardEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, type KeyboardEvent } from "react";
 
 import { isDay, shortDay } from "../../lib/dates";
-import { todoName } from "../../lib/repeat";
+import { rowName } from "../../lib/repeat";
 import type { TaskRow } from "../../lib/vault/types";
 import { TaskDay } from "../dashboard/TaskDay";
 import { rowKeys } from "../dashboard/task-rows";
-import { tickTask } from "../dashboard/todo-actions";
+import { openTodo, tickTask } from "../dashboard/todo-actions";
 import { howFrom, howFromView, useWorkspace } from "../workspace/store";
 import type { Grouping, TaskGroup } from "./filters";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
+import { focusIsLost, giveFocus } from "../../ui/place";
 import { useReveal } from "../../ui/useReveal";
 
 interface Props {
@@ -29,6 +30,14 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
   // Thousands of to-dos draw in steps, as the reader scrolls to them.
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
   const { shown, more } = useReveal(total);
+  // A ticked to-do leaves the open ones, and the focus with it: it goes on to the one that takes its place.
+  const list = useRef<HTMLDivElement>(null);
+  const at = useRef(-1);
+  useLayoutEffect(() => {
+    if (at.current < 0 || !list.current || !focusIsLost()) return;
+    const boxes = boxesIn(list.current);
+    giveFocus(boxes[Math.min(at.current, boxes.length - 1)]);
+  }, [groups]);
   if (rows && groups.length === 0) {
     return (
       <p className="py-12 text-center text-14 text-muted">
@@ -46,7 +55,17 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
     return [{ ...g, rows: some }];
   });
   return (
-    <div onKeyDown={moveBetweenTodos}>
+    <div
+      ref={list}
+      onKeyDown={moveBetweenTodos}
+      onFocus={(event) => {
+        at.current = boxesIn(event.currentTarget).indexOf(event.target as HTMLInputElement);
+      }}
+      onBlur={(event) => {
+        // A box that is taken away says nothing here, or has nowhere to go.
+        if (event.relatedTarget) at.current = -1;
+      }}
+    >
       {drawn.map((g) => (
         <section key={g.key} className="kasten-tasks-group" aria-label={g.label}>
           <div className="kasten-tasks-group-head">
@@ -75,13 +94,15 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
   );
 }
 
+const boxesIn = (list: HTMLElement): HTMLInputElement[] => [...list.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+
 /** ↑ and ↓ move between the to-dos' boxes, Home and End to the first and
- * last; Space ticks the one with focus, as a checkbox does. */
+ * last; Space ticks the one with focus, as a checkbox does, and Enter opens its page. */
 function moveBetweenTodos(event: KeyboardEvent<HTMLDivElement>): void {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
   const target = event.target as HTMLElement;
   if (!(target instanceof HTMLInputElement) || target.type !== "checkbox") return;
-  const boxes = [...event.currentTarget.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+  const boxes = boxesIn(event.currentTarget);
   const at = boxes.indexOf(target);
   const next = event.key === "Home" ? 0 : event.key === "End" ? boxes.length - 1 : at + (event.key === "ArrowDown" ? 1 : -1);
   const box = boxes[Math.max(0, Math.min(boxes.length - 1, next))];
@@ -94,11 +115,14 @@ function moveBetweenTodos(event: KeyboardEvent<HTMLDivElement>): void {
 function Row({ row, by, today }: { row: TaskRow; by: Grouping; today: string }) {
   return (
     <li className={`kasten-tasks-row${row.done ? " is-done" : ""}`}>
-      <input type="checkbox" checked={row.done} aria-label={todoName(row.text)} onChange={() => void tickTask(row)} />
-      <span className="kasten-tasks-text">{todoName(row.text)}</span>
+      <input type="checkbox" checked={row.done} aria-label={rowName(row)} onChange={() => void tickTask(row)} onKeyDown={(e) => e.key === "Enter" && !e.repeat && openTodo(row, howFromView(e))} />
+      {/* For the pointer; from the keyboard Enter on the box does the same. */}
+      <button type="button" tabIndex={-1} data-ahead={row.path} title={`Open ${row.title}`} onClick={(e) => openTodo(row, howFromView(e))} className="kasten-tasks-text">
+        {rowName(row)}
+      </button>
       <TaskDay row={row} today={today} className="kasten-tasks-due" />
       {by !== "page" && (
-        <button type="button" data-ahead={row.path} onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))} className="kasten-tasks-from">
+        <button type="button" data-ahead={row.path} onClick={(e) => openTodo(row, howFromView(e))} className="kasten-tasks-from">
           <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {isDay(row.title) ? shortDay(row.title) : row.title}
         </button>
       )}
