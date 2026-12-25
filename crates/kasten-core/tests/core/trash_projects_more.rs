@@ -270,3 +270,125 @@ fn a_project_that_comes_back_under_a_new_name_keeps_agents_as_careful() {
     assert_eq!(back.meta.path, "projects/photo-organiser-2-2/_project.md");
     assert_eq!(mode(&k, "photo-organiser-2-2"), None);
 }
+
+#[test]
+fn a_project_in_the_trash_is_in_no_list_and_comes_back_with_its_links() {
+    const PLAN: &str = "projects/photo-organiser/pages/lens-plan.md";
+    const DECK: &str = "projects/photo-organiser/decks/lens-talk.deck";
+    const BOARD: &str = "projects/photo-organiser/boards/lens-map.canvas";
+    const OUTSIDE: &str = "library/shopping.md";
+    const PICTURE: &str = "assets/lens.png";
+    let (t, k) = open();
+    let root = t.vault.root();
+    let page = |id: &str, title: &str, body: &str| {
+        format!("---\nid: {id}\ntype: page\ntitle: {title}\n---\n{body}\n")
+    };
+    put(
+        root,
+        PLAN,
+        &page(
+            "01J8LENS000000000000000001",
+            "Lens plan",
+            "Compare the zonkameter.\n\n- [ ] Order a lens @2026-09-30\n\n![[lens.png]]",
+        ),
+    );
+    put(
+        root,
+        OUTSIDE,
+        &page(
+            "01J8LENS000000000000000002",
+            "Shopping",
+            "First [[projects/photo-organiser/pages/lens-plan|Lens plan]], then ![[lens-map.canvas]].",
+        ),
+    );
+    put(
+        root,
+        BOARD,
+        r#"{"nodes":[{"id":"a","type":"file","file":"projects/photo-organiser/pages/lens-plan.md","x":0,"y":0,"width":200,"height":100},{"id":"b","type":"file","file":"assets/lens.png","x":0,"y":200,"width":200,"height":100}],"edges":[]}"#,
+    );
+    put(
+        root,
+        DECK,
+        r#"{"version": 1, "title": "Lens talk", "slides": []}"#,
+    );
+    put(
+        root,
+        "library/wishes.canvas",
+        r#"{"nodes":[{"id":"a","type":"file","file":"projects/photo-organiser/pages/lens-plan.md","x":0,"y":0,"width":200,"height":100}],"edges":[]}"#,
+    );
+    let mut png = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+    png.extend([0; 32]);
+    fs::create_dir_all(root.join("assets")).unwrap();
+    fs::write(root.join(PICTURE), &png).unwrap();
+    k.reindex().unwrap();
+    k.commit_external().unwrap();
+
+    // Everywhere the project's things are listed, found, linked or used.
+    let seen = || -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        out.extend(k.list().unwrap().into_iter().map(|n| n.path));
+        out.extend(k.boards().unwrap().into_iter().map(|b| b.path));
+        out.extend(k.decks().unwrap().into_iter().map(|d| d.path));
+        out.extend(
+            k.tasks()
+                .unwrap()
+                .into_iter()
+                .map(|t| format!("to-do {}: {}", t.path, t.text)),
+        );
+        out.extend(
+            k.search("zonkameter", 20)
+                .unwrap()
+                .into_iter()
+                .map(|h| format!("found {}", h.path)),
+        );
+        out.extend(
+            k.backlinks(PLAN)
+                .unwrap()
+                .into_iter()
+                .map(|b| format!("link from {}", b.path)),
+        );
+        out.extend(
+            k.boards_with(PLAN)
+                .unwrap()
+                .into_iter()
+                .map(|b| format!("card on {}", b.path)),
+        );
+        for (picture, usage) in k.assets_usage().unwrap() {
+            out.push(format!("{picture} used {}", usage.count()));
+        }
+        out.sort();
+        out
+    };
+    let checked = || k.verify().unwrap().problems.len();
+    let (before, sound) = (seen(), checked());
+    for one in [
+        PLAN,
+        BOARD,
+        DECK,
+        "found projects/photo-organiser/pages/lens-plan.md",
+        "link from library/shopping.md",
+        "card on library/wishes.canvas",
+        "assets/lens.png used 2",
+    ] {
+        assert!(before.iter().any(|b| b == one), "{one} in {before:#?}");
+    }
+    let outside = fs::read(root.join(OUTSIDE)).unwrap();
+
+    let trashed = k.trash(&H, PAGE, NOW).unwrap();
+
+    let gone = seen();
+    let left: Vec<&String> = gone
+        .iter()
+        .filter(|s| s.contains("photo-organiser") || s.contains("lens.png"))
+        .collect();
+    assert_eq!(left, Vec::<&String>::new());
+    // A picture is the whole vault's: it stays, used nowhere.
+    assert_eq!(fs::read(root.join(PICTURE)).unwrap(), png);
+    assert_eq!(fs::read(root.join(OUTSIDE)).unwrap(), outside);
+
+    k.restore_trashed(&H, &trashed).unwrap();
+
+    assert_eq!(seen(), before);
+    assert_eq!(checked(), sound);
+    assert_eq!(fs::read(root.join(OUTSIDE)).unwrap(), outside);
+}
