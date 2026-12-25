@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 
 import { formatCount } from "../../lib/format-count";
 import { DAY_WORD_LABELS } from "../../lib/day-words";
+import { todoName } from "../../lib/repeat";
 import { useToday } from "../../lib/use-today";
 import { Segmented } from "../../ui/Segmented";
 import { projectTitle } from "../boards/store";
@@ -16,13 +17,14 @@ import { useTaskList } from "../dashboard/task-rows";
 import { titleOf } from "../workspace/names";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
-import { projects } from "../workspace/tree";
+import { dueAt } from "../../lib/due";
+import { noteAt, projects } from "../workspace/tree";
 import { ALL_TASKS, DUE_WORDS, filterTasks, groupTasks, placesOf, readDue, type DueFilter, type Grouping, type TaskFilter } from "./filters";
 import { TaskBoard } from "./TaskBoard";
 import { TaskGroups } from "./TaskGroups";
 import { Icon } from "../../ui/Icon";
 import { ViewFrame } from "../../ui/ViewFrame";
-import { AddTodo, type AddTarget } from "../dashboard/TodoList";
+import { AddTodo, type AddedTodo, type AddTarget } from "../dashboard/TodoList";
 
 type Mode = "list" | "board";
 interface Saved {
@@ -75,6 +77,12 @@ export function Tasks() {
   // A to-do added here goes to the project chosen, else today's journal.
   const project = projects(notes).find((p) => p.project && `project:${p.project}` === filter.where);
   const addTo = useMemo<AddTarget>(() => (project ? project.path : { key: "tasks:journal", find: () => useWorkspace.getState().ensureJournal() }), [project]);
+  /** One that the filters keep out of sight would seem lost. */
+  const sayIfHidden = (added: AddedTodo) => {
+    const row = { ...added, title: noteAt(notes, added.path)?.title ?? "", icon: null, line: 0, done: false, due: dueAt(added.text)?.day ?? null };
+    if (filterTasks([row], filter, today, weekStart).length > 0) return;
+    useWorkspace.getState().toast(`Added “${todoName(added.text)}”, which the filters hide`, { label: "Show all", run: () => change({ filter: ALL_TASKS }) });
+  };
   const open = (rows ?? []).filter((r) => !r.done).length;
   const late = (rows ?? []).filter((r) => !r.done && r.due && r.due < today).length;
 
@@ -87,8 +95,8 @@ export function Tasks() {
             Tasks
           </h1>
           <p className="mt-1 text-14 text-muted">
-            {rows ? `${formatCount(open)} open ${open === 1 ? "to-do" : "to-dos"}` : "Gathering to-dos…"}
-            {late > 0 && <span className="text-danger"> · {late} overdue</span>}
+            {mode === "board" ? "Notes tagged #task, by status" : rows ? `${formatCount(open)} open ${open === 1 ? "to-do" : "to-dos"}` : "Gathering to-dos…"}
+            {mode === "list" && late > 0 && <span className="text-danger"> · {late} overdue</span>}
           </p>
         </div>
         <Segmented label="Show tasks as" value={mode} onChange={(m) => change({ mode: m })} choices={[{ value: "list", label: "To-dos", icon: "tasks" }, { value: "board", label: "Board", icon: "kanban" }]} />
@@ -97,7 +105,7 @@ export function Tasks() {
       <div className="kasten-tasks-bar" role="toolbar" aria-label="Filters">
         <label className="ui-search">
           <Icon name="search" className="size-[15px]" />
-          <input type="search" value={filter.text} onChange={(e) => change({ filter: { ...filter, text: e.target.value } })} placeholder="Find a to-do…" aria-label="Find a to-do" />
+          <input type="search" value={filter.text} onChange={(e) => change({ filter: { ...filter, text: e.target.value } })} placeholder={mode === "board" ? "Find a task…" : "Find a to-do…"} aria-label={mode === "board" ? "Find a task" : "Find a to-do"} />
         </label>
         <select aria-label="Where" value={filter.where} onChange={(e) => change({ filter: { ...filter, where: e.target.value } })} className="kasten-tasks-select">
           {(mode === "board" ? places.filter((p) => p.value !== "journal") : places).map((p) => (
@@ -124,7 +132,7 @@ export function Tasks() {
 
       {mode === "list" && (
         <div className="kasten-todos mt-5">
-          <AddTodo target={addTo} />
+          <AddTodo target={addTo} onAdded={sayIfHidden} />
         </div>
       )}
 

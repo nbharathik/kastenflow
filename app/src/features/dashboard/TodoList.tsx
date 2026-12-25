@@ -4,7 +4,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { isDay, shortDay } from "../../lib/dates";
-import { todoName, withoutDay } from "../../lib/repeat";
+import { rowName, withoutDay } from "../../lib/repeat";
 import { useToday } from "../../lib/use-today";
 import type { TaskRow } from "../../lib/vault/types";
 import { ThoughtRow } from "../../capture/ThoughtRow";
@@ -14,7 +14,7 @@ import { howFromView, useWorkspace } from "../workspace/store";
 import { DashEmpty, MoreToggle } from "./DashCard";
 import { TaskDay } from "./TaskDay";
 import { byUrgency, listedDone, rowKeys, useTaskList } from "./task-rows";
-import { putTodos, tickTask } from "./todo-actions";
+import { openTodo, putTodos, tickTask } from "./todo-actions";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
 
@@ -104,7 +104,7 @@ interface TodoRowProps {
 }
 
 export function TodoRow({ row, today, showPage, timed = false }: TodoRowProps) {
-  const name = todoName(row.text);
+  const name = rowName(row);
   return (
     <li className={`kasten-todo${row.done ? " is-done" : ""}`}>
       <input type="checkbox" data-rove="" checked={row.done} aria-label={name} onChange={() => void tickTask(row)} />
@@ -114,7 +114,7 @@ export function TodoRow({ row, today, showPage, timed = false }: TodoRowProps) {
       </span>
       {!timed && <TaskDay row={row} today={today} className="kasten-todo-due" />}
       {showPage && (
-        <button type="button" className="kasten-todo-page" title={`Open ${row.title}`} onClick={(e) => useWorkspace.getState().openPath(row.path, howFromView(e))}>
+        <button type="button" className="kasten-todo-page" title={`Open ${row.title}`} onClick={(e) => openTodo(row, howFromView(e))}>
           <IconOrEmoji icon={isDay(row.title) ? lineIcon("journal") : row.icon || lineIcon("page")} /> {isDay(row.title) ? shortDay(row.title) : row.title}
         </button>
       )}
@@ -122,13 +122,16 @@ export function TodoRow({ row, today, showPage, timed = false }: TodoRowProps) {
   );
 }
 
+/** A to-do as it was added: its page and its words with their day. */
+export type AddedTodo = Pick<TaskRow, "path" | "text">;
+
 export type AddTarget = string | { key: string; find(): Promise<string | null> };
 
 /** A field that stays focused when the page it writes to reloads. */
 let refocus: { path: string; until: number } | null = null;
 
 /** "Add a to-do…": writes a to-do to the target page, or to that of the project it names. */
-export function AddTodo({ target }: { target: AddTarget }) {
+export function AddTodo({ target, onAdded }: { target: AddTarget; onAdded?(added: AddedTodo): void }) {
   const path = typeof target === "string" ? target : target.key;
   const [text, setText] = useState("");
   const busy = useRef(false);
@@ -157,6 +160,7 @@ export function AddTodo({ target }: { target: AddTarget }) {
           setText((now) => (now === text ? "" : now));
           field.reset();
           // It went where this list may not show it.
+          if (page) onAdded?.({ path: page, text: line });
           if (named && named !== path) useWorkspace.getState().toast(`Added to “${project.title}”`, { label: "Open", run: () => useWorkspace.getState().openPath(named) });
         })();
       }}

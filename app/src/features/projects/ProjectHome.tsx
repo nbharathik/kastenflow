@@ -8,6 +8,7 @@ import "../dashboard/dashboard.css";
 import type { NoteMeta } from "../../lib/vault/types";
 import { IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
+import { PinnedSlot } from "../collections/PinnedSlot";
 import { Customize } from "../dashboard/Customize";
 import { DashEmpty, DashGrid } from "../dashboard/DashCard";
 import { howFrom } from "../workspace/store";
@@ -55,6 +56,7 @@ export function ProjectHome({ project }: { project: NoteMeta }) {
         />
       </div>
       {items.length > 0 ? <DashGrid items={items} /> : <DashEmpty>No sections are on. Customize turns some on.</DashEmpty>}
+      <PinnedSlot scope={{ kind: "project", folder }} />
     </section>
   );
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import cases from "../../../fixtures/days/repeat.json";
 import { tasksIn } from "../features/workspace/tasks";
-import { nextDay, repeatOf, tickBody, withDay } from "./repeat";
+import { nextDay, repeatOf, rowName, tickBody, withDay } from "./repeat";
 import { dueAt } from "./due";
 
 describe("to-dos that repeat", () => {
@@ -42,5 +42,19 @@ describe("to-dos that repeat", () => {
       }
       expect(body).toBe(out);
     }
+  });
+});
+
+describe("what a list calls a to-do", () => {
+  it("leaves out its day however it was written", () => {
+    const named = (text: string, due: string | null = "2026-10-07") => rowName({ text, due });
+    expect(named("Book flights @2026-10-07 09:00")).toBe("Book flights");
+    // Written as a link: the list has it without the brackets.
+    expect(named("Book flights 2026-10-07")).toBe("Book flights");
+    expect(named("Call 2026-10-07 09:00 about the room")).toBe("Call about the room");
+    expect(named("2026-10-07")).toBe("2026-10-07");
+    // A day under another name, or one that is only spoken of, stays.
+    expect(named("Book flights Wednesday")).toBe("Book flights Wednesday");
+    expect(named("Read the notes of 2026-10-07", null)).toBe("Read the notes of 2026-10-07");
   });
 });

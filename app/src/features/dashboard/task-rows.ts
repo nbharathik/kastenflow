@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 
-import { withoutDay } from "../../lib/repeat";
+import { rowName } from "../../lib/repeat";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 
@@ -38,7 +38,7 @@ export function rowKeys(rows: readonly ListedTask[] | null): ReadonlyMap<TaskRow
   const seen = new Map<string, number>();
   return new Map(
     (rows ?? []).map((row) => {
-      const words = `${row.path}\n${row.due ? withoutDay(row.text) : row.text}`;
+      const words = `${row.path}\n${rowName(row)}`;
       const n = seen.get(words) ?? 0;
       seen.set(words, n + 1);
       return [row, `${words}\n${n}`];
