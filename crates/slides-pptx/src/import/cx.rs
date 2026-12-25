@@ -4,9 +4,11 @@
 
 use std::collections::{HashMap, HashSet};
 
+use slides_core::Element;
 use slides_core::ids::{ELEMENT, IdGen};
 
 use super::color::{ColorCx, ColorMap};
+use super::dom::{Doc, Node};
 use super::master::{LayoutInfo, MasterInfo};
 use super::media::MediaStore;
 use super::package::{Package, Rels};
@@ -28,6 +30,8 @@ pub struct Importer<'a> {
     pub raw_bytes: usize,
     /// Read the charts a deck can hold (bars, lines, pies) as charts of the deck, not as kept objects.
     pub native_charts: bool,
+    /// The theme's slide numbers that the slides carry as words, each with the part of its slide.
+    pub theme_numbers: Vec<(String, Element)>,
 }
 
 impl<'a> Importer<'a> {
@@ -40,6 +44,7 @@ impl<'a> Importer<'a> {
             media: MediaStore::default(),
             raw_bytes: 0,
             native_charts: false,
+            theme_numbers: Vec::new(),
         }
     }
 
@@ -126,6 +131,16 @@ impl<'x, 'a> Cx<'x, 'a> {
             pending: Vec::new(),
             element: None,
         }
+    }
+
+    /// The part of tags that a shape's `p:nvPr` names.
+    pub fn tags_of(&mut self, props: &Node) -> Option<Doc> {
+        let id = props
+            .at(&["p:custDataLst", "p:tags"])
+            .and_then(|tags| tags.attr("r:id"))?;
+        let rel = self.part.rels.get(id)?;
+        let part = self.imp.pkg.target(&self.part.name, rel)?;
+        self.imp.pkg.dom(&part).ok()
     }
 
     pub fn colors(&self) -> ColorCx<'x> {

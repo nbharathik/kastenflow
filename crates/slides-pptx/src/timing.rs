@@ -1,6 +1,6 @@
 //! `p:timing`: the steps of a slide as PowerPoint animations, for a file written with `StepsMode::Animate`.
 //!
-//! Each click of the slide is one click of the animation sequence. An element that appears at a click comes in with its
+//! Each click of the slide is one click of the animation sequence. A line of a list that has a step comes in at it. An element that appears at a click comes in with its
 //! effect, one that disappears goes out with it, and one that stays and has an effect (pulse, colour, path) draws the eye.
 //! Fade, fly, zoom, wipe, pulse, colour and a path map to PowerPoint's own; the rest are written as an appear and the
 //! export says so. Dimmed and highlighted steps are not animated in a file.
@@ -20,8 +20,15 @@ enum Role {
     Emphasis,
 }
 
+/// What an effect works on: a shape, or one paragraph of its words.
+#[derive(Clone, Copy, PartialEq)]
+struct On {
+    shape: u32,
+    paragraph: Option<usize>,
+}
+
 struct Event {
-    spid: u32,
+    on: On,
     element: String,
     fx: StepFx,
     role: Role,
@@ -63,21 +70,27 @@ fn side(fx: &StepFx) -> (&'static str, u8) {
     }
 }
 
-fn target(spid: u32) -> String {
-    format!(r#"<p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl>"#)
+fn target(on: On) -> String {
+    let shape = on.shape;
+    match on.paragraph {
+        None => format!(r#"<p:tgtEl><p:spTgt spid="{shape}"/></p:tgtEl>"#),
+        Some(p) => format!(
+            r#"<p:tgtEl><p:spTgt spid="{shape}"><p:txEl><p:pRg st="{p}" end="{p}"/></p:txEl></p:spTgt></p:tgtEl>"#
+        ),
+    }
 }
 
 /// Sets a shape visible (or hidden) `at` milliseconds into the effect.
-fn visibility(n: &mut Counter, spid: u32, value: &str, at: i64) -> String {
+fn visibility(n: &mut Counter, on: On, value: &str, at: i64) -> String {
     format!(
         r#"<p:set><p:cBhvr><p:cTn id="{}" dur="1" fill="hold"><p:stCondLst><p:cond delay="{at}"/></p:stCondLst></p:cTn>{}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="{value}"/></p:to></p:set>"#,
         n.next(),
-        target(spid)
+        target(on)
     )
 }
 
 /// An animation of one shape property between two values.
-fn tween(n: &mut Counter, spid: u32, name: &str, from: &str, to: &str, dur: i64) -> String {
+fn tween(n: &mut Counter, on: On, name: &str, from: &str, to: &str, dur: i64) -> String {
     let value = |v: &str| {
         if v.starts_with('#') || v.contains('+') || v.contains('-') || v.contains('/') {
             format!(r#"<p:strVal val="{v}"/>"#)
@@ -88,18 +101,18 @@ fn tween(n: &mut Counter, spid: u32, name: &str, from: &str, to: &str, dur: i64)
     format!(
         r#"<p:anim calcmode="lin" valueType="num"><p:cBhvr><p:cTn id="{}" dur="{dur}" fill="hold"/>{}<p:attrNameLst><p:attrName>{name}</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val>{}</p:val></p:tav><p:tav tm="100000"><p:val>{}</p:val></p:tav></p:tavLst></p:anim>"#,
         n.next(),
-        target(spid),
+        target(on),
         value(from),
         value(to)
     )
 }
 
-fn filter(n: &mut Counter, spid: u32, name: &str, enter: bool, dur: i64) -> String {
+fn filter(n: &mut Counter, on: On, name: &str, enter: bool, dur: i64) -> String {
     format!(
         r#"<p:animEffect transition="{}" filter="{name}"><p:cBhvr><p:cTn id="{}" dur="{dur}"/>{}</p:cBhvr></p:animEffect>"#,
         if enter { "in" } else { "out" },
         n.next(),
-        target(spid)
+        target(on)
     )
 }
 
@@ -113,7 +126,7 @@ struct Written {
 }
 
 fn write_effect(n: &mut Counter, ev: &Event, width: f64, height: f64) -> Written {
-    let spid = ev.spid;
+    let on = ev.on;
     let fx = &ev.fx;
     let dur = ms(fx.duration.unwrap_or(0.4)).max(1);
     let enter = ev.role != Role::Exit;
@@ -126,9 +139,9 @@ fn write_effect(n: &mut Counter, ev: &Event, width: f64, height: f64) -> Written
     let (name, subtype) = side(fx);
     // An entrance sets the shape visible first; an exit hides it at the end.
     let (first, last) = if enter {
-        (visibility(n, spid, "visible", 0), String::new())
+        (visibility(n, on, "visible", 0), String::new())
     } else {
-        (String::new(), visibility(n, spid, shown, dur))
+        (String::new(), visibility(n, on, shown, dur))
     };
     let wrap = |preset: u32, subtype: u8, body: String, fell_back: bool| Written {
         preset,
@@ -146,7 +159,7 @@ fn write_effect(n: &mut Counter, ev: &Event, width: f64, height: f64) -> Written
                 r#"<p:animScale><p:cBhvr><p:cTn id="{}" dur="{}" autoRev="1" fill="hold"/>{}</p:cBhvr><p:by x="110000" y="110000"/></p:animScale>"#,
                 n.next(),
                 (dur / 2).max(1),
-                target(spid)
+                target(on)
             ),
             fell_back: false,
         },
@@ -164,7 +177,7 @@ fn write_effect(n: &mut Counter, ev: &Event, width: f64, height: f64) -> Written
                 body: format!(
                     r#"<p:animClr clrSpc="rgb" dir="cw"><p:cBhvr override="childStyle"><p:cTn id="{}" dur="{dur}" autoRev="1" fill="hold"/>{}<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst></p:cBhvr><p:to>{}</p:to></p:animClr>"#,
                     n.next(),
-                    target(spid),
+                    target(on),
                     c.into_string()
                 ),
                 fell_back: false,
@@ -174,16 +187,16 @@ fn write_effect(n: &mut Counter, ev: &Event, width: f64, height: f64) -> Written
             let (dx, dy) = (fx.dx.unwrap_or(0.0) / width, fx.dy.unwrap_or(0.0) / height);
             let body = format!(
                 "{}{}",
-                tween(n, spid, "ppt_x", &format!("#ppt_x{dx:+.4}"), "#ppt_x", dur),
-                tween(n, spid, "ppt_y", &format!("#ppt_y{dy:+.4}"), "#ppt_y", dur)
+                tween(n, on, "ppt_x", &format!("#ppt_x{dx:+.4}"), "#ppt_x", dur),
+                tween(n, on, "ppt_y", &format!("#ppt_y{dy:+.4}"), "#ppt_y", dur)
             );
             wrap(2, 0, body, false)
         }
-        (FxKind::Fade, _) => wrap(10, 0, filter(n, spid, "fade", enter, dur), false),
+        (FxKind::Fade, _) => wrap(10, 0, filter(n, on, "fade", enter, dur), false),
         (FxKind::Wipe, _) => wrap(
             22,
             subtype,
-            filter(n, spid, &format!("wipe({name})"), enter, dur),
+            filter(n, on, &format!("wipe({name})"), enter, dur),
             false,
         ),
         (FxKind::Zoom, _) => {
@@ -199,8 +212,8 @@ fn write_effect(n: &mut Counter, ev: &Event, width: f64, height: f64) -> Written
             };
             let body = format!(
                 "{}{}",
-                tween(n, spid, "ppt_w", from, to, dur),
-                tween(n, spid, "ppt_h", hfrom, hto, dur)
+                tween(n, on, "ppt_w", from, to, dur),
+                tween(n, on, "ppt_h", hfrom, hto, dur)
             );
             wrap(53, 16, body, false)
         }
@@ -218,8 +231,8 @@ fn write_effect(n: &mut Counter, ev: &Event, width: f64, height: f64) -> Written
             };
             let body = format!(
                 "{}{}",
-                tween(n, spid, "ppt_x", x_from, x_to, dur),
-                tween(n, spid, "ppt_y", y_from, y_to, dur)
+                tween(n, on, "ppt_x", x_from, x_to, dur),
+                tween(n, on, "ppt_y", y_from, y_to, dur)
             );
             wrap(2, subtype, body, false)
         }
@@ -237,6 +250,23 @@ fn events(cx: &mut Cx, slide: &Slide, click: u32, told: &mut bool) -> Vec<Event>
             continue;
         };
         let base = el.base();
+        let lines = el.text().map(|t| t.paragraphs.as_slice());
+        // Words that come line by line do so as the deck's own effect says, after the box they are in.
+        let lines: Vec<Event> = lines
+            .unwrap_or_default()
+            .iter()
+            .enumerate()
+            .filter(|(_, paragraph)| paragraph.step == Some(click))
+            .map(|(at, _)| Event {
+                on: On {
+                    shape: spid,
+                    paragraph: Some(at),
+                },
+                element: el.id().to_owned(),
+                fx: fallback.clone(),
+                role: Role::Enter,
+            })
+            .collect();
         let (was, now) = (base.state_at(click - 1), base.state_at(click));
         let (was_hidden, now_hidden) = (was == StepState::Hidden, now == StepState::Hidden);
         let own = base.step_fx.get(&click).cloned();
@@ -248,15 +278,22 @@ fn events(cx: &mut Cx, slide: &Slide, click: u32, told: &mut bool) -> Vec<Event>
                 if was != now && !was_hidden {
                     *told = true;
                 }
+                out.extend(lines);
                 continue;
             }
         };
         out.push(Event {
-            spid,
+            on: On {
+                shape: spid,
+                paragraph: None,
+            },
             element: el.id().to_owned(),
             fx: own.unwrap_or_else(|| fallback.clone()),
             role,
         });
+        if role != Role::Exit {
+            out.extend(lines);
+        }
     }
     out
 }
@@ -291,8 +328,10 @@ fn click(cx: &mut Cx, n: &mut Counter, evs: &[Event], width: f64, height: f64) -
             ));
         }
         let cid = n.next();
+        // PowerPoint ties the effects of single paragraphs to the entry of their box in `p:bldLst`.
+        let group = ev.on.paragraph.map_or("", |_| r#" grpId="0""#);
         let markup = format!(
-            r#"<p:par><p:cTn id="{cid}" presetID="{}" presetClass="{}" presetSubtype="{}" fill="hold" nodeType="{node}"><p:stCondLst><p:cond delay="{delay}"/></p:stCondLst><p:childTnLst>{}</p:childTnLst></p:cTn></p:par>"#,
+            r#"<p:par><p:cTn id="{cid}" presetID="{}" presetClass="{}" presetSubtype="{}" fill="hold"{group} nodeType="{node}"><p:stCondLst><p:cond delay="{delay}"/></p:stCondLst><p:childTnLst>{}</p:childTnLst></p:cTn></p:par>"#,
             w.preset, w.class, w.subtype, w.body
         );
         if let Some(last) = groups.last_mut() {
@@ -333,8 +372,19 @@ fn write_clicks(x: &mut Xml, cx: &mut Cx, slide: &Slide, clicks: u32) {
     let mut n = Counter(2);
     let mut told = false;
     let mut sequence = film::with_page(&mut n, &films);
+    let (mut whole, mut by_line) = (Vec::new(), Vec::new());
     for k in 1..=clicks {
         let evs = events(cx, slide, k, &mut told);
+        for on in evs.iter().map(|ev| ev.on) {
+            let list = if on.paragraph.is_some() {
+                &mut by_line
+            } else {
+                &mut whole
+            };
+            if !list.contains(&on.shape) {
+                list.push(on.shape);
+            }
+        }
         if !evs.is_empty() {
             sequence.push_str(&click(cx, &mut n, &evs, width, height));
         }
@@ -347,12 +397,22 @@ fn write_clicks(x: &mut Xml, cx: &mut Cx, slide: &Slide, clicks: u32) {
         return;
     }
     let films = film::nodes(&mut n, &films);
-    x.verbatim(&timing_markup(&sequence, &films));
+    let builds: String = by_line
+        .iter()
+        .filter(|shape| !whole.contains(shape))
+        .map(|shape| format!(r#"<p:bldP spid="{shape}" grpId="0" build="p"/>"#))
+        .collect();
+    x.verbatim(&timing_markup(&sequence, &films, &builds));
 }
 
-fn timing_markup(sequence: &str, films: &str) -> String {
+fn timing_markup(sequence: &str, films: &str, builds: &str) -> String {
+    let builds = if builds.is_empty() {
+        String::new()
+    } else {
+        format!("<p:bldLst>{builds}</p:bldLst>")
+    };
     format!(
-        r#"<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>{sequence}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>{films}</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>"#
+        r#"<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>{sequence}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>{films}</p:childTnLst></p:cTn></p:par></p:tnLst>{builds}</p:timing>"#
     )
 }
 
@@ -463,6 +523,49 @@ mod tests {
         );
         assert!(
             out.contains(r##"<p:strVal val="#ppt_y-0.1000"/>"##),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn the_lines_of_a_list_come_in_one_click_after_another() {
+        let mut e = Engine::create("t", "Light", 5).unwrap_or_else(|x| panic!("{x}"));
+        let made = e
+            .apply(
+                "add_slide",
+                json!({ "layout": "title-body", "content": { "title": "T", "body": "- one\n- two\n- three" } }),
+            )
+            .unwrap_or_else(|x| panic!("{x}"))
+            .output;
+        let (id, body) = (made["slide"].clone(), made["elements"]["body"].clone());
+        let mut deck = e.into_deck();
+        let slide = deck
+            .slides
+            .iter_mut()
+            .find(|s| json!(s.id) == id)
+            .unwrap_or_else(|| panic!("slide"));
+        slide.steps = 2;
+        let text = slide.elements.iter_mut().find(|x| json!(x.id()) == body);
+        let Some(slides_core::Element::Text(text)) = text else {
+            panic!("a body")
+        };
+        // The first line is there from the start.
+        text.text.paragraphs[1].step = Some(1);
+        text.text.paragraphs[2].step = Some(2);
+        let slide = slide.clone();
+        let out = with_deck(&deck, &MapMedia::default(), |cx| {
+            cx.ids.assign(&slide.elements);
+            let mut x = Xml::fragment();
+            write(&mut x, cx, &slide);
+            x.into_string()
+        });
+        assert_eq!(out.matches(r#"nodeType="clickEffect""#).count(), 2, "{out}");
+        let first = out.find(r#"<p:pRg st="1" end="1"/>"#);
+        let second = out.find(r#"<p:pRg st="2" end="2"/>"#);
+        assert!(first.is_some() && first < second, "{out}");
+        assert!(!out.contains(r#"<p:pRg st="0""#), "{out}");
+        assert!(
+            out.contains(r#"grpId="0" build="p"/></p:bldLst></p:timing>"#),
             "{out}"
         );
     }

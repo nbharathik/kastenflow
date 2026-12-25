@@ -4,7 +4,7 @@
 import { vi } from "vitest";
 
 import type { LatexBackend } from "./backend";
-import type { BuildEvent, BuildRequest, DocFile, EnginesView, LatexDoc, SendRequest, Sent, SourceSaved } from "./types";
+import type { BuildEvent, BuildRequest, DocFile, EnginesView, KeptReferences, LatexDoc, SendRequest, Sent, SourceSaved } from "./types";
 
 export const FOLDER = "projects/p/latex/paper";
 export const MAIN = `${FOLDER}/main.tex`;
@@ -40,6 +40,7 @@ export function fakeBackend(initial: Record<string, string> = {}) {
     cancel: vi.fn(() => Promise.resolve()),
     // A PDF exists once a build has made one (an earlier visit's PDF: set `state.hasPdf` first).
     readPdf: vi.fn(() => (state.hasPdf ? Promise.resolve(new Uint8Array([37, 80, 68, 70])) : Promise.reject("There is no PDF yet: build the document first"))),
+    keepReferences: vi.fn((_folder: string, _keys: string[]): Promise<KeptReferences> => Promise.resolve({ added: null, loads: true })),
     exportPdf: vi.fn(() => Promise.resolve(`${FOLDER}/main.pdf`)),
     packCheck: vi.fn(() => Promise.resolve({ files: [{ name: "main.tex", bytes: 2048 }], leftOut: ["old.png"], findings: [{ matter: "citation" as const, what: "nobody", file: "main.tex", line: 2 }], comments: 1, cited: 1, works: 3 })),
     packSave: vi.fn(() => Promise.resolve("/home/me/Downloads/paper.zip")),

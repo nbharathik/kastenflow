@@ -7,8 +7,10 @@ use super::super::Kasten;
 use crate::error::Result;
 use crate::history::History;
 
-/// While an agent works, the history is held anew at most this often.
+/// While an agent works, the history is held anew this often, whatever it holds.
 const EVERY_MS: u64 = 60_000;
+/// And this soon when it has new entries.
+const GROWN_MS: u64 = 3_000;
 
 /// Where the history is held, and when it was last.
 #[derive(Debug, Clone)]
@@ -33,9 +35,10 @@ impl Kasten {
         let Some(shelter) = self.state().shelter.clone() else {
             return Ok(());
         };
-        let due = shelter
-            .last
-            .is_none_or(|last| now >= last.saturating_add(EVERY_MS));
+        let due = shelter.last.is_none_or(|last| {
+            now >= last.saturating_add(EVERY_MS)
+                || (now >= last.saturating_add(GROWN_MS) && history.has_grown_since(&shelter.dir))
+        });
         if !(due || at_once) || crate::history::is_gone(&self.root().join(".git")) {
             return Ok(());
         }
@@ -52,35 +55,45 @@ impl Kasten {
     }
 
     /// The clock's look while an agent works: history is in its place, and held.
-    pub(in crate::engine) fn guard_tick(&self, history: &History, now: u64) -> Result<()> {
+    /// True when it had to be brought back.
+    pub(in crate::engine) fn guard_tick(&self, history: &History, now: u64) -> Result<bool> {
         if self.state().guards.is_empty() {
-            return Ok(());
+            return Ok(false);
         }
         self.lock.hold(|| {
-            self.history_from_shelter()?;
-            self.hold_history(history, now, false)
+            let back = self.history_from_shelter()?;
+            if back {
+                // What the held history does not have yet is taken in soon.
+                let mut state = self.state();
+                state.outside.get_or_insert(now);
+                state.outside_since.get_or_insert(now);
+            }
+            self.hold_history(history, now, false)?;
+            Ok(back)
         })
     }
 
-    /// Brings the history back when an agent deleted it. With the write lock held.
-    pub(in crate::engine) fn history_from_shelter(&self) -> Result<()> {
+    /// Brings the history back when an agent deleted it, and says
+    /// whether it had to. With the write lock held.
+    pub(in crate::engine) fn history_from_shelter(&self) -> Result<bool> {
         let shelter = {
             let state = self.state();
             if state.guards.is_empty() {
-                return Ok(());
+                return Ok(false);
             }
             state.shelter.clone()
         };
         let Some(shelter) = shelter else {
-            return Ok(());
+            return Ok(false);
         };
         if crate::history::bring_back(self.root(), &shelter.dir)? {
             let live: Vec<String> = self.state().guards.iter().map(|s| s.id.clone()).collect();
             for id in live {
                 self.change_guard_session(&id, |s| s.history_mended += 1)?;
             }
+            return Ok(true);
         }
-        Ok(())
+        Ok(false)
     }
 
     /// At a start after an agent and the app went at once: history an agent
