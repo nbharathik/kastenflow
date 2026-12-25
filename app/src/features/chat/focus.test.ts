@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useShell } from "../../lib/store";
 import { DEFAULT_KEYS } from "../shortcuts/keymap";
 import { COMMANDS } from "../workspace/overlays/commands";
-import { chatShortcut } from "./focus";
+import { chatShortcut, focusComposer } from "./focus";
 
 function page() {
   document.body.innerHTML = '<input id="elsewhere" /><aside class="kasten-chat-dock"><textarea aria-label="Message"></textarea></aside>';
@@ -36,6 +36,16 @@ describe("the chat shortcut", () => {
     useShell.setState({ chatOpen: true });
     chatShortcut();
     expect(useShell.getState().chatOpen).toBe(false);
+  });
+
+  it("puts the cursor after words that wait in the box to be gone on with", () => {
+    const { box } = page();
+    useShell.setState({ chatOpen: true });
+    box.value = "My question: ";
+    box.setSelectionRange(0, 0);
+    focusComposer();
+    expect(document.activeElement).toBe(box);
+    expect(box.selectionStart).toBe(box.value.length);
   });
 
   it("is the command on Mod+Shift+A", () => {

@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use super::latex::path_in;
 use super::lookup::Writes;
+use super::structure::project_folder;
 use super::write::agent_in;
 use crate::params_latex_more::*;
 
@@ -77,7 +78,7 @@ pub(crate) fn latex_send_page(
             doc,
             title: given(a.title),
             template: a.template.unwrap_or_default(),
-            project: given(a.project),
+            project: project_folder(lookup, a.project)?,
             reason: a.reason,
         })
     })

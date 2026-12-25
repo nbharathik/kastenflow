@@ -70,5 +70,9 @@ function withCommand(key: string, alt: boolean, shift: boolean): KeyFor {
   return "window";
 }
 
-/** Whether pasting this deserves a question first: several lines into a shell that would run each as it comes. */
-export const pasteAsks = (text: string, bracketed: boolean): boolean => !bracketed && /[\r\n]/.test(text.replace(/[\r\n]+$/, ""));
+/** Text as it may be pasted: without control characters, save tabs and line breaks. One that ends the
+ * paste early (`ESC [201~`) would have the rest count as typed, and web pages can put it on the clipboard. */
+export const pasteable = (text: string): string => text.replace(/(?![\t\r\n])\p{Cc}/gu, "");
+
+/** Whether pasting this deserves a question first: a line break, into a program that would run each line as it comes. */
+export const pasteAsks = (text: string, bracketed: boolean): boolean => !bracketed && /[\r\n]/.test(text);

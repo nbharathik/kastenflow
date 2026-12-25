@@ -343,7 +343,7 @@ impl Kasten {
         };
         match self.check_reference(&wanted)?.first() {
             Some(found) => Err(bad(format!(
-                "“{}” in {} is the same work (same {}). Add it anyway only if it is another work, with allowDuplicate",
+                "“{}” in {} is the same work (same {}). Add it anyway only if it is another work, with allow_duplicate",
                 found.key,
                 found.file,
                 found.by.label()

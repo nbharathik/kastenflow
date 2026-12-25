@@ -40,40 +40,60 @@ export function whenWords(when: When): string {
   }
 }
 
-const FILLS: Record<Report, Record<Into, string>> = {
-  "weekly-review": { page: "fills a weekly review page", journal: "adds a weekly review to the journal" },
-  "sleeping-projects": { page: "lists the projects that sleep on a page", journal: "lists the projects that sleep in the journal" },
-  "link-suggestions": { page: "lists links you could make on a page", journal: "lists links you could make in the journal" },
-  "day-summary": { page: "sums up the day on a page", journal: "sums up the day in the journal" },
+/** What a report is made from, what it is on a page and what it is in the journal. */
+const FILLS: Record<Report, { find: string; page: string; journal: string }> = {
+  "weekly-review": { find: "gather your week", page: "a review page", journal: "a review" },
+  "sleeping-projects": { find: "find the projects that sleep", page: "a page of them", journal: "a list" },
+  "link-suggestions": { find: "find links you could make", page: "a page of them", journal: "a list" },
+  "day-summary": { find: "gather your day", page: "a summary page", journal: "a summary" },
 };
 
-/** What a step does, as the sentence says it: "adds a line to the journal". */
-export function stepWords(step: Step, nameOf: NameOf = asItIs): string {
+function fillWords({ what, into }: { what: Report; into: Into }, direct: boolean): string {
+  const { find, page, journal } = FILLS[what];
+  const made = into === "page" ? page : `${journal} ${direct ? "in" : "for"} the journal`;
+  return `${find} and ${direct ? "write" : "propose"} ${made}`;
+}
+
+type Plain = Exclude<Step, { kind: "fill" } | { kind: "ask" }>;
+
+/** What a step does to a note or the journal: "add a line to the journal". */
+function plainWords(step: Plain, nameOf: NameOf): string {
   switch (step.kind) {
     case "add-tag":
-      return `gives it ${hash(step.tag)}`;
+      return `give it ${hash(step.tag)}`;
     case "remove-tag":
-      return `takes ${hash(step.tag)} off it`;
+      return `take ${hash(step.tag)} off it`;
     case "move":
-      return step.project ? `moves it to project ${nameOf(step.project)}` : "moves it to the Inbox";
+      return step.project ? `move it to project ${nameOf(step.project)}` : "move it to the Inbox";
     case "journal":
-      return "adds a line to the journal";
+      return "add a line to the journal";
     case "create":
-      return `makes a page${step.template ? ` from the template ${step.template}` : ""}${step.project ? ` in project ${nameOf(step.project)}` : ""}`;
-    case "ask":
-      return `asks ${ENGINE_NAMES[step.engine]}`;
-    case "fill":
-      return FILLS[step.what][step.into];
+      return `make a page${step.template ? ` from the template ${step.template}` : ""}${step.project ? ` in project ${nameOf(step.project)}` : ""}`;
   }
 }
 
-/** What it does and when: "Every Friday at 16:00, fills a weekly review page and waits for your look." */
+/** What it does and when: "Every Friday at 16:00: gather your week and propose a review page." */
 export function sentence(draft: Pick<Draft, "when" | "steps" | "withoutReview">, nameOf: NameOf = asItIs): string {
   const start = whenWords(draft.when);
-  if (draft.steps.length === 0) return `${start}. It does nothing yet.`;
-  const does = draft.steps.map((step) => stepWords(step, nameOf));
-  if (!draft.withoutReview) return `${start}, ${list([...does, "waits for your look"])}.`;
-  return `${start}, ${list(does)}. This is written at once, without your look.`;
+  if (draft.steps.length === 0) return `${start}: nothing yet.`;
+  const direct = draft.withoutReview;
+  const does: string[] = [];
+  let plain: string[] = [];
+  // Steps of the same sort are told in one go: "propose to give it #new and move it to the Inbox".
+  const tell = () => {
+    if (plain.length > 0) does.push(`${direct ? "" : "propose to "}${list(plain)}`);
+    plain = [];
+  };
+  for (const step of draft.steps) {
+    if (step.kind !== "fill" && step.kind !== "ask") {
+      plain.push(plainWords(step, nameOf));
+      continue;
+    }
+    tell();
+    does.push(step.kind === "fill" ? fillWords(step, direct) : `ask ${ENGINE_NAMES[step.engine]} and propose its changes`);
+  }
+  tell();
+  return `${start}: ${does.join(", then ")}${direct ? ", without asking you" : ""}.`;
 }
 
 export const STATE_WORDS: Record<RunState, string> = {

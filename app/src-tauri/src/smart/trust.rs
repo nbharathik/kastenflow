@@ -1,9 +1,15 @@
-//! Who may run a smart page. A page a person made runs unasked, whatever its
-//! version: it is in a sandbox that reaches the vault only through the agent
-//! rules. The exceptions wait for a person's "Allow to run", which is for the
-//! code they said yes to: other code asks again, unless the change was the
-//! person's own (`renote_after`), and the frame is served that code and no
-//! other (`code`):
+//! Who may run a smart page. Code this computer saw a person make or allow runs
+//! unasked: it is in a sandbox that reaches the vault only through the agent
+//! rules. Any other waits for a person's "Allow to run", which is for the code
+//! they said yes to: other code asks again, unless the change was the person's
+//! own (`renote_after`), and the frame is served that code and no other
+//! (`code`). These wait:
+//! - code that came from elsewhere (`elsewhere`): pulled from the backup, joined
+//!   by a sync, or brought by a bundle, whoever its commits name. A commit's
+//!   author is only a word anybody who may push can write, so it is not asked.
+//!   What counts is what was seen here, kept in the app's data folder
+//!   (`settings::seen`), and git's own record of what was written on this
+//!   computer (`Kasten::smart_code_made_here`), which covers an agent's writes;
 //! - a page an agent made while agents were held to Review (or one whose making
 //!   a person accepted as a held change);
 //! - a page nobody can vouch for: written as plain files (by an agent with file
@@ -11,10 +17,11 @@
 //!   `external` kind, or it has none yet. It waits in every mode but
 //!   Autonomous, where an agent's page runs too;
 //! - every page of a vault whose smart pages this computer has not yet been told
-//!   may run (`vault_blocked`): the switch is vault data and arrives with a
-//!   copied or cloned vault, the permission does not.
+//!   may run (`vault_blocked`), or that a sync or an import turned on: the switch
+//!   is vault data and arrives with a copied, cloned or synced vault, the
+//!   permission does not.
 //!
-//! The answer to "who made it" is the author of the commit that first brought
+//! Of code from here, "who made it" is the author of the commit that first brought
 //! the page into the vault, which an agent cannot write as a person; a copy or a
 //! page made from a template follows the commit's `Kasten-Copy-Of` back to the
 //! page it came from. The gate follows who MADE the page, not who last wrote its
@@ -57,6 +64,10 @@ pub struct Trust {
     /// The page's files were written as plain files, not through KastenFlow.
     #[serde(default)]
     pub written_outside: bool,
+    /// The page's code was not made or allowed on this computer: it came with a sync,
+    /// an import or another program, and is asked about once.
+    #[serde(default)]
+    pub elsewhere: bool,
     /// This computer has not been told that the vault's smart pages may run: they
     /// all wait, whoever made them.
     #[serde(default)]
@@ -171,8 +182,6 @@ struct Look {
     trust: Trust,
     /// The code that was looked at; why not, when it could not be read.
     code: Result<Reading, String>,
-    /// The page runs only because a person allowed this code.
-    by_leave: bool,
 }
 
 fn examine(kasten: &Kasten, note: &NoteFile, data_dir: Option<&Path>, now: Instant) -> Look {
@@ -188,7 +197,8 @@ fn examine(kasten: &Kasten, note: &NoteFile, data_dir: Option<&Path>, now: Insta
                 .is_ok_and(|code| allowed_as_it_is(data_dir, id, code));
         (given, stands, code)
     };
-    let vault_blocked = !settings::vault_allowed(data_dir);
+    let vault_blocked = !settings::vault_allowed(data_dir)
+        || settings::switched_elsewhere(data_dir, kasten, note.meta.project.as_deref());
     let maker = maker(kasten, note);
     let (made_by, held_change) = match &maker {
         Maker::Agent {
@@ -210,12 +220,15 @@ fn examine(kasten: &Kasten, note: &NoteFile, data_dir: Option<&Path>, now: Insta
     // A page written as plain files has no maker to vouch for it, in any mode but Autonomous.
     let outside = matches!(maker, Maker::Outside) && mode != AgentMode::Autonomous;
     let waits = made_by.is_some() && (held_change || review) || history_off || outside;
-    // Only a page that waits is held to the code: any other runs as the person's own do.
-    let allowed = if waits { stands } else { given };
+    let known = stands
+        || code.as_ref().is_ok_and(|code| {
+            known_here(kasten, data_dir, note, code, mode == AgentMode::Autonomous)
+        });
+    let allowed = if waits { stands } else { given && known };
     let unfinished = settings::left_unfinished(data_dir, id, crate::studio::boot())
         .is_some_and(|began| code.as_ref().map_or(true, |code| code.stamp == began));
     let trust = Trust {
-        changed: waits && given && !stands && code.is_ok(),
+        changed: given && !allowed && code.is_ok(),
         unfinished,
         code: code
             .as_ref()
@@ -223,18 +236,34 @@ fn examine(kasten: &Kasten, note: &NoteFile, data_dir: Option<&Path>, now: Insta
         stamp: code
             .as_ref()
             .map_or_else(|_| String::new(), |c| c.stamp.clone()),
-        needs_allow: (waits && !allowed) || vault_blocked,
+        needs_allow: (waits && !allowed) || !known || vault_blocked,
+        elsewhere: !known && !history_off && !outside,
         made_by,
         unknown_maker: (history_off || outside) && !allowed,
         written_outside: outside && !allowed,
         vault_blocked,
         allowed,
     };
-    Look {
-        trust,
-        code,
-        by_leave: waits,
-    }
+    Look { trust, code }
+}
+
+/// Whether `code` is code this computer knows: a person here made or allowed it, or every change to it since the
+/// last look was written here (in Autonomous, also past KastenFlow). A page with no code runs nothing.
+fn known_here(
+    kasten: &Kasten,
+    data_dir: Option<&Path>,
+    note: &NoteFile,
+    code: &Reading,
+    outside: bool,
+) -> bool {
+    let id = note.meta.id.as_deref().unwrap_or_default();
+    code.is_empty()
+        || settings::seen(data_dir, &code.stamp)
+        || kasten.smart_code_made_here(
+            &note.meta.path,
+            settings::seen_at(data_dir, id).as_deref(),
+            outside,
+        )
 }
 
 /// Whether the allow of the page with this id is for `code`. One an older version kept stands for a
@@ -253,6 +282,7 @@ pub fn allow_run(
     seen: Option<&str>,
 ) -> Result<(), String> {
     let _held = NOTING.read().unwrap_or_else(PoisonError::into_inner);
+    let at = kasten.newest_entry();
     let code = Reading::of(kasten, &note.meta.path)
         .map_err(|e| format!("The page's code could not be read, so it was not allowed: {e}"))?;
     if seen.is_some_and(|seen| !seen.is_empty() && seen != code.stamp) {
@@ -261,12 +291,16 @@ pub fn allow_run(
                 .to_owned(),
         );
     }
-    settings::set_vault_allowed(dir)?;
-    settings::set_allowed_code(
-        dir,
-        note.meta.id.as_deref().unwrap_or_default(),
-        &code.stamp,
-    )
+    if !settings::vault_allowed(Some(dir)) {
+        // "This vault has pages that run code": the ones it has now.
+        settings::see_what_is_here(dir, kasten)?;
+        settings::set_vault_allowed(dir)?;
+    } else if settings::switched_elsewhere(Some(dir), kasten, note.meta.project.as_deref()) {
+        settings::accept_switch(dir, kasten, note.meta.project.as_deref())?;
+    }
+    let id = note.meta.id.as_deref().unwrap_or_default();
+    settings::set_seen(dir, id, &code.stamp, at.as_deref())?;
+    settings::set_allowed_code(dir, id, &code.stamp)
 }
 
 /// What a person's own change did to one file of the page's folder.
@@ -280,7 +314,7 @@ pub enum Touched {
 }
 
 /// Makes a person's own change to the code or the settings of the page at `page`, and, when the page
-/// was allowed as it was before, notes that it is allowed as the change left it. `touched` says which
+/// was known here or allowed as it was before, notes the same of it as the change left it. `touched` says which
 /// files the change was about: if any other file is not what it was, somebody else wrote at the same
 /// time, nothing is noted, and the page asks. Never call it for an agent's change.
 ///
@@ -294,20 +328,23 @@ pub fn renote_after<T, E>(
 ) -> Result<T, E> {
     let _held = NOTING.write().unwrap_or_else(PoisonError::into_inner);
     let before = data_dir.and_then(|dir| {
-        let id = page::read(kasten, page).ok()?.meta.id?;
-        // Most pages never needed an allow: their folder is not read.
-        if !settings::allowed(Some(dir), &id) {
-            return None;
-        }
+        let note = page::read(kasten, page).ok()?;
+        let at = kasten.newest_entry();
         let code = Reading::of(kasten, page).ok()?;
-        allowed_as_it_is(Some(dir), &id, &code).then_some((dir, id, code))
+        let id = note.meta.id.clone()?;
+        let allowed = settings::allowed(Some(dir), &id) && allowed_as_it_is(Some(dir), &id, &code);
+        (allowed || known_here(kasten, Some(dir), &note, &code, false))
+            .then_some((dir, id, at, code, allowed))
     });
     let done = change()?;
-    if let Some((dir, id, before)) = before
+    if let Some((dir, id, at, before, allowed)) = before
         && let Ok(after) = Reading::of(kasten, page)
         && only(&before, &after, &touched(&done))
     {
-        let _ = settings::set_allowed_code(dir, &id, &after.stamp);
+        let _ = settings::set_seen(dir, &id, &after.stamp, at.as_deref());
+        if allowed {
+            let _ = settings::set_allowed_code(dir, &id, &after.stamp);
+        }
     }
     Ok(done)
 }
@@ -356,9 +393,8 @@ pub fn may_open(
     look_to_open(kasten, note, data_dir, now).map(drop)
 }
 
-/// Begins a frame for `note`: its secret. A page that runs because a person allowed its code is served
-/// the reading that was checked here and nothing else for as long as the frame lives; any other is
-/// served from the vault. The start is noted, and flushed, before the frame exists, as a Studio's is:
+/// Begins a frame for `note`: its secret. It is served the reading that was checked here and nothing else
+/// for as long as it lives, so code that arrives meanwhile is looked at first. The start is noted, and flushed, before the frame exists, as a Studio's is:
 /// code that never returns freezes the whole window, and the note is how the next start knows not to
 /// run it again unasked.
 pub fn open_frame(
@@ -368,18 +404,16 @@ pub fn open_frame(
     data_dir: Option<&Path>,
     now: Instant,
 ) -> Result<String, String> {
-    let look = look_to_open(kasten, note, data_dir, now)?;
+    // Before the look, so that an entry that comes in meanwhile is not covered by it.
+    let at = kasten.newest_entry();
+    let code = look_to_open(kasten, note, data_dir, now)?.code?;
     let id = note.meta.id.as_deref().unwrap_or_default();
-    if let (Some(dir), Ok(code)) = (data_dir, &look.code) {
+    if let Some(dir) = data_dir {
+        let _ = settings::set_seen(dir, id, &code.stamp, at.as_deref());
         // Without the note the page only loses this guard, which is no reason to keep it from running.
         let _ = settings::set_starting(dir, id, &code.stamp, crate::studio::boot());
     }
-    let held = if look.by_leave {
-        Some(look.code?)
-    } else {
-        None
-    };
-    runtime.open_frame_of(id, held)
+    runtime.open_frame_of(id, Some(code))
 }
 
 /// The look that a frame may begin after; the words say why it may not.
@@ -401,6 +435,12 @@ fn look_to_open(
     if trust.changed {
         return Err(format!(
             "The code of “{}” changed since you allowed it. Allow it to run again first.",
+            note.meta.title
+        ));
+    }
+    if trust.elsewhere {
+        return Err(format!(
+            "The code of “{}” was not made on this computer. Allow it to run first.",
             note.meta.title
         ));
     }
