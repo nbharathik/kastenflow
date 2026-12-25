@@ -28,9 +28,9 @@ import { entriesOf } from "./bib-scan";
 import { appendChunk, checkKey, checkName, checkType, checkValue, pick, renameKey, renderEntry, replaceEntry, setFields } from "./bib-edit";
 import { arxivKey, doiKey, duplicatesIn, suggestKeyFrom, type Located } from "./bib-ids";
 import { countOf, renameIn } from "./cite-text";
-import { sign, type Signs } from "./memory-revision";
 import { MemoryAnnotations } from "./memory-annotations";
 import { contentHash } from "./vault-text";
+import { sign, type Signs } from "./memory-revision";
 
 const NEEDS_APP = "Exporting a project writes a folder on your computer, so it needs the desktop app";
 
@@ -143,7 +143,7 @@ export class MemoryReferences extends MemoryAnnotations implements ReferenceOps,
     const next = change(text);
     if (next !== text) {
       this.bibFiles[MANAGED_BIB] = next;
-      // The counters move, so the pages that cite the work show it as it is now.
+      // Tells what draws references that they changed, as the core does.
       this.persist();
     }
     return contentHash(next);

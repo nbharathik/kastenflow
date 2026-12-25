@@ -167,6 +167,8 @@ describe("where the keys work", () => {
     at(200, 120);
     for (const area of ["text", "field", "filmstrip", "canvas"] as const) {
       for (const key of ["t", "r", "o", "l", "a", "i"]) {
+        // In the list of slides L is the outline's.
+        if (key === "l" && area === "filmstrip") continue;
         const event = press(key);
         expect(dispatchKey(event, context, area), `${key} in ${area}`).toBe(false);
         expect(event.defaultPrevented, `${key} in ${area}`).toBe(false);
@@ -227,9 +229,10 @@ describe("the toolbar's button and the menu's item", () => {
     expect(keysOf("insert.gallery")).toBe("I");
   });
 
-  it("are the only commands with these letters, each once", () => {
-    const bound = [...COMMANDS.values()].filter((c) => c.keys?.some((k) => /^[A-Z]$/.test(k)));
+  it("are the only commands with these letters on the slide, each once", () => {
+    const bound = [...COMMANDS.values()].filter((c) => c.scope !== "filmstrip" && c.keys?.some((k) => /^[A-Z]$/.test(k)));
     expect(bound.map((c) => [c.id, c.keys, c.scope])).toEqual([
+      ["view.grid", ["G"], "slides"],
       ["insert.text-box", ["T"], "stage"],
       ["insert.gallery", ["I"], "stage"],
       ["insert.shape.rect", ["R"], "stage"],

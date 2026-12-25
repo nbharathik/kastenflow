@@ -93,7 +93,7 @@ describe("AppShell", () => {
     expect(at.every((p) => p >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     // The others are in "All views", which opens over the sidebar and leaves it as it is.
-    expect(within(sidebar).queryByRole("button", { name: /^Card Library/ })).toBeNull();
+    expect(within(sidebar).queryByRole("button", { name: /^All notes/ })).toBeNull();
     fireEvent.click(within(sidebar).getByRole("button", { name: "All views" }));
     const list = screen.getByRole("dialog", { name: "All views" });
     for (const item of availableNav()) expect(within(list).getByRole("row", { name: new RegExp(`^${item.label}`) }), item.label).toBeTruthy();
@@ -113,7 +113,7 @@ describe("AppShell", () => {
   it("draws every default icon as a line icon, never as its name", async () => {
     const sidebar = await renderShell();
     await screen.findByRole("treeitem", { name: "Welcome" });
-    const views = ["Inbox", "Card Library", "Tasks", "Tag Database", "Whiteboards"];
+    const views = ["Inbox", "All notes", "Tasks", "Tag Database", "Whiteboards"];
     for (const name of views) {
       fireEvent.click(within(sidebar).getByRole("button", { name: "All views" }));
       fireEvent.click(within(screen.getByRole("dialog", { name: "All views" })).getByText(name));
@@ -131,7 +131,7 @@ describe("AppShell", () => {
     expect(title.value).toBe("Welcome");
     expect(screen.getByRole("navigation", { name: "Where you are" }).textContent).toContain("Welcome");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Back" })));
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Good (morning|afternoon|evening)$/);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Home");
   });
 
   it("finds pages and runs commands from the palette", async () => {
@@ -195,11 +195,11 @@ describe("AppShell", () => {
     const sidebar = await renderShell();
     fireEvent.click(within(sidebar).getByRole("button", { name: /Inbox/ }));
     // The inbox's code is fetched when it is first opened.
-    fireEvent.click(await screen.findByRole("button", { name: "Move An idea to a project" }, { timeout: 10_000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Somewhere else" }, { timeout: 10_000 }));
     const picker = await screen.findByRole("dialog", { name: "Move to" });
     fireEvent.change(within(picker).getByRole("textbox"), { target: { value: "demo" } });
     await act(async () => fireEvent.keyDown(within(picker).getByRole("textbox"), { key: "Enter" }));
-    expect((await vault.list()).map((n) => n.path)).toContain("projects/demo/cards/idea.md");
+    await expect.poll(async () => (await vault.list()).map((n) => n.path)).toContain("projects/demo/cards/idea.md");
     expect(await screen.findByText(/Moved “An idea” to Demo project/)).toBeTruthy();
   });
 
@@ -216,40 +216,43 @@ describe("AppShell", () => {
     await expect.poll(() => screen.queryByRole("button", { name: "Add to project" })).toBeNull();
   });
 
-  it("triages the inbox one note at a time with keys", async () => {
+  it("sorts the inbox one note at a time with keys", async () => {
     // A clock that always moves on, so the card made here is the newest.
     let clock = Date.now();
     vault = new MemoryVault(SEED, undefined, () => (clock += 1000));
     await vault.create({ kind: "card", title: "Fresh thought", date: "2026-09-01" });
     const sidebar = await renderShell();
     fireEvent.click(within(sidebar).getByRole("button", { name: /Inbox/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Sort \d/ }));
-    const triage = screen.getByRole("region", { name: "Sort the Inbox" });
+    const press = (key: string) =>
+      act(async () => {
+        fireEvent.keyDown(document.body, { key });
+        fireEvent.keyUp(document.body, { key });
+      });
     // Newest first: the card just made, then the seeded one.
-    expect(triage.textContent).toContain("Fresh thought");
-    await act(async () => fireEvent.keyDown(window, { key: "d" }));
-    expect((await vault.list()).some((n) => n.title === "Fresh thought")).toBe(false);
-    expect(await within(triage).findByText("Think about it.")).toBeTruthy();
+    await screen.findByRole("heading", { level: 2, name: "Fresh thought" }, { timeout: 10_000 });
+    await press("Delete");
+    await expect.poll(async () => (await vault.list()).some((n) => n.title === "Fresh thought")).toBe(false);
+    expect((await screen.findByRole("region", { name: "The whole text" })).textContent).toBe("Think about it.");
     // T tags it, with a new tag typed into the picker.
-    await act(async () => fireEvent.keyDown(window, { key: "t" }));
+    await press("t");
     const tag = await screen.findByRole("textbox", { name: "Add tag" });
     fireEvent.change(tag, { target: { value: "someday" } });
     await act(async () => fireEvent.keyDown(tag, { key: "Enter" }));
     await expect.poll(async () => (await vault.read("inbox/idea.md")).meta.tags).toEqual(["someday"]);
     // P makes it a page, filed in Pages.
-    await act(async () => fireEvent.keyDown(window, { key: "p" }));
+    await press("p");
     await expect.poll(async () => (await vault.list()).find((n) => n.title === "An idea")?.path).toBe("library/idea.md");
     expect((await vault.read("library/idea.md")).meta.kind).toBe("page");
-    expect(await screen.findByText(/Inbox zero/)).toBeTruthy();
+    expect(await screen.findByText("Nothing to sort")).toBeTruthy();
   });
 
   it("gathers to-dos from every page and ticks them in the file", async () => {
     const sidebar = await renderShell();
     fireEvent.click(within(sidebar).getByRole("button", { name: "Tasks" }));
-    const box = await screen.findByRole("checkbox", { name: "Ship it" });
-    expect(screen.queryByRole("checkbox", { name: "Plan it" })).toBeNull();
-    await act(async () => fireEvent.click(box));
-    expect((await vault.read("projects/demo/pages/roadmap.md")).text).toContain("- [x] Ship it\n- [x] Plan it\n");
+    const row = (await screen.findByRole("checkbox", { name: "Pick Ship it" })).closest<HTMLElement>("[data-row]")!;
+    expect(screen.queryByRole("checkbox", { name: "Pick Plan it" })).toBeNull();
+    await act(async () => fireEvent.click(within(row).getByRole("button", { name: "To do. Tick it" })));
+    await expect.poll(async () => (await vault.read("projects/demo/pages/roadmap.md")).text).toContain("- [x] Ship it\n- [x] Plan it\n");
   });
 
   it("keeps the page and its caret when the title renames it", async () => {

@@ -62,10 +62,10 @@ describe("board keys", () => {
     expect(viewport(view.container)).toBe(before);
   });
 
-  it("moves the view with the arrows when nothing is selected", async () => {
+  it("moves the view with Ctrl and the arrows", async () => {
     const { view, board } = await open();
     const before = viewport(view.container);
-    await act(async () => fireEvent.keyDown(board, { key: "ArrowRight" }));
+    await act(async () => fireEvent.keyDown(board, { key: "ArrowRight", ctrlKey: true }));
     await waitFor(() => expect(viewport(view.container)).not.toBe(before));
   });
 
@@ -135,14 +135,15 @@ describe("board keys", () => {
       expect(await screen.findByRole("menu", { name: "Board menu" })).toBeTruthy();
       await act(async () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
     };
-    // Windows: the drag's own menu comes once the button is up.
-    rightDrag();
-    fireEvent.contextMenu(pane, { button: 2, clientX: 180, clientY: 140 });
-    expect(screen.queryByRole("menu", { name: "Board menu" })).toBeNull();
-    await keysOpenTheMenu();
-    // macOS and Linux: it came with the press; the keys' menu comes later.
+    // The clock stands still: a menu this long after a drag is the keys', and a busy computer can take that long between two lines here.
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
+      // Windows: the drag's own menu comes once the button is up.
+      rightDrag();
+      fireEvent.contextMenu(pane, { button: 2, clientX: 180, clientY: 140 });
+      expect(screen.queryByRole("menu", { name: "Board menu" })).toBeNull();
+      await keysOpenTheMenu();
+      // macOS and Linux: it came with the press; the keys' menu comes later.
       rightDrag();
       vi.setSystemTime(Date.now() + 2_000);
       await keysOpenTheMenu();

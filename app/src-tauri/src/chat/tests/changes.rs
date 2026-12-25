@@ -364,3 +364,39 @@ fn the_prompt_tells_the_model_about_staged_changes() {
     assert!(system.contains("a tool answers `staged`"), "{system}");
     assert!(system.contains("Do not repeat it"), "{system}");
 }
+
+#[test]
+fn an_animation_is_shown_as_its_picture_and_its_program() {
+    use kasten_core::Instant;
+    use kasten_core::agent::{AgentOp, Session};
+
+    let v = vault();
+    let session = Session::start("chat", Instant::now());
+    let mut set = v.kasten.begin_changes(&session, Instant::now());
+    let op = AgentOp::MakeAnimation {
+        settings: json!({"title": "Search", "steps": []})
+            .as_object()
+            .unwrap()
+            .clone(),
+        code: "play(create(circle()));".into(),
+        still: Some("<circle r=\"9\"/>".into()),
+        asset: "assets/search.animation.svg".into(),
+        place: None,
+        reason: None,
+    };
+    v.kasten
+        .stage(&mut set, &session, &op, Instant::now())
+        .unwrap();
+    let view = view_of(&v.kasten, &set).unwrap();
+    assert!(view.pictures.is_empty(), "it is told once");
+    let made = &view.files[0];
+    assert!(made.new && made.title == "Search");
+    assert!(made.after.contains("play(create(circle()));"));
+    assert!(!made.after.contains("<circle") && !made.after.contains("steps"));
+    assert!(
+        made.after_svg
+            .as_ref()
+            .unwrap()
+            .contains("<circle r=\"9\"/>")
+    );
+}

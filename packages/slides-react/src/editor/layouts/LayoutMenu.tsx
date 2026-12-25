@@ -8,7 +8,7 @@ import { TryRow } from "../try-look/TryRow.tsx";
 import { ownFirst } from "./default-layout.ts";
 import { LayoutThumb } from "./LayoutThumb.tsx";
 import { keptLibrary } from "./library-cache.ts";
-import { copyLibraryLayout, copyOf } from "./library-ops.ts";
+import { applyLibraryLayout, copyOf } from "./library-ops.ts";
 import { drawnWith } from "./library.ts";
 import "./layouts.css";
 
@@ -46,10 +46,7 @@ export function layoutRows(session: EditorSession): Row[] {
       plainItem(
         `library-${item.entry.id}`,
         item.layout.label,
-        () => {
-          const name = copyLibraryLayout(session, item.layout);
-          if (name) applyLayout(session, name);
-        },
+        () => applyLibraryLayout(session, item.layout),
         { description: "My layouts", trailing: <LayoutThumb deck={drawn} layout={item.layout.layout} width={width} imageUrl={imageUrl} /> },
       ),
     ),

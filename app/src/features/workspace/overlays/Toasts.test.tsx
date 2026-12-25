@@ -27,9 +27,9 @@ describe("Toasts", () => {
     act(() => vi.advanceTimersByTime(TOAST_MS.plain * 3));
     expect(texts()).toEqual(["Saved a copy"]);
     fireEvent.pointerLeave(card);
-    act(() => vi.advanceTimersByTime(TOAST_MS.plain));
-    expect(card.classList.contains("is-leaving")).toBe(true);
-    act(() => vi.advanceTimersByTime(TOAST_MS.leave));
+    act(() => vi.advanceTimersByTime(TOAST_MS.plain - 1));
+    expect(texts()).toEqual(["Saved a copy"]);
+    act(() => vi.advanceTimersByTime(1));
     expect(texts()).toEqual([]);
   });
 
@@ -111,5 +111,12 @@ describe("where the notices go", () => {
     expect(noticeSpot(60, true)).toBeNull();
     box.remove();
     expect(noticeSpot(60, false)).toBeNull();
+  });
+
+  it("is above the open backup popover", () => {
+    document.body.innerHTML = '<div class="kasten-backup-popover"></div>';
+    place(document.querySelector(".kasten-backup-popover")!, 1016, 500, 1356, 740);
+    expect(noticeSpot(60, false)).toEqual({ bottom: 768 - 500 + 8 });
+    expect(noticeSpot(60, true)).toBeNull();
   });
 });

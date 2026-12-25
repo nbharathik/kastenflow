@@ -22,6 +22,18 @@ const withFile = (path: string, text: string) => {
   return v;
 };
 
+describe("the preview's search with filters", () => {
+  it("finds a collection's notes by tag alone, and narrows what the words find", async () => {
+    const page = (title: string, tags: string, body: string) => `---\ntitle: ${title}\ntags: [${tags}]\n---\n${body}\n`;
+    const v = new MemoryVault({ "library/a.md": page("Alpha", "paper", "Rivers"), "library/b.md": page("Beta", "paper", "Lakes"), "library/c.md": page("Gamma", "idea", "Rivers") });
+    const found = async (query: string) => (await v.search(query, 10)).map((hit) => hit.title);
+    expect(await found("#paper")).toEqual(["Alpha", "Beta"]);
+    expect(await found("rivers #paper")).toEqual(["Alpha"]);
+    expect(await found("rivers")).toEqual(["Alpha", "Gamma"]);
+    expect(await found("#nothing")).toEqual([]);
+  });
+});
+
 describe("collections in the preview", () => {
   it("makes one, numbers a taken name and lists them by name", async () => {
     const v = vault();

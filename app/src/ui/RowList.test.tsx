@@ -373,3 +373,15 @@ describe("long lists with a window in each group", () => {
     expect(drawn("a")).toBeGreaterThanOrEqual(before + 20);
   });
 });
+
+it("leaves Ctrl+K to the search until rows are picked", () => {
+  const all = vi.fn();
+  render(<List actions={{ all }} />);
+  fireEvent.focus(grid());
+  key("ArrowDown");
+  expect(key("k", { ctrlKey: true })).toBe(true);
+  expect(all).not.toHaveBeenCalled();
+  key("x");
+  key("k", { ctrlKey: true });
+  expect(all).toHaveBeenCalledTimes(1);
+});

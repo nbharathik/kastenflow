@@ -6,6 +6,7 @@
 import { useEffect, useId, useState } from "react";
 
 import { Button } from "../../ui/Button";
+import { Words } from "../../ui/Words";
 import type { Bibliography } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
 import { renderEntry } from "./bibtex";
@@ -97,7 +98,7 @@ export function RawEdit({ row, bib, raw, onSaved }: Props) {
           Reset
         </Button>
         <Button tone="primary" disabled={!dirty || problem !== null || busy} onClick={() => void save()}>
-          {busy ? "Saving…" : "Save BibTeX"}
+          <Words room="Save BibTeX">{busy ? "Saving…" : "Save BibTeX"}</Words>
         </Button>
       </div>
     </div>

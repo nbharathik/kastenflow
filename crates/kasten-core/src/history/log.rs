@@ -8,7 +8,9 @@ use git2::{Oid, Sort};
 use serde::Serialize;
 
 use super::History;
-use super::log_walk::walk_log;
+use super::log_walk::{walk_around, walk_log};
+use super::loose::may_read;
+use super::walk::{entries, missing};
 use crate::error::Result;
 use crate::note::content_hash;
 
@@ -38,6 +40,8 @@ pub struct CommitInfo {
     pub merge: bool,
     /// The name a person or an agent gave a version, from `Kasten-Version`: set on the commit that names it.
     pub label: Option<String>,
+    /// The commit whose version that name is for, from `Kasten-Version-At`; none when it is for the file as it stood then.
+    pub label_at: Option<String>,
 }
 
 /// A commit message's trailer lines: its last paragraph, when it has more
@@ -56,6 +60,17 @@ fn trailer(message: &str, key: &str) -> Option<String> {
     trailer_lines(message)
         .rev()
         .find_map(|line| line.strip_prefix(key).map(|v| v.trim().to_owned()))
+}
+
+/// The version of `path` in an entry and in the one before it. None when a
+/// list of files that would tell cannot be read.
+fn change(commit: &git2::Commit<'_>, path: &str) -> Option<(Option<Oid>, Option<Oid>)> {
+    let now = entry_id(&commit.tree().ok()?, path);
+    let before = match commit.parent(0) {
+        Ok(parent) => entry_id(&parent.tree().ok()?, path),
+        Err(_) => None,
+    };
+    Some((now, before))
 }
 
 pub(super) fn info(commit: &git2::Commit) -> CommitInfo {
@@ -77,6 +92,7 @@ pub(super) fn info(commit: &git2::Commit) -> CommitInfo {
         undoes: trailer(&message, "Kasten-Undo:"),
         merge: commit.parent_count() > 1,
         label: trailer(&message, "Kasten-Version:").filter(|label| !label.is_empty()),
+        label_at: trailer(&message, "Kasten-Version-At:").filter(|id| !id.is_empty()),
         message,
         author,
         time: u64::try_from(commit.time().seconds())
@@ -113,23 +129,27 @@ pub(super) fn entry_id(tree: &git2::Tree, path: &str) -> Option<Oid> {
 }
 
 impl History {
-    /// Commits newest first; with a path, only those that changed it. The
-    /// last answers are kept (history/kept_log.rs).
+    /// Commits newest first; with a path, only those that changed it. A deck
+    /// that was moved keeps the entries from where it was before. The last
+    /// answers are kept (history/kept_log.rs).
     pub fn log(&self, path: Option<&str>, limit: usize) -> Result<Vec<CommitInfo>> {
         let repo = self.repo();
         let Some(head) = repo.head().ok().and_then(|head| head.target()) else {
             return Ok(Vec::new());
         };
-        // The rest of a history copied in part can come later, under the same HEAD.
-        if repo.is_shallow() {
-            return walk_log(&repo, head, path, limit);
-        }
         let mut kept = self.logs.lock().unwrap_or_else(|p| p.into_inner());
-        if let Some(entries) = kept.get(&repo, head, path, limit)? {
+        // The rest of a history copied in part can come later, under the same HEAD.
+        let keeps = !repo.is_shallow();
+        if keeps && let Ok(Some(entries)) = kept.get(&repo, head, path, limit) {
             return Ok(entries);
         }
-        let entries = walk_log(&repo, head, path, limit)?;
-        kept.keep(head, path, limit, &entries);
+        let Ok(entries) = walk_log(&repo, head, path, limit) else {
+            // A part of it is lost. What is found is not kept: the part may come back.
+            return walk_around(&repo, path, limit);
+        };
+        if keeps {
+            kept.keep(head, path, limit, &entries);
+        }
         Ok(entries)
     }
 
@@ -149,17 +169,28 @@ impl History {
         }
         walk.set_sorting(Sort::TIME)?;
         let key = format!("{key}:");
-        for id in walk {
-            let commit = repo.find_commit(id?)?;
+        let mut all_found_with = |id: Oid| -> Result<bool> {
+            let commit = repo.find_commit(id)?;
             let message = commit.message().unwrap_or_default();
-            if !message.contains(&key) {
-                continue;
+            if message.contains(&key) {
+                let words = trailer_lines(message)
+                    .filter_map(|line| line.strip_prefix(&key))
+                    .flat_map(str::split_whitespace);
+                found.extend(words.filter(|w| wanted.contains(w)).map(str::to_owned));
             }
-            let words = trailer_lines(message)
-                .filter_map(|line| line.strip_prefix(&key))
-                .flat_map(str::split_whitespace);
-            found.extend(words.filter(|w| wanted.contains(w)).map(str::to_owned));
-            if found.len() == wanted.len() {
+            Ok(found.len() == wanted.len())
+        };
+        for id in walk {
+            let Ok(id) = id else {
+                // A part of the history is lost: all that can still be reached.
+                for id in entries(&repo, Sort::TIME, usize::MAX)? {
+                    if all_found_with(id)? {
+                        break;
+                    }
+                }
+                break;
+            };
+            if all_found_with(id)? {
                 break;
             }
         }
@@ -221,19 +252,11 @@ impl History {
     /// folder), or None if it never was there.
     fn oldest_change(&self, path: &str) -> Result<Option<CommitInfo>> {
         let repo = self.repo();
-        let mut walk = repo.revwalk()?;
-        if walk.push_head().is_err() {
-            return Ok(None);
-        }
-        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME | Sort::REVERSE)?;
-        for id in walk {
-            let commit = repo.find_commit(id?)?;
-            let Some(now) = entry_id(&commit.tree()?, path) else {
+        let sorting = Sort::TOPOLOGICAL | Sort::TIME | Sort::REVERSE;
+        for id in entries(&repo, sorting, usize::MAX)? {
+            let commit = repo.find_commit(id)?;
+            let Some((Some(now), before)) = change(&commit, path) else {
                 continue;
-            };
-            let before = match commit.parent(0) {
-                Ok(parent) => entry_id(&parent.tree()?, path),
-                Err(_) => None,
             };
             if Some(now) != before {
                 return Ok(Some(info(&commit)));
@@ -246,21 +269,21 @@ impl History {
     /// `hash`, among the newest commits.
     pub(crate) fn version_with(&self, path: &str, hash: &str) -> Result<Option<String>> {
         let repo = self.repo();
-        let mut walk = repo.revwalk()?;
-        if walk.push_head().is_err() {
-            return Ok(None);
-        }
-        walk.set_sorting(Sort::TIME)?;
         let mut last = None;
-        for id in walk.take(VERSION_WALK) {
-            let version = entry_id(&repo.find_commit(id?)?.tree()?, path);
+        for id in entries(&repo, Sort::TIME, VERSION_WALK)? {
+            let Ok(tree) = repo.find_commit(id)?.tree() else {
+                continue;
+            };
+            let version = entry_id(&tree, path);
             if version == last {
                 continue;
             }
             last = version;
             // A commit from before the file, or from while it was gone.
             let Some(blob) = version else { continue };
-            let blob = repo.find_blob(blob)?;
+            let Ok(blob) = repo.find_blob(blob) else {
+                continue;
+            };
             if let Some((text, _)) = crate::note_text::decode(blob.content().to_vec())
                 && content_hash(&text) == hash
             {
@@ -314,10 +337,12 @@ impl History {
             ids.push(*id);
             true
         })?;
+        let objects = self.root.join(".git/objects");
         let broken = ids
             .iter()
-            .filter(|id| odb.read(**id).is_err())
+            .filter(|id| may_read(&objects, **id).is_err() || odb.read(**id).is_err())
             .map(|id| format!("Object {id} cannot be read"))
+            .chain(missing(&repo)?)
             .collect();
         Ok((ids.len(), broken))
     }

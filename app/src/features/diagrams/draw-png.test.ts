@@ -7,7 +7,8 @@ import { listen } from "@tauri-apps/api/event";
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { answerJob, base64Of, DRAW_EVENT, drawWithin, useDrawForAgents, type DrawJob } from "./draw-png";
+import { base64Of } from "../../lib/base64";
+import { answerJob, DRAW_EVENT, drawWithin, useDrawForAgents, type DrawJob } from "./draw-png";
 
 vi.mock("@tauri-apps/api/core", async (original) => ({ ...(await original<typeof import("@tauri-apps/api/core")>()), invoke: vi.fn(async () => undefined) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));

@@ -62,7 +62,7 @@ export function startOfWeek(date: Date, weekStart: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - shift);
 }
 
-const utcDay = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+const utcDay = (day: string) => Date.parse(`${day.slice(0, 10)}T00:00:00Z`);
 
 /** Whole days from `from` to `to` (negative when `to` comes first), whatever
  * the clocks do in between. */
@@ -87,6 +87,14 @@ export function nearDay(day: string, today: string): string {
   if (Math.abs(offset) > 1) return (day.slice(0, 4) === today.slice(0, 4) ? BRIEF : BRIEF_YEAR).format(dateOf(day));
   const words = NEAR.format(offset, "day");
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+
+/** As `nearDay`, with the weekday for the days of the week ahead: "Today", "Tomorrow", "Fri", "Oct 2". */
+export function soonDay(day: string, today: string): string {
+  const offset = daysBetween(today, day);
+  return offset > 1 && offset < 7 ? WEEKDAY.format(dateOf(day)) : nearDay(day, today);
 }
 
 const SHORT_DAY_YEAR = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });

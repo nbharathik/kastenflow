@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { readableDate } from "../../../../lib/dates";
 import type { NoteMeta, TagView } from "../../../../lib/vault/types";
 import { calcOf, calcsFor, calculate, calcText, defaultCalc, kindOf, showsCalcs, withCalc, withCalcRow, type CalcFn } from "./calc";
 
@@ -34,8 +35,8 @@ describe("calculate", () => {
     ["min", "points", "number", 3, "3"],
     ["max", "points", "number", 10, "10"],
     ["range", "points", "number", 7, "7"],
-    ["earliest", "due", "date", "2026-09-30", "2026-09-30"],
-    ["latest", "due", "date", "2026-10-12", "2026-10-12"],
+    ["earliest", "due", "date", "2026-09-30", readableDate("2026-09-30")],
+    ["latest", "due", "date", "2026-10-12", readableDate("2026-10-12")],
     ["range", "due", "date", 12, "12 days"],
   ];
   it.each(cases)("%s of %s", (fn, key, kind, value, text) => {

@@ -61,6 +61,9 @@ export type WriteAction = "ask" | "continue" | "summarize" | "explain";
 /** How much of the page "explain" is given around the selection. */
 export type ExplainScope = "nearby" | "page";
 
+/** What `write` is asked: one of those, the program of an animation, which the window runs before anyone sees it, or a widget for a page. */
+export type WriteAsk = WriteAction | "animate" | "block";
+
 /** One request from the page editor: no tools, the page as data. */
 export interface WriteRequest {
   /** Made by the editor, to stop the answer by. */
@@ -69,7 +72,7 @@ export interface WriteRequest {
   /** Empty means the provider's own model. */
   model: string;
   /** "block" answers with one ```widget fence, or with a line `needs code: why`; its `selection` is a block to change, if any. */
-  action: WriteAction | "block";
+  action: WriteAsk;
   /** What the person asked, for "ask" and "block". */
   instruction: string;
   title: string;
@@ -81,6 +84,10 @@ export interface WriteRequest {
   after: string;
   /** For "explain"; left out means "nearby". */
   scope?: ExplainScope;
+  /** For "animate": the program to change, the inputs it is given, and what running it found. */
+  program?: string;
+  inputs?: string;
+  check?: string;
 }
 
 /** What an AI action works from (the frontmatter's `needs` and `optional`). */
@@ -102,6 +109,8 @@ export interface AiAction {
   writes: ActionWrites;
   where: ActionPlace[];
   version: number;
+  /** What is asked for before it runs: each name stands in the words as `{{name}}`. */
+  fields?: string[];
   /** What it does, in words: the file's body. */
   instruction: string;
   builtIn: boolean;
@@ -306,7 +315,7 @@ export interface ChangesInfo {
 }
 
 /** What a staged file is. */
-export type StagedKind = "note" | "deck" | "diagram" | "board";
+export type StagedKind = "note" | "deck" | "diagram" | "board" | "animation";
 
 /** One file of the staged changes, before and after. */
 export interface FileChange {

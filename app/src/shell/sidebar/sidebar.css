@@ -241,6 +241,8 @@
   }
   .side-lead {
     position: relative;
+    /* The arrow in it reaches a hair over the checkbox's column. */
+    z-index: 1;
     display: grid;
     width: 18px;
     height: 100%;
@@ -271,6 +273,12 @@
       opacity var(--motion-fast) var(--ease-standard),
       background-color var(--motion-fast) var(--ease-standard);
   }
+  /* Easier to hit than it looks. */
+  .side-fold::before {
+    position: absolute;
+    inset: -2px;
+    content: "";
+  }
   .side-fold:hover {
     background: var(--color-selected);
     color: var(--color-ink);
@@ -279,26 +287,28 @@
   .side-tree:not([data-by-keys]) .side-row:hover .side-fold,
   .side-tree[data-by-keys]:focus-within .side-row[data-current] .side-fold {
     opacity: 1;
+    transition-duration: 0s;
   }
   .side-tree:not([data-by-keys]) .side-row:hover .side-lead:has(.side-fold) > .side-icon,
   .side-tree[data-by-keys]:focus-within .side-row[data-current] .side-lead:has(.side-fold) > .side-icon {
     opacity: 0;
+    transition-duration: 0s;
   }
 
   .side-actions {
-    gap: 0;
+    gap: 2px;
     margin-right: -4px;
   }
   .side-actions .ui-icon-btn.is-sm {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
   }
   .side-head .side-actions {
     margin-right: 0;
   }
   .side-head .side-add {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
   }
   .side-head .side-add.is-quiet {
     opacity: 0;
@@ -321,6 +331,7 @@
   .side-tree:focus-within .side-row[data-current] .side-marks,
   .side-row:has(.side-actions [aria-expanded="true"]) .side-marks {
     opacity: 0;
+    transition-duration: 0s;
   }
   .side-dot {
     width: 6px;

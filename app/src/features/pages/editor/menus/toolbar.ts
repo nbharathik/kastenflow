@@ -3,15 +3,15 @@
 // ("A"), Turn into and what else can be done with the words. How the bar comes
 // and goes is in toolbar-view.ts.
 
-import { toggleLinkCommand } from "@milkdown/kit/component/link-tooltip";
 import { commandsCtx, editorViewCtx, schemaCtx, type CmdKey } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
-import { toggleEmphasisCommand, toggleInlineCodeCommand, toggleStrongCommand } from "@milkdown/kit/preset/commonmark";
+import { toggleEmphasisCommand, toggleStrongCommand } from "@milkdown/kit/preset/commonmark";
 import { toggleStrikethroughCommand } from "@milkdown/kit/preset/gfm";
 
 import { selectionTools } from "../../../../plugins/contributions";
+import { readAloud } from "../../../aloud/registry";
 import { addHighlightItems } from "../../../annotations/toolbar-items";
-import { openAi } from "../ai/ai";
+import { askAboutSelection } from "../ai/ask-here";
 import { applyColor, type LastColor, type NotionColor } from "../blocks/color";
 import { openAskMenu } from "../ai/ask-menu";
 import { closesWith } from "../ui/close-with-editor";
@@ -19,6 +19,8 @@ import { Popover } from "../ui/popover";
 import { colorSections, openBlockMenu } from "./block-menu";
 import { currentBlock } from "./block-nav";
 import { blocksOfSelection } from "./block-range";
+import { inlineCode } from "./keymap";
+import { linkPicked } from "./link-keys";
 import { selectionMarkdown } from "./selection-markdown";
 import { ToolbarBuilder, type ToolbarGroup, type ToolbarItem } from "./toolbar-groups";
 
@@ -45,6 +47,7 @@ const CHAT_ICON =
 const drawn = (paths: string) =>
   `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 
+const ALOUD_ICON = drawn('<path d="M11 5 6.5 8.5H3v7h3.5L11 19z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6a9 9 0 0 1 0 12"/>');
 const BOLD_ICON = drawn('<path stroke-width="2.4" d="M7.5 12H13a3.5 3.5 0 0 1 0 7H7.5V5H12a3.5 3.5 0 0 1 0 7"/>');
 const ITALIC_ICON = drawn('<path d="M18 5h-7M13 19H6M14.5 5l-5 14"/>');
 const STRIKE_ICON = drawn('<path d="M16 7.5C15.5 6 14 5 12 5c-2.2 0-4 1.2-4 3.2 0 1.6 1.2 2.6 3 3.3M8 16.5C8.5 18 10 19 12 19c2.3 0 4.2-1.2 4.2-3.3 0-.7-.2-1.2-.5-1.7M5 12h14"/>');
@@ -105,6 +108,12 @@ function markItem(mark: string, command: CmdKey<unknown>, icon: string, label: s
   return { icon, label, shortcut: shortcut(keys), toggles: true, active: (ctx) => markActive(ctx, mark), onRun: (ctx) => void ctx.get(commandsCtx).call(command) };
 }
 
+/** Turns the picked words into code, or back. */
+function runCode(ctx: Ctx): void {
+  const view = ctx.get(editorViewCtx);
+  inlineCode(view.state, view.dispatch);
+}
+
 /** Adds everything to a builder that has the groups "formatting" and "function". */
 export function buildToolbar(builder: ToolbarBuilder): void {
   const formatting = builder.getGroup("formatting").group.items;
@@ -129,7 +138,7 @@ export function buildToolbar(builder: ToolbarBuilder): void {
   builder
     .addGroup("kasten-ai", "AI")
     .addItem("kasten-ai", { icon: AI_ICON, label: "Ask AI", active: () => false, onRun: (ctx) => openAskMenu(ctx.get(editorViewCtx)) })
-    .addItem("kasten-explain", { icon: EXPLAIN_ICON, label: "Explain", active: () => false, onRun: (ctx: Ctx) => void openAi(ctx.get(editorViewCtx), "explain") });
+    .addItem("kasten-explain", { icon: EXPLAIN_ICON, label: "Explain", active: () => false, onRun: (ctx: Ctx) => void askAboutSelection(ctx.get(editorViewCtx), { kind: "explain" }) });
   // "Ask AI" leads, as in Notion; build() hands back the builder's own list.
   const groups = builder.build();
   groups.unshift(groups.pop()!);
@@ -140,6 +149,8 @@ export function buildToolbar(builder: ToolbarBuilder): void {
     .addItem("kasten-turn", { icon: TURN_ICON, label: "Turn into", shortcut: shortcut("Ctrl+/"), menu: true, active: () => false, onRun: openTurnInto })
     // Keeps the selection with the chat (loaded on demand: the chat is not part of the editor).
     .addItem("kasten-to-chat", { icon: CHAT_ICON, label: "Add to chat", shortcut: shortcut("Ctrl+Alt+L"), active: () => false, onRun: () => void import("../../../chat/selection/add").then((m) => m.addSelectionToChat()) });
+  // Hidden while this computer has no voice of its own (aloud-mark.css).
+  kastenGroup.addItem("kasten-aloud", { icon: ALOUD_ICON, label: "Read aloud", active: () => false, onRun: () => readAloud("here") });
   // The highlight colours and a comment: shown on a page kept from the web only.
   addHighlightItems(kastenGroup);
   // What plugins that are on add over a selection (Send to LaTeX).
@@ -158,8 +169,8 @@ export function toolbarGroups(): ToolbarGroup[] {
     .addItem("strikethrough", markItem("strike_through", toggleStrikethroughCommand.key, STRIKE_ICON, "Strikethrough", "Ctrl+Shift+S"));
   builder
     .addGroup("function", "Code and link")
-    .addItem("code", markItem("inlineCode", toggleInlineCodeCommand.key, CODE_ICON, "Inline code", "Ctrl+E"))
-    .addItem("link", { ...markItem("link", toggleLinkCommand.key, LINK_ICON, "Link", "Ctrl+K"), toggles: false });
+    .addItem("code", { icon: CODE_ICON, label: "Inline code", shortcut: shortcut("Ctrl+E"), toggles: true, active: (ctx) => markActive(ctx, "inlineCode"), onRun: runCode })
+    .addItem("link", { icon: LINK_ICON, label: "Link", shortcut: shortcut("Ctrl+K"), active: (ctx) => markActive(ctx, "link"), onRun: (ctx) => void linkPicked(ctx) });
   buildToolbar(builder);
   return builder.build();
 }

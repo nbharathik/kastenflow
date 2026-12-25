@@ -468,3 +468,46 @@ fn a_page_as_slides_refuses_what_it_cannot_do_and_changes_nothing() {
     assert_eq!(bytes(e.deck()), before);
     assert!(!e.can_undo());
 }
+
+/// A deck whose theme came from a PowerPoint file: its layouts have names of their own.
+fn foreign() -> Engine {
+    let mut deck = engine().deck().clone();
+    let layouts = &mut deck.theme.layouts;
+    layouts.retain(|l| ["title", "title-body", "section"].contains(&l.name.as_str()));
+    for layout in layouts {
+        layout.name = match layout.name.as_str() {
+            "title" => "title-slide",
+            "title-body" => "title-and-content",
+            _ => "section-header",
+        }
+        .to_owned();
+    }
+    deck.slides[0].layout = "title-slide".to_owned();
+    Engine::new(deck, 7)
+}
+
+#[test]
+fn a_page_becomes_slides_on_the_layouts_a_theme_from_elsewhere_has() {
+    let mut e = foreign();
+    let page = "# Tea\n\n- green\n- black\n\n# Coffee\n";
+    e.apply(
+        "add_page_slides",
+        json!({ "markdown": page, "title": "Drinks" }),
+    )
+    .unwrap();
+    let made: Vec<_> = e.deck().slides[1..]
+        .iter()
+        .map(|s| s.layout.as_str())
+        .collect();
+    assert_eq!(made, ["title-and-content", "section-header"]);
+    let words = serde_json::to_string(&e.deck().slides).unwrap();
+    for word in ["Tea", "green", "black", "Coffee"] {
+        assert!(words.contains(word), "{word} is on a slide");
+    }
+    canonical::check_structure(e.deck()).unwrap();
+
+    let story = json!({ "title": "Milk", "point": "It is white.", "evidence": ["- cold"] });
+    e.apply("add_storyboard_slides", json!({ "entries": [story] }))
+        .unwrap();
+    assert_eq!(e.deck().slides[3].layout, "title-and-content");
+}

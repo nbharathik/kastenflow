@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { Suspense, lazy, useEffect } from "react";
 
+import { AloudHost } from "../features/aloud/AloudHost";
 import { useDiagramHost } from "../features/diagrams/host-store";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { flushBeforeLeaving } from "../features/workspace/page/open-page";
@@ -14,6 +14,7 @@ import { goSteps, stepBack } from "../features/workspace/step";
 import { activeTab, focusedPane } from "../features/workspace/tabs";
 import { connectVault, type Connection } from "../features/workspace/vault";
 import { inTauri } from "../lib/api";
+import { listenHere } from "../lib/listen-here";
 import { usePlugins } from "../plugins/registry";
 import { IconButton } from "../ui/Button";
 import { Tooltips } from "../ui/Tooltips";
@@ -44,7 +45,7 @@ function useWriteThenClose(): void {
       window.addEventListener("pagehide", hide);
       return () => window.removeEventListener("pagehide", hide);
     }
-    const listening = listen("kasten://page-closing", () => void writeThenClose());
+    const listening = listenHere("kasten://page-closing", () => void writeThenClose());
     return () => void listening.then((stop) => stop(), () => {});
   }, []);
 }
@@ -126,6 +127,7 @@ export function PageWindow({ place, connect = connectVault }: { place: Place; co
         </Suspense>
       )}
       <Toasts />
+      <AloudHost />
       <Announcer />
       <Tooltips />
     </div>

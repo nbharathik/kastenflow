@@ -107,6 +107,7 @@ export async function buildSite(source: PublishSource, around: Around): Promise<
       title: page.title,
       address: address(page),
       icon: page.icon,
+      language: page.language ?? null,
       cover: null,
       card: first ?? (card ? pictures.add(await drawn(source.slug, card), "A card with the title, for the link's preview", page.title) : null),
       siteUrl: around.siteUrl,

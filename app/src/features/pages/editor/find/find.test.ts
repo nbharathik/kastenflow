@@ -28,6 +28,14 @@ describe("finding in a page", () => {
     expect(texts()).toEqual([]);
   });
 
+  it("finds words beside a Turkish capital, whose small letter is longer", () => {
+    editor.open("In İstanbul we plan a trip.\n");
+    setQuery(editor.view, "plan");
+    expect(texts()).toEqual(["plan"]);
+    setQuery(editor.view, "istanbul");
+    expect(texts()).toEqual(["İstanbul"]);
+  });
+
   it("marks the matches without moving the caret for someone who is writing", () => {
     editor.open(BODY);
     editor.caret("has");

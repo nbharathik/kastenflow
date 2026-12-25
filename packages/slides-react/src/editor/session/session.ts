@@ -71,7 +71,8 @@ export class EditorSession {
   private disposed = false;
   /** The engine's memory is given back: nothing can be asked of it any more. */
   private freed = false;
-  private engine: DeckEngine;
+  private readonly engine: DeckEngine;
+  private taken = 0;
   private stopListening: () => void = () => {};
   private readonly stopReferences: () => void;
   private current: EditorState;
@@ -181,7 +182,6 @@ export class EditorSession {
   }
 
   private listen(): void {
-    this.stopListening();
     this.stopListening = this.engine.subscribe((deck, changes, joined) => this.follow(deck, changes, joined));
   }
 
@@ -387,54 +387,54 @@ export class EditorSession {
   /**
    * The file changed outside the editor. With nothing unsaved it is taken as
    * it is; with unsaved changes the two are set side by side as a conflict.
+   * Words typed a moment ago in an open box or field are changes too, though
+   * the deck does not have them yet.
    */
   receive(text: string): void {
-    if (this.saver.isOwn(text)) return;
+    if (this.freed || this.saver.isOwn(text)) return;
+    this.commitOpen();
     if (this.current.saving.status === "saved") this.load(text);
     else this.saver.hold(text);
   }
 
+  /** After a conflict: the file's version becomes the deck. One undo brings the version given up back. */
+  takeTheirs(theirs: string): void {
+    this.commitOpen();
+    this.load(theirs);
+  }
+
   /**
-   * The host changed the file for the editor (a script run) and answers with the text it wrote: the deck becomes it as one step of
-   * undo, with the history kept, and the file is known as written so its echo is not a conflict. Only when everything is saved;
-   * answers false (and does nothing) otherwise or when the text is not a deck, so the file watcher's `receive` goes on as before.
+   * The host changed the file for the editor (a script run) and answers with the text it wrote: the deck becomes it, and the file is
+   * known as written so its echo is not a conflict. Only when everything is saved; answers false (and does nothing) otherwise or when
+   * the text is not a deck, so the file watcher's `receive` goes on as before.
    */
   adopt(text: string): boolean {
     if (this.saver.isOwn(text)) return true;
-    if (this.current.saving.status !== "saved") return false;
-    const probe = this.run(() => DeckEngine.open(text));
-    if (!probe) return false;
-    const deck = probe.deck;
-    probe.dispose();
-    this.saver.markClean(text);
-    this.host.synced?.(text);
-    if (this.run(() => this.engine.apply("replace_deck", { deck })) === undefined) return false;
-    // The file holds it already: nothing waits to be saved.
-    if (this.engine.save() === text) this.patch({ saving: { status: "saved" } });
-    return true;
+    return this.current.saving.status === "saved" && this.load(text);
   }
 
-  /** Replaces the deck with the text of a file (theirs after a conflict, or a change made outside). */
-  load(text: string): void {
-    const next = this.run(() => DeckEngine.open(text));
-    if (!next) return;
-    this.stopListening();
-    this.engine.dispose();
-    this.engine = next;
-    this.listen();
-    const followed = followLoad(this.current, next.deck);
+  /** How often the deck became the text of its file: a change that comes with a higher number was made outside the editor. */
+  get outsideChanges(): number {
+    return this.taken;
+  }
+
+  /**
+   * The deck becomes the text of its file: theirs after a conflict, or a change made outside. It is one step of undo, and the steps
+   * before it stay: an assistant's change, say, is taken back with the same key as the person's own. Answers whether the text is a deck.
+   */
+  load(text: string): boolean {
+    const before = this.current;
+    // Counted before those who follow the deck are told of the change.
+    this.taken += 1;
+    if (!this.run(() => this.engine.takeIn(text))) {
+      this.taken -= 1;
+      return false;
+    }
+    // The file says it already: nothing waits to be saved.
     this.saver.markClean(text);
     this.host.synced?.(text);
-    this.stepLog.reset();
-    this.revision += 1;
-    this.patch({
-      deck: next.deck,
-      ...followed,
-      ...this.history(),
-      saving: { status: "saved" },
-      revision: this.revision,
-      settle: null,
-    });
+    this.patch({ ...followLoad(before, this.engine.deck), saving: { status: "saved" }, settle: null });
+    return true;
   }
 
   /** Calls `stop` when the session is disposed: for what follows this session from outside, such as its lint service. */

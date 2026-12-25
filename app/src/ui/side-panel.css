@@ -1,0 +1,221 @@
+/* Panels at the side (SidePanel.tsx): 16px at the sides, 13px words, rows of
+   28px, and space where a line would stand. */
+
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .ui-side {
+    --side-margin: var(--space-4);
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex: none;
+    flex-direction: column;
+    border-left: 1px solid var(--color-line);
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-13);
+    line-height: 1.45;
+    container: ui-side / inline-size;
+  }
+  .ui-side-top {
+    display: flex;
+    height: 40px;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2) 0 var(--side-margin);
+  }
+  .ui-side-title {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    font-size: var(--text-13);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ui-side-tools {
+    display: flex;
+    flex: none;
+    margin-left: auto;
+  }
+  .ui-side :is(.ui-side-tools, .ui-side-acts) .ui-icon-btn {
+    color: var(--color-muted);
+  }
+  .ui-side :is(.ui-side-tools, .ui-side-acts) .ui-icon-btn:is(:hover, [aria-expanded="true"]) {
+    color: var(--color-ink);
+  }
+  .ui-side-body {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--space-1) var(--side-margin) var(--space-6);
+    scrollbar-width: thin;
+  }
+
+  /* The tabs stand in the header's line, without a rule under them. */
+  .ui-tabs.is-side {
+    min-width: 0;
+    height: 100%;
+    gap: var(--space-4);
+    border-bottom: 0;
+  }
+  .ui-tabs.is-side .ui-tab {
+    height: 100%;
+    padding: 0;
+    white-space: nowrap;
+  }
+  .ui-tabs.is-side .ui-tab > svg {
+    display: none;
+  }
+  .ui-tabs.is-side .ui-tabs-line {
+    bottom: 5px;
+  }
+  @container ui-side (max-width: 287px) {
+    .ui-tabs.is-side .ui-tab {
+      width: 28px;
+      justify-content: center;
+    }
+    .ui-tabs.is-side .ui-tab > svg {
+      display: block;
+    }
+    .ui-tabs.is-side .ui-tab-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  .ui-side-group {
+    position: relative;
+    padding-bottom: var(--space-2);
+  }
+  .ui-side-group[data-folded] {
+    padding-bottom: 0;
+  }
+  .ui-side-head {
+    display: flex;
+    min-height: var(--row-nav);
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .ui-side-head > h3 {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+  }
+  /* The heading's words stand on the panel's margin; its hover reaches past them. */
+  .ui-side-fold {
+    display: flex;
+    min-width: 0;
+    height: var(--row-nav);
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    margin-left: -6px;
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    font-weight: 500;
+    text-align: left;
+  }
+  .ui-side-fold:hover {
+    color: var(--color-ink);
+  }
+  .ui-side-fold:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+  .ui-side-name {
+    flex: none;
+  }
+  .ui-side-count,
+  .ui-side-summary {
+    color: var(--color-faint);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .ui-side-summary {
+    min-width: 0;
+    overflow: hidden;
+    margin-left: auto;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The chevron shows where it says something: folded, or pointed at. */
+  .ui-side-chevron {
+    flex: none;
+    color: var(--color-faint);
+    opacity: 0;
+    transition:
+      opacity var(--motion-fast) var(--ease-standard),
+      rotate var(--motion-fast) var(--ease-standard);
+  }
+  .ui-side-fold[aria-expanded="true"] > .ui-side-chevron {
+    rotate: 90deg;
+  }
+  .ui-side-fold:is(:hover, :focus-visible, [aria-expanded="false"]) > .ui-side-chevron {
+    opacity: 1;
+  }
+  .ui-side-acts {
+    display: flex;
+    flex: none;
+    margin-right: -6px;
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  .ui-side-group:is(:hover, :focus-within) > .ui-side-head > .ui-side-acts,
+  .ui-side-acts:has([aria-expanded="true"]) {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .ui-side-chevron,
+    .ui-side-acts,
+    .ui-side-row-acts {
+      opacity: 1;
+    }
+  }
+  .ui-side-content.is-unfolding {
+    animation: kasten-fade var(--motion-base) var(--ease-standard);
+  }
+
+  .ui-side-row {
+    display: flex;
+    width: calc(100% + 12px);
+    min-width: 0;
+    min-height: var(--row-nav);
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 -6px;
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+    color: var(--color-ink);
+    font-size: var(--text-13);
+    text-align: left;
+  }
+  .ui-side-row:is(:hover, :focus-within) {
+    background: var(--color-hover);
+  }
+  .ui-side-row:active:is(button, a) {
+    background: var(--color-selected);
+  }
+  .ui-side-row:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+  .ui-side-row-acts {
+    display: flex;
+    flex: none;
+    margin-left: auto;
+    opacity: 0;
+  }
+  .ui-side-row:is(:hover, :focus-within) > .ui-side-row-acts {
+    opacity: 1;
+  }
+}

@@ -6,6 +6,7 @@ import { useReactFlow, useStore } from "@xyflow/react";
 import { useCallback, useRef, useState } from "react";
 
 import { motionMs } from "../../../../lib/motion";
+import { FIT } from "../fit";
 import { useBoard, useBoardState } from "../context";
 import { closeOnEscape, focusBoard, focusFirst, moveAlong, useDismiss } from "./dismiss";
 import { ToolIcon } from "./icons";
@@ -27,7 +28,7 @@ export function ViewControl({ minimap, onMinimap }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, root, close);
-  const fit = () => void flow.fitView({ padding: 0.12, duration: motionMs(260), maxZoom: 1 });
+  const fit = () => void flow.fitView({ ...FIT, duration: motionMs(260) });
   const zoomTo = (level: number) => void flow.zoomTo(level, { duration: motionMs(180) });
   const choose = (action: () => void) => () => {
     focusBoard(root.current);

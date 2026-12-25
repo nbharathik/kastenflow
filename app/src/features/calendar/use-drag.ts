@@ -6,8 +6,10 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { droppedAt } from "../../lib/drop";
 import { DATE_DRAG, type CalendarActions, type Dragged } from "./actions";
 import { carriesEvent, droppedEvent } from "./external/event-drag";
+import type { TaskRow } from "../../lib/vault/types";
 import type { ExternalEvent } from "./external/types";
 import { itemId, landing } from "./layout";
 import { rangeId } from "./ranges";
@@ -15,12 +17,13 @@ import { rangeId } from "./ranges";
 /** How long a chip rests on ‹ or › before the page turns. */
 export const TURN_DELAY = 650;
 
-type DragActions = Pick<CalendarActions, "dragStart" | "dragEnd" | "dragOver" | "dragLeave" | "drop" | "dragStep" | "dragStepEnd">;
+type DragActions = Pick<CalendarActions, "dragStart" | "dragEnd" | "dragOver" | "dragLeave" | "drop" | "overNoDay" | "dropNoDay" | "dragStep" | "dragStepEnd">;
 
 export interface DragCallbacks {
   /** What a drag from another calendar carries, by its id and kind. */
   find(carried: Carried): Dragged | undefined;
-  drop(dragged: Dragged, day: string): void;
+  /** `day` is null over the list of what has no day; `at` is the hour of a to-do, null for none, left out where it keeps its own. */
+  drop(dragged: Dragged, day: string | null, at?: string | null): void;
   /** An event of a subscribed calendar dropped on a day: a note is made for that day; the event stays as it is. */
   event(dropped: ExternalEvent, day: string): void;
   turn(step: 1 | -1): void;
@@ -44,10 +47,33 @@ export interface Drag {
 }
 
 /** A dragged thing's id, as chips and bars know it. */
-export const draggedId = (dragged: Dragged) => (dragged.kind === "item" ? itemId(dragged.item) : dragged.kind === "range" ? rangeId(dragged.range) : `${rangeId(dragged.range)}#end`);
+export function draggedId(dragged: Dragged): string {
+  if (dragged.kind === "item") return itemId(dragged.item);
+  if (dragged.kind === "task") return taskId(dragged.task);
+  if (dragged.kind === "page") return `page:${dragged.note.path}`;
+  return dragged.kind === "range" ? rangeId(dragged.range) : `${rangeId(dragged.range)}#end`;
+}
+
+/** A to-do's id while it is on a day. */
+export const taskId = (task: Pick<TaskRow, "path" | "line">) => `${task.path}:${task.line}`;
 
 /** The day a drop there changes nothing. */
-const homeDay = (dragged: Dragged) => (dragged.kind === "item" ? dragged.item.day : dragged.kind === "range" ? dragged.from : dragged.range.end);
+function homeDay(dragged: Dragged): string | null {
+  if (dragged.kind === "item") return dragged.item.day;
+  if (dragged.kind === "task") return dragged.task.due;
+  if (dragged.kind === "page") return null;
+  return dragged.kind === "range" ? dragged.from : dragged.range.end;
+}
+
+/** The days it would cover, dropped on `day`. */
+const covers = (dragged: Dragged | null, day: string) => (!dragged || dragged.kind === "task" || dragged.kind === "page" ? { start: day, end: day } : landing(dragged, day));
+
+/** Whether its day can be taken away by a drop: a to-do's, and the day a task page is due. */
+const canLoseDay = (dragged: Dragged | null): boolean => dragged?.kind === "task" ? dragged.task.due !== null : dragged?.kind === "item" && dragged.item.key === "due" && dragged.item.note.tags.some((tag) => tag.toLowerCase() === "task");
+
+/** Beside DATE_DRAG on a drag that can go on an hour: what is carried cannot be read before the drop. */
+const TASK_DRAG = "application/x-kasten-task";
+export const carriesTask = (event: { dataTransfer: DataTransfer }) => Array.from(event.dataTransfer.types).includes(TASK_DRAG);
 
 const ours = (event: { dataTransfer: DataTransfer }) => Array.from(event.dataTransfer.types).includes(DATE_DRAG) || carriesEvent(event);
 
@@ -73,6 +99,8 @@ export function useDrag(callbacks: DragCallbacks): Drag {
     latest.current = callbacks;
   });
   const current = useRef<Dragged | null>(null);
+  /** Where on the chip the pointer holds it. */
+  const grab = useRef({ x: 0, y: 0 });
   const turning = useRef<{ step: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   /** The wait before a drag's picture is taken, and what lets go of everything a drag holds without drawing again (for unmounting). */
   const starting = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -100,9 +128,12 @@ export function useDrag(callbacks: DragCallbacks): Drag {
     return {
       dragStart: (what, event) => {
         current.current = what;
+        const box = event.currentTarget.getBoundingClientRect();
+        grab.current = { x: event.clientX - box.left, y: event.clientY - box.top };
         event.dataTransfer.effectAllowed = "move";
-        const id = what.kind === "item" ? itemId(what.item) : rangeId(what.range);
+        const id = what.kind === "end" ? rangeId(what.range) : draggedId(what);
         event.dataTransfer.setData(DATE_DRAG, JSON.stringify({ kind: what.kind, id, from: what.kind === "range" ? what.from : undefined } satisfies Carried));
+        if (what.kind === "task") event.dataTransfer.setData(TASK_DRAG, "");
         // After the browser has taken its picture of the chip.
         clearTimeout(starting.current);
         starting.current = setTimeout(() => {
@@ -126,7 +157,20 @@ export function useDrag(callbacks: DragCallbacks): Drag {
         if (next && event.currentTarget.contains(next)) return;
         setOver((now) => (now?.day === day ? null : now));
       },
-      drop: (day, event) => {
+      overNoDay: (event) => {
+        if (!canLoseDay(current.current)) return false;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        return true;
+      },
+      dropNoDay: (event) => {
+        const what = current.current;
+        if (!what || !canLoseDay(what)) return;
+        event.preventDefault();
+        end();
+        latest.current.drop(what, null);
+      },
+      drop: (day, event, at) => {
         const dropped = carriesEvent(event) ? droppedEvent(event) : null;
         if (dropped) {
           event.preventDefault();
@@ -139,7 +183,10 @@ export function useDrag(callbacks: DragCallbacks): Drag {
         if (!what) return end();
         event.preventDefault();
         end();
-        if (homeDay(what) !== day) latest.current.drop(what, day);
+        if (homeDay(what) === day && !(what.kind === "task" && at !== undefined && at !== (what.task.at ?? null))) return;
+        // It slides to its place from where it was let go; a range that only ends elsewhere stays where it begins.
+        if (what.kind !== "end") droppedAt(draggedId(what), { x: event.clientX - grab.current.x, y: event.clientY - grab.current.y });
+        latest.current.drop(what, day, at);
       },
       dragStep: (step, event) => {
         if (!current.current && !ours(event)) return;
@@ -161,6 +208,6 @@ export function useDrag(callbacks: DragCallbacks): Drag {
     };
   }, []);
 
-  const lit = useMemo(() => (over ? (over.what ? landing(over.what, over.day) : { start: over.day, end: over.day }) : null), [over]);
+  const lit = useMemo(() => (over ? covers(over.what, over.day) : null), [over]);
   return { dragging: dragged ? draggedId(dragged) : null, lit, actions };
 }

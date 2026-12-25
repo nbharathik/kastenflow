@@ -106,13 +106,15 @@ pub fn start_failure(agent: Agent, err: &str, folder: Option<&Path>) -> String {
             ),
         };
     }
+    // The program's own words are for whoever looks into it, not for the person.
+    eprintln!("{label} could not be started: {err}");
     match folder {
         Some(folder) => format!(
-            "{label} could not be started in {}. Start it once in a terminal to see what is wrong, then test again. (It said: {err})",
+            "{label} could not be started in {}. Start it once in a terminal to see what is wrong, then test again.",
             folder.display()
         ),
         None => format!(
-            "{label} could not be started. Start it once in a terminal to see what is wrong, then test again. (It said: {err})"
+            "{label} could not be started. Start it once in a terminal to see what is wrong, then test again."
         ),
     }
 }

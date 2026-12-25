@@ -39,12 +39,34 @@
   --ks-base: 140ms;
   --ks-slow: 200ms;
   --ks-ease: cubic-bezier(0.2, 0, 0, 1);
+  /* How far a small thing rises as it comes, and the size a menu or a dialog grows from. */
+  --ks-rise: 4px;
+  --ks-pop-from: 0.97;
   /* The height of the bars and of a control in them: the compact density takes a little off both. */
   --ks-bar: 40px;
   --ks-control: 28px;
   color: var(--ks-ink);
   font: 13px/1.4 var(--ks-font);
   color-scheme: light;
+}
+
+/* The computer asks for less motion and the host has no setting of its own: short fades, and nothing moves or grows. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion]) .ks-editor {
+    --ks-base: 90ms;
+    --ks-slow: 90ms;
+    --ks-rise: 0px;
+    --ks-pop-from: 1;
+  }
+}
+
+/* What is left of a menu, a dialog or a panel as it goes (motion.ts) fades as a whole: nothing in it starts again. */
+[data-ghost],
+[data-ghost] *,
+[data-ghost] *::before,
+[data-ghost] *::after {
+  animation: none !important;
+  transition: none !important;
 }
 
 .ks-editor[data-density="compact"] {

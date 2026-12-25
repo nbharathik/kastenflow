@@ -6,9 +6,10 @@
 // (usePresentation) shows the sections one at a time and nothing else.
 
 import { Background, BackgroundVariant, ConnectionMode, MiniMap, ReactFlow, SelectionMode, useReactFlow, useStore, useStoreApi, type Viewport } from "@xyflow/react";
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 
 import { useShell } from "../../../lib/store";
+import { useOverWindow } from "../../../lib/use-over-window";
 import { Kbd } from "../../../ui/Kbd";
 import { useBoardPrefs } from "../board-prefs";
 import { useMapSync } from "../map-live";
@@ -20,6 +21,7 @@ import { editable, useBoardKeys } from "./hooks/useBoardKeys";
 import { useBoardMarks } from "./hooks/useBoardMarks";
 import { useBoardSync } from "./hooks/useBoardSync";
 import { useClipboard } from "./hooks/useClipboard";
+import { useConnector } from "./hooks/useConnector";
 import { useFocusPeek } from "./hooks/useFocusPeek";
 import { useKeepInView } from "./hooks/useKeepInView";
 import { useLinkedNode } from "./hooks/useLinkedNode";
@@ -29,23 +31,27 @@ import { usePointerTools } from "./hooks/usePointerTools";
 import { usePresentation } from "./hooks/usePresentation";
 import { useRightClick } from "./hooks/useRightClick";
 import type { FlowEdge, FlowNode } from "./model/flow";
+import { CursorName, KeyCursor, useCursorProps } from "./nodes/KeyCursor";
 import { NODE_TYPES } from "./nodes/node-types";
 import { setFocus } from "./state/focus";
+import { FIT, FIT_EMBEDDED } from "./fit";
+import { watchFreshCard } from "./state/fresh-card";
 import { addSticky, newCard } from "./state/making";
 import { present } from "./state/present";
 import { FindOnBoard } from "./toolbar/FindOnBoard";
 import { Breadcrumb } from "./toolbar/Breadcrumb";
 import { CanvasActions } from "./toolbar/CanvasActions";
+import { ConnectorLayer } from "./toolbar/ConnectorLayer";
 import { ContextMenu } from "./toolbar/ContextMenu";
 import { PresentBar } from "./toolbar/PresentBar";
 import { SelectionBar } from "./toolbar/SelectionBar";
 import { SketchLayer } from "./toolbar/SketchLayer";
+import { SnapLines } from "./toolbar/SnapLines";
 import { ToolBar } from "./toolbar/ToolBar";
 import { ViewControl } from "./toolbar/ViewControl";
 import { rememberView, viewOf } from "./trail";
 
 const EDGE_TYPES = { board: BoardEdge };
-const FIT = { padding: 0.12, maxZoom: 1 };
 const PAN_BUTTONS = [1, 2];
 
 const minimapColor = (node: FlowNode) => (node.type === "section" ? "var(--board-minimap-section)" : "var(--board-minimap-node)");
@@ -91,6 +97,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   const presentation = usePresentation(board, wrapper, ownView);
   const presenting = presentation.on;
   const selecting = tool === "select" && !presenting;
+  const connector = useConnector(board, presenting);
   useClipboard(board, wrapper, presenting);
   const connecting = tool === "connect" && !presenting;
   const rightClick = useRightClick(board, { presenting, onPaneContextMenu: handlers.onPaneContextMenu });
@@ -99,7 +106,10 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
   useBoardMarks(board);
   useKeepInView(board, wrapper);
   useLinkedNode(board);
+  const cursorId = useId();
+  const cursor = useCursorProps(cursorId);
   useFocusPeek(wrapper, focus && !presenting);
+  useOverWindow(wrapper, presenting);
   // The palette acts on the whiteboard in front (a board inside a page is worked on from its own bars).
   useEffect(() => {
     if (embedded) return;
@@ -145,6 +155,19 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
     };
   }, [embedded, board]);
 
+  // A new card left without a word goes, also from the undo history.
+  useEffect(() => {
+    const stop = watchFreshCard(board);
+    return stop;
+  }, [board]);
+  // Where new things find a free place.
+  useEffect(() => {
+    board.view = () => {
+      const { width, height, transform: [x, y, zoom] } = drawing.getState();
+      return width && height ? { x: -x / zoom, y: -y / zoom, width: width / zoom, height: height / zoom, zoom } : null;
+    };
+  }, [board, drawing]);
+
   /** The middle of what is in view, on the board. */
   const centre = () => {
     const box = wrapper.current?.getBoundingClientRect();
@@ -155,38 +178,54 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
     const target = event.target as HTMLElement;
     if (!selecting || !target.classList.contains("react-flow__pane")) return;
     const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    // A card or a sticky, whichever the person chose last (the "+" menu, Settings).
-    if (useBoardPrefs.getState().doubleClick === "sticky") void addSticky(board, at);
-    else void newCard(board, at);
+    // A card or a sticky, whichever the person chose last (under More, Settings).
+    if (useBoardPrefs.getState().doubleClick === "sticky") void addSticky(board, at, { exact: true });
+    else void newCard(board, at, { exact: true });
   };
 
   const toggleMinimap = () => useBoardPrefs.getState().set({ minimap: !minimap });
   const showKeys = () => useShell.getState().setShortcuts(true, "board");
+  const joining = useBoardState((s) => s.joining);
   const closeFind = () => {
+    board.store.setState({ joining: null });
     setFinding(false);
     wrapper.current?.focus({ preventScroll: true });
   };
-  const onKeyDown = useBoardKeys(board, { centre, toggleMinimap, help: showKeys, find: () => setFinding(true) });
+  const keys = useBoardKeys(board, { centre, toggleMinimap, help: showKeys, find: () => setFinding(true) });
 
   return (
     <div
       ref={wrapper}
       className={`kasten-board is-tool-${tool.split(":")[0]}${far ? " is-far" : ""}${overview ? " is-overview" : ""}${drop.over ? " is-dropping" : ""}${presenting ? " is-presenting" : ""}${embedded ? " is-embedded" : ""}${focus && !presenting ? " is-focus" : ""}`}
       tabIndex={0}
+      role="application"
+      aria-roledescription="whiteboard"
       aria-label={`Whiteboard: ${board.doc.title}`}
-      onKeyDown={(event) => (presenting ? presentation.onKey(event) : onKeyDown(event))}
+      {...(presenting ? {} : cursor)}
+      onKeyDown={(event) => (presenting ? presentation.onKey(event) : keys.onKeyDown(event))}
+      onKeyUp={keys.onKeyUp}
       onClick={presentation.onClick}
       onDoubleClick={onDoubleClick}
       onPointerDownCapture={(event) => {
         // The board takes the keys when clicked, unless a field or a note was.
         if (!editable(event.target) && !(event.target as HTMLElement).closest(".kasten-board-menu, .kasten-pop, [role='dialog']")) wrapper.current?.focus({ preventScroll: true });
+        keys.onPointerDown();
         rightClick.onPointerDown(event);
         // Drawing, erasing or placing a shape takes the press from React Flow.
-        tools.onPointerDown(event);
+        if (!tools.onPointerDown(event)) connector.onPointerDown(event);
       }}
-      onPointerMove={tools.onPointerMove}
-      onPointerUp={tools.onPointerUp}
-      onPointerCancel={tools.onPointerCancel}
+      onPointerMove={(event) => {
+        tools.onPointerMove(event);
+        connector.onPointerMove(event);
+      }}
+      onPointerUp={(event) => {
+        tools.onPointerUp();
+        connector.onPointerUp(event);
+      }}
+      onPointerCancel={() => {
+        tools.onPointerCancel();
+        connector.onPointerCancel();
+      }}
       onLostPointerCapture={tools.onLostPointerCapture}
       onPointerMoveCapture={rightClick.onPointerMoveCapture}
       onPointerUpCapture={rightClick.onPointerUpCapture}
@@ -207,7 +246,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
         {...(presenting ? { onNodesChange: handlers.onNodesChange, onEdgesChange: handlers.onEdgesChange } : handlers)}
         defaultViewport={start}
         fitView={fit && !start}
-        fitViewOptions={FIT}
+        fitViewOptions={embedded ? FIT_EMBEDDED : FIT}
         onMoveEnd={(_, view) => {
           rememberView(board.path, view);
           board.store.setState({ viewMoving: false });
@@ -246,8 +285,12 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
         {!overview && !presenting && <Background variant={BackgroundVariant.Dots} gap={far ? 88 : 22} size={far ? 2.4 : 1.3} color="var(--board-dots)" />}
         {minimap && !presenting && <MiniMap position="top-right" pannable zoomable nodeColor={minimapColor} nodeStrokeWidth={0} maskColor="var(--board-minimap-mask)" className="kasten-minimap" ariaLabel="Minimap" />}
         <SelectionBar />
+        {!presenting && <KeyCursor />}
       </ReactFlow>
+      <CursorName id={cursorId} />
       <SketchLayer sketch={tools.sketch} />
+      <SnapLines />
+      {connector.joining && <ConnectorLayer joining={connector.joining} />}
       <EdgeMarkers colors={colors} />
       {!presenting && !embedded && <Breadcrumb />}
       {empty && (
@@ -271,7 +314,7 @@ export function Canvas({ embedded = false }: { embedded?: boolean }) {
         </>
       )}
       <ContextMenu onMinimap={toggleMinimap} minimap={minimap} onHelp={showKeys} onFind={() => setFinding(true)} />
-      {finding && !presenting && <FindOnBoard onClose={closeFind} />}
+      {(finding || joining) && !presenting && <FindOnBoard key={joining ?? ""} from={joining} onClose={closeFind} />}
     </div>
   );
 }

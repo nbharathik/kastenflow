@@ -12,7 +12,7 @@ use super::{
 };
 use crate::error::Error;
 use crate::frontmatter::{read_map, split};
-use crate::note::{AI_ACTION, NoteFile, NoteMeta, content_hash};
+use crate::note::{AI_ACTION, AUTOMATION, NoteFile, NoteMeta, content_hash};
 use crate::structure::arranged;
 use crate::studio::folder_of_page;
 use crate::vault::{Vault, in_templates};
@@ -83,10 +83,10 @@ fn readable(vault: &Vault, path: &str) -> Result<NoteFile, LeftOutWhy> {
     Ok(note)
 }
 
-/// Whether the note is of a kind that is never published: chats, templates
-/// and AI actions, by what they say or by where they are.
+/// Whether the note is of a kind that is never published: chats, templates,
+/// AI actions and automations, by what they say or by where they are.
 fn never(note: &NoteMeta) -> bool {
-    ["chat", "template", AI_ACTION].contains(&note.kind.as_str())
+    ["chat", "template", AI_ACTION, AUTOMATION].contains(&note.kind.as_str())
         || note.path.starts_with("chats/")
         || in_templates(&note.path)
         || crate::companions::in_folder(&note.path)
@@ -236,17 +236,30 @@ struct Walk<'a> {
     notes: Vec<&'a NoteMeta>,
 }
 
-/// Changes when anything that is published of the page does.
-fn mark(meta: &NoteMeta, body: &str) -> String {
+/// Changes when anything that is published of the page does. A page that says
+/// no language has the mark it always had.
+fn mark(meta: &NoteMeta, language: Option<&str>, body: &str) -> String {
     let icon = meta.icon.as_deref().unwrap_or_default();
     let cover = meta.cover.as_deref().unwrap_or_default();
-    content_hash(&[&meta.title, icon, cover, body].join("\0"))
+    let mut parts = vec![meta.title.as_str(), icon, cover, body];
+    parts.extend(language);
+    content_hash(&parts.join("\0"))
+}
+
+/// The language written at `value`, when it is a language's code.
+fn language_of(value: Option<&Value>) -> Option<String> {
+    let code = value?.as_str()?;
+    crate::ops::is_language(code).then(|| code.to_owned())
 }
 
 fn source_page(note: NoteFile) -> SourcePage {
-    let body = split(&note.text).body.to_owned();
+    let parts = split(&note.text);
+    let body = parts.body.to_owned();
+    let front = read_map(parts.prefix).unwrap_or_default();
+    let language = language_of(front.get(crate::ops::LANGUAGE));
     SourcePage {
-        mark: mark(&note.meta, &body),
+        mark: mark(&note.meta, language.as_deref(), &body),
+        language,
         path: note.meta.path,
         id: note.meta.id,
         title: note.meta.title,
@@ -267,6 +280,7 @@ fn deck(vault: &Vault, path: &str) -> Result<PublishSource, Refused> {
         other => Refused::Other(other),
     })?;
     let title = crate::deck::title_at(vault, path);
+    let whole: Value = serde_json::from_str(&file.text).unwrap_or_default();
     Ok(PublishSource {
         kind: PublishKind::Deck,
         path: path.to_owned(),
@@ -274,6 +288,7 @@ fn deck(vault: &Vault, path: &str) -> Result<PublishSource, Refused> {
         pages: vec![SourcePage {
             path: path.to_owned(),
             title,
+            language: language_of(whole.pointer("/present/language")),
             mark: file.hash,
             ..SourcePage::default()
         }],

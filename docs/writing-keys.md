@@ -98,6 +98,8 @@ and formulas.
 | **Backspace** at the start of the first line inside | Joins it to the title. Without a title, or in a quote, it takes the box off |
 
 Alt+click on the arrow of a toggle folds or unfolds every toggle beside it.
+What you fold stays folded when you come back to the page. It is remembered on
+this computer; the file does not change.
 
 A callout written with `+` or `-` after its kind (`> [!tip]-`) folds with the arrow beside
 its title, as in Obsidian, or with **Ctrl+Enter** inside it. Folding only changes how it looks: `+` and `-`
@@ -110,6 +112,7 @@ say how it starts. The icon of a callout opens a menu that lets it fold, or adds
 | **Tab**, **Shift+Tab** | The next cell, the cell before. Tab in the last cell adds a row |
 | **Enter** | The cell below; from the last row, out of the table |
 | **Shift+Enter** | A new line in the cell |
+| **Enter**, **Tab** with cells picked | Into the first of them; on from the last |
 | **Backspace** at the start, **Delete** at the end | Nothing: a cell never runs into the next one |
 | **Alt+Shift+Up**, **Alt+Shift+Down** | Move the row, or the rows picked. The header stays first |
 | **Alt+Shift+Left**, **Alt+Shift+Right** | Move the column, or the columns picked. On a Mac, only picked ones |

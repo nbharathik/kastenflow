@@ -147,7 +147,7 @@ fn the_slide_requests_have_their_params_their_kinds_and_their_limits() {
         assert!(call.check().is_ok(), "{call:?}");
         assert_eq!(call.doc(), "", "a slide request names no place");
     }
-    assert_eq!(Call::KINDS.len(), 10);
+    assert_eq!(Call::KINDS.len(), 11);
     assert!(slide(24).check().is_err());
     assert!(slide(401).check().is_err());
     let many = Call::SlideDiff {

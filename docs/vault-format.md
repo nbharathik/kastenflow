@@ -33,7 +33,7 @@ ai:
 
 - `name` is the vault's name, shown in the app and in backup file names.
 - `format` says which version of this document the files follow. KastenFlow does not open a vault with a newer format than it knows. It gives the reason and changes nothing, so an older app cannot damage a newer vault. A config without `format` is format 1.
-- A config that is damaged (a slip while editing it by hand, say) does not keep the vault from opening. The last version in the vault's history that reads is in force until the file is fixed. When there is none, the usual settings are, with agents asking before every change. The app says so. A setting changed in the app then goes to a new `config.yaml`, and the damaged one is kept beside it as `config.unreadable.yaml`. A file that is empty or gone, where the history holds settings, counts as damaged too: that is what a program that stopped while writing it leaves. To go back to the usual settings, take the keys out and leave a line in the file, such as `# the usual settings`.
+- A config that is damaged (a slip while editing it by hand, say) does not keep the vault from opening. The last version in the vault's history that reads is in force until the file is fixed. When there is none, the usual settings are, with agents asking before every change. The app says so. A setting changed in the app then goes to a new `config.yaml`, and the damaged one is kept beside it as `config.unreadable.yaml`. A file that is empty, or gone where the history holds settings, counts as damaged too: that is what a program that stopped while writing it leaves. To go back to the usual settings, take the keys out and leave a line in the file, such as `# the usual settings`.
 - `git.remote` is the backup remote's address (`https://`, SSH or a folder), or `null` for none. It holds no password: tokens stay in the OS keychain. KastenFlow pushes to it only once it is confirmed on each computer, `git.push_delay_seconds` after the last change and at least every `git.push_interval_minutes` while there is something to push. Backup files to a folder are set on each computer, not here.
 - `guardrails` are the limits on AI agents, the same in the app, the chat and MCP. What an agent did lately is counted by the name it gives itself, in all its sessions together: a new connection, a restart or a second copy of it running goes on with the same count, which is kept in `.kasten/cache/`. All agents that connect to the vault share twice each limit, whatever they call themselves. The app's own chat, smart pages and Studios count session by session. What you accept in the review is not counted, and what a session did while you trusted it or let it work on its own is not held against the agent's other sessions:
   - `max_removed_fraction`: an edit that removes more than this share of a note's text waits for review as a proposal. What agents took out of the same note, LaTeX source or diagram in the ten minutes before is added to it, back to the last change a person made or accepted, as far as the vault's history tells;
@@ -95,6 +95,7 @@ My notes/
     ai/                          AI actions: Markdown prompts the chat and the editor run
     setups/                      project setups you saved (see Saved setups)
     smart/                       smart page templates you saved
+  automations/                   what happens by itself, one file each (see Automations)
   tags/                          one YAML schema per tag
   views/                         one YAML file per saved collection (a saved search)
   assets/                        pasted and dropped images and files, and animations (name.animation.svg)
@@ -118,7 +119,7 @@ A template in `templates/` fills these placeholders when a page starts from it: 
 
 `templates/macros.tex` holds your own maths commands, one `\newcommand` on a line, for every page, slide and LaTeX document ([LaTeX documents](latex.md#your-own-maths-commands)). It is left out of the list of templates, and an agent cannot change it.
 
-A file in `templates/ai/` is an **AI action**, not a page template: Markdown whose frontmatter has `type: ai-action`, a `title`, an `icon`, `needs` and `optional` (what the action reads: `selection`, `page`, `nearby`, `sources`, `pdf`, `highlights`, `project` or `journal`), `writes` (`none`, `insert` or `propose`), `where` (`editor`, `chat`, `pdf`) and `version`, and whose body is the instruction. KastenFlow ships five; a file named like one of them (`Compare sources.md` is `compare-sources`) replaces it, and any other is added. They are left out of lists, search, backlinks, the graph and the template gallery, and an agent can only propose changes to them.
+A file in `templates/ai/` is an **AI action**, not a page template: Markdown whose frontmatter has `type: ai-action`, a `title`, an `icon`, `needs` and `optional` (what the action reads: `selection`, `page`, `nearby`, `sources`, `pdf`, `highlights`, `project` or `journal`), `writes` (`none`, `insert` or `propose`), `where` (`editor`, `chat`, `pdf`) and `version`, and whose body is the instruction. `fields` may name what changes each time, such as `fields: [Topic]`: the body marks each with `{{Topic}}`, and the app asks for it before the action runs. Braces that `fields` does not name are plain words. **Save as action** in the chat writes such a file, numbered when its name is taken (`quiz-me-2.md`). KastenFlow ships five; a file named like one of them (`Compare sources.md` is `compare-sources`) replaces it, and any other is added. They are left out of lists, search, backlinks, the graph and the template gallery, and an agent can only propose changes to them.
 
 ## Notes
 
@@ -154,8 +155,10 @@ See [[Photo organiser roadmap]] and ![[Duplicate score sketch]].
 | `parent` | The id of the page this one is a sub-page of. Sub-pages move with their parent; a sub-page moved on its own to another folder leaves its parent, and the key goes. |
 | `icon`, `cover` | The page's icon (an emoji, or `icon:name` from KastenFlow's line icons) and cover. |
 | `font`, `width`, `text` | The page's own style, when it differs from the app's: `font: sans`, `serif` or `mono`; `width: normal`, `wide` or `full`; `text: small` or `normal`. Another value is kept and ignored. |
+| `opens` | How the page and every page inside it that says nothing itself open when clicked, and the links on it: `here` (the full page), `peek-side`, `peek-center`, `right`, `tab` or `stack`. On a project's `_project.md` it is for all of the project's pages. Without it, the page or project above or the app's settings decide. Another value is kept and ignored. |
 | `layout` | How the page is drawn: `sections` (each `---` section as a card), `smart` (the page draws itself from the code in its `.smart` folder, see [Smart pages](#smart-pages)) or `talk` (its slides stand beside it, see [Talks](#talks)). Another value is kept and ignored. Agents cannot set `smart`. |
 | `slides-theme` | On a talk: the look of its slides, a built-in theme by its name (`Classic`) or the vault path of a template deck (`templates/slides/ours.deck`). Without it, Light. |
+| `language` | The language the page is written in, by its code (`da`, `pt-BR`), when a person picked one: a screen reader and a spelling check go by it, also on published pages. Another value is kept and ignored. |
 | `children_order` | On a parent page: a list of its sub-pages' ids, first to last, in the order they are shown. Sub-pages left out follow alphabetically, ids that are no longer sub-pages are ignored, and moving a sub-page out of its parent does not touch the parent's file. |
 | `locked` | `true` keeps agents from editing the note. Only a person sets or clears it. |
 | `props.home`, `props.page_template` | On a project's `_project.md`: the sections its home shows, in order, and the template its new pages start from. |
@@ -266,7 +269,7 @@ views:
   - {name: All, type: table, sort: [{key: deadline, dir: asc}]}
 ```
 
-Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery` and `timeline`. Comments and unknown keys in the file are kept.
+Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery`, `timeline` and `chart`. Comments and unknown keys in the file are kept.
 
 ### New names and types
 
@@ -310,7 +313,7 @@ Each view is a map with a `name` and a `type`. Keys a version does not know are 
 
 | Key | Views | Meaning |
 | --- | --- | --- |
-| `group_by` | kanban, table, timeline | The property rows are grouped (or laned) by: a select, multi-select, checkbox, date or relation property for a table, a select, multi-select or relation for a timeline. |
+| `group_by` | kanban, table, timeline, chart | The property rows are grouped (or laned) by: a select, multi-select, checkbox, date or relation property for a table, a select, multi-select or relation for a timeline, any property (or `created`, `updated`) for a chart. |
 | `sort` | table and others | A list of `{key, dir}` with `dir` `asc` or `desc`; later entries break ties. |
 | `filter`, `filter_mode` | all | A list of `{key, op, value}`; `filter_mode: any` matches a row that meets any filter, otherwise it must meet all. |
 | `sub_items` | table | `true` shows sub-pages as rows inside their parent. `hide_sub_items: true` on other views hides them. |
@@ -320,10 +323,15 @@ Each view is a map with a `name` and a `type`. Keys a version does not know are 
 | `freeze_title` | table | `false` stops the title column staying in place. |
 | `order` | all | A list of note ids: the rows in that order, used only while the view has no `sort`. Ids no row has are ignored; rows left out follow at the end. |
 | `start`, `end`, `scale` | timeline | `start` is a date property (or formula); `end` is a date property or absent; `scale` is `week`, `month` or `quarter`. |
+| `chart`, `interval` | chart | How it is drawn: `column` (when absent), `bar`, `line`, `area`, `pie`, `ring` or `number`. A date in `group_by` is gathered by `day`, `week`, `month` (when absent), `quarter` or `year`. |
+| `measure`, `value` | chart | `count` (when absent), or `sum`, `average`, `min` or `max` of `value`, a number property or a formula. |
+| `color_by` | chart, kanban | A second property told apart by colour. |
+| `largest_first`, `hide_empty`, `numbers` | chart | `true` puts the largest group first, leaves out empty ones, shows the numbers under the chart. |
 
 ```yaml
 views:
   - {name: Plan, type: timeline, start: begin, end: finish, group_by: status, scale: month}
+  - {name: Spent, type: chart, chart: column, group_by: day, interval: month, measure: sum, value: price, color_by: status}
   - {name: Work, type: table, group_by: status, sub_items: true, calcs: {points: sum}, wrap: true, density: compact, filter_mode: any}
 ```
 
@@ -357,7 +365,8 @@ The words for days mean the same in filters, collections, the search box (`updat
 |---|---|
 | `today`, `yesterday`, `tomorrow` | That day |
 | `this-week`, `last-week` | The whole week; it starts on the day chosen in Settings, and on Monday for agents and the command line |
-| `last-7-days`, `last-30-days`, `next-7-days` | Today and the 7 or 30 days before or after it |
+| `last-7-days`, `last-30-days` | 7 or 30 days, today the last of them |
+| `next-7-days` | Today and the 7 days after it |
 | `this-month`, `last-month`, `this-year` | The whole month or year |
 | `overdue` | Every day before today, for what is not done |
 
@@ -403,7 +412,7 @@ KastenFlow writes `status`, `health`, `next_action`, `last_review` and `review_a
 
 A **project update** is an ordinary page tagged `project-update` with a `date` property, made from the `project-update` template (Progress, Decisions, Blockers, Next action). The newest one, by its `date`, is the project's last update.
 
-**Sorting the Inbox and reviews** use ordinary properties and pages. A note put off while sorting carries `review_after: 2026-10-15` in its `props:` (the same name a project uses for its review day): it is left out of the notes to sort until that day and is otherwise untouched. A web capture that was dealt with has `status: Filed` and may carry `reading: Unread`, `Reading` or `Finished` (the `capture` tag's own properties). A review saved as a note is an ordinary page tagged `review` with `props: {review: weekly, date: 2026-10-11}`; which days a review was marked done is not kept in the vault.
+**The Inbox and reviews** use ordinary properties and pages. A note put off in the Inbox carries `review_after: 2026-10-15` in its `props:` (the same name a project uses for its review day): it is left out of the Inbox's list until that day and is otherwise untouched. A web capture that was dealt with has `status: Filed` and may carry `reading: Unread`, `Reading` or `Finished` (the `capture` tag's own properties). A review saved as a note is an ordinary page tagged `review` with `props: {review: weekly, date: 2026-10-11}`; which days a review was marked done is not kept in the vault.
 
 A **project setup** (Research, Writing or Presentation) adds a few pages, a whiteboard and sometimes a deck to a project as one change. Its files go under the project's folder (`pages/`, `boards/`, `decks/`); a tag schema it brings (`tags/reading.yaml`) goes in `tags/`. A file that is there already is never replaced, and an existing project page only gains the properties it lacks.
 
@@ -513,9 +522,10 @@ play(ball.to({ r: 120 }));
 </svg>
 ```
 
+- **In a page** it is a picture. A width a person gave it stands behind the title, as a part of its usual size: `![A ball that grows|0.75](assets/ball.animation.svg)`.
 - **The code** stands in lines of its own, so history shows a change as a few lines, and it can be edited in the file. `]]>` in it is written `]]]]><![CDATA[>`, as XML asks.
 - **The settings** are one JSON object: `title`, `description` (what the picture shows, for people who cannot see it), `width` and `height` (100 to 4096), `start` (`auto` or `click`), `loop`, `seconds` (how long a film is of what goes on by itself), `inputs`, `steps` and `still`. Keys a version does not know are kept as they are.
-- **An input** has a `name`, a `kind` (`text`, `number`, `table` for CSV, or `picture`), an optional `label`, and either its `value` or `asset`, the path of a file in `assets/`.
+- **An input** has a `name`, a `kind` (`text`, `number`, `table` for CSV, or `picture`), an optional `label`, and either its `value` or `asset`, the path of a file in `assets/`. A table's `value` can have a `from` beside it that says where it was read, so newer numbers can be brought in: `{ "kind": "table", "page": "<id>", "index": 0, "heading": "Sales" }` for a table of a page (its id, or its path when it has none; the tables of the page counted from 0; the heading above it) or `{ "kind": "tag", "tag": "paper" }` for the rows of a tag. `value` is always what the program is given, so a reader can pass `from` over, and it has no part in `still.of`.
 - **`steps`** says how the steps were when the program last ran (name, start and length in seconds, notes), so they can be named without running it. **`still.of`** names what the still was drawn from: the first 16 hex digits of the SHA-256 of the code, followed for each input by a zero byte, its name, a zero byte, its kind, a zero byte, and its value or path. A still whose `of` does not match is out of date.
 - Changing the code, the settings or the still rewrites that part and leaves every other byte of the file. A new title, description or size also changes the `<title>`, the `<desc>`, `width`, `height` and `viewBox` at the top; whatever else another program keeps there stays. Each change is one entry in history, and Undo takes it back. A change made on an older reading of the file is refused, and nothing is lost.
 - The still is cleaned as every SVG is: no scripts, no event handlers, nothing loaded from elsewhere, no embedded pages. The code is at most 200,000 characters, the settings 1,000,000, the still 4,000,000 and the whole file 5,000,000; there are at most 60 steps and 30 inputs.
@@ -590,7 +600,7 @@ props:
     - '{"properties":[{"key":"topic","type":"select","options":["Food","Walks"]}]}'
 ```
 
-- A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar` or `timeline`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
+- A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar`, `timeline` or `chart`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
 - `tab` says that the line is the **Board** (`board`) or **Timeline** (`timeline`) every project has, as you changed it. Without such a line they are as they come.
 - One line with `properties` and no `name` holds the properties the project's pages have in its views, written as in a tag's schema.
 - A project shows up to twelve views of its own, each name once. A line KastenFlow cannot read stays as it is.
@@ -615,6 +625,50 @@ Without `layout: talk` the comments mean nothing, and stay as they are.
 
 - `templates/setups/<name>.yaml` is a project setup you saved with **Save as a setup…**: `name`, `icon`, `summary`, `home`, `props`, `pages` and `tags`. The keys `boards`, `decks` and `diagrams` are there when it keeps any. Beside it, `templates/setups/<name>/pages/*.md` are the starting pages (the page itself, with its own id, parent and dates replaced by placeholders and the project's name by `{{project}}`) and `templates/setups/<name>/vault/tags/*.yaml` are the tag schemas, views included. Whiteboards, decks and diagrams stand in `boards/`, `decks/` and `diagrams/` with `.txt` after their name (`boards/map.canvas.txt`, `diagrams/flow.drawio.txt` with its picture `diagrams/flow.drawio.svg.txt`), so they are not taken for whiteboards, decks and diagrams of the vault; the manifest names them without it. Links between the kept files lead to the new project's own copies, a deck gets an id of its own, and a diagram is copied byte for byte. Starting a project from a setup copies these in as one change and never replaces a file. Only plain names are accepted: no `..`, no separators, no hidden names, and at most 60 pages and 1 MB, and 40 whiteboards, decks and diagrams of 2 MB each and 8 MB together; a hand-made setup that breaks that is listed but refused when used. These files are not templates for the template gallery and do not show in its list.
 - `templates/smart/<name>/` is a smart page you saved as a template: the page's code folder as it was, and its text as `page.txt`. A folder that holds any file a smart page may not have is refused as a whole.
+
+## Automations
+
+An automation is one Markdown file in `automations/`: when it starts, what it does, and, when it asks an agent, what it asks. The app makes and changes these files; they can also be written by hand.
+
+```markdown
+---
+id: 01KA8Z6V3M5Q9T2R7W4X1Y0BCD
+type: automation
+title: Weekly review
+when: {kind: time, every: week, days: [friday], at: "16:00"}
+do:
+  - {kind: fill, what: weekly-review, into: page}
+  - {kind: ask, engine: claude-code}
+limits: {turns: 20, minutes: 10, tokens: 200000, dollars: 0.5, runs-a-day: 10}
+created: 2026-10-01T09:00:00+02:00
+---
+
+Look at the week's page and add what I should do next.
+```
+
+- **`type: automation`** makes it one, in this folder and right in it. Any other file here is an ordinary note, and a note elsewhere that says `type: automation` is a page.
+- **`when`** has a `kind`:
+  - `time`: `at` is the time of day where you are, `HH:MM`. `every` is `day`, `week` (with `days`, such as `[monday, friday]`) or `month` (with `day`, 1 to 31; in a shorter month its last day);
+  - `button`: only when you press Run;
+  - `capture`: a new note in the Inbox;
+  - `tag`: a note is given the tag named by `tag`.
+- **`do`** is a list of steps, done in order:
+  - `add-tag` and `remove-tag` (`tag`), and `move` (`project`, a project's folder; without it, the Inbox) change the note that started it, so they go with `capture` and `tag` only;
+  - `journal` adds a line (`text`) to the day's journal;
+  - `create` makes a page from a `template`, with a `title` and an optional `project`;
+  - `fill` writes something the app puts together itself: `what` is `weekly-review`, `sleeping-projects`, `link-suggestions` or `day-summary`, and `into` is `page` or `journal`;
+  - `ask` asks an agent the text below the frontmatter: `engine` is `claude-code`, `codex` or `chat`, with an optional `model`, and for `chat` an optional `provider`. There is one at most, and it comes last.
+- Texts may hold `{{date}}` and, when a note started it, `{{title}}` and `{{link}}`.
+- **`limits`** (optional) stop a run that goes too far: `turns` (1 to 50), `minutes` (1 to 30), `tokens` (1000 to 1000000), `dollars` (0.01 to 5) and `runs-a-day` (1 to 50, a press of Run not counted). The example shows what holds without them.
+- **`review: false`** (optional) lets the steps write at once instead of waiting for you to look. It is refused with an `ask` step: what an agent writes is always looked at first.
+
+**What is refused.** A file that says anything this version does not know does not run, and the app says why: an unknown key or kind in `when`, `do` or `limits`, a time that is none, a limit out of range, a step without the note it needs, or a tag added that would start it again. Other keys at the top are kept and ignored. When the app changes a file it writes only the lines of what changed; other keys, comments, line ends and the text stay byte for byte.
+
+**Who may write them.** Only a person. Agents cannot write anything in `automations/`, whatever their mode. Automations are left out of lists, search, to-dos, backlinks and the graph, and are never published. A page or tag they name that is renamed is not followed: the file stays as you last looked at it.
+
+**What is not in the vault.** Whether an automation is on, when it last ran and what came of it are kept in the app's own data on each computer. So a vault from elsewhere starts nothing: each automation is off until you turn it on there, and one that is on in two computers runs on both. It is turned on for the file as you see it; when the file changes in any way, it stops until you look at it and turn it on again. If what the app keeps is damaged, it is set aside and everything counts as off.
+
+**When it runs.** Only while the app is open. A time that passed meanwhile is caught up once, with the newest one; none from before it was turned on is. When the clocks change, a time that does not exist that day is the first moment after it, and one that comes twice counts once. Notes that were there when it was turned on do not start it, nor do notes an automation wrote.
 
 ## Files left out of the backup
 
@@ -723,14 +777,15 @@ Each picture also has a small JSON companion file in a hidden `.meta` folder bes
 - Emptying the trash takes out only what the history holds exactly. A file it does not hold stays, and so does the page it belongs to (its project's, or the page whose comments or code it is), so that the trash still lists it and it can come back.
 
 - History takes in every file of the vault, also one in a folder with a `.git` of its own. A file that cannot be read (another program holds it, or your account may not open it) is left out of that entry and named in Settings → Vault health; the rest goes in, and the file is tried again every ten minutes.
-- While the app rests, KastenFlow packs what git keeps as thousands of small files into a few large ones, so a vault opens as quickly after years as on its first day. Every version stays. Packing stops as soon as anything is written, and can be cut off at any point.
+- While the app rests, KastenFlow packs what git keeps as thousands of small files into a few large ones, so a vault opens as quickly after years as on its first day. Every version stays: a small file goes only when the pack that holds it was just read back whole. Packing stops as soon as anything is written, and can be cut off at any point.
 
 ## When something in a vault is damaged
 
 A vault opens even when a part of it cannot be used. The app then works without that part, says so in the status bar, and offers the way out in Settings → Vault health. Nothing is deleted on the way.
 
 - **The history.** A `.git` that cannot be used stays as it is until you choose: start a new history, or bring it back from the backup repository or a backup file. The damaged folder is moved to `.git-damaged-<time>` in the vault first, and never deleted. Small damage (git's own list of files, its settings, the name of the newest entry) is mended by itself, and the damaged file is kept beside the new one.
-- **The settings.** When `config.yaml` cannot be read, or is suddenly empty or gone, the last good settings stay in force; a copy of them is in `.kasten/cache/`. Without a copy, the usual settings are in force and agents ask before every change. **Write the settings file again** puts a good file back and keeps the damaged one beside it.
+- **A part of the history.** A version, or a list of a folder, that was emptied or cut short is written again from the file or from git's own list, before the next entry, and the damaged one is kept in `.git/damaged-objects/`. A version that no file holds any more is lost; the app says which one, and history goes on. When an entry itself is lost, History shows the ones after it, and the check names what is missing. When a backup cannot take what is damaged, new versions are kept on this computer only, and Vault health offers the ways back.
+- **The settings.** When `config.yaml` cannot be read, or is suddenly empty or gone, the last good settings stay in force; a copy of them is in `.kasten/cache/`. Without a copy, the last ones in the history are, and where that has none either, the usual settings are in force and agents ask before every change. **Write the settings file again** puts a good file back and keeps the damaged one beside it.
 - **The index.** It is made again from the files.
 - **A folder that may not be read.** It is skipped and named; the rest of the vault shows as always.
 
@@ -738,7 +793,7 @@ A vault opens even when a part of it cannot be used. The app then works without 
 
 The files are yours to edit with anything. KastenFlow watches the folder and picks changes up. It indexes them, and it saves them in history as edits made outside the app. Changes made while KastenFlow was closed are found when the vault opens and become one entry of their own; the app says how many files it was, and **Compare** shows them, with Undo. Where a folder cannot be watched (some network drives), KastenFlow looks for changes every five minutes, and Vault health says so.
 
-**Second copies.** When two versions of a file met, one is kept beside the other under a longer name. KastenFlow knows these names, and Vault health lists them. **Compare** shows both versions, and the one you do not keep goes to the trash:
+**Second copies.** When two versions of a file met, one is kept beside the other under a longer name. KastenFlow knows these names by the day in them, and Vault health lists them. **Compare** shows both versions, and the one you do not keep goes to the trash:
 
 | Left by | Name |
 |---|---|
@@ -760,7 +815,7 @@ The index in `.kasten/cache/` is rebuilt from the files whenever it is missing, 
 - notes at the top of the folder are pages;
 - links, embeds and frontmatter `tags` work as they do in a KastenFlow vault; other frontmatter keys, such as Obsidian's properties, are kept as they are.
 
-Files that end in `.markdown`, or in `.MD`, are pages like those that end in `.md`. A text file in UTF-16 or Windows-1252 opens as what it is and is not changed by reading; the first edit saves it as UTF-8, and the app says so. A page over 16 MB, or one that is no text, is in no list: Vault health names it and says why.
+Files that end in `.markdown`, or in `.MD`, are pages like those that end in `.md`. A text file in UTF-16 or Windows-1252 opens as what it is and is not changed by reading; the first edit, or a renamed page it links to, saves it as UTF-8, and the app says so. A page over 16 MB, or one that is no text, is in no list: Vault health names it and says why.
 
 KastenFlow adds only its `.kasten/` folder, plus `.git/` if you turn history on.
 

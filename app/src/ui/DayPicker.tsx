@@ -12,6 +12,7 @@ import { addDays, dateOf, daysInMonth, isDay, longDay } from "../lib/dates";
 import { monthGrid, monthTitle, weekdayNames, weekOf } from "../lib/month";
 import { useToday } from "../lib/use-today";
 import { IconButton } from "./Button";
+import { Said } from "./Said";
 
 interface DayPickerProps {
   /** The day that is picked, `YYYY-MM-DD`, or null. */
@@ -95,9 +96,9 @@ export function DayPicker({ value, onPick, label, allowed, autoFocus = false, pa
   return (
     <div className="ui-days" role="group" aria-label={label}>
       <div className="ui-days-head">
-        <span id={id} className="ui-days-month" aria-live="polite">
+        <Said about="month" id={id} className="ui-days-month">
           {monthTitle(month.getFullYear(), month.getMonth())}
-        </span>
+        </Said>
         <IconButton icon="chevron-left" label="Previous month" size="sm" onClick={() => step(-1)} />
         <IconButton icon="chevron" label="Next month" size="sm" onClick={() => step(1)} />
       </div>

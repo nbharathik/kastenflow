@@ -9,13 +9,18 @@ export const MOVE_MS = 160;
 export const SLOW_MS = 200;
 export const FAST_MS = 90;
 
+/** What a change may show: things that move, a short fade where the computer asks for less motion, or nothing (the setting is off). */
+export function motionKind(): "move" | "fade" | null {
+  if (typeof document === "undefined") return null;
+  const { motion, motionReduced } = document.documentElement.dataset;
+  if (motion === "on") return "move";
+  if (motion === "off") return motionReduced === undefined ? null : "fade";
+  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "fade" : "move";
+}
+
 /** Whether things move. */
 export function motionOn(): boolean {
-  if (typeof document === "undefined") return false;
-  const setting = document.documentElement.dataset.motion;
-  if (setting === "off") return false;
-  if (setting === "on") return true;
-  return !(typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  return motionKind() === "move";
 }
 
 /** `ms`, or no time at all while nothing moves. */
@@ -50,7 +55,7 @@ export function fastMs(node: Element): number {
 }
 
 function tokenMs(node: Element, token: string, fallback: number): number {
-  if (!motionOn()) return 0;
+  if (motionKind() === null) return 0;
   let value: number | null = null;
   try {
     value = milliseconds(getComputedStyle(node).getPropertyValue(token));
@@ -63,15 +68,87 @@ function tokenMs(node: Element, token: string, fallback: number): number {
 /** The easing of the host's motion tokens (Kasten's `--ease-standard`): quick to start, long to settle. The same curve is `--ks-ease` in the stylesheets. */
 export const EASE = "cubic-bezier(0.2, 0, 0, 1)";
 
+/** The frames with their fade alone; null when they only move. */
+function faded(keyframes: readonly Keyframe[]): Keyframe[] | null {
+  const frames = keyframes.flatMap(({ opacity }) => (opacity === undefined ? [] : [{ opacity }]));
+  return frames.length === keyframes.length ? frames : null;
+}
+
 /**
  * Plays an animation on `node` when there is motion and the browser can (`Element.animate`), and answers it; null otherwise.
- * It never throws: a node that cannot be animated just does not move.
+ * Where the computer asks for less motion, only a fade in it is played, and shortly. It never throws: a node that cannot be
+ * animated just does not move.
  */
 export function play(node: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions): Animation | null {
-  if (!motionOn() || typeof node.animate !== "function") return null;
+  const kind = motionKind();
+  const frames = kind === "fade" ? faded(keyframes) : keyframes;
+  if (kind === null || frames === null || typeof node.animate !== "function") return null;
   try {
-    return node.animate(keyframes, options);
+    return node.animate(frames, kind === "fade" ? { ...options, duration: Math.min(Number(options.duration) || 0, FAST_MS) } : options);
   } catch {
     return null;
   }
+}
+
+/** The passages under way, by what comes or goes. */
+const passing = new WeakMap<Element, Animation>();
+
+/**
+ * Lets `node` come in from `side` (a `translate`, such as `12px 0`) or go out to it, with a fade. Asked again half-way, it turns round
+ * from where it is seen. Gone, it stays unseen until it is taken off the page. Answers null when nothing moves.
+ */
+export function pass(node: HTMLElement, coming: boolean, side: string): Animation | null {
+  const under = passing.get(node);
+  const away = { opacity: 0, translate: side };
+  const here = { opacity: 1, translate: "0 0" };
+  let from: Keyframe = coming ? away : here;
+  if (under) {
+    const { opacity, translate } = getComputedStyle(node);
+    from = { opacity, translate: translate === "none" ? "0 0" : translate };
+    under.cancel();
+  }
+  const passage = play(node, [from, coming ? here : away], { duration: slowMs(node), easing: EASE, fill: coming ? "none" : "forwards" });
+  if (!passage) {
+    passing.delete(node);
+    return null;
+  }
+  passing.set(node, passage);
+  const over = () => void (passing.get(node) === passage && coming && passing.delete(node));
+  passage.finished.then(over, over);
+  return passage;
+}
+
+/**
+ * Leaves a copy of `node` in `where` that fades out as `node` is taken off the page. For what its parent takes away (a menu, a
+ * dialog): the next press or key is already the page's, and nothing waits for the fade. `seen` is the part of the copy that fades,
+ * when it is not all of it; `to` is where it goes meanwhile.
+ */
+export function leaveCopy(node: HTMLElement, where: Element | null, { seen, to, ms = moveMs(node) }: { seen?: string; to?: string; ms?: number } = {}): void {
+  if (motionKind() === null || !where || !node.isConnected || typeof node.animate !== "function" || ms <= 0) return;
+  const shown = (seen && node.querySelector<HTMLElement>(seen)) || node;
+  const { opacity, scale } = getComputedStyle(shown);
+  const copy = node.cloneNode(true) as HTMLElement;
+  // A copy is not found, focused, pressed, read out or taken for an open menu, does not take a choice from fields of the same name, and
+  // loads and plays nothing.
+  for (const part of [copy, ...copy.querySelectorAll('[id], [name], [aria-modal], [aria-live], [role="dialog"], [role="menu"], [role="listbox"]')]) for (const name of ["id", "name", "aria-modal", "aria-live", "role"]) part.removeAttribute(name);
+  for (const live of copy.querySelectorAll("iframe, video, audio")) live.remove();
+  copy.setAttribute("aria-hidden", "true");
+  copy.setAttribute("inert", "");
+  copy.dataset.ghost = "";
+  copy.style.pointerEvents = "none";
+  const scrolled = [node, ...node.querySelectorAll("*")].flatMap((part, at) => (part.scrollTop > 0 ? [{ at, top: part.scrollTop }] : []));
+  // Still there a moment later (hidden with its tab, or mounted twice by a development build): nothing went.
+  queueMicrotask(() => {
+    if (node.isConnected || !where.isConnected) return;
+    where.append(copy);
+    if (scrolled.length > 0) {
+      const parts = [copy, ...copy.querySelectorAll("*")];
+      for (const { at, top } of scrolled) parts[at]!.scrollTop = top;
+    }
+    const fading = (seen && copy.querySelector<HTMLElement>(seen)) || copy;
+    const fade = play(fading, [{ opacity, scale }, { opacity: 0, scale, ...(to ? { translate: to } : {}) }], { duration: ms, easing: EASE, fill: "forwards" });
+    const gone = () => copy.remove();
+    if (fade) fade.finished.then(gone, gone);
+    else gone();
+  });
 }

@@ -14,11 +14,11 @@ function lookAt({ forced }) {
     return `<${el.tagName.toLowerCase()}> .${cls}${words && ` “${words}”`}`;
   }
   const style = (el, part) => getComputedStyle(el, part);
-  const shown = (el) => {
+  const onScreen = (el) => {
     const box = el.getBoundingClientRect();
-    if (box.width < 1 || box.height < 1 || box.right <= 0 || box.bottom <= 0 || box.left >= innerWidth || box.top >= innerHeight) return false;
-    return el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    return box.width >= 1 && box.height >= 1 && box.right > 0 && box.bottom > 0 && box.left < innerWidth && box.top < innerHeight;
   };
+  const shown = (el) => onScreen(el) && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   /** What is on top there belongs to `el`: not something lying over it, nor a part scrolled out of its box. */
   const onTop = (el, x, y) => {
     const top = document.elementFromPoint(x, y);
@@ -93,7 +93,9 @@ function lookAt({ forced }) {
 
   // 2. What can be pressed.
   const PRESS = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="checkbox"], [role="switch"], [role="radio"], [role="tab"], [role="menuitem"], [role="slider"], [role="separator"][tabindex], [role="combobox"], [role="option"]';
-  const pressed = [...document.querySelectorAll(PRESS)].filter((el) => shown(el) && !el.closest(".ks-slide, .ks-paper"));
+  /** Also what waits for the pointer: it is there and can be hit, and only not drawn yet. */
+  const waits = (el) => shown(el) || (el.checkVisibility({ visibilityProperty: true }) && style(el).pointerEvents !== "none" && !el.closest('.sr-only, [aria-hidden="true"], [inert]') && !el.matches("input") && onScreen(el));
+  const pressed = [...document.querySelectorAll(PRESS)].filter((el) => waits(el) && !el.closest(".ks-slide, .ks-paper"));
   const boxes = pressed.map((el) => el.getBoundingClientRect());
   pressed.forEach((el, i) => {
     if (off(el)) return;
@@ -101,11 +103,13 @@ function lookAt({ forced }) {
     const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
     if (!onTop(el, x, y)) return;
     // Too small to hit: under 24 px, with no larger place round it that answers, and another thing within reach.
+    // At the edge of the window what lies round it cannot be asked for.
+    const edge = Math.min(x, y, innerWidth - x, innerHeight - y) < 12;
     const inWords = el.matches("a") && style(el).display === "inline";
-    if ((box.width < 23.5 || box.height < 23.5) && !inWords && !el.matches('[role="separator"], .sr-only, input[type="file"]')) {
+    if ((box.width < 23.5 || box.height < 23.5) && !edge && !inWords && !el.matches('[role="separator"], .sr-only, input[type="file"]')) {
       const reach = (dx, dy) => document.elementFromPoint(x + dx, y + dy);
       const larger = (box.width >= 23.5 || (el.contains(reach(-11.5, 0)) && el.contains(reach(11.5, 0)))) && (box.height >= 23.5 || (el.contains(reach(0, -11.5)) && el.contains(reach(0, 11.5))));
-      // A label or a row that does the same counts as part of it.
+      // A label or a row that does the same counts as part of it; a row's checkbox takes the press of the whole column it stands in.
       const label = el.closest("label, .ui-search, [data-row], [role='option'], [role='menuitem'], .ui-row");
       const close = boxes.some((other, j) => {
         if (j === i || pressed[j].contains(el) || el.contains(pressed[j]) || other.width < 1) return false;
@@ -113,7 +117,7 @@ function lookAt({ forced }) {
         const dy = Math.max(other.top - y, y - other.bottom, 0);
         return Math.hypot(dx, dy) < 12;
       });
-      if (!larger && close && !(label && label.getBoundingClientRect().height >= 23.5 && el.matches("input"))) add("small to press", el, `${Math.round(box.width)}×${Math.round(box.height)}`);
+      if (!larger && close && !(label && label.getBoundingClientRect().height >= 23.5 && el.matches("input, [data-pick] > *"))) add("small to press", el, `${Math.round(box.width)}×${Math.round(box.height)}`);
     }
     // States that are drawn and not told.
     const role = el.getAttribute("role");
@@ -131,7 +135,7 @@ function lookAt({ forced }) {
   }
 
   // 4. The window: nothing sticks out, and there is one heading of the first level.
-  const heads = [...document.querySelectorAll('h1, [role="heading"][aria-level="1"]')].filter((h) => h.checkVisibility({ visibilityProperty: true }) && !h.closest(OWN));
+  const heads = [...document.querySelectorAll('h1, [role="heading"][aria-level="1"]')].filter((h) => ((style(h).display === "contents" && h.firstElementChild) || h).checkVisibility({ visibilityProperty: true }) && !h.closest(OWN));
   const ofPage = heads.filter((h) => !h.closest(".ProseMirror"));
   if (heads.length === 0) found.push(`no heading: ${document.querySelector(".kasten-pane [class]")?.className.toString().split(" ")[0] ?? "a view"} has none of the first level`);
   if (ofPage.length > 1) found.push(`no heading: the view has ${ofPage.length} of the first level`);
@@ -161,6 +165,26 @@ function lookAt({ forced }) {
         const rest = [...(el.parentElement?.parentElement ?? document).querySelectorAll(el.tagName)].find((o) => o !== el && shown(o) && !(on ? o.getAttribute(name) === on : o.hasAttribute(name)) && o.getAttribute("role") === el.getAttribute("role") && o.classList[0] === el.classList[0] && !o.matches(":hover"));
         if (rest && looks(rest) === looks(el)) add("looks like the rest", el, name);
       }
+    // An input drawn by hand: on and off, tried on the thing itself, must not be painted the same. Whether a knob moved does
+    // not count, as it may have the colour of its track. The ids that are nowhere make the rule stronger than any other.
+    const still = document.createElement("style");
+    still.textContent = ":is(#-a#-b#-c#-d, *), :is(#-a#-b#-c#-d, *)::before, :is(#-a#-b#-c#-d, *)::after { transition: none !important; }";
+    document.head.append(still);
+    const PAINT = ["color", "backgroundColor", "borderTopColor", "borderTopStyle", "backgroundImage", "outlineStyle", "content", "display", "opacity"];
+    const paints = (el) => [el, ...(el.parentElement?.querySelectorAll("*") ?? [])].map((one) => ["", "::before", "::after"].map((part) => PAINT.map((p) => style(one, part || undefined)[p]).join("|")).join("‖")).join("‖");
+    for (const el of document.querySelectorAll('input:is([type="checkbox"], [type="radio"])')) {
+      const drawn = el.closest("label") ?? el;
+      if (!shown(drawn) || drawn.closest(".ks-slide, .ks-paper") || (shown(el) && style(el).appearance !== "none")) continue;
+      const was = [el, ...document.querySelectorAll('input[type="radio"]:checked')].map((one) => [one, one.checked]);
+      const now = [true, false].map((on) => {
+        el.checked = on;
+        return paints(el);
+      });
+      // Trying one of a group takes the choice from the others.
+      for (const [one, on] of was) one.checked = on;
+      if (now[0] === now[1]) add("looks like the rest", el, "on or off");
+    }
+    still.remove();
     for (const el of document.querySelectorAll('[role="progressbar"], [role="meter"], progress')) {
       if (!shown(el) || el.closest("svg")) continue;
       const bar = el.firstElementChild ?? el;
@@ -216,7 +240,9 @@ export async function ring(page, stops = 40) {
       const active = el.getAttribute("aria-activedescendant");
       if (!shows && active) {
         const row = document.getElementById(active);
-        shows = row !== null && (draws(row) || draws(row, "::before") || draws(row, "::after"));
+        // Or on a part of the row, such as a card's picture.
+        const ringed = (one) => getComputedStyle(one).outlineStyle !== "none" && parseFloat(getComputedStyle(one).outlineWidth) >= 1;
+        shows = row !== null && (draws(row) || draws(row, "::before") || draws(row, "::after") || [...row.querySelectorAll("*")].some(ringed));
       }
       return { text, shows, place };
     });

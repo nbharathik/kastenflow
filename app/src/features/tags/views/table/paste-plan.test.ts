@@ -255,7 +255,7 @@ describe("the notice", () => {
   it("names up to three values that did not fit", () => {
     const p = plan([["a"], ["b"], ["c"], ["d"]], { row: 0, col: col("points") });
     const text = pasteNotice(p);
-    expect(text).toContain("4 values did not fit and were left empty");
+    expect(text).toContain("4 values did not fit and were left out");
     expect(text).toContain("“a” in points");
     expect(text).toContain("and 1 more");
     expect(text).not.toContain("“d”");

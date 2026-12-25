@@ -89,10 +89,15 @@ beforeEach(() => {
   useShell.setState({ sidebarOpen: true, focusMode: false, paletteOpen: false, shortcutsOpen: false, panels: [], sourceOpen: false });
   useReview.setState({ proposals: [], loaded: false, error: null });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("Review", () => {
   it("shows each proposal with its agent, note, change and reason, oldest first", async () => {
+    // Every card is in view here.
+    vi.stubGlobal("IntersectionObserver", undefined);
     vault.pending = [TRASH, proposal("01")];
     const { badge } = await openReview();
     expect(badge()).toContain("2");
@@ -102,6 +107,10 @@ describe("Review", () => {
     expect(within(edit).getByText("claude-code")).toBeTruthy();
     expect(within(edit).getByText("Replace section “Method”")).toBeTruthy();
     expect(within(edit).getByText(/Removes 62% of the note's text/)).toBeTruthy();
+    // As the page itself, until another way is chosen: the words that go are marked in it.
+    const page = await within(edit).findByRole("document", { name: "Changes to Paper draft" }, { timeout: 30_000 });
+    await waitFor(() => expect(page.querySelector(".change-words.is-removed, .changes-block.is-removed")).toBeTruthy(), { timeout: 30_000 });
+    fireEvent.click(screen.getByRole("button", { name: "Side by side" }));
     // Side by side: the old line on the left, its new version on the right, words marked.
     const row = within(edit).getByText((_, el) => el?.tagName === "TD" && el.textContent === "We match photos by date.").closest("tr")!;
     expect(row.textContent).toContain("We match by date.");
@@ -115,7 +124,7 @@ describe("Review", () => {
     expect(within(trash).getByText("Done with it")).toBeTruthy();
     fireEvent.click(within(trash).getByRole("button", { name: /Old idea/ }));
     expect(useWorkspace.getState().place).toEqual({ view: "page", path: "inbox/old.md" });
-  });
+  }, 60_000);
 
   it("accepts a proposal: calls the vault, drops the card, refreshes the notes and the badge", async () => {
     vault.pending = [proposal("01"), TRASH];
