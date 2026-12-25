@@ -12,9 +12,15 @@ export interface LazyNow<P> {
   ready(): boolean;
 }
 
+/** A failure is shown for this long before the code is asked for again, in milliseconds: long enough for React, which draws a
+ * failed view more than once, and shorter than a person needs to press "Try again". Without it a view that cannot load would
+ * ask for ever, and nothing else would run. */
+const FAILED_FOR = 500;
+
 export function lazyNow<P extends object>(fetch: () => Promise<ComponentType<P>>): LazyNow<P> {
   let here: ComponentType<P> | null = null;
   let coming: Promise<ComponentType<P>> | null = null;
+  let failed = -Infinity;
   const load = () =>
     (coming ??= fetch().then(
       (found) => (here = found),
@@ -24,13 +30,22 @@ export function lazyNow<P extends object>(fetch: () => Promise<ComponentType<P>>
         throw err;
       },
     ));
-  const make = () => lazy(() => load().then((found) => ({ default: found })));
+  const make = () =>
+    lazy(() =>
+      load().then(
+        (found) => ({ default: found }),
+        (err: unknown) => {
+          failed = performance.now();
+          throw err;
+        },
+      ),
+    );
   let Waiting = make();
   function Now(props: P) {
     // Chosen once for each time it is mounted: changing it later would start the view again.
     const [View] = useState<ComponentType<P>>(() => {
       // One that failed stays failed in React's eyes: a new try needs a new one.
-      if (!here && !coming) Waiting = make();
+      if (!here && !coming && performance.now() - failed > FAILED_FOR) Waiting = make();
       return here ?? (Waiting as unknown as ComponentType<P>);
     });
     return createElement(View, props);

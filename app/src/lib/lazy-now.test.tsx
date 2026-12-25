@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { Suspense } from "react";
+import { Component, Suspense, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { lazyNow } from "./lazy-now";
@@ -27,4 +27,21 @@ it("shows the placeholder until its code comes, and tries again after a failure"
   expect(screen.getByText("Waiting")).toBeTruthy();
   await act(async () => {});
   expect(await screen.findByText("Hello Ada")).toBeTruthy();
+});
+
+class Caught extends Component<{ children: ReactNode }, { why: string | null }> {
+  override state = { why: null };
+  static getDerivedStateFromError = (err: Error) => ({ why: err.message });
+  override render() {
+    return this.state.why ?? this.props.children;
+  }
+}
+
+it("says that its code could not be loaded, and does not ask for ever", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const fetch = vi.fn<() => Promise<typeof Hello>>(() => Promise.reject(new Error("offline")));
+  const Late = lazyNow(fetch);
+  render(<Caught><Suspense fallback="Waiting"><Late name="Ada" /></Suspense></Caught>);
+  expect(await screen.findByText("offline")).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
