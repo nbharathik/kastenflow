@@ -49,7 +49,7 @@ function Row({ row }: { row: RunningRow }) {
   const word = STATUS_WORDS[row.status];
   return (
     <li>
-      <button type="button" className="kasten-running-row flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60" onClick={() => openRunning(row)}>
+      <button type="button" className="kasten-running-row flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" onClick={() => openRunning(row)}>
         <span className={`size-2 shrink-0 rounded-full ${row.status === "working" ? "bg-accent motion-safe:animate-pulse" : "bg-warning"}`} aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-13 font-medium">{doc ?? row.title}</span>

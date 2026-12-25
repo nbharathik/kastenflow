@@ -5,6 +5,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { stampDay } from "../../lib/dates";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { undoLast } from "../workspace/undo";
@@ -65,13 +66,14 @@ describe("ticking", () => {
   it("leaves the list standing still until the ticking pauses, so that a click meets what it was meant for", async () => {
     await open("- [ ] Water every monday @2026-12-21\n- [ ] Milk\n");
     render(<TodoList filter={() => true} empty="None" />);
-    const boxes = () => screen.getAllByRole<HTMLInputElement>("checkbox").map((b) => `${b.checked ? "x" : "-"} ${b.getAttribute("aria-label")}`);
+    const boxes = () => screen.getAllByRole<HTMLInputElement>("checkbox").map((b) => `${b.checked ? "x" : "-"} ${b.getAttribute("aria-label")} | ${b.closest("li")!.querySelector(".kasten-task-day")!.getAttribute("title")!.split(".")[0]}`);
+    const day = (iso: string) => stampDay(iso).split(".")[0];
     await act(async () => tickTask(row("Water")));
-    expect(boxes()).toEqual(["x Water every monday @2026-12-21", "- Milk"]);
-    await expect.poll(boxes, { timeout: 3000 }).toEqual(["- Water every monday @2026-12-28", "- Milk"]);
+    expect(boxes()).toEqual([`x Water every monday | ${day("2026-12-21")}`, "- Milk | Give it a day"]);
+    await expect.poll(boxes, { timeout: 3000 }).toEqual([`- Water every monday | ${day("2026-12-28")}`, "- Milk | Give it a day"]);
     // Taken back, it is there at once.
     await act(undoLast);
-    expect(boxes()).toEqual(["- Water every monday @2026-12-21", "- Milk"]);
+    expect(boxes()).toEqual([`- Water every monday | ${day("2026-12-21")}`, "- Milk | Give it a day"]);
   });
 
   it("keeps the pages in their places while the list is open, also the one just ticked in", async () => {
@@ -117,7 +119,7 @@ describe("a day changed in the list", () => {
     const all = () => true;
     render(<TodoList filter={all} empty="None" />);
     fireEvent.click(await screen.findByRole("button", { name: /day of “One”/ }));
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "5 jan 2027" } });
+    fireEvent.change(await screen.findByRole("combobox"), { target: { value: "5 jan 2027" } });
     await act(async () => {
       await rewritten("- [ ] Zero @2026-12-22\n- [ ] One @2026-12-22\n- [ ] Two @2026-12-22\n");
       await useTaskRows.getState().load();

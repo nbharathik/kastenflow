@@ -1,30 +1,8 @@
-// A quick capture, from any box in the app: the core's capture op makes the
-// card (its first line the title, the rest the body), in the Inbox
-// or a project's cards. Grouping for the Inbox's list lives here too.
+// When the Inbox's notes were caught, and the days its list groups them by.
+// Keeping one is `keep-thought.ts`.
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { dateOf, dayOf, isoDay, momentOf } from "../../lib/dates";
-import { titleOf } from "./names";
-import { useWorkspace } from "./store";
-
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
-
-/** Saves `markdown` as a card and says so; `open` goes straight to it, to
- * keep writing. Null when there was nothing to save or it was refused. */
-export async function captureThought(markdown: string, where: { project?: string | null; open?: boolean } = {}): Promise<NoteMeta | null> {
-  const { client, noteChanged, toast, openPath } = useWorkspace.getState();
-  if (!client || !markdown.trim()) return null;
-  try {
-    const card = await client.capture(markdown, [], where.project ?? null);
-    noteChanged(card.meta);
-    if (where.open) openPath(card.meta.path);
-    else toast(`Saved “${titleOf(card.meta)}” ${where.project ? "in this project" : "to the Inbox"}`, { label: "Open", run: () => openPath(card.meta.path) });
-    return card.meta;
-  } catch (err) {
-    toast(message(err), "failed");
-    return null;
-  }
-}
 
 /** When a card was caught: its `created` stamp, else its file's time. */
 export function caughtAt(note: Pick<NoteMeta, "created" | "modified">): number {

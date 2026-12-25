@@ -86,6 +86,8 @@ export function DeckView({ path }: { path: string }) {
     };
   }, [client, path, wanted]);
 
+  const title = useDecks((s) => deckTitle(s.list, path));
+
   // Where the slide stands is measured in the next frame, when the editor is laid out.
   const box = useRef<HTMLDivElement>(null);
   const measure = () => void requestAnimationFrame(() => noteStage(path, box.current));
@@ -106,6 +108,7 @@ export function DeckView({ path }: { path: string }) {
   }
   return (
     <div ref={box} className="ks-host h-full">
+      <h1 className="sr-only">{title}</h1>
       <SlidesEditor
         key={path}
         opening={<DeckOpening path={path} text={loaded.text} />}

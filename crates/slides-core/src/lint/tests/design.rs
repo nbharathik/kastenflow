@@ -356,7 +356,9 @@ fn a_hint_names_tools_only_in_brackets() {
         .collect();
     assert!(hints.len() > 5);
     for hint in hints {
-        let tool = |word: &str| word.contains('_') && word.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+        let tool = |word: &str| {
+            word.contains('_') && word.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+        };
         assert!(!hint.split_whitespace().any(tool), "{hint}");
     }
 }

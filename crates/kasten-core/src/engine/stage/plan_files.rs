@@ -111,6 +111,7 @@ impl Kasten {
             .agent_turn
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.agent_may_write(&session.client)?;
         let actor = session.actor();
         let picture = prepare(&actor, name, bytes, &NewAsset::default())?;
         if let Some(path) = picture.already_in(&self.vault) {

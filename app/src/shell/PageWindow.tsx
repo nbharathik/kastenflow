@@ -31,7 +31,7 @@ const DiagramHost = lazy(() => import("../features/diagrams/DiagramHost"));
 async function writeThenClose(): Promise<void> {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   const { files, busy } = await writeWaiting();
-  // Everything is written here; a window that does not close stays as it is and can be closed again.
+  // All is written by now: if this fails the window stays, and its button closes it again.
   if (files.length === 0 && !busy) return void invoke("page_window_close").catch(() => {});
   const what = files.length > 0 ? notSavedWords(files) : "Something is still being saved";
   useWorkspace.getState().toast(`${what}. Close the window again to close it all the same; what you typed is kept on this computer.`, "failed");

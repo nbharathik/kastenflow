@@ -15,7 +15,7 @@
 .kasten-chrome {
   position: absolute;
   z-index: 10;
-  opacity: 0.55;
+  opacity: 0.9;
   transition: opacity var(--motion-slow) var(--ease-standard);
 }
 
@@ -27,7 +27,7 @@
 }
 
 .kasten-view {
-  opacity: 0.45;
+  opacity: 0.9;
 }
 
 /* ---- The strip of tools ---------------------------------------------- */
@@ -245,7 +245,7 @@ button.kasten-crumb.is-current:is(:hover, :focus-visible, [aria-expanded="true"]
 }
 
 .kasten-crumb-sep {
-  color: color-mix(in srgb, var(--color-muted) 60%, transparent);
+  color: var(--color-muted);
 }
 
 .kasten-board-empty {
