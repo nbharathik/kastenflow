@@ -44,12 +44,13 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
 
   const apply = async () => {
     if (!plan) return;
+    // The button pressed goes, and often the row before the fix is through: the keyboard goes on from the heading above.
+    const heading = row.current?.closest("section")?.querySelector<HTMLElement>(".kasten-health-title");
     setBusy(true);
     setProblem(null);
     try {
       setDone(await plan.apply(typed));
-      // The button pressed goes, and mostly the row with it: the keyboard goes on from the heading above.
-      giveFocus(row.current?.closest("section")?.querySelector<HTMLElement>(".kasten-health-title"));
+      giveFocus(heading);
       setPreviewing(false);
       onRepaired();
     } catch (err) {

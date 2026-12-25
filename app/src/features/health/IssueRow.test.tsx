@@ -3,9 +3,10 @@
 // column, so the preview lines up with the text and the buttons never fall
 // back to the left edge.
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { useWorkspace } from "../workspace/store";
 import type { Issue } from "./health-sections";
 import { IssueRow } from "./IssueRow";
 
@@ -71,6 +72,33 @@ describe("an issue row", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Preview the fix/ }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Preview the fix/ }));
+  });
+
+  it("leaves the keyboard on the section's heading when the row is gone before the fix is through", async () => {
+    let gone = () => {};
+    const create = vi.fn(async () => {
+      gone();
+      return { meta: { path: "library/new.md", title: "New" }, text: "", hash: "" };
+    });
+    useWorkspace.setState({ create: create as never });
+    const issue: Issue = { id: "m", text: "[[New]] points to no note", repair: { kind: "create-page", title: "New", project: null } };
+    const Section = ({ issues }: { issues: Issue[] }) => (
+      <section>
+        <h4 className="kasten-health-title" tabIndex={-1}>
+          References
+        </h4>
+        <ul>
+          {issues.map((one) => (
+            <IssueRow key={one.id} issue={one} level="warn" context={{ editorInstalled: true }} onRepaired={() => {}} />
+          ))}
+        </ul>
+      </section>
+    );
+    const { rerender } = render(<Section issues={[issue]} />);
+    gone = () => rerender(<Section issues={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Preview the fix/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Do it" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading")));
   });
 
   it("draws an issue with no summary and no buttons without empty parts", () => {
