@@ -125,6 +125,7 @@ mod setup_skeleton;
 mod setup_things;
 mod setups;
 mod skill_review;
+mod skills_add;
 mod smart;
 mod smart_agent;
 mod smart_author;
@@ -219,6 +220,7 @@ pub use setup_manage::SetupGone;
 pub use setup_save::{SavedSetup, SetupPage, SetupSource};
 pub use setup_things::SetupThing;
 pub use setups::{AppliedSetup, SetupInfo, SetupPlan, SetupTarget, setups};
+pub use skills_add::SkillChoice;
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
@@ -551,6 +553,8 @@ impl Kasten {
                 // for a person's batch as for an agent's.
                 if actor.is_agent() || op == "batch" {
                     self.commit_external_held(history)?;
+                } else {
+                    self.outside_goes_first(history);
                 }
             }
             // A mode set for a project that is gone is not one for a new
