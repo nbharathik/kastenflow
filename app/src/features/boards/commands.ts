@@ -23,7 +23,7 @@ const withBoard = (action: (board: BoardController) => unknown) => () => {
 export const BOARD_COMMANDS: Command[] = [
   {
     id: "board-focus",
-    label: "Board: focus mode",
+    label: "Whiteboard: focus mode",
     words: "whiteboard hide bars toolbar chrome minimal quiet distraction free canvas only",
     when: onBoard,
     why: "Open a whiteboard first",
@@ -31,7 +31,7 @@ export const BOARD_COMMANDS: Command[] = [
   },
   {
     id: "board-present",
-    label: "Board: present its sections",
+    label: "Whiteboard: present its sections",
     words: "whiteboard slides talk fullscreen show slideshow",
     when: onBoard,
     why: "Open a whiteboard first",
@@ -39,7 +39,7 @@ export const BOARD_COMMANDS: Command[] = [
   },
   {
     id: "board-rename",
-    label: "Board: rename…",
+    label: "Whiteboard: rename…",
     words: "whiteboard title name change",
     when: onBoard,
     why: "Open a whiteboard first",
@@ -47,7 +47,7 @@ export const BOARD_COMMANDS: Command[] = [
   },
   {
     id: "board-duplicate",
-    label: "Board: duplicate",
+    label: "Whiteboard: duplicate",
     words: "whiteboard copy clone",
     when: onBoard,
     why: "Open a whiteboard first",
@@ -55,7 +55,7 @@ export const BOARD_COMMANDS: Command[] = [
   },
   {
     id: "board-connect",
-    label: "Board: connect what is chosen to…",
+    label: "Whiteboard: connect what is chosen to…",
     words: "whiteboard connection line arrow join link",
     when: onBoard,
     why: "Open a whiteboard first",
@@ -63,7 +63,7 @@ export const BOARD_COMMANDS: Command[] = [
   },
   {
     id: "board-outline",
-    label: "Board: copy as an outline",
+    label: "Whiteboard: copy as an outline",
     words: "whiteboard export markdown text clipboard sections list",
     when: onBoard,
     why: "Open a whiteboard first",
@@ -71,19 +71,19 @@ export const BOARD_COMMANDS: Command[] = [
   },
   {
     id: "board-minimap",
-    label: "Boards: show or hide the minimap",
+    label: "Whiteboards: show or hide the minimap",
     words: "whiteboard map overview corner",
     run: () => prefs().set({ minimap: !prefs().minimap }),
   },
   {
     id: "board-toolbar",
-    label: "Boards: always show the toolbar, or let it rest",
+    label: "Whiteboards: always show the toolbar, or let it rest",
     words: "whiteboard tools strip faint quiet fade left",
     run: () => prefs().set({ alwaysToolbar: !prefs().alwaysToolbar }),
   },
   {
     id: "board-double-click",
-    label: "Boards: double-click makes a card or a sticky",
+    label: "Whiteboards: double-click makes a card or a sticky",
     words: "whiteboard empty space switch",
     run: () => prefs().set({ doubleClick: prefs().doubleClick === "card" ? "sticky" : "card" }),
   },

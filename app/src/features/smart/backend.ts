@@ -39,6 +39,8 @@ export interface Trust {
   unknownMaker?: boolean;
   /** The page's files were written as plain files, not through KastenFlow (an agent's file tools, a sync tool, a script). */
   writtenOutside?: boolean;
+  /** The code was not made or allowed on this computer: it came with a sync, an import or another program. */
+  elsewhere?: boolean;
   /** This computer has not been told that the vault's smart pages may run, so every one of them waits. */
   vaultBlocked?: boolean;
   needsAllow: boolean;

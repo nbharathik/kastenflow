@@ -5,6 +5,7 @@ import { pageFingerprint } from "@kasten-slides/wasm";
 
 import { readStored, writeStored } from "../chrome/storage.ts";
 import type { EditorSession } from "../session/session.ts";
+import { type ReadAgain, followsTable, keptOf, readAgain } from "../chart-sheet/source.ts";
 import { type ReviewRow, hasSources, reviewSources } from "./review.ts";
 
 /** A page and how it read. */
@@ -14,6 +15,8 @@ export interface PageNews {
   text: string;
   /** The changed pages as they read now. */
   seen: Seen;
+  /** The first chart whose numbers have changed, when that is what there is to look at. */
+  chart?: { slide: string; id: string };
 }
 
 const KEY = "page-news";
@@ -39,8 +42,38 @@ export function newsText(rows: readonly ReviewRow[]): string | null {
   return null;
 }
 
-/** Reads each page once and says what is new; null when nothing is, or when the person has closed the line about just this. */
+/** The charts whose table or view reads otherwise now, each table read once. Nothing of a chart whose table cannot be found: its dialog says why. */
+async function chartNews(session: EditorSession): Promise<PageNews | null> {
+  const charts = session.deck.slides.flatMap((slide) => slide.elements.flatMap((element) => (element.type === "chart" && followsTable(element) ? [{ slide: slide.id, element }] : [])));
+  if (charts.length === 0) return null;
+  const read = new Map<string, Promise<ReadAgain>>();
+  const older: typeof charts = [];
+  const seen: Seen = {};
+  for (const chart of charts) {
+    const { source } = chart.element;
+    const key = JSON.stringify([source.page, source.id, source.tag, source.view, source.table, source.columns]);
+    if (!read.has(key)) read.set(key, readAgain(session.host, source));
+    const now = await read.get(key)!.catch(() => null);
+    if (!now?.ok) continue;
+    const markdown = keptOf(source, now.found.table);
+    if (markdown === null || pageFingerprint(markdown) === source.hash) continue;
+    older.push(chart);
+    seen[`chart ${chart.element.id}`] = pageFingerprint(markdown);
+  }
+  const first = older[0];
+  if (!first) return null;
+  return { text: older.length === 1 ? "The numbers of 1 chart have changed" : `The numbers of ${older.length} charts have changed`, seen, chart: { slide: first.slide, id: first.element.id } };
+}
+
+/** What is new and the person has not closed: pages first, then the numbers of charts. */
 export async function pageNews(session: EditorSession): Promise<PageNews | null> {
+  const closed = readStored(KEY, {}, isSeen)[session.deck.id] ?? {};
+  const open = (news: PageNews | null) => (news && !Object.entries(news.seen).every(([page, now]) => closed[page] === now) ? news : null);
+  return open(await slideNews(session)) ?? open(await chartNews(session));
+}
+
+/** Reads each page once and says what is new; null when nothing is. */
+async function slideNews(session: EditorSession): Promise<PageNews | null> {
   if (!session.host.readPage || !hasSources(session)) return null;
   const rows = (await reviewSources(session, { pictures: false })).filter((row) => row.state !== "missing");
   const text = newsText(rows);
@@ -48,8 +81,7 @@ export async function pageNews(session: EditorSession): Promise<PageNews | null>
   const words = new Map<string, Set<string>>();
   for (const row of rows) words.set(row.page, (words.get(row.page) ?? new Set()).add(row.markdown));
   const seen = Object.fromEntries([...words].map(([page, parts]) => [page, pageFingerprint([...parts].join("\n"))]));
-  const closed = readStored(KEY, {}, isSeen)[session.deck.id] ?? {};
-  return Object.entries(seen).every(([page, now]) => closed[page] === now) ? null : { text, seen };
+  return { text, seen };
 }
 
 export function closeNews(session: EditorSession, { seen }: PageNews): void {

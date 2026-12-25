@@ -14,6 +14,8 @@ use crate::{Instant, Kasten, Result};
 const LATE: u64 = 2 * 60 * 1000;
 /// A note that was written so shortly ago may still be being written.
 const QUIET: u64 = 20 * 1000;
+/// How long a write that was set out on is looked for.
+const GIVEN_UP: u64 = 10 * 60 * 1000;
 /// The most notes one run takes; the rest wait for the next.
 const MOST_NOTES: usize = 50;
 
@@ -39,7 +41,7 @@ pub fn claim(kasten: &Kasten, ledger: &Ledger, now: Instant) -> Result<Vec<Due>>
         for (path, entry) in state.automations.iter().filter(|(_, entry)| entry.on) {
             // Gone, unreadable or changed since it was turned on: not run.
             if let Ok(file) = kasten.automation(path)
-                && file.hash == entry.hash
+                && entry.is_for(&file.hash)
                 && let Ok(draft) = file.draft
             {
                 on.push((path.clone(), draft));
@@ -48,10 +50,12 @@ pub fn claim(kasten: &Kasten, ledger: &Ledger, now: Instant) -> Result<Vec<Due>>
         let by_notes =
             |(_, draft): &(String, Draft)| matches!(draft.when, When::Capture | When::Tag { .. });
         let notes = if on.iter().any(by_notes) {
+            look_up_writes(kasten, state, now);
             pass_own_writes(kasten, state, &on);
             kasten.list()?
         } else {
             state.wrote.clear();
+            state.writing.clear();
             Vec::new()
         };
         let mut due = Vec::new();
@@ -196,10 +200,28 @@ fn forget_untagged(kasten: &Kasten, entry: &mut Entry, when: &When, notes: &[Not
     }
 }
 
+/// Adds what was written without being noted, by what the history says. A
+/// write takes a moment at most, so one the history does not know after ten
+/// minutes was never made.
+fn look_up_writes(kasten: &Kasten, state: &mut State, now: Instant) {
+    let State { wrote, writing, .. } = state;
+    writing.retain(|one| match kasten.written_by(&one.session) {
+        Ok(Some(paths)) => {
+            wrote.extend(paths);
+            false
+        }
+        Ok(None) => now.millis.abs_diff(one.at) < GIVEN_UP,
+        // A history that cannot be read now may be the next time.
+        Err(_) => true,
+    });
+}
+
 /// Marks what automations wrote as seen by all that it would start. What is
 /// not there yet stays noted.
 fn pass_own_writes(kasten: &Kasten, state: &mut State, on: &[(String, Draft)]) {
-    let State { automations, wrote } = state;
+    let State {
+        automations, wrote, ..
+    } = state;
     wrote.retain(|path| {
         // Read from the file: the index may not have it yet.
         let Ok(note) = kasten.vault().read(path) else {

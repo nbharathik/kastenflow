@@ -3,8 +3,11 @@
 // surface shows just these.
 
 import { editorKeys } from "../../features/shortcuts/editor-keys";
+import { isOnHome } from "../../features/home/home-pins";
+import { setOnHome } from "../../features/home/show-on-home";
 import { linkFor } from "../../features/workspace/links";
 import { OPENS_LABEL } from "../../features/workspace/opens";
+import { titleOf } from "../../features/workspace/names";
 import { useWorkspace } from "../../features/workspace/store";
 import { noteAt } from "../../features/workspace/tree";
 import { Icon, type IconName } from "../../ui/Icon";
@@ -55,6 +58,16 @@ export function waysToOpen(target: OpenTarget): MenuItem[] {
   ];
 }
 
+/** "Show on Home", for a file that Home can show. */
+function homeItem(target: OpenTarget): MenuItem[] {
+  const path = pathOf(target);
+  if (!path || !/^(?!templates\/|\.kasten\/|#).*\.(md|canvas|deck|drawio|pdf)$/i.test(path)) return [];
+  const on = isOnHome(path);
+  const note = noteAt(useWorkspace.getState().notes, path);
+  const title = note ? titleOf(note) : path.slice(path.lastIndexOf("/") + 1).replace(/\.\w+$/, "");
+  return [{ label: on ? "Take off Home" : "Show on Home", icon: icon("home"), onSelect: () => setOnHome(path, title, !on) }];
+}
+
 /** The Open menu's items for `target`: the ways to open it, the side stack,
  * and Copy link. A place that is no page has no link. */
 export function openItems(target: OpenTarget): (MenuItem | "divider")[] {
@@ -62,6 +75,7 @@ export function openItems(target: OpenTarget): (MenuItem | "divider")[] {
     ...waysToOpen(target),
     // The stack holds pages: a view has none to put there.
     ...(pathOf(target) ? [{ label: OPENS_LABEL.stack, icon: icon("stack"), hint: editorKeys("Shift+click"), onSelect: () => openAs(target, "stack") }] : []),
+    ...homeItem(target),
     ...(linkText(target) !== null ? ["divider" as const, { label: "Copy link", icon: icon("link"), onSelect: () => copyLink(target) }] : []),
   ];
 }

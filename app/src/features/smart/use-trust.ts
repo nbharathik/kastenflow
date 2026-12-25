@@ -68,7 +68,7 @@ export function useTrust(pagePath: string, backend: SmartBackend, active = true,
   // What the person was asked about, and nothing newer.
   const stamp = trust?.stamp;
   // The click is also this computer's word for the vault's pages, so nothing of the vault waits for it again.
-  const allow = useCallback(() => choose(() => backend.allowRun(pagePath, stamp), { needsAllow: false, allowed: true, vaultBlocked: false, changed: false }), [choose, backend, pagePath, stamp]);
+  const allow = useCallback(() => choose(() => backend.allowRun(pagePath, stamp), { needsAllow: false, allowed: true, vaultBlocked: false, elsewhere: false, changed: false }), [choose, backend, pagePath, stamp]);
   const runAgain = useCallback(() => choose(() => backend.runAgain?.(pagePath) ?? Promise.resolve(), { unfinished: false }), [choose, backend, pagePath]);
 
   return { trust, allow, runAgain, busy, problem };

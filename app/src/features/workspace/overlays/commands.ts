@@ -87,6 +87,7 @@ const shell = () => useShell.getState();
 
 export const COMMANDS: Command[] = [
   { id: "new-page", label: "New page", words: "create add", run: () => newPageHere() },
+  { id: "form", label: "New with a form…", words: "add entry tag database properties fill in log expenses contacts survey", run: () => void import("../../forms/open").then((m) => m.chooseForm()) },
   { id: "back", label: "Back", words: "go to previous page before return history", when: canStepBack, why: "Nothing to go back to in this tab", run: stepBack },
   { id: "forward", label: "Forward", words: "go to next page again history", when: canStepForward, why: "Nothing to go forward to in this tab", run: stepForward },
   { id: "last-typed", label: "Go to where you last typed", words: "back last edit cursor caret write previous place again before", run: goToLastTyped },

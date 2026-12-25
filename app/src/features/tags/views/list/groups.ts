@@ -2,7 +2,7 @@
 // the table groups by (table/group.ts), and what a group's value is for a page
 // made in it or dragged into it. Pure, but for the titles a relation names.
 
-import { dayFrom } from "../../../../lib/dates";
+import { dayFrom, dayOf } from "../../../../lib/dates";
 import type { NoteMeta, TagSchema, TagView } from "../../../../lib/vault/types";
 import type { Status } from "../../../../ui/StatusMark";
 import { asList } from "../../../panel/properties/values";
@@ -51,12 +51,21 @@ export function valuesIn(spec: GroupSpec, id: string | null, schema: TagSchema |
   }
 }
 
-/** The value that takes a page into the group; undefined where dragging cannot say which (a month has many days). Of several values only the one it is grouped by changes. */
+/** The value that takes a page into the group; undefined where the group is by something that is not set. In another month a page keeps its day and its time. Of several values only the one it is grouped by changes. */
 export function valueToMove(note: NoteMeta, spec: GroupSpec, id: string | null, schema: TagSchema | null): unknown {
-  if (!settable(spec, schema) || (spec.kind === "date" && id !== null)) return undefined;
+  if (!settable(spec, schema)) return undefined;
   if (id === null) return null;
   if (spec.kind === "checkbox") return id === "true";
   if (spec.kind === "select") return id;
+  if (spec.kind === "date") {
+    const now = valueOf(note, spec.key);
+    const day = dayOf(now);
+    if (typeof now !== "string" || !day || !now.startsWith(day)) return valuesIn(spec, id, schema)![spec.key];
+    // The 31st in a month that has none is its last day.
+    const [year, month] = id.split("-").map(Number);
+    const last = new Date(Date.UTC(year!, month!, 0)).getUTCDate();
+    return `${id}-${String(Math.min(last, Number(day.slice(8)))).padStart(2, "0")}${now.slice(10)}`;
+  }
   const rest = asList(valueOf(note, spec.key)).slice(1);
   return [id, ...rest.filter((item) => item.toLowerCase() !== id.toLowerCase())];
 }

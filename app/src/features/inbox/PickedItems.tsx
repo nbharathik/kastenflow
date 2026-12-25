@@ -26,7 +26,7 @@ export function PickedItems({ keys, total, asked, onAsked, onAct, onAll }: Props
     <PickBar label="Picked items" count={count} total={total} onPickAll={keys.pickAll} onAll={onAll} onClear={keys.clear} bar={bar}>
       <PickAction label="Move" keys="M" icon="move-to" open={asked?.what === "project"} onPress={() => onAct("move")} />
       <PickAction label="Tag" keys="T" icon="tag" open={asked?.what === "tag"} onPress={() => onAct("tag")} />
-      <PickAction label="Board" keys="B" icon="board" open={asked?.what === "board"} onPress={() => onAct("board")} />
+      <PickAction label="Whiteboard" keys="B" icon="board" open={asked?.what === "board"} onPress={() => onAct("board")} />
       <PickAction label="Trash" keys="Del" icon="trash" danger onPress={() => onAct("trash")} />
       {picker}
     </PickBar>

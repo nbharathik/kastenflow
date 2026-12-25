@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Barrier;
 
+use kasten_core::agent::{AgentOp, Session};
 use kasten_core::automation::due::{Due, claim};
 use kasten_core::automation::ledger::Ledger;
 use kasten_core::automation::schedule::{last_at, next_after};
@@ -409,7 +410,9 @@ fn what_automations_write_starts_none() {
     let ledger = desk.ledger();
     let ours = "inbox/ours.md".to_owned();
     // Told before or after the file is there, and by another program.
-    ledger.wrote(std::slice::from_ref(&ours)).unwrap();
+    ledger
+        .wrote("a session", std::slice::from_ref(&ours))
+        .unwrap();
     assert!(desk.claim(on).is_empty());
     desk.note(&ours, "title: Ours\ntags: [read]", after(on, HOUR));
     assert!(desk.claim(after(on, 2 * HOUR)).is_empty());
@@ -638,4 +641,131 @@ fn an_automation_with_an_unknown_step_of_a_newer_version_never_starts() {
     assert!(desk.claim(at("2026-10-01T09:00:00Z")).is_empty());
     let found = &desk.k.automations().unwrap()[0];
     assert!(found.draft.as_ref().unwrap_err().contains("later"));
+}
+
+#[test]
+fn a_tag_that_is_renamed_is_followed_and_the_automation_stays_on() {
+    let desk = Desk::new();
+    desk.k.start_history().unwrap();
+    let on = at("2026-10-01T08:00:00Z");
+    desk.note("library/old.md", "title: Old\ntags: [read]", on);
+    desk.note("library/other.md", "title: Other\ntags: [papers]", on);
+    let path = desk.on(&tagged("read"), on);
+    let before = desk.k.automation(&path).unwrap();
+    let is_on = |on: bool| {
+        let ledger = desk.ledger();
+        ledger.follow(&desk.k).unwrap();
+        let file = desk.k.automation(&path).unwrap();
+        let switch = ledger.state_of(&file);
+        assert_eq!((switch.on, switch.changed), (on, !on));
+        file
+    };
+
+    let done = desk
+        .k
+        .rename_tag(&Actor::Human, "read", "papers", after(on, HOUR))
+        .unwrap();
+    assert_eq!(done.automations, std::slice::from_ref(&before.title));
+    let file = is_on(true);
+    assert_ne!(file.hash, before.hash);
+    assert_eq!(
+        file.draft.unwrap().when,
+        When::Tag {
+            tag: "papers".into()
+        }
+    );
+    // Neither the notes that got the new name nor those that had it start it.
+    assert!(desk.claim(after(on, 2 * HOUR)).is_empty());
+    desk.note(
+        "library/new.md",
+        "title: New\ntags: [papers]",
+        after(on, 2 * HOUR),
+    );
+    let due = desk.claim(after(on, 3 * HOUR));
+    assert_eq!(due.len(), 1);
+    assert_eq!(due[0].subjects, ["library/new.md"]);
+
+    // The one undo takes the file back too, and it is still on.
+    desk.k
+        .undo_commit(&done.commit.unwrap(), after(on, 4 * HOUR))
+        .unwrap();
+    assert_eq!(is_on(true).hash, before.hash);
+    assert!(desk.claim(after(on, 5 * HOUR)).is_empty());
+
+    // A change by anyone else still turns it off.
+    let file = desk.t.vault.root().join(&path);
+    let text = fs::read_to_string(&file).unwrap();
+    fs::write(&file, text.replace("read", "papers2")).unwrap();
+    is_on(false);
+}
+
+#[test]
+fn a_write_the_app_had_no_time_to_note_starts_none() {
+    let desk = Desk::new();
+    desk.k.start_history().unwrap();
+    let on = at("2026-10-01T08:00:00Z");
+    desk.on(&tagged("read"), on);
+    let ledger = desk.ledger();
+    let session = Session::named("automation: Another", on);
+    // Written, and closed before it was noted.
+    ledger.will_write(&session.id, on).unwrap();
+    let mut set = desk.k.begin_changes(&session, on);
+    let op = AgentOp::CreateNote {
+        note_type: "page".into(),
+        title: "Ours".into(),
+        body: "Text".into(),
+        project: None,
+        tags: vec!["read".into()],
+        props: serde_json::Map::new(),
+        parent: None,
+        template: None,
+    };
+    desk.k.stage(&mut set, &session, &op, on).unwrap();
+    desk.k.apply_changes(&set, "Ada", on).unwrap();
+    let ours = desk
+        .k
+        .list()
+        .unwrap()
+        .into_iter()
+        .find(|n| n.title == "Ours")
+        .unwrap();
+    desk.touch(&ours.path, on);
+    assert!(desk.claim(after(on, 3 * DAY)).is_empty());
+    // A person's note does.
+    desk.note(
+        "library/mine.md",
+        "title: Mine\ntags: [read]",
+        after(on, 3 * DAY),
+    );
+    assert_eq!(desk.whys(after(on, 3 * DAY + HOUR)), [Why::Tag]);
+}
+
+#[test]
+fn a_project_that_is_renamed_leaves_the_automation_as_it_is() {
+    let desk = Desk::new();
+    let on = at("2026-10-01T08:00:00Z");
+    let draft = Draft {
+        steps: vec![Step::Move {
+            project: Some("photo-organiser".into()),
+        }],
+        ..tagged("read")
+    };
+    let path = desk.on(&draft, on);
+    // The file names the project's folder, which keeps its name.
+    desk.k
+        .rename(
+            &Actor::Human,
+            "projects/photo-organiser/_project.md",
+            "Pictures",
+            after(on, HOUR),
+        )
+        .unwrap();
+    let file = desk.k.automation(&path).unwrap();
+    assert!(desk.ledger().state_of(&file).on);
+    desk.note(
+        "library/new.md",
+        "title: New\ntags: [read]",
+        after(on, HOUR),
+    );
+    assert_eq!(desk.whys(after(on, 2 * HOUR)), [Why::Tag]);
 }

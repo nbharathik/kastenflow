@@ -6,18 +6,20 @@
 import "../../../pages/editor/styles/tokens.css";
 import "../../../chat/view/found.css";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useChat } from "../../../chat/store";
 import { isKeyed, type ChatProvider, type ProviderCheck } from "../../../chat/types";
 import { FoundHere, useFoundHere } from "../../../chat/view/FoundHere";
 import { Button, IconButton } from "../../../../ui/Button";
 import { Icon } from "../../../../ui/Icon";
+import { focusIsLost, giveFocus } from "../../../../ui/place";
 import { Words } from "../../../../ui/Words";
 import { AgentLimits } from "./AgentLimits";
 import { ChatGptModelForm, ChatGptSignIn } from "./AIChatGpt";
 import { ChatPanelSettings } from "./ChatPanelSettings";
 import { leavesOnEscape } from "./drafts";
+import { rowDomId } from "./index";
 import { Block, Group, Row } from "./parts";
 import { ProviderForm } from "./ProviderForm";
 import { CheckResult } from "./providers/CheckResult";
@@ -30,6 +32,19 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 /** `editing` while the form for a new provider is open. */
 const NEW = "\u0000new";
 
+/** Once a form or a question closes, the keyboard goes back to the button that opened it, or to "Add an AI" when that went with
+ * its row. `open` is what is open; the answer notes which button that was. */
+function useWayBack(open: string | null): (button: string) => void {
+  const button = useRef("");
+  useLayoutEffect(() => {
+    if (open !== null || !button.current) return;
+    const all = [...(document.getElementById(rowDomId("ai.providers"))?.querySelectorAll<HTMLElement>("[data-opens]") ?? [])];
+    if (focusIsLost()) giveFocus(all.find((one) => one.dataset.opens === button.current) ?? all.at(-1));
+    button.current = "";
+  }, [open]);
+  return (name) => void (button.current = name);
+}
+
 export function AIProviders() {
   const everything = useChat((s) => s.providers);
   // The coding agents are set up under Agents, not here.
@@ -37,6 +52,7 @@ export function AIProviders() {
   const problem = useChat((s) => s.providersError);
   const [editing, setEditing] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const cameFrom = useWayBack(editing ?? removing);
 
   useEffect(() => {
     void useChat.getState().loadProviders();
@@ -83,10 +99,14 @@ export function AIProviders() {
                 provider={provider}
                 removing={removing === provider.name}
                 onEdit={() => {
+                  cameFrom(`change ${provider.name}`);
                   setRemoving(null);
                   setEditing(provider.name);
                 }}
-                onRemove={(on) => setRemoving(on ? provider.name : null)}
+                onRemove={(on) => {
+                  if (on) cameFrom(`remove ${provider.name}`);
+                  setRemoving(on ? provider.name : null);
+                }}
               />
             ),
           )}
@@ -94,7 +114,7 @@ export function AIProviders() {
             <ProviderForm provider={null} taken={names} onDone={() => setEditing(null)} />
           ) : (
             <div className="kasten-set-foot">
-              <Button size="sm" tone={none ? "primary" : "secondary"} icon="plus" disabled={providers === null} onClick={() => setEditing(NEW)}>
+              <Button size="sm" tone={none ? "primary" : "secondary"} icon="plus" data-opens="add" disabled={providers === null} onClick={() => (cameFrom("add"), setEditing(NEW))}>
                 Add an AI
               </Button>
             </div>
@@ -129,6 +149,8 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
     setError(null);
     try {
       await useChat.getState().removeProvider(provider.name);
+      // Else a provider added later under this name would open with the question.
+      onRemove(false);
     } catch (err) {
       setError(message(err));
       setBusy(false);
@@ -183,8 +205,8 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
         <Button size="sm" icon="zap" aria-label={`Test ${provider.name}`} disabled={checking} onClick={() => void test()}>
           <Words room="Testing…">{checking ? "Testing…" : "Test"}</Words>
         </Button>
-        <IconButton icon="edit" label={`Change ${provider.name}`} onClick={onEdit} />
-        <IconButton icon="trash" label={`Remove ${provider.name}`} onClick={() => onRemove(true)} />
+        <IconButton icon="edit" data-opens={`change ${provider.name}`} label={`Change ${provider.name}`} onClick={onEdit} />
+        <IconButton icon="trash" data-opens={`remove ${provider.name}`} label={`Remove ${provider.name}`} onClick={() => onRemove(true)} />
       </div>
     </Row>
   );

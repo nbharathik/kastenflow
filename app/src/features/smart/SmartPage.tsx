@@ -75,8 +75,8 @@ export function SmartPage({ pagePath, pageId, title, side, onSide, backend, auth
     if (failed && info === null) return <SmartState alert line={`“${title}” could not be opened as a smart page.`} note="Its notes and its files are unchanged." actions={[{ label: "Try again", main: true, run: again }, notes]} />;
     if (trust.trust === null || info === null) return <SmartLoading />;
     if (trust.trust.needsAllow) {
-      const { madeBy, unknownMaker, writtenOutside, vaultBlocked, changed } = trust.trust;
-      return <AllowRun madeBy={madeBy ?? "an agent"} unknownMaker={unknownMaker} writtenOutside={writtenOutside} vaultBlocked={vaultBlocked} changed={changed} onAllow={() => void trust.allow()} onCode={code.run} onChanges={() => onSide("history")} busy={trust.busy} problem={trust.problem} />;
+      const { madeBy, unknownMaker, writtenOutside, elsewhere, vaultBlocked, changed } = trust.trust;
+      return <AllowRun madeBy={madeBy ?? "an agent"} unknownMaker={unknownMaker} writtenOutside={writtenOutside} elsewhere={elsewhere} vaultBlocked={vaultBlocked} changed={changed} onAllow={() => void trust.allow()} onCode={code.run} onChanges={() => onSide("history")} busy={trust.busy} problem={trust.problem} />;
     }
     if (trust.trust.unfinished) {
       return <SmartState label="This page is held back" line={<strong>{UNFINISHED_LINE}</strong>} note={UNFINISHED_NOTE} actions={[{ label: "Try again", main: true, disabled: trust.busy, run: () => void trust.runAgain() }, code, { label: "Fix with AI", run: fix }]} problem={trust.problem} />;

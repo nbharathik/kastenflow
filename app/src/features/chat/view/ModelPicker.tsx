@@ -83,7 +83,7 @@ export function ModelPicker({ thread }: { thread: ComposerThread }) {
               ))}
             </div>
             {agent ? (
-              <p className="kasten-chat-agent-note">{provider.hasKey ? "Answers with the program on this computer, using its own account, model and limits. It asks before it does anything but use your notes." : "Not found on this computer. Open Agents in Settings for how to install it."}</p>
+              <p className="kasten-chat-agent-note">{provider.hasKey ? "Answers with the program on this computer, using its own account, model and limits. It asks before it does anything but use your notes." : "Not found on this computer. Open AI agents in Settings for how to install it."}</p>
             ) : (
               <ModelList
                 key={`${choice.provider}|${choice.model}`}

@@ -11,6 +11,7 @@ import { PaneBody } from "./PaneBody";
 import { PaneDivider } from "./PaneDivider";
 import { usePaneGlide } from "./pane-glide";
 import { useSettled } from "./settled-place";
+import { useFocusAfterPane } from "./pane-focus";
 import { useTabDrop } from "./tab-drag";
 import { isDeckPlace } from "./sidebar/shown";
 import { TabStrip, useTabsHidden } from "./TabStrip";
@@ -27,6 +28,7 @@ export function Panes() {
   const shown = focusMode ? panes.filter((p) => p.id === focus) : panes;
   const row = useRef<HTMLDivElement>(null);
   usePaneGlide(row, shown.map((p) => p.id).join(" "));
+  useFocusAfterPane(row, panes.map((p) => p.id).join(" "), focus);
   return (
     <div ref={row} className="kasten-panes flex min-h-0 min-w-0 flex-1 overflow-clip">
       {panes.map((pane, i) => {

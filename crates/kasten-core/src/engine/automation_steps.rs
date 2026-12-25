@@ -8,6 +8,8 @@ use crate::error::Result;
 use crate::history::Actor;
 use crate::time::Instant;
 
+/// Commits looked through for what a run wrote.
+const LOOK_BACK: usize = 500;
 /// Who the history says approved it.
 const APPROVED_BY: &str = "the automation's own setting";
 
@@ -16,6 +18,22 @@ impl Kasten {
     /// it is locked, a template, or cannot be read.
     pub(crate) fn closed_to_agents(&self, path: &str) -> bool {
         self.writable(path).is_err()
+    }
+
+    /// The files the runs' session `session` wrote, by the history; none when
+    /// it has written nothing.
+    pub(crate) fn written_by(&self, session: &str) -> Result<Option<Vec<String>>> {
+        let Some(history) = self.history.get() else {
+            return Ok(None);
+        };
+        self.log(None, LOOK_BACK)?
+            .iter()
+            .find(|commit| {
+                commit.session.as_deref() == Some(session)
+                    && commit.op.as_deref() != Some("propose")
+            })
+            .map(|commit| history.changed_paths(&commit.id))
+            .transpose()
     }
 
     /// Runs `ops` as one batch for `session`: the notes they were about, and
