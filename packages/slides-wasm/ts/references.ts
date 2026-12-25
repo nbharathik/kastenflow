@@ -5,8 +5,8 @@
 // written from it, the operations that draw a citation use it, and lint checks keys against it. It is
 // read in the WebAssembly module; here is the small store views subscribe to, so a change is drawn.
 
-import { closestReference as closest, readingOrder as orderOf, references as listed, setReferences as give } from "../pkg/slides_wasm.js";
 import type { Deck, Element, Reference } from "./generated/index.ts";
+import { glue } from "./glue.ts";
 
 let version = 0;
 let list: readonly Reference[] | null | undefined;
@@ -18,7 +18,7 @@ const listeners = new Set<() => void>();
  * unknown; null takes it away, and then keys are written as they are and lint does not check them.
  */
 export function setReferences(bibtex: string | null): void {
-  give(bibtex ?? undefined);
+  glue.setReferences(bibtex ?? undefined);
   version += 1;
   list = undefined;
   for (const listener of listeners) listener();
@@ -37,13 +37,13 @@ export function subscribeReferences(listener: () => void): () => void {
 
 /** The works of the bibliography in the order they were written, or null when the host gave none. */
 export function referenceList(): readonly Reference[] | null {
-  if (list === undefined) list = JSON.parse(listed()) as Reference[] | null;
+  if (list === undefined) list = JSON.parse(glue.references()) as Reference[] | null;
   return list;
 }
 
 /** The key of the bibliography that looks most like `key`, when one is near enough to be a typo of it. */
 export function closestReference(key: string): string | null {
-  return closest(key) ?? null;
+  return glue.closestReference(key) ?? null;
 }
 
 const orders = new WeakMap<Deck, readonly string[]>();
@@ -67,7 +67,7 @@ export function citationOrder(deck: Deck): readonly string[] {
   const read = (elements: readonly Element[]): void => {
     if (!elements.some(holdsCitation)) return;
     const boxes = elements.map((e) => (e.x !== undefined && e.y !== undefined && e.w !== undefined && e.h !== undefined ? [e.x, e.y, e.w, e.h] : null));
-    for (const at of JSON.parse(orderOf(JSON.stringify(boxes))) as number[]) {
+    for (const at of JSON.parse(glue.readingOrder(JSON.stringify(boxes))) as number[]) {
       const element = elements[at];
       if (element?.type === "citation") {
         for (const key of element.keys) {
