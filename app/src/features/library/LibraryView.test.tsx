@@ -123,6 +123,12 @@ describe("All notes", () => {
     expect(JSON.parse(localStorage.getItem("kasten.library")!)).toMatchObject({ mode: "table", sort: { key: "title", dir: "asc" } });
   });
 
+  it("picks a card with X, as every list does", async () => {
+    await openLibrary();
+    fireEvent.keyDown(card("Welcome"), { key: "x" });
+    expect(card("Welcome").getAttribute("aria-selected")).toBe("true");
+  });
+
   it("selects two cards and tags them through the bulk bar", async () => {
     await openLibrary();
     fireEvent.click(card("Welcome"), { ctrlKey: true });
