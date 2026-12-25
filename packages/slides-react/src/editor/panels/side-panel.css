@@ -47,18 +47,16 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 2px;
   height: 40px;
-  padding: 0 6px 0 6px;
+  padding: 0 4px;
   border-bottom: 1px solid var(--ks-line);
 }
-/* The tabs scroll when the panel is narrower than all of them; the button that closes the panel does not go with them. */
+/* The tabs stand closer when the panel is narrow, so that all of them are seen, and scroll only when it is narrower than that; the button that closes the panel does not go with them. */
 .ks-sp-tablist {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 2px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -85,10 +83,10 @@
 .ks-sp-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex: none;
   height: 40px;
-  padding: 0 8px;
+  padding: 0 5px;
   border-radius: 0;
   color: var(--ks-muted);
   font-weight: 500;
@@ -100,6 +98,12 @@
 }
 .ks-sp-tab[aria-selected="true"] {
   color: var(--ks-ink);
+}
+.ks-sp-tab:not([aria-selected="true"]) {
+  flex: 0 1 33px;
+  min-width: 22px;
+  justify-content: center;
+  padding: 0;
 }
 .ks-sp-tab:not([aria-selected="true"]) .ks-sp-tab-label {
   position: absolute;
@@ -113,8 +117,8 @@
 .ks-sp-tab[aria-selected="true"]::after {
   content: "";
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: 5px;
+  right: 5px;
   bottom: 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
