@@ -42,6 +42,7 @@ import { movable, noteAt } from "../tree";
 import { foldAllSections } from "../../pages/editor/sections/registry";
 import { exportCurrentProject } from "../../projects/export/request";
 import { openProjectHere } from "../../projects/panel/open";
+import { newSkill } from "../../skills/page";
 import { setUpSkills } from "../../projects/skills/setup-skills";
 import { saveCurrentProjectAsSetup } from "../../projects/setups/request";
 import { trashCurrentProject } from "../../projects/trash/request";
@@ -112,6 +113,9 @@ export const COMMANDS: Command[] = [
   // The browser's own commands ("Open browser", capture the page…) come from the browser plugin (plugins/browser).
   { id: "extension-pair", label: "Browser extension: pair with Chrome or Edge…", words: "connect code settings capture clip web send", run: () => openSettingsAt({ group: "extension", row: "extension.pair" }) },
   { id: "projects", label: "Go to Projects", words: "all projects gallery hub status health overdue stale review archive pin organise", run: () => workspace().go({ view: "projects" }) },
+  { id: "skills", label: "Go to Skills", words: "skill style memory assistant ai agent instructions how i write preferences", run: () => workspace().go({ view: "skills" }) },
+  { id: "new-skill", label: "New skill…", words: "style memory assistant ai agent instructions teach create", run: () => newSkill() },
+  { id: "ready-skills", label: "Add a ready skill…", words: "style assistant ai agent instructions gallery meeting proofread slides", run: () => newSkill("ready") },
   { id: "setup-skills", label: "Set up Skills", words: "skill style memory assistant ai agent instructions how i write preferences notion project", run: () => void setUpSkills() },
   { id: "triage", label: "Triage captures", words: "inbox captures clip sort process keys later archive defer reading one at a time", run: () => workspace().go({ view: "inbox", path: "triage" }) },
   { id: "review-daily", label: "Daily review", words: "today day overdue due captures routine check in", run: () => workspace().go({ view: "reviews", path: "daily" }) },

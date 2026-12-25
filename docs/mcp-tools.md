@@ -323,16 +323,23 @@ run" for exactly that code; a change to the code asks again. One tool, with a `k
 
 ## Skills, styles and memory
 
-Skills are pages you keep for your AI: how you want pages written (a skill), how slides should look
-(a style) and what it should know about you (memory). They are pages tagged `#skill` in a project
-called Skills, with a Kind, what they are For and a Status, so you edit them like any other page.
-"Set up Skills" (the command palette, or the Projects view) makes the project and three starter pages.
-An agent is told to list the active ones before it writes pages, slides or boards, and the resource
-`kasten://skills` has all their text. One tool, with a `kind`:
+Skills are pages you keep for your AI: how you want things done (a skill), how they should look and
+sound (a style) and what it should know about you (memory). They are pages tagged `#skill` with a
+Kind, what they are For, a Status and, if you like, a line **When to use**. You add them and switch
+them on and off on the [Skills page](guide.md#skills). An agent sees only the ones that are on: one
+that is switched off, or in the trash, is not listed and its text is not given.
+
+An agent is told to list them before it writes pages, slides or boards. It can get them in three ways:
+
+- the `skills` tool, below;
+- the resource `kasten://skills`, with all their text;
+- **MCP prompts**, one for each skill, named by its title (`meeting-notes`), with one optional
+  argument, `about`: what to use it on. Claude Code shows them as commands,
+  `/mcp__kasten__meeting-notes`. The list follows as you switch skills on and off.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `skills` | yes | `list` (the skills; narrow by `skill_kind`, `for` and `active_only`), `read` (one skill's text, by title), `save` (add a skill, or change the one with that title). A skill is an instruction every assistant follows, so every change to a skill page waits for your review in Review and Balanced mode, whichever tool makes it (`append`, `edit_page`, `replace_section`, `update_props`, `set_note_meta`, a tag, a new skill, or switching a draft to active); in Autonomous mode it is made at once and `undo_session` takes it back. A kind or place left out keeps the skill's own. It does not make the project or the tag: until you set up Skills there are none. Refused for a locked page. |
+| `skills` | yes | `list` (the skills in use; narrow by `skill_kind` and `for`), `read` (one skill's text, by title), `save` (add a skill, or change the one with that title). A skill is an instruction every assistant follows, so every change to a skill page waits for your review in **every** mode, Autonomous too, whichever tool makes it (`append`, `edit_page`, `replace_section`, `update_props`, `set_note_meta`, a tag, a copy, a template with the tag, an undo, or switching one on). A kind or place left out keeps the skill's own. Until you have added a skill, `save` says so and changes nothing. Refused for a locked page. |
 
 ## Slide decks
 

@@ -35,6 +35,7 @@ const browser = () => import("../features/browser/BrowserView");
 const collections = () => import("../features/collections/CollectionsView");
 const references = () => import("../features/references/ReferencesView");
 const reviewScreens = () => import("../features/review-screens/ReviewScreens");
+const skills = () => import("../features/skills/SkillsView");
 const published = () => import("../features/publish/PublishedView");
 /** A project page's home; the page loads it itself, this only fetches it early. */
 const projectHome = () => import("../features/projects/ProjectHome");
@@ -74,6 +75,9 @@ export const ReviewScreens = lazyNow(() => reviewScreens().then((m) => m.ReviewS
 /** What is on the web, with its links, what changed since and the way to take it back. */
 export const PublishedView = lazyNow(() => published().then((m) => m.PublishedView));
 
+/** What the AI knows: the skills, styles and memory it follows. */
+export const SkillsView = lazyNow(() => skills().then((m) => m.SkillsView));
+
 type Code = Pick<LazyNow<never>, "load" | "ready">;
 
 /** The code a view is drawn with, by the view's name; for those that open a file, `file` is what the file is drawn with. */
@@ -100,6 +104,7 @@ const CODE: Partial<Record<string, { home: Code; file?: Code }>> = {
   references: { home: ReferencesView },
   reviews: { home: ReviewScreens },
   published: { home: PublishedView },
+  skills: { home: SkillsView },
 };
 
 /** The code `place` is drawn with; null for what is there from the start, a page (which has its own way) and a plugin's view. */

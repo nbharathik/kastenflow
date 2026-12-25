@@ -3,7 +3,8 @@
 // millions of characters, written and read again at every save, so they are
 // kept with the vault like a pasted picture and the page links to them.
 // Until its file is there a picture stays as it was pasted, so nothing is lost
-// when it cannot be kept; and the page is written once all have settled.
+// when it cannot be kept; and the page is written once all have settled, or now
+// and then when that takes long (paste-meanwhile.ts).
 
 import type { Ctx } from "@milkdown/kit/ctx";
 import type { Slice } from "@milkdown/kit/prose/model";
@@ -22,22 +23,29 @@ interface Keeping {
   waiting: Set<string>;
   links: Map<string, string>;
   last: Promise<void>;
-  settled: Set<() => void>;
+  listeners: Set<Listener>;
+}
+
+interface Listener {
+  /** The first picture of a paste is being kept. */
+  began?(): void;
+  /** The last one is, or could not be. */
+  settled?(): void;
 }
 
 const all = new WeakMap<EditorView, Keeping>();
 function keepingIn(view: EditorView): Keeping {
-  const now = all.get(view) ?? { waiting: new Set(), links: new Map(), last: Promise.resolve(), settled: new Set() };
+  const now = all.get(view) ?? { waiting: new Set(), links: new Map(), last: Promise.resolve(), listeners: new Set() };
   all.set(view, now);
   return now;
 }
 
-/** Whether pictures pasted into this page are still being kept; the page's own save waits for them. */
+/** Whether pictures pasted into this page are still being kept. */
 export const picturesBusy = (view: EditorView): boolean => (all.get(view)?.waiting.size ?? 0) > 0;
 
-/** Calls `fn` each time the last picture pasted into `view` is kept, or could not be. */
-export function onPicturesKept(view: EditorView, fn: () => void): void {
-  keepingIn(view).settled.add(fn);
+/** Tells `listener` of the pictures pasted into `view`. */
+export function onPictures(view: EditorView, listener: Listener): void {
+  keepingIn(view).listeners.add(listener);
 }
 
 /** The pictures of `slice` that are kept as files: their addresses, which hold all of them. */
@@ -82,6 +90,7 @@ function keep(view: EditorView, provider: FileProvider, address: string): void {
   const now = keepingIn(view);
   if (now.waiting.has(address)) return;
   now.waiting.add(address);
+  if (now.waiting.size === 1) for (const { began } of now.listeners) began?.();
   now.last = now.last.then(async () => {
     const file = pictureFile(address);
     // Why it could not be kept has been said; it stays in the page as it was pasted.
@@ -89,7 +98,7 @@ function keep(view: EditorView, provider: FileProvider, address: string): void {
     if (link) now.links.set(address, link);
     now.waiting.delete(address);
     if (view.isDestroyed) return;
-    if (now.waiting.size === 0) for (const fn of now.settled) fn();
+    if (now.waiting.size === 0) for (const { settled } of now.listeners) settled?.();
   });
 }
 
