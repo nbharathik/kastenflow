@@ -32,6 +32,15 @@ export function useSmartLayout(path: string): boolean {
   return usePageLayouts((s) => (session ? s.of.get(session)?.layout === "sections" : false));
 }
 
+/** The code of the language `path`'s page says it is in: null when it says none, undefined while the page is not open. */
+export function usePageLanguage(path: string): string | null | undefined {
+  return usePageLayouts((s) => {
+    const session = pageFor(path);
+    const own = session && s.of.get(session);
+    return own ? (own.language ?? null) : undefined;
+  });
+}
+
 /** Draws the sections of `note` as cards, or as the plain page: its `layout` key, which nothing else in the file depends on. */
 export function toggleSmartLayout(note: NoteMeta): void {
   const session = pageFor(note.path);

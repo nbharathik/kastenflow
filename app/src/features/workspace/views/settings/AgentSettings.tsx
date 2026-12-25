@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { appInfo, inTauri, mcpBuildWarning, mcpToken } from "../../../../lib/api";
 import type { VaultConfig } from "../../../../lib/vault/types";
 import { Button } from "../../../../ui/Button";
+import { Words } from "../../../../ui/Words";
 import { useWorkspace } from "../../store";
 import { appServer, BARE, claudeCodeCommand, httpCommand, httpUrl, mcpConfig, tokenPath, urlConfig, type Server } from "./connect";
 import { AgentModeSettings } from "./AgentModeSettings";
@@ -159,7 +160,7 @@ function TokenButton() {
   };
   return (
     <Button size="sm" icon={copied ? "check" : "copy"} onClick={() => void copy()}>
-      {copied ? "Copied" : "Copy the token"}
+      <Words room="Copy the token">{copied ? "Copied" : "Copy the token"}</Words>
     </Button>
   );
 }

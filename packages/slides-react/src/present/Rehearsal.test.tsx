@@ -12,7 +12,7 @@ import type { RehearsalRecord } from "./rehearsal.ts";
 import { recordOf, revisionOf } from "./rehearsal.ts";
 import { type RehearsalStore } from "./rehearsal-store.ts";
 import { Presenter } from "./Presenter.tsx";
-import { PresenterWindow } from "./PresenterWindow.tsx";
+import { PresenterWindow, loadView } from "./PresenterWindow.tsx";
 import type { Position } from "./plan.ts";
 import { memorySyncPair, readMessage } from "./sync.ts";
 
@@ -25,6 +25,7 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeAll(loadEngine);
+beforeAll(loadView);
 
 beforeEach(() => {
   vi.useFakeTimers();

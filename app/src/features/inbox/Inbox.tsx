@@ -5,6 +5,7 @@ import { loadMovePicker } from "../../shell/move-picker";
 import { useWorkspace } from "../workspace/store";
 import { inboxCards } from "../workspace/tree";
 import { Capture } from "../workspace/views/Capture";
+import { usePlaceState } from "../workspace/place-state";
 import { CaptureList } from "./CaptureList";
 import { deferredFrom, queueOf } from "./queue";
 import { capturedWords, useNewFromPhone } from "./from-phone";
@@ -23,7 +24,7 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
   // The cards triage goes through: the Inbox and unfiled captures, less those put off.
   const queue = useMemo(() => queueOf(notes, today), [notes, today]);
   const later = useMemo(() => deferredFrom(notes, today).length, [notes, today]);
-  const [triage, setTriage] = useState(start);
+  const [triage, setTriage] = usePlaceState("triage", start);
   const fromPhone = useNewFromPhone(cards);
   // Going to the Inbox, or to its triage, from elsewhere in the window follows the place; starting and stopping triage is the Inbox's own,
   // and is not forgotten when its tab is hidden and shown again.
@@ -55,7 +56,7 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
             className="rounded-lg bg-accent px-3 py-1.5 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110"
             title="Sort the Inbox: one note at a time, with keys"
           >
-            Sort {queue.length}
+            Sort the inbox ({queue.length})
           </button>
         )}
       </div>

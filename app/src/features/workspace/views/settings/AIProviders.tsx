@@ -14,6 +14,7 @@ import { FoundHere, useFoundHere } from "../../../chat/view/FoundHere";
 import { Button, IconButton } from "../../../../ui/Button";
 import { Icon } from "../../../../ui/Icon";
 import { focusIsLost, giveFocus } from "../../../../ui/place";
+import { Words } from "../../../../ui/Words";
 import { AgentLimits } from "./AgentLimits";
 import { ChatGptModelForm, ChatGptSignIn } from "./AIChatGpt";
 import { ChatPanelSettings } from "./ChatPanelSettings";
@@ -185,7 +186,7 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
           Cancel
         </button>
         <button type="button" autoFocus className="ui-btn is-danger is-sm" disabled={busy} onClick={() => void remove()}>
-          {busy ? "Removing…" : "Remove"}
+          <Words room="Removing…">{busy ? "Removing…" : "Remove"}</Words>
         </button>
       </div>
     );
@@ -202,7 +203,7 @@ function ProviderRow({ provider, removing, onEdit, onRemove }: { provider: ChatP
           </Button>
         )}
         <Button size="sm" icon="zap" aria-label={`Test ${provider.name}`} disabled={checking} onClick={() => void test()}>
-          {checking ? "Testing…" : "Test"}
+          <Words room="Testing…">{checking ? "Testing…" : "Test"}</Words>
         </Button>
         <IconButton icon="edit" label={`Change ${provider.name}`} onClick={onEdit} />
         <IconButton icon="trash" label={`Remove ${provider.name}`} onClick={() => onRemove(true)} />

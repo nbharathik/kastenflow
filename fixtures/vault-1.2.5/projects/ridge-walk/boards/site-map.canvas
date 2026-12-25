@@ -1,0 +1,14 @@
+{
+  "nodes": [
+    {"id": "b205e6fb083fabe8", "type": "file", "file": "projects/ridge-walk/pages/ridge.md", "x": 0, "y": 0, "width": 320, "height": 180},
+    {"id": "b205e7fb083fad9b", "type": "file", "file": "projects/ridge-walk/pages/north-side.md", "x": 360, "y": 0, "width": 320, "height": 180},
+    {"id": "b205e8fb083faf4e", "type": "file", "file": "projects/ridge-walk/pages/south-side.md", "x": 720, "y": 0, "width": 320, "height": 180},
+    {"id": "197b59b255375591", "type": "group", "label": "Decisions", "x": 860, "y": -40, "width": 340, "height": 520},
+    {"id": "197b5eb255375e10", "type": "text", "text": "Bring rope", "x": 900, "y": 40, "width": 260, "height": 120, "color": "3"},
+    {"id": "197b64b255376842", "type": "text", "text": "Turn back?", "x": 900, "y": 300, "width": 200, "height": 140}
+  ],
+  "edges": [
+    {"id": "197b63b25537668f", "fromNode": "b205e6fb083fabe8", "fromSide": "right", "toNode": "b205e7fb083fad9b", "toSide": "left", "label": "shade"}
+  ],
+  "x-kasten": {"title": "Site map", "shape": {"197b64b255376842": "diamond"}}
+}

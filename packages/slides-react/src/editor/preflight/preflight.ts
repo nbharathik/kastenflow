@@ -14,6 +14,7 @@ import type { SlidesHost } from "../host.ts";
 import type { EditorSession } from "../session/session.ts";
 import { reductionsFor } from "./reductions.ts";
 import { type PictureUse, isRemote, pagesOf, picturesOf, webOf } from "./scan.ts";
+import { accessIssues } from "./access-issues.ts";
 import type { PreflightFormat, PreflightIssue, PreflightOptions, PreflightReport } from "./types.ts";
 
 /** The lint rules a check before leaving is about. What is merely untidy (overlaps, small type, contrast) is the Lint dialog's. */
@@ -204,6 +205,9 @@ export async function runPreflight(session: EditorSession, host: SlidesHost, for
   found.push(...(await missingPages(host, deck, unchecked)));
   found.push(...needPosters(deck, format));
   found.push(...(await unreachable(deck, options, unchecked)));
+
+  // Before a talk, what a person who cannot see the slides well would miss: one line for each kind, so that a long deck is not a long list.
+  if (format === "present" && options.lint !== false) found.push(...accessIssues(deck, lintOf(session).getSnapshot().issues));
 
   // In the order of the deck: a slide's problems together, the theme's last.
   const place = new Map(deck.slides.map((slide, i) => [slide.id, i]));

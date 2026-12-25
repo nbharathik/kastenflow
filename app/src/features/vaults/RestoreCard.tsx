@@ -12,6 +12,7 @@ import { httpsOrigin } from "../backup/parts";
 import { signInProblem } from "../backup/GitHubRow";
 import { SignInDialog } from "../backup/SignInDialog";
 import { Segmented } from "../../ui/Segmented";
+import { Words } from "../../ui/Words";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { FolderPicker } from "./FolderPicker";
 import { Button, Card, Field } from "./parts";
@@ -130,7 +131,7 @@ export function RestoreCard({ location, onLocation }: { location: string; onLoca
         )}
         <div className="flex-1" />
         <Button busy={busy} disabled={busy || !ready}>
-          {busy ? "Restoring…" : "Restore"}
+          <Words room="Restoring…">{busy ? "Restoring…" : "Restore"}</Words>
         </Button>
       </form>
       {picking && (

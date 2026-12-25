@@ -9,6 +9,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "rea
 import type { SetupSource, SetupThing } from "../../../lib/vault/project-types";
 import { Button } from "../../../ui/Button";
 import { Modal } from "../../../ui/Modal";
+import { Words } from "../../../ui/Words";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import { useSaveSetupRequest } from "./request";
@@ -214,7 +215,7 @@ export function SaveSetup() {
         <footer className="ui-dialog-foot">
           <Button onClick={close}>Cancel</Button>
           <Button type="submit" tone="primary" disabled={!ready}>
-            {busy ? "Saving…" : "Save setup"}
+            <Words room="Save setup">{busy ? "Saving…" : "Save setup"}</Words>
           </Button>
         </footer>
       </form>

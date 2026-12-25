@@ -2,7 +2,10 @@
 // (src-tauri/src/presenter.rs) passes what one says to the other, without reading it. The presenter's view is a window of its own,
 // made by the core.
 
-import { type PresentSync, frameAddress, linkOver } from "@kasten-slides/react/presenter-entry";
+// The address a frame loads for a link a deck holds: the guard of the app is told these, not the links as typed. It comes with this
+// file, after the window is up.
+import { frameAddress } from "@kasten-slides/react/frame-address";
+import { type PresentSync, linkOver } from "@kasten-slides/react/presenter-entry";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 

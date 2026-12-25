@@ -29,6 +29,7 @@ mod away;
 mod backup_check;
 mod backup_extra;
 mod backup_file;
+mod backup_join;
 mod backup_link;
 mod backup_now;
 mod backup_pull;
@@ -103,6 +104,7 @@ mod links;
 mod live_config;
 mod marks;
 mod math_macros;
+mod merge_along;
 mod old_text;
 mod ops;
 mod packing;
@@ -143,9 +145,11 @@ mod skill_review;
 mod skills_add;
 mod smart;
 mod smart_agent;
+mod smart_answers;
 mod smart_author;
 mod smart_create;
 mod smart_history;
+mod smart_into;
 mod smart_request;
 mod smart_search;
 mod smart_settings;
@@ -160,6 +164,7 @@ mod source_links;
 mod source_marks;
 mod source_notes;
 mod sources;
+mod split_up;
 mod stage;
 mod studio;
 mod studio_agent;
@@ -216,6 +221,7 @@ pub use away::WhileAway;
 pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
+pub use backup_join::Restarted;
 pub use batch_person::PersonBatch;
 pub use board_stats::NoteStats;
 pub use boards::{BoardApplied, BoardInfo};
@@ -260,6 +266,7 @@ pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
 pub use undo_page::UndonePage;
 pub use unlisted::Unlisted;
 pub use vault_id::vault_id_at;
+pub(crate) use verify::is_day;
 pub use verify::{Problem, Report};
 pub use voice::{Voice, VoiceTake};
 
@@ -517,7 +524,8 @@ impl Kasten {
         let settings = self.config_notice();
         let index = self.index().notice();
         let import = self.state().import_taken_back.clone();
-        [history, settings, index, import]
+        let encoding = self.vault.reencoded_notice();
+        [history, settings, index, import, encoding]
             .into_iter()
             .flatten()
             .collect()

@@ -62,10 +62,22 @@ export function useResize(grid: RefObject<HTMLElement | null>, columns: Column[]
           cancelAnimationFrame(frame);
           frame = requestAnimationFrame(draw);
         };
+        const cancel = () => {
+          width = base[index]!;
+          end();
+        };
+        // Escape puts the column back.
+        const key = (e: KeyboardEvent) => {
+          if (e.key !== "Escape") return;
+          e.preventDefault();
+          e.stopPropagation();
+          cancel();
+        };
         const end = () => {
           window.removeEventListener("pointermove", move);
           window.removeEventListener("pointerup", end);
-          window.removeEventListener("pointercancel", end);
+          window.removeEventListener("pointercancel", cancel);
+          window.removeEventListener("keydown", key, true);
           cancelAnimationFrame(frame);
           document.body.classList.remove("kasten-table-resizing");
           handle.classList.remove("is-dragging");
@@ -76,7 +88,8 @@ export function useResize(grid: RefObject<HTMLElement | null>, columns: Column[]
         handle.classList.add("is-dragging");
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", end);
-        window.addEventListener("pointercancel", end);
+        window.addEventListener("pointercancel", cancel);
+        window.addEventListener("keydown", key, true);
       },
       key(event, index) {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;

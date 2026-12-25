@@ -19,6 +19,7 @@ import { titleOf } from "../workspace/names";
 import { usePrefs } from "../workspace/prefs";
 import { useProjectLists } from "../workspace/project-actions";
 import { useWorkspace } from "../workspace/store";
+import { usePlaceState } from "../workspace/place-state";
 import { FilterBar } from "./FilterBar";
 import { countTypes, FILTERS, isFilter, NO_PROJECT, pick, type FilterId } from "./recent-items";
 import { RecentRow, SkeletonRow } from "./RecentRow";
@@ -46,7 +47,7 @@ export function RecentList() {
   const layout = usePrefs((s) => s.homeLayout);
   const limit = useShortWindow() ? ROWS_SHORT : ROWS;
   const { active, archived } = useProjectLists();
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = usePlaceState("recent words", "");
   const text = useDeferredValue(typed);
   const [at, setAt] = useState(0);
   const root = useRef<HTMLElement>(null);

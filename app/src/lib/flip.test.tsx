@@ -1,7 +1,7 @@
 // Rows slide from where they were to where they are, new rows fade in, and
 // nothing is measured or moved while motion is off.
 
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -65,6 +65,19 @@ describe("useFlip", () => {
     view.rerender(<List keys={["a", "c"]} />);
     expect(animate).toHaveBeenCalledTimes(1);
     expect(animate).toHaveBeenCalledWith([{ translate: "0px 30px" }, { translate: "0 0" }], expect.objectContaining({ duration: 140 }));
+  });
+
+  it("moves nothing while the person writes, and again from the next press on", () => {
+    const view = render(<input aria-label="Filter" />);
+    const list = render(<List keys={["a", "b", "c"]} />);
+    const field = view.getByLabelText("Filter");
+    fireEvent.keyDown(field, { key: "b" });
+    fireEvent.input(field, { target: { value: "b" } });
+    list.rerender(<List keys={["b", "c"]} />);
+    expect(animate).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: "Enter" });
+    list.rerender(<List keys={["c"]} />);
+    expect(animate).toHaveBeenCalledTimes(1);
   });
 
   it("fades a new row in", () => {
