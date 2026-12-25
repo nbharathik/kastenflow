@@ -177,6 +177,10 @@ before** keeps the same repository and the same folder for backup files, **No,
 leave it off** starts without a backup. A copy of a vault is not taken for the
 vault itself: it starts without one.
 
+Whatever you answer, what you arranged comes along to the new place: tabs,
+favourites, pins, tab sets, words not saved yet and saved chats. Open the vault
+from where it is now; nothing is made in the old place.
+
 ## If the history on this computer is damaged
 
 The vault opens without it, and nothing is backed up until it is back. Settings →

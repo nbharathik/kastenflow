@@ -240,7 +240,8 @@ pub fn run() {
             // opened on a thread of its own so the window never waits.
             let handle = app.handle().clone();
             let chat_settings = settings.clone();
-            let vault = open_vault::OpenVault::start(settings, move |kasten| {
+            let data = app.path().app_local_data_dir().ok();
+            let vault = open_vault::OpenVault::start(settings, data, move |kasten| {
                 startup::mark("vault");
                 smart::settings::vault_opened(&handle, kasten);
                 let chat = handle.state::<chat::commands::ChatState>();
