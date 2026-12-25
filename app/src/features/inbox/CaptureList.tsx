@@ -163,7 +163,7 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
           <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-12 text-muted">
             {phone && <span>From your phone</span>}
             {putOff && (
-              <span className="inline-flex items-center gap-1" title="Put off: triage brings it back that day">
+              <span className="inline-flex items-center gap-1" title="Put off: it comes back to be sorted that day">
                 <Icon name="clock" className="size-3" />
                 Back on {shortDay(putOff)}
               </span>
@@ -175,7 +175,7 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
               </span>
             )}
             {card.tags.map((tag) => (
-              <span key={tag} className="rounded bg-soft px-1.5 text-accent">
+              <span key={tag} className="rounded bg-soft px-1.5 text-ink">
                 #{tag}
               </span>
             ))}

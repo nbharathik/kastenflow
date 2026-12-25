@@ -10,4 +10,4 @@ and set its `image` property to the file, for example `assets/sketch.png`. A
 `caption` property adds a line under the picture. A note without an image shows a
 blank frame.
 
-To follow another tag, change `TAG` at the top of `app.js`.
+The tag, the title and the colour are in the block's settings.

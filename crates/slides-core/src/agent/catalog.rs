@@ -257,7 +257,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "build_deck",
             false,
-            "Makes a whole new deck from one spec, as one change: each slide says what is on it, never where. `design` with `items` is a ready-made one: agenda, steps, timeline, comparison, two-by-two, team, quote or key-number. `table` and `chart`: figures, whose title says what they show. Leave `layout` out and it is chosen from the content. Every problem is told at once, and then nothing is written. Answers with a picture of every slide and what lint found, to mend.",
+            "Makes a whole new deck from one spec, as one change: each slide says what is on it, never where. `design` with `items` is a ready-made one: agenda, steps, timeline, comparison, two-by-two, team, quote or key-number. `table` and `chart`: figures, whose title says what they show. Leave `layout` out and it is chosen from the content. Every problem is told at once, and then nothing is written. A process with steps or a quantity to play with may get a living animation afterwards (place_animation, one or two a talk); a photo, a fact or a list needs none. Answers with a picture of every slide and what lint found, to mend.",
             object(
                 json!({
                     "title": { "type": "string" },

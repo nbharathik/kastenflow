@@ -6,7 +6,11 @@ import type { Node } from "@milkdown/kit/prose/model";
 import { Selection, TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import { glide } from "./glide";
 import { titleIn } from "./titles";
+
+/** The lines of a toggle or a callout that fold away: all but the title. */
+const LINES = ":scope > .kasten-toggle-main > :not(.kasten-toggle-title), :scope > .kasten-callout-main > .kasten-callout-body > :not(.kasten-callout-title)";
 
 /** One toggle or callout as its view folds it. */
 export class Fold {
@@ -53,8 +57,31 @@ export class Fold {
     if (!expanded) this.leaveBody();
   }
 
+  /** Folds or unfolds this block and every one beside it, in the same list of blocks (Alt+click on the arrow). */
+  flipBeside(): void {
+    const pos = this.position();
+    if (pos === undefined) return this.flip();
+    const { doc } = this.editor.state;
+    const open = !this.expanded;
+    const here = doc.resolve(pos);
+    const beside = [...folds].filter((fold) => {
+      const at = fold === this || fold.editor !== this.editor ? undefined : fold.position();
+      return at !== undefined && doc.resolve(at).sameParent(here);
+    });
+    for (const fold of beside) fold.set(open);
+    this.flip();
+  }
+
+  /** Folded or unfolded by hand: what is below glides. Found by a search or a jump, a block opens at once (`set`), as the page scrolls to it. */
   flip(): void {
-    this.set(!this.expanded);
+    const pos = this.position();
+    const block = pos === undefined ? null : this.editor.nodeDOM(pos);
+    const el = block instanceof HTMLElement ? block : null;
+    glide(
+      el,
+      () => this.set(!this.expanded),
+      () => (this.expanded && el ? [...el.querySelectorAll(LINES)] : []),
+    );
   }
 
   /** Remembers the fold for a view of the same node drawn next; returns the node. */

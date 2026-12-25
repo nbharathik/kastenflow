@@ -1,4 +1,4 @@
-// The quick capture window's page (capture.html). It shares the main
+// The quick note window's page (capture.html). It shares the main
 // window's theme and accent, which are kept in this app's storage.
 
 import { invoke } from "@tauri-apps/api/core";
@@ -13,6 +13,7 @@ import { applyAccent, applyTheme, loadTheme, watchSystemTheme } from "../feature
 import { tauriVault } from "../lib/vault/tauri";
 import "../styles.css";
 import { CaptureBox, type CaptureHost } from "./CaptureBox";
+import "./box.css";
 import "./capture.css";
 
 applyTheme(loadTheme());
@@ -23,7 +24,7 @@ watchSystemMotion(() => usePrefs.getState().motion);
 watchContrast(() => usePrefs.getState());
 
 const host: CaptureHost = {
-  client: tauriVault("Quick capture"),
+  client: tauriVault("Quick note"),
   // The capture window's notices to the app: if the app is gone there is no one to tell.
   hide: () => void invoke("capture_hide").catch(() => {}),
   done: (captured) => void invoke("capture_done", { captured }).catch(() => {}),

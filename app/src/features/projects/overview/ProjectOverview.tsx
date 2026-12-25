@@ -12,7 +12,6 @@ import { lazy, Suspense, useCallback, useMemo } from "react";
 import type { GraphScope, NoteMeta, TagView } from "../../../lib/vault/types";
 import { Menu, type MenuEntry } from "../../../shell/Menu";
 import { useSmartAvailable } from "../../smart/availability";
-import { STARTERS } from "../../smart/author/starter-list";
 import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { ViewFrame } from "../../../ui/ViewFrame";
@@ -167,7 +166,7 @@ function End({ project, folder }: { project: NoteMeta; folder: string }) {
             {
               label: "New smart page",
               icon: <Icon name="code" className="size-4" />,
-              submenu: STARTERS.map((starter) => ({ label: starter.name, icon: <Icon name="code" className="size-4" />, onSelect: () => void import("../../smart/author/flows").then((m) => m.newSmartPage(starter.id, undefined, folder)) })),
+              onSelect: () => void import("../../smart/author/starter-picker").then((m) => m.chooseStarter({ project: folder })),
             },
           ]
         : []),

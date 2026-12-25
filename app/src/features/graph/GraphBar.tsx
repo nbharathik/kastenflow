@@ -16,7 +16,7 @@ import { OPENS, OPENS_LABEL } from "../workspace/opens";
 import { findNodes, hasFilters, kindCounts, kindLabel, SHOW_ALL, type GraphFilters, type Model } from "./graph-model";
 import type { GraphOpens, ScopeChoice } from "./graph-prefs";
 
-const control = "h-8 rounded-lg border text-13 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50";
+const control = "h-8 rounded-lg border text-13 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent";
 const idle = "border-line bg-raised text-ink hover:bg-hover";
 const set = "border-accent/55 bg-accent/12 font-medium text-accent";
 
@@ -97,7 +97,7 @@ export function SearchBox({ model, onPick }: SearchProps) {
   };
   return (
     <div className="relative">
-      <label className={`${control} ${idle} flex w-56 items-center gap-2 px-2.5 focus-within:border-accent/60`}>
+      <label className={`${control} ${idle} flex w-56 items-center gap-2 px-2.5 focus-within:border-accent`}>
         <Icon name="search" className="size-3.5 shrink-0 text-muted" />
         <input
           ref={input}

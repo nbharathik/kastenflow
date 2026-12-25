@@ -36,6 +36,12 @@ describe("[[ links", () => {
     expect(editor.save()).toBe("See [[Photo organiser roadmap]]\n");
   });
 
+  it("find a page with one letter wrong", () => {
+    editor.open("x\n").caret("x", true);
+    editor.type(" [[orgniser");
+    expect(keys()).toEqual(["page:Photo organiser roadmap", "create"]);
+  });
+
   it("create a page that does not exist yet", () => {
     editor.open("x\n").caret("x", true);
     editor.type(" [[Reading list");
@@ -158,6 +164,12 @@ describe("@ dates and times", () => {
     expect(editor.save()).toBe("x [[2026-10-08]] 09:00 review\n");
   });
 
+  it("read a day with one letter wrong", () => {
+    editor.open("x\n").caret("x", true);
+    editor.type(" @tomorow");
+    expect(keys()).toEqual(["day:2026-10-08"]);
+  });
+
   it("read weekdays, and days without a time keep the plain link", () => {
     editor.open("x\n").caret("x", true);
     editor.type(" @fri");
@@ -190,7 +202,7 @@ describe("the mention view", () => {
     expect(block!.classList.contains("is-block")).toBe(true);
     expect(block!.textContent).toBe("🗺️Photo organiser roadmap");
     expect(inline!.classList.contains("is-block")).toBe(false);
-    expect(missing!.textContent).toBe("Packing listA new page. Click to start it");
+    expect(missing!.textContent).toBe("Packing listNew page");
     // The file keeps the plain link.
     expect(editor.save()).toBe("[[Photo organiser roadmap]]\n\nSee [[Photo organiser roadmap]] inline.\n\n[[Packing list]]\n");
   });

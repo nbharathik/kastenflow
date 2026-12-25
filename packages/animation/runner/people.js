@@ -127,7 +127,6 @@
     node.setAttribute("aria-label", said);
     node.setAttribute("data-target", id);
     node.style.cursor = cursor;
-    node.style.touchAction = "none";
     A.targets.set(id, { id, thing, name: said, kind, act });
     const send = (event, value, held) => A.act({ on: id, kind: event, value, held, at: A.now.L });
     if (keys) {
@@ -157,19 +156,28 @@
   };
   const dragging = (move) => (node, send) => {
     let held = null;
+    let last = [0, 0];
     A.real.listen.call(node, "pointerdown", (e) => {
       if (e.button !== 0) return;
       held = e.pointerId;
       node.setPointerCapture(e.pointerId);
-      move(A.pointOf(e), send, "down");
+      last = A.pointOf(e);
+      move(last, send, "down");
       e.preventDefault();
     });
-    A.real.listen.call(node, "pointermove", (e) => held === e.pointerId && move(A.pointOf(e), send, "move"));
+    A.real.listen.call(node, "pointermove", (e) => {
+      if (held !== e.pointerId) return;
+      last = A.pointOf(e);
+      move(last, send, "move");
+    });
     const end = (e) => {
       if (held !== e.pointerId) return;
       held = null;
-      move(A.pointOf(e), send, "up");
+      // A drag the system takes away ends where it was: its last event names no place.
+      move(e.type === "pointercancel" ? last : A.pointOf(e), send, "up");
     };
+    // A finger on it drags it. Browsers heed “touch-action” on a whole drawing only, and past the rest of it a page is to scroll.
+    A.real.listen.call(node, "touchstart", (e) => e.cancelable && e.preventDefault(), { passive: false });
     A.real.listen.call(node, "pointerup", end);
     A.real.listen.call(node, "pointercancel", end);
   };

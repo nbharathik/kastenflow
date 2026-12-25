@@ -65,7 +65,7 @@ export function TargetPicker({ places, current, onPick, onClose }: { places: Pla
   }, []);
 
   return (
-    <div ref={dialog} className="kasten-capture-picker" role="dialog" aria-label="Where to save">
+    <div ref={dialog} className="kasten-capture-picker" role="dialog" aria-label="Where to keep it">
       <input
         autoFocus
         className="kasten-capture-search"

@@ -38,10 +38,6 @@
   &:focus-within .kasten-embed-head {
     opacity: 1;
   }
-
-  &.ProseMirror-selectednode {
-    box-shadow: 0 0 0 2px var(--notion-selection);
-  }
 }
 
 .kasten-page-editor .kasten-diagram-embed-body {

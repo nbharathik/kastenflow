@@ -95,6 +95,7 @@ pub mod tags;
 mod template_vars;
 mod templated;
 pub mod text_highlights;
+pub mod thought;
 mod time;
 mod trash;
 mod underway;
@@ -108,12 +109,14 @@ pub use captures::TRAILER as CAPTURES_TRAILER;
 pub use config::Config;
 pub use copies::Copy as SecondCopy;
 pub use engine::DiagramPicture;
+pub use engine::KeptThought;
 pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
 pub use engine::SkillChoice;
 pub use engine::SourceRenamed;
 pub use engine::TakenIn;
+pub use engine::UndonePage;
 pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
 pub use engine::{
@@ -123,6 +126,7 @@ pub use engine::{
     Placed, Problem, QUIET_MS, Report, SessionInfo, Tick, UndoConflict, Undone, VaultRestore,
     computer_name, kits,
 };
+pub use engine::{AgentNow, AgentState, AgentsNow, Together};
 pub use engine::{
     AppliedSetup, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget,
     SetupThing, setups,

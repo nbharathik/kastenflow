@@ -29,6 +29,7 @@
   const X_MAX = raw(180, 0)[0];
   const Y_MAX = raw(0, 90)[1];
   const WIDTH = 1000;
+  const LABEL = 24; // the longest label drawn on the map, in characters
   const HEIGHT = Math.round((WIDTH * Y_MAX) / X_MAX);
 
   /** [x, y] on a WIDTH x HEIGHT canvas for a longitude and latitude in degrees. */
@@ -108,19 +109,34 @@
     if (pin.raw.id && bridge) bridge.open(pin.raw.id).catch(() => {});
   }
 
+  const cut = (text) => (text.length > LABEL ? text.slice(0, LABEL - 1) + "…" : text);
+  const flipped = (pin, vb) => pin.x > vb[0] + vb[2] * 0.72;
+
   function summary(pins, names, hasWorld) {
     const where = pins.map((p) => p.label + " (" + p.lat.toFixed(1) + ", " + p.lon.toFixed(1) + ")").join("; ");
     return (pins.length ? pins.length + (pins.length === 1 ? " place: " : " places: ") + where + ". " : "No places. ") + (names.length ? "Highlighted: " + names.join(", ") + "." : "") + (hasWorld ? "" : " The world outline is not loaded.");
   }
 
-  function pinView(pin, vb, opts, api, labelled) {
-    const s = vb[2] / WIDTH;
-    const flip = pin.x > vb[0] + vb[2] * 0.78;
+  /** The pins whose labels can stand without touching one before them: the first come first. */
+  function roomFor(pins, vb, px) {
+    const taken = [];
+    return pins.filter((p) => {
+      const w = Math.min(LABEL, p.label.length) * 7 * px;
+      const left = flipped(p, vb) ? p.x - 10 * px - w : p.x + 10 * px;
+      if (taken.some((t) => Math.abs(t.y - p.y) < 14 * px && left < t.left + t.w && t.left < left + w)) return false;
+      taken.push({ left, y: p.y, w });
+      return true;
+    });
+  }
+
+  /** `px`: how many units of the canvas one pixel on the screen is. */
+  function pinView(pin, vb, opts, api, labelled, px) {
+    const flip = flipped(pin, vb);
     return h(
       "g.kit-pin",
       { key: pin.id, "data-active": api._active === pin.id ? "true" : null, transform: "translate(" + fix(pin.x) + " " + fix(pin.y) + ")", onMouseEnter: () => setActive(api, pin.id), onMouseLeave: () => setActive(api, null), onClick: () => open(pin, opts) },
-      h("circle.kit-pin-dot", { r: fix(6 * s) }),
-      labelled || api._active === pin.id ? h("text.kit-pin-label", { x: fix((flip ? -10 : 10) * s), y: fix(4 * s), "text-anchor": flip ? "end" : "start", style: { "font-size": fix(16 * s) + "px" } }, pin.label) : null,
+      h("circle.kit-pin-dot", { r: fix(5 * px) }),
+      labelled || api._active === pin.id ? h("text.kit-pin-label", { x: fix((flip ? -9 : 9) * px), y: fix(4 * px), "text-anchor": flip ? "end" : "start", style: { "font-size": fix(12 * px) + "px", "stroke-width": fix(3 * px) + "px" } }, cut(pin.label)) : null,
     );
   }
 
@@ -138,7 +154,11 @@
       const regions = world ? world.regions.filter((r) => isOn(r, keys)) : [];
       if (!pins.length && !keys.length) return kit.emptyView(opts.empty || "No places yet.");
       const vb = viewBox(opts.fit, pins, regions);
-      const labelled = opts.labels === true || (opts.labels === "auto" && pins.length <= 12);
+      // The list stands beside the map from 40rem up and takes about a quarter (kit-visual.css).
+      api._width = api.el.clientWidth;
+      const wide = opts.list && pins.length && api._width > 600 ? api._width * 0.73 : api._width;
+      const px = vb[2] / (wide || 720);
+      const labelled = opts.labels === true ? pins : opts.labels === "auto" && pins.length <= 12 ? roomFor(pins, vb, px) : [];
       const names = world ? regions.map((r) => r.name || r.id).filter((n, i, all) => all.indexOf(n) === i) : keys;
       const name = opts.label || "Map";
       const svg = h(
@@ -154,7 +174,7 @@
               regions.map((r) => h("path.kit-region", { key: "on-" + (r.id || r.name), d: pathOf(r), "data-on": "true", "fill-rule": "evenodd" }, h("title", {}, r.name || r.id))),
             )
           : h("rect.kit-map-blank", { x: 0, y: 0, width: WIDTH, height: HEIGHT }),
-        pins.map((p) => pinView(p, vb, opts, api, labelled)),
+        pins.map((p) => pinView(p, vb, opts, api, labelled.includes(p), px)),
       );
       const list =
         opts.list && pins.length
@@ -180,8 +200,10 @@
     after(el, opts, api) {
       if (api._roving) api._roving.refresh();
       else api._roving = kit.keys.roving(el, { orientation: "vertical" });
+      kit.onWidth(api);
     },
     teardown(api) {
+      if (api._sizes) api._sizes.disconnect();
       if (api._roving) api._roving.destroy();
     },
   });

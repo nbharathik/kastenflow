@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "../../../ui/Icon";
 import type { Undone, VaultClient } from "../../../lib/vault/types";
-import { UndoOutcome, type Outcome } from "../../review/SessionsTab";
+import { UndoOutcome, type Outcome } from "../../review/UndoOutcome";
 import { ASK_OVER, changesInSession, undoTheUndo } from "../../review/session-undo";
 import { useReview } from "../../review/store";
 import { ConfirmBar } from "../../review/ui";

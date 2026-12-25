@@ -8,7 +8,7 @@ and once your notes are on the phone they open without a connection too.
 - [Make a token](#make-a-token)
 - [Connect](#connect)
 - [Put it on your Home Screen](#put-it-on-your-home-screen)
-- [Catch a thought](#catch-a-thought)
+- [Write a quick note](#write-a-quick-note)
 - [Read](#read)
 - [What opens only on your computer](#what-opens-only-on-your-computer)
 - [Your privacy](#your-privacy)
@@ -73,13 +73,13 @@ It then opens like an app, full screen and without a connection.
 - **Android:** in Chrome, open the menu, then **Add to Home screen** or **Install app**.
 
 On Android you can then share a link or a text from any app: tap Share and choose
-KastenFlow. It waits in the capture box until you save it.
+KastenFlow. It waits in the note box until you save it.
 
 When there is a new version, the page says so at the top and waits for your tap.
 
-## Catch a thought
+## Write a quick note
 
-The page opens on **Capture** with the cursor in the box. Write, and tap **Save**.
+The page opens on **Quick note** with the cursor in the box. Write, and tap **Save**.
 
 - **Inbox** keeps it as a new note in your inbox. The first line becomes its title.
 - **Journal today** keeps it as a line for today's journal.
