@@ -5,6 +5,7 @@ import { openPage } from "../../pages/open.ts";
 import { NotePages, Notes } from "../../present/notes.tsx";
 import { undoKey } from "../filmstrip/keys.ts";
 import type { EditorSession } from "../session/session.ts";
+import { TypingRest } from "../typing-rest.ts";
 import { useEditorValue } from "../useEditor.ts";
 import { useNews } from "../../use-kept.ts";
 import { type Style, styleOfKey } from "./format.ts";
@@ -40,13 +41,15 @@ interface Props {
 /**
  * The notes of one slide, written in like a page: bold shows bold and a list shows as a list, the way the presenter sees them, and
  * no Markdown marks show (the deck keeps them as Markdown all the same). What is typed stays here until it is written to the slide:
- * a moment after the last key, when the focus leaves, and when this editor goes away because another slide is shown.
+ * a moment after the last key, now and then while somebody types on, when the focus leaves, and when this editor goes away because
+ * another slide is shown.
  */
 export function NotesEditor({ session, slideId, onWords, onLeave }: Props): JSX.Element {
   const stored = useEditorValue(session, (state) => state.deck.slides.find((slide) => slide.id === slideId)?.notes ?? "");
   const [held] = useState(() => waiting(session).get(slideId) ?? null);
   const pending = useRef<string | null>(held);
   const timer = useRef<number | undefined>(undefined);
+  const [rest] = useState(() => new TypingRest());
   const box = useRef<HTMLDivElement>(null);
   const seedBox = useRef<HTMLDivElement>(null);
   /** The Markdown the box shows now: what it was filled with, or what was typed since. */
@@ -59,6 +62,7 @@ export function NotesEditor({ session, slideId, onWords, onLeave }: Props): JSX.
   const write = useCallback(() => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
+    rest.over();
     const text = pending.current;
     if (text === null) return;
     pending.current = null;
@@ -70,7 +74,7 @@ export function NotesEditor({ session, slideId, onWords, onLeave }: Props): JSX.
     if (written === text) return;
     pending.current = text;
     waiting(session).set(slideId, text);
-  }, [session, slideId]);
+  }, [session, slideId, rest]);
 
   // Goes before the editor leaves, and before the session ends.
   useLayoutEffect(() => write, [write]);
@@ -102,7 +106,7 @@ export function NotesEditor({ session, slideId, onWords, onLeave }: Props): JSX.
     pending.current = text;
     onWords?.(text);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(write, WRITE_DELAY);
+    timer.current = window.setTimeout(write, rest.wait(WRITE_DELAY));
   };
 
   const style = (which: Style) => {

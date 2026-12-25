@@ -36,7 +36,7 @@ export interface PageHeaderProps {
   /** Offers "Customize layout": what opens at its button (`anchor`). */
   customize?: (anchor: RefObject<HTMLElement | null>, onClose: () => void) => ReactNode;
   /** Offers to put the page somewhere else (a project, under a page), with
-   * where it is now, e.g. "Library": only on an empty page. */
+   * where it is now, e.g. "Pages": only on an empty page. */
   place?: { label: string; onMove: () => void };
   /** Offers to add a property, when the page shows none under its title. */
   onAddProperty?: () => void;

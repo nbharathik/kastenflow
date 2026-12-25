@@ -78,7 +78,7 @@ export const DiagramTile = memo(function DiagramTile({ info, layout, places, onR
             <span className="truncate">{info.title}</span>
             <HiddenMark path={info.path} />
           </span>
-          <span className="hidden w-44 truncate text-12 text-muted sm:block">{info.project ?? "Library"}</span>
+          <span className="hidden w-44 truncate text-12 text-muted sm:block">{info.project ?? "No project"}</span>
           <span className={`w-44 truncate text-12 ${info.problem ? "text-danger" : "text-muted"}`}>{detail}</span>
         </button>
         {menu}

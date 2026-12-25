@@ -9,7 +9,12 @@
   color: var(--color-muted);
   font-size: var(--text-13);
 }
+/* Says that nothing has to be chosen, on a line of its own above the choices. */
 .kasten-start-word {
+  flex-basis: 100%;
+  padding: 0 var(--space-1);
+}
+.kasten-start-own {
   padding: 0 var(--space-1);
   color: var(--color-faint);
 }

@@ -78,21 +78,28 @@ pub(crate) fn read(
 ) -> std::result::Result<GetPromptResult, ErrorData> {
     let wanted = request.name.trim();
     let found = named(kasten).map_err(internal)?;
+    let none = || {
+        ErrorData::invalid_params(
+            format!(
+                "There is no skill “{wanted}” in use. List the prompts to see the ones there are"
+            ),
+            None,
+        )
+    };
     let Some((_, skill)) = found.iter().find(|(name, _)| name == wanted).or_else(|| {
         found
             .iter()
             .find(|(_, skill)| skill.title.eq_ignore_ascii_case(wanted))
     }) else {
-        return Err(ErrorData::invalid_params(
-            format!(
-                "There is no skill “{wanted}” in use. List the prompts to see the ones there are"
-            ),
-            None,
-        ));
+        return Err(none());
     };
     let page = kasten
         .for_ai(|_| kasten.skill_body(&skill.path))
         .map_err(internal)?;
+    // The page itself decides: it may have been switched off since the list was made.
+    if !page.skill.active {
+        return Err(none());
+    }
     let mut text = format!(
         "Follow my skill “{}”:\n\n{}\n",
         skill.title,

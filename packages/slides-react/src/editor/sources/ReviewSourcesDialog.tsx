@@ -8,15 +8,16 @@ import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { useEditorValue } from "../useEditor.ts";
-import { type ReviewRow, applyReview, offered, reviewSources, reviewedText, staysWhenLeft } from "./review.ts";
+import { type ReviewRow, applyReview, offered, reviewSources, reviewedText, saysTheSame, staysWhenLeft } from "./review.ts";
 import "./review.css";
 
 const THUMB = 168;
 
 /** What stands beside a row, by whether it is taken. */
-function stateWords(row: ReviewRow, taken: boolean): string {
+function stateWords(row: ReviewRow, now: Slide | null, taken: boolean): string {
   switch (row.state) {
     case "update":
+      if (saysTheSame(row, now)) return "The page changed, but what this slide shows stays the same.";
       if (row.unsure) return "The page changed. Whether you changed the slide cannot be told, so an update may replace words you wrote.";
       return taken ? "The page changed." : "The page changed. The slide stays as it is for now.";
     case "edited":
@@ -164,7 +165,7 @@ export function ReviewSourcesDialog({ session, onClose }: DialogProps): JSX.Elem
                   <span className="ks-rv-what">
                     <span className="ks-rv-slide">{rowName(row)}</span>
                     <span className="ks-rv-page">{row.section && row.section !== row.title ? `${page} › ${row.section}` : page}</span>
-                    <span className="ks-rv-state">{stateWords(row, on)}</span>
+                    <span className="ks-rv-state">{stateWords(row, now, on)}</span>
                   </span>
                   {row.state === "missing" ? null : (
                     <span className="ks-rv-pictures">

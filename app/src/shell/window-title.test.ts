@@ -25,7 +25,7 @@ describe("window title", () => {
     expect(titleFor({ view: "slides", path: "library/talk.deck" }, notes, boards, files)).toBe("Q3 talk · KastenFlow");
     expect(titleFor({ view: "plugin:diagrams", path: "library/flow.drawio" }, notes, boards, files)).toBe("Login flow · KastenFlow");
     expect(titleFor({ view: "slides" }, notes, boards, files)).toBe("Slides · KastenFlow");
-    for (const [view, name] of [["highlights", "Highlights"], ["tags", "Tag Database"], ["graph", "Graph"]] as const) {
+    for (const [view, name] of [["highlights", "Highlights"], ["tags", "Tags"], ["graph", "Graph"]] as const) {
       expect(titleFor({ view }, notes, boards, files)).toBe(`${name} · KastenFlow`);
     }
   });

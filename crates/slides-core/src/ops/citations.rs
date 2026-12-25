@@ -4,11 +4,13 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::util::{ids_on, slide_mut};
+use super::util::ids_on;
 use super::{Cx, Op, Scope, op_types};
 use crate::error::{Error, Result};
 use crate::ids::ELEMENT;
-use crate::model::{Base, CitationEl, CitationStyle, Deck, Element, Extra, Slide};
+use crate::ids::IdGen;
+use crate::model::{Base, CitationEl, CitationStyle, Deck, Element, Extra, Size, Slide, Theme};
+use crate::page::lift_citations;
 
 /// The name a footer citation is given, so it is found again.
 const FOOTER_NAME: &str = "citations";
@@ -97,21 +99,21 @@ fn footer_of(slide: &Slide) -> Option<String> {
 }
 
 /// Where a new footer citation goes: along the bottom margin, stopping short of what the theme draws there.
-fn footer_box(deck: &Deck) -> (f64, f64, f64, f64) {
-    let (width, height) = (deck.size.w, deck.size.h);
-    let calm = deck.theme.is_calm();
+fn footer_box(size: &Size, theme: &Theme) -> (f64, f64, f64, f64) {
+    let (width, height) = (size.w, size.h);
+    let calm = theme.is_calm();
     let tall = if calm { CALM_HEIGHT } else { HEIGHT };
     let mut y = (height - tall - BELOW).max(0.0);
     if calm {
         // Over what a design writes along the left of its foot: a rule, the name of the talk.
-        let foot = deck.theme.master.iter().filter_map(|e| e.base().rect());
+        let foot = theme.master.iter().filter_map(|e| e.base().rect());
         y = foot
             .filter(|(x, top, ..)| *x <= SIDE && *top > height / 2.0 && *top < y + tall)
             .map(|(_, top, ..)| (top - tall).max(0.0))
             .fold(y, f64::min);
     }
     let mut right = width - SIDE;
-    for element in &deck.theme.master {
+    for element in &theme.master {
         if let Some((x, top, _, h)) = element.base().rect()
             && top < y + tall
             && top + h > y
@@ -149,41 +151,90 @@ impl Op for AddCitation {
                 keys.push(key);
             }
         }
-        let (x, y, w, h) = footer_box(cx.deck);
-        let slide = slide_mut(cx.deck, &self.slide)?;
-        if let Some(id) = footer_of(slide) {
-            let Some(Element::Citation(footer)) = slide.element_mut(&id) else {
-                return Err(Error::no_element(&self.slide, &id));
-            };
-            let added: Vec<String> = keys
-                .into_iter()
-                .filter(|key| !footer.keys.contains(key))
-                .collect();
-            footer.keys.extend(added.iter().cloned());
-            if let Some(format) = self.format {
-                footer.format = Some(format);
-            }
-            return Ok(AddedCitation {
-                id,
-                created: false,
-                added,
-            });
+        let Deck {
+            size,
+            theme,
+            slides,
+            ..
+        } = &mut *cx.deck;
+        let slide = slides
+            .iter_mut()
+            .find(|s| s.id == self.slide)
+            .ok_or_else(|| Error::no_slide(&self.slide))?;
+        cite(size, theme, slide, keys, self.format, cx.ids)
+    }
+}
+
+/// Puts keys in the footer citation of a slide, and makes one when it has none.
+fn cite(
+    size: &Size,
+    theme: &Theme,
+    slide: &mut Slide,
+    keys: Vec<String>,
+    format: Option<CitationStyle>,
+    ids: &mut IdGen,
+) -> Result<AddedCitation> {
+    let (x, y, w, h) = footer_box(size, theme);
+    if let Some(id) = footer_of(slide) {
+        let Some(Element::Citation(footer)) = slide.element_mut(&id) else {
+            return Err(Error::no_element(&slide.id, &id));
+        };
+        let added: Vec<String> = keys
+            .into_iter()
+            .filter(|key| !footer.keys.contains(key))
+            .collect();
+        footer.keys.extend(added.iter().cloned());
+        if let Some(format) = format {
+            footer.format = Some(format);
         }
-        let taken = ids_on(slide);
-        let id = cx.ids.fresh(ELEMENT, |c| taken.contains(c));
-        let mut base = Base::new(id.clone()).place(x, y, w, h);
-        base.name = Some(FOOTER_NAME.to_owned());
-        slide.elements.push(Element::Citation(CitationEl {
-            base,
-            keys: keys.clone(),
-            format: self.format,
-            links: false,
-            extra: Extra::new(),
-        }));
-        Ok(AddedCitation {
+        return Ok(AddedCitation {
             id,
-            created: true,
-            added: keys,
-        })
+            created: false,
+            added,
+        });
+    }
+    let taken = ids_on(slide);
+    let id = ids.fresh(ELEMENT, |c| taken.contains(c));
+    let mut base = Base::new(id.clone()).place(x, y, w, h);
+    base.name = Some(FOOTER_NAME.to_owned());
+    slide.elements.push(Element::Citation(CitationEl {
+        base,
+        keys: keys.clone(),
+        format,
+        links: false,
+        extra: Extra::new(),
+    }));
+    Ok(AddedCitation {
+        id,
+        created: true,
+        added: keys,
+    })
+}
+
+/// The works a page cites in the words it put on a slide go in the slide's footer citation, out of the words.
+pub(crate) fn cite_from_words(size: &Size, theme: &Theme, slide: &mut Slide, ids: &mut IdGen) {
+    let mut keys: Vec<String> = Vec::new();
+    for element in &mut slide.elements {
+        for key in lift_citations(element) {
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+    }
+    cite_keys(size, theme, slide, keys, ids);
+}
+
+/// The same for works that were taken out of the words already.
+pub(crate) fn cite_keys(
+    size: &Size,
+    theme: &Theme,
+    slide: &mut Slide,
+    keys: Vec<String>,
+    ids: &mut IdGen,
+) {
+    let keys: Vec<String> = keys.iter().filter_map(|key| checked(key).ok()).collect();
+    if !keys.is_empty() {
+        // The footer it finds or makes is on this slide, so there is nothing it could miss.
+        let _ = cite(size, theme, slide, keys, None, ids);
     }
 }
