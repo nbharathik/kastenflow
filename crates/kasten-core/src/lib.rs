@@ -61,6 +61,7 @@ mod natural;
 mod note;
 pub mod note_name;
 pub mod note_text;
+mod old_text;
 mod ops;
 pub mod pages;
 pub mod policy;

@@ -262,6 +262,8 @@ pub struct Kasten {
     push_turn: Mutex<()>,
     /// Notes' vectors for search by meaning, opened on first use.
     pub(crate) vectors: crate::vectors::Vectors,
+    /// Text that was in a note once (engine/old_text.rs).
+    old_texts: crate::old_text::OldTexts,
     /// The vault's change counters (engine/revision.rs).
     revisions: Mutex<Revision>,
     /// Told of each change once the write lock is free.
@@ -344,6 +346,7 @@ impl Kasten {
             Err(why) => live_config::without_the_file(vault.root(), history.get(), &why),
         };
         let vectors = vault.root().join(crate::vectors::VECTORS_PATH);
+        let old_texts = crate::old_text::OldTexts::new(vault.root());
         let kasten = Kasten {
             lock,
             agents_lock: WriteLock::for_agents(vault.root()),
@@ -361,6 +364,7 @@ impl Kasten {
             backup_turn: Mutex::new(()),
             push_turn: Mutex::new(()),
             vectors: crate::vectors::Vectors::new(vectors),
+            old_texts,
             revisions: Mutex::new(Revision {
                 epoch: crate::time::Instant::now().millis,
                 ..Revision::default()
