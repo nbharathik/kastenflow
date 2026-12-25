@@ -288,6 +288,24 @@ describe("a chat that goes while its panel is open, and a page that is renamed",
   });
 });
 
+describe("the keyboard", () => {
+  it("goes back to where it was before the panel had it, once the panel is closed", async () => {
+    render(
+      <>
+        <button type="button">In the page</button>
+        <AiPanels />
+      </>,
+    );
+    const page = screen.getByRole("button", { name: "In the page" });
+    page.focus();
+    act(() => void openAiPanel(PLAN));
+    const close = within(await panel("Plan")).getByRole("button", { name: "Close the AI panel" });
+    close.focus();
+    await act(async () => fireEvent.click(close));
+    await expect.poll(() => document.activeElement).toBe(page);
+  });
+});
+
 describe("a page that went", () => {
   it("is said, with a way to close the panel", async () => {
     render(<AiPanels />);

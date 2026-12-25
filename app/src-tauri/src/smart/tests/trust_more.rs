@@ -57,14 +57,10 @@ fn a_page_made_from_a_template_of_an_agents_page_is_still_the_agents() {
         .k()
         .smart_save_template(&Actor::Human, &own, "Own template", now)
         .unwrap();
-    let from_own = author::make(
-        s.k(),
-        &format!("mine:{}", kept.slug),
-        None,
-        Some("From own"),
-        now,
-    )
-    .unwrap();
+    author::note_a_template_just_kept(s.k(), &dir, &kept.slug).unwrap();
+    let mine = format!("mine:{}", kept.slug);
+    let from_own = author::make(s.k(), &mine, None, Some("From own"), now).unwrap();
+    author::note_a_page_just_made(s.k(), &dir, &from_own.page, &mine).unwrap();
     let note = s.k().read(&from_own.page).unwrap();
     let t = trust(s.k(), &note, Some(&dir), now);
     assert_eq!(t.made_by, None);
@@ -241,8 +237,11 @@ fn with_history_off_review_holds_every_page_until_a_person_allows_it() {
     );
     let again = k.read(&from_template.page).unwrap();
     assert!(trust(k, &again, Some(&dir), now).needs_allow);
-    // Where agents may write, there is nothing to hold.
+    // Where agents may write there is nothing to hold a maker to, but code nobody was seen to make asks still.
     set_mode(k, AgentMode::Balanced, &[]);
     let t = trust(k, &page, Some(&data("no-history-balanced")), now);
-    assert!(!t.needs_allow && !t.unknown_maker);
+    assert!(t.needs_allow && t.elsewhere && !t.unknown_maker, "{t:?}");
+    let noted = data("no-history-noted");
+    author::note_a_page_just_made(k, &noted, &made.page, "gallery").unwrap();
+    assert!(!trust(k, &fresh, Some(&noted), now).needs_allow);
 }

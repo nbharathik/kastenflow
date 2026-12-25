@@ -165,8 +165,13 @@ fn new_thread(now: Instant, day: &str, system: String) -> Thread {
     }
 }
 
-/// Gives every tool call that has no result one that says it did not run, so
-/// a thread the app closed on, or that was damaged, can be sent again.
+/// What the model is told of the call the app closed on: it may have been done.
+const CUT_OFF: &str = "No result: the app closed while this call was running, so it may have been done already. Look at what it was to change before calling it again.";
+/// And of the calls after it: they run one at a time, so these had not begun.
+const NOT_BEGUN: &str = "Not run: the app closed before this call ran.";
+
+/// Gives every tool call that has no result one that says so, so a thread the
+/// app closed on, or that was damaged, can be sent again.
 pub fn repair(messages: &mut Vec<Message>) {
     let mut at = 0;
     while at < messages.len() {
@@ -179,9 +184,10 @@ pub fn repair(messages: &mut Vec<Message>) {
                 wanted
                     .iter()
                     .filter(|id| !have.iter().any(|r| &r.id == *id))
-                    .map(|id| ToolOutput {
+                    .enumerate()
+                    .map(|(n, id)| ToolOutput {
                         id: id.clone(),
-                        content: "Not run: the app closed before this call ran.".to_owned(),
+                        content: if n == 0 { CUT_OFF } else { NOT_BEGUN }.to_owned(),
                         is_error: true,
                         images: Vec::new(),
                     })

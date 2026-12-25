@@ -210,6 +210,25 @@ fn a_page_that_changed_since_it_was_read_is_not_written_over() {
 }
 
 #[test]
+fn a_page_made_where_one_was_trashed_is_not_taken_for_the_old_one() {
+    let (_t, k, s) = open();
+    let make = |body: &str| -> AgentOp {
+        serde_json::from_value(serde_json::json!({
+            "kind": "create_note", "type": "page", "title": "Again", "body": body,
+        }))
+        .unwrap()
+    };
+    let trash = AgentOp::Trash {
+        path: "library/again.md".into(),
+        reason: None,
+    };
+    for body in ["The first.", "The second, with other words."] {
+        done(&k, &s, &make(body));
+        done(&k, &s, &trash);
+    }
+}
+
+#[test]
 fn undoing_one_page_leaves_the_others() {
     let (_t, k, s) = open();
     let text = |path| k.read(path).unwrap().text;

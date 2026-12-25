@@ -92,7 +92,7 @@ export function sessionSpan(started: number, last: number, now = new Date()): st
 }
 
 /** Ids of the commits that a later one took back, in a list with the newest first. One whose undo was itself undone stands again. */
-export function undoneIds(commits: readonly CommitInfo[]): Set<string> {
+export function undoneIds(commits: readonly Pick<CommitInfo, "id" | "undoes">[]): Set<string> {
   const undone = new Set<string>();
   for (const c of commits) if (c.undoes && !undone.has(c.id)) undone.add(c.undoes);
   return undone;

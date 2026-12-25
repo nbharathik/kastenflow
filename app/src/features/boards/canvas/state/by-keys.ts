@@ -15,7 +15,7 @@ import { shownRect } from "../model/geometry";
 import { parentOf } from "../model/mind-map";
 import type { Point } from "../model/placement";
 import type { BoardController } from "./controller";
-import { connect, nudge, setText } from "./gestures";
+import { connect, nudge, putText, setText } from "./gestures";
 import { addChild, openBeside } from "./making";
 import { select, selectedEdges, selectedNodes, type BoardState } from "./store";
 
@@ -210,24 +210,57 @@ export function toggleBeside(board: BoardController): void {
 
 /** A field that is not there by then is not coming. */
 const FIELD_WITHIN_MS = 1500;
-const waiting = new WeakMap<BoardController, ReturnType<typeof setTimeout>>();
+
+/** A thing whose field is waited for, with the letters typed for it when another one was begun before it came. */
+interface Awaited {
+  timer?: ReturnType<typeof setTimeout>;
+  made?: string;
+  over?: string;
+}
+const waiting = new WeakMap<BoardController, Awaited>();
+
+/** Letters that no field took: onto the thing they were typed for, or on a sticky of their own when it was not made. */
+function putAhead(board: BoardController, id: string | undefined, typed: string): void {
+  if (!typed.trim()) return;
+  const node = id === undefined ? undefined : board.node(id);
+  if (node && node.kind !== "file") return putText(board, node.id, `${node.kind === "group" ? "" : (node.text ?? "")}${typed}`);
+  const view = board.view();
+  const at = view ? { x: view.x + view.width / 2, y: view.y + view.height / 2 } : { x: 0, y: 0 };
+  void board.commit([{ kind: "sticky", text: typed, x: Math.round(at.x), y: Math.round(at.y) }]);
+}
 
 /** Makes a thing to write in, and keeps what is typed before its field is there: a quick writer never waits for the board. */
 export async function writeIn(board: BoardController, make: () => Promise<string | null>): Promise<void> {
-  // Only the last one waits: the timer of the sticky before would throw away the letters for this one.
-  clearTimeout(waiting.get(board));
+  const before = waiting.get(board);
+  const { ahead } = board.store.getState();
+  if (before && ahead !== null) {
+    // Begun before the field of the last one came: its letters are its own.
+    clearTimeout(before.timer);
+    before.over = ahead;
+    if (before.made !== undefined) putAhead(board, before.made, ahead);
+  }
+  const mine: Awaited = {};
+  waiting.set(board, mine);
   board.store.setState({ ahead: "" });
   const made = await make().catch(() => null);
-  if (!made) return board.store.setState({ ahead: null });
+  if (waiting.get(board) !== mine) return putAhead(board, made ?? undefined, mine.over ?? "");
+  if (made) mine.made = made;
+  const give = () => {
+    const typed = board.store.getState().ahead;
+    waiting.delete(board);
+    board.store.setState({ ahead: null });
+    putAhead(board, made ?? undefined, typed ?? "");
+  };
+  if (!made) return give();
   // Its field never came (another view was opened): the letters are the board's keys again.
-  clearTimeout(waiting.get(board));
-  waiting.set(board, setTimeout(() => board.store.setState({ ahead: null }), FIELD_WITHIN_MS));
+  mine.timer = setTimeout(give, FIELD_WITHIN_MS);
 }
 
 /** What was typed ahead, for the field that takes it over. */
 export function takeAhead(board: BoardController): string {
   const { ahead } = board.store.getState();
-  clearTimeout(waiting.get(board));
+  clearTimeout(waiting.get(board)?.timer);
+  waiting.delete(board);
   if (ahead !== null) board.store.setState({ ahead: null });
   return ahead ?? "";
 }
