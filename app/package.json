@@ -33,6 +33,7 @@
     "@kasten-slides/animation": "workspace:*",
     "@kasten-slides/react": "workspace:*",
     "@kasten-slides/wasm": "workspace:*",
+    "@kastenflow/web-viewer": "workspace:*",
     "@milkdown/crepe": "^7.22.1",
     "@milkdown/kit": "^7.22.1",
     "@tauri-apps/api": "^2.11.1",

@@ -79,10 +79,21 @@ impl Drop for Client {
 }
 
 impl Client {
-    /// Starts the server and does the handshake as `client`.
+    /// Starts the server sending every tool, and does the handshake as `client`.
     pub fn start(vault: &Path, client: &str) -> Client {
+        Self::start_with(vault, client, &["--tools", "all"])
+    }
+
+    /// The same, as an agent is served when nothing is said: the few tools most requests need.
+    pub fn start_few(vault: &Path, client: &str) -> Client {
+        Self::start_with(vault, client, &[])
+    }
+
+    pub fn start_with(vault: &Path, client: &str, more: &[&str]) -> Client {
         let mut child = Command::new(env!("CARGO_BIN_EXE_kasten-mcp"))
             .args(["--vault", vault.to_str().unwrap()])
+            .args(more)
+            .env_remove("KASTEN_SESSION")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())

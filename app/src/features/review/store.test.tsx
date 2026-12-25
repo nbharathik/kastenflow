@@ -59,7 +59,7 @@ describe("review polling", () => {
     expect(getByTestId("count").textContent).toBe("2");
   });
 
-  it("asks every 20 s while the window is visible, and on focus", async () => {
+  it("asks every minute while the window is visible, and on focus", async () => {
     render(<Badge />);
     await settle();
     await act(async () => vi.advanceTimersByTime(POLL_MS));

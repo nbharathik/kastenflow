@@ -1,7 +1,8 @@
 //! The `skills` tool: one tool with a `kind`. Skills are pages tagged `#skill` in the Skills project (kasten-core's
-//! `skills`). Looking changes nothing. Saving is a write like any other: a new skill is a `create_note` op, the
+//! `skills`). Looking changes nothing,
+//! and shows only the skills in use: one that is switched off is not listed and its text is not given. Saving is a write like any other: a new skill is a `create_note` op, the
 //! fields of an old one an `update_props` op and its text a full rewrite. Kasten-core holds every change to a
-//! skill page for the user in every mode but Autonomous, so the agent modes, locks, limits and undo hold for
+//! skill page for the user in every mode, so the agent modes, locks, limits and undo hold for
 //! it as they do for every other write.
 
 use kasten_core::agent::{AgentOp, Session};
@@ -14,13 +15,15 @@ use super::lookup::Writes;
 use super::write::agent_in;
 use crate::params_skills::{SkillsArgs, SkillsKind};
 
-const NOT_SET_UP: &str = "Skills are not set up in this vault. The user sets them up with Set up Skills (in the command palette, or on the Projects view); until then there are none. Do not make the project or the tag yourself";
+const NOT_SET_UP: &str = "There are no skills in this vault yet. The user adds them on the Skills page; until then there are none. Do not make the project or the tag yourself";
 
 fn invalid(message: impl Into<String>) -> Error {
     Error::Invalid(message.into())
 }
 
 pub(crate) fn skills(k: &Kasten, s: &Session, writes: Writes, a: SkillsArgs) -> Result<Value> {
+    // Whoever looks here need not be reminded that there are skills.
+    super::knows_skills(&s.id);
     match a.kind {
         SkillsKind::List => list(k, &a),
         SkillsKind::Read => read(k, &a),
@@ -36,7 +39,7 @@ pub(crate) fn resource_text(k: &Kasten) -> Result<String> {
     };
     let found = k.skills(&active)?;
     if found.is_empty() {
-        return Ok(if k.skills_ready()?.is_none() {
+        return Ok(if none_yet(k)? {
             format!("# Skills\n\n{NOT_SET_UP}.\n")
         } else {
             "# Skills\n\nThere are no active skills.\n".to_owned()
@@ -62,6 +65,11 @@ pub(crate) fn resource_text(k: &Kasten) -> Result<String> {
     Ok(text)
 }
 
+/// Whether the vault has no skills at all, not even a place for them.
+fn none_yet(k: &Kasten) -> Result<bool> {
+    Ok(k.skills_ready()?.is_none() && k.skills(&SkillFilter::default())?.is_empty())
+}
+
 fn list(k: &Kasten, a: &SkillsArgs) -> Result<Value> {
     // One place at a time; a skill that fits several of them is listed once.
     let places: Vec<Option<String>> = match &a.for_ {
@@ -73,7 +81,7 @@ fn list(k: &Kasten, a: &SkillsArgs) -> Result<Value> {
         let filter = SkillFilter {
             kind: a.skill_kind.clone(),
             for_: place,
-            active_only: a.active_only.unwrap_or(false),
+            active_only: true,
         };
         for skill in k.skills(&filter)? {
             if !found.iter().any(|f| f.path == skill.path) {
@@ -83,7 +91,7 @@ fn list(k: &Kasten, a: &SkillsArgs) -> Result<Value> {
     }
     found.sort_by_key(|s| s.title.to_lowercase());
     let mut out = json!({ "skills": found });
-    if k.skills_ready()?.is_none() {
+    if none_yet(k)? {
         out["note"] = json!(NOT_SET_UP);
     }
     Ok(out)
@@ -96,7 +104,14 @@ fn read(k: &Kasten, a: &SkillsArgs) -> Result<Value> {
         .map(str::trim)
         .filter(|t| !t.is_empty())
         .ok_or_else(|| invalid("read needs the skill's title (or its id)"))?;
-    as_json(k.skill_body(title)?)
+    let page = k.skill_body(title)?;
+    if !page.skill.active {
+        return Err(invalid(format!(
+            "The user has switched the skill “{}” off, so it is not to be followed",
+            page.skill.title
+        )));
+    }
+    as_json(page)
 }
 
 fn save(k: &Kasten, s: &Session, writes: Writes, a: SkillsArgs) -> Result<Value> {
@@ -112,11 +127,14 @@ fn save(k: &Kasten, s: &Session, writes: Writes, a: SkillsArgs) -> Result<Value>
             .ok_or_else(|| invalid("save needs the skill's text as body"))?,
         status: a.status,
         example: a.example,
+        when: a.when,
     };
     let checked = input.checked()?;
-    let Some(folder) = k.skills_ready()? else {
+    if none_yet(k)? {
         return Err(invalid(NOT_SET_UP));
-    };
+    }
+    // The library, when the person's skills are pages of theirs and there is no Skills project.
+    let folder = k.skills_project()?;
     let text = format!("{}\n", checked.body);
     let Some(found) = k.find_skill(&checked.title)? else {
         let props = checked.new_props()?;
@@ -124,7 +142,7 @@ fn save(k: &Kasten, s: &Session, writes: Writes, a: SkillsArgs) -> Result<Value>
             note_type: "page".to_owned(),
             title: checked.title.clone(),
             body: text,
-            project: Some(folder),
+            project: folder,
             tags: vec![TAG.to_owned()],
             props,
             parent: None,
@@ -136,7 +154,7 @@ fn save(k: &Kasten, s: &Session, writes: Writes, a: SkillsArgs) -> Result<Value>
     };
     // An old skill: its text if that differs, then its fields if they differ; each is its own op in this
     // session. The text goes first, so a text that is refused leaves the fields as they are. A change to a
-    // skill waits for review in every mode but Autonomous (decided in kasten-core, for every tool).
+    // skill waits for review in every mode (decided in kasten-core, for every tool).
     let note = k.read(&found.path)?;
     let words = if checked.is_body_of(&note.text) {
         Value::Null

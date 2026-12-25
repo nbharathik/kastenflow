@@ -41,6 +41,10 @@ pub struct AppSettings {
     /// The folder backup files go to, by vault folder: one a sync client
     /// or a disk keeps, confirmed on this computer.
     pub backup_folders: BTreeMap<String, String>,
+    /// The folder each vault was last opened in, by the vault's name on this
+    /// computer (kept in its cache): how one whose folder was moved or renamed
+    /// is known again.
+    pub vault_folders: BTreeMap<String, String>,
     /// GitHub repositories (`owner/name`, lower case) the person said they
     /// want as a public backup; any other public one pauses pushing.
     pub public_ok: BTreeSet<String>,
@@ -85,6 +89,17 @@ fn what_reads(bytes: &[u8]) -> AppSettings {
         .filter(|(key, value)| reads(Map::from_iter([(key.clone(), value.clone())])).is_some())
         .collect();
     reads(good).unwrap_or_default()
+}
+
+/// What a folder is to the vault whose name it holds.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Whereabouts {
+    /// Its own folder, or one with nothing to ask about.
+    Settled,
+    /// The vault was in this folder before, and its backup is set for that.
+    Moved(String),
+    /// A copy: the vault of that name is still where it was.
+    Copy,
 }
 
 impl AppSettings {
@@ -171,6 +186,44 @@ impl AppSettings {
             .unwrap_or(crate::extension::DEFAULT_PORT)
     }
 
+    /// The backup kept for the vault in `folder` on this computer: where its
+    /// backup files go, and the confirmed remote.
+    fn backup_of(&self, folder: &str) -> (Option<&String>, Option<&String>) {
+        (self.backup_folders.get(folder), self.remotes.get(folder))
+    }
+
+    /// What the folder `here` is to the vault named `id`; `still_there` says
+    /// whether a folder holds a vault of that name now.
+    pub fn whereabouts(
+        &self,
+        id: &str,
+        here: &str,
+        still_there: impl Fn(&str) -> bool,
+    ) -> Whereabouts {
+        let before = match self.vault_folders.get(id) {
+            None => return Whereabouts::Settled,
+            Some(before) if before == here => return Whereabouts::Settled,
+            Some(before) => before,
+        };
+        if still_there(before) {
+            Whereabouts::Copy
+        } else if self.backup_of(here) == (None, None) && self.backup_of(before) != (None, None) {
+            Whereabouts::Moved(before.clone())
+        } else {
+            Whereabouts::Settled
+        }
+    }
+
+    /// Goes on for the vault now in `here` with the backup it had in `before`.
+    pub fn carry_backup(&mut self, before: &str, here: &str) {
+        if let Some(folder) = self.backup_folders.get(before).cloned() {
+            self.backup_folders.insert(here.to_owned(), folder);
+        }
+        if let Some(remote) = self.remotes.get(before).cloned() {
+            self.remotes.insert(here.to_owned(), remote);
+        }
+    }
+
     /// Confirms `remote` for the vault in `folder`, or forgets it.
     pub fn confirm_remote(&mut self, folder: &str, remote: Option<&str>) {
         match remote {
@@ -244,6 +297,46 @@ mod tests {
         // Settings saved before remotes were kept still load.
         fs::write(dir.join(FILE), r#"{"vault": "/notes/a", "recent": []}"#).unwrap();
         assert_eq!(AppSettings::load(&dir).vault.as_deref(), Some("/notes/a"));
+    }
+
+    #[test]
+    fn a_vault_that_moved_is_known_and_a_copy_is_not_taken_for_it() {
+        let mut settings = AppSettings::default();
+        let gone = |_: &str| false;
+        assert_eq!(
+            settings.whereabouts("A", "/new", gone),
+            Whereabouts::Settled
+        );
+        settings.vault_folders.insert("A".into(), "/old".into());
+        assert_eq!(
+            settings.whereabouts("A", "/old", gone),
+            Whereabouts::Settled
+        );
+        // No backup was set, so there is nothing to ask.
+        assert_eq!(
+            settings.whereabouts("A", "/new", gone),
+            Whereabouts::Settled
+        );
+        settings
+            .backup_folders
+            .insert("/old".into(), "/sync".into());
+        settings.confirm_remote("/old", Some("git@example.com:a.git"));
+        assert_eq!(
+            settings.whereabouts("A", "/new", |_| true),
+            Whereabouts::Copy
+        );
+        let moved = Whereabouts::Moved("/old".into());
+        assert_eq!(settings.whereabouts("A", "/new", gone), moved);
+        settings.carry_backup("/old", "/new");
+        assert_eq!(settings.backup_folders["/new"], "/sync");
+        assert_eq!(
+            settings.confirmed_remote("/new"),
+            Some("git@example.com:a.git")
+        );
+        assert_eq!(
+            settings.whereabouts("A", "/new", gone),
+            Whereabouts::Settled
+        );
     }
 
     #[test]

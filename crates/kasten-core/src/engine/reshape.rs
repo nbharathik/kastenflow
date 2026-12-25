@@ -220,7 +220,8 @@ impl Kasten {
         paths.extend(crate::board::relink_boards_with(vault, &shown, done)?);
 
         let (files, folders) = with_companions(vault, from);
-        let stamp = crate::trash::trash_with_folders(vault, &files, &folders, now, done)?;
+        let stamp =
+            crate::trash::trash_with_folders(vault, &files, &folders, now, &|_, _| Ok(()), done)?;
         paths.extend(files.iter().cloned());
         paths.extend(files.iter().map(|path| format!("{stamp}/{path}")));
         let what = match sources.as_slice() {

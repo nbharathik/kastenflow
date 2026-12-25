@@ -6,6 +6,7 @@
 
 import { DeckEngine, type Changes, type Deck, type Element, type Slide, SlidesError } from "@kasten-slides/wasm";
 
+import { seenSlide } from "../animation/replace/look.ts";
 import type { SlidesHost } from "../host.ts";
 import { Clipboard } from "./clipboard.ts";
 import { ElementCommands } from "./elements.ts";
@@ -127,9 +128,9 @@ export class EditorSession {
     return this.current.deck.slides.find((s) => s.id === this.current.slideId) ?? this.current.deck.slides[0]!;
   }
 
-  /** The elements the person works among: the slide's own, or what the group they went into holds. */
+  /** The elements the person works among: the slide's own, or what the group they went into holds. Where an animation waits beside its original, the one that is looked at. */
   get scope(): readonly Element[] {
-    return scopeOf(this.slide, this.current.inside);
+    return scopeOf(seenSlide(this), this.current.inside);
   }
 
   subscribe = (listener: () => void): (() => void) => {

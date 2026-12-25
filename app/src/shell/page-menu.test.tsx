@@ -42,6 +42,7 @@ describe("the page menu's structure", () => {
       "  Side peek",
       "-",
       "  Open links from this page in…",
+      "Publish to the web…",
       "-",
       "[style]",
       "Duplicate",
@@ -51,6 +52,7 @@ describe("the page menu's structure", () => {
       "-",
       "> View",
       "  Show Markdown file",
+      "  Write this page as a talk",
       "  Sections layout",
       "  Focus mode",
       "  Fold all sections",
@@ -64,6 +66,7 @@ describe("the page menu's structure", () => {
       "  Print or save as PDF",
       "-",
       "Ask AI about this page",
+      "Use as an AI skill",
       "= Move to Trash",
     ]);
   });

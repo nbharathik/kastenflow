@@ -43,7 +43,7 @@ fn shown(what: &str) -> String {
 
 fn editing(what: &str) -> String {
     format!(
-        "Not done: {} would change the KastenFlow vault directly. Use `kasten tool <name>` instead (`kasten tool --help` lists them), so that the change is checked and can be undone.",
+        "Not done: {} would change the KastenFlow vault directly. Use `kasten tool <name>` instead (`kasten tools` lists them), so that the change is checked and can be undone.",
         shown(what)
     )
 }

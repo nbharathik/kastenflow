@@ -140,7 +140,7 @@ export function inline(nodes: readonly Md[], page: Reading, linked = false, dept
       }
       case "wikiLink": {
         const { target, label } = wikiOf(node.value ?? "", page.ask);
-        return linked ? push(out, { type: "text", text: label }) : void out.push({ type: "mention", target, label });
+        return linked ? push(out, { type: "text", text: label }) : void out.push({ type: "mention", target, label, ...(node.embed ? { embed: true } : {}) });
       }
       case "footnoteReference": {
         const id = node.identifier ?? "";

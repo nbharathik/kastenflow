@@ -6,7 +6,7 @@ pub(super) const RULES: &str = "\
 
 These rules are for AI agents. They hold for every task in this folder.
 
-- Read files as you like. Change the vault only through `kasten tool <name>` (see `kasten tool --help`) or the KastenFlow MCP server.
+- Read files as you like. Change the vault only through `kasten tool <name>` (`kasten tools` lists them, `kasten tools <name>` says how to call one) or the KastenFlow MCP server.
 - Never write, move or delete a file of the vault yourself, with an editing tool or in the shell.
 - To take a page away, send it to the trash. Nothing is deleted for good.
 - Leave the git history alone: no amend, rebase, reset, checkout of an old version, force push, clean or stash.

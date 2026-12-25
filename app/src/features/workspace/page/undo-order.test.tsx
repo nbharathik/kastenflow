@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { useShell } from "../../../lib/store";
 import { keepPlaceInLists } from "../../../ui/place";
-import { setCell } from "../../tags/actions";
+import { setCell } from "../../tags/save-value";
 import { MemoryVault } from "../preview/memory-vault";
+import { usePrefs } from "../prefs";
 import { useWorkspace } from "../store";
 import { redoNewest, remember, undoLast, undoNewest, useUndo } from "../undo";
 import { NotePage } from "./NotePage";
@@ -24,6 +25,8 @@ const undo = () => act(async () => void (await undoNewest()));
 
 beforeEach(async () => {
   localStorage.clear();
+  // The tags and properties themselves, not the one line they fold into.
+  usePrefs.setState({ propsFold: "shown" });
   vault = new MemoryVault(SEED);
   useWorkspace.setState({ place: { view: "home" }, back: [], forward: [], toasts: [] });
   await useWorkspace.getState().connect({ client: vault });
@@ -36,6 +39,9 @@ async function open(): Promise<HTMLElement> {
   render(<NotePage client={useWorkspace.getState().client!} path={PATH} />);
   const editor = await screen.findByTestId("page-editor", {}, { timeout: 20_000 });
   await expect.poll(() => editor.textContent, { timeout: 20_000 }).toContain("Intro.");
+  // They stay unfolded for the tests after the first.
+  const unfold = screen.queryByRole("button", { name: "Unfold properties" });
+  if (unfold) fireEvent.click(unfold);
   return editor;
 }
 
@@ -52,7 +58,7 @@ describe("undo on a page", () => {
     let older = false;
     remember("Moved something", { run: () => (older = true) });
     await open();
-    const mood = within(screen.getByRole("region", { name: "Properties" })).getByLabelText("mood");
+    const mood = await within(screen.getByRole("region", { name: "Properties" })).findByLabelText("mood");
     fireEvent.change(mood, { target: { value: "bright" } });
     await act(async () => fireEvent.blur(mood));
     await expect.poll(text).toContain("mood: bright");

@@ -113,7 +113,7 @@ describe("Insert table", () => {
     expect(made?.rows.every((r) => r.cells.length === 5)).toBe(true);
     expect(made?.headerRow).toBe(true);
     // 5 columns of 160 by 3 rows of 44, in the middle of what the margins of a blank slide leave.
-    expect([made?.x, made?.y, made?.w, made?.h]).toEqual([80, 196, 800, 132]);
+    expect([made?.x, made?.y, made?.w, made?.h]).toEqual([80, 191, 800, 132]);
     expect(kit.session.state.selection).toEqual([made?.id]);
     expect(kit.ui.state.dialog).toBeNull();
     expect(kit.errors).toEqual([]);
@@ -124,7 +124,7 @@ describe("Insert table", () => {
     fireEvent.click(cell(8, 8));
     const [made] = tables(kit);
     // Eight columns would be 1280 wide: the slide less a margin of 64 each side is 832. Eight rows of 44 fit.
-    expect([made?.x, made?.y, made?.w, made?.h]).toEqual([64, 86, 832, 352]);
+    expect([made?.x, made?.y, made?.w, made?.h]).toEqual([64, 81, 832, 352]);
   });
 
   it("takes the arrow keys and Enter", async () => {

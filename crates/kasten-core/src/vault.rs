@@ -123,8 +123,22 @@ impl Vault {
     /// however a commit spells it, since a shared vault can carry any
     /// history.
     pub fn tracked_file(&self, rel: &str) -> Result<PathBuf> {
+        if rel.contains(['\\', ':']) {
+            return Err(Error::InvalidPath(rel.to_owned()));
+        }
+        self.committed_file(rel)
+    }
+
+    /// `tracked_file` for a file that history says this vault had, under
+    /// whatever name the system lets a file have: outside Windows a name may
+    /// hold a `:` ("Screenshot 10:30.png") or a backslash.
+    pub(crate) fn committed_file(&self, rel: &str) -> Result<PathBuf> {
         let invalid = || Error::InvalidPath(rel.to_owned());
-        if rel.is_empty() || rel.starts_with('/') || rel.contains(['\\', ':', '\0']) {
+        if rel.is_empty()
+            || rel.starts_with('/')
+            || rel.contains('\0')
+            || (cfg!(windows) && rel.contains(['\\', ':']))
+        {
             return Err(invalid());
         }
         let mut path = self.root.clone();

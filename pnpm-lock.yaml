@@ -226,6 +226,9 @@ importers:
       '@kasten-slides/wasm':
         specifier: workspace:*
         version: link:../packages/slides-wasm
+      '@kastenflow/web-viewer':
+        specifier: workspace:*
+        version: link:../packages/web-viewer
       '@milkdown/crepe':
         specifier: ^7.22.1
         version: 7.22.1(prosemirror-model@1.25.11)(prosemirror-state@1.4.4)(prosemirror-view@1.42.5)(typescript@7.0.2)

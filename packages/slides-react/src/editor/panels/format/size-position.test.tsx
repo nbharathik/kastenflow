@@ -258,7 +258,7 @@ describe("Position", () => {
 describe("Which sections show", () => {
   it("shows a section only for the elements it is for", async () => {
     const kit = await mount({ elements: [rect(0, 0, 50, 50, { shape: "roundRect" })] });
-    expect(sections()).toEqual(["size", "position", "fill", "border", "radius", "shadow", "text", "access"]);
+    expect(sections()).toEqual(["text", "fill", "border", "radius", "shadow", "opacity", "size", "position", "access"]);
     edit(() => kit.session.select([]));
     expect(sections()).toEqual(["background", "layout", "transition", "numbers", "theme"]);
   });

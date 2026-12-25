@@ -5,7 +5,7 @@
 
 import { isoDay } from "../../../lib/dates";
 import { browserDownload } from "../../../lib/download";
-import type { SkillsSetup } from "../../../lib/vault/project-types";
+import type { SkillChoice, SkillDraft, SkillsSetup } from "../../../lib/vault/project-types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey, yamlList } from "../../pages/page/page-meta";
 import type {
@@ -53,7 +53,8 @@ import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
 import { MemoryProjectTrash } from "./memory-project-trash";
 import { findUnderIn, planReplace } from "./memory-replace";
-import { setUpSkills } from "./memory-skills";
+import { addSkill, setUpSkills, useAsSkill } from "./memory-skills";
+import { memoryTags } from "./memory-tags";
 import { appendUnder, parseSchema, propsBlock, replaceSection } from "./memory-extras";
 import { Directory, placeOf } from "../links";
 import { linkingByNote } from "./keep-links";
@@ -341,6 +342,12 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
     return this.setTagList(name, "properties", properties);
   }
 
+  private readonly tagHost = memoryTags(this, () => (this.data.tags ??= {}), () => this.data.views ?? {}, () => this.persist(), (path, values) => this.putProps(path, values));
+  planTagProperties = this.tagHost.planTagProperties;
+  changeTagProperties = this.tagHost.changeTagProperties;
+  planTagRename = this.tagHost.planTagRename;
+  renameTag = this.tagHost.renameTag;
+
   /** The browser preview has no formula engine: cells stay empty. */
   async tagFormulas(_tag: string, _today: string): Promise<FormulaFill> {
     return { values: {}, problems: {} };
@@ -373,6 +380,11 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
       const items = props[key];
       if (Array.isArray(items)) props[key] = relationIds(items as string[], notes, (p) => this.parentId(p));
     }
+    return this.putProps(path, props);
+  }
+
+  /** Writes values as they are; `updateProps` holds them to the tags' schemas first. */
+  private async putProps(path: string, props: Record<string, unknown>): Promise<NoteFile> {
     // Read after: a note given an id may be this one.
     const current = this.get(path);
     const eol = eolOf(current.text);
@@ -401,6 +413,14 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
   /** The Skills project, the #skill database and three starter pages (what the core's setup_skills does). */
   setupSkills(): Promise<SkillsSetup> {
     return setUpSkills(this, isoDay(new Date(this.now())));
+  }
+
+  addSkill(skill: SkillDraft): Promise<NoteFile> {
+    return addSkill(this, skill, isoDay(new Date(this.now())));
+  }
+
+  useAsSkill(path: string, choice: SkillChoice): Promise<NoteFile> {
+    return useAsSkill(this, path, choice);
   }
 
   async saveDownload(name: string, bytes: Uint8Array, type: string): Promise<string> {

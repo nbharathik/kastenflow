@@ -8,6 +8,7 @@ import { isDay } from "../../lib/dates";
 import type { DayMention, NoteMeta, TagSchema, TaskRow, VaultClient } from "../../lib/vault/types";
 import { journalDays } from "../workspace/tree";
 import { activityByDay, byDay } from "./dates";
+import { withoutPageEnding } from "../../lib/vault/note-name";
 
 /** How long after the notes change the to-dos are fetched again. */
 const TASKS_DELAY = 500;
@@ -80,7 +81,7 @@ export function useJournalPages(notes: readonly NoteMeta[]): ReadonlyMap<string,
   return useMemo(() => {
     const out = new Map<string, NoteMeta>();
     for (const note of journal) {
-      const stem = note.path.slice(note.path.lastIndexOf("/") + 1).replace(/\.md$/, "");
+      const stem = withoutPageEnding(note.path.slice(note.path.lastIndexOf("/") + 1));
       const day = isDay(stem) ? stem : isDay(note.title) ? note.title : null;
       if (day && !out.has(day)) out.set(day, note);
     }

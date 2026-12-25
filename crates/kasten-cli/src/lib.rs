@@ -2,13 +2,14 @@
 //! and `kasten` commands are both this one program: each names itself in
 //! the help and in errors as the person typed it.
 
+mod agent;
+mod agent_check;
 mod agents;
 mod args;
 mod backup;
 mod backup_now;
 mod commands;
 mod import;
-mod in_agents_hands;
 mod remotes;
 mod show;
 
@@ -67,6 +68,14 @@ const COMMANDS: &[(&str, &str)] = &[
         "lift a session's soft limits: {cmd} trust ID [--minutes 60]",
     ),
     (
+        "tools",
+        "for agents: the tools there are, or the ones for a task: {cmd} tools [WORDS]",
+    ),
+    (
+        "tool",
+        "for agents: run a tool by the agent's rules: {cmd} tool NAME [key=value ...] [--json '{...}']",
+    ),
+    (
         "backup-file",
         "write a backup file of the whole vault: {cmd} backup-file FOLDER",
     ),
@@ -105,7 +114,7 @@ fn usage(program: &str) -> String {
         let about = about.replace("{cmd}", program);
         text.push_str(&format!("  {name:<13} {about}\n"));
     }
-    text.push_str("\nOptions:\n  --vault DIR    the vault (else KASTEN_VAULT, else the current folder)\n  --json         print JSON\n  -h, --help     print this help\n  -V, --version  print the version\n");
+    text.push_str("\nOptions:\n  --vault DIR    the vault (else KASTEN_VAULT, else the current folder)\n  --json         print JSON\n  --agent NAME   an agent is calling (else KASTEN_AGENT): its rules hold\n  -h, --help     print this help\n  -V, --version  print the version\n");
     text
 }
 
@@ -141,15 +150,16 @@ pub fn run_with(program: &'static str, raw: Vec<String>) -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let command = command.unwrap_or_default();
-    if in_agents_hands::agent().is_some()
-        && let Some(why) = in_agents_hands::refused(command, &args)
+    let agent = agent::calling(&args);
+    if let Some(outcome) = agent
+        .as_deref()
+        .and_then(|name| agent::instead(name, command, &args))
     {
-        say_err!("{program}: {why}");
-        return ExitCode::from(1);
+        return finished(outcome);
     }
     let outcome = match command {
         // Not in the help: an agent's own tool asks it.
-        in_agents_hands::CHECK => in_agents_hands::check(&args),
+        agent_check::NAME => agent_check::check(&args),
         "init" => commands::init(&args),
         "capture" => commands::capture(&args),
         "search" => commands::search(&args),
@@ -166,6 +176,8 @@ pub fn run_with(program: &'static str, raw: Vec<String>) -> ExitCode {
         "accept" => agents::accept(&args),
         "reject" => agents::reject(&args),
         "trust" => agents::trust(&args),
+        "tools" => agent::tools(&args),
+        "tool" => agent::tool(&args, agent),
         "backup-file" => backup::backup_file(&args),
         "clone-backup" => backup::clone(&args),
         "get-latest" => backup::get_latest(&args),
@@ -177,10 +189,15 @@ pub fn run_with(program: &'static str, raw: Vec<String>) -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    finished(outcome)
+}
+
+/// How the program ends: with the command's own code, or 1 and the reason.
+fn finished(outcome: commands::Outcome) -> ExitCode {
     match outcome {
         Ok(code) => ExitCode::from(code as u8),
         Err(why) => {
-            say_err!("{program}: {why}");
+            say_err!("{}: {why}", program());
             ExitCode::from(1)
         }
     }

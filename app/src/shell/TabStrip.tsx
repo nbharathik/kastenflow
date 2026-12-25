@@ -124,6 +124,7 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
               role="presentation"
               data-flip={tab.id}
               data-tab={tab.id}
+              data-ahead={tab.place.path}
               data-pinned={tab.pinned ? "" : undefined}
               className={`kasten-tab${active ? " is-active" : ""}${inUse ? " is-in-use" : ""}${tab.pinned ? " is-pinned" : ""}`}
               // The focus stays where it was, and goes into the page that is shown.

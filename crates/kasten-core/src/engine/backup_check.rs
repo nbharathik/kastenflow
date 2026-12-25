@@ -112,7 +112,7 @@ impl Kasten {
         let history = self.history.get().ok_or_else(|| {
             Error::Invalid("This vault keeps no history, so nothing in it can be put back".into())
         })?;
-        let mut paths = history.ignored()?;
+        let mut paths = history.left_out_everywhere()?;
         paths.extend(self.in_no_backup(history).into_iter().map(|f| f.path));
         Ok(paths.len())
     }

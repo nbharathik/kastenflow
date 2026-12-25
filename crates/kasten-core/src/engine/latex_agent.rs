@@ -18,10 +18,6 @@ use crate::note::content_hash;
 use crate::policy::OpClass;
 use crate::time::Instant;
 
-fn percent(fraction: f64) -> String {
-    format!("{:.0}%", fraction * 100.0)
-}
-
 fn name_of(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
@@ -118,18 +114,12 @@ impl Kasten {
             return Ok(OpClass::Ordinary);
         }
         let current = std::fs::read_to_string(self.vault.file_of(path, &SOURCE_EXTENSIONS)?)?;
-        let removed = removed_fraction(&current, text);
-        let limit = self.config().guardrails.max_removed_fraction;
-        Ok(if removed > limit {
-            OpClass::Soft(format!(
-                "Removes {} of {}'s text (the limit is {})",
-                percent(removed),
-                name_of(path),
-                percent(limit)
-            ))
-        } else {
-            OpClass::Ordinary
-        })
+        let texts = (current.as_str(), text.as_str());
+        let alone = removed_fraction(&current, text);
+        let over = self.removes_too_much(session, path, texts, alone, removed_fraction, now)?;
+        Ok(over.map_or(OpClass::Ordinary, |over| {
+            OpClass::Soft(over.told(&format!("{}'s text", name_of(path))))
+        }))
     }
 
     /// What a reviewer sees of a source op: the file before and after.

@@ -1,13 +1,11 @@
+import { type ExportKind, openExport } from "../export-dialog/choices.ts";
 import type { Command } from "./types.ts";
 
-type Format = "pptx" | "pdf" | "png" | "markdown" | "html";
-
-const download = (format: Format, label: string): Command => ({
-  id: `file.export-${format}`,
+const exporting = (kind: ExportKind, label: string): Command => ({
+  id: `file.export-${kind}`,
   label,
   icon: "file-down",
-  // A PDF is made by printing, a picture has a size and a web page may carry the notes, so all three have choices to make first.
-  run: ({ ui }) => (format === "pdf" ? ui.openDialog("export") : format === "png" ? ui.openDialog("png") : format === "html" ? ui.openDialog("web") : ui.actions.exportAs?.(format)),
+  run: ({ ui }) => openExport(ui, kind),
 });
 
 /** File: what leaves the editor. */
@@ -18,17 +16,20 @@ export const fileCommands: Command[] = [
     icon: "rectangle-horizontal",
     run: ({ ui }) => ui.openDialog("page"),
   },
-  download("pptx", "Microsoft PowerPoint (.pptx)"),
-  download("pdf", "PDF document (.pdf)"),
-  download("png", "PNG images (.png)"),
-  download("markdown", "Markdown outline (.md)"),
-  download("html", "Web page (.html)"),
+  { id: "file.export", label: "Export…", icon: "download", run: ({ ui }) => openExport(ui) },
+  // Each kind by its own name, for the command palette.
+  exporting("pptx", "Export as PowerPoint…"),
+  exporting("pdf", "Export as PDF…"),
+  exporting("handout", "Export as handout…"),
+  exporting("png", "Export as pictures…"),
+  exporting("html", "Export as web page…"),
+  exporting("markdown", "Export as outline…"),
   {
     id: "file.print",
     label: "Print…",
     icon: "printer",
     keys: ["Mod+P"],
     scope: "global",
-    run: ({ ui }) => ui.openDialog("export"),
+    run: ({ ui }) => openExport(ui, "print"),
   },
 ];

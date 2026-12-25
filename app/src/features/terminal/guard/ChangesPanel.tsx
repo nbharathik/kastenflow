@@ -147,7 +147,7 @@ function List({ session, changes }: { session: string; changes: GuardChange[] })
               shown && (
                 <div key={`${id} files`} role="row" className="kg-open">
                   <div role="gridcell">
-                    <CommitFiles id={id} pad="p-2" />
+                    <CommitFiles id={id} className="space-y-2 p-2" />
                   </div>
                 </div>
               ),

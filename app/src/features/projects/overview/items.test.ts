@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { BoardInfo, DeckInfo, NoteMeta } from "../../../lib/vault/types";
+import type { BoardInfo, DeckInfo, DiagramInfo, NoteMeta } from "../../../lib/vault/types";
 import { parseQuery } from "../../library/filters";
 import { NO_FILTERS, capturesOf, filterItems, hasFilters, itemsOf, sortItems, tagCounts, typeLabel, type ItemFilters } from "./items";
 
@@ -41,6 +41,11 @@ const BOARDS: BoardInfo[] = [
 ];
 const DECKS: DeckInfo[] = [{ path: "projects/trip/talk.deck", title: "Pitch", project: "trip", slides: 4, modified: day("2026-10-03"), size: 10, problem: null }];
 
+const DIAGRAMS: DiagramInfo[] = [
+  { path: "projects/trip/diagrams/route.drawio", title: "Route", project: "trip", pages: 1, modified: day("2026-10-05"), size: 10, preview: "fresh", problem: null },
+  { path: "library/other.drawio", title: "Route elsewhere", project: null, pages: 1, modified: 1, size: 10, preview: "missing", problem: null },
+];
+
 const items = () => itemsOf(NOTES, BOARDS, DECKS, "trip");
 const find = (text: string, filters: ItemFilters = NO_FILTERS, hits: ReadonlySet<string> | null = null) => filterItems(items(), filters, { query: parseQuery(text), hits, now: day("2026-10-06") }).map((i) => i.title);
 
@@ -53,6 +58,16 @@ describe("the project's items", () => {
       ["board", "Map"],
       ["deck", "Pitch"],
     ]);
+  });
+
+  it("lists its diagrams last, found by name and by type like the rest", () => {
+    const all = itemsOf(NOTES, BOARDS, DECKS, "trip", DIAGRAMS);
+    expect(all.map((i) => i.kind)).toEqual(["page", "card", "card", "board", "deck", "diagram"]);
+    expect(typeLabel(all.at(-1)!)).toBe("Diagram");
+    const found = (text: string, filters: ItemFilters = NO_FILTERS) => filterItems(all, filters, { query: parseQuery(text), now: day("2026-10-06") }).map((i) => i.title);
+    expect(found("route", { ...NO_FILTERS, kind: "diagram" })).toEqual(["Route"]);
+    expect(found("type:diagram")).toEqual(["Route"]);
+    expect(sortItems(all, { key: "updated", dir: "desc" })[0]!.title).toBe("Route");
   });
 
   it("marks a card tagged capture", () => {

@@ -257,7 +257,9 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
     } else {
         mark.clone()
     };
-    if run.field.as_deref() == Some("slideNumber") {
+    let numbered = run.field.as_deref() == Some("slideNumber");
+    let plain = numbered && !cx.master && cx.shared.plain_numbers;
+    if numbered && !plain {
         let shown = if cx.master {
             run.t.clone()
         } else {
@@ -283,6 +285,7 @@ pub fn write(x: &mut Xml, cx: &mut Cx, run: &Run, style: &Style, opacity: f64) -
     }
     // The step label is the words of the page being written; without steps it keeps its own.
     let shown = match run.field.as_deref() {
+        Some("slideNumber") if plain => cx.number.to_string(),
         Some("stepLabel") => cx.step_label().unwrap_or_else(|| run.t.clone()),
         Some(slides_core::DECK_FIELD) => cx.deck.title.clone(),
         _ => run.t.clone(),

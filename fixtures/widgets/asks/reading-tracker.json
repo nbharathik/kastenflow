@@ -1,0 +1,17 @@
+{
+  "ask": "Track my reading: pages done, and the days I read",
+  "good": "```widget\nbox: Reading\n- progress: The long book\n  value: 120\n  goal: 480\n  unit: pages\n- habit: Read today\n  goal: 5\n  done: 2026-12-01..2026-12-04, 2026-12-07\n- sum: Pages left\n  formula: 480 - the_long_book\n```",
+  "sloppy": "Here is a reading tracker:\n\n~~~widget\nbox - Reading\n- progress - The long book\nvalue - 120 pages\ngoal - 480\n- habit - Read today\ngoal - 5\ndone - 2026-12-01, 2026-12-02, 2026-12-03, 2026-12-04, 2026-12-07\n- sum - Pages left\nformula - 480 − The long book",
+  "broken": "```widget\nbox: Reading\n- progress: The long book\n  value: 120\n  goal: 480\n- habit: Read today\n  done: 2026-12-01..2026-12-04\n- sum:",
+  "expect": {
+    "kinds": [
+      "box",
+      "progress",
+      "habit",
+      "sum"
+    ],
+    "sums": {
+      "pages_left": 360
+    }
+  }
+}

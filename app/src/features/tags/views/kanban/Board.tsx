@@ -4,15 +4,17 @@
 // focused one, sets that property through the core (one commit, with Undo
 // in the toast); "+ New" at a column's foot adds a card to it.
 
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, type KeyboardEvent } from "react";
 
 import { dayFrom } from "../../../../lib/dates";
-import type { PropDef } from "../../../../lib/vault/types";
+import type { NoteMeta, PropDef, TagSchema, TagView } from "../../../../lib/vault/types";
 import { titleOf } from "../../../workspace/names";
 import { howFromView, useWorkspace, type OpenHow } from "../../../workspace/store";
 import { addNote } from "../../actions";
 import { useNoteHome } from "../../home";
 import { applyView, columnsOf, type Column } from "../../model";
+import { MadeContext, withRevealed } from "../../use-membership";
+import { fillOf } from "../table/prefill";
 import type { ViewProps } from "../types";
 import { cardDefs, colorDef, columnKey, fromValue, labelOf, stepColumn, steadyColumns, takesCards, withPending } from "./model";
 import { BoardBar } from "./BoardBar";
@@ -48,9 +50,15 @@ function flash(card: HTMLElement): void {
 
 const open = (path: string, how: OpenEvent | OpenHow) => useWorkspace.getState().openPath(path, typeof how === "string" ? how : howFromView(how));
 
-export function Board({ tag, schema, view, notes, onChange, def, project = null, bare = false }: ViewProps & { def: PropDef }) {
+/** The rows while a card is on its way. Cards shown although the filters hide them stay in sight. */
+function moved(notes: readonly NoteMeta[], after: readonly NoteMeta[], view: TagView, schema: TagSchema | null): NoteMeta[] {
+  const held = new Set(applyView(notes, view, schema).map((n) => n.path));
+  return withRevealed(applyView(after, view, schema), after, notes.filter((n) => !held.has(n.path)).map((n) => n.path));
+}
+
+export function Board({ tag, schema, view, notes, onChange, def, project = null, bare = false, add: make, foot }: ViewProps & { def: PropDef }) {
   const { pending, move } = useMoves();
-  const shown = useMemo(() => (pending.size ? applyView(withPending(notes, pending), view, schema) : notes), [notes, pending, view, schema]);
+  const shown = useMemo<readonly NoteMeta[]>(() => (pending.size ? moved(notes, withPending(notes, pending), view, schema) : notes), [notes, pending, view, schema]);
   const steady = useRef<Column[]>([]);
   const columns = useMemo(() => (steady.current = steadyColumns(steady.current, columnsOf(shown, def))), [shown, def]);
   // By the properties, not the schema: saving a view makes a new schema object.
@@ -62,9 +70,10 @@ export function Board({ tag, schema, view, notes, onChange, def, project = null,
   const root = useRef<HTMLDivElement>(null);
   const arriving = useRef<Arrival | null>(null);
   const home = useNoteHome();
-  const latest = useRef({ tag, def, columns, move, project, home });
+  const made = useContext(MadeContext);
+  const latest = useRef({ tag, def, columns, move, project, home, view, schema, made, make });
   useLayoutEffect(() => {
-    latest.current = { tag, def, columns, move, project, home };
+    latest.current = { tag, def, columns, move, project, home, view, schema, made, make };
   });
 
   /** Focuses or shows a card that just moved or was made, once it is in its column. */
@@ -119,10 +128,15 @@ export function Board({ tag, schema, view, notes, onChange, def, project = null,
 
   const add = useCallback(
     async (value: string | null, title: string) => {
-      const { tag: name, def: group, project: folder, home } = latest.current;
-      const note = await addNote(name, title, value === null ? {} : { [group.key]: value }, { project: folder ?? home.project, parent: home.parent });
+      const { tag: name, def: group, project: folder, home, view, schema, made, make: own } = latest.current;
+      const values = fillOf(view, schema);
+      // The column it was made in says its value, whatever the filters say.
+      if (value === null) delete values[group.key];
+      else values[group.key] = value;
+      const note = own ? await own(title, values) : (await addNote(name, title, values, { project: folder ?? home.project, parent: home.parent }))?.meta;
       if (!note) return false;
-      arriving.current = { path: note.meta.path, column: columnKey(value), focus: false, at: Date.now() };
+      made(note.path);
+      arriving.current = { path: note.path, column: columnKey(value), focus: false, at: Date.now() };
       land();
       return true;
     },
@@ -138,7 +152,7 @@ export function Board({ tag, schema, view, notes, onChange, def, project = null,
         {columns.length > 0 ? (
           <div className="kasten-kanban-board" data-board data-keep-scroll={`board ${tag}`}>
             {columns.map((column) => (
-              <BoardColumn key={columnKey(column.value)} column={column} def={def} defs={defs} colorBy={colorBy} today={today} />
+              <BoardColumn key={columnKey(column.value)} column={column} def={def} defs={defs} colorBy={colorBy} today={today} foot={column.value === null ? undefined : foot?.get(column.value)} />
             ))}
           </div>
         ) : (

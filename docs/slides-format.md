@@ -97,7 +97,7 @@ makes the show go back to the first slide after the last. `autoAdvance` is a
 number of seconds after which the show moves on by itself, as a kiosk does.
 `shows` is a list of custom shows, each `{ "id", "name", "slides": [slide ids] }`:
 a named subset of the slides, played in the order given, chosen from the
-Slideshow menu. A slide id the deck no longer has is skipped when the show plays.
+menu beside Present. A slide id the deck no longer has is skipped when the show plays.
 
 Two more optional lists belong to the deck itself. `dictionary` is the words the
 spelling check leaves alone (one word each, at most 2000). `fonts` lists font files
@@ -810,9 +810,62 @@ and the evidence, not the heading). With `keepEdits`, one that was changed by ha
 says `edited`; `acknowledge_source` then sets its `hash` to the page as it reads now, so the slide is kept as it is
 until the page changes again.
 
+### Living animations
+
+A picture whose `src` ends in `.animation.svg` is an [animation](animations.md): the file in the
+image store holds a small program, its inputs and settings, and a still. The element is an ordinary
+`image`, and an `animation` field says how it behaves on this slide:
+
+```json
+{ "type": "image", "id": "e-ball", "x": 96, "y": 120, "w": 768, "h": 432,
+  "src": "assets/falling-ball.animation.svg", "alt": "A ball falls and bounces lower each time",
+  "animation": { "start": "click", "steps": [0, 1, 2], "values": { "height": "4" } } }
+```
+
+- `start`: `auto` (as the slide comes, when left out), `click` (with a click of its own) or `never`
+  (a picture until somebody plays it).
+- `at`: the step of the slide it begins at. Left out, it is 0, and 1 for `click`.
+- `steps`: the animation's own steps, counted from 0, that the slide goes through: the first when it
+  begins and one with each later step of the slide. Left out, it plays through by itself.
+- `loop`: begins again when it has come to its end; as the file says when left out.
+- `values`: values for its inputs on this slide only, as text, by name.
+
+All of it may be left out, and fields the block does not list are kept. The still in the file is
+drawn in plain colours; a slide shows it in the theme's colours and letters. An animation an
+assistant made in the place of other elements names them in `x-replaces`; they stay where they are
+until you decide.
+
+An older build shows the still and keeps the field. PDF and PNG show the still. PowerPoint gets the
+still, a slide for each step or a film, as you choose. The web page plays the animation.
+
+### A deck made from a talk
+
+A page of the host can be written as a talk, whose sections are its slides. In a deck made from one each slide carries
+`talk`, which says where its words come from:
+
+```json
+"talk": { "page": "projects/talk/tool-use.md", "id": "01K8Z3K6Q2M4X7V9B1C5D8E0F2", "section": "Where it goes wrong",
+          "nth": 1, "part": 0, "hash": "9f2c41d07be83a15", "made": "51c0e2a94f7d8b36" }
+```
+
+`section` is the heading as it reads (empty for the title slide), `nth` which of the headings that read so it is,
+from 1, and `part` which of the slides of a long section, from 0. `hash` is a fingerprint of what the page said, and
+`made` one of the slide as it was made; when it no longer matches, a person changed the slide.
+
+`update_talk_slides { markdown, title, page, keys, keep, sizes }` brings the slides up to date with the page as it reads
+now, in one step of undo. `page` says which page when the slides came from several. `keys` names the changes to make:
+`update:<slide>` makes a slide again, `edited:<slide>` does it for one that was changed by hand too,
+`new:<heading>#<nth>.<part>` adds one where the page has it, and `gone:<slide>` deletes one whose section is no longer
+in the page. A slide that is made again keeps its id, its comments, its tags, its transition, whether it is hidden or a
+backup, and the steps that still have something to show. `keep` leaves an `edited` or `gone` slide as it is, and it is
+not offered again until the page changes again. A slide that is not named is not touched, and nor is one without
+`talk`. A key says how the slide stood when it was looked at, so one that was changed since is skipped, and the answer
+says so. A section whose heading was changed is known by its place between the others.
+
 ### Steps follow content
 
-A code block with three `focus` entries needs three steps. The operations that
+A code block with three `focus` entries needs three steps, and an animation that goes through three
+steps from the start of its slide needs two. The operations that
 change what is on a slide (`add_elements`, `patch_elements`, `paste_elements`
 and `duplicate_elements`) raise the slide's `steps` to what its composites need,
 up to the 50 a slide can have, and never lower them.
@@ -896,5 +949,10 @@ operation can be undone exactly.
 - **archive** (added without a new version): the deck's `archive` list of slides put aside. An
   older build keeps a key it does not know and writes it back, so nothing in it is lost; it shows
   none of those slides, which is what archived means.
+- **animation** (added without a new version): how a living animation behaves on its slide, and
+  `x-replaces` beside it. An older build shows the animation's still, which is what its file is as
+  a picture, and keeps both fields and writes them back.
+- **talk** (added without a new version): the page a slide was made from. An older build keeps the
+  field it does not know and writes it back.
 - **x-script** (added without a new version): the mark on a slide that a saved script made. An
   older build keeps the field it does not know and writes it back.

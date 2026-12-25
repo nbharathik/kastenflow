@@ -8,6 +8,7 @@
 // Everything else is one click away in "All views".
 
 import { useBrowserPrefs } from "../features/browser/prefs";
+import { usePublish } from "../features/publish/request";
 import { useReview } from "../features/review/store";
 import type { Place, ViewId } from "../features/workspace/store";
 import { sidebarRows, viewById } from "../plugins/contributions";
@@ -50,9 +51,12 @@ export const NAV: readonly NavItem[] = [
   { id: "reviews", label: "Reviews", icon: "calendar-check", group: "organise" },
   { id: "highlights", label: "Highlights", icon: "highlight", group: "organise" },
   { id: "references", label: "References", icon: "book", group: "organise" },
+  { id: "skills", label: "Skills", icon: "wand", group: "tools" },
   { id: "chat", label: "Chat", icon: "chat", group: "tools" },
   // Only once the browser is turned on in Settings.
   { id: "browser", label: "Browser", icon: "globe", group: "tools", available: () => useBrowserPrefs.getState().enabled },
+  // Only once something is on the web.
+  { id: "published", label: "Published", icon: "globe", group: "tools", available: () => (usePublish.getState().published?.items.length ?? 0) > 0 },
   { id: "import", label: "Import", icon: "import", group: "tools" },
   { id: "history", label: "History", icon: "history", group: "tools" },
   { id: "trash", label: "Trash", icon: "trash", group: "tools" },

@@ -4,14 +4,16 @@
 import { useRef, useState } from "react";
 
 import { inDemo } from "../../demo/flag";
+import { laterPart } from "../../lib/later";
 import { useInterval } from "../../lib/use-interval";
 import { useVaultStatus, type Tone } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { canBackUp } from "./api";
 import { popoverView, saidOf } from "./popover-model";
-import { StatusPopover } from "./StatusPopover";
 import { useBackupStatus } from "./use-backup-status";
 import { useBackupPopover } from "./popover-state";
+
+const StatusPopover = laterPart(() => import("./StatusPopover").then((m) => m.StatusPopover));
 
 const DOT: Record<Tone, string> = { off: "bg-muted/50", ok: "bg-success", stale: "bg-warning", failing: "bg-danger" };
 

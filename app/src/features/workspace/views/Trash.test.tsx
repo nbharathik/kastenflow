@@ -46,6 +46,38 @@ describe("the trash", () => {
   });
 });
 
+describe("the keyboard in the trash", () => {
+  it("has the find box as the view opens, the next row after a restore, and the view when none is left", async () => {
+    const files = { "library/a.md": "---\ntitle: A\n---\n", "library/b.md": "---\ntitle: B\n---\n" };
+    await useWorkspace.getState().connect({ client: new MemoryVault(files) });
+    for (const path of Object.keys(files)) await useWorkspace.getState().trash(path, true);
+    render(<Trash />);
+    const find = await screen.findByRole("searchbox", { name: "Find in the trash" });
+    await waitFor(() => expect(document.activeElement).toBe(find));
+    const rows = () => screen.queryAllByRole("button", { name: "Restore" });
+    for (const left of [1, 0]) {
+      rows()[0]!.focus();
+      await act(async () => fireEvent.click(rows()[0]!));
+      await waitFor(() => expect(rows()).toHaveLength(left));
+      if (left) expect(document.activeElement).toBe(rows()[0]);
+    }
+    expect(document.activeElement?.textContent).toContain("The trash is empty.");
+  });
+
+  it("stays where it is when the view opens beside something in use", async () => {
+    await useWorkspace.getState().connect({ client: new MemoryVault({ "library/a.md": "---\ntitle: A\n---\n" }) });
+    await useWorkspace.getState().trash("library/a.md", true);
+    render(
+      <>
+        <input aria-label="Elsewhere" autoFocus />
+        <Trash />
+      </>,
+    );
+    await screen.findByText("A");
+    expect(document.activeElement).toBe(screen.getByLabelText("Elsewhere"));
+  });
+});
+
 describe("finding, picking and reading in the trash", () => {
   const files = {
     "library/trip.md": "---\ntitle: Trip plans\n---\nTrain to Lyon on Friday.\n",

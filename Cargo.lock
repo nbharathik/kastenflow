@@ -2942,6 +2942,7 @@ dependencies = [
  "git2",
  "jiff",
  "kasten-core",
+ "kasten-mcp",
  "serde_json",
 ]
 
@@ -2981,6 +2982,7 @@ dependencies = [
  "slides-pptx",
  "slides-render",
  "tokio",
+ "toml_edit 0.25.15+spec-1.1.0",
  "tower-service",
  "windows-permissions",
 ]

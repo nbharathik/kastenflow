@@ -3,14 +3,15 @@
 // format in hand. Commands change it through these methods, so a menu, a key
 // and a button all do the same thing.
 
-import type { Room } from "./chrome/room.ts";
-import type { TransitionKind } from "@kasten-slides/wasm";
+import { ALL_ROOM, type Room } from "./chrome/room.ts";
+import type { ExportOptions, TransitionKind } from "@kasten-slides/wasm";
 
 import type { PngOptions } from "../export/png.ts";
 import type { PrintOptions } from "../export/print.tsx";
 import { ExportWatch } from "./exporting/watch.ts";
 import { Areas } from "./select-all/areas.ts";
 import type { TextHandle } from "./text-handle.ts";
+import type { AnimationsAs } from "../export/animation-pictures.ts";
 import { LINT_BADGES_KEY, NEW_SLIDES_KEY, NEW_SLIDES_MODE_KEY, readChoice, readFlag, writeChoice, writeFlag } from "./ui-prefs.ts";
 
 export type ViewMode = "edit" | "outline" | "grid";
@@ -40,10 +41,10 @@ export type DialogName =
   | "video"
   | "table"
   | "link"
+  // File → Export… and Print…: every kind of file, with a preview (editor/export-dialog opens it at a kind).
   | "export"
-  | "png"
-  // File → Download → Web page: whether the speaker notes go in the file.
-  | "web"
+  // After a talk in which something was drawn: whether to keep it on the slides.
+  | "keep-ink"
   | "about"
   | "import"
   | "lint"
@@ -75,6 +76,13 @@ export type DialogName =
   | "deck-scripts"
   // Insert → Code picture… and Edit code: the program kept inside a picture, its inputs, Run, and the library.
   | "code-picture"
+  // Insert → Animation…: the living animations of the vault and the ready examples.
+  | "animation"
+  // An animation of what is picked, written by the assistant.
+  | "animate-this"
+  // Edit the code and Save as a film… of a picked animation.
+  | "animation-code"
+  | "animation-film"
   | "header-footer"
   | "guides"
   // Sound for a slide, Mermaid text drawn as shapes, the deck's fonts, and the check of its spelling.
@@ -179,7 +187,7 @@ const INITIAL: UiState = {
   notesOpen: true,
   snap: true,
   filmstripOpen: true,
-  room: { foldFilmstrip: false, panelOver: false },
+  room: ALL_ROOM,
   galleryOpen: false,
   gallerySlot: null,
   paint: null,
@@ -208,13 +216,16 @@ export interface ZoomIntent {
 /** What the host application gives the editor to call: present, export, and leaving. */
 export interface EditorActions {
   /** Presents the deck from its first slide or the one shown; `view: "scroll"` is the whole deck as a page with its notes, `presenter` also opens the presenter's window. */
-  present?(from: "start" | "current", options?: { view?: "slides" | "scroll"; presenter?: boolean; rehearse?: boolean; show?: string }): void;
-  /** `notes` is for the web page: whether the speaker notes go in the file (they do not, unless asked). */
-  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean }): void;
+  present?(from: "start" | "current", options?: { view?: "slides" | "scroll"; presenter?: boolean; rehearse?: boolean; windowed?: boolean; show?: string }): void;
+  /**
+   * `notes`: whether the speaker notes go in the file; a web page has them only when asked, a PowerPoint file unless told not to.
+   * `steps` is what a slide with steps becomes in PowerPoint, and `animations` what a living animation becomes there (a picture when left out).
+   */
+  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; steps?: ExportOptions["steps"]; animations?: AnimationsAs }): void;
   /** Prints the deck (the browser's print dialog, where "Save as PDF" is a destination). */
   print?(options?: PrintOptions): void;
-  /** Saves the deck as a PDF file: one slide to a page, edge to edge. */
-  pdf?(options: { steps: PrintOptions["steps"] }): void;
+  /** Saves the deck as a PDF file: one slide to a page, edge to edge, or as handouts. */
+  pdf?(options: PrintOptions): void;
   /** Saves slides as PNG pictures: one file, or a zip file of them. */
   png?(options: PngOptions): void;
   close?(): void;
@@ -251,6 +262,8 @@ export class EditorUi {
   private readonly listeners = new Set<() => void>();
   private hostActions: EditorActions = {};
   private zoomIntent: ZoomIntent = {};
+  /** What made way for the slide in a small window and was opened by hand since. */
+  private readonly byHand = new Set<"foldNotes" | "foldFilmstrip">();
   /** The zoom a wheel or a pinch last asked for, and what it was shown as (Fit and 100% are settled on): where the next step goes on from. */
   private asked: { zoom: number; shown: "fit" | number } | null = null;
   /** Where the focus last was in the editor, and the regions that select all of what they hold: what select all reads. */
@@ -376,7 +389,9 @@ export class EditorUi {
     if (next) this.setZoom(next);
   }
 
+  /** Folds the notes away or opens them. Folded by a low window, they open and stay open until they are folded or the window has room. */
   toggleNotes(): void {
+    if (this.current.notesOpen && this.takeByHand("foldNotes")) return;
     this.patch({ notesOpen: !this.current.notesOpen });
   }
 
@@ -386,13 +401,29 @@ export class EditorUi {
 
   /** Shows or hides the filmstrip. One that made way for the panel in a narrow window is shown in the panel's place. */
   toggleFilmstrip(): void {
-    if (this.current.filmstripOpen && this.current.room.foldFilmstrip) return this.openPanel(null);
+    if (this.current.filmstripOpen && this.current.room.foldFilmstrip && this.current.panel !== null) return this.openPanel(null);
+    if (this.current.filmstripOpen && this.takeByHand("foldFilmstrip")) return;
     this.patch({ filmstripOpen: !this.current.filmstripOpen });
   }
 
-  setRoom(room: Room): void {
+  /** Opens a part that made way for the slide, or folds one that was opened like that. Answers whether it was either. */
+  private takeByHand(part: "foldNotes" | "foldFilmstrip"): boolean {
+    const opened = this.byHand.has(part);
+    if (!opened && !this.current.room[part]) return false;
+    if (opened) this.byHand.delete(part);
+    else this.byHand.add(part);
+    this.patch({ room: { ...this.current.room, [part]: opened } });
+    return true;
+  }
+
+  /** What has to make way now. A part the person opened by hand in a small window stays, until there was room for it. */
+  setRoom(asked: Room): void {
+    for (const part of ["foldNotes", "foldFilmstrip"] as const) if (!asked[part]) this.byHand.delete(part);
+    const strip = asked.foldFilmstrip && this.byHand.has("foldFilmstrip");
+    // The filmstrip opened by hand is the slim one.
+    const room: Room = { ...asked, foldNotes: asked.foldNotes && !this.byHand.has("foldNotes"), foldFilmstrip: asked.foldFilmstrip && !strip, slimFilmstrip: asked.slimFilmstrip || strip };
     const now = this.current.room;
-    if (room.foldFilmstrip !== now.foldFilmstrip || room.panelOver !== now.panelOver) this.patch({ room });
+    if ((Object.keys(room) as (keyof Room)[]).some((key) => room[key] !== now[key])) this.patch({ room });
   }
 
   /** Opens or closes the images drawer; `open` says which, without it the drawer is switched. */

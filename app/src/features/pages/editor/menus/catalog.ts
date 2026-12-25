@@ -7,7 +7,9 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import type { TagViewKind } from "../../../../lib/vault/types";
 import { slashItems as pluginSlash } from "../../../../plugins/contributions";
 import type { WriteAction } from "../../../chat/types";
+import type { ProjectViewLink } from "../links";
 import { NOTION_COLORS, type NotionColor } from "../blocks/color";
+import { WIDGET_CHOICES } from "../widgets/choices";
 
 /** Blocks a text block can turn into. */
 export type BlockKind = "text" | "h1" | "h2" | "h3" | "bullet" | "numbered" | "todo" | "toggle" | "quote" | "callout" | "code" | "math";
@@ -35,6 +37,11 @@ export type ChoiceAction =
   | { type: "smart" }
   /** Puts blocks side by side: a columns block with this many columns. */
   | { type: "columns"; count: 2 | 3 }
+  /** Shows a view of the project the page is in. */
+  | { type: "project-view"; value: string }
+  /** Puts a small live block in the page (`open`: with its settings open), or opens the box to ask a model for one. */
+  | { type: "widget"; source(): string; open?: boolean }
+  | { type: "widget"; ask: true }
   /** Something a plugin adds: it runs when picked, with the typed "/…" already taken out, and where the caret is. */
   | { type: "plugin"; run(on?: SlashTarget): void };
 
@@ -121,7 +128,12 @@ export const BLOCK_CHOICES: Choice[] = [
   { key: "deck", label: "Deck", icon: "icon:present", description: "Show a slide deck in the page, slide by slide.", keywords: ["deck", "slides", "slideshow", "presentation", "powerpoint", "talk"], section: ADVANCED, action: { type: "deck" } },
   { key: "citation", label: "Citation", icon: "icon:book", hint: "[@", description: "Cite a paper from your references, such as [@key].", keywords: ["citation", "cite", "reference", "bibliography", "paper", "source", "pandoc", "bibtex", "[@"], section: ADVANCED, action: { type: "cite" } },
   { key: "smart-page", label: "Sections layout", icon: "icon:layout", description: "Cut the page into sections you can present, one slide each.", keywords: ["sections", "cards", "frames", "layout", "present", "slides", "talk"], section: ADVANCED, action: { type: "smart" } },
+  ...WIDGET_CHOICES,
 ];
+
+/** The views of the page's own project, for a page in one. */
+export const projectChoices = (views: readonly ProjectViewLink[]): Choice[] =>
+  views.map(({ value, label, icon, description, keywords }) => ({ key: `project-view-${label.toLowerCase()}`, label, icon, description, keywords, section: "This project", action: { type: "project-view", value } }));
 
 const colourName = (color: string) => color[0]!.toUpperCase() + color.slice(1);
 

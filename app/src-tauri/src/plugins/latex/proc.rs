@@ -6,6 +6,7 @@
 //! group the engine was started in.
 
 use std::collections::VecDeque;
+use std::ffi::OsStr;
 use std::io::Read;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -289,17 +290,23 @@ pub fn end_left_running(pid: u32, grace: Duration) {
     }
 }
 
-/// Whether an environment variable looks like it holds a secret (a key, a
-/// token, a password) or belongs to KastenFlow itself. A document is not
+/// Whether an environment variable looks by its name like it holds a secret (a
+/// key, a token, a password) or belongs to KastenFlow itself. A document is not
 /// trusted with these: the engine does not inherit them.
 pub fn sensitive(name: &str) -> bool {
     let upper = name.to_ascii_uppercase();
+    // The last word of a longer name: PWD alone is the current folder.
+    let last = upper.rsplit_once(['_', '-', '.']).map(|(_, last)| last);
     upper.starts_with("KASTEN")
+        || last.is_some_and(|last| {
+            ["KEY", "KEYS", "PAT", "PASS", "PWD", "AUTH", "DSN"].contains(&last)
+        })
         || [
             "TOKEN",
             "SECRET",
             "PASSWORD",
             "PASSWD",
+            "PASSPHRASE",
             "API_KEY",
             "APIKEY",
             "ACCESS_KEY",
@@ -309,6 +316,26 @@ pub fn sensitive(name: &str) -> bool {
         ]
         .iter()
         .any(|word| upper.contains(word))
+}
+
+/// Whether an address in `value` has a password in it, as the ones of databases
+/// do (`postgres://me:secret@host/notes`).
+fn has_password(value: &str) -> bool {
+    value.split("://").skip(1).any(|rest| {
+        let host = rest.split(['/', '?', '#', ' ']).next().unwrap_or(rest);
+        host.rsplit_once('@')
+            .and_then(|(user, _)| user.split_once(':'))
+            .is_some_and(|(_, password)| !password.is_empty())
+    })
+}
+
+/// Whether the variable `name`, which holds `value`, is kept from the programs
+/// the app starts, by its name or by what it holds. The proxy stays whatever it
+/// holds: without it a program may not reach the network at all.
+pub fn secret(name: &OsStr, value: &OsStr) -> bool {
+    let name = name.to_string_lossy();
+    let proxy = name.to_ascii_uppercase().ends_with("_PROXY");
+    sensitive(&name) || (!proxy && has_password(&value.to_string_lossy()))
 }
 
 /// Runs `spec`; each line it prints goes to `on_line`. Stops it after
@@ -326,8 +353,8 @@ pub fn run(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    for (key, _) in std::env::vars_os() {
-        if key.to_str().is_some_and(sensitive) {
+    for (key, value) in std::env::vars_os() {
+        if secret(&key, &value) {
             command.env_remove(key);
         }
     }

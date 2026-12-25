@@ -31,7 +31,7 @@ fn settings_for_copy(bytes: &[u8]) -> Option<Vec<u8>> {
     agents.projects.clear();
     let yaml = serde_saphyr::to_string(&config).ok()?;
     let old = String::from_utf8_lossy(bytes);
-    Some(crate::config_merge::merge(&old, &yaml).into_bytes())
+    Some(crate::config_merge::merge(&old, &yaml)?.into_bytes())
 }
 
 /// Files by path with their bytes; None: not there.

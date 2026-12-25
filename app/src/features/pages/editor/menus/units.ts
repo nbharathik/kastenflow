@@ -5,6 +5,7 @@
 import type { Node } from "@milkdown/kit/prose/model";
 
 import { isTitle } from "../blocks/titles";
+import { isTalkComment } from "../talk/model";
 
 export interface BlockAt {
   pos: number;
@@ -42,10 +43,12 @@ export function blockUnit(doc: Node, inside: number): BlockAt | null {
 /** The block under a point from `posAtCoords`, between blocks included. */
 export function blockNear(doc: Node, hit: { pos: number; inside: number }): BlockAt | null {
   if (hit.inside >= 0) return blockUnit(doc, hit.inside);
-  const $pos = doc.resolve(hit.pos);
+  let $pos = doc.resolve(hit.pos);
+  // A talk's comment is not seen: the gap is the one below it.
+  while ($pos.depth === 0 && $pos.nodeAfter && isTalkComment($pos.nodeAfter)) $pos = doc.resolve($pos.pos + $pos.nodeAfter.nodeSize);
   // Between blocks, at any depth: the block after the gap, else the one before it.
-  if ($pos.nodeAfter?.isBlock) return blockUnit(doc, hit.pos);
-  if ($pos.nodeBefore?.isBlock) return blockUnit(doc, hit.pos - $pos.nodeBefore.nodeSize);
+  if ($pos.nodeAfter?.isBlock) return blockUnit(doc, $pos.pos);
+  if ($pos.nodeBefore?.isBlock) return blockUnit(doc, $pos.pos - $pos.nodeBefore.nodeSize);
   return $pos.depth > 0 ? blockUnit(doc, $pos.before()) : null;
 }
 

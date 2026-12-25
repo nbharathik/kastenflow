@@ -423,7 +423,7 @@ fn the_reason_says_what_to_do_instead() {
     let folder = Folder::new();
     for (command, instead) in [
         ("rm notes/a.md", "kasten tool trash_note"),
-        ("echo > notes/a.md", "kasten tool --help"),
+        ("echo > notes/a.md", "kasten tools"),
         ("git reset", "kasten tool undo_session"),
     ] {
         let Verdict::Deny(why) = folder.command("Bash", command, false) else {

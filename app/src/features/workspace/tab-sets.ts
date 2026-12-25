@@ -6,6 +6,7 @@
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { MAX_PANES, samePlace, type Layout, type Pane, type Place } from "./tabs";
+import { isPagePath } from "../../lib/vault/note-name";
 
 /** A tab in a set: where it was, whether it was pinned and, for a page, its id (so it is found if it moves). */
 export interface SetTab {
@@ -37,7 +38,7 @@ export interface TabSet {
   project?: string;
 }
 
-const VIEWS = new Set(["home", "page", "inbox", "journal", "calendar", "library", "tasks", "trash", "boards", "slides", "tags", "highlights", "chat", "history", "review", "import", "graph", "overview", "collections", "projects", "references", "reviews", "web"]);
+const VIEWS = new Set(["home", "page", "inbox", "journal", "calendar", "library", "tasks", "trash", "boards", "slides", "tags", "highlights", "chat", "history", "review", "import", "graph", "overview", "collections", "projects", "references", "reviews", "published", "skills", "web"]);
 
 /** The most tabs one set keeps, so a stored set stays small. */
 export const MAX_SET_TABS = 60;
@@ -48,7 +49,7 @@ const cleanName = (name: string) => name.replace(/\s+/g, " ").trim();
 
 /** The id of the page `place` shows, as the notes say. */
 function idOf(place: Place, notes: readonly NoteMeta[]): string | undefined {
-  if (!place.path?.endsWith(".md")) return undefined;
+  if (!isPagePath(place.path ?? "")) return undefined;
   return notes.find((n) => n.path === place.path)?.id ?? undefined;
 }
 

@@ -9,6 +9,7 @@ use std::time::Duration;
 use kasten_core::{Config, Kasten};
 use rmcp::service::{Peer, RoleServer};
 
+use crate::groups::Sent;
 use crate::tools::plugins;
 
 /// How often the config is looked at. The engine reads the file at most
@@ -96,9 +97,21 @@ impl ToolsWatch {
     }
 }
 
+/// Watches both what the tools depend on and the skills, which are the prompts, until the client goes away.
+pub(crate) async fn watch(kasten: Arc<Kasten>, peer: Peer<RoleServer>, sent: Sent) {
+    // Each stops when the client goes away; the tools' may stop at once, and the skills are still watched.
+    tokio::join!(
+        watch_tools(Arc::clone(&kasten), peer.clone(), sent),
+        crate::mcp_prompts::watch(kasten, peer),
+    );
+}
+
 /// Looks at the config for as long as the client is connected, and sends it
-/// `notifications/tools/list_changed` when the tools changed.
-pub(crate) async fn watch(kasten: Arc<Kasten>, peer: Peer<RoleServer>) {
+/// `notifications/tools/list_changed` when the tools changed. The few tools are the same whatever is on.
+async fn watch_tools(kasten: Arc<Kasten>, peer: Peer<RoleServer>, sent: Sent) {
+    if sent == Sent::Few {
+        return;
+    }
     let mut tools = ToolsWatch::new(kasten);
     loop {
         tokio::time::sleep(EVERY).await;
