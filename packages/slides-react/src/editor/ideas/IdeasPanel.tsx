@@ -1,4 +1,4 @@
-import { type JSX, useMemo } from "react";
+import { type JSX, useMemo, useRef } from "react";
 
 import { SlideThumb, useImageUrl, useThumbDeck } from "../filmstrip/SlideThumb.tsx";
 import { stopAt, walkOptions } from "../panels/format/roving.ts";
@@ -7,13 +7,17 @@ import { useTryLook } from "../try-look/useTryLook.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditor } from "../useEditor.ts";
+import { useElementSize } from "../useElementSize.ts";
 import { applyIdea, insertBlock } from "./apply.ts";
 import { BLOCKS } from "./blocks.ts";
 import { hasContent } from "./content.ts";
 import { designIdeas } from "./ideas.ts";
 import "./ideas.css";
 
-const WIDTH = 124;
+/** The width of a small drawing until the panel is measured. */
+const WIDTH = 96;
+/** What a row of two has beside its drawings: the panel's padding, the gap, and each card's own padding and border. */
+const AROUND = 28 + 8 + 2 * 10;
 
 /**
  * Design ideas for the slide on the canvas: other ways to lay out what it holds, each drawn small as it would look, and below them
@@ -30,11 +34,14 @@ export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }
     const idea = ideas.find((i) => i.id === id);
     return idea ? { name: idea.label, slide: idea.preview } : null;
   });
-  const scale = WIDTH / deck.size.w;
+  const panel = useRef<HTMLDivElement>(null);
+  const room = useElementSize(panel).w;
+  const width = room ? Math.max(60, Math.floor((room - AROUND) / 2)) : WIDTH;
+  const scale = width / deck.size.w;
   const number = Math.max(1, state.deck.slides.findIndex((s) => s.id === state.slideId) + 1);
 
   return (
-    <div className="ks-ideas">
+    <div className="ks-ideas" ref={panel}>
       <section aria-label="Layouts for this slide">
         <h3 className="ks-ideas-head">For this slide</h3>
         {ideas.length === 0 ? (
@@ -60,7 +67,7 @@ export function IdeasPanel({ session }: { session: EditorSession; ui: EditorUi }
                 onClick={() => applyIdea(session, idea)}
               >
                 <span className="ks-ideas-thumb">
-                  <SlideThumb deck={deck} slide={idea.preview} number={number} count={state.deck.slides.length} width={WIDTH} imageUrl={imageUrl} />
+                  <SlideThumb deck={deck} slide={idea.preview} number={number} count={state.deck.slides.length} width={width} imageUrl={imageUrl} />
                   {idea.gaps?.map((gap) => (
                     <span key={gap.role} className="ks-ideas-gap" aria-hidden="true" style={{ left: gap.x * scale, top: gap.y * scale, width: gap.w * scale, height: gap.h * scale }}>
                       {gap.kind === "image" ? <Icon name="image" size={16} /> : null}

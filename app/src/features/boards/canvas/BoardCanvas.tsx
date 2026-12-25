@@ -31,10 +31,14 @@ import { entered } from "./trail";
 const SectionsPanel = lazy(() => import("./SectionsPanel"));
 
 /** What the board at `path` uses from the rest of the app. */
-export function boardDeps(client: VaultClient, path: string): BoardDeps {
+export function boardDeps(client: VaultClient, at: string): BoardDeps {
+  let path = at;
   const workspace = () => useWorkspace.getState();
   return {
     client,
+    moved: (to) => {
+      path = to;
+    },
     notes: () => workspace().notes,
     title: () => boardTitle(useBoards.getState().list, path),
     toast: (text, how) => workspace().toast(text, how),

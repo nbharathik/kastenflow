@@ -12,6 +12,7 @@ board, a list, a gallery, a calendar, a timeline or a chart.
 - [Group rows and calculate](#group-rows-and-calculate)
 - [Select rows and change many at once](#select-rows-and-change-many-at-once)
 - [Put rows in your own order](#put-rows-in-your-own-order)
+- [Add pages with a form](#add-pages-with-a-form)
 - [Sub-items](#sub-items)
 - [The calendar and the timeline](#the-calendar-and-the-timeline)
 - [Charts](#charts)
@@ -145,6 +146,24 @@ When a table has no sort, no grouping and no sub-items, each title cell has a gr
 it, or press **Alt+↑** or **Alt+↓**. The order is saved with the view. Add a sort and your order is
 set aside; it comes back when you remove the sort.
 
+## Add pages with a form
+
+For a reading log, expenses or contacts: a form asks for the properties you choose, in your order,
+and makes one page of each answer.
+
+- **Make one:** the arrow beside **New** has **New with a form…**. The first time, a page with the form
+  opens with its settings: the tag, the properties, which are **Required**, a line of help, and
+  whether to ask for the page's text. Drag a property to move it.
+- **Fill it in** with the keys: **Tab** goes to the next field, **Enter** adds the page and the first
+  field is ready for the next one. In the text, **Ctrl+Enter** adds.
+- What does not fit is said at its field. What you typed stays, also when the window is closed or
+  the page could not be saved.
+- The form is a page: pin it, choose it as the place of a quick note, or show it in another page with
+  `![[Reading log form]]`. **More** → **Forms…** and `Ctrl+K` list them all. Type `/form` to put one
+  in a page.
+- When a property it asks for is renamed or deleted, the form says which one is gone and offers
+  another.
+
 ## Sub-items
 
 Rows can have rows inside them. A sub-item is a page inside another page, so it stands there in
@@ -190,6 +209,15 @@ The view's filters and its search count here too. Press a mark to list its pages
 **Show the numbers**, a table under the chart, and also **Largest first** and **Hide empty
 groups**. A pie shows at most six parts and other charts thirty groups; the rest is one part,
 "Other".
+
+The arrow at the end of the line takes the chart elsewhere:
+
+- **Put on a slide** makes a slide with a real chart, in a new presentation or at the end of one you
+  have. When its numbers have changed since, the presentation says so, and **Review** shows the old
+  numbers beside the new ones before anything changes. One large number has no slide.
+- **Copy the numbers** for a spreadsheet, or save a picture (PNG) or a drawing (SVG).
+
+A published page shows the chart as a picture with its numbers. On paper the numbers go with it.
 
 KastenFlow 1.2.5 does not know charts. It leaves them out of the tabs, shows the other views as
 before, and keeps the chart in the file.
