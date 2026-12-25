@@ -13,6 +13,7 @@ use super::{Change, Kasten};
 use crate::config::CONFIG_PATH;
 use crate::error::{Error, Result};
 use crate::history::{Actor, CommitInfo, History};
+use crate::publish::RECORD_PATH;
 use crate::rollback::Rollback;
 use crate::time::Instant;
 
@@ -181,6 +182,13 @@ impl Kasten {
                 commit.summary
             )));
         }
+        let changes = history.changes(&commit.id)?;
+        if !changes.is_empty() && changes.iter().all(|c| c.path == RECORD_PATH) {
+            return Err(Error::Invalid(
+                "Take it back from “What is published”. Undoing this only here would leave the pages on the web as they are"
+                    .to_owned(),
+            ));
+        }
         if let Some(conflict) = self.revert(history, &commit, now, &[])? {
             return Ok(Undone {
                 reverted: Vec::new(),
@@ -209,7 +217,10 @@ impl Kasten {
         now: Instant,
         by: &[(&str, String)],
     ) -> Result<Option<UndoConflict>> {
-        let changes = history.changes(&commit.id)?;
+        let mut changes = history.changes(&commit.id)?;
+        // What is on the web does not change by an undo here, so the record
+        // of it stays, also when a commit of outside changes holds it.
+        changes.retain(|change| change.path != RECORD_PATH);
         let mut trailers = vec![("Kasten-Undo", commit.id.clone())];
         trailers.extend(by.iter().cloned());
         // Files that went along with a project and that History does not hold.

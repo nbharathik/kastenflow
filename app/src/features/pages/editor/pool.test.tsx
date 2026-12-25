@@ -12,7 +12,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { markdownFixtures } from "../../../test/fixtures";
 import { splitFrontmatter } from "../markdown/frontmatter";
 import { createKastenCrepe, openIn, viewOf } from "./crepe";
-import { PageEditor } from "./PageEditor";
+import { PageEditor, type PageEditorHandle } from "./PageEditor";
 import { editorReady, giveBack, takeEditor, type PooledEditor } from "./pool";
 import { openNote } from "./session";
 
@@ -35,13 +35,14 @@ const type = (text: string) => shown().dispatch(shown().state.tr.insertText(text
 /** Pages as a pane shows them: one after the other, each keeping what its editor hands on. */
 function pane(files: Record<string, string>) {
   const wrote: Record<string, string[]> = {};
+  let handle: PageEditorHandle | null = null;
   const page = (key: string, mode: "visible" | "hidden" = "visible") => (
     <Activity mode={mode}>
-      <PageEditor key={key} pageKey={key} body={files[key]!} onChange={(body) => ((wrote[key] ??= []).push(body), (files[key] = body))} />
+      <PageEditor key={key} pageKey={key} body={files[key]!} onChange={(body) => ((wrote[key] ??= []).push(body), (files[key] = body))} onReady={(now) => (handle = now)} />
     </Activity>
   );
   const view = render(page(Object.keys(files)[0]!));
-  return { wrote, files, show: (key: string, mode?: "visible" | "hidden") => act(async () => view.rerender(page(key, mode))) };
+  return { wrote, files, handle: () => handle!, show: (key: string, mode?: "visible" | "hidden") => act(async () => view.rerender(page(key, mode))) };
 }
 
 beforeAll(async () => {
@@ -91,6 +92,20 @@ describe("page editors used again", () => {
     expect(undoDepth(shown().state)).toBe(0);
     expect(undo(shown().state, shown().dispatch)).toBe(false);
     expect(shown().state.doc.textContent).toBe("mine Page a, and theirs");
+  });
+
+  it("undoes only what was typed here when somebody else changed the open page too, also after it was left", async () => {
+    const { files, show, handle } = pane({ a: "One\n\nTwo\n", b: "Page b\n" });
+    type("mine ");
+    await act(async () => handle().flush());
+    expect(handle().show("mine One\n\nTwo, and theirs\n")).toBe(true);
+    files.a = "mine One\n\nTwo, and theirs\n";
+    await show("b");
+    await show("a");
+    expect(undoDepth(shown().state)).toBe(1);
+    undo(shown().state, shown().dispatch);
+    await show("b");
+    expect(files.a).toBe("One\n\nTwo, and theirs\n");
   });
 
   it("keeps the editor of a tab that is only hidden, with its undo", async () => {

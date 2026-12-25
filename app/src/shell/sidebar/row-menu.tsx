@@ -2,6 +2,7 @@
 // out when the menu opens, so that rows at rest carry none of it.
 
 import { startNewBoard } from "../../features/boards/store";
+import { publishItem } from "../../features/publish/request";
 import { askToExport } from "../../features/projects/export/request";
 import { homeItem, overviewItems, saveSetupItem } from "../../features/projects/home-menu";
 import { openOverview } from "../../features/projects/overview/open";
@@ -102,6 +103,7 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
     ...(note.kind === "page" ? [{ label: pinned ? "Unpin from the top" : "Pin to the top", icon: icon("pin"), onSelect: () => togglePinnedPage(path) }] : []),
     "divider",
     ...openItems(path),
+    publishItem(note, icon("globe")),
     "divider",
     ...(note.kind === "journal" ? [] : [{ label: "Rename", icon: icon("edit"), hint: "F2", onSelect: around.rename }]),
     ...(holdsPages ? [{ label: project ? "Add a page" : "Add a sub-page", icon: icon("page-plus"), onSelect: () => addPage(row) }] : []),

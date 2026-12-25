@@ -74,6 +74,33 @@ describe("a page kept ready", () => {
     await waitFor(() => expect(seen.body).toBe("Changed elsewhere\n"));
   });
 
+  it("writes to the page it was typed in, however late the save is answered", async () => {
+    const other = PAGE.replace("First line", "Other line").replace("PAGE000000001", "PAGE000000002");
+    const vault = new MemoryVault({ "library/notes.md": PAGE, "library/other.md": other });
+    const save = vault.saveBody.bind(vault);
+    let answer = () => {};
+    vault.saveBody = async (...args) => {
+      await new Promise<void>((go) => (answer = go));
+      return save(...args);
+    };
+    const seen: { body?: string; session?: PageSession | null } = {};
+    function Probe({ path }: { path: string }) {
+      const { loaded, session } = useNoteSession(vault, path);
+      seen.body = loaded?.body;
+      seen.session = session.current;
+      return null;
+    }
+    const view = render(<Probe path="library/notes.md" />);
+    await waitFor(() => expect(seen.body).toBe("First line\n"));
+    seen.session!.editBody("Typed just before leaving\n");
+    view.rerender(<Probe path="library/other.md" />);
+    await waitFor(() => expect(seen.body).toBe("Other line\n"));
+    await act(async () => answer());
+    await waitFor(async () => expect((await vault.read("library/notes.md")).text).toContain("Typed just before leaving"));
+    expect((await vault.read("library/other.md")).text).toBe(other);
+    expect(seen.body).toBe("Other line\n");
+  });
+
   it("shows a page renamed while it was hidden, without an error", async () => {
     const vault = new MemoryVault({ "library/notes.md": PAGE });
     const seen: { body?: string; error?: string | null; errors: string[] } = { errors: [] };

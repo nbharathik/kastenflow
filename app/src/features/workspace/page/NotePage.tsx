@@ -46,7 +46,7 @@ import { usePageHeader } from "./use-page-header";
 import { useMentionSync } from "./use-mention-sync";
 import { usePageLinks } from "./use-page-links";
 import { onAhead } from "./ahead";
-import { parseAhead } from "../../pages/editor/warm";
+import { forgetPages, parseAhead } from "../../pages/editor/warm";
 import { keepLayout, readLayout, setLayout, shownLayout, takeLayout, usePageLayouts } from "./page-layout";
 import { inProject, placeLabel } from "./place-label";
 import { SourcePanel } from "./SourcePanel";
@@ -71,6 +71,8 @@ const StudioView = lazy(() => import("../../studio/StudioView").then((m) => ({ d
 
 // What is read ahead of a click is sorted out ahead of it too.
 onAhead(parseAhead);
+// What is remembered of pages is of the vault they are in.
+useWorkspace.subscribe((now, was) => now.client !== was.client && forgetPages());
 
 const FONTS: Record<PageFont, string> = {
   default: "var(--notion-font)",

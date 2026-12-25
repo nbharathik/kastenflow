@@ -134,6 +134,13 @@ export const ENTRIES: SettingEntry[] = [
   ...make(
     "ai",
     [
+      ["button", "Show the AI button", "A round button at the lower right of the window that opens the chat over your page. Off, the chat has its button at the top right.", "ai button chat pop-up icon corner hide floating assistant"],
+      [
+        "form",
+        "Open the chat",
+        "Over the page: a small window in a corner that leaves the page as it is. At the side: a column beside the page. You can change it in the chat too; in a narrow window it is always over the page.",
+        "pop-up popup side dock column floating panel chat size",
+      ],
       [
         "selectedText",
         "Selected text",

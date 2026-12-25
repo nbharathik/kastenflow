@@ -5,8 +5,9 @@
 // opens as fast as the rest, in an editor that is there already.
 
 import { openIn } from "./crepe";
+import { forgetUndo } from "./kept-undo";
 import { milkdownCodec } from "./milkdown-codec";
-import { parsed } from "./parsed";
+import { forgetParsed, parsed } from "./parsed";
 import { editorReady, giveBack, readingEditor, takeEditor } from "./pool";
 import { openNote } from "./session";
 
@@ -75,4 +76,10 @@ export function parseAhead(body: string): void {
   if (body.length > AHEAD_CHARS) return;
   const crepe = readingEditor();
   if (crepe) parsed(milkdownCodec(crepe.editor.ctx), body, true);
+}
+
+/** Forgets the text and the undo of the pages that were open: another vault is opened. */
+export function forgetPages(): void {
+  forgetParsed();
+  forgetUndo();
 }
