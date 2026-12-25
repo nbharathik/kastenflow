@@ -1,5 +1,4 @@
-// A whiteboard's own keys and gestures: the board's list (BoardHelp) and the
-// sheet of all keys both read them here.
+// A whiteboard's own keys and gestures, for the sheet of all keys.
 
 import type { KeyTable } from "./sheet";
 
