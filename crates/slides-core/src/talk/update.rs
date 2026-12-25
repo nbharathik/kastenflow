@@ -65,6 +65,9 @@ struct Held<'a> {
     let_go: bool,
 }
 
+/// Whether some slides of the deck are those of a section of the page.
+type Rule<'a> = &'a dyn Fn(&Held, &Section) -> bool;
+
 /// One section of the page as it is now: the slides `from..to` of the plan.
 struct Section {
     name: Name,
@@ -229,7 +232,7 @@ pub(crate) fn matched(deck: &Deck, page: &str, plan: Vec<TalkSlide>) -> Matched 
     };
     // The same heading: first the ones that also say what they said, since a heading added above another with the same
     // words moves its number; then by number; then whatever is left with those words.
-    let rules: [&dyn Fn(&Held, &Section) -> bool; 4] = [
+    let rules: [Rule; 4] = [
         &|h, s| h.name == s.name && unchanged(h, s),
         &|h, s| h.name.0 == s.name.0 && unchanged(h, s),
         &|h, s| h.name == s.name,
