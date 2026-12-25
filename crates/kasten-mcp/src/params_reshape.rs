@@ -72,8 +72,8 @@ pub struct OrganiseProjectArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct FindToolsArgs {
-    /// What you want to do in a few words ("merge two notes"), a group's name ("slides"), or names of tools, to
-    /// see their arguments. Leave it out for the list of groups.
+    /// What you want to do ("merge two notes"), a group ("slides"), or names of tools, to see their arguments.
+    /// Without it: the groups.
     pub query: Option<String>,
 }
 
@@ -81,10 +81,9 @@ pub struct FindToolsArgs {
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
 pub struct UseToolArgs {
-    /// The tool's name, as find_tools gave it.
+    /// As find_tools gave it.
     #[serde(alias = "name")]
     pub tool: String,
-    /// Its arguments.
     #[serde(default, alias = "args", alias = "input")]
     pub arguments: Value,
 }
