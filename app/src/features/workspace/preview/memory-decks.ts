@@ -2,7 +2,7 @@
 // with the hash they were read with, and decks in the trash. Inside the app
 // the core does this (kasten-core's deck module and engine/decks.rs).
 
-import type { DeckFile, DeckInfo, DeckSaved, DecksSaved, NoteFile, SaveDecksRequest, Trashed } from "../../../lib/vault/types";
+import type { DeckFile, DeckInfo, DeckSaved, DecksSaved, MathMacros, MathMacrosSaved, NoteFile, SaveDecksRequest, Trashed } from "../../../lib/vault/types";
 import { MemoryBoards } from "./memory-boards";
 import { contentHash, slugify, stamps } from "./vault-text";
 
@@ -107,6 +107,19 @@ export class MemoryDecks extends MemoryBoards {
     return Object.values(this.bibFiles)
       .map((text) => `${text}\n`)
       .join("");
+  }
+
+  async mathMacros(): Promise<MathMacros> {
+    const text = this.data.maths ?? "";
+    return { text, hash: text ? contentHash(text) : "" };
+  }
+
+  async saveMathMacros(baseHash: string, text: string): Promise<MathMacrosSaved> {
+    const file = await this.mathMacros();
+    if (file.text !== text && file.hash !== baseHash) return { kind: "changed", file };
+    this.data.maths = text;
+    this.persist();
+    return { kind: "saved", file: await this.mathMacros() };
   }
 
   async createDeck(title: string, project: string | null, text: string): Promise<string> {

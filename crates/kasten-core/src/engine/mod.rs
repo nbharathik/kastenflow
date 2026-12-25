@@ -82,6 +82,7 @@ mod link_checks;
 mod links;
 mod live_config;
 mod marks;
+mod math_macros;
 mod ops;
 mod page_edit;
 mod parity;

@@ -22,6 +22,7 @@ pub mod imports;
 pub mod info;
 pub mod journals;
 pub mod marks;
+pub mod maths;
 pub mod meta;
 pub mod notes;
 pub mod projects;

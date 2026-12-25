@@ -4,11 +4,13 @@
 
 import "./math.css";
 
+import { onMathCommands } from "@kasten-slides/animation/maths";
 import type { Node } from "@milkdown/kit/prose/model";
 import { Plugin, TextSelection } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@milkdown/kit/prose/view";
 import { $prose, $view } from "@milkdown/kit/utils";
 
+import { openMathsDialog } from "../../../maths/commands";
 import { el } from "../ui/dom";
 import { composing } from "../ui/ime";
 import { EDIT_FORMULA } from "./inline-picked";
@@ -30,6 +32,7 @@ function draw(host: HTMLElement, tex: string, displayMode: boolean): void {
 class MathInlineView implements NodeView {
   readonly dom: HTMLElement;
   private editor: HTMLElement | null = null;
+  private readonly unwatch: () => void;
 
   constructor(
     private node: Node,
@@ -39,6 +42,7 @@ class MathInlineView implements NodeView {
     this.dom = el("span", "kasten-math", { contentEditable: "false" });
     this.dom.title = "Edit the equation";
     draw(this.dom, String(node.attrs.value), false);
+    this.unwatch = onMathCommands(() => draw(this.dom, String(this.node.attrs.value), false));
     this.dom.addEventListener("mousedown", (event) => {
       event.preventDefault();
       this.open();
@@ -72,6 +76,7 @@ class MathInlineView implements NodeView {
   }
 
   destroy(): void {
+    this.unwatch();
     this.close(false);
   }
 
@@ -82,7 +87,14 @@ class MathInlineView implements NodeView {
     const field = el("input", "kasten-math-field", { type: "text", value: String(this.node.attrs.value), spellcheck: false, placeholder: "E = mc^2" });
     field.setAttribute("aria-label", "Equation in TeX");
     const hint = el("span", "kasten-math-hint", { textContent: "Enter" });
-    editor.append(field, hint);
+    const own = el("button", "kasten-math-own", { type: "button", textContent: "My commands…", title: "Maths commands of your own, for every page and slide" });
+    // The field keeps the caret until the commands are open.
+    own.addEventListener("mousedown", (event) => event.preventDefault());
+    own.addEventListener("click", () => {
+      this.close(true);
+      openMathsDialog();
+    });
+    editor.append(field, own, hint);
     document.body.append(editor);
     this.editor = editor;
     this.dom.classList.add("is-open");
@@ -143,6 +155,7 @@ class MathBlockView implements NodeView {
   readonly dom: HTMLElement;
   readonly contentDOM: HTMLElement;
   private readonly preview: HTMLElement;
+  private readonly unwatch: () => void;
 
   constructor(
     private node: Node,
@@ -156,6 +169,7 @@ class MathBlockView implements NodeView {
     this.preview = el("div", "kasten-math-preview", { contentEditable: "false" });
     this.dom.append(source, this.preview);
     draw(this.preview, node.textContent, true);
+    this.unwatch = onMathCommands(() => draw(this.preview, this.node.textContent, true));
     // A click on the drawing edits the TeX, with the caret at its end.
     this.preview.addEventListener("mousedown", (event) => {
       event.preventDefault();
@@ -172,6 +186,10 @@ class MathBlockView implements NodeView {
     if (node.textContent !== this.node.textContent) draw(this.preview, node.textContent, true);
     this.node = node;
     return true;
+  }
+
+  destroy(): void {
+    this.unwatch();
   }
 
   ignoreMutation(mutation: { target: globalThis.Node }): boolean {

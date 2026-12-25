@@ -3,6 +3,7 @@
 // couple of seconds. When it says goodbye the window goes back to waiting for a show and asks again; when it goes quiet the slide, the
 // notes and the timer stay, with a line that says so.
 
+import { setMathCommands } from "@kasten-slides/animation/maths";
 import type { Deck } from "@kasten-slides/wasm";
 import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -167,6 +168,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   useEffect(() => {
     const stop = sync.subscribe((message) => {
       if (message.type === "deck") {
+        if (message.maths !== undefined) setMathCommands(message.maths);
         heard(true);
         setEnded(false);
         refuse(false);

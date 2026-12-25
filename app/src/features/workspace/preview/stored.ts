@@ -34,6 +34,8 @@ export interface Stored {
   sidecars?: Record<string, string>;
   /** Saved collections (`views/*.yaml`) by path. */
   views?: Record<string, string>;
+  /** The person's own maths commands (`templates/macros.tex`). */
+  maths?: string;
   config?: VaultConfig;
 }
 

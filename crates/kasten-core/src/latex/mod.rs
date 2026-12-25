@@ -20,6 +20,7 @@ mod log;
 #[cfg(test)]
 mod log_tests;
 mod log_text;
+mod macros;
 mod map;
 mod save;
 mod sent;
@@ -43,6 +44,7 @@ pub use from_markdown::{Converted, Mode, escape_text, markdown_to_latex, page_to
 pub use last_build::{LastBuild, MAX_LOG_BYTES};
 pub(crate) use last_build::{is_link, read as read_last_build};
 pub use log::{Diagnostic, Severity, parse_log, parse_log_bytes};
+pub use macros::{MACROS_FILE, MACROS_NAME, MAX_MACROS_BYTES, MathMacros, MathMacrosSaved};
 pub use map::{DocumentMap, document_map, render as render_map};
 pub(crate) use save::{Plan, conflict_path, plan};
 pub use save::{SourceFile, SourceSaved};

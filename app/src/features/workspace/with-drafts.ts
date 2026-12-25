@@ -111,6 +111,8 @@ const RULES = {
   removeLibraryLayout: "pass",
   brandKit: "pass",
   saveBrandKit: "pass",
+  mathMacros: "pass",
+  saveMathMacros: "pass",
   diagrams: "pass",
   diagram: "pass",
   diagramPreview: "pass",

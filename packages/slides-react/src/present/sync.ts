@@ -33,8 +33,8 @@ export type PresentMessage =
   | { type: "ink"; ink: InkEvent }
   /** The presenter's window has opened and wants the deck. */
   | { type: "hello" }
-  /** The deck as the audience sees it, the addresses of its pictures, and where the audience is. `since` is when the presentation began (milliseconds). */
-  | { type: "deck"; deck: Deck; images: Record<string, string>; state: RevealState; since: number }
+  /** The deck as the audience sees it, the addresses of its pictures, and where the audience is. `since` is when the presentation began (milliseconds), `maths` the person's own maths commands. */
+  | { type: "deck"; deck: Deck; images: Record<string, string>; state: RevealState; since: number; maths?: string }
   | { type: "state"; state: RevealState }
   /** The talk was started as a rehearsal: the presenter's view starts timing it. Said again with every deck, so a window that opens late hears it. */
   | { type: "rehearse" }
@@ -120,7 +120,7 @@ export function readMessage(data: unknown): PresentMessage | null {
       const state = readState(message.state);
       const deck = message.deck as Deck | undefined;
       if (!state || !deck || !Array.isArray(deck.slides) || typeof message.images !== "object" || message.images === null || !isNumber(message.since)) return null;
-      return { type: "deck", deck, images: message.images as Record<string, string>, state, since: message.since };
+      return { type: "deck", deck, images: message.images as Record<string, string>, state, since: message.since, ...(typeof message.maths === "string" ? { maths: message.maths } : {}) };
     }
     default:
       return null;

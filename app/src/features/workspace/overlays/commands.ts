@@ -21,6 +21,7 @@ import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
 import { searchLibrary } from "../../library/request";
 import { pickPdfs } from "../../sources/import";
+import { openMathsDialog } from "../../maths/commands";
 import { openCompare } from "../../sources/compare/compare-state";
 import { openAddPaper } from "../../references/add-state";
 import { insertCitation } from "../../pages/editor/cite/registry";
@@ -100,6 +101,7 @@ export const COMMANDS: Command[] = [
   { id: "references", label: "Go to References", words: "bibliography citations bibtex papers zotero doi arxiv cite sources library", run: () => workspace().go({ view: "references" }) },
   { id: "add-paper", label: "Add a paper…", words: "reference bibtex doi arxiv citation cite paste bibliography new", run: () => openAddPaper() },
   { id: "insert-citation", label: "Insert citation…", words: "insert cite reference bibliography pandoc [@ paper source", run: () => void insertCitation() },
+  { id: "maths-commands", label: "Your maths commands…", words: "latex macros newcommand formulas katex equation shortcuts define", run: () => openMathsDialog() },
   { id: "compare-papers", label: "Compare papers…", words: "comparison table synthesis literature review sources outline evidence", run: () => openCompare() },
   { id: "graph", label: "Open graph", words: "go to links network map connections backlinks orphans ghosts missing pages", run: () => workspace().go({ view: "graph" }) },
   { id: "graph-page", label: "Graph around this page", words: "local links neighbours network connections", needs: "place", run: () => onOpenPlace((place) => workspace().openRight({ view: "graph", path: place.path })) },

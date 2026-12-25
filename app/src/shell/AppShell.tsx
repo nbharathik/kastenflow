@@ -45,6 +45,7 @@ import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
+import { useMathsDialog } from "../features/maths/commands";
 import { usePaperDialog } from "../features/references/add-state";
 import { useCompareDialog } from "../features/sources/compare/compare-state";
 import { OpenMenuHost } from "./open-menu";
@@ -73,6 +74,8 @@ const SlidesOverlays = lazy(() => import("../features/slides/SlidesOverlays"));
 const AllowGenerator = lazy(() => import("../features/slides/generator/AllowDialog"));
 // "Add a paper" and "Compare papers" load when one is asked for.
 const ResearchOverlays = lazy(() => import("../features/references/ResearchOverlays"));
+// "Your maths commands" loads KaTeX, for its drawings, when it is asked for.
+const MathsDialog = lazy(() => import("../features/maths/MathsDialog"));
 // "Export a project" (a bundle in a folder) loads when it is asked for.
 const ExportProject = lazy(() => import("../features/projects/export/ExportProject"));
 // The question before a project goes to the trash, with all that would go.
@@ -135,6 +138,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const numbering = useSlideNumbers((s) => s.open);
   const slidesDialog = storyboarding || numbering;
   const addingPaper = usePaperDialog((s) => s.request !== null);
+  const writingMaths = useMathsDialog((s) => s.open);
   const comparing = useCompareDialog((s) => s.request !== null);
   const exporting = useExportRequest((s) => s.request !== null);
   const trashing = useTrashRequest((s) => s.request !== null);
@@ -299,6 +303,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {(addingPaper || comparing) && (
         <Suspense fallback={null}>
           <ResearchOverlays />
+        </Suspense>
+      )}
+      {writingMaths && (
+        <Suspense fallback={null}>
+          <MathsDialog />
         </Suspense>
       )}
       {exporting && (

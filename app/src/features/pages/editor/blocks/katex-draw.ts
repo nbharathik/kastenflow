@@ -4,8 +4,10 @@
 // runs out of room laying it out, which takes the whole window with it. Both
 // are shown as they are written instead.
 
+import { hasMathMacros, mathMacros } from "@kasten-slides/animation/maths";
 import katex from "katex";
 
+import { ensureMathCommands } from "../../../maths/commands";
 import { KATEX } from "./katex-limits";
 
 /** The most elements inside one another in a formula. A formula people write stays far under it;
@@ -33,11 +35,15 @@ function deeperThan(root: Element, most: number): boolean {
 /** Draws `tex` into `host`. Whether it could be drawn as meant: if not, KaTeX
  * shows what is wrong with it, or it stands there as it is written. */
 export function drawTex(host: HTMLElement, tex: string, displayMode: boolean): boolean {
-  for (const throwOnError of [true, false]) {
+  void ensureMathCommands();
+  const own = hasMathMacros();
+  // With the person's own commands first; a formula that defines one of them for itself is drawn without them.
+  const tries = [{ throwOnError: true, macros: own }, ...(own ? [{ throwOnError: true, macros: false }] : []), { throwOnError: false, macros: own }];
+  for (const { throwOnError, macros } of tries) {
     // Made beside the page first: nothing is laid out before its depth is known.
     const made = document.createElement("span");
     try {
-      katex.render(tex, made, { ...KATEX, displayMode, throwOnError });
+      katex.render(tex, made, { ...KATEX, displayMode, throwOnError, macros: macros ? mathMacros() : {} });
     } catch {
       continue;
     }

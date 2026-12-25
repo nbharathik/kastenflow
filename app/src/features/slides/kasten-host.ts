@@ -12,6 +12,7 @@ import type { VaultClient } from "../../lib/vault/types";
 import { coverWindow } from "../browser/cover";
 import { holdForShow } from "../browser/show";
 import { diagramRevision, drawDiagramPicture, editDiagramPicture, pickDiagramPicture, watchDiagrams } from "../diagrams/slides";
+import { ensureMathCommands } from "../maths/commands";
 import { usePrefs } from "../workspace/prefs";
 import { contentHash } from "../workspace/preview/vault-text";
 import { AiTab } from "./AiTab";
@@ -41,6 +42,8 @@ export interface KastenHost extends SlidesHost {
 /** A host for the deck at `path`, whose text was read with `hash`. */
 export function kastenHost(client: VaultClient, path: string, hash: string, notify: (message: string, how?: "failed") => void): KastenHost {
   let base = hash;
+  // The formulas of the deck take the person's own commands.
+  void ensureMathCommands();
   return {
     deckPath: path,
     // The assistant tab: Kasten's chat, told which slide and elements are selected.

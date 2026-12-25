@@ -59,7 +59,8 @@ pub fn area_of(path: &str) -> Option<RevisionArea> {
         Some(RevisionArea::Boards)
     } else if has(".deck") || has(".drawio") || has(".drawio.svg") {
         Some(RevisionArea::Decks)
-    } else if has(".bib") {
+    } else if has(".bib") || lower == crate::latex::MACROS_FILE {
+        // The maths commands ride along: like the works cited, they are read by what is drawn, not listed.
         Some(RevisionArea::References)
     } else if lower.starts_with("tags/") && has(".yaml") {
         Some(RevisionArea::Tags)

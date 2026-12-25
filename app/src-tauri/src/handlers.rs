@@ -344,6 +344,8 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::decks::remove_library_layout,
         commands::brand::read_brand_kit,
         commands::brand::save_brand_kit,
+        commands::maths::math_macros,
+        commands::maths::save_math_macros,
         // --- browser
         browser::browser_open,
         browser::browser_bounds,

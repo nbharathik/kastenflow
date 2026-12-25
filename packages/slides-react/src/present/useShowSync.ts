@@ -3,6 +3,7 @@
 // editing, what changed in the deck. The two follow each other, play the same videos together, show each other's laser and ink, and the
 // show says every 2 s that it is there.
 
+import { mathCommandsText } from "@kasten-slides/animation/maths";
 import { type Deck, referencesVersion, subscribeReferences } from "@kasten-slides/wasm";
 import type { RevealApi } from "reveal.js";
 import { type MutableRefObject, useEffect, useRef, useSyncExternalStore } from "react";
@@ -57,7 +58,7 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, sinc
       const shown = withCitationsWritten(now);
       const images = imagesOf(shown, urls);
       maker.current.reset(shown, images);
-      sync.post({ type: "deck", deck: shown, images, state: { ...reveal.getState(), white: latest.current.store.getSnapshot().white, ended: over.getSnapshot().ended }, since: since.current });
+      sync.post({ type: "deck", deck: shown, images, state: { ...reveal.getState(), white: latest.current.store.getSnapshot().white, ended: over.getSnapshot().ended }, since: since.current, maths: mathCommandsText() });
       // Said with every deck: the presenter's window may open after the talk began, or be loaded again in the middle of it, and then has what
       // it would have had from the start.
       if (rehearse) sync.post({ type: "rehearse" });
