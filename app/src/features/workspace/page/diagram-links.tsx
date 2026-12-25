@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import { lazyNow } from "../../../lib/lazy-now";
 import type { NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
+import { Wait } from "../../../ui/Wait";
 import { projectTitle } from "../../boards/store";
 import { newDiagram } from "../../diagrams/actions";
 import { useDiagrams } from "../../diagrams/store";
@@ -40,7 +41,7 @@ export function diagramLinks(_client: VaultClient, page: () => NoteMeta | undefi
       const root = createRoot(host);
       root.render(
         <ViewBoundary place={path}>
-          <LazyDiagramEmbed waiting={<p className="px-3 py-6 text-center text-13 text-muted">Opening the diagram…</p>} path={path} />
+          <LazyDiagramEmbed waiting={<Wait className="py-6 text-center" label="Opening the diagram" />} path={path} />
           <UpdatedBadge kind="diagram" path={path} />
         </ViewBoundary>,
       );

@@ -10,6 +10,7 @@ import { keepPane, keepYesterday } from "./earlier";
 import { settleStats } from "./note-stats";
 import { openKind, opensBesideStack } from "./open-kind";
 import { followLeft, startAnew } from "./page/left-at";
+import { followTyped } from "./page/typed-spots";
 import { followPins } from "../home/home-pins";
 import { followWorked } from "./worked";
 import { forgetPlaceState, placeIn } from "./place-state";
@@ -287,6 +288,7 @@ export function layoutSlice(set: Set, get: Get) {
         followOnBoards(moves);
         if (layout !== get().layout) apply(layout);
         followLeft(moves);
+        followTyped(moves);
         followWorked(moves);
         followPins(moves);
         const stack = get().stack.map((p) => moves.get(p) ?? p);

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useShallow } from "zustand/shallow";
 
 import { lazyNow } from "../../../lib/lazy-now";
+import { ErrorState } from "../../../ui/States";
 import { useShell } from "../../../lib/store";
 import { holdForShow } from "../../browser/show";
 import { useOverWindow } from "../../../lib/use-over-window";
@@ -18,6 +19,7 @@ import { ClashLine } from "../../clashes/ClashLine";
 import { useHighlighter } from "../../annotations/highlight-actions";
 import { HighlightPopHost } from "../../annotations/HighlightPopHost";
 import { useTextHighlights } from "../../annotations/use-text-highlights";
+import { PageComments } from "../../pages/comments/PageComments";
 import type { LinkHow } from "../../pages/editor/links";
 import { PageEditor, type PageEditorHandle } from "../../pages/editor/PageEditor";
 import { PageHeader } from "../../pages/page/PageHeader";
@@ -125,12 +127,14 @@ export function NotePage({
   const own = useTabId();
   /** The tab whose page this is; a page in a peek, a card or a feed is not a place of its own. */
   const tab = compact || headless || peek ? null : own;
-  const { loaded, restart, error, conflict, dismissConflict, session, reload } = useNoteSession(client, path, tab);
   const place = useLookPlace();
   useLookEnds(compact || headless || peek ? null : place, path);
   const movedOn = useMovedOn(path);
-  if (error) return <p className="kasten-note-message">This page could not be opened: {error}</p>;
-  if (!loaded || !session.current) return <Wait view label="Opening the page" />;
+  const { loaded, restart, error, again, conflict, dismissConflict, session, reload } = useNoteSession(client, path, tab);
+  // A long wait can be left for the place before, in a tab that has one.
+  const canLeave = useWorkspace((s) => tab !== null && s.back.length > 0);
+  if (error) return <ErrorState title="This page could not be opened" message={error} safe="Nothing in the vault was changed." onRetry={again} />;
+  if (!loaded || !session.current) return <Wait view label="Opening the page" onCancel={canLeave ? () => useWorkspace.getState().goBack() : undefined} />;
   return (
     <LoadedPage
       key={loaded.version}
@@ -346,6 +350,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} client={client} body={typed} />}
         </div>
+        {!compact && !session.path.startsWith("templates/") && <PageComments client={client} path={session.path} pageKey={pageKey} editor={editor} ready={editorReady} />}
         {suggested && (
           <SuggestionBar path={session.path} editor={editor} ready={editorReady} typed={typed} />
         )}

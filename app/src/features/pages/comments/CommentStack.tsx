@@ -7,16 +7,10 @@ import "./comments.css";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { brief } from "../../annotations/brief";
-import { versionTime } from "../../panel/history/versions";
 import { commentDraft, commentSent, setCommentDraft, useCommentDraft, writeCommentDrafts, type DraftPage } from "./comment-drafts";
-import { authorName, openIn, type PlacedComment } from "./comment-groups";
+import { authorName, openIn, saidAt, type PlacedComment } from "./comment-groups";
 import { useAddFocus } from "./focus-add";
 import { Words } from "../../../ui/Words";
-
-function when(created: string | null): string | null {
-  const time = created ? Date.parse(created) : Number.NaN;
-  return Number.isFinite(time) ? versionTime(time) : null;
-}
 
 interface ItemProps {
   item: PlacedComment;
@@ -29,10 +23,10 @@ interface ItemProps {
 }
 
 function CommentItem({ item, onResolve, onShow, onAttach, attachTitle }: ItemProps) {
-  const { comment, place } = item;
+  const { comment, answers = [], place } = item;
   const author = authorName(comment.author);
   const resolved = Boolean(comment.resolved);
-  const time = when(comment.created);
+  const time = saidAt(comment.created);
   const quote = comment.anchor.quote;
   const found = "range" in place && place.range !== null;
   return (
@@ -53,6 +47,16 @@ function CommentItem({ item, onResolve, onShow, onAttach, attachTitle }: ItemPro
           <p className="kasten-comment-quote">“{brief(quote)}”</p>
         ))}
       <p className="kasten-comment-text">{comment.text}</p>
+      {answers.length > 0 && (
+        <ul className="kasten-comment-answers" aria-label="Answers">
+          {answers.map((answer) => (
+            <li key={answer.id}>
+              <span className="kasten-comment-author">{authorName(answer.author).name}</span>
+              <p className="kasten-comment-text">{answer.text}</p>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="kasten-comment-actions">
         {resolved ? (
           <button type="button" className="kasten-comment-btn" onClick={() => onResolve(false)}>

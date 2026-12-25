@@ -48,6 +48,8 @@ export interface Stepped {
   did: boolean;
   /** What it left alone, because somebody changed it since. */
   kept: Kept[];
+  /** The things it put on the board again. */
+  back?: string[];
   /** Notes were made or put away with it. */
   notes?: boolean;
 }
@@ -183,7 +185,8 @@ export class BoardHistory {
       const applied = await this.queue.send(settle(this.queue.doc), settle);
       this.push(this.stacks[to], applied, { beside: entry.beside });
       if (from === "undo") await entry.beside?.undone();
-      return { did: applied.changes.length > 0, kept, ...(applied.turned ? { notes: true } : {}) };
+      const back = applied.changes.flatMap((change) => (change.kind === "restore" ? change.nodes.map((node) => String(node.id)) : []));
+      return { did: applied.changes.length > 0, kept, ...(back.length > 0 ? { back } : {}), ...(applied.turned ? { notes: true } : {}) };
     } catch (err) {
       // It did not happen, so it is there to try again, unless it can never work: then it would only bar the steps before it.
       if (entry.changes.every((change) => settable(change, entry.left))) this.putBack(from, entry);

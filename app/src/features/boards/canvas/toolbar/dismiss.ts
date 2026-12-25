@@ -15,15 +15,13 @@ export function useDismiss(open: boolean, root: RefObject<HTMLElement | null>, c
   }, [open, root, close, panel]);
 }
 
-/** Escape in an open panel closes it and goes back to the button it opened from; the board does not hear it. */
+/** Escape in an open panel closes it, and the board does not hear it. */
 export function closeOnEscape(open: boolean, close: () => void) {
-  return (event: ReactKeyboardEvent<HTMLElement>) => {
+  return (event: ReactKeyboardEvent) => {
     if (!open || event.key !== "Escape") return;
     event.stopPropagation();
     event.preventDefault();
-    const button = event.currentTarget.querySelector<HTMLElement>("button[aria-expanded='true']");
     close();
-    button?.focus({ preventScroll: true });
   };
 }
 
@@ -53,4 +51,19 @@ export function focusFirst(panel: HTMLElement | null): void {
 /** Hands the keys back to the board, as it was after a panel's choice. */
 export function focusBoard(from: Element | null): void {
   from?.closest<HTMLElement>(".kasten-board")?.focus({ preventScroll: true });
+}
+
+/** The keys in a bar over something chosen: the arrows go along it, Escape goes back to the board. */
+export function inBar(event: ReactKeyboardEvent<HTMLElement>): void {
+  if (event.key !== "Escape") return moveAlong(event);
+  event.preventDefault();
+  event.stopPropagation();
+  focusBoard(event.currentTarget);
+}
+
+/** Closes a panel and gives the focus back to the button that opened it. */
+export function backToButton(root: HTMLElement | null, close: () => void): void {
+  const button = root?.querySelector<HTMLElement>("[aria-expanded='true']");
+  close();
+  button?.focus({ preventScroll: true });
 }

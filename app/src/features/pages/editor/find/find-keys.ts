@@ -41,7 +41,15 @@ export function useFindKeys(root: RefObject<HTMLElement | null>, crepe: RefObjec
         opened: (was?.opened ?? 0) + 1,
       }));
     };
+    // The editor of a code block would open a search of its own, for that block alone: the page's comes first.
+    const inCode = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest(".cm-editor")) onKey(event);
+    };
+    document.addEventListener("keydown", inCode, true);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", inCode, true);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [root, crepe, open]);
 }

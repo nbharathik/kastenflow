@@ -41,7 +41,7 @@ const { sampleGitHub } = await loader.ssrLoadModule("/src/fake/sample.ts");
 const hub = sampleGitHub(new Date());
 hub.options.token = TOKEN;
 
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".txt": "text/plain" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".txt": "text/plain", ".wasm": "application/wasm" };
 /** Makes the next page the server gives a new version. */
 let newer = false;
 const asked = [];
@@ -191,8 +191,29 @@ try {
   // A file that is no note is found by its name.
   await tab("Search");
   await page.getByLabel("Search your notes").fill("tool use");
-  await layer().getByText("Slides, on your computer").waitFor();
+  await layer().getByText("Slides", { exact: true }).waitFor();
   check("slides in the library are found by name", true);
+  check("nothing that draws slides is loaded before a deck is opened", !asked.some((path) => path.includes("/deck/")));
+  await layer().getByText("Slides", { exact: true }).click();
+  const slides = page.frameLocator(".deck-frame iframe");
+  await layer().getByText(/^1 of \d+$/).waitFor({ timeout: 30_000 });
+  await slides.locator("section").first().locator(".slide").waitFor();
+  check("a deck says what is on its slides", (await layer().locator(".outline li").count()) === (await slides.locator("section").count()));
+  await page.waitForTimeout(600);
+  await shot("20-deck");
+  await layer().getByRole("button", { name: "The next slide" }).click();
+  await layer().getByText(/^2 of \d+$/).waitFor();
+  await layer().getByRole("button", { name: "As large as the screen" }).click();
+  await shot("21-deck-large");
+  await page.setViewportSize({ width: 780, height: 390 });
+  await page.waitForTimeout(500);
+  const whole = await layer().locator(".deck-frame").boundingBox();
+  check("a large slide fills the screen", whole.x === 0 && whole.y === 0 && whole.width === 780 && whole.height === 390, JSON.stringify(whole));
+  check("turning the phone keeps the slide", await layer().getByText(/^2 of \d+$/).isVisible());
+  await shot("22-deck-turned");
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.keyboard.press("Escape");
+  await page.goBack();
   await page.getByLabel("Search your notes").fill("");
   await tab("Quick note");
 

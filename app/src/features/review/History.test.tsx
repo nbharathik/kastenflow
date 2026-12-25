@@ -211,6 +211,7 @@ describe("History", () => {
 
     fireEvent.click(await within(panel).findByRole("button", { name: "Undo session" }));
     const ask = within(panel).getByRole("alertdialog", { name: "Undo this session?" });
+    expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "Cancel" }));
     expect(ask.textContent).toContain(
       "Reverts this session's 2 changes as new commits. Later edits you made are kept; if one conflicts the undo stops and tells you.",
     );
@@ -271,10 +272,10 @@ describe("History", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Agent sessions/ }));
     const panel = screen.getByRole("tabpanel");
     fireEvent.click(await within(panel).findByRole("button", { expanded: false, name: /claude-code/ }));
-    expect(within(panel).getByText(/lifts this session's soft limits/).textContent).toContain("The refusals stay");
+    expect(within(panel).getByText(/this session's changes do not wait for you/).textContent).toContain("Locked notes, templates, hidden folders and very large writes stay protected");
     await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Trust for an hour" })));
     expect(trust).toHaveBeenCalledWith("S1", 60);
-    expect(await screen.findByText(/soft limits are lifted, the refusals still apply/)).toBeTruthy();
+    expect(await screen.findByText(/its big changes no longer wait for you/)).toBeTruthy();
     // It comes from the vault, so it is still there when the view is opened anew.
     expect(await within(panel).findByText(/Trusted until/)).toBeTruthy();
     await act(async () => fireEvent.click(within(panel).getByRole("button", { name: "Stop trusting" })));

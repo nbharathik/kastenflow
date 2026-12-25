@@ -9,6 +9,7 @@ import { useEffect, useId, useState } from "react";
 
 import { AGENT_MODES, type AgentMode, type ProjectSummary } from "../../../../lib/vault/types";
 import { Button } from "../../../../ui/Button";
+import { Wait } from "../../../../ui/Wait";
 import { boxOf, MODE_NAMES, MODE_SENTENCES, TIME_BOXES, untilWords } from "../../../agents/policy";
 import { useAgentMode } from "../../../agents/store";
 import { useWorkspace } from "../../store";
@@ -67,7 +68,7 @@ export function AgentModeSettings() {
           ))}
         </div>
       </Block>
-      {!view && !error && <Note>Reading how much agents may do…</Note>}
+      {!view && !error && <Wait label="Reading how much agents may do" />}
       {error && (
         <Note tone="danger">
           Could not read how much agents may do: {error}{" "}

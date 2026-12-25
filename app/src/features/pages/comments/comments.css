@@ -285,6 +285,17 @@ button.kasten-comment-quote:hover {
   }
 }
 
+/* The answers to a comment, under it. */
+.kasten-comment-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0 0 0 0.625rem;
+  border-left: 2px solid var(--notion-line-soft);
+  list-style: none;
+}
+
 /* The place to write a comment. The button stands in the field, which keeps
    the room for it, so nothing moves as the first word is typed. */
 .kasten-comment-add {

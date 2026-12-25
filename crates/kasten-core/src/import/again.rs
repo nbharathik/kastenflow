@@ -186,7 +186,7 @@ pub(crate) fn find(
     let mut standing = HashMap::new();
     for (key, entry) in &mut entries {
         // A note is found by its id, wherever it was moved and whatever it is called now.
-        let mut here = kasten.root().join(&entry.path).is_file();
+        let mut here = kasten.vault().named_file(&entry.path).is_some();
         if !entry.id.is_empty() {
             let note = index
                 .by_id(&entry.id)?

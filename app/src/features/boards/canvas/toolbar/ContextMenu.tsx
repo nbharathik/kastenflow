@@ -4,7 +4,7 @@
 
 import { useReactFlow } from "@xyflow/react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 
 import { boardLink } from "../../../../lib/kasten-links";
 import { motionMs } from "../../../../lib/motion";
@@ -17,7 +17,7 @@ import { titleOf } from "../../../workspace/names";
 import { noteAt, projectFolder } from "../../../workspace/tree";
 import { FIT } from "../fit";
 import { useBoard, useBoardState } from "../context";
-import { layout, removeFromBoard, restyleEdge, setCardSize, setColor, stackNodes, toggleFold, toggleLock, wrapInSection } from "../state/gestures";
+import { layout, removeFromBoard, restyleEdge, restyleLine, setCardSize, setColor, stackNodes, toggleFold, toggleLock, wrapInSection } from "../state/gestures";
 import { makeNotes, makeStickies, makeTodos, stickiesOf } from "../state/convert";
 import { openExport } from "../state/picture/open";
 import { copySelection, duplicateSelection } from "../state/clipboard";
@@ -28,7 +28,9 @@ import { pasteHere } from "../state/paste";
 import { present } from "../state/present";
 import { select, type Menu } from "../state/store";
 import { ColorSwatches } from "./ColorSwatches";
+import { focusBoard, focusFirst } from "./dismiss";
 import { LayoutMenu } from "./LayoutMenu";
+import { LINES } from "./lines";
 import { isPagePath, withoutPageEnding } from "../../../../lib/vault/note-name";
 
 function Item({ label, hint, danger, onSelect }: { label: string; hint?: string; danger?: boolean; onSelect: () => void }) {
@@ -53,6 +55,14 @@ const STEPS: Record<string, (at: number, count: number) => number> = {
  * ends, with a row of colours as one stop; left and right go along the
  * colours. Tab closes the menu. */
 function moveFocus(event: ReactKeyboardEvent<HTMLElement>, close: () => void): void {
+  const asks = event.currentTarget.querySelector(".kasten-board-menu-confirm");
+  if (asks) {
+    // A question with two answers: every key that goes somewhere goes to the other one.
+    if (event.key !== "Tab" && !event.key.startsWith("Arrow")) return;
+    event.preventDefault();
+    const answers = [...asks.querySelectorAll<HTMLElement>("button")];
+    return answers.find((answer) => answer !== document.activeElement)?.focus({ preventScroll: true });
+  }
   if (event.key === "Tab") {
     event.preventDefault();
     close();
@@ -88,6 +98,8 @@ export function ContextMenu(view: ViewActions) {
   const board = useBoard();
   const menu = useBoardState((s) => s.menu);
   const panel = useRef<HTMLDivElement>(null);
+  /** Says which board the menu is of. */
+  const here = useRef<HTMLSpanElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const close = () => board.store.setState({ menu: null });
 
@@ -139,14 +151,18 @@ export function ContextMenu(view: ViewActions) {
     const before = document.activeElement as HTMLElement | null;
     panel.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus({ preventScroll: true });
     return () => {
-      if (!document.activeElement || document.activeElement === document.body) before?.focus({ preventScroll: true });
+      if (document.activeElement && document.activeElement !== document.body) return;
+      // The bar it was opened from may be gone, or drawn anew: the board has the keys then.
+      if (before?.isConnected && before !== document.body) before.focus({ preventScroll: true });
+      else focusBoard(here.current);
     };
   }, [open]);
 
-  if (!menu) return null;
+  const mark = <span ref={here} hidden />;
+  if (!menu) return mark;
   // On the page's body: the board contains its layout, which would make
   // it the frame for a fixed menu and clip it.
-  return createPortal(
+  const drawn = createPortal(
     <div
       ref={panel}
       role="menu"
@@ -163,6 +179,12 @@ export function ContextMenu(view: ViewActions) {
       <MenuItems menu={menu} close={close} view={view} />
     </div>,
     document.body,
+  );
+  return (
+    <>
+      {mark}
+      {drawn}
+    </>
   );
 }
 
@@ -230,6 +252,10 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
             <ColorSwatches value={edge.color ?? null} onPick={(color) => run(() => restyleEdge(board, edge.id, { color: color ?? "" }))()} />
           </div>
         )}
+        {LINES.filter(({ line }) => line !== (edge.line ?? "curve")).map(({ line, name }) => (
+          <Item key={line} label={name} onSelect={run(() => restyleLine(board, edge.id, { line: line === "curve" ? "" : line }))} />
+        ))}
+        <Item label={edge.dash ? "Solid line" : "Dashed line"} onSelect={run(() => restyleLine(board, edge.id, { dash: !edge.dash }))} />
         <Divider />
         <Item label="Delete connection" hint="Del" danger onSelect={run(() => removeFromBoard(board, [], [edge.id]))} />
       </>
@@ -247,7 +273,16 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
           Move “{confirm.title}” to the trash? Its cards stay on their boards, marked missing, until you restore it from the Trash or take them off.
         </p>
         <div className="flex justify-end gap-2">
-          <button type="button" className="kasten-button" onClick={() => setConfirm(null)} autoFocus>
+          <button
+            type="button"
+            className="kasten-button"
+            onClick={(event) => {
+              const list = event.currentTarget.closest<HTMLElement>("[role='menu']");
+              flushSync(() => setConfirm(null));
+              focusFirst(list);
+            }}
+            autoFocus
+          >
             Cancel
           </button>
           <button type="button" className="kasten-button is-danger" onClick={run(() => board.deps.trash(confirm.path).then(() => board.refresh()))}>

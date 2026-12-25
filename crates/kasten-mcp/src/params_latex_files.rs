@@ -46,7 +46,7 @@ pub struct LatexAppendArgs {
     pub text: String,
     /// The `hash` `latex_read` gave.
     pub base_hash: String,
-    /// Put the text right after this piece of the file, which must be in the file once (add some of the lines around it if it is not unique). The text goes at the end of the file when left out.
+    /// Right after this piece of the file, which must be in it once; else at the end of the file.
     pub after: Option<String>,
     /// Why.
     pub reason: Option<String>,

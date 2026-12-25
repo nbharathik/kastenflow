@@ -169,6 +169,16 @@ pub(crate) fn headings_at(body: &str) -> Vec<(String, usize)> {
         .collect()
 }
 
+/// The headings of `body` as they are written, each with where it starts.
+pub(crate) fn headings_in_order(body: &str) -> Vec<(String, usize)> {
+    Page::parse(body)
+        .blocks
+        .iter()
+        .filter(|b| b.kind == Kind::Heading)
+        .filter_map(|b| Some((b.heading_path.last()?.clone(), b.at.start)))
+        .collect()
+}
+
 /// The titles of the sections `body` has between its dividers, as comments
 /// name them: the first heading, else the first six words.
 pub(crate) fn section_titles(body: &str) -> Vec<String> {
