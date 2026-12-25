@@ -54,7 +54,7 @@ fn in_name(c: char) -> bool {
 /// `text` with the path `old` named `new` instead, where `old` is a whole
 /// path: not a part of a longer name, and not another file's (a deck beside a
 /// note of the same name, or a folder).
-pub(in crate::engine) fn renamed(text: &str, old: &str, new: &str) -> String {
+pub(crate) fn renamed(text: &str, old: &str, new: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find(old) {

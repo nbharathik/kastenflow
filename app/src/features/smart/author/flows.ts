@@ -84,7 +84,7 @@ export async function saveSmartTemplate(path: string, name: string, backend?: Au
   try {
     await flushPath(path);
     const saved = await (backend ?? tauriAuthorBackend).saveTemplate(path, name);
-    say(`Kept as “${saved.name}”. It is under Your templates when you start a new smart page.`);
+    say(`Kept as “${saved.name}”. It is under Yours when you start a new smart page.`);
     return true;
   } catch (err) {
     say(`The template could not be saved: ${sentence(err)}`);

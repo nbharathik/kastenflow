@@ -126,10 +126,6 @@ pub fn action(name: &str, input: &Value) -> Option<String> {
             text(input, "slide")
         ),
         "place_image" => format!("place a picture in {deck}"),
-        "place_animation" => format!(
-            "put an animation on slide {} of {deck}",
-            text(input, "slide")
-        ),
         "place_code_picture" => format!("draw a picture with code in {deck}"),
         "run_code_picture" => format!("run the code of a picture in {deck}"),
         "rerun_code_pictures" => format!("run the code pictures of {deck} again"),
@@ -184,7 +180,6 @@ fn verb(name: &str) -> &'static str {
         "merge_cells" => "Merged cells in",
         "unmerge_cells" => "Split merged cells in",
         "place_image" => "Placed a picture in",
-        "place_animation" => "Placed an animation in",
         "place_diagram" => "Placed a diagram in",
         "replace_asset" => "Swapped a picture in",
         "set_chart_data" => "Filled a chart in",

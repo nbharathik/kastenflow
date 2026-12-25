@@ -19,7 +19,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 export const changesWords = (count: number) => `${count} ${count === 1 ? "change" : "changes"}`;
 
 /** What kind of thing a staged file is, for its heading. */
-export const KIND_WORDS = { note: "Note", deck: "Deck", diagram: "Diagram", board: "Board", animation: "Animation" } as const;
+export const KIND_WORDS = { note: "Note", deck: "Deck", diagram: "Diagram", board: "Whiteboard", animation: "Animation" } as const;
 
 /** The files that cannot be put together with the vault as it is now. */
 export const staleOf = (view: ChangesView): FileChange[] => view.files.filter((file) => file.stale);

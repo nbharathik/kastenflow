@@ -4,9 +4,9 @@
 use std::sync::atomic::AtomicBool;
 
 use kasten_core::Kasten;
-use kasten_core::agent::{AgentOp, Session};
+use kasten_core::agent::Session;
 use serde_json::{Value, json};
-use slides_core::agent::{self, Image, ToolOutput};
+use slides_core::agent::{self, Image, ToolOutput, ToolSpec};
 
 use super::adapt;
 use super::store::{KastenStore, Request, Review, recorded_as};
@@ -152,9 +152,34 @@ pub(crate) fn call_in(
     writes: Writes,
     cancel: Option<&AtomicBool>,
     name: &str,
-    mut args: Value,
+    args: Value,
 ) -> Result<Reply, String> {
     let spec = adapt::find(name).ok_or_else(|| format!("tool not found: {name}"))?;
+    run(kasten, session, writes, cancel, spec, args)
+}
+
+/// Puts an animation on a slide or changes the one that is there, for the `animation` tool: `args` are those of
+/// slides-core's `place_animation`.
+pub(crate) fn place_animation(
+    kasten: &Kasten,
+    session: &Session,
+    writes: Writes,
+    cancel: Option<&AtomicBool>,
+    args: Value,
+) -> Result<Reply, String> {
+    let spec = adapt::place_animation();
+    run(kasten, Some(session), writes, cancel, spec, args)
+}
+
+fn run(
+    kasten: &Kasten,
+    session: Option<&Session>,
+    writes: Writes,
+    cancel: Option<&AtomicBool>,
+    spec: &ToolSpec,
+    mut args: Value,
+) -> Result<Reply, String> {
+    let name = spec.name.as_str();
     // Before anything is read or written: an argument the tool does not take would be dropped, and the call would do
     // something other than what was asked.
     if let Some(message) = unknown_argument(&spec.input_schema, &args) {
@@ -209,36 +234,6 @@ pub(crate) fn call_in(
     }
     let staged = matches!(writes, Writes::Staged(_));
     Ok(answered(out, spec.read_only, session, staged))
-}
-
-/// The change that puts a picture which is not kept yet on a slide, without making it: it goes into one change with the
-/// picture. `picture` is the path it will have and its bytes, `args` what `place_image` takes besides.
-pub(crate) fn placing(
-    kasten: &Kasten,
-    session: &Session,
-    writes: Writes,
-    picture: (&str, &[u8]),
-    mut args: Value,
-) -> Result<AgentOp, String> {
-    let (path, bytes) = picture;
-    args["src"] = json!(path);
-    let request = Request {
-        tool: "animation".to_owned(),
-        summary: "place an animation".to_owned(),
-        sent: args.to_string().len(),
-        project: None,
-    };
-    let mut store = KastenStore::new(kasten, Some(session), request);
-    if let Writes::Staged(set) = writes {
-        store = store.staged(set);
-    }
-    store.unkept = Some((path.to_owned(), bytes.to_vec()));
-    let done = agent::call(&mut store, "place_image", args);
-    match (store.placed.take(), done) {
-        (Some(op), _) => Ok(op),
-        (None, Err(error)) => Err(error.message),
-        (None, Ok(_)) => Err("The slide was left as it is".to_owned()),
-    }
 }
 
 #[cfg(test)]

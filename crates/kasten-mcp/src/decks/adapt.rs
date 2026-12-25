@@ -225,11 +225,18 @@ fn adapt(mut spec: ToolSpec) -> ToolSpec {
     spec
 }
 
+/// The one that is not listed: in a vault `animation` is the tool for animations everywhere, and runs this on a slide.
+pub(crate) const PLACE_ANIMATION: &str = "place_animation";
+
 /// Every deck tool, described for a vault.
 pub(crate) fn specs() -> &'static [ToolSpec] {
     static SPECS: OnceLock<Vec<ToolSpec>> = OnceLock::new();
     SPECS.get_or_init(|| {
-        let mut all: Vec<ToolSpec> = agent::tools().into_iter().map(adapt).collect();
+        let mut all: Vec<ToolSpec> = agent::tools()
+            .into_iter()
+            .filter(|tool| tool.name != PLACE_ANIMATION)
+            .map(adapt)
+            .collect();
         // The one tool only Kasten has, listed after the one it goes with.
         let at = all
             .iter()
@@ -243,6 +250,18 @@ pub(crate) fn specs() -> &'static [ToolSpec] {
 /// The deck tool called `name`.
 pub(crate) fn find(name: &str) -> Option<&'static ToolSpec> {
     specs().iter().find(|s| s.name == name)
+}
+
+/// What `animation` runs for an animation on a slide.
+pub(crate) fn place_animation() -> &'static ToolSpec {
+    static SPEC: OnceLock<ToolSpec> = OnceLock::new();
+    SPEC.get_or_init(|| {
+        agent::tools()
+            .into_iter()
+            .find(|tool| tool.name == PLACE_ANIMATION)
+            .map(adapt)
+            .expect("slides-core places animations")
+    })
 }
 
 /// Whether `name` is a deck tool.

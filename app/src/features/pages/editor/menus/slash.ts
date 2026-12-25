@@ -250,7 +250,7 @@ class SlashMenuView {
   private readActions(): void {
     void readActions().then((changed) => {
       if (!changed || !this.popover || this.query === null) return;
-      this.popover.setSections(sections(this.query, this.pick, choicesOf(this.ctx), this.offers()));
+      this.popover.setSections(sections(this.query, this.pick, choicesOf(this.ctx), this.offers()), true);
     });
   }
 
