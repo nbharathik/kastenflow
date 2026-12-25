@@ -27,6 +27,7 @@ export const GroupRow = memo(function GroupRow({ head, columns, pos, toggle, men
   return (
     <div
       role="row"
+      data-flip={`group:${head.id}`}
       aria-rowindex={pos + 2}
       aria-expanded={open}
       className="kasten-table-row kasten-table-group"
