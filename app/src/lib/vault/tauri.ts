@@ -247,7 +247,7 @@ export function tauriVault(label: string): VaultClient {
       const stop = listen<ImportProgress>("import-progress", (e) => heard(e.payload));
       return () => void stop.then((fn) => fn(), () => {});
     },
-    undoCommit: (commit) => invoke<Undone>("undo_commit", { commit }),
+    undoCommit: (commit, watched = false) => invoke<Undone>("undo_commit", { commit, watched }),
     findUnder: (root, spec, maxNotes) => invoke<NoteMatches[]>("find_under", { root, spec, maxNotes: maxNotes ?? null }),
     replaceUnder: (request) => invoke<Replaced>("replace_under", { request }),
     findWithin: (scope, spec, maxNotes) => invoke<NoteMatches[]>("find_within", { scope, spec, maxNotes: maxNotes ?? null }),

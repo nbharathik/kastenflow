@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import type { ChangedFile, CommitInfo } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
+import { undoImport } from "../import/job";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
@@ -93,6 +94,12 @@ function UndoChange({ commit }: { commit: CommitInfo }) {
     setBusy(true);
     setProblem(null);
     try {
+      // A large import takes a while: it says how far it is and can be stopped, as from its own Undo.
+      if (commit.op === "import") {
+        await undoImport(commit.id, toast);
+        setBusy(false);
+        return;
+      }
       await takeBack(client, commit.id);
       toast(`Undid “${splitSummary(commit.summary).text}”`);
       await reloadLists();
