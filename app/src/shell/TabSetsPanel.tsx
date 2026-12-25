@@ -1,7 +1,7 @@
 // What the button of the tab sets opens (TabSets.tsx): a name for the tabs open
 // here, the sets saved so far, and the tabs of earlier windows.
 
-import { useLayoutEffect, useState, type CSSProperties, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 
 import { Popup } from "../features/pages/page/Popup";
 import { usePrefs } from "../features/workspace/prefs";
@@ -18,6 +18,8 @@ import { Icon } from "../ui/Icon";
 import { useTabFace } from "./tab-face";
 
 const WIDTH = 300;
+
+const count = (tabs: number) => `${tabs} ${tabs === 1 ? "tab" : "tabs"}`;
 
 /** Names to start from; a name is all it is, the arrangement is whatever is open. */
 const ARRANGEMENTS = ["Reading", "Writing", "Presentation prep"] as const;
@@ -43,6 +45,7 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
   const notes = useWorkspace((s) => s.notes);
   const layout = useWorkspace((s) => s.layout);
   const [name, setName] = useState("");
+  const field = useRef<HTMLInputElement>(null);
   const [withLayout, setWithLayout] = useState(false);
   const [project, setProject] = useState("");
   const [earlier] = useState(() => earlierTabs());
@@ -76,10 +79,11 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
       >
         <div className="flex items-center gap-1.5">
           <input
+            ref={field}
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={draft ? `Name these ${draft.tabs.length} tabs…` : "Open some pages first"}
+            placeholder={draft ? draft.tabs.length === 1 ? "Name this tab…" : `Name these ${draft.tabs.length} tabs…` : "Open some pages first"}
             aria-label="Name for the tabs open here"
             disabled={!draft}
             className="h-7 min-w-0 flex-1 rounded-[4px] bg-well px-2 outline-none placeholder:text-faint focus:ring-1 focus:ring-accent"
@@ -129,12 +133,15 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
         <ul className="border-t border-line pt-1">
           {sets.map((set) => (
             <li key={set.name} className="group flex items-center rounded-[5px] hover:bg-hover">
-              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left" onClick={() => openSet(set)} title={`Open ${set.tabs.length} tabs${set.layout ? " in the layout they were saved with" : ""}`}>
-                <Icon name="layers" className="size-[15px] text-muted" />
-                <span className="min-w-0 flex-1 truncate">{set.name}</span>
-                {set.project && <span className="max-w-[7rem] truncate rounded bg-well px-1.5 text-12 text-muted">{titleOfFolder(set.project)}</span>}
-                <span className="text-12 text-muted">
-                  {set.tabs.length} tabs{set.layout ? " · layout" : ""}
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left" onClick={() => openSet(set)} title={`${set.name}\nOpen ${count(set.tabs.length)}${set.layout ? " in the layout they were saved with" : ""}`}>
+                <Icon name="layers" className="size-[15px] shrink-0 text-muted" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{set.name}</span>
+                  <span className="block truncate text-12 text-muted">
+                    {count(set.tabs.length)}
+                    {set.layout ? " · layout" : ""}
+                    {set.project ? ` · ${titleOfFolder(set.project)}` : ""}
+                  </span>
                 </span>
               </button>
               <IconButton
@@ -142,7 +149,11 @@ function SetsMenu({ pane, onDone }: { pane: Pane; onDone(): void }) {
                 label={`Forget the set ${set.name}`}
                 size="sm"
                 className="mr-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                onClick={() => forgetSet(set)}
+                onClick={() => {
+                  forgetSet(set);
+                  // Its button goes with it: the keyboard stays here.
+                  field.current?.focus();
+                }}
               />
             </li>
           ))}

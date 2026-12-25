@@ -68,7 +68,7 @@ describe("tab sets", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tab sets" }));
     const menu = within(screen.getByRole("dialog", { name: "Tab sets" }));
     // Without the layout only the tabs of this pane are kept.
-    expect(menu.getByRole("textbox", { name: "Name for the tabs open here" }).getAttribute("placeholder")).toBe("Name these 1 tabs…");
+    expect(menu.getByRole("textbox", { name: "Name for the tabs open here" }).getAttribute("placeholder")).toBe("Name this tab…");
     fireEvent.click(menu.getByRole("checkbox", { name: /Save layout too/ }));
     const name = menu.getByRole("textbox", { name: "Name for the tabs open here" });
     expect(name.getAttribute("placeholder")).toBe("Name these 2 tabs…");
