@@ -6,6 +6,7 @@ import type { NoteMeta, Proposal } from "../../../lib/vault/types";
 import { lineIcon } from "../../../ui/glyph";
 import { Icon } from "../../../ui/Icon";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
+import { Words } from "../../../ui/Words";
 import { describeChange } from "../../review/change-words";
 import type { CardState, Verb } from "../../review/decide";
 import { FileChange } from "../../review/FileChange";
@@ -75,7 +76,7 @@ export function StoryPageRow(props: PageRowProps) {
         )}
         {canUndo && page.path !== OTHER && (
           <button type="button" className={QUIET} disabled={busy} aria-label={`Undo the changes in ${title}`} onClick={() => void steer.undoPage(page.path, title)}>
-            {steer.busy === page.path ? "Undoing…" : "Undo"}
+            <Words room="Undoing…">{steer.busy === page.path ? "Undoing…" : "Undo"}</Words>
           </button>
         )}
       </div>
@@ -144,7 +145,7 @@ function Change({ change, title, row }: { change: StoryChange; title: string; ro
         )}
         {!isUndone && single && !commit.merge && (
           <button type="button" className={QUIET} disabled={steer.busy !== null} title={others > 0 ? `It is one change of ${count(others + 1, "page")}, so all of them go back` : undefined} onClick={() => void steer.undoCommits(key, [commit.id], title)}>
-            {steer.busy === key ? "Undoing…" : others > 0 ? `Undo on ${count(others + 1, "page")}` : "Undo"}
+            <Words room="Undoing…">{steer.busy === key ? "Undoing…" : others > 0 ? `Undo on ${count(others + 1, "page")}` : "Undo"}</Words>
           </button>
         )}
       </div>
@@ -164,10 +165,10 @@ function Waiting({ proposal: p, state, onDecide }: { proposal: Proposal; state: 
           {opWords(p.op)} <span className="kasten-story-quiet">waits for you</span>
         </span>
         <button type="button" className={BUTTON} disabled={busy} onClick={() => onDecide(p, "accept")}>
-          {state?.busy === "accept" ? "Accepting…" : "Accept"}
+          <Words room="Accepting…">{state?.busy === "accept" ? "Accepting…" : "Accept"}</Words>
         </button>
         <button type="button" className={QUIET} disabled={busy} onClick={() => onDecide(p, "reject")}>
-          {state?.busy === "reject" ? "Rejecting…" : "Reject"}
+          <Words room="Rejecting…">{state?.busy === "reject" ? "Rejecting…" : "Reject"}</Words>
         </button>
       </div>
       <p className="kasten-story-quiet">{p.reason}</p>

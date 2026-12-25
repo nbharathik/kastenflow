@@ -292,6 +292,26 @@ export function useSidePanel(room: () => HTMLElement | null, panel: () => HTMLEl
   }, [open]);
 }
 
+/** Its code loaded only now: the panel takes the place that was kept for it. On its way in it goes on from there; later it fades in. */
+export function useTakesOver(holder: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    if (!holder.current || typeof MutationObserver !== "function") return;
+    const watch = new MutationObserver((changes) => {
+      const gone = changes.flatMap((one) => [...one.removedNodes]).find((node): node is HTMLElement => node instanceof HTMLElement);
+      const come = holder.current?.firstElementChild;
+      const how = motionKind();
+      if (!gone || !(come instanceof HTMLElement) || !how || typeof come.animate !== "function") return;
+      const way = panels.get(gone);
+      if (way?.playState !== "running" || !(way.effect instanceof KeyframeEffect)) return void come.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: EASE });
+      const on = come.animate(way.effect.getKeyframes(), way.effect.getTiming());
+      on.currentTime = way.currentTime;
+      panels.set(come, on);
+    });
+    watch.observe(holder.current, { childList: true });
+    return () => watch.disconnect();
+  }, [holder]);
+}
+
 /** What the panes share with the columns beside them (AppShell). */
 export const windowRoom = (): HTMLElement | null => document.querySelector<HTMLElement>("[data-window-room]");
 
