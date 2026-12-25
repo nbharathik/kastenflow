@@ -69,7 +69,7 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
   return (
     <div className="kasten-overview-all">
       <div className="kasten-overview-controls" role="toolbar" aria-label="Find and filter">
-        <label className="flex h-9 min-w-[14rem] flex-1 items-center gap-2 rounded-lg border border-line bg-raised px-3 focus-within:border-accent/60">
+        <label className="flex h-9 min-w-[14rem] flex-1 items-center gap-2 rounded-lg border border-line bg-raised px-3 focus-within:border-accent">
           <Icon name="search" className="size-4 text-muted" />
           <input
             type="search"
@@ -119,7 +119,7 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
               setText("");
               setFilters(NO_FILTERS);
             }}
-            className="h-8 rounded-lg px-2 text-13 text-muted outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="h-8 rounded-lg px-2 text-13 text-muted outline-none hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
           >
             Clear
           </button>
@@ -160,7 +160,7 @@ export function AllTab({ folder, notes, boards, decks }: Props) {
           <p className="text-13 text-muted">
             Showing {drawn.length.toLocaleString()} of {shown.length.toLocaleString()}
           </p>
-          <button type="button" onClick={() => setLimit(limit + PAGE)} className="h-9 rounded-lg border border-line bg-raised px-4 text-13 font-medium outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/50">
+          <button type="button" onClick={() => setLimit(limit + PAGE)} className="h-9 rounded-lg border border-line bg-raised px-4 text-13 font-medium outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent">
             Show {Math.min(PAGE, shown.length - drawn.length)} more
           </button>
         </div>

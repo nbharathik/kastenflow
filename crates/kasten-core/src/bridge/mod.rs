@@ -32,6 +32,7 @@
 //! [`Call`] (one place: `call.rs`) and handle it in the app.
 
 mod alive;
+mod animation;
 mod call;
 mod client;
 mod files;
@@ -45,6 +46,9 @@ use std::io;
 use std::path::Path;
 
 pub use alive::Alive;
+pub use animation::{
+    AnimationPayload, MAX_ANIMATION_SAID, MAX_ANIMATION_SHEET, MAX_ANIMATION_STILL,
+};
 pub use call::{Call, Decks, MAX_WAIT_MS, Reply, Request, SCALE_RANGE};
 pub use client::Answer;
 pub use files::Mailbox;

@@ -1,5 +1,6 @@
 //! Tests of the agent tools, run against a store in memory.
 
+mod animations;
 mod archive;
 mod code_pictures;
 mod comments;

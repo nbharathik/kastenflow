@@ -43,7 +43,7 @@ function PinnedCard({ collection, scope }: { collection: Collection; scope: PinS
   const first = run?.notes.slice(0, 3) ?? [];
   return (
     <div className="flex items-start gap-1 rounded hover:bg-hover">
-      <button type="button" onClick={() => openCollection(collection.path)} className="min-w-0 flex-1 rounded px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
+      <button type="button" onClick={() => openCollection(collection.path)} className="min-w-0 flex-1 rounded px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <span className="flex items-center gap-2 text-14 font-medium">
           <IconOrEmoji icon={collectionIcon(collection.icon)} />
           <span className="truncate">{collection.name}</span>

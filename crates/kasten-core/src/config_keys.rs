@@ -1,5 +1,6 @@
 //! The `plugins` and `agents` keys of `.kasten/config.yaml`. They are read
-//! and kept, nothing more yet: no code enforces them. Keys this version does
+//! and kept here; the engine enforces them (engine/agent_access.rs and
+//! engine/agent_policy.rs for the agents). Keys this version does
 //! not know stay in the file when it is written back.
 
 use std::collections::BTreeMap;
@@ -44,6 +45,32 @@ pub struct ProjectAgents {
     pub extra: Extra,
 }
 
+/// Whether an agent may work in the vault at all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum AgentAccess {
+    #[default]
+    On,
+    /// It may read; its changes are refused.
+    Paused,
+    /// Everything it asks for is refused.
+    Off,
+}
+
+/// What a person set for one agent, by the name it gives itself. The name is
+/// the agent's own word: another program can use another one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct ClientAgents {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub access: Option<AgentAccess>,
+    /// Only ever makes the mode of what it touches stricter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mode: Option<AgentMode>,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
 /// The vault's agent mode, until when it holds (an ISO time; none means
 /// without end), and per-project modes by project slug.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -55,6 +82,8 @@ pub struct AgentsConfig {
     pub until: Option<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub projects: BTreeMap<String, ProjectAgents>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub clients: BTreeMap<String, ClientAgents>,
     #[serde(flatten)]
     pub extra: Extra,
 }

@@ -6,8 +6,10 @@ say now. The data stays in your notes; the page only looks at them. Change a not
 the page follows. Change something on the page (tick a to-do, move a card) and the
 note changes.
 
+- [Widget, smart page or Studio](#widget-smart-page-or-studio)
 - [Turn them on](#turn-them-on)
 - [Make one](#make-one)
+- [Settings without code](#settings-without-code)
 - [Look at it, edit its code, see its history](#look-at-it-edit-its-code-see-its-history)
 - [Allow to run](#allow-to-run)
 - [How it is kept safe](#how-it-is-kept-safe)
@@ -16,6 +18,17 @@ note changes.
 - [Templates](#templates)
 - [Smart pages and AI agents](#smart-pages-and-ai-agents)
 - [Routines with Claude Code and Codex](#routines-with-claude-code-and-codex)
+
+## Widget, smart page or Studio
+
+| You want | Use |
+| --- | --- |
+| One small thing in a page: a counter, a progress bar, a button, a short list | **A widget.** It has no code, needs no permission and works everywhere. |
+| A view of your notes that a widget or a database cannot give: a habit tracker, a map, a dashboard, a timeline | **A smart page.** It is code in a closed box. Use it as a page, or as a block inside another page. |
+| A whole project that is an app, with several screens and data of its own | **A Studio.** An agent builds it, and you allow each version of its code. |
+
+If a plain table, a database view or a whiteboard already does it, use that: it is faster to
+make and easier to change.
 
 ## Turn them on
 
@@ -35,6 +48,10 @@ on**.
 
 ## Make one
 
+- **Inside the page you are writing:** type `/smart` and pick one. It is made beside the page
+  and stands where you typed, in one step. **Undo** takes back both.
+- **From the gallery:** **See all…** in that menu, or *New smart page* in the palette, shows
+  every starter with a picture, and your own templates.
 - **From a starter:** **+ New → New smart page** (on Home, a tab's **+** menu or a
   project's home), then pick **Dashboard**, **Tracker**, **Gallery**, **Map** or
   **Timeline**. Or type `/smart` in the capture field, or use *New smart page* in the
@@ -50,6 +67,13 @@ A smart page is an ordinary page file with `layout: smart` in its header, plus a
 beside it, named like the page with `.smart` on the end, holding its code. The folder
 moves, renames, duplicates and goes to the trash with the page. [The vault
 format](vault-format.md#smart-pages) describes it.
+
+## Settings without code
+
+A smart page can say what may be changed without touching its code, such as its title, its
+colour and the tag it reads. Point at the block (or go to it with Tab) and choose
+**Settings**. A change shows at once, is saved for you, and is one step of Undo. The
+starters all have settings. The values are kept in `data/settings.json` in the page's folder.
 
 ## Look at it, edit its code, see its history
 
@@ -80,8 +104,9 @@ A page you made yourself runs at once. A page an **agent** made while you had ag
 **Review everything** (or that you accepted from the review queue) waits for you: you
 see a card, "Made by Claude Code", with **Allow to run**. One click, once. The same
 applies to a copy of such a page. Look at it first: **Notes** and **History** are
-available before you allow it. After you allow it, later changes to it by agents run
-without asking again (and are in History, with Undo). With History off, KastenFlow
+available before you allow it. Your click is for the code as it is then: if an agent or
+another program changes the code later, the page waits again and says "Its code changed
+since you allowed it". What you change yourself does not ask. With History off, KastenFlow
 cannot tell who made a page ("Not known who made this"), so in Review every page
 waits for the click.
 
@@ -104,6 +129,12 @@ A smart page is code, so it runs in a closed box.
   tick **Allow pictures from the web** for that page. That setting warns you in words:
   a page that may load pictures could send what it has read to any website, by putting
   it in a picture's address. Leave it off unless you need it.)
+- One small way out is left. A page can try to lead its own frame to a web address. The
+  address is never opened, and the page is stopped at the first try and stays stopped until
+  you say so, but the browser may already have looked up the name of the host, and a name can
+  hold a few words. This is why a page that nobody here has seen waits for **Allow to run**.
+- A link to a website inside a page does nothing when pressed. A page opens your notes, not
+  the web.
 - It cannot reach your computer, your vault's files, KastenFlow's own commands or other
   pages' files. It cannot open a new window or leave for another address.
 - It **asks the app for your notes**, through a short list of requests: look up notes of
@@ -116,6 +147,9 @@ A smart page is code, so it runs in a closed box.
 - Files are limited: text and pictures only (html, js, css, json, svg, txt, png, webp,
   jpg), no programs; each file 2 MB at most, the folder 10 MB, 500 files.
 - Pages that are open but out of sight are paused.
+- A page that keeps restarting is stopped after a few tries. It stays still and says why,
+  with **Try again**. If KastenFlow had to be closed while a page was starting, that page
+  is not started again until you say so.
 
 ## Use one inside another page
 
