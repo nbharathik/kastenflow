@@ -18,9 +18,25 @@ pub struct Unlisted {
     pub why: String,
 }
 
+/// Why no page can have the path `rel`, though some computers let a file have
+/// it. A name that is no Unicode text reaches here with `\u{fffd}` in it.
+fn name_in_the_way(rel: &str) -> Option<String> {
+    let odd = rel.chars().find(|c| matches!(c, ':' | '\\' | '\u{fffd}'))?;
+    Some(if odd == '\u{fffd}' {
+        "its name holds letters KastenFlow cannot read. Rename it to see it here".to_owned()
+    } else {
+        format!(
+            "its name holds “{odd}”, which KastenFlow cannot use in a name. Rename it to see it here"
+        )
+    })
+}
+
 /// The text of the note `file` under `root`, or why it is in no list, as the
 /// rest of a sentence.
 pub(super) fn text_or_why(root: &Path, file: &FileStat) -> std::result::Result<String, String> {
+    if let Some(why) = name_in_the_way(&file.path) {
+        return Err(why);
+    }
     if file.size > MOST_NOTE_BYTES {
         let most = MOST_NOTE_BYTES / 1024 / 1024;
         return Err(format!("it is over {most} MB"));

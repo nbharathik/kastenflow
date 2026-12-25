@@ -450,3 +450,43 @@ fn a_feed_of_thousands_of_events_is_read_whole() {
     let june = items(&feed, "2026-06-01", "2026-06-30", "UTC");
     assert_eq!(june.len(), 6_000 / 12);
 }
+
+#[test]
+fn a_feed_nested_very_deeply_does_not_end_the_app() {
+    // Read on a small stack, as the app's own threads have: a tree this deep would overflow it when it is let go.
+    let deep = "BEGIN:VEVENT\n".repeat(50_000);
+    let text = format!(
+        "BEGIN:VCALENDAR\n{deep}{}BEGIN:VEVENT\nUID:f\nSUMMARY:Ordinary\nDTSTART:20260601T090000Z\nEND:VEVENT\nEND:VCALENDAR\n",
+        "END:VEVENT\n".repeat(50_000)
+    );
+    let titles = std::thread::Builder::new()
+        .stack_size(512 * 1024)
+        .spawn(move || {
+            let feed = parse(&text).unwrap();
+            let made = feed.events.iter().map(|e| e.title.clone());
+            made.collect::<Vec<_>>()
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    assert_eq!(titles, ["Ordinary"]);
+}
+
+#[test]
+fn many_costly_series_share_one_budget() {
+    // Each of these walks hundreds of thousands of minutes and finds nothing.
+    let mut text = String::from("BEGIN:VCALENDAR\n");
+    text.push_str("BEGIN:VEVENT\nUID:f\nSUMMARY:Ordinary\nDTSTART:20260601T090000Z\nEND:VEVENT\n");
+    for n in 0..5_000 {
+        text.push_str(&format!(
+            "BEGIN:VEVENT\nUID:m{n}\nDTSTART:20260101T000000Z\nRRULE:FREQ=MINUTELY;BYMONTH=2;BYMONTHDAY=30\nEND:VEVENT\n"
+        ));
+    }
+    text.push_str("END:VCALENDAR\n");
+    let feed = parse(&text).unwrap();
+    let started = std::time::Instant::now();
+    let made = events_between(&feed, "2026-01-01", "2026-12-31", Some("UTC")).unwrap();
+    assert!(started.elapsed().as_secs() < 30, "{:?}", started.elapsed());
+    assert!(made.truncated, "what was left out is said");
+    assert!(made.items.iter().any(|o| o.title == "Ordinary"));
+}

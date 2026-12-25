@@ -15,6 +15,7 @@ pub mod ended;
 pub mod engines;
 pub mod files;
 pub mod log;
+mod lua_choice;
 mod mirror;
 mod out_dirs;
 pub mod pack;
