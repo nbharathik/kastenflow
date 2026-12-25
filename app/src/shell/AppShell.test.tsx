@@ -297,7 +297,8 @@ describe("AppShell", () => {
     expect(screen.queryByRole("navigation", { name: "Sidebar" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show sidebar" }));
     expect(screen.getByRole("navigation", { name: "Sidebar" })).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Sidebar" }).textContent).toMatch(/Browser preview/);
+    fireEvent.click(screen.getByRole("button", { name: "Preview: vault, backup and settings" }));
+    expect(screen.getByText(/^Your notes are kept (in this browser|until you reload)\.$/)).toBeTruthy();
   });
 
   it("resizes the sidebar from its edge, and remembers the width", async () => {
