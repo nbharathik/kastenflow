@@ -60,6 +60,7 @@ export function LocalGraph({ note }: { note: Pick<NoteMeta, "path" | "title"> })
     },
     createAt: () => {},
     linkTo: () => {},
+    linkOnto: () => {},
   };
 
   const others = Math.max(0, model.nodes.length - 1);

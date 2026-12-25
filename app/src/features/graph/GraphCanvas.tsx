@@ -17,6 +17,8 @@ export interface GraphCanvasHandle {
   fit(): void;
   zoomBy(factor: number): void;
   focusNode(index: number): void;
+  /** Gives the keys to the graph. */
+  focus(): void;
   /** Where node `index` is on the canvas, in pixels from its top left. */
   screenOf(index: number): { x: number; y: number } | null;
 }
@@ -51,6 +53,7 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, Props>(function GraphCa
       context: (i, at) => latest.current.context(i, at),
       createAt: (x, y) => latest.current.createAt(x, y),
       linkTo: (from, x, y) => latest.current.linkTo(from, x, y),
+      linkOnto: (from, to) => latest.current.linkOnto(from, to),
     };
     const made = new GraphController(element, forward, () => places.current, left.current);
     control.current = made;
@@ -72,6 +75,7 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, Props>(function GraphCa
       fit: () => control.current?.fit(),
       zoomBy: (factor) => control.current?.zoomBy(factor),
       focusNode: (index) => control.current?.focusNode(index),
+      focus: () => canvas.current?.focus({ preventScroll: true }),
       screenOf: (index) => control.current?.screenOf(index) ?? null,
     }),
     [],

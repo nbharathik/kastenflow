@@ -23,6 +23,19 @@
   border-bottom: 1px solid var(--color-line);
 }
 
+/* The find box gives way before the row breaks; the buttons break as one. */
+.kasten-graph-find {
+  position: relative;
+  min-width: 0;
+  max-width: 14rem;
+  flex: 100 1 7rem;
+}
+
+.kasten-graph-acts {
+  display: flex;
+  gap: 2px;
+}
+
 .kasten-graph-stage {
   position: relative;
   flex: 1;
