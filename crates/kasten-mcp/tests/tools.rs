@@ -19,6 +19,21 @@ fn open() -> (TempDir, Kasten, Session) {
 }
 
 #[test]
+fn a_search_filter_that_cannot_be_read_is_an_error() {
+    let (_v, k, s) = open();
+    let found = |input: Value| call(&k, &s, "search", input);
+    let by_title = found(json!({"query": "", "project": "Photo Organiser"})).unwrap();
+    assert!(!by_title.as_array().unwrap().is_empty(), "{by_title}");
+    assert_eq!(
+        by_title,
+        found(json!({"query": "", "project": "photo-organiser"})).unwrap()
+    );
+    assert!(found(json!({"query": "", "after": "this week"})).is_ok());
+    let why = found(json!({"query": "photo", "after": "soon"})).unwrap_err();
+    assert!(why.to_string().contains("soon"), "{why}");
+}
+
+#[test]
 fn lists_every_tool_with_an_object_schema() {
     let specs = specs();
     let names: Vec<&str> = specs.iter().map(|s| s.name.as_str()).collect();

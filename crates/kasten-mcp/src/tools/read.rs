@@ -2,6 +2,7 @@
 //! query_tag, get_journal, get_history and list_tags.
 
 use kasten_core::days::moment;
+use kasten_core::index::filters_in;
 use kasten_core::tag_query::board_columns;
 use kasten_core::tags::formula::Day;
 use kasten_core::{Error, Kasten, NoteMeta, Result};
@@ -38,8 +39,14 @@ pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
         ("before", args.before),
     ] {
         if let Some(v) = value.filter(|v| !v.trim().is_empty()) {
-            query.push_str(&format!(" {key}:{}", v.trim().replace(' ', "-")));
+            query.push_str(&format!(" {key}:\"{}\"", v.trim().replace('"', "")));
         }
+    }
+    // Looked for as a word it would find nothing, and seem to say there is nothing.
+    if let Some(filter) = filters_in(&query).1.first() {
+        return Err(Error::Invalid(format!(
+            "The day in `{filter}` cannot be read: give YYYY-MM-DD, YYYY-MM, YYYY or a word such as today or last-week"
+        )));
     }
     let limit = args.limit.unwrap_or(10).clamp(1, 100);
     let hits: Vec<Value> = k
