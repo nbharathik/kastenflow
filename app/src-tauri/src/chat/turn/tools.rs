@@ -11,7 +11,7 @@ use std::time::Duration;
 use kasten_core::agent::Via;
 use kasten_mcp::presence;
 use kasten_mcp::tools::{Called, Writes, call_full, told_arguments, unwrapped};
-use kasten_mcp::unattended::call_unattended;
+use kasten_mcp::unattended::{self, call_unattended};
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
@@ -161,7 +161,11 @@ impl Turn<'_> {
             if self.tools.get(&call.name).is_none() {
                 let output = ToolOutput {
                     id: call.id.clone(),
-                    content: self.tools.refusal(&call.name),
+                    content: if self.unattended {
+                        unattended::refusal(&call.name)
+                    } else {
+                        self.tools.refusal(&call.name)
+                    },
                     is_error: true,
                     images: Vec::new(),
                 };

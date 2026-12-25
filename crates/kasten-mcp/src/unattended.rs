@@ -87,6 +87,14 @@ pub fn unattended_specs() -> Vec<ToolSpec> {
         .collect()
 }
 
+/// What the agent is told when it calls any other tool.
+pub fn refusal(name: &str) -> String {
+    format!(
+        "There is no tool {name} in a run nobody watches: it may read notes and propose changes, with {}. Go on without it.",
+        unattended_names().join(", ")
+    )
+}
+
 /// Runs one of the tools above, its writes held in `set`. Any other name is
 /// refused before its arguments are looked at.
 pub fn call_unattended(
@@ -97,10 +105,7 @@ pub fn call_unattended(
     args: Value,
 ) -> Result<Called, String> {
     if !allowed(name) {
-        return Err(format!(
-            "There is no tool {name} in a run nobody watches: it may read notes and propose changes, with {}. Go on without it.",
-            unattended_names().join(", ")
-        ));
+        return Err(refusal(name));
     }
     call_full(kasten, session, Writes::Staged(set), None, name, args)
 }
