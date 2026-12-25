@@ -828,9 +828,21 @@ An AI in Claude Desktop, Claude Code or Codex works in your vault only through K
 
 ### Skills
 
-Skills are pages you keep for your AI: how you want pages written, how slides should look, and what it should know about you. Choose **Set up Skills** in the Projects view or the palette. It makes a **Skills** project with a `#skill` tag database (**Kind**: skill, style or memory; **For**: pages, slides, boards, diagrams or any; **Status**: active or draft; **Example**: a link) with a table view, and three starter pages. Run it again and it adds only what is missing. Edit the pages like any other; a draft is not followed.
+A skill is a page that tells your AI how you want something done. Open **Skills** from **All views**, or type **Go to Skills** in the palette. The list has three groups:
 
-Agents are told to read the active skills before they write pages, slides or boards, through the `skills` tool and the `kasten://skills` resource, and are reminded with their first change. **Ask AI**, **Continue writing** and the AI actions that write in a page follow the active skills for pages too. An agent's change to a skill page waits for your review in Review and Balanced modes and is made at once in Autonomous. See [MCP tools](mcp-tools.md#skills-styles-and-memory).
+- **How to do things**: meeting notes, a weekly review, a talk from a page.
+- **How it should look and sound**: your writing, your slides.
+- **What to remember about me**: who you are and who you write for.
+
+The switch on a row turns a skill on or off. Your AI never gets one that is off. **Space** opens a skill beside the list, **Enter** opens its page.
+
+**Add one.** **Ready ones** are there to read and add with a click. **New skill** has three ways: write it (a name, when to use it, what to do), pick a page you have, or pick two or three pages or decks you like and let the AI write their style down, which you read and change before it is saved. You can also choose **Use as an AI skill** in any page's menu; **Stop using as a skill** takes it back, and the page stays.
+
+**Use one.** Name it in the chat, or choose **Try it** on a skill. Your AI also looks for the ones that fit before it writes pages, slides or boards, and **Ask AI**, **Continue writing** and the AI actions that write in a page follow the ones for pages.
+
+**In Claude Code and Codex.** Once they are connected to KastenFlow (see [Connect AI agents](#connect-ai-agents)) they see the same skills. In Claude Code each one is a command: type `/mcp__kasten__` and its name, such as `/mcp__kasten__meeting-notes`. In Codex, name the skill in your message and it reads it through the `skills` tool. For a tool that is not connected, choose **Save as a file** on a skill: you get a `SKILL.md`. Claude Code finds it in `~/.claude/skills/<name>/SKILL.md`.
+
+**Safe by default.** Skills are ordinary pages tagged `#skill`, so they have a history, and you can edit, link and move them like any other. What an AI adds or changes in one waits in **Review** in every agent mode, Autonomous too. A skill that comes with an import or a page saved from the web arrives switched off: read it, then switch it on. See [MCP tools](mcp-tools.md#skills-styles-and-memory).
 
 ### Routines and what agents did today
 

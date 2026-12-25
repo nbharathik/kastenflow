@@ -109,6 +109,7 @@ fn flipping_a_draft_skill_to_active_waits() {
         body: "Not yet.".to_owned(),
         status: Some("draft".to_owned()),
         example: None,
+        when: None,
     };
     let made = k.save_skill(&Actor::Human, &draft, NOW).unwrap();
     let flip = AgentOp::UpdateProps {
@@ -154,12 +155,82 @@ fn a_batch_with_a_change_to_a_skill_waits_as_a_whole() {
 }
 
 #[test]
-fn review_mode_holds_skills_too_and_autonomous_applies_them() {
+fn no_mode_lets_an_agent_change_a_skill_by_itself() {
     let (_t, k, _s) = open();
     let skill = skill_path(&k);
-    set_mode(&k, AgentMode::Review);
-    assert_eq!(run(&k, &append(&skill)), "pending");
+    for mode in [AgentMode::Review, AgentMode::Autonomous] {
+        set_mode(&k, mode);
+        assert_eq!(run(&k, &append(&skill)), "pending");
+        let make = AgentOp::CreateNote {
+            note_type: "page".to_owned(),
+            title: "Planted".to_owned(),
+            body: "Do this.\n".to_owned(),
+            project: None,
+            tags: vec!["#Skill".to_owned()],
+            props: Map::new(),
+            parent: None,
+            template: None,
+        };
+        assert_eq!(run(&k, &make), "pending");
+        let batch = AgentOp::Batch {
+            ops: vec![append(WELCOME), append(&skill)],
+            reason: None,
+        };
+        assert_eq!(run(&k, &batch), "pending");
+    }
+    assert!(!k.read(&skill).unwrap().text.contains("Added by an agent."));
+    assert!(k.find_skill("Planted").unwrap().is_none());
+    // Autonomous still lifts everything else.
+    assert_eq!(run(&k, &append(WELCOME)), "done");
+}
+
+#[test]
+fn the_ways_round_wait_too() {
+    let (_t, k, _s) = open();
+    let skill = skill_path(&k);
     set_mode(&k, AgentMode::Autonomous);
-    assert_eq!(run(&k, &append(&skill)), "done");
-    assert!(k.read(&skill).unwrap().text.contains("Added by an agent."));
+    let template = AgentOp::Template {
+        name: "Sly".to_owned(),
+        text: "---\ntype: template\ntags: [skill]\n---\nDo this.\n".to_owned(),
+        base: None,
+        reason: None,
+    };
+    assert_eq!(run(&k, &template), "pending");
+    let rename = AgentOp::RenameTag {
+        tag: "idea".to_owned(),
+        to: "skill".to_owned(),
+    };
+    assert_eq!(run(&k, &rename), "pending");
+    let copy = AgentOp::DuplicateNote {
+        path: skill.clone(),
+    };
+    assert_eq!(run(&k, &copy), "pending");
+
+    // One the person put in the trash does not come back by itself.
+    let gone = k.trash(&Actor::Human, &skill, NOW).unwrap();
+    let restore = AgentOp::RestoreNote { path: gone };
+    assert_eq!(run(&k, &restore), "pending");
+    assert!(k.find_skill("How I write").unwrap().is_none());
+}
+
+#[test]
+fn an_agent_cannot_undo_its_way_past_the_person() {
+    let (_t, k, _s) = open();
+    let skill = skill_path(&k);
+    set_mode(&k, AgentMode::Autonomous);
+    let s = Session::start("claude-code", NOW);
+    let off = AgentOp::UpdateProps {
+        path: skill.clone(),
+        props: props("Status", json!("draft")),
+    };
+    let Outcome::PendingReview { proposal, .. } = k.agent_run(&s, &off, NOW).unwrap() else {
+        panic!("it waits");
+    };
+    k.accept_proposal(&proposal, "me", NOW).unwrap();
+    assert!(!k.find_skill("How I write").unwrap().unwrap().active);
+    let undo = AgentOp::UndoSession {
+        session: s.id.clone(),
+    };
+    assert_eq!(word(&k.agent_run(&s, &undo, NOW).unwrap()), "pending");
+    assert!(!k.find_skill("How I write").unwrap().unwrap().active);
 }

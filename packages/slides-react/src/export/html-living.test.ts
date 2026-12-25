@@ -1,7 +1,7 @@
+import { GALLERY } from "@kasten-slides/animation/gallery";
 import type { Deck, Element, Slide } from "@kasten-slides/wasm";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import pendulum from "../../../animation/gallery/pendulum.animation.svg?raw";
 import { plainDeck } from "../render/testing/decks.ts";
 import { loadEngine } from "../test/engine.ts";
 import { exportHtml } from "./html.ts";
@@ -10,6 +10,7 @@ import { livingOn } from "./html-living.tsx";
 
 beforeAll(loadEngine);
 
+const pendulum = GALLERY.find((item) => item.id === "pendulum")!.text;
 const picture = (id: string, animation?: object, extra: object = {}): Element => ({ type: "image", id, x: 0, y: 0, w: 480, h: 270, src: `assets/${id}.animation.svg`, ...(animation ? { animation } : {}), ...extra }) as unknown as Element;
 const slide = (elements: Element[], steps = 0): Slide => ({ id: "s", layout: "blank", elements, ...(steps ? { steps } : {}) });
 const { theme } = plainDeck([]).deck;
