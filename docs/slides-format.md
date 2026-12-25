@@ -824,10 +824,15 @@ A page of the host can be written as a talk, whose sections are its slides. In a
 from 1, and `part` which of the slides of a long section, from 0. `hash` is a fingerprint of what the page said, and
 `made` one of the slide as it was made; when it no longer matches, a person changed the slide.
 
-`update_talk_slides { markdown, title, keys, keep }` brings the slides up to date with the page as it reads now, in one
-step of undo. `keys` names the changes to make: `update:<slide>` makes a slide again, `edited:<slide>` does it for one
-that was changed by hand too, `new:<section>` adds one, and `gone:<slide>` deletes one whose section is no longer in
-the page. `keep` leaves changes alone until the page changes again. A slide that is not named is not touched.
+`update_talk_slides { markdown, title, page, keys, keep, sizes }` brings the slides up to date with the page as it reads
+now, in one step of undo. `page` says which page when the slides came from several. `keys` names the changes to make:
+`update:<slide>` makes a slide again, `edited:<slide>` does it for one that was changed by hand too,
+`new:<heading>#<nth>.<part>` adds one where the page has it, and `gone:<slide>` deletes one whose section is no longer
+in the page. A slide that is made again keeps its id, its comments, its tags, its transition, whether it is hidden or a
+backup, and the steps that still have something to show. `keep` leaves an `edited` or `gone` slide as it is, and it is
+not offered again until the page changes again. A slide that is not named is not touched, and nor is one without
+`talk`. A key says how the slide stood when it was looked at, so one that was changed since is skipped, and the answer
+says so. A section whose heading was changed is known by its place between the others.
 
 ### Steps follow content
 
