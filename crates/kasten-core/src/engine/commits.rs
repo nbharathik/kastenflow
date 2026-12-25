@@ -90,11 +90,16 @@ impl Kasten {
     }
 
     /// The watcher saw these files change; they are indexed now and
-    /// committed after a quiet spell.
+    /// committed after a quiet spell. The engine's own writes come back this
+    /// way too, and are let go (engine/echoes.rs).
     pub fn outside_changes(&self, paths: &[String], now: u64) {
         // A program ended in the middle of its change writes no more: the
         // files it left are put back now, not kept as somebody's edit.
         let _ = self.lock.mend_if_free();
+        let paths = &self.news_among(paths)[..];
+        if paths.is_empty() {
+            return;
+        }
         let _ = self.index().refresh(&self.vault, paths);
         if let Some(revision) = self.follow_put_back() {
             self.announce(revision);
@@ -137,7 +142,7 @@ impl Kasten {
         // it again.
         let left_out = crate::backup::skip::read_list(self.vault.root());
         let paths: Vec<String> = history
-            .dirty()?
+            .dirty_and_remember()?
             .into_iter()
             .filter(|p| !waiting.contains(p))
             .filter(|p| !crate::backup::skip::already_left_out(self.vault.root(), &left_out, p))

@@ -263,6 +263,7 @@ export const ENTRIES: SettingEntry[] = [
   ...make("history", [
     ["synced", "Vault in a synced folder", "Quit KastenFlow, move the vault folder out of the synced folder, then open the folder from its new place.", "dropbox onedrive google drive icloud synced cloud", { quiet: true }],
     ["history", "History", "Saved changes are recorded in local Git history so you can restore earlier versions.", "git versions restore undo"],
+    ["oldText", "Search in old versions", "Search also finds text you removed from a page. Turning it off deletes its index on this computer, never your history.", "find removed deleted lost sentence history earlier"],
     ["check", "Check the vault", "Looks for pages with broken properties, pages that clash with each other, links to missing pages and damaged history.", "verify problems integrity repair"],
     ["health", "Vault health", "How the vault stands: saving and indexing, backup, second versions of a page, what is in no list, proposed changes, broken links and missing pictures, and what drawing and the browser need. Looking changes nothing.", "status problems conflicts copies history damaged unreadable indexing stale failed saved external proposed diagnose repair missing assets", { card: "Vault health", jump: true }],
   ]),

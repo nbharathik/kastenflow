@@ -42,6 +42,7 @@ mod presenter_screen;
 mod programs;
 mod publish;
 mod rehearsals;
+mod rest;
 mod reveal;
 mod runtime;
 mod secrets;
@@ -244,15 +245,16 @@ pub fn run() {
                 backup::finish_on_open(&handle, kasten);
                 show_files(&handle, kasten.root());
                 // Agents on MCP can ask the app to build a LaTeX document or keep its PDF.
-                bridge::start_for_app(&handle, kasten);
-                let watcher = runtime::start(&handle, std::sync::Arc::clone(kasten));
+                let bell = kasten_core::bridge::Bell::new();
+                bridge::start_for_app(&handle, kasten, bell.clone());
+                let watcher = runtime::start(&handle, std::sync::Arc::clone(kasten), bell);
                 // Keep the watcher for the life of the app.
                 handle.manage(std::sync::Mutex::new(watcher));
             });
             app.manage(vault);
             Ok(())
         })
-        .invoke_handler(handlers::invoke_handler())
+        .invoke_handler(rest::noting(handlers::invoke_handler()))
         .build(context)
         .expect("error while building the KastenFlow app");
     app.run(|handle, event| match event {
