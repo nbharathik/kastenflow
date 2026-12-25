@@ -33,7 +33,11 @@ export function TemplateSettings() {
       useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
     }
   };
-  const choices = templates(notes).map((t) => ({ name: templateName(t), label: templateLabel(templateName(t)) }));
+  const choices = templates(notes)
+    .map((t) => ({ name: templateName(t), label: templateLabel(templateName(t)) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  // One that was renamed or deleted since: new days start as if it had never been chosen.
+  const lost = journal !== null && journal !== "journal" && !choices.some((c) => c.name === journal);
 
   useEffect(() => {
     client?.missingTemplates().then(setMissing, () => {});
@@ -41,10 +45,14 @@ export function TemplateSettings() {
 
   const addStarters = async () => {
     if (!client) return;
-    const added = await client.addStarterTemplates().catch(() => []);
-    await useWorkspace.getState().refresh();
-    setMissing([]);
-    useWorkspace.getState().toast(`Added ${added.length} template${added.length === 1 ? "" : "s"}`);
+    try {
+      const added = await client.addStarterTemplates();
+      await useWorkspace.getState().refresh();
+      setMissing([]);
+      useWorkspace.getState().toast(`Added ${added.length} template${added.length === 1 ? "" : "s"}`);
+    } catch (err) {
+      useWorkspace.getState().toast(err instanceof Error ? err.message : String(err), "failed");
+    }
   };
 
   return (
@@ -55,8 +63,9 @@ export function TemplateSettings() {
         </Button>
       </Row>
       {journal !== null && (
-        <Row id="templates.journal" {...resetOf(journal, "journal", chooseJournal)}>
+        <Row id="templates.journal" detail={lost ? `The template “${templateLabel(journal)}” is not in this vault any more, so days start from the usual one.` : undefined} {...resetOf(journal, "journal", chooseJournal)}>
           <select aria-label="Journal days start from" value={journal} onChange={(e) => void chooseJournal(e.target.value)} className="ui-field kasten-set-select">
+            {lost && <option value={journal}>{templateLabel(journal)} (missing)</option>}
             {!choices.some((c) => c.name === "journal") && <option value="journal">Journal</option>}
             {choices.map((c) => (
               <option key={c.name} value={c.name}>

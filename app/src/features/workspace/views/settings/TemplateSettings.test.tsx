@@ -38,4 +38,18 @@ describe("the journal's template", () => {
     expect((await vault.getConfig()).journal_template).toBeNull();
     expect((await vault.journal("2026-10-06")).text).toContain("## Today");
   });
+
+  it("is found under the name its file has, and says when it is gone", async () => {
+    const text = '---\ntitle: "{{title}}"\n---\n## By hand\n';
+    vault = new MemoryVault({ "templates/My Week.md": text });
+    await useWorkspace.getState().connect({ client: vault });
+    await vault.setConfig({ ...(await vault.getConfig()), journal_template: "My Week" });
+    expect((await vault.journal("2026-10-07")).text).toContain("## By hand");
+
+    await vault.setConfig({ ...(await vault.getConfig()), journal_template: "gone" });
+    render(<TemplateSettings />);
+    const pick = (await screen.findByRole("combobox", { name: "Journal days start from" })) as HTMLSelectElement;
+    expect(pick.selectedOptions[0]!.textContent).toBe("Gone (missing)");
+    expect(screen.getByText(/is not in this vault any more/)).toBeTruthy();
+  });
 });
