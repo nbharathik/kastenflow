@@ -98,6 +98,12 @@ describe("sessions", () => {
     expect([...undoneIds(commits)]).toEqual(["c4"]);
   });
 
+  it("counts a change whose undo was undone as standing again", () => {
+    const back = [commit("r1", at(24, 13), { undoes: "u1" }), ...commits];
+    expect([...undoneIds(back)]).toEqual(["u1"]);
+    expect(changesLeft(session, back)).toBe(4);
+  });
+
   it("counts the changes an undo would still revert", () => {
     // Four commits, one undone; the oldest is beyond the list.
     expect(changesLeft(session, commits)).toBe(3);

@@ -95,7 +95,7 @@ impl Kasten {
         let log = self.log(None, LOOK_BACK)?;
         let trust = crate::agent::load_trust(self.vault.root());
         let now = Instant::now().millis;
-        let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
+        let undone = crate::history::undone(&log);
         let mut by: BTreeMap<&str, SessionInfo> = BTreeMap::new();
         for commit in log.iter().filter(|c| c.agent) {
             let Some(id) = commit.session.as_deref() else {
@@ -141,7 +141,10 @@ impl Kasten {
     ) -> Result<Undone> {
         let history = self.history_for_undo()?;
         let log = self.log(None, LOOK_BACK)?;
-        let done: HashSet<String> = log.iter().filter_map(|c| c.undoes.clone()).collect();
+        let done: HashSet<String> = crate::history::undone(&log)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
         let commits: Vec<_> = log
             .into_iter()
             // Only an agent's commit belongs to a session, as in the digest: a
@@ -178,10 +181,7 @@ impl Kasten {
             )));
         }
         let log = self.log(None, LOOK_BACK)?;
-        if log
-            .iter()
-            .any(|c| c.undoes.as_deref() == Some(commit.id.as_str()))
-        {
+        if crate::history::undone(&log).contains(commit.id.as_str()) {
             return Err(Error::Invalid(format!(
                 "“{}” is already undone",
                 commit.summary

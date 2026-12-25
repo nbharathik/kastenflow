@@ -56,6 +56,7 @@ use folder::{exclude_local, has_git_folder, stays_inside};
 use locks::Writing;
 pub(crate) use log::COPY_OF;
 pub use log::CommitInfo;
+pub(crate) use log::undone;
 pub(crate) use mend::{Found, find};
 pub use named::{LABEL_MAX, clean_label};
 pub(crate) use notes_changed::{Edited, NoteChange, Reader};

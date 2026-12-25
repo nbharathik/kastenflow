@@ -95,6 +95,20 @@ impl CommitInfo {
     }
 }
 
+/// The commits of `log` (newest first) that stand undone now. An undo that was
+/// itself undone counts for nothing: the change it took back stands again.
+pub(crate) fn undone(log: &[CommitInfo]) -> HashSet<&str> {
+    let mut undone = HashSet::new();
+    for commit in log {
+        if let Some(target) = commit.undoes.as_deref()
+            && !undone.contains(commit.id.as_str())
+        {
+            undone.insert(target);
+        }
+    }
+    undone
+}
+
 /// The most commits (and changes to the file) `first_change` walks back.
 const MAKING_WALK: usize = 50_000;
 

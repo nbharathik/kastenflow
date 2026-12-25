@@ -236,3 +236,34 @@ fn undoing_an_agent_keeps_typing_that_was_waiting_for_its_commit() {
     assert!(after.contains("Typed by the person.\n"));
     assert!(!after.contains("An agent line."));
 }
+
+#[test]
+fn a_session_whose_undo_was_taken_back_can_be_undone_again() {
+    let (_t, k, h) = open();
+    let before = h.tree_id("HEAD").unwrap();
+    let s = Session::start("claude-code", NOW);
+    for line in ["One.", "Two."] {
+        let op = AgentOp::Append {
+            path: WELCOME.into(),
+            markdown: line.into(),
+            heading: None,
+        };
+        run(&k, &s, op);
+    }
+    let after = h.tree_id("HEAD").unwrap();
+    let first = k.undo_session(&s.id, NOW).unwrap();
+    assert_eq!(first.reverted.len(), 2);
+    assert!(k.sessions(5).unwrap()[0].undone);
+
+    // The undo is undone, newest first.
+    let undos: Vec<String> = k.log(None, 2).unwrap().into_iter().map(|c| c.id).collect();
+    for undo in &undos {
+        assert!(k.undo_commit(undo, NOW).unwrap().conflict.is_none());
+    }
+    assert_eq!(h.tree_id("HEAD").unwrap(), after, "byte for byte");
+    assert!(!k.sessions(5).unwrap()[0].undone, "its changes stand again");
+
+    let again = k.undo_session(&s.id, NOW).unwrap();
+    assert_eq!(again.reverted, first.reverted);
+    assert_eq!(h.tree_id("HEAD").unwrap(), before);
+}

@@ -4,8 +4,6 @@
 //! LaTeX document or the Studio whose lock holds for it, and a board node by
 //! node.
 
-use std::collections::HashSet;
-
 use super::Kasten;
 use super::agent_refusals::locked_for_agents;
 use super::undo::ChangedFile;
@@ -40,7 +38,7 @@ impl Kasten {
     /// commit never is, whatever its words say.
     pub(super) fn session_commits_left(&self, session: &str) -> Result<Vec<String>> {
         let log = self.log(None, LOOK_BACK)?;
-        let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
+        let undone = crate::history::undone(&log);
         Ok(log
             .iter()
             .filter(|c| c.session.as_deref() == Some(session) && !undone.contains(c.id.as_str()))

@@ -3,7 +3,7 @@
 //! but the page (and the files that belong to it) are taken back; the ones
 //! that changed other pages too are counted and left for the person.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 
 use serde::Serialize;
 
@@ -60,7 +60,7 @@ impl Kasten {
     pub fn undo_session_page(&self, session: &str, path: &str, now: Instant) -> Result<UndonePage> {
         let history = self.history_for_undo()?;
         let log = self.log(None, LOOK_BACK)?;
-        let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
+        let undone = crate::history::undone(&log);
         let mut names = BTreeSet::from([page_of(path)]);
         let mut out = UndonePage {
             reverted: Vec::new(),
