@@ -103,7 +103,8 @@ export function syncStateOf(facts: SyncFacts, backup: BackupStatus | null, clash
 
   if (remote.syncing) return { state: "syncing", tone: "ok", label: "Syncing", detail: "Sending your changes and bringing in the others.", action: null };
 
-  const waiting = (backup?.unpushed ?? 0) + (facts.pending ? 1 : 0);
+  // Counted in the same look as `pending`: the richer status is read a moment later, and would leave a gap that says all is sent.
+  const waiting = (remote.unpushed ?? backup?.unpushed ?? 0) + (facts.pending ? 1 : 0);
   if (remote.offline) {
     const kept = waiting > 0 ? `${changes(waiting)} ${waiting === 1 ? "is" : "are"} kept on this computer until then.` : "Everything is saved on this computer.";
     return { state: "offline", tone: "off", label: "Offline, will sync later", detail: kept, action: null };
@@ -127,6 +128,6 @@ export function syncStateOf(facts: SyncFacts, backup: BackupStatus | null, clash
 
   const synced = `${syncedWords(last, now)}.`;
   if (waiting > 0) return { state: "pending", tone: "ok", label: `${changes(waiting)} waiting`, detail: synced, action: NOW };
-  if (backup?.waiting) return { state: "pending", tone: "ok", label: "Changes waiting", detail: synced, action: NOW };
+  if (remote.unpushed === undefined && backup?.waiting) return { state: "pending", tone: "ok", label: "Changes waiting", detail: synced, action: NOW };
   return { state: "upToDate", tone: "ok", label: `Up to date${butLeftOut(leftOut(facts, backup))}`, detail: synced, action: null };
 }
