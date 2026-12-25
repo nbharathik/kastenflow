@@ -115,13 +115,18 @@ pub(crate) fn last_part(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
-/// A file's free place in the project's assets, under its own name.
+/// A file's free place in the project's assets, under its own name. A note
+/// that is no readable text ends in `.txt`: by `.md` it would pass for a page.
 pub(crate) fn asset_path(ctx: &Context, names: &mut Names, rel: &str) -> String {
     let ext = last_part(rel)
         .rsplit_once('.')
         .map(|(_, ext)| format!(".{}", ext.to_lowercase()))
         .unwrap_or_default();
-    names.free(ctx.vault, &ctx.assets(), stem_of(rel), &ext)
+    let ext = match ext.as_str() {
+        ".md" | ".markdown" if !rel.to_lowercase().ends_with(".excalidraw.md") => ".txt",
+        ext => ext,
+    };
+    names.free(ctx.vault, &ctx.assets(), stem_of(rel), ext)
 }
 
 /// A folder path with each part as a slug: `Travel/Summer 2026` → `travel/summer-2026`.

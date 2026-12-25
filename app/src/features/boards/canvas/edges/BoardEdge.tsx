@@ -10,6 +10,7 @@ import { cssColor } from "../colors";
 import { useBoard, useBoardState } from "../context";
 import type { FlowEdge } from "../model/flow";
 import { LineEditor } from "../nodes/editors";
+import { UnsavedMark } from "../nodes/UnsavedMark";
 import { putEdge, restyleEdge } from "../state/gestures";
 import { EdgeBar } from "./EdgeBar";
 import { markerId } from "./markers";
@@ -43,6 +44,7 @@ export const BoardEdge = memo(function BoardEdge(props: EdgeProps<FlowEdge>) {
             ) : (
               <span onDoubleClick={() => board.store.setState({ editing: id })}>{edge.label}</span>
             )}
+            {!editing && <UnsavedMark id={id} />}
           </div>
         </EdgeLabelRenderer>
       )}

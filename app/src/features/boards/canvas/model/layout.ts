@@ -6,6 +6,7 @@
 import type { BoardChange, BoardNode } from "../../../../lib/vault/types";
 import { GAP, PAD, bounds, bottom, holds, rectOf, right, sectionAround, shownRect, type Rect } from "./geometry";
 import { carried } from "./sections";
+import { isPagePath } from "../../../../lib/vault/note-name";
 
 export type Alignment = "left" | "centre" | "right" | "top" | "middle" | "bottom";
 export type Axis = "horizontal" | "vertical";
@@ -114,7 +115,7 @@ export const UNTAGGED = "Untagged";
  * each card in its tag's column (the core's `Layout::ClusterByTag`); cards
  * without tags go in "Untagged", last. Only cards for notes take part. */
 export function clusterByTag(selected: readonly BoardNode[], tagsOf: (path: string) => readonly string[]): BoardChange[] {
-  const cards = selected.filter((n) => n.kind === "file" && n.file?.endsWith(".md"));
+  const cards = selected.filter((n) => n.kind === "file" && isPagePath(n.file ?? ""));
   const box = bounds(cards.map(shownRect));
   if (!box) return [];
   const columns: [string, BoardNode[]][] = [];

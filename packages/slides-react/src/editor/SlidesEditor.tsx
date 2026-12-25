@@ -1,5 +1,5 @@
-import { DeckEngine, loadSlides } from "@kasten-slides/wasm";
-import { type JSX, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { DeckEngine, loadSlides, slidesLoaded } from "@kasten-slides/wasm";
+import { type JSX, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { defaultActions } from "./actions.ts";
 import { readyWhenNew } from "./canvas/ready.ts";
@@ -51,6 +51,8 @@ export interface SlidesEditorProps {
   /** `light` or `dark`; left out, the system's choice. */
   theme?: "light" | "dark";
   className?: string;
+  /** What stands in the editor's place while the deck is opened; left out, a line that says so. */
+  opening?: ReactNode;
   /** The editor takes the keys (the focus goes to the slide) as soon as it is shown: a deck that was just opened should not need a click before Delete or Ctrl+Z work. */
   autoFocus?: boolean;
   /** Takes the keys again each time this changes to a new value that is not false, null or undefined: the host's way to say "this deck is in use again" (its pane was focused). A tab that is shown again gives them back to the place that had them, when this or `autoFocus` asks for the keys at all. */
@@ -76,9 +78,9 @@ type Opened = { session: EditorSession; ui: EditorUi; failed?: undefined } | { f
 const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** The whole deck editor: menus, toolbar, filmstrip, the slide, notes and panels. */
-export function SlidesEditor({ text, host, actions, onSession, onError, theme, className = "", autoFocus, focusKey, routeOrphanKeys, initialUi, onUiChange }: SlidesEditorProps): JSX.Element {
+export function SlidesEditor({ text, host, actions, onSession, onError, theme, className = "", opening, autoFocus, focusKey, routeOrphanKeys, initialUi, onUiChange }: SlidesEditorProps): JSX.Element {
   // Whether the engine's code is here; false while it loads.
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(slidesLoaded);
   const [broken, setBroken] = useState<string | null>(null);
   const startUi = useRef(initialUi);
   const report = useRef(onUiChange);
@@ -164,7 +166,7 @@ export function SlidesEditor({ text, host, actions, onSession, onError, theme, c
   if (!made) {
     return (
       <div className={classNames} data-theme={theme}>
-        <p className="ks-loading">Opening the deck…</p>
+        {opening ?? <p className="ks-loading">Opening the deck…</p>}
       </div>
     );
   }

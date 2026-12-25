@@ -17,7 +17,7 @@ import { useLatest } from "./context";
 import type { CellAt } from "./grid";
 import { parsePasted } from "./paste-parse";
 import { addQuestion, ASK_ABOVE_NEW, cutQuestion, pasteNotice, planPaste, type PastePlan } from "./paste-plan";
-import { prefill } from "./prefill";
+import { fillOf } from "./prefill";
 
 interface Args {
   tag: string;
@@ -53,7 +53,7 @@ export function usePaste(args: Args): (event: ClipboardEvent<HTMLElement>) => vo
       event.preventDefault();
       const toast = useWorkspace.getState().toast;
       if (!at) return toast("Click the cell where the pasted cells should start, then paste.");
-      const fill = view.filter_mode === "any" || add ? {} : prefill(view.filter, schema);
+      const fill = add ? {} : fillOf(view, schema);
       const plan = planPaste({ grid, at, columns, notes: rows, tag, fill, home, canAdd: !add });
       if (plan.refused) return toast(plan.refused);
       if (plan.changes.length === 0) return toast(pasteNotice(plan));

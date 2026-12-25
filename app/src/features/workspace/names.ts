@@ -5,12 +5,13 @@ import { lineIcon } from "../../ui/glyph";
 import type { IconName } from "../../ui/icons";
 import { isDay, linkWords, longDay } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
+import { withoutPageEnding } from "../../lib/vault/note-name";
 
 const UNTITLED = /^untitled(-\d+)?$/;
 
 /** The title to show; fresh pages read "Untitled", journal days their date. */
 export function titleOf(note: Pick<NoteMeta, "title" | "path" | "kind">): string {
-  const stem = note.path.slice(note.path.lastIndexOf("/") + 1).replace(/\.md$/, "");
+  const stem = withoutPageEnding(note.path.slice(note.path.lastIndexOf("/") + 1));
   if (note.title === stem && UNTITLED.test(stem)) return "Untitled";
   if (note.kind === "journal" && isDay(note.title)) return longDay(note.title);
   return note.title || "Untitled";

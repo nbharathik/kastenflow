@@ -8,6 +8,7 @@ import { useBoard, useBoardState } from "../context";
 import { putText, setText } from "../state/gestures";
 import { LineEditor } from "./editors";
 import { Resizer, SideHandles, sameNode, type BoardNodeProps } from "./parts";
+import { UnsavedMark } from "./UnsavedMark";
 
 export function hostOf(url: string): string {
   try {
@@ -42,6 +43,7 @@ export const LinkNode = memo(function LinkNode({ id, data, selected }: BoardNode
       ) : (
         <p className="kasten-weblink-url">{node.url}</p>
       )}
+      {!editing && <UnsavedMark id={id} />}
       {url && (
         <a className="kasten-weblink-open nodrag" href={url} target="_blank" rel="noopener noreferrer">
           Open ↗

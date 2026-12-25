@@ -48,5 +48,8 @@ export function useDeckPreview(info: DeckInfo, wanted = true): Deck | null {
   return deck;
 }
 
+/** The deck at `path` as it was last read for a thumbnail, if it is kept. */
+export const keptPreview = (path: string): Deck | null => cache.get(path)?.deck ?? null;
+
 /** For tests: forgets every deck kept. */
 export const resetPreviews = (): void => cache.clear();

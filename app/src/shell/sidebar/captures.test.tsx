@@ -3,7 +3,7 @@
 // the Tag Database's row is the one that shows it.
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { resetBrowserPrefs, useBrowserPrefs } from "../../features/browser/prefs";
 import { capturesPlace } from "../../features/extension/captures";
@@ -15,6 +15,10 @@ import { initialLayout } from "../../features/workspace/tabs";
 import type { NoteMeta } from "../../lib/vault/types";
 import { useShell } from "../../lib/store";
 import { Sidebar } from "../Sidebar";
+import { fetchPutOff } from "../../lib/later";
+
+// Fetched while the window rests; here at once, so that a press shows what it opens.
+beforeAll(fetchPutOff);
 
 const note = (path: string, tags: string[] = []): NoteMeta => ({
   path,
