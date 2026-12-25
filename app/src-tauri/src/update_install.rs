@@ -145,6 +145,7 @@ pub async fn update_prepare(
         .timeout(ASK_WAIT)
         .on_before_exit(move || {
             let _ = write_first(&exiting, WRITE_WAIT);
+            crate::terminal::end_all(&exiting);
             commit(&exiting);
             let _ = exiting.save_window_state(crate::main_window::remembered());
             tauri_plugin_single_instance::destroy(&exiting);

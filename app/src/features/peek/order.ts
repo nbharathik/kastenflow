@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 
+import { useWorkspace } from "../workspace/store";
 import { warmPage } from "./warm";
 import { answerBeside, usePeek } from "./store";
 
@@ -84,7 +85,7 @@ export function useListPeek(rows: Paths, pathOf?: (id: string) => string | null)
       onPeek: (id: string | null) => {
         if (id === null) return usePeek.getState().close();
         const path = pathOf ? pathOf(id) : id;
-        if (path) usePeek.getState().open(path, "side", { along: true });
+        if (path) useWorkspace.getState().openPath(path, "peek-side");
       },
       prefetch: (id: string) => {
         const path = pathOf ? pathOf(id) : id;

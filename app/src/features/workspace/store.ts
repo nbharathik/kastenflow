@@ -4,6 +4,7 @@
 
 import { create } from "zustand";
 
+import { exampleOpen } from "../../lib/example";
 import { reportStartup } from "../../lib/api";
 import { isDay, isoDay } from "../../lib/dates";
 import { useShell } from "../../lib/store";
@@ -171,9 +172,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       set({ ready: true });
       // The very first time, open the guide when the vault has one, unless
       // the person went somewhere while the window was opening.
+      // The example opens on Home, which shows it best.
       // Vaults made before the KastenFlow name have the guide by its old title.
       const welcome = findByTitle(get().notes, "Welcome to KastenFlow") ?? findByTitle(get().notes, "Welcome to Kasten");
-      if (welcome && !get().navigated && get().recent.length === 0 && get().place.view === "home") get().openPath(welcome.path);
+      if (welcome && !exampleOpen() && !get().navigated && get().recent.length === 0 && get().place.view === "home") get().openPath(welcome.path);
     },
 
     async refresh() {
@@ -228,7 +230,8 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
         chosen: path ? (opensChoice(get().notes, path)?.opens ?? null) : null,
         project: Boolean(path && isProjectPage(get().notes, path)),
       });
-      if ("peek" in way) return usePeek.getState().open(path!, way.peek ?? undefined);
+      // Another row of the list beside is one more look along it: Back closes the peek rather than going through every row.
+      if ("peek" in way) return usePeek.getState().open(path!, way.peek ?? undefined, { along: how === "peek-side" && Boolean(path && isBeside(path)) });
       if (way.how === "tab") return get().openTab(place);
       if (way.how === "split") return get().splitRight(place);
       if (way.how === "right") return get().openRight(place);

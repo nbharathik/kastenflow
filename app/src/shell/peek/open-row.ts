@@ -10,7 +10,7 @@ import { isShown } from "../visible-dom";
 const rowsOf = (path: string) => `:is(.kasten-pane, .side) [data-opens="${CSS.escape(path)}"]`;
 
 /** The row's element in the pane it is on show in, if it is drawn. */
-export const openRowOf = (path: string): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(`.kasten-pane [data-opens="${CSS.escape(path)}"]`)].find(isShown) ?? null;
+export const openRowOf = (path: string): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(`.kasten-pane :is([data-opens="${CSS.escape(path)}"], [data-row="${CSS.escape(path)}"])`)].find(isShown) ?? null;
 
 export function useOpenRow(path: string | null): void {
   useEffect(() => {

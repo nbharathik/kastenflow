@@ -1,72 +1,112 @@
-// A tag's notes as a gallery: a tile each with its cover (or a tint of its
-// own), icon, title, first lines and the values of its first properties.
-// A plain click peeks, as in the other views; "+ New" adds a note.
+// A view's pages as cards: the cover or the first lines where the view asks
+// for them, the title, and the properties the view shows. The last card is
+// "New". Only the lines of cards in view are drawn.
 
-import "../../dashboard/dashboard.css";
+import "./list/list.css";
+import "./gallery/gallery.css";
 
-import { useContext, useMemo } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 
-import type { NoteMeta, PropDef } from "../../../lib/vault/types";
-import { NoteTile } from "../../dashboard/NoteTiles";
-import { usePeekOrder } from "../../peek/order";
-import { usePlaceState } from "../../workspace/place-state";
-import { addNote } from "../actions";
-import { useNoteHome } from "../home";
-import { ParentChip, useParentTitle } from "../sub-items";
-import { MadeContext } from "../use-membership";
+import { Icon } from "../../../ui/Icon";
+import { RowGroup } from "../../../ui/RowGroup";
+import { RowList } from "../../../ui/RowList";
+import { useHasParents } from "../sub-items";
+import { CardWindow } from "./gallery/CardWindow";
+import { PageCard } from "./gallery/PageCard";
+import { cardShape, columnsIn } from "./gallery/sizes";
+import { ALL } from "./list/groups";
+import { GroupMark } from "./list/GroupMark";
+import { NewField, WaitingWords } from "./list/NewLine";
+import { NoPages, PageFoot } from "./list/PageFoot";
+import { usePageList } from "./list/use-page-list";
+import { cardPreview, cardSize, shownDefs } from "./shown";
 import type { ViewProps } from "./types";
-import { rowDefs, Values } from "./ListView";
-import { fillOf } from "./table/prefill";
 
-/** Tiles drawn at first, and added per "Show more". */
-const PAGE = 60;
-
-/** A tile; a sub-item of another note of the database says so with a chip. */
-function Tile({ note, defs }: { note: NoteMeta; defs: PropDef[] }) {
-  const parent = useParentTitle(note);
-  return (
-    <NoteTile
-      note={note}
-      peek
-      detail={
-        defs.length || parent ? (
-          <>
-            <ParentChip note={note} />
-            {defs.length ? <Values note={note} defs={defs} /> : null}
-          </>
-        ) : undefined
-      }
-    />
-  );
+export function GalleryView(props: ViewProps) {
+  // Another view is another gallery: its own current card, picks and half-typed words.
+  return <Cards key={`${props.tag} ${props.view.name}`} {...props} />;
 }
 
-export function GalleryView({ tag, schema, view, notes, project = null, add: make }: ViewProps) {
-  const home = useNoteHome();
-  const made = useContext(MadeContext);
-  const add = async () => {
-    const values = fillOf(view, schema);
-    const note = make ? await make("Untitled", values) : (await addNote(tag, "Untitled", values, { project: project ?? home.project, parent: home.parent }))?.meta;
-    if (note) made(note.path);
-  };
-  const defs = rowDefs(schema);
-  const [limit, setLimit] = usePlaceState("gallery limit", PAGE);
-  usePeekOrder(useMemo(() => notes.map((note) => note.path), [notes]));
-  const more = notes.length - limit;
+/** The width there is for cards, once measured. */
+function useWidth(): [(el: HTMLElement | null) => void, number] {
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!box) return;
+    const measure = () => setWidth(box.clientWidth);
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, [box]);
+  return [setBox, width];
+}
+
+function Cards(props: ViewProps) {
+  const { view, schema, notes } = props;
+  const preview = cardPreview(view);
+  const size = cardSize(view);
+  const parents = useHasParents();
+  const facts = useMemo(() => shownDefs(view, schema).length, [view, schema]) + (parents ? 1 : 0);
+  const pictures = useMemo(() => preview === "cover" && notes.some((n) => n.cover), [notes, preview]);
+  const shape = useMemo(() => cardShape(size, preview, facts, pictures), [size, preview, facts, pictures]);
+  const [box, width] = useWidth();
+  const columns = columnsIn(width, shape.minWidth);
+  const list = usePageList(props, "gallery", columns);
+  const { keys, byPath, defs, groups, typing, api, root } = list;
+  const hold = useCallback(
+    (el: HTMLDivElement | null) => {
+      root.current = el;
+      box(el);
+    },
+    [root, box],
+  );
+
+  /** The cards after a group's pages: those on their way, and the one that makes a page. */
+  const after = (head: string, group?: string): ReactNode[] => [
+    ...typing.waiting
+      .filter((line) => line.head === head)
+      .map((line) => (
+        <div key={line.key} role="row" className="kasten-card is-waiting">
+          <span role="gridcell" className="kasten-card-new">
+            <WaitingWords line={line} typing={typing} />
+          </span>
+        </div>
+      )),
+    <div key="new" role="row" data-new="" className="kasten-card is-new">
+      <span role="gridcell" className="kasten-card-new">
+        {typing.at === head ? (
+          <NewField head={head} group={group} typing={typing} keys={keys} />
+        ) : (
+          <button type="button" aria-label={group ? `New page in ${group}` : "New page"} onClick={() => list.newIn(head)}>
+            <Icon name="plus" className="size-4" />
+            New
+          </button>
+        )}
+      </span>
+    </div>,
+  ];
+  const cards = (ids: readonly string[], more: ReactNode[]) => (
+    <CardWindow ids={ids} keys={keys} columns={columns} height={shape.height} after={more}>
+      {(path) => <PageCard note={byPath.get(path)!} defs={defs} api={api} keys={keys} preview={preview} shape={shape} />}
+    </CardWindow>
+  );
   return (
-    <div className="kasten-tag-gallery">
-      <div className="kasten-tiles is-four" aria-label="Notes">
-        {notes.slice(0, limit).map((note) => (
-          <Tile key={note.path} note={note} defs={defs} />
-        ))}
-        <button type="button" className="kasten-tile is-new" onClick={() => void add()}>
-          <span className="kasten-tile-body">+ New</span>
-        </button>
-      </div>
-      {more > 0 && (
-        <button type="button" className="kasten-dash-more" onClick={() => setLimit((l) => l + PAGE)}>
-          Show {Math.min(more, PAGE)} more
-        </button>
+    <div ref={hold} className="kasten-pages is-gallery">
+      {list.empty ? (
+        <NoPages list={list} props={props} />
+      ) : (
+        <RowList label={list.label} keys={keys} still={typing.at !== null} {...list.handlers}>
+          {groups?.map((group) => (
+            <RowGroup key={group.head} id={group.head} name={group.label} mark={<GroupMark group={group} spec={list.spec!} schema={schema} />} onNew={list.canMakeIn ? list.newIn : undefined} newLabel="New page">
+              {cards(group.paths, list.canMakeIn ? after(group.head, group.label) : [])}
+            </RowGroup>
+          ))}
+          {!groups ? cards(list.paths, after(ALL)) : list.plain && cards([], after(ALL))}
+        </RowList>
       )}
+      <PageFoot list={list} props={props} noun="card" />
+      {list.menu}
     </div>
   );
 }

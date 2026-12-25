@@ -81,7 +81,7 @@ pub struct ListTasksArgs {
     pub text: Option<String>,
     /// Today, YYYY-MM-DD, for `overdue`, `today` and `week`. Defaults to today.
     pub today: Option<String>,
-    /// At most this many (default 100, at most 500).
+    /// Default 100, at most 500.
     pub limit: Option<usize>,
 }
 
@@ -178,23 +178,19 @@ pub struct UpdateCollectionArgs {
 pub struct ListReferencesArgs {
     /// Words that must all be in the reference's key or fields.
     pub query: Option<String>,
-    /// At most this many (default 50, at most 200).
+    /// Default 50, at most 200.
     pub limit: Option<usize>,
 }
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
+// Its fields are told of in the tool's own words, which cost an agent less.
 pub struct ListHighlightsArgs {
-    /// Words that must all be in it, its comment or its source's title.
     pub query: Option<String>,
-    /// One PDF or page: its path, title or id.
     pub source: Option<String>,
-    /// yellow, green, blue, pink or purple.
     pub color: Option<String>,
-    /// At most this many (default 50, at most 200).
     pub limit: Option<usize>,
-    /// Leave out the first ones: `next` of the last answer.
     pub skip: Option<usize>,
 }
 

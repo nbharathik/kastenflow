@@ -185,7 +185,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "What the user marked in PDFs and in pages kept from the web: the words, comment, colour and place of each, with a link to it.",
+        description = "What the user marked in PDFs and in pages kept from the web: the words, comment, colour and place of each, with a link to it. query: words that must all be in it, its comment or its source's title; source: one PDF or page by path, title or id; color: yellow, green, blue, pink or purple; limit: 50 unless given, at most 200; skip: the `next` of the last answer.",
         annotations(read_only_hint = true)
     )]
     async fn list_highlights(
