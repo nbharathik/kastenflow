@@ -90,22 +90,27 @@ pub fn file(text: &str, old: &str, new: &str) -> String {
         old.rsplit('/').next().unwrap_or(old),
         new.rsplit('/').next().unwrap_or(new),
     );
-    let mut out = String::with_capacity(encoded.len());
+    named(&encoded, old_name, new_name)
+}
+
+/// `text` with `new` written for the bare file name `old` in `[[name]]` and `![[name|size]]`.
+pub fn named(text: &str, old: &str, new: &str) -> String {
+    let mut out = String::with_capacity(text.len());
     let mut copied = 0;
     let mut from = 0;
-    let open = format!("[[{old_name}");
-    while let Some(found) = encoded[from..].find(&open) {
+    let open = format!("[[{old}");
+    while let Some(found) = text[from..].find(&open) {
         let start = from + found;
         let end = start + open.len();
         from = end;
-        if !matches!(encoded[end..].chars().next(), Some(']' | '|' | '#' | '\\')) {
+        if !matches!(text[end..].chars().next(), Some(']' | '|' | '#' | '\\')) {
             continue;
         }
-        out.push_str(&encoded[copied..start]);
-        out.push_str(&format!("[[{new_name}"));
+        out.push_str(&text[copied..start]);
+        out.push_str(&format!("[[{new}"));
         copied = end;
     }
-    out.push_str(&encoded[copied..]);
+    out.push_str(&text[copied..]);
     out
 }
 

@@ -164,7 +164,7 @@ have selected in the app right now.
 | `set_parent` | yes | Puts a page inside another page as a sub-page, or takes it out. |
 | `reorder_children` | yes | Sets the order a page's sub-pages are shown in. |
 | `create_project` | yes | Starts a new project, empty or from a setup. |
-| `save_project_setup` | yes | Saves a project as a setup new projects can start from; waits for your review. |
+| `save_project_setup` | yes | Saves a project as a setup new projects can start from: its pages, and the whiteboards, decks and diagrams the agent names; waits for your review. |
 | `set_project_state` | yes | Sets a project's status, health, next action and review days, checked first. |
 | `update_tag_schema` | yes | Proposes a tag's schema: colour, properties (including formula properties) and views; always waits for review. |
 | `rename_tag` | yes | Gives a tag another name in every note and place that has it, or merges it into another tag. Always waits for review. |

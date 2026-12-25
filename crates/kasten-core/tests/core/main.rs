@@ -214,6 +214,7 @@ mod setups_saved_apply;
 mod setups_saved_hostile;
 mod setups_saved_manage;
 mod setups_saved_safety;
+mod setups_saved_things;
 mod shared_titles;
 mod skills;
 mod skills_review;

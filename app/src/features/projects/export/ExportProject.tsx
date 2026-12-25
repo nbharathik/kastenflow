@@ -1,7 +1,8 @@
 // Export a project as a bundle: a folder outside the vault that holds the
 // project's pages, boards, decks, pictures, PDFs, tag schemas and the cited
 // works' entries, with a manifest. The dialog shows what would go in before any
-// file is written, says what a bundle never holds, and takes a new or empty
+// file is written, asks whether the project's files that no page links to come
+// along, says what a bundle never holds, and takes a new or empty
 // folder. Nothing in the vault changes, so there is nothing to undo. A bundle
 // comes back in through the Import view.
 
@@ -14,7 +15,7 @@ import { Modal } from "../../../ui/Modal";
 import { FolderPicker } from "../../vaults/FolderPicker";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
-import { NOT_INCLUDED, bundleName, joinPath, megabytes, planWords } from "./plan-words";
+import { NOT_INCLUDED, bundleName, joinPath, megabytes, planWords, withUnlinked } from "./plan-words";
 import { useExportRequest } from "./request";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -27,6 +28,8 @@ export function ExportProject() {
   const [plan, setPlan] = useState<BundlePlan | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [dest, setDest] = useState("");
+  /** Whether the project's files that nothing links to come along. */
+  const [unlinked, setUnlinked] = useState(true);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<BundleExported | null>(null);
   const [browsing, setBrowsing] = useState(false);
@@ -58,6 +61,7 @@ export function ExportProject() {
 
   if (!request) return null;
   const words = plan ? planWords(plan) : null;
+  const summary = plan && unlinked ? planWords(withUnlinked(plan)).summary : words?.summary;
   const title = plan?.project.title ?? projects.find((p) => p.folder === project)?.title ?? project;
 
   const write = async () => {
@@ -66,7 +70,7 @@ export function ExportProject() {
     setBusy(true);
     setProblem(null);
     try {
-      setDone(await client.exportProject(project, dest.trim()));
+      setDone(await client.exportProject(project, dest.trim(), unlinked));
     } catch (err) {
       setProblem(message(err));
     } finally {
@@ -96,7 +100,26 @@ export function ExportProject() {
             <p>
               <strong>{title}</strong>
             </p>
-            <p>{words.summary}</p>
+            <p>{summary}</p>
+            {words.unlinked && (
+              <div className="mt-2">
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[var(--color-accent)]" checked={unlinked} disabled={busy || done !== null} onChange={(event) => setUnlinked(event.target.checked)} />
+                  <span>{words.unlinked.label}</span>
+                </label>
+                <details className="ml-6 text-12 text-muted">
+                  <summary>Which files</summary>
+                  <ul className="max-h-32 overflow-y-auto">
+                    {words.unlinked.names.map((name) => (
+                      <li key={name} className="break-all">
+                        {name}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+                {!unlinked && <p className="ml-6 text-12 text-muted">They are left out, and the bundle says so.</p>}
+              </div>
+            )}
             {words.outside.length > 0 && (
               <ul className="mt-2 list-disc pl-5 text-muted">
                 {words.outside.map((line) => (

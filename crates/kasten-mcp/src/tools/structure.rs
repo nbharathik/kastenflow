@@ -58,7 +58,13 @@ pub(crate) fn save_project_setup(k: &dyn Lookup, a: SaveProjectSetupArgs) -> Res
         .pages
         .map(|list| {
             list.iter()
-                .map(|page| k.resolve(page))
+                .map(|thing| match thing.trim() {
+                    board if board.ends_with(".canvas") => k.resolve_board(board),
+                    diagram if diagram.ends_with(".drawio") => k.resolve_diagram(diagram),
+                    // The core checks that the deck is there and in the project.
+                    deck if deck.ends_with(".deck") => Ok(deck.to_owned()),
+                    page => k.resolve(page),
+                })
                 .collect::<Result<Vec<_>>>()
         })
         .transpose()?;
