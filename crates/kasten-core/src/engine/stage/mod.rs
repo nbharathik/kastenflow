@@ -13,10 +13,13 @@ mod apply;
 mod apply_diagrams;
 mod merge;
 mod plan;
+mod plan_animations;
 mod plan_boards;
 mod plan_files;
 mod plan_notes;
 mod read;
+
+pub(super) use apply::renamed;
 
 use std::path::PathBuf;
 
@@ -158,6 +161,13 @@ impl Kasten {
                 Ok(Version {
                     hash: content_hash(&diagram.xml),
                     text: diagram.xml,
+                })
+            }
+            FileKind::Animation => {
+                let text = super::animations::text_of(&self.vault, path)?;
+                Ok(Version {
+                    hash: content_hash(&text),
+                    text,
                 })
             }
             FileKind::Board => {

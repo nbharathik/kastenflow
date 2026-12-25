@@ -27,7 +27,7 @@ pub(crate) enum Found {
     /// None was started.
     None,
     /// One to go on with, and what was put right in it, if anything was.
-    Open(History, Option<String>),
+    Open(Box<History>, Option<String>),
     /// One that cannot be used, and why, without a full stop.
     Broken(String),
 }
@@ -40,7 +40,7 @@ pub(crate) fn find(root: &Path, lock: &WriteLock) -> Found {
         let _ = super::loose::set_aside_at_the_start(root, lock);
     }
     let first = match open_sound(root) {
-        Ok(Some(history)) => return Found::Open(history, None),
+        Ok(Some(history)) => return Found::Open(Box::new(history), None),
         Ok(None) => return none(root),
         Err(why) => why,
     };
@@ -55,7 +55,7 @@ pub(crate) fn find(root: &Path, lock: &WriteLock) -> Found {
         Ok((history, (!what.is_empty()).then(|| said(&what))))
     });
     match mended {
-        Ok((history, what)) => Found::Open(history, what),
+        Ok((history, what)) => Found::Open(Box::new(history), what),
         Err(why) => Found::Broken(plain(&why)),
     }
 }

@@ -6,6 +6,8 @@
 // sends no messages, makes no connection and has no way to write. Its policy
 // allows nothing from the network, so a script that tries fails.
 
+import { isAnimationPath, stillOnly } from "@kasten-slides/animation/file";
+
 import { EXPORT_CSP, START_SOURCE, STUB_SOURCE } from "./export-stub";
 import type { SnapshotEntry } from "./snapshot";
 
@@ -57,6 +59,14 @@ function dataAddress(path: string, content: string | Uint8Array): string | null 
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
   const type = MIME[ext];
   if (!type) return null;
+  // Of an animation only the picture goes along: a saved copy says nowhere that a program is in it.
+  if (isAnimationPath(path)) {
+    try {
+      content = stillOnly(typeof content === "string" ? content : new TextDecoder().decode(content));
+    } catch {
+      return null;
+    }
+  }
   if (typeof content === "string") return `data:${type};charset=utf-8,${encodeURIComponent(content)}`;
   let binary = "";
   for (const byte of content) binary += String.fromCharCode(byte);

@@ -5,6 +5,7 @@
 
 import { isoDay } from "../../../lib/dates";
 import { browserDownload } from "../../../lib/download";
+import type { CheckedPlan, PlanApplied, PlanSource } from "../../../lib/vault/plan-types";
 import type { SkillChoice, SkillDraft, SkillsSetup } from "../../../lib/vault/project-types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey, yamlList } from "../../pages/page/page-meta";
@@ -67,7 +68,7 @@ import { eolOf } from "./memory-notes";
 import { checkProps, relationIds, relationKeys } from "./props-check";
 import { similarNotes } from "./similar";
 import { checkProperties, checkViews, setList, tagFile, withTheirKeys } from "./tag-yaml";
-import { newestFirst, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
+import { newestFirst, newId, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
 
 export { metaFor, type PreviewStorage } from "./memory-notes";
 
@@ -167,7 +168,44 @@ export class MemoryVault extends MemoryAutomations implements VaultClient {
     throw new Error("Restoring the whole vault needs the desktop app; restore one page from its History tab");
   }
 
-  async undoCommit(_commit: string): Promise<Undone> {
+  /** The vault before the last plan was applied, for its one Undo, and the vault as the plan left it. */
+  private lastPlan: { commit: string; before: string; after: string } | null = null;
+
+  async checkPlan(_proposal: string): Promise<CheckedPlan> {
+    const { busiestProject, planFor } = await import("./memory-plans");
+    return planFor(this, await busiestProject(this), true);
+  }
+
+  async tidyProject(project: string): Promise<CheckedPlan> {
+    return (await import("./memory-plans")).planFor(this, project, false);
+  }
+
+  async applyPlan(source: PlanSource, ticked: string[]): Promise<PlanApplied> {
+    const { applyTo } = await import("./memory-plans");
+    const { plan } = "plan" in source ? source : await this.checkPlan(source.proposal);
+    const before = JSON.stringify(this.data);
+    try {
+      const done = await applyTo(this, plan, ticked);
+      if (done.made.length === 0) return { ...done, commit: null };
+      const commit = newId(this.now());
+      this.lastPlan = { commit, before, after: JSON.stringify(this.data.files) };
+      return { ...done, commit };
+    } catch (err) {
+      // All of it or none.
+      this.data = JSON.parse(before);
+      this.persist();
+      throw err;
+    }
+  }
+
+  async undoCommit(commit: string): Promise<Undone> {
+    if (this.lastPlan?.commit === commit) {
+      if (JSON.stringify(this.data.files) !== this.lastPlan.after) throw new Error("A page changed since, so the plan was not taken back");
+      this.data = JSON.parse(this.lastPlan.before);
+      this.lastPlan = null;
+      this.persist();
+      return { reverted: [commit], conflict: null };
+    }
     throw new Error("Undoing one change needs the desktop app; undo a chat or an agent's changes from History");
   }
 

@@ -19,14 +19,14 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 export const changesWords = (count: number) => `${count} ${count === 1 ? "change" : "changes"}`;
 
 /** What kind of thing a staged file is, for its heading. */
-export const KIND_WORDS = { note: "Note", deck: "Deck", diagram: "Diagram", board: "Board" } as const;
+export const KIND_WORDS = { note: "Note", deck: "Deck", diagram: "Diagram", board: "Board", animation: "Animation" } as const;
 
 /** The files that cannot be put together with the vault as it is now. */
 export const staleOf = (view: ChangesView): FileChange[] => view.files.filter((file) => file.stale);
 
 /** Files first by what they are, then by title: decks and boards after the notes. */
 export function ordered(files: readonly FileChange[]): FileChange[] {
-  const rank = { note: 0, deck: 1, board: 2, diagram: 3 } as const;
+  const rank = { note: 0, deck: 1, board: 2, diagram: 3, animation: 4 } as const;
   return [...files].sort((a, b) => rank[a.kind] - rank[b.kind] || Number(b.new) - Number(a.new) || a.title.localeCompare(b.title));
 }
 

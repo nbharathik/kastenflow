@@ -26,6 +26,8 @@ pub(crate) enum How {
     Card,
     /// Another JSON file (comments, highlights): ids and files.
     Json,
+    /// An animation: renamed files its inputs name.
+    Animation,
     /// Written as it is.
     Plain,
 }
@@ -171,7 +173,12 @@ impl<'a> Outside<'a> {
             ));
             new
         };
-        self.add(file, to.clone(), How::Plain);
+        let how = if crate::animation::is_path(&path) {
+            How::Animation
+        } else {
+            How::Plain
+        };
+        self.add(file, to.clone(), how);
         self.written += 1;
         if let Some(card) = card {
             let new_card = if source {

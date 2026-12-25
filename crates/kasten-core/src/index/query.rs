@@ -288,7 +288,7 @@ impl Index {
     /// The path and title of every note but templates and actions, by path.
     pub fn titles(&self) -> Result<Vec<(String, String)>> {
         let mut stmt = self.conn.prepare_cached(
-            "SELECT path, title FROM notes WHERE kind NOT IN ('template', 'ai-action') ORDER BY path",
+            "SELECT path, title FROM notes WHERE kind NOT IN ('template', 'ai-action', 'automation') ORDER BY path",
         )?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)

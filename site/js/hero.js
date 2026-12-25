@@ -2,10 +2,9 @@
 // Markdown file are live from the start; the whiteboard, History and the chat
 // start the first time they are opened; the rest are pictures of the app.
 //
-// On a screen wide and tall enough the window stays pinned on the right while
-// the visitor scrolls past a list of steps on the left, and shows one view
-// after another: where it is in its track of scrolling picks the view, and the
-// step in use lights up. Choosing a tab, or a
+// On a screen wide and tall enough the window and the list of its views stay
+// pinned for a short scroll, and the window shows one view after another: where
+// it is in its track of scrolling picks the view, and the list says what it is. Choosing a tab, or a
 // link elsewhere on the page that carries data-view, scrolls to that view's
 // place. Elsewhere the window does not scroll and a view is simply opened.
 
@@ -98,9 +97,7 @@ export function setupHero(root = document.querySelector("[data-hero]"), { tour =
     // Each view has its place along the track, the first at the start and the
     // last at the end, and is shown from halfway to the one before it.
     const last = tabs.length - 1;
-    const reach = Math.min(last, Math.max(0, travelled * last));
-    const index = Math.round(reach);
-    track.style.setProperty("--at", reach.toFixed(3));
+    const index = Math.round(Math.min(last, Math.max(0, travelled * last)));
     if (index !== current) show(index);
   }
 

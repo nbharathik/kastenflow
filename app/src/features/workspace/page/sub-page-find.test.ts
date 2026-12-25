@@ -62,6 +62,27 @@ describe("replacing under a page", () => {
     expect(undo).toHaveBeenCalledWith("c0ffee");
   });
 
+  it("is taken back from the bar once, and never something else in its place", async () => {
+    const find = subPageFind(vault, () => "library/top.md");
+    const found = await find.find(spec, 201);
+    const request = { spec, with: "Rome", expect: [{ path: found[0]!.path, hash: found[0]!.hash, count: 1 }] };
+    const undo = vi.spyOn(vault, "undoCommit").mockResolvedValue({ reverted: ["c0ffee"], conflict: null });
+    const replaced = vi.spyOn(vault, "replaceUnder").mockResolvedValue({ commit: "c0ffee", notes: [["library/top.md", 1]], total: 1 });
+    await find.replace(request);
+    expect(find.undo!()).toBe(true);
+    await vi.waitFor(() => expect(toasts().map((t) => t.text)).toContain("Undid the replace"));
+    expect(find.undo!()).toBe(false);
+    // One that was refused, and one a vault without history made, leave nothing to take back.
+    await find.replace(request);
+    replaced.mockRejectedValueOnce(new Error("changed since the preview"));
+    await expect(find.replace(request)).rejects.toThrow();
+    expect(find.undo!()).toBe(false);
+    replaced.mockResolvedValueOnce({ commit: null, notes: [["library/top.md", 1]], total: 1 });
+    await find.replace(request);
+    expect(find.undo!()).toBe(false);
+    expect(undo).toHaveBeenCalledTimes(1);
+  });
+
   it("tells when a page changed since, and says nothing was undone", async () => {
     const find = subPageFind(vault, () => "library/top.md");
     const found = await find.find(spec, 201);
