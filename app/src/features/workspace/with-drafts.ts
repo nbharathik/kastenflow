@@ -60,7 +60,7 @@ type Passed =
   | "saveDownload" | "readSource" | "sources" | "highlights" | "allHighlights" | "addHighlight" | "editHighlight" | "removeHighlight"
   | "highlightCard" | "addHighlights" | "putBackHighlights" | "rereadHighlights" | "renameSource" | "trashSource" | "restoreSource" | "sourceNotes"
   | "fetchSource" | "planImport" | "importNotes" | "cancelImport" | "onImportProgress" | "undoCommit" | "findUnder" | "replaceUnder" | "findWithin"
-  | "replaceWithin" | "graph"
+  | "replaceWithin" | "graph" | "projectBack" | "restoreProjectTo"
   | AllPass<typeof AGENT_MODE_RULES>
   | AllPass<typeof AGENTS_NOW_RULES>
   | AllPass<typeof AUTOMATION_RULES>
