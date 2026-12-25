@@ -28,7 +28,7 @@ import { openHistory } from "../../panel/panel-store";
 import { flipTheme } from "../theme";
 import { usePrefs } from "../prefs";
 import { showKeptWords } from "../page/kept-words";
-import { notSavedWords } from "../page/not-saved";
+import { notSavedWords, whereWords } from "../page/not-saved";
 import { flushOpenPage } from "../page/open-page";
 import { leftUnsaved } from "../page/unsaved";
 import { moveStep } from "../reorder";
@@ -186,7 +186,7 @@ export const allCommands = (): Command[] => [...COMMANDS, ...undoCommands(), ...
 /** Saves everything open; a page that cannot be saved is named. */
 async function saveNow(): Promise<void> {
   const files = await flushOpenPage();
-  if (files.length > 0) workspace().toast(`${notSavedWords(files)}. What you typed is still in ${files.length > 1 ? "their tabs" : "its tab"}`, { failed: true, again: () => void saveNow() });
+  if (files.length > 0) workspace().toast(`${notSavedWords(files)}. ${whereWords(files)}`, { failed: true, again: () => void saveNow() });
 }
 
 const sayZoom = (level: number) => workspace().toast(`Zoom ${Math.round(level * 100)}%`);

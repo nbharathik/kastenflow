@@ -15,7 +15,7 @@ import { dayFrom } from "../../../lib/dates";
 import { dueAt } from "../../../lib/due";
 import { nextDay, repeatOf } from "../../../lib/repeat";
 import { sourceText } from "./menus/source-text";
-import { LOAD_META } from "./sections/key";
+import { fromFile } from "./sections/key";
 
 /** The to-do's own line as Markdown spells it. */
 const lineOf = (item: Node): string => (item.firstChild?.type.name === "paragraph" ? sourceText(item.firstChild.content).split("\n")[0]! : "");
@@ -86,7 +86,7 @@ function flipped(before: Node, after: Node): number | null {
   return before.content.size === after.content.size ? at : null;
 }
 
-const isTick = (tr: Transaction) => tr.docChanged && tr.steps.length === 1 && !isHistoryTransaction(tr) && !tr.getMeta(LOAD_META) && tr.getMeta("addToHistory") !== false;
+const isTick = (tr: Transaction) => tr.docChanged && tr.steps.length === 1 && !isHistoryTransaction(tr) && !fromFile(tr) && tr.getMeta("addToHistory") !== false;
 
 export const repeatTodo = $prose(
   () =>
