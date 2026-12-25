@@ -4,13 +4,15 @@
 import type { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
-import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { Arrivals } from "../markdown/arrivals";
+import { SaveMemory } from "../markdown/memory";
 import { loadMarkdown, rebaseSnapshot, saveMarkdown } from "../markdown/lossless";
 import { loadedBlocks, type LoadedBlock } from "../markdown/marked-blocks";
 import { loadFolds } from "./blocks/folds";
 import { milkdownCodec, topLevel } from "./milkdown-codec";
+import { wholePage } from "./paste-big";
+import { openIn } from "./paste-note";
 import { LOAD_META } from "./sections/key";
 
 export interface OpenNote {
@@ -20,10 +22,6 @@ export interface OpenNote {
    * the editor's nodes for it. Agent marks come by line. */
   readonly blocks: readonly LoadedBlock<Node>[];
 }
-
-/** The note open in each editor, for a large paste to tell what it brings. */
-const arrivals = new WeakMap<EditorView, Arrivals<Node>>();
-export const arrivalsIn = (view: EditorView): Arrivals<Node> | undefined => arrivals.get(view);
 
 /** Replaces the editor's document with `body`. Loading is not undoable. */
 export function openNote(crepe: Crepe, body: string): OpenNote {
@@ -37,9 +35,11 @@ export function openNote(crepe: Crepe, body: string): OpenNote {
   view.dispatch(tr.setMeta("addToHistory", false).setMeta(LOAD_META, true));
   const snapshot = rebaseSnapshot(codec, loaded.snapshot, topLevel(view.state.doc));
   const pasted = new Arrivals(codec, snapshot);
-  arrivals.set(view, pasted);
+  // A large paste tells it what it brings.
+  openIn(view, pasted);
+  const memory = new SaveMemory<Node>();
   return {
-    save: () => saveMarkdown(codec, pasted.snapshot, topLevel(ctx.get(editorViewCtx).state.doc)),
+    save: () => saveMarkdown(codec, pasted.snapshot, topLevel(wholePage(ctx.get(editorViewCtx))), memory),
     blocks: loadedBlocks(snapshot),
   };
 }

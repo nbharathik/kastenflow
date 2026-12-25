@@ -191,7 +191,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const hasProps = live.tags.length > 0 || Object.keys(live.props).length > 0;
   const { marks, agent } = useAgentMarks(client, session, loaded.prefix + loaded.body === note.text);
 
-  const { body: typed, onBody, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded, session, journal, compact, headless, editor, bodyRoot, tab, paneId });
+  const { body: typed, onBody, onArriving, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded, session, journal, compact, headless, editor, bodyRoot, tab, paneId });
   const { header, freshPage, onHeader, onTitleDone, onTitlePaste } = usePageHeader(loaded, session, journal, editor);
   // A page kept from the web can be highlighted: marks over its words, kept beside it.
   const captured = !compact && !headless && isCaptured(live, loaded.prefix);
@@ -271,7 +271,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         )}
         {/* A click in the margins or below the text writes there, a drag selects blocks (the editor's gutter). */}
         <div ref={bodyRoot} className="kasten-page-column kasten-page-body" data-editor-gutter="" spellCheck={spellcheck}>
-          <PageEditor body={loaded.body} onChange={onBody} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
+          <PageEditor body={loaded.body} onChange={onBody} onArriving={onArriving} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
           <div className="kasten-page-tail" aria-hidden="true" />
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} client={client} body={typed} />}

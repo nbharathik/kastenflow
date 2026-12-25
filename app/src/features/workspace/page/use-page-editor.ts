@@ -76,6 +76,7 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
     },
     [session, body],
   );
+  const onArriving = useCallback((arriving: boolean) => session.expect(arriving), [session]);
   // A page the editor cannot turn into Markdown is not saved, and says so.
   const onSaveFailed = useCallback((words: string, message: string) => session.failEdit(words, message), [session]);
   const [editorReady, setEditorReady] = useState(0);
@@ -126,5 +127,5 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
     },
     [loaded, session, journal, compact, headless, tab, paneId],
   );
-  return { body, onBody, onSaveFailed, editorReady, onReady, onScroll };
+  return { body, onBody, onArriving, onSaveFailed, editorReady, onReady, onScroll };
 }

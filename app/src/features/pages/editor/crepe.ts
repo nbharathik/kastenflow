@@ -59,11 +59,12 @@ import { mentionMenu } from "./menus/mention";
 import { placeholder } from "./menus/placeholder";
 import { fileLinks } from "./file-links";
 import { repeatTodo } from "./repeat-todo";
-import { bigPasteBusy, onBigPasteSettled, pasteBig } from "./paste-big";
+import { bigPasteBusy, onBigPaste, pasteBig } from "./paste-big";
 import { pasteFiles } from "./paste-files";
 import { pasteLink } from "./paste-link";
 import { configurePageHistory } from "./page-history";
-import { linkPictures, onPicturesKept, pastePictures, picturesBusy } from "./paste-pictures";
+import { writeMeanwhile } from "./paste-meanwhile";
+import { linkPictures, onPictures, pastePictures, picturesBusy } from "./paste-pictures";
 import { templatePickerCtx } from "./template-pick";
 import { addresses } from "./menus/addresses";
 import { arrowRules, calloutInputRule, codeInputRule, configureInputRules, dividerInputRule, headingInputRule, markRules, numberedInputRule, quoteInputRule, todoInputRule, toggleInputRule, wikiLinkInputRule } from "./menus/shortcuts";
@@ -78,6 +79,9 @@ export interface KastenCrepeOptions {
   /** Called when the document has changed, debounced by Milkdown (200 ms).
    * Loading a note counts as a change. */
   onUpdate?: (ctx: Ctx, doc: Node) => void;
+  /** Called with true when a large paste begins to go in, and with false once it is in and `onUpdate` has had all of it. Between the
+   * two, `onUpdate` comes only now and then. */
+  onArriving?: (arriving: boolean) => void;
   /** The pages `[[links]]` point at; none by default. */
   links?: LinkProvider;
   /** Where pasted and dropped files are kept, and pictures are shown from;
@@ -212,7 +216,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
   const { onUpdate } = options;
   // While a large paste goes in a part at a time, or pictures that came with one are being kept, the page is not
-  // written after each step: it is written once, when all is in.
+  // written after each step: it is written when all is in, and now and then when that takes long.
   const arriving = (view: EditorView) => bigPasteBusy(view) || picturesBusy(view);
   if (onUpdate) {
     crepe.on((api) =>
@@ -224,13 +228,24 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
   await crepe.create();
   const view = crepe.editor.ctx.get(editorViewCtx);
   page = view;
-  const arrived = () => {
-    if (arriving(view)) return;
-    linkPictures(view);
-    onUpdate?.(crepe.editor.ctx, view.state.doc);
+  let stopWriting: (() => void) | null = null;
+  const pasting = {
+    began() {
+      if (stopWriting) return;
+      options.onArriving?.(true);
+      stopWriting = writeMeanwhile(view, () => onUpdate?.(crepe.editor.ctx, view.state.doc));
+    },
+    settled() {
+      if (arriving(view)) return;
+      linkPictures(view);
+      onUpdate?.(crepe.editor.ctx, view.state.doc);
+      if (stopWriting) options.onArriving?.(false);
+      stopWriting?.();
+      stopWriting = null;
+    },
   };
-  onBigPasteSettled(view, arrived);
-  onPicturesKept(view, arrived);
+  onBigPaste(view, pasting);
+  onPictures(view, pasting);
   // The block menu's "Copy link to this location" asks the page, which knows what it is.
   setLocationCopier(view, options.links?.copyLocation);
   // So does "Ask AI": it opens the page's AI panel with the block as context.

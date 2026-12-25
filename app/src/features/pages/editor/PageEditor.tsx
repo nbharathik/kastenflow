@@ -26,7 +26,6 @@ import type { SubPageFind } from "./find/sub-pages";
 import { forwardLinks } from "./forward-links";
 import type { LinkProvider } from "./links";
 import { handleFor, type PageEditorHandle } from "./page-handle";
-import { finishBigPaste } from "./paste-big";
 import { setSmart } from "./sections/api";
 import { foldKeyCtx } from "./sections/key";
 import { openNote, type OpenNote } from "./session";
@@ -39,6 +38,9 @@ export interface PageEditorProps {
   /** Receives the body to write after every change. Blocks the user did not
    * touch keep their exact bytes. */
   onChange?: (body: string) => void;
+  /** Called with true when a large paste begins to go in, and with false once `onChange` had all of it; `onChange` comes only now and
+   * then between the two. */
+  onArriving?: (arriving: boolean) => void;
   /** Called instead of `onChange` when the editor cannot turn the page into Markdown: the words typed as plain text, and why. The next
    * change is tried again. */
   onSaveFailed?: (words: string, message: string) => void;
@@ -75,9 +77,10 @@ export interface PageEditorProps {
 }
 
 /** The Milkdown page editor. Reloads when `body` changes identity. */
-export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
+export function PageEditor({ body, onChange, onArriving, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
+  const onArrivingRef = useRef(onArriving);
   const onSaveFailedRef = useRef(onSaveFailed);
   const onReadyRef = useRef(onReady);
   const linksRef = useRef(links);
@@ -95,6 +98,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
   const [ai, setAi] = useState<AiOpen | null>(null);
   useEffect(() => {
     onChangeRef.current = onChange;
+    onArrivingRef.current = onArriving;
     onSaveFailedRef.current = onSaveFailed;
     onReadyRef.current = onReady;
     linksRef.current = links;
@@ -104,7 +108,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
     pageKeyRef.current = pageKey;
     smartRef.current = smart;
     smartPageRef.current = onSmartPage;
-  }, [onChange, onSaveFailed, onReady, links, files, agent, onTemplate, pageKey, smart, onSmartPage]);
+  }, [onChange, onArriving, onSaveFailed, onReady, links, files, agent, onTemplate, pageKey, smart, onSmartPage]);
 
   // The sections layout follows the page's `layout` key without rebuilding the editor.
   useEffect(() => {
@@ -149,14 +153,18 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
       onChangeRef.current?.(body);
     };
     const flush = () => {
-      if (!crepe || disposed) return;
-      const view = crepe.editor.ctx.get(editorViewCtx);
-      finishBigPaste(view);
-      send(view.state.doc);
+      if (crepe && !disposed) send(crepe.editor.ctx.get(editorViewCtx).state.doc);
+    };
+    /** Whether a large paste is on its way in. */
+    let incoming = false;
+    const arriving = (now: boolean) => {
+      incoming = now;
+      onArrivingRef.current?.(now);
     };
     mark("open:editor");
     void createKastenCrepe(root, {
       onUpdate: (_ctx, doc) => send(doc),
+      onArriving: arriving,
       // Always the latest pages and handlers, without rebuilding the editor.
       links: forwardLinks(() => linksRef.current),
       files: filesRef.current && {
@@ -196,8 +204,9 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
       painted();
     });
     return () => {
-      // Typing still inside the 200 ms pause is handed on, not dropped.
+      // Typing still inside the 200 ms pause is handed on, not dropped, and so is a paste that is not all in.
       flush();
+      if (incoming) arriving(false);
       disposed = true;
       crepeRef.current = null;
       setView(null);
