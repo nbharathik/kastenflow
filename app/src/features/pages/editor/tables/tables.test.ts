@@ -95,6 +95,16 @@ describe("alignment", () => {
     expect(columnAlignment(view().state)).toBe("right");
   });
 
+  it("goes from a column's head to its cells, whatever changed the head", () => {
+    openNote(crepe, PAGE);
+    const { state } = view();
+    const head = tablePos() + 2;
+    view().dispatch(state.tr.setNodeMarkup(head, undefined, { ...state.doc.nodeAt(head)!.attrs, alignment: "center" }));
+    const columns = (index: number) => view().state.doc.nodeAt(tablePos())!.content.content.map((row) => row.child(index).attrs.alignment);
+    expect(columns(0)).toEqual(["center", "center", "center"]);
+    expect(new Set(columns(1)).size).toBe(1);
+  });
+
   it("changes `left` to `right` and clears an alignment", () => {
     const note = openNote(crepe, PAGE);
     caretAt(view(), "apple");
