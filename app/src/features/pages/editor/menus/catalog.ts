@@ -190,7 +190,9 @@ const compact = (s: string) => s.toLowerCase().replace(/[\s-]+/g, "");
 function score(choice: Choice, query: string): number {
   const label = choice.label.toLowerCase();
   const keywords = choice.keywords.map((k) => k.toLowerCase());
-  if (label === query || keywords.includes(query)) return 4;
+  // Its own name before another choice that answers to the same word ("citation" is Citation, then Quote).
+  if (label === query) return 5;
+  if (keywords.includes(query)) return 4;
   if (label.startsWith(query)) return 3;
   if ([...label.split(/[\s-]+/), ...keywords].some((w) => w.startsWith(query))) return 2;
   return compact(label).startsWith(compact(query)) ? 1 : 0;
