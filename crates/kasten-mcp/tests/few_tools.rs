@@ -103,6 +103,40 @@ fn the_other_tools_are_found_and_used_in_the_same_session() {
 }
 
 #[test]
+fn an_animation_is_found_and_put_under_a_heading() {
+    let v = vault();
+    with_page(&v);
+    let mut c = Client::start_few(&v.0, "claude-code");
+    let found = c
+        .call(
+            "find_tools",
+            json!({"query": "make an animation that shows how a binary search works"}),
+        )
+        .unwrap();
+    assert_eq!(found["tools"][0]["name"], "animation", "{found}");
+    let made = c
+        .call(
+            "use_tool",
+            json!({"tool": "animation", "arguments": {
+                "action": "make",
+                "title": "Binary search",
+                "code": "play(create(circle()));",
+                "page": "Harbour notes",
+                "under": "Plan",
+            }}),
+        )
+        .unwrap();
+    assert_eq!(made["status"], "done", "{made}");
+    let read = c
+        .call(
+            "read_page_blocks",
+            json!({"note": "Harbour notes", "heading": "Plan", "whole": true}),
+        )
+        .unwrap();
+    assert!(read.to_string().contains(".animation.svg"), "{read}");
+}
+
+#[test]
 fn make_this_shorter_changes_one_block() {
     let v = vault();
     with_page(&v);

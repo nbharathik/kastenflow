@@ -47,11 +47,12 @@ pub(crate) const GROUPS: [Group; 11] = [
     },
     Group {
         name: "pages",
-        about: "Lay a page out: blocks, columns, callouts, toggles, tables, embeds, widgets (counter, clock, chart, calculator), sub-pages, icon, cover, font, width, templates",
+        about: "Lay a page out: blocks, columns, callouts, toggles, tables, embeds, widgets (counter, clock, chart, calculator), living animations that show how something works, sub-pages, icon, cover, font, width, templates",
         tools: &[
             "read_page_blocks",
             "edit_page",
             "widget",
+            "animation",
             "set_parent",
             "reorder_children",
             "set_note_meta",

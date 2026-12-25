@@ -35,7 +35,6 @@ pub struct AnimationArgs {
     /// For people who cannot see it.
     pub description: Option<String>,
     pub code: Option<String>,
-    /// To the code.
     #[serde(default)]
     pub edits: Vec<CodeEdit>,
     /// To replace `code`: the `hash` you read.
