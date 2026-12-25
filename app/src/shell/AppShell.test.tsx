@@ -137,9 +137,9 @@ describe("AppShell", () => {
     await within(sidebar).findByText("Demo project");
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     // The palette's code loads on first use.
-    const search = await screen.findByRole("textbox", { name: "Search" }, { timeout: 20_000 });
+    const search = await screen.findByRole("combobox", { name: "Search" }, { timeout: 20_000 });
     fireEvent.change(search, { target: { value: "road" } });
-    const results = screen.getByRole("listbox", { name: "Results" });
+    const results = await screen.findByRole("listbox", { name: "Results" });
     expect(results.querySelector('[aria-selected="true"]')?.textContent).toContain("Roadmap");
     fireEvent.change(search, { target: { value: "trash" } });
     expect(results.textContent).toContain("Go to Trash");

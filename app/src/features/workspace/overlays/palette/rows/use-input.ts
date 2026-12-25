@@ -17,7 +17,7 @@ import { useDecks } from "../../../../slides/store";
 import { useSources } from "../../../../sources/store";
 import { usePrefs } from "../../../prefs";
 import { useWorkspace } from "../../../store";
-import { noteAt } from "../../../tree";
+import { noteAt, tagCounts } from "../../../tree";
 import { searchKeys } from "../../match";
 import { paletteGroups } from "./index";
 import type { ByMeaning, PaletteInput, PaletteList, PaletteOptions } from "./input";
@@ -89,10 +89,15 @@ export function usePaletteInput(query: string, options: PaletteOptions = {}): Pa
   const plugins = usePluginsVersion();
   const keymap = useKeys((s) => s.keymap);
 
-  useEffect(loadLists, []);
-  // Titles are put in lower case once for each list of notes: as the box opens, not on the first key.
   useEffect(() => {
-    const id = setTimeout(() => void searchKeys(notes), 0);
+    loadLists();
+  }, []);
+  // Titles are put in lower case, and tags counted, once for each list of notes: as the box opens, not on the first key.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      searchKeys(notes);
+      tagCounts(notes);
+    }, 0);
     return () => clearTimeout(id);
   }, [notes]);
 
@@ -109,7 +114,9 @@ export function usePaletteInput(query: string, options: PaletteOptions = {}): Pa
     [meaning],
   );
   // Typing on goes back to the usual rows, also when the same words are typed again.
-  useEffect(() => setByMeaning((m) => (m && m.query !== q ? null : m)), [q]);
+  useEffect(() => {
+    setByMeaning((m) => (m && m.query !== q ? null : m));
+  }, [q]);
 
   const groups = useMemo(() => {
     const input: PaletteInput = {

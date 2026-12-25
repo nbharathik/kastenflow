@@ -22,10 +22,13 @@ export function scoreLower(t: string, q: string, fuzzy = true): number {
     for (; at >= 0; at = t.indexOf(q, at + 1)) if (at === 0 || WORD_BREAK.includes(t[at - 1]!)) return 60;
     return 40;
   }
-  if (!q.includes(" ")) return fuzzy && initials(t, q) ? 30 : fuzzy && nearWordStart(t, q) ? 25 : 0;
+  if (!q.includes(" ")) return fuzzy ? looseScore(t, q) : 0;
   const words = q.split(/\s+/);
   return words.length > 1 && words.every((w) => t.includes(w)) ? 20 : 0;
 }
+
+/** First letters and typos, for one word that is not in `t` as it stands. */
+const looseScore = (t: string, q: string): number => (initials(t, q) ? 30 : nearWordStart(t, q) ? 25 : 0);
 
 /** Whether `q` is the first letters of some of `t`'s words, in order. */
 function initials(t: string, q: string): boolean {
@@ -74,6 +77,21 @@ export interface Keyed {
   shown: string;
   /** The stored title, lower-cased. */
   title: string;
+  /** The letters in both, and those its words start with (`lettersOf`). */
+  letters: number;
+  starts: number;
+}
+
+/** The letters of a text as a set of 32 bits. Two letters may share a bit, so
+ * it can only tell what a text does not hold: most titles are ruled out on a
+ * key without being read. */
+function lettersOf(text: string, starts = false): number {
+  let set = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c > 32 && (!starts || i === 0 || WORD_BREAK.includes(text[i - 1]!))) set |= 1 << (c > 96 && c < 123 ? c - 96 : 27 + (c % 5));
+  }
+  return set;
 }
 
 const keyCache = new WeakMap<readonly NoteMeta[], Keyed[]>();
@@ -83,7 +101,12 @@ const recentCache = new WeakMap<readonly NoteMeta[], NoteMeta[]>();
 export function searchKeys(notes: readonly NoteMeta[]): Keyed[] {
   let keys = keyCache.get(notes);
   if (!keys) {
-    keys = openable(notes).map((note) => ({ note, shown: titleOf(note).toLowerCase(), title: note.title.toLowerCase() }));
+    keys = openable(notes).map((note) => {
+      const shown = titleOf(note).toLowerCase();
+      const title = note.title.toLowerCase();
+      const both = shown === title ? title : `${shown} ${title}`;
+      return { note, shown, title, letters: lettersOf(both), starts: lettersOf(both, true) };
+    });
     keyCache.set(notes, keys);
   }
   return keys;
@@ -112,17 +135,21 @@ export function rankTitles(notes: readonly NoteMeta[], query: string, limit: num
   const q = query.trim().toLowerCase();
   const found: Titled[] = [];
   const keys = searchKeys(notes);
+  const letters = lettersOf(q);
   for (const key of keys) {
+    if ((letters & ~key.letters) !== 0) continue;
     const s = scoreLower(key.shown, q, false) || scoreLower(key.title, q, false);
     if (s > 0) found.push({ note: key.note, s });
   }
   // First letters and typos only when plain matching finds too few, which
   // keeps a keystroke over 10,000 titles quick.
-  if (found.length < limit) {
+  if (found.length < limit && !q.includes(" ")) {
     const plain = new Set(found.map((f) => f.note));
     for (const key of keys) {
-      if (plain.has(key.note)) continue;
-      const s = scoreLower(key.shown, q) || (key.title === key.shown ? 0 : scoreLower(key.title, q));
+      // First letters need every one of them at the start of a word, a typo all but one letter somewhere.
+      const lacks = letters & ~key.letters;
+      if (((letters & ~key.starts) !== 0 && (lacks & (lacks - 1)) !== 0) || plain.has(key.note)) continue;
+      const s = looseScore(key.shown, q) || (key.title === key.shown ? 0 : looseScore(key.title, q));
       if (s > 0) found.push({ note: key.note, s });
     }
   }
