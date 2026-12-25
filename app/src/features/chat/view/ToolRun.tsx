@@ -6,6 +6,7 @@
 import { useRef, useState } from "react";
 
 import { useFlip } from "../../../lib/flip";
+import { useFoldGlide } from "../../../lib/fold-glide";
 import { Icon } from "../../../ui/Icon";
 import { useBoards } from "../../boards/store";
 import { useWorkspace } from "../../workspace/store";
@@ -45,6 +46,8 @@ export function ToolRun({ parts, live, since }: { parts: ToolPart[]; live: boole
   const kept = parts.filter((part) => needsEye(part, live) || part === pictured);
   // Rows that stay in sight slide up as others fold away or finish.
   useFlip(box, `${open}|${kept.map((p) => p.call.id).join(",")}`);
+  // And so does the answer under them.
+  useFoldGlide(box, open, { stage: kept.length, flips: true });
   // One step that is in sight anyway needs no line over it.
   if (parts.length === 1 && kept.length === 1) return <>{rows(parts)}</>;
   return (

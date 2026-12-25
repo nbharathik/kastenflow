@@ -8,6 +8,7 @@ import type { Work } from "./bib";
 import { keyProblem } from "./clip-file";
 import { DPI } from "./crop";
 import { KeyField } from "./KeyField";
+import { Words } from "../../../../ui/Words";
 
 /** The longest a caption is when typed here (the vault keeps up to 2000). */
 const CAPTION_MAX = 300;
@@ -90,7 +91,7 @@ export function ClipForm({ at, paper, page, pixels, problem, works, keyText, onK
           Cancel
         </button>
         <button type="submit" className="kasten-clip-save" disabled={blocked}>
-          {saving ? "Saving…" : "Save to gallery"}
+          <Words room="Save to gallery">{saving ? "Saving…" : "Save to gallery"}</Words>
         </button>
       </div>
     </form>

@@ -1,14 +1,14 @@
-import { type JSX, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type JSX, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 
 import { DOCK_WIDTH, chromeOf, useChromeValue } from "../chrome/chrome.ts";
 import { ReviewLine } from "../design-review/ReviewLine.tsx";
 import { AiPanel } from "../panels/ai/AiPanel.tsx";
-import { EASE, moveMs, play } from "../motion.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { DockName, EditorUi } from "../ui-state.ts";
 import { IconButton } from "../ui/Button.tsx";
 import { Icon, type IconName } from "../ui/Icon.tsx";
 import { useEditorValue } from "../useEditor.ts";
+import { usePassage } from "../chrome/usePassage.ts";
 import { useUiValue } from "../chrome/useUiValue.ts";
 import "./dock.css";
 
@@ -43,14 +43,9 @@ export function RightDock({ session, ui }: { session: EditorSession; ui: EditorU
 
   const Notes = session.host.notesPanel;
   // Notes asked for where the host keeps none: nothing to show.
-  const shown = dock === "notes" && !Notes ? null : dock;
+  const wanted = dock === "notes" && !Notes ? null : dock;
+  const { drawn: shown, going } = usePassage(aside, wanted, "16px 0");
 
-  // It comes in as the panel does.
-  const was = useRef(shown);
-  useLayoutEffect(() => {
-    if (shown !== null && was.current === null && aside.current) play(aside.current, [{ opacity: 0, transform: "translateX(8px)" }, {}], { duration: moveMs(aside.current), easing: EASE });
-    was.current = shown;
-  }, [shown]);
 
   if (shown === null) return null;
   const tabs = dockTabs(session);
@@ -91,7 +86,8 @@ export function RightDock({ session, ui }: { session: EditorSession; ui: EditorU
   return (
     <aside
       ref={aside}
-      className={`ks-dock${dragging ? " is-dragging" : ""}`}
+      className={`ks-dock${dragging ? " is-dragging" : ""}${going ? " is-going" : ""}`}
+      inert={going}
       aria-label={shown === "ai" ? "Assistant" : "Deck notes"}
       style={{ width }}
       tabIndex={-1}

@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { plainDeck } from "../render/testing/decks.ts";
 import { loadEngine } from "../test/engine.ts";
 import { Presenter, elapsedText, moveOfKey, stepText } from "./Presenter.tsx";
-import { PresenterWindow, presenterOf } from "./PresenterWindow.tsx";
+import { PresenterWindow, presenterOf, loadView } from "./PresenterWindow.tsx";
 import { type Position } from "./plan.ts";
 import { type PresentMessage, memorySyncPair } from "./sync.ts";
 
@@ -19,6 +19,7 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeAll(loadEngine);
+beforeAll(loadView);
 
 beforeEach(() => {
   host = document.createElement("div");

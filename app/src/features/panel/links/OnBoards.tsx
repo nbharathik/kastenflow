@@ -39,7 +39,7 @@ export function OnBoards({ client, path }: { client: VaultClient; path: string }
       ) : (
         <ul className="kasten-links">
           {boards.map((board) => (
-            <li key={board.path} className="kasten-link">
+            <li key={board.path} data-flip={`board ${board.path}`} className="kasten-link">
               <button type="button" className="kasten-link-open" title={`Open ${board.title} (Ctrl+click: new tab)`} onClick={(e) => useWorkspace.getState().openPath(board.path, howFrom(e))}>
                 <span className="kasten-link-title">
                   <IconOrEmoji icon={lineIcon("board")} /> {board.title}
