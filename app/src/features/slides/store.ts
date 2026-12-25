@@ -3,7 +3,7 @@
 
 import { create } from "zustand";
 
-import type { DeckInfo } from "../../lib/vault/types";
+import type { DeckInfo, VaultClient } from "../../lib/vault/types";
 import { useWorkspace, type OpenHow } from "../workspace/store";
 
 interface DecksState {
@@ -11,6 +11,8 @@ interface DecksState {
   /** The slide templates kept in the vault (`templates/slides/`), by title: the person's own, beside the built-in ones. */
   templates: DeckInfo[];
   loaded: boolean;
+  /** The vault the lists were read from; after a change of vault they are the one before's until they are read again. */
+  of?: VaultClient;
   /** Why the list could not be read, while there is none to show. */
   failed: string | null;
   /** The Slides view's "New deck" form is open. */
@@ -38,7 +40,7 @@ export const useDecks = create<DecksState>((set) => ({
     try {
       // The templates come with the decks: one trigger (a deck file changed) keeps both lists right. A vault that keeps none says so with an empty list.
       const [list, templates] = await Promise.all([client.decks(), client.deckTemplates?.().catch(() => []) ?? []]);
-      if (mine === latest) set({ list, templates, loaded: true, failed: null });
+      if (mine === latest) set({ list, templates, loaded: true, failed: null, of: client });
     } catch (error) {
       // Keep what we had; with nothing yet, the view says why.
       if (mine === latest) set((s) => (s.loaded ? s : { failed: error instanceof Error ? error.message : String(error) }));

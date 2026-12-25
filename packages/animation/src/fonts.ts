@@ -1,6 +1,8 @@
 // The letters of a frame. It is sealed and can fetch nothing, so it is handed the fonts of its theme: whichever of them the page
 // around it has as `@font-face` rules, and of those only the files with signs the program can use.
 
+import { findElement } from "./file/xml";
+
 /** A font the frame needs and has no way to fetch. */
 export interface FrameFont {
   family: string;
@@ -88,4 +90,11 @@ export async function fontCss(svg: string): Promise<string> {
   const lists = [...new Set([...svg.matchAll(/font-family="([^"]*)"/g)].map((m) => m[1]!.replace(/&quot;/g, "'")))];
   const fonts = await fontsFor(lists, svg);
   return fonts.map(({ family, weight, style, range, data }) => `@font-face{font-family:${JSON.stringify(family)};font-weight:${weight};font-style:${style ?? "normal"};src:${fontAddress(data)}${range ? `;unicode-range:${range}` : ""}}`).join("");
+}
+
+/** An SVG file with its letters in it, so it reads the same wherever it is shown. */
+export async function withLetters(svg: string): Promise<string> {
+  const css = await fontCss(svg);
+  const root = css ? findElement(svg, "svg", (_, depth) => depth === 0) : null;
+  return root ? `${svg.slice(0, root.innerTo)}<style>${css}</style>\n${svg.slice(root.innerTo)}` : svg;
 }

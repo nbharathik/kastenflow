@@ -78,6 +78,21 @@ fn empty_text_box_reports_a_box_of_its_own_with_nothing_in_it() {
 }
 
 #[test]
+fn empty_text_box_leaves_an_empty_line_of_code_alone() {
+    let mut b = bench();
+    b.add(json!([{
+        "type": "code", "id": "program", "x": 64.0, "y": 100.0, "w": 600.0, "h": 200.0,
+        "language": "python", "code": "speed = 0\n\nprint(speed)",
+    }]));
+    let report = b.report();
+    assert!(
+        of_rule(&report, "empty-text-box").is_empty(),
+        "{:?}",
+        found(&report)
+    );
+}
+
+#[test]
 fn empty_text_box_leaves_a_layout_slot_to_its_own_rule() {
     let mut b = bench();
     let (bodyless, slots) = b.add_slide("title-body", json!({ "title": "A title" }));

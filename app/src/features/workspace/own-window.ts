@@ -8,7 +8,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import { inTauri } from "../../lib/api";
-import { hear } from "../../lib/hear";
+import { listenHere } from "../../lib/listen-here";
 import { isDraft } from "./drafts";
 import { openKind } from "./open-kind";
 import type { Place } from "./tabs";
@@ -67,7 +67,7 @@ export function hearOtherWindows(heard: (paths: string[]) => void): () => void {
     heard(paths);
   };
   if (inTauri()) {
-    const listening = hear<unknown>("kasten://window-saved", (event) => take(event.payload));
+    const listening = listenHere<unknown>("kasten://window-saved", (event) => take(event.payload));
     return () => void listening.then((stop) => stop(), () => {});
   }
   const from = line();

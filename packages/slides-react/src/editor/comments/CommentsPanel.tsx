@@ -80,7 +80,7 @@ export function CommentsPanel({ session }: { session: EditorSession; ui?: Editor
             Comment
           </TextButton>
           {pinning === null ? (
-            <TextButton disabled={words.trim() === ""} onClick={() => startPinning(session, words.trim())} title="Then press the spot on the slide where it belongs">
+            <TextButton disabled={words.trim() === ""} onClick={() => startPinning(session, words.trim(), () => setWords(""))} title="Then press the spot on the slide where it belongs">
               Pin to a spot…
             </TextButton>
           ) : (

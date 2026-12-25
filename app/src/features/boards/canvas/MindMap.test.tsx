@@ -1,5 +1,5 @@
-// Mind-map mode on a whiteboard, against the browser preview's vault: Tab
-// grows a child, Tab while writing grows the next, Shift+Enter a sibling,
+// Mind-map mode on a whiteboard, against the browser preview's vault:
+// Ctrl+Shift+Enter, and Tab while writing, grow a child, Shift+Enter or Ctrl+Enter a sibling,
 // and the Mind map layout lays out what is connected.
 
 import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
@@ -59,12 +59,12 @@ const onDisk = () => vault.board(MAP);
 const byText = async (text: string) => (await onDisk()).nodes.find((n) => n.kind === "text" && n.text === text);
 
 describe("mind-map mode", () => {
-  it("grows children with Tab, the next one while writing, and a sibling with Shift+Enter", async () => {
+  it("grows children with Ctrl+Shift+Enter, the next one with Tab while writing, and a sibling with Shift+Enter", async () => {
     const { board, node } = await open();
     // Far hangs off the root and has nothing on its right yet.
     fireEvent.click(node("far")!, { shiftKey: true });
     await waitFor(() => expect(node("far")!.classList.contains("selected")).toBe(true));
-    fireEvent.keyDown(board, { key: "Tab" });
+    fireEvent.keyDown(board, { key: "Enter", ctrlKey: true, shiftKey: true });
     let field = (await within(board).findByRole("textbox", { name: "Sticky text" })) as HTMLTextAreaElement;
     fireEvent.change(field, { target: { value: "Child" } });
     // Tab while writing keeps the text and grows the next level.

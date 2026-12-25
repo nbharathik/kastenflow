@@ -9,6 +9,7 @@ import { EditorState, Selection, TextSelection, type Command, type Transaction }
 
 import { isBlankBody, titleIn } from "../blocks/titles";
 import type { BlockKind } from "./catalog";
+import { joinListAround } from "./join-lists";
 import { sourceText } from "./source-text";
 
 /** Runs commands one after another into a single transaction; null if one fails. */
@@ -103,11 +104,13 @@ export function toggleOf(schema: Schema, title: Fragment, body: readonly Node[] 
   return toggle!.create({ open }, [toggle_title!.create(null, oneLine(schema, title)), ...(body.length > 0 ? body : [paragraph!.create()])]);
 }
 
-/** Replaces the text block with a toggle titled with its text, the caret where it was in it. */
-const replaceWithToggle: Command = (state, dispatch) => {
+/** Replaces the text block with a toggle titled with its text, the caret where it was in it. The `under` blocks after it go inside. */
+const replaceWithToggle = (under: number): Command => (state, dispatch) => {
   const { $from } = state.selection;
   const start = $from.before();
-  const tr = state.tr.replaceWith(start, $from.after(), toggleOf(state.schema, $from.parent.content));
+  const body = Array.from({ length: under }, (_, i) => $from.node(-1).child($from.index(-1) + 1 + i));
+  const end = $from.after() + body.reduce((sum, node) => sum + node.nodeSize, 0);
+  const tr = state.tr.replaceWith(start, end, toggleOf(state.schema, $from.parent.content, body, under > 0));
   tr.setSelection(TextSelection.create(tr.doc, start + 2 + $from.parentOffset));
   dispatch?.(tr);
   return true;
@@ -132,6 +135,12 @@ const breaksToSpaces: Command = (state, dispatch) => {
     if (node.type.name === "hardbreak") tr.replaceWith($from.start() + offset, $from.start() + offset + 1, state.schema.text(" ", node.marks));
   });
   if (tr.docChanged) dispatch?.(tr);
+  return true;
+};
+
+/** A line that became an item goes on with the lists beside it. */
+const withListsBeside: Command = (state, dispatch) => {
+  dispatch?.(joinListAround(state.tr));
   return true;
 };
 
@@ -203,9 +212,11 @@ function commandsFor(state: EditorState, kind: BlockKind): Command[] | null {
       commands.push(toParagraph, wrapIn(nodes.callout!, { kind: "tip", fold: "" }));
       break;
     case "toggle":
-      commands.push(replaceWithToggle);
+      // What is under an item of the outermost list goes into the toggle with it.
+      commands.push(replaceWithToggle(inItem && $from.depth >= 3 && $from.node(-3).type !== nodes.list_item ? parent.childCount - 1 : 0));
       break;
   }
+  if (isList) commands.push(withListsBeside);
   return commands;
 }
 

@@ -1,37 +1,25 @@
-// The board's tools: a slim strip of icons on its left edge, as in tldraw. Names
-// and keys are in the tooltips. Select and hand; a sticky, the shapes, the pen,
-// a connector and a section; and "+" for everything else that goes on a
-// board. The pen's widths, colour and eraser show beside it only while it is
-// the tool. The strip rests quietly until the pointer comes to it (unless the
-// setting keeps it at full strength).
+// The board's tools: a slim strip on its left edge. The few that most boards
+// are made with say their name: select, a card, a sticky, a shape, a
+// connector, a section. The rest (the pen, the hand, a link, a note, a board)
+// is under "More", and each has its key. The pen's widths, colour and eraser
+// show beside the strip only while it is the tool. The strip rests quietly
+// until the pointer comes to it (unless the setting keeps it at full strength).
 
 import { useState, type ReactNode } from "react";
 
 import type { ShapeKind } from "../../../../lib/vault/types";
 import { useBoardPrefs } from "../../board-prefs";
 import { useBoard, useBoardState } from "../context";
-import type { Point } from "../model/placement";
+import { centredAt, type Point } from "../model/placement";
 import { SHAPES, outlinePath } from "../nodes/outlines";
-import { addSection, addSticky } from "../state/making";
+import { EXPANDED } from "../state/gestures";
+import { addSection, addSticky, newCard } from "../state/making";
 import { PEN_SIZES, setPen } from "../state/pen";
 import { setTool, shapeOfTool, type Tool } from "../state/tools";
 import { AddMenu } from "./AddMenu";
 import { ColorDot } from "./ColorDot";
 import { moveAlong } from "./dismiss";
-import { ToolIcon } from "./icons";
-
-const SELECT = "M6 3l12 9-5.5 1.2L16 20l-2.6 1.2-2.7-6.4L6 18.5z";
-const HAND = "M8 12V6.5a1.5 1.5 0 013 0V11m0-5.5v-1a1.5 1.5 0 013 0V11m0-4.5a1.5 1.5 0 013 0V12m0-3a1.5 1.5 0 013 0v5.5a6.5 6.5 0 01-6.5 6.5h-1.2a6 6 0 01-4.8-2.4L4.6 14.9a1.6 1.6 0 012.4-2.1L8 14";
-const PEN = "M4 20l1.2-4.4L15.6 5.2a2.1 2.1 0 013 3L8.2 18.6zM13.5 7.3l3 3";
-const ERASER = "M8.5 20h11M4.4 15.6l9.2-9.2a2 2 0 012.8 0l3.2 3.2a2 2 0 010 2.8L12 20H8.8l-4.4-4.4z";
-
-function Glyph({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className="size-[18px]" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
-}
+import { ERASER, Glyph, SELECT, ToolIcon } from "./icons";
 
 function ShapeGlyph({ kind }: { kind: ShapeKind }) {
   const wide = kind !== "ellipse" && kind !== "diamond" && kind !== "triangle";
@@ -44,6 +32,8 @@ function ShapeGlyph({ kind }: { kind: ShapeKind }) {
 }
 
 interface ToolButtonProps {
+  /** The word under the icon. */
+  word?: string;
   label: string;
   keys?: string;
   pressed?: boolean;
@@ -54,10 +44,15 @@ interface ToolButtonProps {
   children: ReactNode;
 }
 
-function ToolButton({ label, keys, pressed, expanded, minor, onClick, children }: ToolButtonProps) {
+function ToolButton({ word, label, keys, pressed, expanded, minor, onClick, children }: ToolButtonProps) {
   return (
-    <button type="button" className="kasten-tool" aria-label={label} aria-pressed={pressed} aria-expanded={expanded} data-minor={minor || undefined} title={keys ? `${label} (${keys})` : label} onClick={onClick}>
+    <button type="button" className={word ? "kasten-tool has-word" : "kasten-tool"} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} data-minor={minor || undefined} title={keys ? `${label} (${keys})` : label} onClick={onClick}>
       {children}
+      {word && (
+        <span className="kasten-tool-word" aria-hidden="true">
+          {word}
+        </span>
+      )}
     </button>
   );
 }
@@ -82,18 +77,19 @@ export function ToolBar({ centre }: { centre: () => Point }) {
   };
   return (
     <div className="kasten-chrome kasten-tools" role="toolbar" aria-label="Tools" aria-orientation="vertical" data-solid={solid || undefined} onKeyDown={(e) => e.key === "Escape" && setShapes(false)}>
-      <ToolButton label="Select" keys="V" pressed={tool === "select"} onClick={() => pick("select")}>
+      <ToolButton word="Select" label="Select" keys="V" pressed={tool === "select"} onClick={() => pick("select")}>
         <Glyph d={SELECT} />
       </ToolButton>
-      <ToolButton label="Hand" keys="H" minor pressed={tool === "hand"} onClick={() => pick("hand")}>
-        <Glyph d={HAND} />
-      </ToolButton>
       <span className="kasten-tools-sep" />
-      <ToolButton label="Sticky" keys="S" onClick={() => void addSticky(board, centre())}>
+      <ToolButton word="Card" label="Card" keys="C" onClick={() => void newCard(board, centredAt(centre(), EXPANDED))}>
+        <ToolIcon name="card" />
+      </ToolButton>
+      <ToolButton word="Sticky" label="Sticky" keys="S" onClick={() => void addSticky(board, centre())}>
         <ToolIcon name="sticky" />
       </ToolButton>
       <span className="relative inline-flex">
         <ToolButton
+          word="Shape"
           label="Shapes"
           keys="R rectangle, O ellipse"
           pressed={Boolean(shape)}
@@ -123,10 +119,15 @@ export function ToolBar({ centre }: { centre: () => Point }) {
           </div>
         )}
       </span>
+      <ToolButton word="Connect" label="Connector" keys="L" minor pressed={tool === "connect"} onClick={() => pick(tool === "connect" ? "select" : "connect")}>
+        <ToolIcon name="arrow-up-right" />
+      </ToolButton>
+      <ToolButton word="Section" label="Section" minor onClick={() => void addSection(board, centre())}>
+        <ToolIcon name="section" />
+      </ToolButton>
+      <span className="kasten-tools-sep" />
       <span className="relative inline-flex">
-        <ToolButton label="Pen" keys="D" pressed={tool === "draw"} onClick={() => pick("draw")}>
-          <Glyph d={PEN} />
-        </ToolButton>
+        <AddMenu centre={centre} tool={tool} onTool={pick} />
         {inking && (
           <div className="kasten-pop kasten-beside kasten-pen" role="group" aria-label="Pen" onKeyDown={moveAlong}>
             {PEN_SIZES.map((size) => (
@@ -142,14 +143,6 @@ export function ToolBar({ centre }: { centre: () => Point }) {
           </div>
         )}
       </span>
-      <ToolButton label="Connector" keys="L" minor pressed={tool === "connect"} onClick={() => pick(tool === "connect" ? "select" : "connect")}>
-        <ToolIcon name="arrow-up-right" />
-      </ToolButton>
-      <ToolButton label="Section" minor onClick={() => void addSection(board, centre())}>
-        <ToolIcon name="section" />
-      </ToolButton>
-      <span className="kasten-tools-sep" />
-      <AddMenu centre={centre} />
     </div>
   );
 }

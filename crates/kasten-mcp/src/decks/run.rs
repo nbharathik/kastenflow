@@ -4,7 +4,7 @@
 use std::sync::atomic::AtomicBool;
 
 use kasten_core::Kasten;
-use kasten_core::agent::Session;
+use kasten_core::agent::{AgentOp, Session};
 use serde_json::{Value, json};
 use slides_core::agent::{self, Image, ToolOutput};
 
@@ -202,6 +202,36 @@ pub(crate) fn call_in(
     }
     let staged = matches!(writes, Writes::Staged(_));
     Ok(answered(out, spec.read_only, session, staged))
+}
+
+/// The change that puts a picture which is not kept yet on a slide, without making it: it goes into one change with the
+/// picture. `picture` is the path it will have and its bytes, `args` what `place_image` takes besides.
+pub(crate) fn placing(
+    kasten: &Kasten,
+    session: &Session,
+    writes: Writes,
+    picture: (&str, &[u8]),
+    mut args: Value,
+) -> Result<AgentOp, String> {
+    let (path, bytes) = picture;
+    args["src"] = json!(path);
+    let request = Request {
+        tool: "animation".to_owned(),
+        summary: "place an animation".to_owned(),
+        sent: args.to_string().len(),
+        project: None,
+    };
+    let mut store = KastenStore::new(kasten, Some(session), request);
+    if let Writes::Staged(set) = writes {
+        store = store.staged(set);
+    }
+    store.unkept = Some((path.to_owned(), bytes.to_vec()));
+    let done = agent::call(&mut store, "place_image", args);
+    match (store.placed.take(), done) {
+        (Some(op), _) => Ok(op),
+        (None, Err(error)) => Err(error.message),
+        (None, Ok(_)) => Err("The slide was left as it is".to_owned()),
+    }
 }
 
 #[cfg(test)]

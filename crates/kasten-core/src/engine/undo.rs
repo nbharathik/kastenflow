@@ -292,6 +292,7 @@ impl Kasten {
             now.millis,
             &trailers,
             |vault| {
+                let changes = self.as_drawn_since(vault, &changes);
                 let moved = ProjectMove::of(&changes);
                 let from_trash = moved.as_ref().is_some_and(ProjectMove::out_of_trash);
                 let stops = |path: &str, detail: &str| -> Result<Change<Option<UndoConflict>>> {

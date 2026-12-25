@@ -7,11 +7,13 @@
 use std::fs;
 use std::io::ErrorKind;
 
+use serde_json::{Map, Value};
 use slides_assets::{Sidecar, sha256_hex};
 
 use super::import::Prepared;
 use super::places::{How, Move};
 use super::rewrite;
+use crate::animation::{self, AnimationEdit};
 use crate::bib::{MANAGED, edit};
 use crate::cite;
 use crate::deck;
@@ -24,6 +26,27 @@ use crate::vault::Vault;
 
 fn stale() -> Error {
     Error::Invalid("The vault changed while the import was being prepared; import again".to_owned())
+}
+
+/// An animation whose inputs name the files that came in under another name; none
+/// when it names none of them. The program itself is never touched.
+fn inputs_renamed(text: &str, files: &[(String, String)]) -> Option<String> {
+    let mut inputs = animation::read(text).ok()?.settings.remove("inputs")?;
+    let mut changed = false;
+    for input in inputs.as_array_mut()? {
+        let Some(Value::String(asset)) = input.get_mut("asset") else {
+            continue;
+        };
+        if let Some((_, new)) = files.iter().find(|(old, _)| old == asset) {
+            asset.clone_from(new);
+            changed = true;
+        }
+    }
+    let edit = AnimationEdit {
+        settings: Some(Map::from_iter([("inputs".to_owned(), inputs)])),
+        ..AnimationEdit::default()
+    };
+    changed.then(|| animation::edit(text, &edit).ok())?
 }
 
 /// Where the project's folder and the files that had to be renamed are now.
@@ -71,6 +94,10 @@ fn settled(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
                 card.set_citation_key(Some(new));
                 out = card.to_text();
             }
+        }
+    } else if file.how == How::Animation {
+        if let Some(next) = inputs_renamed(text, &prepared.files) {
+            out = next;
         }
     } else {
         out = rewrite::ids(&out, &prepared.ids);

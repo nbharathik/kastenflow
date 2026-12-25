@@ -38,6 +38,7 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
   const [over, setOver] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const viewport = useScrollWindow(scroller, ROW_HEIGHT);
   const uid = useId();
 
@@ -180,6 +181,13 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
           placeholder="Name, tag, caption or paper"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            // The arrow down goes from the search to the pictures it found.
+            if (event.key !== "ArrowDown" || shown.length === 0) return;
+            event.preventDefault();
+            go(at < 0 ? 0 : at);
+            list.current?.focus();
+          }}
         />
       </div>
       <div className="ks-gal-filters" role="radiogroup" aria-label="Show">
@@ -226,6 +234,7 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
         ) : null}
         {shown.length > 0 ? (
           <div
+            ref={list}
             className="ks-gal-list"
             role="listbox"
             aria-label="Images"

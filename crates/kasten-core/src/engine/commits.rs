@@ -154,6 +154,7 @@ impl Kasten {
         if paths.is_empty() {
             return Ok(None);
         }
+        self.forget_echoes(Some(&paths));
         self.index().refresh(&self.vault, &paths)?;
         // While an agent works in the vault's terminal, the change is signed as its own.
         let by = self.who_outside();
