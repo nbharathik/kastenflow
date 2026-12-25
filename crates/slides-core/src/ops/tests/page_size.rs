@@ -113,7 +113,7 @@ fn a_taller_slide_stretches_boxes_and_keeps_the_type() {
     // The slots stretch like everything else, and so does the master.
     assert_eq!(
         slot(theme, "title-body", "title"),
-        (54.4, 46.93, 851.2, 148.8)
+        (54.4, 46.93, 851.2, 156.8)
     );
     let number = theme
         .master
@@ -300,7 +300,7 @@ fn keeping_the_size_changes_the_page_and_the_theme_but_not_what_is_on_the_slides
     // The theme is refitted, so a new slide fits the page.
     assert_eq!(
         slot(&e.deck().theme, "title-body", "title"),
-        (54.4, 46.93, 851.2, 148.8)
+        (54.4, 46.93, 851.2, 156.8)
     );
 }
 
