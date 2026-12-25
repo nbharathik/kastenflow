@@ -261,8 +261,11 @@ impl Kasten {
             | AgentOp::UpdateCollection { .. }
             | AgentOp::AddReference { .. }
             | AgentOp::RenameDiagram { .. }
+            | AgentOp::RenameBoard { .. }
             | AgentOp::MoveDiagram { .. }
+            | AgentOp::MoveBoard { .. }
             | AgentOp::DuplicateDiagram { .. }
+            | AgentOp::DuplicateBoard { .. }
             | AgentOp::UndoSession { .. } => self.parity_refusals(op)?,
             AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => self.reshape_refusals(op)?,
             AgentOp::SaveProjectSetup { .. } => self.setup_save_refusals(op)?,

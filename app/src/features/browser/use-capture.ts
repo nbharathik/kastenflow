@@ -67,8 +67,8 @@ export interface Capture {
   discard(): void;
 }
 
-/** The capture state of browser tab `id`. */
-export function useCapture(id: string, onSaved?: (saved: Saved) => void): Capture {
+/** The capture state of browser tab `id`. A page that turns out to be a PDF has nothing to preview: `onPdf` is told its address. */
+export function useCapture(id: string, onSaved?: (saved: Saved) => void, onPdf?: (url: string) => void): Capture {
   const client = useWorkspace((s) => s.client);
   const notes = useWorkspace((s) => s.notes);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -79,8 +79,10 @@ export function useCapture(id: string, onSaved?: (saved: Saved) => void): Captur
   const [target, setTarget] = useState<Target | null>(null);
   const held = useRef<string | null>(null);
   const saved = useRef(onSaved);
+  const pdf = useRef(onPdf);
   useEffect(() => {
     saved.current = onSaved;
+    pdf.current = onPdf;
   });
 
   const places = useMemo<Places>(
@@ -122,6 +124,11 @@ export function useCapture(id: string, onSaved?: (saved: Saved) => void): Captur
       setPhase("reading");
       try {
         const made = await browserBackend().capture(id, kind);
+        if (made.kind === "pdf") {
+          setPhase("idle");
+          pdf.current?.(made.url);
+          return;
+        }
         held.current = made.token;
         setPreview(made);
         setTitle(made.title);

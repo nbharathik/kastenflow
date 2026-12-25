@@ -1,5 +1,7 @@
 // Chrome's and Edge's own objects, fitted to what the rest of the extension
-// asks for (`env.ts`). The only file besides the two entries that names `chrome`.
+// asks for (`env.ts`). The only file that names `chrome` besides the two entries and the
+// overlay that is sent into a page (`area-pick.ts`).
+import { pickArea as draw } from "./area-pick.js";
 import { sendWaiting as sendFromHere } from "./deliver.js";
 import { readPage } from "./page.js";
 const local = chrome.storage.local;
@@ -14,6 +16,18 @@ export const readTab = async (tabId) => {
         return null;
     }
 };
+/** Lays the overlay of `area-pick.ts` over a tab. */
+export async function pickArea(tabId) {
+    try {
+        await chrome.scripting.executeScript({ target: { tabId }, func: draw });
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+/** The tab in front, as it is seen: the browser allows it for the tab the person asked for it in, until that goes to another page. */
+export const shoot = (windowId) => chrome.tabs.captureVisibleTab(windowId, { format: "png" });
 /** The tab in front in the window the popup opened from. */
 export async function activeTab() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

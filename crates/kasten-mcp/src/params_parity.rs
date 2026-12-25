@@ -181,6 +181,22 @@ pub struct ListReferencesArgs {
     pub limit: Option<usize>,
 }
 
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct ListHighlightsArgs {
+    /// Words that must all be in it, its comment or its source's title.
+    pub query: Option<String>,
+    /// One PDF or page: its path, title or id.
+    pub source: Option<String>,
+    /// yellow, green, blue, pink or purple.
+    pub color: Option<String>,
+    /// At most this many (default 50, at most 200).
+    pub limit: Option<usize>,
+    /// Leave out the first ones: `next` of the last answer.
+    pub skip: Option<usize>,
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
@@ -334,6 +350,34 @@ pub struct BoardEditArgs {
     /// id (from read_board) or its words, also one a step above made. Layout
     /// rules: `read_board` with kind `help`.
     pub steps: Vec<BoardStep>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct RenameBoardArgs {
+    /// The whiteboard: its title or vault path (`.canvas`).
+    pub board: String,
+    /// The new title. Its file, and the links, embeds and cards that name it, follow.
+    pub title: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct MoveBoardArgs {
+    /// The whiteboard: its title or vault path (`.canvas`).
+    pub board: String,
+    /// The project's folder name under projects/; left out moves it to the library.
+    pub project: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct DuplicateBoardArgs {
+    /// The whiteboard: its title or vault path (`.canvas`).
+    pub board: String,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
