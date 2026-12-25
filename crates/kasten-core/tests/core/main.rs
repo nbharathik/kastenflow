@@ -24,6 +24,7 @@ mod asset_support;
 mod asset_thumbs;
 mod asset_usage;
 mod assets;
+mod at_rest;
 mod backup_file;
 mod backup_link;
 mod backup_notice;

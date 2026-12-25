@@ -13,8 +13,9 @@
 //! - `payloads/<id>.bin`: bytes that travel beside a request too big for its
 //!   file (a deck to draw); written by the asker before the request, read once
 //!   by the app, removed with the request.
-//! - `app-alive.json`: the app writes its time and version every few seconds;
-//!   an asker calls the app closed when it is missing or older than 15 s.
+//! - `app-alive.json`: the app's version, and a time it writes now and then;
+//!   beside it `app-alive.lock`, which the app holds locked while it runs. An
+//!   asker calls the app closed when nobody holds the lock (see `alive.rs`).
 //! - `selection.json`: what the person has selected, shared by the app for two
 //!   minutes after a client asked (see [`Sharing`]); not a request or a reply,
 //!   but kept under the same rules.
@@ -27,11 +28,13 @@
 //! a place inside the vault: no program, no outside path, no network address
 //! (see [`Call`]). The app checks the document again before it acts.
 //!
-//! The app side is [`serve`], a loop that hands each request to a handler.
+//! The app side is [`serve`], a loop that hands each request to a handler. It
+//! sleeps until the vault's watcher rings its [`Bell`].
 //! The asking side is [`Mailbox::ask`]. To add a kind of request, add it to
 //! [`Call`] (one place: `call.rs`) and handle it in the app.
 
 mod alive;
+mod bell;
 mod call;
 mod client;
 mod files;
@@ -45,6 +48,8 @@ use std::io;
 use std::path::Path;
 
 pub use alive::Alive;
+pub use bell::Bell;
+pub(crate) use bell::is_mail;
 pub use call::{Call, Decks, MAX_WAIT_MS, Reply, Request, SCALE_RANGE};
 pub use client::Answer;
 pub use files::Mailbox;
@@ -54,7 +59,7 @@ pub use generator::{
     MAX_INPUT_BYTES, MAX_INPUTS, MAX_INPUTS_TOTAL, MAX_RUN_MS, clamp_run_ms, is_input_name,
 };
 pub use selection::{Published, SOURCES, Seen, Snippet, Span};
-pub use server::{Handler, Server, serve};
+pub use server::{Handler, Server, serve, serve_with};
 pub use sharing::{Sharing, Tick};
 
 /// Where the mailbox is, in the vault.
@@ -74,9 +79,13 @@ pub const MAX_WAITING: usize = 64;
 pub const REQUEST_TTL_MS: u64 = 60_000;
 /// How long a reply waits to be read before it is swept.
 pub const REPLY_TTL_MS: u64 = 10 * 60_000;
-/// How often the app says it is there.
-pub const ALIVE_EVERY_MS: u64 = 3_000;
-/// The app is closed when its file is older than this.
+/// How often the app writes that it is there.
+pub const ALIVE_EVERY_MS: u64 = 20_000;
+/// How far ahead of its clock the time it writes is. With this a file is good
+/// from the moment it is written until some seconds after the next is due, for
+/// an asker that knows only the time (`ALIVE_MAX_AGE_MS` before or after).
+pub const ALIVE_AHEAD_MS: u64 = 10_000;
+/// Without a lock to tell, the app is closed when its file is older than this.
 pub const ALIVE_MAX_AGE_MS: u64 = 15_000;
 /// The most snippets of selected text that are shared, and the most bytes of each.
 pub const MAX_SNIPPETS: usize = 5;

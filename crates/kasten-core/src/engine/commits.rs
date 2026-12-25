@@ -90,8 +90,13 @@ impl Kasten {
     }
 
     /// The watcher saw these files change; they are indexed now and
-    /// committed after a quiet spell.
+    /// committed after a quiet spell. The engine's own writes come back this
+    /// way too, and are let go (engine/echoes.rs).
     pub fn outside_changes(&self, paths: &[String], now: u64) {
+        let paths = &self.news_among(paths)[..];
+        if paths.is_empty() {
+            return;
+        }
         let _ = self.index().refresh(&self.vault, paths);
         self.state().outside = Some(now);
         // The quiet spell before its commit starts now.

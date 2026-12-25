@@ -35,4 +35,10 @@ impl Kasten {
     pub fn find_passages(&self, _path: &str, _query: &str, _limit: usize) -> Result<Vec<Passage>> {
         Ok(Vec::new())
     }
+
+    /// Makes a little more of the search index while the app rests. Whether
+    /// more is left to make.
+    pub fn fill_search(&self) -> Result<bool> {
+        Ok(false)
+    }
 }

@@ -96,7 +96,7 @@ impl Mailbox {
     }
 
     pub(super) fn alive_path(&self) -> PathBuf {
-        self.dir.join("app-alive.json")
+        self.dir.join(super::alive::FILE)
     }
 
     pub(super) fn selection_path(&self) -> PathBuf {
