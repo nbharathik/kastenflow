@@ -207,6 +207,11 @@ const RULES: &[Rule] = &[
                 "a file the undone commit made and nothing changed since; its text stays in that commit",
             ),
             (
+                "crates/kasten-core/src/old_text/mod.rs",
+                2,
+                "the search in old versions' own files in the cache (never committed): what it found in history, once a person turns it off, and the mark that it is off, once it is on again; history itself is not touched",
+            ),
+            (
                 "crates/kasten-core/src/hard_links.rs",
                 2,
                 "the two empty files the hard-link probe itself just made in .kasten/ (create_new, so never a file that was there), removed at once",
