@@ -10,7 +10,7 @@ use crate::links::{Directory, Place, Resolution, path_key, title_key};
 use crate::note::NoteMeta;
 use crate::search::{Backlink, DayMention};
 
-pub(super) const META_COLUMNS: &str = "n.path, n.id, n.title, n.kind, n.icon, n.cover, n.parent, n.project, n.tags, n.modified, n.created, n.updated, n.excerpt, n.words, n.props, n.locked, n.children_order";
+pub(super) const META_COLUMNS: &str = "n.path, n.id, n.title, n.kind, n.icon, n.cover, n.parent, n.project, n.tags, n.modified, n.created, n.updated, n.excerpt, n.words, n.props, n.locked, n.children_order, n.opens";
 
 pub(super) fn meta_of(row: &Row) -> rusqlite::Result<NoteMeta> {
     let tags: String = row.get(8)?;
@@ -33,6 +33,7 @@ pub(super) fn meta_of(row: &Row) -> rusqlite::Result<NoteMeta> {
         words: row.get(13)?,
         props: serde_json::from_str(&props).unwrap_or_else(|_| serde_json::json!({})),
         locked: row.get(15)?,
+        opens: row.get(17)?,
         children_order: serde_json::from_str(&children_order).unwrap_or_default(),
     })
 }

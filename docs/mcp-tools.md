@@ -144,7 +144,7 @@ have selected in the app right now.
 | `duplicate_note` | yes | Makes a copy of a page or card next to it, with its comments. Locked notes are refused. |
 | `restore_note` | yes | Brings a note back from the trash, with the sub-pages that went with it; a project's page brings the whole project back. |
 | `trash_note` | yes | Moves a note and its sub-pages to the trash, where you can restore them. Never deletes. A project's page takes the whole project along, and always waits for review. |
-| `set_note_meta` | yes | Changes one setting in a page's header: icon, cover, font, width, text size or layout. |
+| `set_note_meta` | yes | Changes one setting in a page's header: icon, cover, font, width, text size, `opens` (where it, the pages inside it and its links open) or layout. |
 | `apply_template` | yes | Fills an empty page from a template; a page that has text is refused. |
 | `set_task` | yes | Ticks or unticks one to-do in a note; a note that changed since is refused. A to-do that repeats ("every monday") gets its next one in the same change. |
 | `propose_edit` | yes | Sends a full rewrite of a note's body to your review queue. |
