@@ -170,7 +170,7 @@ mod tests {
         let missing: Vec<_> = real.difference(&listed).collect();
         assert!(nonexistent.is_empty(), "not tools: {nonexistent:?}");
         assert!(missing.is_empty(), "not in the skill: {missing:?}");
-        assert_eq!(real.len(), 102);
+        assert_eq!(real.len(), 105);
     }
 
     #[test]

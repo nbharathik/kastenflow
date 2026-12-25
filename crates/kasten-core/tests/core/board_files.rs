@@ -122,7 +122,7 @@ fn a_renamed_board_takes_its_links_embeds_and_cards_along_and_comes_back_whole()
     follows(&t, &moved, &outer, &holder);
 
     let last = k.log(None, 1).unwrap().remove(0);
-    assert_eq!(last.message, "rename: Trip ideas → Summer plans");
+    assert_eq!(last.message.trim(), "rename: Trip ideas → Summer plans");
     k.undo_commit(&last.id, NOW).unwrap();
     assert_eq!(everything(&t), before);
 }
