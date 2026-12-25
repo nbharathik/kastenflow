@@ -257,6 +257,7 @@ impl Kasten {
             | AgentOp::UndoSession { .. } => self.parity_refusals(op)?,
             AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => self.reshape_refusals(op)?,
             AgentOp::SaveProjectSetup { .. } => self.setup_save_refusals(op)?,
+            AgentOp::Organise { plan } => self.organise_refusals(plan)?,
             AgentOp::CreateDiagram { .. }
             | AgentOp::UpdateDiagram { .. }
             | AgentOp::EditDiagram { .. } => {

@@ -73,6 +73,7 @@ impl AgentOp {
             AgentOp::SaveProjectSetup { .. } => "save_project_setup",
             AgentOp::MergeNotes { .. } => "merge_notes",
             AgentOp::SplitPage { .. } => "split_page",
+            AgentOp::Organise { .. } => "organise_project",
         }
     }
 
@@ -254,6 +255,7 @@ impl AgentOp {
             AgentOp::RenameDiagram { title, .. } => title.len(),
             AgentOp::MergeNotes { from, .. } => sum(from),
             AgentOp::SplitPage { headings, .. } => sum(headings),
+            AgentOp::Organise { plan } => plan.bytes(),
             AgentOp::SaveProjectSetup {
                 project,
                 slug,

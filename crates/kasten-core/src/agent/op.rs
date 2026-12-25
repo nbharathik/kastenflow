@@ -12,6 +12,7 @@ use crate::comments::Anchor;
 use crate::diagrams::steps::Step;
 use crate::engine::ProjectState;
 use crate::pages::PageStep;
+use crate::plan::Plan;
 
 mod meta;
 #[cfg(test)]
@@ -615,6 +616,13 @@ pub enum AgentOp {
         headings: Vec<String>,
         #[serde(default)]
         level: Option<u8>,
+    },
+    /// A plan for a whole project (the `plan` module). It is always kept for
+    /// the person, in every mode: they tick what they want, and only that is
+    /// made, as one change.
+    #[serde(rename = "organise_project")]
+    Organise {
+        plan: Plan,
     },
 }
 

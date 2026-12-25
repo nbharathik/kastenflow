@@ -187,3 +187,24 @@ pub struct Trashed {
     pub title: String,
     pub path: String,
 }
+
+/// A plan kept for the person to look through.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Proposed {
+    /// The proposal's id.
+    pub proposal: String,
+    /// The plan as it was kept, and what of it cannot be made.
+    pub checked: Checked,
+}
+
+impl Plan {
+    /// How much text an agent sends with a plan, for the size limit.
+    pub fn bytes(&self) -> usize {
+        self.changes
+            .iter()
+            .map(|change| serde_json::to_string(change).map_or(0, |text| text.len()))
+            .sum::<usize>()
+            + self.note.as_ref().map_or(0, String::len)
+    }
+}

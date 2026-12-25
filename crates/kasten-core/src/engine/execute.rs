@@ -206,6 +206,7 @@ impl Kasten {
                 self.reshape_execute(actor, op, now)?
             }
             AgentOp::SaveProjectSetup { .. } => self.setup_save_execute(actor, op, now)?,
+            AgentOp::Organise { plan } => self.organise_execute(actor, plan, now)?,
         })
     }
 

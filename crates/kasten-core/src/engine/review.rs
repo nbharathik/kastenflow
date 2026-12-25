@@ -242,6 +242,7 @@ impl Kasten {
                 (None, None, self.reshape_words(op, &title))
             }
             AgentOp::SaveProjectSetup { .. } => (None, None, self.setup_save_words(op)),
+            AgentOp::Organise { plan } => (None, None, self.organise_words(plan)),
             AgentOp::CreateBoard { title, .. } => {
                 (None, None, format!("Create the board “{title}”"))
             }
@@ -352,6 +353,7 @@ impl Kasten {
             | AgentOp::EditPage { reason, .. }
             | AgentOp::UpdateDiagram { reason, .. } => reason.clone(),
             AgentOp::RequestSmartPages { reason, .. } => Some(reason.trim().to_owned()),
+            AgentOp::Organise { plan } => plan.note.clone(),
             _ => None,
         };
         let proposal = Proposal {

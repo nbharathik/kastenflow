@@ -113,6 +113,7 @@ pub(super) fn projects_of(op: &AgentOp) -> Vec<Option<String>> {
         AgentOp::SaveProjectSetup { project, .. } => {
             vec![super::setup_agent::project_for_mode(project)]
         }
+        AgentOp::Organise { plan } => vec![Some(plan.project.clone())],
         other => vec![other.path().and_then(project_of)],
     }
 }
@@ -163,6 +164,10 @@ impl Kasten {
         // A request for smart pages is always kept for the person, in every mode.
         if matches!(op, AgentOp::RequestSmartPages { .. }) {
             return self.decide_smart_request(op);
+        }
+        // So is a plan for a project: the person ticks what is made of it.
+        if let AgentOp::Organise { plan } = op {
+            return self.decide_organise(plan);
         }
         if let Err(err) = self.refusals(op) {
             return Ok(Decision::Refuse(err));
