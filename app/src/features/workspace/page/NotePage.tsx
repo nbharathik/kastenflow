@@ -12,6 +12,7 @@ import { ViewBoundary } from "../../../ui/ViewBoundary";
 import { Wait } from "../../../ui/Wait";
 import { isCaptured } from "../../annotations/captured";
 import { useHighlighter } from "../../annotations/highlight-actions";
+import { HighlightPopHost } from "../../annotations/HighlightPopHost";
 import { useTextHighlights } from "../../annotations/use-text-highlights";
 import type { LinkHow } from "../../pages/editor/links";
 import { PageEditor, type PageEditorHandle } from "../../pages/editor/PageEditor";
@@ -19,6 +20,7 @@ import { PageHeader } from "../../pages/page/PageHeader";
 import { PagePresenter } from "../../pages/present/PagePresenter";
 import { SectionStrip } from "../../pages/present/SectionStrip";
 import { usePresenting } from "../../pages/present/use-presenting";
+import { hasSkillTag } from "../../skills/page";
 import { useTags } from "../../tags/store";
 import { sourceOf } from "../../sources/source-of";
 import { SourceStrip } from "../../sources/SourceStrip";
@@ -48,7 +50,7 @@ import { onAhead } from "./ahead";
 import { forgetPages, parseAhead } from "../../pages/editor/warm";
 import { keepLayout, readLayout, setLayout, shownLayout, takeLayout, usePageLayouts } from "./page-layout";
 import { inProject, placeLabel } from "./place-label";
-import { CommentsColumn, fetchPageParts, RightPanel, SourcePanel } from "./page-parts";
+import { BelongsHere, CommentsColumn, fetchPageParts, RightPanel, SourcePanel } from "./page-parts";
 import { TodayStrip } from "../../journal/project/TodayStrip";
 import { pageFontSize } from "./text-size";
 import { inTauri } from "../../../lib/api";
@@ -60,6 +62,8 @@ import { useStudios } from "../../studio/studios";
 import { HomeSkeleton } from "../../projects/HomeSkeleton";
 
 const ProjectHome = lazy(() => import("../../projects/ProjectHome").then((m) => ({ default: m.ProjectHome })));
+/** The line under the title of a page the assistant follows. */
+const SkillMark = lazy(() => import("../../skills/SkillMark"));
 /** The row of tabs over a project's page, and what an empty project can start from. */
 const ProjectTabs = lazy(() => import("../../projects/views/ProjectTabs").then((m) => ({ default: m.ProjectTabs })));
 const ProjectStart = lazy(() => import("../../projects/ProjectStart").then((m) => ({ default: m.ProjectStart })));
@@ -282,6 +286,11 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
             {...pageDateProps(live, panelPage, showProps && !session.path.startsWith("templates/"))}
           />
         )}
+        {!headless && hasSkillTag(live) && live.kind !== "template" && (
+          <Suspense fallback={null}>
+            <SkillMark note={live} />
+          </Suspense>
+        )}
         {showProps && <PageProperties note={live} page={panelPage} adding={addingProp} onAdding={setAddingProp} />}
         {!headless && source && <SourceStrip spot={source} />}
         {!headless && !compact && live.kind === "project" && (
@@ -300,6 +309,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         <div ref={bodyRoot} className="kasten-page-column kasten-page-body" data-editor-gutter="" spellCheck={spellcheck}>
           <PageEditor body={first.body} onChange={onBody} onArriving={onArriving} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
           <div className="kasten-page-tail" aria-hidden="true" />
+          {showProps && !peek && !smartOn && <BelongsHere note={live} client={client} body={typed} root={bodyRoot} />}
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} client={client} body={typed} />}
         </div>
@@ -319,6 +329,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         </WithBody>
       )}
       {sourceOpen && !compact && !peek && <WithBody store={typed}>{(text) => <SourcePanel session={session} client={client} body={text} />}</WithBody>}
+      {captured && <HighlightPopHost model={highlights} page={frame} />}
       <PagePresenter root={frame} scroller={scroller} />
     </div>
   );

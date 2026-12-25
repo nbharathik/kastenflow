@@ -44,10 +44,19 @@ export function readPage(): PageRead {
     html: root.outerHTML,
     text: document.body ? (document.body.innerText ?? document.body.textContent ?? "") : "",
     paper: { meta, ld },
+    contentType: document.contentType,
   };
 }
 
 /** Whether `url` is a web page the extension may send. */
 export function isWebPage(url: string | undefined): url is string {
   return typeof url === "string" && /^https?:\/\/[^\s/@]+(?:[/?#]|$)/i.test(url);
+}
+
+/** Whether a tab shows a PDF: the browser's word on it where the page could be read, else how its address ends. (A page
+ * about a PDF can have an address that ends the same.) */
+export function isPdf(url: string | undefined, read: PageRead | null): url is string {
+  if (!isWebPage(url)) return false;
+  if (read?.contentType) return read.contentType === "application/pdf";
+  return /^[^?#]*\.pdf(?:[?#]|$)/i.test(url);
 }

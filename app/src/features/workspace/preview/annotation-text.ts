@@ -135,5 +135,5 @@ export function highlightOf(item: Item): TextHighlight | null {
     const value = str(item.anchor, key);
     if (value !== undefined) anchor[key] = value;
   }
-  return { id: item.id, anchor, color: str(item, "color") ?? TEXT_HIGHLIGHT_COLORS[0], comment: str(item, "comment") ?? null, created: str(item, "created") ?? null };
+  return { id: item.id, anchor, color: str(item, "color") ?? TEXT_HIGHLIGHT_COLORS[0], comment: str(item, "comment") ?? null, created: str(item, "created") ?? null, cardId: str(item, "card_id") ?? null, card: null };
 }

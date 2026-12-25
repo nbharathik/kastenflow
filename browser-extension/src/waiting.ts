@@ -53,7 +53,7 @@ function noteOf(built: Built, whole: boolean): string {
 }
 
 /** `whole` says that the page itself was asked for, not only its link. */
-export const makeClip = (built: Built, whole = false): Clip => ({ id: crypto.randomUUID(), at: Date.now(), request: built.request, note: noteOf(built, whole), part: built.kept === "selection" });
+export const makeClip = (built: Built, whole = false): Clip => ({ id: crypto.randomUUID(), at: Date.now(), request: built.request, note: noteOf(built, whole), part: built.kept === "selection" || built.kept === "picture" });
 
 export const titleOf = (clip: Clip): string => clip.request.title?.trim() || clip.request.url;
 

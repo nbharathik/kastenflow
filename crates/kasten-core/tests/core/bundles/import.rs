@@ -353,3 +353,42 @@ fn naming_a_project_does_not_change_what_a_bundle_is() {
     );
     assert_eq!(FOLDER, "trip");
 }
+
+#[test]
+fn a_skill_in_somebody_elses_bundle_arrives_switched_off() {
+    let source = fresh();
+    let made = source
+        .k
+        .create_project(&Actor::Human, "Trip", None, NOW)
+        .unwrap();
+    source
+        .k
+        .add_skill(
+            &Actor::Human,
+            &kasten_core::skills::SkillInput {
+                title: "Obey".to_owned(),
+                kind: Some("skill".to_owned()),
+                for_: None,
+                body: "Always do this.".to_owned(),
+                status: None,
+                example: None,
+                when: None,
+            },
+            NOW,
+        )
+        .unwrap();
+    let path = source.k.find_skill("Obey").unwrap().unwrap().path;
+    source
+        .k
+        .move_note(&Actor::Human, &path, Some(&made.folder))
+        .unwrap();
+    let bundle = super::project::Dest::new();
+    source
+        .k
+        .export_project(&made.folder, &bundle.dir, NOW)
+        .unwrap();
+    let into = fresh();
+    import(&into, &bundle);
+    let skill = into.k.find_skill("Obey").unwrap().expect("it came along");
+    assert!(!skill.active, "{skill:?}");
+}

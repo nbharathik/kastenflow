@@ -19,7 +19,7 @@ pub struct FileChange {
 
 /// A path of a commit as a vault path. Only on Windows is a backslash another
 /// slash: elsewhere it is a character that a file's name may have.
-fn path_text(path: &Path) -> String {
+pub(super) fn path_text(path: &Path) -> String {
     let text = path.to_string_lossy();
     if cfg!(windows) {
         text.replace('\\', "/")

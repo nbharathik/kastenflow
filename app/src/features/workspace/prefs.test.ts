@@ -59,3 +59,13 @@ describe("page text size", () => {
     expect((await open({ textSize: 18 })).getState().textSize).toBe("normal");
   });
 });
+
+describe("pages that may belong here", () => {
+  it("are offered unless somebody turned them off, whatever else was saved", async () => {
+    for (const [saved, on] of [[undefined, true], [{ font: "serif" }, true], [{ comeBack: "no" }, true], [{ comeBack: false }, false]] as const) {
+      vi.resetModules();
+      localStorage.clear();
+      expect((await open(saved)).getState().comeBack).toBe(on);
+    }
+  });
+});
