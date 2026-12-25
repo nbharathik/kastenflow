@@ -7,6 +7,7 @@ import "./changes.css";
 
 import { useEffect, useState } from "react";
 
+import { Wait } from "../../../ui/Wait";
 import { Callout } from "../../review/ui";
 import type { Thread } from "../thread";
 import type { ChangesView, Recalculated } from "../types";
@@ -53,7 +54,7 @@ export function ChangeSetView({ thread, onSettled }: { thread: Thread; onSettled
             {problem}
           </Callout>
         ) : (
-          <p className="kasten-changes-note">Reading the staged changes…</p>
+          <Wait className="kasten-changes-note" label="Reading the staged changes" />
         )}
       </div>
     );

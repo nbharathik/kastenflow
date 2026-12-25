@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { CommitInfo, NoteMeta } from "../../../lib/vault/types";
-import { EmptyState } from "../../../ui/States";
+import { EmptyState, ErrorLine } from "../../../ui/States";
 import { Segmented, type Choice } from "../../../ui/Segmented";
 import { Wait } from "../../../ui/Wait";
 import { entriesOf, filterEntries, savesOf, type Filter } from "../../history/entries";
@@ -46,6 +46,8 @@ export function HistoryTab({ note, page }: { note: NoteMeta; body: string; page:
   const look = useLook(place, note.path);
   /** What was read last: the first look, older versions and a name are wanted now, another save can wait. */
   const last = useRef<{ limit: number; named: number } | null>(null);
+  /** Counts the asks to read it again. */
+  const [round, setRound] = useState(0);
   const sought = usePanel((s) => (s.before?.path === note.path ? s.before.commit : null));
 
   // The version before a change was asked for: the page is shown as it was then, and the list reaches as far back.
@@ -97,7 +99,7 @@ export function HistoryTab({ note, page }: { note: NoteMeta; body: string; page:
       live = false;
       clearTimeout(timer);
     };
-  }, [client, note.path, note.modified, status, limit, named]);
+  }, [client, note.path, note.modified, status, limit, named, round]);
 
   const more = versions !== null && versions.length >= asked;
   const entries = useMemo(() => entriesOf(versions ?? [], { more }), [versions, more]);
@@ -108,7 +110,7 @@ export function HistoryTab({ note, page }: { note: NoteMeta; body: string; page:
     if (kept.length > 0) lookAmong(place, note.path, kept);
   }, [place, note.path, kept]);
 
-  if (error) return <p className="kasten-panel-empty">The history could not be read: {error}</p>;
+  if (error) return <ErrorLine message={`The history could not be read: ${error}`} safe="The page itself is as you left it." onRetry={() => setRound((n) => n + 1)} />;
   if (!versions) return <Wait className="kasten-panel-empty" label="Reading the history" />;
   if (versions.length === 0) {
     const off = status !== null && !status.history;

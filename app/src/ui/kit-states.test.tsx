@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { IconButton } from "./Button";
 import { Chip } from "./Chip";
 import { SearchField } from "./SearchField";
-import { EmptyState, ErrorState } from "./States";
+import { EmptyState, ErrorLine, ErrorState } from "./States";
 import { Tabs } from "./Tabs";
 import { ViewFrame } from "./ViewFrame";
 import { Skeleton, WAIT_MS } from "./Wait";
@@ -110,5 +110,17 @@ describe("kit states", () => {
     expect(container.querySelector(".ui-shape.is-deck")).not.toBeNull();
     expect(screen.getByRole("status").textContent).toBe("Opening the deck…");
     vi.useRealTimers();
+  });
+});
+
+describe("an error in a part of a view", () => {
+  it("says what happened, what is safe, and has one button", () => {
+    const onRetry = vi.fn();
+    render(<ErrorLine message="The links could not be read: busy" safe="Your notes are unchanged." onRetry={onRetry} />);
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("The links could not be read: busy");
+    expect(alert.textContent).toContain("Your notes are unchanged.");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledOnce();
   });
 });

@@ -2,7 +2,7 @@
 // changes, the vault's notes or tags change, or the day does. A run that
 // has been overtaken by a newer one is dropped.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useToday } from "../../lib/use-today";
 import type { Collection } from "../../lib/vault/collection-types";
@@ -18,6 +18,8 @@ export interface RunState {
   /** The tags' schemas, for the columns' kinds. */
   schemas: TagSchema[];
   loading: boolean;
+  /** Runs it again after an error. */
+  again(): void;
 }
 
 export function useCollectionRun(collection: Collection | undefined): RunState {
@@ -40,6 +42,9 @@ export function useCollectionRun(collection: Collection | undefined): RunState {
     };
   }, [client, tags]);
 
+  const [round, setRound] = useState(0);
+  const again = useCallback(() => setRound((n) => n + 1), []);
+
   const key = collection && !collection.problem ? `${collection.path}|${collection.hash}` : "";
   const day = useToday();
   useEffect(() => {
@@ -53,8 +58,8 @@ export function useCollectionRun(collection: Collection | undefined): RunState {
       cancelled = true;
     };
     // The collection is read by its hash (in `key`): an edit changes it, a reload with the same text does not.
-  }, [client, key, notes, weekStart, schemas, day]);
+  }, [client, key, notes, weekStart, schemas, day, round]);
 
   const current = state.key === key ? state : { run: null, error: null };
-  return { run: current.run, error: current.error, schemas, loading: key !== "" && state.key !== key };
+  return { run: current.run, error: current.error, schemas, loading: key !== "" && state.key !== key, again };
 }

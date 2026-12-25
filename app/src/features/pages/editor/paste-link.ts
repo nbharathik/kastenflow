@@ -6,7 +6,9 @@
 // (in text) turns it into `[Title](address)` with the title of the web page,
 // which is read only then. The address of a place in the vault ("Copy link to
 // this location", kasten-links.ts) links text too, and at the caret goes in as
-// a link with the name of the place. Anything else pastes as it always does.
+// a link with the name of the place. A copied link to one block
+// (`[[Page#^name]]`) on an empty line goes in as a link too, and can show the
+// block in its place. Anything else pastes as it always does.
 
 import type { Ctx } from "@milkdown/kit/ctx";
 import { Plugin } from "@milkdown/kit/prose/state";
@@ -35,6 +37,9 @@ export function linkSelection(view: EditorView, text: string): boolean {
   view.dispatch(state.tr.addMark(from, to, link.create({ href: url })).scrollIntoView());
   return true;
 }
+
+/** A link to one block and nothing else, as "Copy link to this block" copies it. */
+const BLOCK_LINK = /^\[\[([^[\]\n]*#\^[A-Za-z0-9-]+(?:\|[^[\]\n]*)?)\]\]$/;
 
 let counter = 0;
 
@@ -76,6 +81,19 @@ export function pastePlace(view: EditorView, ctx: Ctx, text: string): boolean {
   return true;
 }
 
+/** Pastes a link to a block on an empty line and offers to show the block there; false for anything else. */
+export function pasteBlockLink(view: EditorView, ctx: Ctx, text: string): boolean {
+  const value = BLOCK_LINK.exec(text.trim())?.[1];
+  const { state } = view;
+  const link = state.schema.nodes.wiki_link;
+  if (!value || !link || !state.selection.empty || !onEmptyLine(view)) return false;
+  const from = state.selection.from;
+  const pasted: PastedLink = { id: ++counter, from, to: from + 1, url: value };
+  view.dispatch(state.tr.insert(from, link.create({ value, embed: false })).setMeta(pastedKey, { add: pasted } satisfies PastedMeta).scrollIntoView());
+  openPasteMenu(view, linksOf(ctx), pasted.id, "block");
+  return true;
+}
+
 export const pasteLink = $prose(
   (ctx) =>
     new Plugin<PastedLinks>({
@@ -106,7 +124,8 @@ export const pasteLink = $prose(
           paste(view, event) {
             if (!view.editable || event.clipboardData?.files.length) return false;
             const text = event.clipboardData?.getData("text/plain") ?? "";
-            if (!linkSelection(view, text) && !pasteAddress(view, ctx, text) && !pastePlace(view, ctx, text)) return false;
+            const taken = linkSelection(view, text) || pasteAddress(view, ctx, text) || pastePlace(view, ctx, text) || pasteBlockLink(view, ctx, text);
+            if (!taken) return false;
             event.preventDefault();
             return true;
           },

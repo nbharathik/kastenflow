@@ -18,7 +18,7 @@ import { forgetPreview } from "../nodes/nested-preview";
 import type { CommitOptions, Stepped } from "./history";
 import { BoardHistory } from "./history";
 import { BoardQueue, Dropped, type Applied } from "./queue";
-import { createBoardStore, nodesChanged, showDoc, startDrag, type BoardStore, type Drag } from "./store";
+import { createBoardStore, nodesChanged, select, showDoc, startDrag, type BoardStore, type Drag } from "./store";
 import { Snapping, createGuides, type View } from "./snapping";
 import type { WindowStep } from "./window-step";
 import { BoardWords, wordsOf } from "./words";
@@ -220,12 +220,17 @@ export class BoardController {
   /** Says what an undo or a redo left alone, or that it was refused. */
   private async step(done: "Undone" | "Redone", run: Promise<Stepped>): Promise<void> {
     try {
-      const { did, kept, notes } = await run;
+      const { did, kept, notes, back } = await run;
       if (did) forgetPreview(this.path);
       if (notes) void this.deps.refresh?.();
       const words = leftAlone(done, kept, did);
       if (words) this.deps.toast(words);
       else if (did) say(done);
+      // For the keys, what came back is where they are.
+      if (back && this.store.getState().byKeys) {
+        select(this.store, back);
+        this.store.setState({ cursor: back[0]!, resume: null });
+      }
     } catch (err) {
       this.failed(err);
     }
