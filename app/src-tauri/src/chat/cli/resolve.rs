@@ -71,7 +71,7 @@ pub fn shim_refuses(program: &Path, args: &[String]) -> Option<String> {
 
 /// The folders to look in, in order: `PATH`'s absolute entries, then where
 /// each CLI's own installer and the usual package managers put it.
-fn folders(places: &Places) -> Vec<PathBuf> {
+pub fn folders(places: &Places) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
     if let Some(path) = &places.path {
         out.extend(std::env::split_paths(path).filter(|p| p.is_absolute()));

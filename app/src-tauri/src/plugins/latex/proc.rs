@@ -162,6 +162,14 @@ fn group_signal_args(pid: u32, signal: &str) -> Vec<String> {
     ]
 }
 
+/// Sends `signal` (`HUP`, `KILL`) to each of the process groups `groups`.
+#[cfg(unix)]
+pub fn signal_groups(groups: &[u32], signal: &str) {
+    for group in groups {
+        run_kill(group_signal_args(*group, signal));
+    }
+}
+
 /// Runs the system's `kill`; false when it says there was nothing to send to.
 #[cfg(unix)]
 fn run_kill(args: Vec<String>) -> bool {

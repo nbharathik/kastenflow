@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 
 import { placeOf, returnTo, type Place } from "../../../ui/place";
+import { mayLeave, somethingWorks } from "../before-close";
 import { allWritten, writeWaiting, type Written } from "./before-exit";
 
 /** What follows once the page has written. */
@@ -40,12 +41,17 @@ export async function beforeClosing(then: Follows): Promise<void> {
   }
   const written = await writeWaiting();
   last = { written, place };
-  say(allWritten(written) ? "written" : "unsaved");
+  // Something at work is asked about as well, in the window the app brings forward for it.
+  const stop = !allWritten(written) || (then !== "hide" && (await somethingWorks()));
+  say(stop ? "unsaved" : "written");
 }
 
-/** The app has brought the window forward: asks what to do about what is not saved. */
-export function askToLeave(then: "quit" | "restart"): void {
-  if (last) useLeaving.setState({ asked: { then, written: last.written, trying: false, tries: 0 } });
+/** The app has brought the window forward: asks about what still works, then what to do about what is not saved. */
+export async function askToLeave(then: "quit" | "restart"): Promise<void> {
+  if (!last) return;
+  if (!(await mayLeave())) return stay();
+  if (allWritten(last.written)) leave("go");
+  else useLeaving.setState({ asked: { then, written: last.written, trying: false, tries: 0 } });
 }
 
 /** Tries to save it once more; when all of it is saved the app goes. */

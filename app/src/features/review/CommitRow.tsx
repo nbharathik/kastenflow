@@ -153,7 +153,8 @@ function RestoreVault({ commit }: { commit: CommitInfo }) {
   );
 }
 
-function CommitFiles({ id }: { id: string }) {
+/** The files a commit changed, each drawn; `pad` is the room around them. */
+export function CommitFiles({ id, pad = "pb-3 pl-2 pr-1 sm:pl-[5.25rem]" }: { id: string; pad?: string }) {
   const client = useWorkspace((s) => s.client);
   const notes = useWorkspace((s) => s.notes);
   const [files, setFiles] = useState<ChangedFile[] | null>(() => cached(client, id));
@@ -175,7 +176,6 @@ function CommitFiles({ id }: { id: string }) {
     };
   }, [client, id, files]);
 
-  const pad = "pb-3 pl-2 pr-1 sm:pl-[5.25rem]";
   if (error) return <p className={`${pad} text-13 text-(--kr-bad-ink)`}>Could not read this change: {error}</p>;
   if (!files) return <p className={`${pad} text-13 text-muted`}>Reading the change…</p>;
   if (files.length === 0) return <p className={`${pad} text-13 text-muted`}>No files changed in this commit.</p>;
@@ -196,7 +196,7 @@ function CommitFiles({ id }: { id: string }) {
 }
 
 /** `withSource`: a picture (`x.drawio.svg`) whose diagram (`x.drawio`) changed in the same commit. */
-function FileDiff({ file, note, withSource }: { file: ChangedFile; note: NoteMeta | undefined; withSource: boolean }) {
+export function FileDiff({ file, note, withSource }: { file: ChangedFile; note: NoteMeta | undefined; withSource: boolean }) {
   const openPath = useWorkspace((s) => s.openPath);
   const { lines, details } = useMemo(() => noteDiff(file.path, file.before, file.after), [file]);
   const binary = file.before === null && file.after === null;
