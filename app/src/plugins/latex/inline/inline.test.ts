@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bindAssist } from "../completion/binding";
 import { ask } from "./ask";
-import { openInline, inlineAi } from "./panel";
+import { inlineAi, leaveInline, openInline } from "./panel";
 import { cleanLatex, paragraphAround, PRESETS } from "./presets";
 import { applyAnswer, keep, reviewOf, undo } from "./review";
 
@@ -38,7 +38,7 @@ const panel = () => view.dom.querySelector<HTMLElement>(".cm-ai-panel");
 const button = (name: string) => [...view.dom.querySelectorAll<HTMLButtonElement>(".cm-ai-panel button")].find((b) => b.textContent === name)!;
 
 beforeEach(() => {
-  release = bindAssist({ index: {} as never, folder: "projects/p/latex/paper", main: "main.tex", currentFile: () => PATH, syncToPdf: () => {} });
+  release = bindAssist({ index: {} as never, folder: "projects/p/latex/paper", main: "main.tex", currentFile: () => PATH, cited: () => {}, syncToPdf: () => {} });
 });
 afterEach(() => {
   release();
@@ -114,14 +114,26 @@ describe("the panel", () => {
   it("opens at the cursor with the presets, and not without an open file", () => {
     mount([0, 0]);
     release();
-    release = bindAssist({ index: {} as never, folder: "f", main: "main.tex", currentFile: () => null, syncToPdf: () => {} });
+    release = bindAssist({ index: {} as never, folder: "f", main: "main.tex", currentFile: () => null, cited: () => {}, syncToPdf: () => {} });
     expect(openInline(view)).toBe(false);
     release();
-    release = bindAssist({ index: {} as never, folder: "f", main: "main.tex", currentFile: () => PATH, syncToPdf: () => {} });
+    release = bindAssist({ index: {} as never, folder: "f", main: "main.tex", currentFile: () => PATH, cited: () => {}, syncToPdf: () => {} });
     expect(openInline(view)).toBe(true);
     expect(panel()?.getAttribute("role")).toBe("dialog");
     expect([...view.dom.querySelectorAll(".cm-ai-preset")].map((b) => b.textContent)).toHaveLength(6);
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Ask for some LaTeX");
+  });
+
+  it("lets go when another file is shown: the answer is undone and the panel closed", async () => {
+    mount([12, 34]);
+    answers("Tighter.");
+    openInline(view);
+    button("Tighten paragraph").click();
+    await vi.waitFor(() => expect(reviewOf(view.state)).not.toBeNull());
+    leaveInline(view);
+    expect(view.state.doc.toString()).toBe(TEXT);
+    expect(panel()).toBeNull();
+    expect(openInline(view)).toBe(true);
   });
 
   it("runs a preset on the selection, shows the diff, and Undo puts the old text back", async () => {
