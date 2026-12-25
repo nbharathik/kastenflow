@@ -11,6 +11,7 @@
 import { pageFingerprint, pageMadeOf } from "@kasten-slides/wasm";
 import type { Element, PageSource } from "@kasten-slides/wasm";
 
+import { type BlockNow, blockNow, changedByHand, isBlock, keepOperations, updateOperations } from "../from-page/update.ts";
 import { slideTitle } from "../dialogs/slide-title.ts";
 import type { EditorSession } from "../session/session.ts";
 import { picturesOf, readPart } from "../../pages/insert.ts";
@@ -40,13 +41,15 @@ export interface ReviewRow {
   unsure: boolean;
   /** Why a row is `missing`. */
   reason: string | null;
+  /** For some blocks of the page: where they were found in it. */
+  block?: BlockNow;
 }
 
 /** A fingerprint of the kind a storyboard writes in `made`. */
 const isFingerprint = (made: string | null | undefined): made is string => typeof made === "string" && /^[0-9a-f]{16}$/.test(made);
 
-/** Whether an element is kept in step with a page it was made from: the contents of a page, or a section, with `sync`. */
-export const kept = (element: Element): boolean => element.source?.sync === true && (element.source.kind === "contents" || element.source.kind === "section");
+/** Whether an element is kept in step with a page it was made from: the contents of a page, a section or some blocks, with `sync`. */
+export const kept = (element: Element): boolean => element.source?.sync === true && (element.source.kind === "contents" || element.source.kind === "section" || isBlock(element));
 
 function eachKept(session: EditorSession, visit: (slide: string, element: Element) => void): void {
   const walk = (slide: string, list: readonly Element[]): void => {
@@ -58,26 +61,41 @@ function eachKept(session: EditorSession, visit: (slide: string, element: Elemen
   for (const slide of session.deck.slides) walk(slide.id, slide.elements);
 }
 
+/** How one element stands with its page, when it needs a look; null when the page says what it was made from. */
+export async function reviewElement(session: EditorSession, slide: string, element: Element): Promise<ReviewRow | null> {
+  const { host } = session;
+  const source = element.source as PageSource;
+  const at = session.deck.slides.findIndex((s) => s.id === slide);
+  const shown = session.deck.slides[at];
+  const base = { key: `${slide}/${element.id}`, slide, number: at + 1, title: shown ? slideTitle(shown) : slide, element: element.id, page: source.page, section: source.section ?? null };
+  const missing = (reason: string, pageTitle: string | null = null): ReviewRow => ({ ...base, state: "missing", markdown: "", pageTitle, unsure: false, reason });
+  try {
+    if (isBlock(element)) {
+      const block = await blockNow(session, element);
+      if (!block) return missing("That page could not be found. It may have been moved or deleted.");
+      if (block.state === "same") return null;
+      if (block.state === "missing") return missing("Nothing on the page is like it now.", block.title || null);
+      const edited = await changedByHand(session, slide, element);
+      return { ...base, section: block.section, state: edited ? "edited" : "update", markdown: block.markdown, pageTitle: block.title || null, unsure: false, reason: null, block };
+    }
+    const { page, markdown } = await readPart(host, source.page, source.section ?? null);
+    if (source.hash === pageFingerprint(markdown)) return null;
+    const sure = isFingerprint(source.made);
+    const edited = sure && source.made !== pageMadeOf(element);
+    return { ...base, state: edited ? "edited" : "update", markdown, pageTitle: page.title || null, unsure: !sure, reason: null };
+  } catch (error) {
+    return missing(error instanceof Error ? error.message : "The page could not be read.");
+  }
+}
+
 /** The slides that need a look, in the order of the deck. Nothing is changed. */
 export async function reviewSources(session: EditorSession): Promise<ReviewRow[]> {
-  const { host } = session;
   const jobs: { slide: string; element: Element }[] = [];
   eachKept(session, (slide, element) => jobs.push({ slide, element }));
   const rows: ReviewRow[] = [];
   for (const { slide, element } of jobs) {
-    const source = element.source as PageSource;
-    const at = session.deck.slides.findIndex((s) => s.id === slide);
-    const shown = session.deck.slides[at];
-    const base = { key: `${slide}/${element.id}`, slide, number: at + 1, title: shown ? slideTitle(shown) : slide, element: element.id, page: source.page, section: source.section ?? null };
-    try {
-      const { page, markdown } = await readPart(host, source.page, source.section ?? null);
-      if (source.hash === pageFingerprint(markdown)) continue;
-      const sure = isFingerprint(source.made);
-      const edited = sure && source.made !== pageMadeOf(element);
-      rows.push({ ...base, state: edited ? "edited" : "update", markdown, pageTitle: page.title || null, unsure: !sure, reason: null });
-    } catch (error) {
-      rows.push({ ...base, state: "missing", markdown: "", pageTitle: null, unsure: false, reason: error instanceof Error ? error.message : "The page could not be read." });
-    }
+    const row = await reviewElement(session, slide, element);
+    if (row) rows.push(row);
   }
   return rows;
 }
@@ -98,6 +116,13 @@ export async function applyReview(session: EditorSession, rows: readonly ReviewR
   const operations: Parameters<typeof session.core.applyBatch>[0] = [];
   for (const row of rows) {
     if (row.state === "missing") continue;
+    if (row.block) {
+      const choice = row.state === "edited" ? (choices.get(row.key) ?? "keep") : null;
+      if (choice === null && !update.has(row.key)) continue;
+      operations.push(...(choice === "keep" ? keepOperations(row.slide, row.element, row.block) : await updateOperations(session, row.slide, row.element, row.block, choice === "replace")));
+      done[choice === null ? "updated" : choice === "keep" ? "kept" : "replaced"] += 1;
+      continue;
+    }
     if (row.state === "update") {
       if (!update.has(row.key)) continue;
       operations.push(["update_page_contents", { slide: row.slide, id: row.element, markdown: row.markdown, ...(row.pageTitle ? { title: row.pageTitle } : {}), sizes: await picturesOf(session.host, row.markdown), keepEdits: true }]);

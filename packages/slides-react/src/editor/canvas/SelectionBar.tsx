@@ -12,7 +12,7 @@ import { useEditorValue } from "../useEditor.ts";
 /** The room the bar takes above the selection, in pixels: its height and a gap. */
 const ABOVE = 44;
 /** How wide the bar is at most, for keeping it on the page. */
-const REACH = 150;
+const REACH = 195;
 
 interface SelectionBarProps {
   session: EditorSession;
@@ -45,6 +45,7 @@ export function SelectionBar({ session, ui, bounds, zoom, width }: SelectionBarP
       {hasGroup ? <CommandButton id="arrange.ungroup" ctx={ctx} text="Ungroup" /> : null}
       <MenuButton ui={ui} label="Align" icon="align-center-vertical" items={() => [...alignHorizontalItems(ctx), SEPARATOR, ...alignVerticalItems(ctx), SEPARATOR, ...distributeItems(ctx)]} />
       <MenuButton ui={ui} label="Order" icon="bring-to-front" items={() => orderItems(ctx)} />
+      <CommandButton id="arrange.tidy" ctx={ctx} text="Tidy up" />
     </div>
   );
 }

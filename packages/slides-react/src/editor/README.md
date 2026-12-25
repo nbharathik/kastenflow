@@ -272,6 +272,21 @@ label, embedded page, video) are made, seen and edited here:
 * Formulas are drawn by KaTeX (`render/elements/MathView.tsx`). For PowerPoint they are turned into pictures in the
   browser (`export/math-png.ts`, on `export/raster.ts`, which turns any markup into a PNG).
 
+### Tools that help with a slide
+
+Each has a folder of its own with its commands (`tools/commands.ts` puts them in the list). What one draws over the slide goes through
+`tools/CanvasTools.tsx`: beside the handles, never in the slide. Nothing here changes the deck by itself, and each change is one step of undo.
+
+* `reuse/`: slides of the host's other decks, found by their words and added in this deck's look or as they were. A slide keeps where it
+  came from (`origin`).
+* `from-page/`: blocks dragged from a page of the host become elements in the deck's look. They remember the page (a `source` of kind
+  `block`); Compare with page shows old and new before anything changes.
+* `try-look/`: a theme, colours, a layout or an idea shown on the slide while it is pointed at or reached with the arrows. It is worked out
+  on a scratch engine and drawn by the canvas in place of the slide; `useTryLook` gives any list of choices what it needs.
+* `chart-sheet/`: a chart's numbers beside it, and charts that take them from a table or a tag (a `source` of kind `table`).
+* `tidy/` puts what is picked into a straight row, column or grid. `match/` lists every font, size and colour that is not the deck's own.
+* `grow/`: one more item, or one less, in an agenda, a timeline, steps, a team or cards.
+
 ### The images drawer (`gallery/`)
 
 `ui.toggleGallery()` opens it beside the filmstrip (Insert, "Image from the gallery…"). It lists `host.images()` and, when

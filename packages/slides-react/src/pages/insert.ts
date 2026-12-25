@@ -19,6 +19,7 @@ import type { HostPage, HostPageText, SlidesHost } from "../editor/host.ts";
 import { insertPlaced } from "../editor/insert-composite.ts";
 import { CLICK_SIZE } from "../editor/shapes.ts";
 import type { EditorSession } from "../editor/session/session.ts";
+import { blockNow, changedByHand, isBlock, updateOperations } from "../editor/from-page/update.ts";
 import { makePageLink } from "./links.ts";
 
 /** The four ways a page goes on a slide. "slides" is contents again, cut at its headings into a slide each. */
@@ -169,10 +170,10 @@ function insertLink(session: EditorSession, page: HostPage, section: string | nu
 /** What an element says about the page it came from, when it came from one. */
 export const sourceOfElement = (element: Element | undefined): PageSource | null => element?.source ?? null;
 
-/** Whether an element was made from a page in a way that "Update from page" can make again (its contents, a section, or an embedded page). */
+/** Whether an element was made from a page in a way that "Update from page" can make again (its contents, a section, some blocks, or an embedded page). */
 export const updatable = (element: Element | undefined): boolean => {
   const kind = element?.source?.kind;
-  return kind === "contents" || kind === "section" || kind === "embed";
+  return kind === "contents" || kind === "section" || kind === "embed" || isBlock(element);
 };
 
 /** How an element that came from a page stands with it. */
@@ -183,6 +184,10 @@ export async function standingOf(host: SlidesHost, element: Element): Promise<St
   const source = element.source;
   if (!source || !updatable(element)) return "current";
   try {
+    if (isBlock(element)) {
+      const now = await blockNow({ host }, element);
+      return now === null || now.state === "missing" ? "missing" : now.state === "same" ? "current" : "changed";
+    }
     const { markdown } = await readPart(host, source.page, source.section ?? null);
     return source.hash && source.hash === pageFingerprint(markdown) ? "current" : "changed";
   } catch {
@@ -213,6 +218,17 @@ export async function updateFromPages(session: EditorSession, ids?: readonly str
   for (const { slide, element } of jobs) {
     const source = element.source as PageSource;
     try {
+      if (isBlock(element)) {
+        const now = await blockNow(session, element);
+        if (now === null || now.state === "missing") result.missing += 1;
+        else if (now.state === "same") result.same += 1;
+        else if (await changedByHand(session, slide, element)) result.edited = (result.edited ?? 0) + 1;
+        else {
+          operations.push(...(await updateOperations(session, slide, element.id, now)));
+          result.updated += 1;
+        }
+        continue;
+      }
       const { page, markdown } = await readPart(host, source.page, source.section ?? null);
       if (source.hash === pageFingerprint(markdown) && (element.type !== "embed" || source.markdown === markdown)) {
         result.same += 1;

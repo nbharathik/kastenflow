@@ -53,6 +53,9 @@ import { typeIntoSelection } from "./type-in.ts";
 import { playTransition } from "./transition-preview.ts";
 import { useLive } from "./useLive.ts";
 import { useNews } from "../../use-kept.ts";
+import { RestOffer } from "../from-page/RestOffer.tsx";
+import { CanvasTools } from "../tools/CanvasTools.tsx";
+import { useTried } from "../try-look/tried.ts";
 
 export { withOverrides };
 
@@ -119,6 +122,11 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   const editedCell = editedTable?.type === "table" && state.cells ? originOf(gridOf(editedTable), state.cells.focus) : null;
   const hideCell = useMemo(() => (editedCell && state.editing ? { id: state.editing, row: editedCell.row, col: editedCell.col } : null), [state.editing, editedCell?.row, editedCell?.col]);
   const index = state.deck.slides.findIndex((s) => s.id === slide.id);
+  // A theme or a layout being tried is drawn in the slide's place; the deck keeps its own until it is picked.
+  const tried = useTried(session);
+  const triedSlide = tried?.slides.find((s) => s.id === slide.id);
+  const drawn = triedSlide ?? shown;
+  const drawnDeck = useMemo(() => (tried && triedSlide ? { ...state.deck, theme: tried.theme } : state.deck), [state.deck, tried, triedSlide]);
   const imageUrl = useCallback((path: string) => session.host.imageUrl(path), [session]);
 
   // A transition picked in the Transition dialog plays once on the slide, from the slide before it; the dialog is told when it ends.
@@ -181,7 +189,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
     // The middle button, or Space held, pans: the stage does it.
     if (pan.wants(event)) return;
     // A press on the bar over the selection is the bar's: its buttons and menus, not a gesture on the slide.
-    if (event.target instanceof HTMLElement && event.target.closest("[data-selbar]")) return;
+    if (event.target instanceof Element && event.target.closest("[data-selbar]")) return;
     // A press inside the text being edited belongs to the text: the caret, a drag, a double and a triple click are the editor's.
     // The slide must neither take the focus (which ends the edit) nor start a gesture of its own.
     if (state.editing !== null && event.target instanceof HTMLElement && event.target.closest(".ks-text-layer")) return;
@@ -341,6 +349,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
           ref={page}
           className="ks-page"
           data-tool={state.tool}
+          data-trying={tried ? (tried.moved ? "moved" : "look") : undefined}
           style={{ width: slideW * zoom, height: slideH * zoom, cursor }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -354,18 +363,18 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
             track.left();
             setHover(null);
           }}
-          onDoubleClick={(event) => isOnIt(event) && !(event.target instanceof HTMLElement && event.target.closest("[data-selbar]")) && controller.doubleClick({ ...toInfo(event as never), detail: 2 })}
+          onDoubleClick={(event) => isOnIt(event) && !(event.target instanceof Element && event.target.closest("[data-selbar]")) && controller.doubleClick({ ...toInfo(event as never), detail: 2 })}
           onContextMenu={(event) => {
             if (!isOnIt(event)) return;
             event.preventDefault();
-            if (controller.busy || (event.target instanceof HTMLElement && event.target.closest("[data-selbar]"))) return;
+            if (controller.busy || (event.target instanceof Element && event.target.closest("[data-selbar]"))) return;
             const at = toInfo(event as never);
             openContextMenuAt(session, ui, zoomRef.current, event, { x: at.x, y: at.y });
           }}
         >
           <div ref={scaled} className="ks-page-scale" style={{ width: slideW, height: slideH, transform: `scale(${zoom})` }}>
             <LiveContext.Provider value={live}>
-              <SlideView deck={state.deck} slide={shown} number={index + 1} count={state.deck.slides.length} mode="edit" step={previewed} imageUrl={imageUrl} hideTextOf={hideCell ? null : state.editing} hideCell={hideCell} />
+              <SlideView deck={drawnDeck} slide={drawn} number={index + 1} count={state.deck.slides.length} mode="edit" step={previewed} imageUrl={imageUrl} hideTextOf={hideCell ? null : state.editing} hideCell={hideCell} />
             </LiveContext.Provider>
             {gesture === null ? <EmbedLayer deck={state.deck} slide={shown} step={previewed} selection={state.selection} host={session.host} imageUrl={imageUrl} /> : null}
             {state.editing && editedCell ? (
@@ -388,6 +397,8 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
             <PictureBar session={session} ui={ui} bounds={boundsOf(selected[0].item)} zoom={zoom} width={slideW * zoom} />
           ) : null}
           {state.tool === "select" && state.editing === null && gesture === null ? <EmbedControls session={session} zoom={zoom} page={page} /> : null}
+          {state.tool === "select" && state.editing === null && gesture === null ? <CanvasTools session={session} ui={ui} zoom={zoom} /> : null}
+          <RestOffer session={session} />
           <DiagramBadges session={session} zoom={zoom} hidden={gesture !== null} />
           <CommentMarkers session={session} ui={ui} zoom={zoom} hidden={gesture !== null} />
           {previewed !== undefined ? <StepChip step={previewed} steps={slide.steps ?? 0} /> : null}

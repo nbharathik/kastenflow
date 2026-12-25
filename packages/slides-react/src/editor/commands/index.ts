@@ -33,6 +33,7 @@ import { tableCommands } from "./table.ts";
 import { textFormatCommands } from "./text-format.ts";
 import { styleCommands } from "./text-style.ts";
 import type { Command, CommandContext, Commands, KeyScope } from "./types.ts";
+import { toolCommands } from "../tools/commands.ts";
 import { viewCommands } from "./view.ts";
 
 export type { Command, CommandContext, Commands, KeyScope } from "./types.ts";
@@ -74,6 +75,7 @@ const ALL: Command[] = [
   ...aiCommands,
   ...mediaExtrasCommands,
   ...regionCommands,
+  ...toolCommands,
 ];
 
 export const COMMANDS: Commands = new Map(ALL.map((command) => [command.id, command]));

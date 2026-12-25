@@ -23,7 +23,7 @@ export const UI_ONLY: readonly { pattern: RegExp; why: string }[] = [
 ];
 
 /** The first part of the id of every command that changes the deck, through an operation. */
-export const DECK_PREFIXES: readonly string[] = ["arrange", "text", "slide", "table", "steps", "insert", "format", "layout", "deck", "page", "agent", "edit", "file", "embed"];
+export const DECK_PREFIXES: readonly string[] = ["arrange", "text", "slide", "table", "steps", "insert", "format", "layout", "deck", "page", "agent", "edit", "file", "embed", "part", "chart"];
 
 /**
  * The operations the editor never applies by name, and why. The operation is still one an agent can use

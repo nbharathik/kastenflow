@@ -1,10 +1,12 @@
 // The slide as a place to drop on: an image dragged out of the drawer lands
 // where it is let go, or fills an empty slot of the layout if it is let go over
 // one, and so do pictures dragged in from the computer, which are kept first.
+// Blocks and words dragged out of a page beside the deck are taken by `from-page/`.
 
 import { type DragEvent, type RefObject, useCallback, useRef } from "react";
 
 import { insertImageFiles } from "../commands/insert.ts";
+import { useBlockDrops } from "../from-page/drop.ts";
 import { insertComposite } from "../insert-composite.ts";
 import type { EditorSession } from "../session/session.ts";
 import { droppedImage, hasFileDrag, hasImageDrag, pictureFiles } from "./drag.ts";
@@ -35,6 +37,8 @@ export function useImageDrops(session: EditorSession, page: RefObject<HTMLElemen
     [],
   );
 
+  const blocks = useBlockDrops(session, page, zoom, mark);
+
   const point = useCallback(
     (event: DragEvent<HTMLElement>) => {
       const box = page.current?.getBoundingClientRect();
@@ -46,6 +50,7 @@ export function useImageDrops(session: EditorSession, page: RefObject<HTMLElemen
 
   const onDragOver = useCallback(
     (event: DragEvent<HTMLElement>) => {
+      if (blocks.over(event)) return;
       const image = hasImageDrag(event);
       if (!image && !hasFileDrag(event) && !hasLinkDrag(event)) return;
       event.preventDefault();
@@ -53,19 +58,20 @@ export function useImageDrops(session: EditorSession, page: RefObject<HTMLElemen
       const slot = image || hasFileDrag(event) ? slotUnder(session, point(event), zoom.current || 1) : undefined;
       mark((slot && page.current?.querySelector(`[data-el="${slot.id}"]`)) || page.current);
     },
-    [session, page, zoom, point, mark],
+    [session, page, zoom, point, mark, blocks],
   );
 
   const onDragLeave = useCallback(
     (event: DragEvent<HTMLElement>) => {
-      if (!(event.relatedTarget instanceof Node) || !page.current?.contains(event.relatedTarget)) mark(null);
+      if (!(event.relatedTarget instanceof Node) || !page.current?.contains(event.relatedTarget)) blocks.leave();
     },
-    [page, mark],
+    [page, blocks],
   );
 
   const onDrop = useCallback(
     (event: DragEvent<HTMLElement>) => {
-      mark(null);
+      blocks.leave();
+      if (blocks.drop(event)) return;
       const dragged = droppedImage(event);
       const files = pictureFiles(event.dataTransfer?.files ?? []);
       // A link let go on the slide is an embed there (a video's player for a video site).
@@ -83,7 +89,7 @@ export function useImageDrops(session: EditorSession, page: RefObject<HTMLElemen
       }
       void insertImageFiles({ session }, files, { source: "file", at });
     },
-    [session, zoom, point, mark],
+    [session, point, blocks],
   );
 
   return { onDragOver, onDragLeave, onDrop };
