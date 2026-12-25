@@ -139,7 +139,9 @@ export function Trash() {
   const bringBack = (trashed: string, at: number) => {
     restored.current = at;
     void restore(trashed).then((back) => {
-      if (!back) restored.current = null;
+      // Of what is neither a page nor a whiteboard, no list says that it came back.
+      if (back) trashChanged();
+      else restored.current = null;
     });
   };
   const restorePicked = async () => {
