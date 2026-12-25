@@ -73,7 +73,8 @@ export interface PageEditorProps {
   subPageFind?: SubPageFind;
 }
 
-/** The Milkdown page editor. Another `body` is another page: its editor is given back, and one that is ready takes the new page. */
+/** The Milkdown page editor. Another `body` is another page: its editor is given back, and one that is ready takes the new page. A change to
+ * the page's file goes in through the handle's `show`. */
 export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
@@ -118,7 +119,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
     if (view && crepe && pageKey) crepe.editor.ctx.set(foldKeyCtx.key, pageKey);
   }, [view, pageKey]);
 
-  // New marks reach the open editor without rebuilding it.
+  // New marks reach the open editor without rebuilding it, with the blocks of the text they were made for.
   useEffect(() => {
     marksRef.current = marks;
     held.current?.setMarks(marks);

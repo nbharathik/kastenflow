@@ -12,7 +12,7 @@ import type { AgentMark } from "../../../lib/vault/types";
 import { setAgentMarks } from "./blocks/agent-marks";
 import { openIn, type KastenCrepeOptions } from "./crepe";
 import { handleFor, type PageEditorHandle } from "./page-handle";
-import { finishBigPaste } from "./paste-big";
+import { bigPasteBusy, finishBigPaste } from "./paste-big";
 import { giveBack, type PooledEditor } from "./pool";
 import { presentingAt, stopPresenting } from "./sections/api";
 import { openNote, type OpenNote } from "./session";
@@ -72,16 +72,25 @@ export function holdPage(editor: PooledEditor, body: string, calls: PageCalls): 
     finishBigPaste(view);
     send(view.state.doc);
   };
+  const show = (now: string) => {
+    if (left || bigPasteBusy(view)) return false;
+    opened.show(now);
+    // It is what the page's file says, not a change made here.
+    sent = view.state.doc;
+    text = now;
+    return true;
+  };
   let marked = false;
   return {
     shows: (wanted) => wanted === body || wanted === text,
     view,
-    handle: handleFor(view, flush, calls.openFind),
+    handle: handleFor(view, { flush, show, openFind: calls.openFind }),
     flush,
     setMarks(marks = []) {
       // Most pages have none, and then which line each block came from is never asked for.
       if (left || (marks.length === 0 && !marked)) return;
-      setAgentMarks(view, marked ? { marks } : { blocks: opened.blocks, marks });
+      // With the blocks of the text they were made for: the page may show a later one by now.
+      setAgentMarks(view, { blocks: opened.blocks, marks });
       marked = true;
     },
     rest() {

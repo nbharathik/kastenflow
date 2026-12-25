@@ -27,7 +27,7 @@ function shown(): EditorView {
 const views: EditorView[] = [];
 vi.mock("./page-handle", async (original) => {
   const real = await original<typeof import("./page-handle")>();
-  return { ...real, handleFor: (view: EditorView, ...rest: [() => void, (query: string) => void]) => (views.push(view), real.handleFor(view, ...rest)) };
+  return { ...real, handleFor: (view: EditorView, ways: Parameters<typeof real.handleFor>[1]) => (views.push(view), real.handleFor(view, ways)) };
 });
 
 const type = (text: string) => shown().dispatch(shown().state.tr.insertText(text, 1));

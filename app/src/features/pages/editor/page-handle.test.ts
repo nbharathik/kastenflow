@@ -45,7 +45,7 @@ describe("headings found by their text", () => {
   });
 });
 
-const handle = () => handleFor(editor.view, () => {}, () => {});
+const handle = () => handleFor(editor.view, { flush: () => {}, show: () => false, openFind: () => {} });
 
 describe("the caret of a page that comes back", () => {
   it("is where it was put, and stays there once the page's lists are drawn", async () => {

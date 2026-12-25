@@ -17,6 +17,7 @@ import { ancestors, inboxCards, noteAt, projects } from "../features/workspace/t
 import { useSmartPage } from "../features/pages/present/actions";
 import { longDay } from "../lib/dates";
 import { useToday } from "../lib/use-today";
+import { withoutPageEnding } from "../lib/vault/note-name";
 import type { NoteMeta } from "../lib/vault/types";
 import { lineIcon } from "../ui/glyph";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
@@ -100,7 +101,7 @@ export function usePath(place: Place, parts: PaneBarParts | undefined, titleAway
   if (view === "page") {
     const note = path ? noteAt(notes, path) : undefined;
     if (note) return pagePath(notes, note, titleAway || untitled);
-    return [{ id: "page", label: isDraft(path) ? "New page" : (path?.split("/").pop()?.replace(/\.md$/, "") ?? "Page") }];
+    return [{ id: "page", label: isDraft(path) ? "New page" : (withoutPageEnding(path?.split("/").pop() ?? "") || "Page") }];
   }
   const top: PaneCrumb = { ...viewCrumb(view), count: parts?.count };
   const here = (label: string, icon?: string): PaneCrumb[] => [

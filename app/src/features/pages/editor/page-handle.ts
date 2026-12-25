@@ -60,6 +60,9 @@ export interface PageEditorHandle {
   moveSection(from: number, to: number): boolean;
   /** The page's own undo, for Ctrl+Z while the text does not have the focus. */
   history: PageHistory;
+  /** Shows `body`, the page's text as it is now elsewhere, by changing only what differs: the caret, the page's undo and the keys
+   * being pressed stay with the text. It is not handed to `onChange`. False when it cannot now (a large paste is going in). */
+  show(body: string): boolean;
   /** Hands the latest typing to `onChange` now. Changes reach it after a
    * 200 ms pause otherwise, and the pause is dropped with the editor. */
   flush(): void;
@@ -106,8 +109,15 @@ export function headingNumber(doc: ProseNode, pos: number): number {
   return Math.max(1, seen);
 }
 
+/** What the page's own side of the handle does. */
+export interface PageWays {
+  flush(): void;
+  show(body: string): boolean;
+  openFind(query: string): void;
+}
+
 /** The handle of the page shown in `view`: of that view and no other, for its editor goes on to other pages. */
-export function handleFor(view: EditorView, flush: () => void, openFind: (query: string) => void): PageEditorHandle {
+export function handleFor(view: EditorView, { flush, show, openFind }: PageWays): PageEditorHandle {
   /** The caret was put in the page: by a click or a key in the text, or put back. */
   let put = false;
   view.dom.addEventListener("focus", () => (put = true));
@@ -163,6 +173,7 @@ export function handleFor(view: EditorView, flush: () => void, openFind: (query:
     moveSection: (from, to) => moveSection(view, from, to),
     history: historyOf(view),
     flush,
+    show,
     annotationText: () => editorText(view.state.doc),
     selectedWords: (most) => {
       const { from, to, empty } = view.state.selection;

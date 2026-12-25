@@ -7,16 +7,18 @@ use std::path::{Path, PathBuf};
 
 use kasten_core::{Instant, Kasten};
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 
-use super::notes::HUMAN;
+use super::notes::{HUMAN, OpenVault};
 use crate::app_settings::{AppSettings, default_vault};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VaultChoices {
-    /// The vault open now, if any.
+    /// The vault the app is set to open, if any.
     pub current: Option<String>,
+    /// Whether that one is open now.
+    pub open: bool,
     /// Vaults opened lately, newest first.
     pub recent: Vec<String>,
     /// Where a new vault would go.
@@ -41,11 +43,12 @@ pub(crate) fn expand(path: &str, home: Option<PathBuf>) -> PathBuf {
 }
 
 #[tauri::command(async)]
-pub fn vault_choices(app: AppHandle) -> Result<VaultChoices, String> {
+pub fn vault_choices(app: AppHandle, state: State<'_, OpenVault>) -> Result<VaultChoices, String> {
     let settings = AppSettings::load(&settings_dir(&app)?);
     let paths = app.path();
     Ok(VaultChoices {
         current: crate::vault_path::chosen(Some(&settings_dir(&app)?)).map(|v| v.resolved),
+        open: state.kasten().is_some(),
         recent: settings.recent,
         suggested: default_vault(paths.document_dir().ok(), paths.home_dir().ok())
             .display()

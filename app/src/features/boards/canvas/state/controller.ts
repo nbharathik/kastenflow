@@ -5,6 +5,7 @@
 
 import type { BoardChange, NoteFile, NoteMeta, VaultClient } from "../../../../lib/vault/types";
 import type { NoticeHow } from "../../../workspace/notices";
+import type { SaveState } from "../../../workspace/page/page-session";
 import type { Draft, OpenHow } from "../../../workspace/store";
 import type { BoardDoc } from "../model/apply";
 import { rectOf, shownRect } from "../model/geometry";
@@ -14,7 +15,7 @@ import type { CommitOptions, Stepped } from "./history";
 import { BoardHistory } from "./history";
 import { BoardQueue, Dropped, type Applied } from "./queue";
 import { createBoardStore, showDoc, startDrag, type BoardStore, type Drag } from "./store";
-import { BoardWords } from "./words";
+import { BoardWords, wordsOf } from "./words";
 
 /** What a board needs from the rest of the app. */
 export interface BoardDeps {
@@ -39,7 +40,9 @@ export class BoardController {
   readonly queue: BoardQueue;
   readonly history: BoardHistory;
   /** What is typed on the board and not in its file. */
-  readonly words = new BoardWords();
+  readonly words: BoardWords;
+  /** Hears when how the board's saves stand may have changed. */
+  onSaving: () => void = () => {};
   /** Gestures sent and not answered yet. */
   private readonly going = new Set<Promise<unknown>>();
   private drag: Drag | null = null;
@@ -50,7 +53,8 @@ export class BoardController {
     readonly deps: BoardDeps,
   ) {
     this.store = createBoardStore(doc);
-    this.queue = new BoardQueue(deps.client, path, doc, (next) => showDoc(this.store, next));
+    this.words = new BoardWords(path, () => this.title, () => this.onSaving());
+    this.queue = new BoardQueue(deps.client, path, doc, (next) => showDoc(this.store, next), (server) => this.words.over(server));
     this.history = new BoardHistory(this.queue, () => this.store.setState({ canUndo: this.history.canUndo, canRedo: this.history.canRedo }));
   }
 
@@ -68,29 +72,54 @@ export class BoardController {
 
   /** Sends one gesture's changes. Resolves with what the core made, or
    * null when it refused them (the message is shown, the board reloaded). */
-  commit(changes: BoardChange[], options?: CommitOptions): Promise<Applied | null> {
+  commit(all: BoardChange[], options?: CommitOptions): Promise<Applied | null> {
+    const changes = this.words.absorb(all);
+    if (changes.length < all.length) {
+      this.words.store();
+      this.showWords();
+      // Written on: a new try to save it.
+      if (all.some((change) => (change.kind === "text" || change.kind === "edge") && !changes.includes(change))) void this.flush();
+    }
     if (changes.length === 0) return Promise.resolve(null);
     const run = this.send(changes, options);
     this.going.add(run);
-    void run.finally(() => this.going.delete(run));
+    this.onSaving();
+    void run.finally(() => {
+      this.going.delete(run);
+      this.onSaving();
+    });
     return run;
+  }
+
+  /** Where something on the board is: a connection is where it starts. Null when it is not on it any more. */
+  private placeOf(id: string): { x: number; y: number } | null {
+    const edge = this.doc.edges.find((e) => e.id === id);
+    return this.node(edge?.from ?? id) ?? null;
+  }
+
+  /** Shows the words that wait as they are kept now, each with its mark. */
+  private showWords(): void {
+    this.queue.show();
+    this.store.setState({ unsaved: this.words.ids });
   }
 
   private async send(changes: BoardChange[], options?: CommitOptions): Promise<Applied | null> {
     // Where each thing written on is, should it be gone when the words get there.
-    const places = new Map(changes.flatMap((c) => (c.kind === "text" ? [[c.id, this.node(c.id)] as const] : [])));
+    const places = new Map(changes.flatMap((c) => (c.kind === "text" || c.kind === "edge" ? [[c.id, this.placeOf(c.id)] as const] : [])));
     try {
       const applied = await this.history.commit(changes, options);
       this.words.landed(changes);
+      this.showWords();
       forgetPreview(this.path);
       return applied;
     } catch (err) {
       const said = err instanceof Dropped ? "the change before it was refused" : message(err);
       // Written on something that was deleted elsewhere meanwhile: the words go on a sticky in its place.
-      const gone = changes.filter((c) => c.kind === "text" && c.text.trim() !== "" && !this.node(c.id)) as Extract<BoardChange, { kind: "text" }>[];
+      const gone = changes.filter((c) => (c.kind === "text" || c.kind === "edge") && wordsOf(c).trim() !== "" && !this.placeOf(c.id)) as Extract<BoardChange, { kind: "text" | "edge" }>[];
       const kept = this.words.keep(changes.filter((c) => !(gone as BoardChange[]).includes(c)));
+      this.showWords();
       if (gone.length > 0) {
-        const again = gone.map((c): BoardChange => ({ kind: "sticky", text: c.text, x: places.get(c.id)?.x ?? 0, y: places.get(c.id)?.y ?? 0 }));
+        const again = gone.map((c): BoardChange => ({ kind: "sticky", text: wordsOf(c), x: places.get(c.id)?.x ?? 0, y: places.get(c.id)?.y ?? 0 }));
         this.deps.toast(`The board was not changed: ${said}. What you typed is on a new sticky`, "failed");
         void this.commit(again, { record: false });
       } else if (kept) {
@@ -106,6 +135,13 @@ export class BoardController {
     for (const change of this.words.take()) void this.commit([change]);
     await Promise.all([...this.going]);
     await this.queue.idle();
+  }
+
+  /** How the board's saves stand, in the words of the foot of the window. */
+  get saving(): SaveState {
+    if (this.words.refused) return "failed";
+    if (this.queue.busy || this.going.size > 0) return "saving";
+    return this.words.typing ? "edited" : "saved";
   }
 
   /** Whether something done or typed on the board is not in its file. */

@@ -4,16 +4,15 @@
 //! One commit, such as an import, is undone the same way.
 
 use std::collections::{BTreeMap, HashSet};
-use std::fs;
 
 use serde::Serialize;
 
-use super::undo_projects::{project_moved, rest_goes_along};
+use super::undo_projects::ProjectMove;
+use super::undo_steps::{Stop, in_order, plan, write_one};
 use super::{Change, Kasten};
-use crate::deck;
+use crate::config::CONFIG_PATH;
 use crate::error::{Error, Result};
 use crate::history::{Actor, CommitInfo, History};
-use crate::merge::merge3;
 use crate::rollback::Rollback;
 use crate::time::Instant;
 
@@ -59,14 +58,6 @@ pub struct ChangedFile {
     pub before: Option<String>,
     pub after: Option<String>,
 }
-
-fn text(bytes: &[u8]) -> Option<&str> {
-    std::str::from_utf8(bytes).ok()
-}
-
-/// One write of an undo: the path, the bytes to put there (None: the file
-/// goes) and the bytes it holds now.
-pub(super) type Write = (String, Option<Vec<u8>>, Option<Vec<u8>>);
 
 impl Kasten {
     /// The files a commit changed, before and after (binary files as None).
@@ -230,123 +221,92 @@ impl Kasten {
             now.millis,
             &trailers,
             |vault| {
-                let root = vault.root();
-                // Every path is checked before anything is read or written.
-                let files = changes
-                    .iter()
-                    .map(|c| vault.tracked_file(&c.path))
-                    .collect::<Result<Vec<_>>>()?;
+                let moved = ProjectMove::of(&changes);
+                let from_trash = moved.as_ref().is_some_and(ProjectMove::out_of_trash);
                 let stops = |path: &str, detail: &str| -> Result<Change<Option<UndoConflict>>> {
+                    let way_out = if from_trash {
+                        ". Restore it from Trash instead"
+                    } else {
+                        ""
+                    };
                     Ok(Change {
                         value: Some(UndoConflict {
                             commit: commit.id.clone(),
                             summary: commit.summary.clone(),
                             path: path.to_owned(),
-                            detail: detail.to_owned(),
+                            detail: format!("{detail}{way_out}"),
                         }),
                         paths: Vec::new(),
                         message: String::new(),
                     })
                 };
-                let mut writes: Vec<Write> = Vec::new();
-                for (change, file) in changes.iter().zip(&files) {
-                    let current = crate::atomic::read_if_there(file)?;
-                    if current == change.before {
-                        continue;
+                // A project's folder that can move as one does; what the
+                // commit changed besides is taken out file by file.
+                let whole = moved.as_ref().filter(|moved| moved.can_go_whole(vault));
+                let planned = match whole {
+                    Some(moved) => moved.plan(vault, &changes),
+                    None => plan(vault, &changes),
+                };
+                let writes = match planned {
+                    Ok(writes) => writes,
+                    Err(Stop::At(path, detail)) => return stops(&path, &detail),
+                    Err(Stop::Failed(Error::InvalidPath(path))) if from_trash => {
+                        return stops(&path, "This computer can't write a file of that name");
                     }
-                    if current == change.after {
-                        writes.push((change.path.clone(), change.before.clone(), current));
-                        continue;
-                    }
-                    // Edited since: take the commit's change out, keep the later edit.
-                    let merged = match (&change.before, &change.after, &current) {
-                        (Some(b), Some(a), Some(c)) => match (text(b), text(a), text(c)) {
-                            (Some(b), Some(a), Some(c)) => merge3(a, c, b),
-                            _ => None,
-                        },
-                        _ => None,
-                    };
-                    match merged {
-                        Some(m) => {
-                            // Lines that merge cleanly can still make a deck the
-                            // tools cannot open (a section left without its slide).
-                            if change.path.ends_with(".deck")
-                                && let Some(why) = deck::structure_problem(&m)
-                            {
-                                return stops(&change.path, &format!(
-                                    "It was edited after this change, and taking the change out would leave a deck that is not usable: {why}"
-                                ));
-                            }
-                            writes.push((change.path.clone(), Some(m.into_bytes()), current));
-                        }
-                        None => {
-                            return stops(&change.path, match (&change.after, current) {
-                                (_, None) => "It was moved or trashed after this change",
-                                (None, Some(_)) => {
-                                    "Another file has taken its place after this change"
-                                }
-                                _ => "It was edited on the same lines after this change",
-                            });
-                        }
-                    }
-                }
+                    Err(Stop::Failed(err)) => return Err(err),
+                };
                 if let Some(path) = self.left_alone(vault, &writes)? {
                     return stops(
                         &path,
                         "It was added to the project after this change, and would be left without it. Move the project to the trash instead",
                     );
                 }
-                let project = project_moved(&writes);
                 // All or nothing: a file that cannot be written puts back the
                 // ones already written, so nothing is half undone and no
                 // commit is made.
                 let mut done = Rollback::default();
-                let written = (|| -> Result<()> {
-                    for (path, bytes, current) in &writes {
-                        let full = vault.tracked_file(path)?;
-                        match bytes {
-                            Some(bytes) => done.write(&full, bytes, current.clone())?,
-                            // The commit made this file and nothing changed it
-                            // since; its text stays in that commit. Folders it
-                            // leaves empty go too.
-                            None => {
-                                crate::in_use::remove_file(&full)?;
-                                if let Some(was) = current {
-                                    done.replaced(&full, was.clone());
-                                }
-                                let mut dir = full.parent();
-                                while let Some(d) = dir.filter(|d| *d != root) {
-                                    if fs::remove_dir(d).is_err() {
-                                        break;
-                                    }
-                                    dir = d.parent();
-                                }
-                            }
+                let written = (|| -> Result<Vec<String>> {
+                    let mut named = match whole {
+                        Some(moved) => {
+                            let (named, others) = self.goes_back(vault, moved, &mut done)?;
+                            unnamed = others;
+                            named
                         }
+                        None => Vec::new(),
+                    };
+                    for (path, bytes, current) in in_order(&writes) {
+                        // It went with the folder, and is as it should be.
+                        if bytes == current || whole.is_some_and(|m| m.has_left(path)) {
+                            continue;
+                        }
+                        write_one(vault, path, bytes.as_deref(), current.as_ref(), &mut done)?;
                     }
-                    if let Some((from, to)) = &project {
-                        unnamed = rest_goes_along(vault, (from, to), &mut done)?;
+                    if let Some(moved) = moved.as_ref().filter(|_| whole.is_none()) {
+                        unnamed = self.rest_goes_along(vault, moved, &mut done)?;
                     }
-                    Ok(())
+                    named.extend(writes.iter().map(|(path, _, _)| path.clone()));
+                    Ok(named)
                 })();
-                if let Err(err) = written {
-                    done.put_back();
-                    return Err(err);
-                }
-                if let Some((from, _)) = &project {
-                    if from.starts_with(".trash/") {
-                        crate::trash::tidy(vault, from);
-                    } else if let Ok(folder) = vault.tracked_file(from) {
-                        crate::trash::remove_empty(&folder);
+                let paths = match written {
+                    Ok(paths) => paths,
+                    Err(err) => {
+                        done.put_back();
+                        return Err(err);
                     }
+                };
+                if let Some(moved) = &moved {
+                    moved.tidy(vault);
                 }
                 Ok(Change {
                     value: None,
-                    paths: writes.into_iter().map(|(p, _, _)| p).collect(),
+                    paths,
                     message: format!("undo: {}", commit.summary),
                 })
             },
         )?;
+        if changes.iter().any(|c| c.path == CONFIG_PATH) {
+            self.config_from_file();
+        }
         self.moved_unnamed(&unnamed);
         if conflict.is_some() {
             return Ok(conflict);
