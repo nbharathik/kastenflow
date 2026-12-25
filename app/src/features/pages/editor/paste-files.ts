@@ -52,7 +52,7 @@ export function nodesFor(schema: Schema, $pos: ResolvedPos, saved: { file: File;
       out.push(isImageFile(file) && block ? block.create({ src: link }) : paragraph!.create(null, linked(file, link)));
       continue;
     }
-    const picture = isImageFile(file) && image ? image.create({ src: link, alt: file.name.replace(/\.[^.]*$/, "") }) : null;
+    const picture = isImageFile(file) && image ? image.create({ src: link }) : null;
     const node = [picture, linked(file, link)].find((n) => n && fits($pos, n)) ?? schema.text(link);
     if (out.length) out.push(schema.text(" "));
     out.push(node);

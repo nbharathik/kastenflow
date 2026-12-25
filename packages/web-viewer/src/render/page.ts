@@ -13,7 +13,7 @@ import { widgetBlocks } from "./widget";
 /** Blocks inside blocks deeper than this are shown as they are written: no page reads that deep, and drawing it would not end well. */
 const DEEPEST = 24;
 /** A title or summary is Markdown of its own, read apart from the page. */
-const LONGEST_TITLE = 2000;
+const LONGEST_TITLE = 20_000;
 
 /** Answers that know no vault: every link that is not a web address goes nowhere. */
 export const NOWHERE: Resolver = {
