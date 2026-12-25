@@ -9,6 +9,7 @@
 import { memo, useRef, type CSSProperties, type KeyboardEvent } from "react";
 
 import { HOLDS_PAGES } from "../../features/workspace/page/new-page-home";
+import { useTypedTitle } from "../../features/workspace/page/typed-title";
 import { useWorkspace } from "../../features/workspace/store";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
@@ -32,6 +33,7 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
   const keys = useRowList()?.keys;
   const renaming = useTreeState((s) => s.renaming === row.id);
   const { kind, title, note } = row;
+  const typed = useTypedTitle(kind === "note" ? row.path : null);
   const pickable = note !== null && kind === "note";
   const adds = kind === "note" && note !== null && HOLDS_PAGES.has(note.kind);
   const dot = kind === "note" && row.extra ? DOTS[row.extra] : undefined;
@@ -91,7 +93,7 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
         <RenameField row={row} />
       ) : (
         <span className="ui-row-title side-title" data-cuts={kind === "note" || kind === "view" ? "" : undefined} data-row-title={kind === "note" ? "" : undefined} title={kind === "file" ? `${title} (${row.extra})` : kind === "folder" ? row.path! : undefined}>
-          {title}
+          {typed ?? title}
         </span>
       )}
       {(row.pinned || dot) && !renaming && (

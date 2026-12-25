@@ -17,6 +17,11 @@ describe("window title", () => {
     expect(titleFor({ view: "page", path: "library/gone.md" }, notes, boards)).toBe("KastenFlow");
   });
 
+  it("names a file whose plugin is off by the file, and the plugin's view by the plugin", () => {
+    expect(titleFor({ view: "plugin:latex", path: "library/latex/my-thesis.tex" }, notes, boards)).toBe("my thesis · KastenFlow");
+    expect(titleFor({ view: "plugin:latex" }, notes, boards)).toBe("LaTeX · KastenFlow");
+  });
+
   it("names an open deck or diagram by its own title, and the other views by their names", () => {
     const files = [
       { path: "library/talk.deck", title: "Q3 talk" },
