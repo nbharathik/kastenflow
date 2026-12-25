@@ -4,7 +4,7 @@
 
 import { useMemo } from "react";
 
-import { dayFrom, longDay } from "../../lib/dates";
+import { dayFrom, isDay, longDay, shortDay } from "../../lib/dates";
 import { useToday } from "../../lib/use-today";
 import { canSubscribe } from "../calendar/external/api";
 import { partsByDay } from "../calendar/external/external";
@@ -75,7 +75,7 @@ function Journal() {
       ) : (
         <div className="kasten-dash-rows" onKeyDown={roveKeys}>
           {latest.map((day) => (
-            <NoteRow key={day.path} note={day} detail={day.excerpt || "No entry"} />
+            <NoteRow key={day.path} note={day} title={isDay(day.title) ? shortDay(day.title) : undefined} detail={day.excerpt || "No entry"} />
           ))}
         </div>
       )}
