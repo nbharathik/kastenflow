@@ -38,7 +38,7 @@ when it needs them (see [Few tools first](#few-tools-first)).
 ## Few tools first
 
 Every tool an AI is sent costs words, time and money at each step, and some AI services refuse
-a long list. So an agent is sent 28 tools: enough to find, read, write and tidy notes, and two
+a long list. So an agent is sent 29 tools: enough to find, read, write and tidy notes, and two
 that reach the others.
 
 | Tool | Changes? | What it does |
