@@ -154,7 +154,7 @@ have selected in the app right now.
 | `list_notes` | no | Notes without their text, newest first, filtered by project, tag or type; with `excerpts`, the first words of each. |
 | `find_duplicates` | no | Notes that say the same, or almost, in the vault, in a project or like one note, the most alike first. |
 | `query_tag` | no | Rows of a tag's database, filtered and sorted, with each row's parent and sub-page count; formula properties are worked out for today. |
-| `get_journal` | no | A day's journal note (today by default); reading never creates it. |
+| `get_journal` | no | A day's journal note (today by default); reading never creates it. With `happened`, what happened instead: `day`, `week` (seven days), `review` with a `project` (since its last review, or a week) or a first day (YYYY-MM-DD), up to `date`, or today. It answers what was written, changed, ticked and moved on, pages begun and left, and which agents did what, for the whole vault or one `project`. `by` is `user`, `agent` or `both`; empty lists are left out, each holds 40 at most, and `more` says how many were cut. |
 | `get_history` | no | The changes made to a note, newest first, with who made them. |
 | `list_tags` | no | Every tag in use with its note count, and the schemas of tags that have one. |
 | `list_templates` | no | The vault's templates: name, type, icon, tags and a glimpse of each. |

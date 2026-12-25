@@ -361,8 +361,23 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Picked words, in the window, pages and PDFs: 18% of the accent (25% in dark) and a touch of grey.
+   Graphite is nearly white in dark: less of it, so words on a coloured block still read. */
+:root {
+  --picked-words-share: 21%;
+  --picked-words: color-mix(in srgb, color-mix(in srgb, var(--color-accent) 87%, var(--color-ink)) var(--picked-words-share), transparent);
+}
+
+:root[data-theme="dark"] {
+  --picked-words-share: 28%;
+}
+
+:root[data-theme="dark"][data-accent="graphite"] {
+  --picked-words-share: 21%;
+}
+
 ::selection {
-  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  background: var(--picked-words);
 }
 
 /* Keyboard focus is always visible, in the accent colour. */

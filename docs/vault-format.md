@@ -115,6 +115,8 @@ A project is one folder: its page, its pages and cards, and its boards stay toge
 
 A template in `templates/` fills these placeholders when a page starts from it: `{{title}}`, `{{project}}`, `{{date}}` (`2026-09-28`), `{{time}}` (`14:05`, the person's own time), `{{weekday}}` (`Monday`), `{{week}}` (`2026-W40`, the ISO week), `{{month}}` (`September`) and `{{year}}`. A page made without a time given, as from the command line, gets the time on this computer's clock. `templates/journal.md` starts each journal day.
 
+`templates/macros.tex` holds your own maths commands, one `\newcommand` on a line, for every page, slide and LaTeX document ([LaTeX documents](latex.md#your-own-maths-commands)). It is left out of the list of templates, and an agent cannot change it.
+
 A file in `templates/ai/` is an **AI action**, not a page template: Markdown whose frontmatter has `type: ai-action`, a `title`, an `icon`, `needs` and `optional` (what the action reads: `selection`, `page`, `nearby`, `sources`, `pdf`, `highlights`, `project` or `journal`), `writes` (`none`, `insert` or `propose`), `where` (`editor`, `chat`, `pdf`) and `version`, and whose body is the instruction. KastenFlow ships five; a file named like one of them (`Compare sources.md` is `compare-sources`) replaces it, and any other is added. They are left out of lists, search, backlinks, the graph and the template gallery, and an agent can only propose changes to them.
 
 ## Notes
@@ -650,6 +652,8 @@ A new key is letters, digits and `_ - : . / + ? < > ~ & $`, starting and ending 
 ## Images and attachments
 
 A pasted or dropped file is kept once in `assets/`, named by a slug of its name (`assets/figure-3.png`; `-2` when the name is taken). Notes, boards and decks refer to it by that path, and nothing rewrites those paths. The same bytes never make two files: pasting a picture that is already anywhere in `assets/` gives the file that holds it.
+
+What you say while you rehearse a deck is kept in `assets/voice/<deck id>/`, one sound for each slide, named by the slide's id, with `voice.json` beside them: for each slide its `file`, its length in milliseconds (`ms`) and when its steps were clicked (`clicks`). Keys a version does not know are kept.
 
 Each picture also has a small JSON companion file in a hidden `.meta` folder beside it (`assets/.meta/figure-3.png.json`), one key to a line, written in the same change as the picture. Keys a version does not know are kept when it writes the file again.
 

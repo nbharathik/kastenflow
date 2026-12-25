@@ -166,6 +166,19 @@ describe("an open LaTeX document", () => {
     expect(view.container.querySelectorAll(".latex-page")).toHaveLength(2);
   });
 
+  it("Hand in shows what is missing, goes to its line, and saves a zip without the comments", async () => {
+    const view = open();
+    await waitFor(() => expect(view.container.querySelector(".cm-content")).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Hand in…" }));
+    fireEvent.click(await screen.findByRole("button", { name: /“nobody” is cited but is not in the references/ }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Hand in…" }));
+    await screen.findByText("1 thing to look at first");
+    fireEvent.click(screen.getByRole("button", { name: "Save the zip" }));
+    await waitFor(() => expect(fake.backend.packSave).toHaveBeenCalledWith(FOLDER, true));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Saved /home/me/Downloads/paper.zip"));
+  });
+
   it("Export PDF keeps the built PDF and says where; Sync to PDF jumps to the line", async () => {
     const view = open();
     await waitFor(() => expect(view.container.querySelector(".cm-content")).not.toBeNull());

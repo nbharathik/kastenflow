@@ -57,16 +57,15 @@ const project = (folder: string, over: Partial<ProjectSummary> = {}): ProjectSum
 });
 
 describe("the period of a review", () => {
-  it("is today for the daily review and the last seven days for the weekly one", () => {
+  it("is today for the daily review and seven days for the weekly one, today the last", () => {
     expect(periodOf("daily", TODAY)).toEqual({ kind: "daily", from: TODAY, to: TODAY, today: TODAY });
-    // As the collections count the last 7 days: the seven before today, and today.
-    expect(periodOf("weekly", TODAY)).toEqual({ kind: "weekly", from: "2026-10-04", to: TODAY, today: TODAY });
+    expect(periodOf("weekly", TODAY)).toEqual({ kind: "weekly", from: "2026-10-05", to: TODAY, today: TODAY });
   });
 
   it("is told in words", () => {
     expect(periodWords(periodOf("daily", TODAY))).toMatch(/11/);
     const week = periodWords(periodOf("weekly", TODAY));
-    expect(week).toMatch(/4/);
+    expect(week).toMatch(/5/);
     expect(week).toMatch(/11/);
   });
 });
@@ -104,8 +103,7 @@ describe("assembling a review", () => {
 
   it("counts what waits for triage, less what is filed or put off", () => {
     const review = assembleReview(input("daily"));
-    expect(review.captures.count).toBe(2);
-    expect(review.captures.items.map((n) => n.path)).toEqual(["inbox/a.md", "inbox/b.md"]);
+    expect(review.captures).toBe(2);
   });
 
   it("lists overdue and due-today to-dos and tasks together, the most overdue first, in the daily review", () => {
@@ -139,18 +137,27 @@ describe("assembling a review", () => {
     expect(assembleReview(input("daily")).completed).toEqual([]);
   });
 
-  it("has an empty review for an empty vault, and says so", () => {
-    const review = assembleReview({ period: periodOf("daily", TODAY), notes: [], tasks: [], projects: [] });
-    expect(review.empty).toBe(true);
-    expect(review.captures.count).toBe(0);
-    expect(review.overdue).toEqual([]);
-    expect(review.projects).toEqual([]);
-    expect(assembleReview(input("daily")).empty).toBe(false);
+  it("has nothing to show for an empty vault", () => {
+    expect(assembleReview({ period: periodOf("daily", TODAY), notes: [], tasks: [], projects: [] })).toEqual({ captures: 0, overdue: [], due: [], projects: [], decisions: [], completed: [], highlights: [] });
+  });
+
+  it("looks only at one project's own pages and to-dos when it is of a project", () => {
+    const mine = { project: "kiln" };
+    const review = assembleReview({
+      period: { kind: "project", from: "2026-10-01", to: TODAY, today: TODAY },
+      notes: [...notes, task("projects/kiln/pages/brick.md", "2026-10-06", "Todo", mine), note("projects/kiln/pages/choice.md", { ...mine, tags: ["decision"], created: "2026-10-09T08:00:00" })],
+      tasks: [...rows, row("Buy sand", "2026-10-04", { path: "projects/kiln/_project.md" }), row("Not here", "2026-10-04", { path: "projects/kiln-two/_project.md" })],
+      projects,
+      project: "kiln",
+    });
+    expect(review.overdue.map((d) => d.text)).toEqual(["Buy sand", "brick"]);
+    expect(review.decisions.map((n) => n.path)).toEqual(["projects/kiln/pages/choice.md"]);
+    expect([review.captures, review.projects, review.highlights]).toEqual([0, [], []]);
   });
 
   it("treats what has not been read yet as nothing, apart from the notes", () => {
     const review = assembleReview({ period: periodOf("daily", TODAY), notes, tasks: null, projects: null });
-    expect(review.captures.count).toBe(2);
+    expect(review.captures).toBe(2);
     // Task notes come from the note list; the to-dos in pages and the projects wait for their reads.
     expect(review.overdue.map((d) => d.kind)).toEqual(["task"]);
     expect(review.projects).toEqual([]);

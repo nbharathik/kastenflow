@@ -11,10 +11,11 @@ import type { AssetOps } from "./asset-types";
 import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardMoved, BoardView } from "./board-types";
 import type { BundleOps } from "./bundle-types";
 import type { CollectionOps } from "./collection-types";
-import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, SaveDecksRequest } from "./deck-types";
+import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
 import type { AnimationOps } from "./animation-types";
 import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
+import type { Happened, HappenedAsk } from "./happened-types";
 import type { HealthOps } from "./health-types";
 import type { RescueOps } from "./rescue-types";
 import type { JournalOps } from "./journal-types";
@@ -63,6 +64,7 @@ export { REPLACE_LIMITS, replaceWasStale } from "./replace-types";
 // The link graph: see graph-types.ts.
 export type { GraphEdge, GraphKind, GraphNode, GraphOps, GraphScope, VaultGraph } from "./graph-types";
 
+export type { Happened, HappenedAgent, HappenedAsk, HappenedBy, HappenedPage, HappenedProject, HappenedTodo } from "./happened-types";
 // Agents' proposals, sessions and marks: see agent-types.ts. How much they may
 // do and where the vault can be put back to: see agent-mode-types.ts.
 export type { AgentMark, AgentOp, ChangedFile, Digest, DigestSession, Proposal, SessionInfo, Undone } from "./agent-types";
@@ -77,7 +79,7 @@ export { BATCH_LIMITS } from "./batch-types";
 export type { JournalOps, ProjectJournalDay, ProjectJournalPage, ProjectJournalRef } from "./journal-types";
 
 // Slide decks: see deck-types.ts.
-export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckInfo, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, SaveDecksRequest } from "./deck-types";
+export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckInfo, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, DeckVoice, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
 export { saveDecksWasStale } from "./deck-types";
 
 // Diagrams (a `.drawio` source and its `.drawio.svg` picture): see diagram-types.ts.
@@ -316,6 +318,16 @@ export interface VaultClient
   brandKit?(project: string | null): Promise<BrandKitFile | null>;
   /** Keeps a brand kit (the Slides editor writes `text`) for `project`, or for the vault when null. */
   saveBrandKit?(project: string | null, text: string): Promise<BrandKitSaved>;
+  /** The person's own maths commands, which pages, slides and LaTeX documents share. */
+  mathMacros?(): Promise<MathMacros>;
+  /** What was said on the slides of the deck with this id, and the sound of one slide. */
+  voice?(deck: string): Promise<DeckVoice>;
+  voiceSound?(deck: string, slide: string): Promise<Uint8Array>;
+  /** Keeps a sound for a slide in place of the one it had. `kind` is the ending of its file. */
+  saveVoice?(said: { deck: string; slide: string; kind: string; ms: number; clicks: number[] }, sound: Uint8Array): Promise<DeckVoice>;
+  removeVoice?(deck: string, slide: string): Promise<DeckVoice>;
+  /** Keeps `text` as the maths commands, written against the file with `baseHash`. */
+  saveMathMacros?(baseHash: string, text: string): Promise<MathMacrosSaved>;
   proposals(): Promise<Proposal[]>;
   acceptProposal(id: string): Promise<unknown>;
   /** Accepts a change to a page's text with only the hunks the person kept: `body` is the text they put together. Merged with edits made since, and refused where those overlap. */
@@ -324,6 +336,8 @@ export interface VaultClient
   sessions(limit?: number): Promise<SessionInfo[]>;
   /** What agents did since `since` (milliseconds since the Unix epoch), session by session; your own edits are not in it. */
   activityDigest(since: number): Promise<Digest>;
+  /** What happened between two days: pages written and changed, to-dos done, projects moved on and what agents did, from the vault's own history. Reads only. */
+  happened(ask: HappenedAsk): Promise<Happened>;
   undoSession(session: string): Promise<Undone>;
   /** Fetches a web page and keeps its article as an inbox card (the desktop app only). */
   clipUrl(url: string): Promise<NoteFile>;

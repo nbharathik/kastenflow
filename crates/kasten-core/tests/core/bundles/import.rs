@@ -8,7 +8,7 @@ use kasten_core::import::{ImportConflictKind as Kind, ImportKind, ImportOptions,
 use serde_json::Value;
 
 use super::project::{
-    BIB, FOLDER, HIGHLIGHTS, PDF, TAG_ATLAS, TAG_JOURNEY, exported, id, plan_page, tree,
+    BIB, Dest, FOLDER, HIGHLIGHTS, PDF, TAG_ATLAS, TAG_JOURNEY, exported, id, plan_page, tree, trip,
 };
 use crate::bibliography::support::{Fresh, MANAGED, NOW, fresh};
 
@@ -391,4 +391,44 @@ fn a_skill_in_somebody_elses_bundle_arrives_switched_off() {
     import(&into, &bundle);
     let skill = into.k.find_skill("Obey").unwrap().expect("it came along");
     assert!(!skill.active, "{skill:?}");
+}
+
+#[test]
+fn a_web_address_and_code_that_look_like_a_path_stay_as_they_were() {
+    let a = trip();
+    let page = "---\ntitle: Notes\ntype: page\nprops:\n  site: https://example.com/projects/trip/start\n---\n[site](https://example.com/projects/trip/start) https://example.com/assets/map.png\n`projects/trip/pages/plan.md` `![[map.png]]` projects/trip/ in words\n```sh\ncp assets/map.png projects/trip/\n```\n[plan](plan.md) ![[map.png|300]] ![m](../../../assets/map.png) [[projects/trip/pages/plan]]\n";
+    let board = r#"{"nodes": [{"id": "l1", "type": "link", "url": "https://example.com/projects/trip/start"}, {"id": "t1", "type": "text", "text": "`assets/map.png` [[projects/trip/pages/plan]] https://example.com/assets/map.png"}], "edges": []}"#;
+    a.put("projects/trip/pages/notes.md", page);
+    a.put("projects/trip/boards/links.canvas", board);
+    a.reindex();
+    a.k.commit_external().unwrap();
+    let bundle = Dest::new();
+    a.k.export_project(FOLDER, &bundle.dir, NOW).unwrap();
+
+    // Both the project's folder and the picture's name are taken there.
+    let into = fresh();
+    into.put_bytes("assets/map.png", b"someone else's map");
+    into.put(
+        "projects/trip/_project.md",
+        "---\ntitle: Another trip\ntype: project\n---\n",
+    );
+    into.reindex();
+    into.k.commit_external().unwrap();
+    import(&into, &bundle);
+
+    let expected = page
+        .replace("![[map.png|300]]", "![[map-2.png|300]]")
+        .replace("../../../assets/map.png", "../../../assets/map-2.png")
+        .replace(
+            "[[projects/trip/pages/plan]]",
+            "[[projects/trip-2/pages/plan]]",
+        );
+    assert_eq!(into.text("projects/trip-2/pages/notes.md"), expected);
+    assert_eq!(
+        into.text("projects/trip-2/boards/links.canvas"),
+        board.replace(
+            "[[projects/trip/pages/plan]]",
+            "[[projects/trip-2/pages/plan]]"
+        )
+    );
 }

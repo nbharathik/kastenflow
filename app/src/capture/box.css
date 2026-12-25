@@ -36,7 +36,7 @@
 
 .kasten-capture-target {
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 3px 8px;
   background: var(--color-panel);
   color: var(--color-ink);

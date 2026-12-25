@@ -3,6 +3,7 @@
 
 import bootSource from "./html-boot.js?raw";
 import livingSource from "./html-living-boot.js?raw";
+import voiceSource from "./html-voice.js?raw";
 import { inScript } from "./html-page.ts";
 import chromeSource from "../present/runtime/chrome.js?raw";
 import configSource from "../present/runtime/config.js?raw";
@@ -49,6 +50,7 @@ export function pageScript(revealSource: string, animations = false): string {
       `var dom = ${wrapModule(domSource)};`,
       `var keys = ${wrapModule(keysSource)};`,
       `var toolbar = ${wrapModule(toolbarSource)};`,
+      `var voice = ${wrapModule(voiceSource)};`,
       `var chrome = ${wrapModule(chromeSource)};`,
       ...(animations ? [`var living = ${wrapModule(livingSource)};`] : []),
       bootSource,
