@@ -24,6 +24,7 @@ give each project its own.
 | A big change (more than 40 % of a note's text removed, many notes in ten minutes, many trashed, many slides or board nodes removed) | Waits for you | Waits for you (you can **trust** a session for an hour to lift this) | Done at once |
 | Things that always wait (a rewrite sent for review, a tag's schema, templates, a deck, whiteboard or diagram sent to the trash, saving a project as a setup) | Wait | Wait | Done at once, marked as made in autonomous mode |
 | A whole project sent to the trash | Waits for you | Waits for you | Waits for you |
+| A new skill, or a change to one (skills instruct every assistant) | Waits for you | Waits for you | Waits for you |
 | Locked notes, `.git` and `.kasten`, writes over 200 KB, permanent delete, emptying the trash | Never | Never | Never |
 
 Waiting means the change appears in **Review** with a before-and-after. Accept it
