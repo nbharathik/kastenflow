@@ -371,7 +371,7 @@
   color: var(--ks-muted);
 }
 
-/* Templates. */
+/* Layouts to bring in, as cards. */
 .ks-tm-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -399,6 +399,39 @@
 .ks-tm-name {
   font-size: 13px;
   color: var(--ks-ink);
+}
+
+/* The decks and templates whose look this deck can take. */
+.ks-tm-find {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.ks-tm-list .ks-dg-heading {
+  padding: 8px 8px 4px;
+}
+.ks-tm-row {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  overflow: hidden;
+  border-radius: var(--ks-radius-md);
+  color: var(--ks-ink);
+  font-size: 13px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-tm-row:hover {
+  background: var(--ks-hover);
+}
+.ks-tm-row.is-on {
+  background: var(--ks-soft);
+}
+.ks-tm-source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0 4px;
 }
 .ks-tm-meta {
   font-size: 11px;

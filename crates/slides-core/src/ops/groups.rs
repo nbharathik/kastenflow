@@ -10,12 +10,15 @@ use ts_rs::TS;
 use super::composites::follow_content;
 use super::elements::validate;
 use super::geometry::{outer_group, pin, refit, reroute, settle_groups, translate, turned, union};
+use super::own_look::write_out;
+use super::theme::check_theme;
 use super::util::{assign_ids, ids_on, parent_list, path_of};
 use super::{Cx, Op, Scope, op_types};
 use crate::error::{Error, Result};
 use crate::ids::ELEMENT;
-use crate::model::{Base, Deck, Element, Extra, GroupEl};
+use crate::model::{Base, Deck, Element, Extra, GroupEl, Theme};
 use crate::resolve::Rect;
+use crate::themes::is_dark;
 
 /// The upright box an element covers, turned as it is.
 fn covered(e: &Element) -> Option<Rect> {
@@ -233,6 +236,10 @@ op_types! {
         pub dx: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub dy: Option<f64>,
+        /// The theme of the deck they were copied in, for elements that keep the look they had there.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(skip)]
+        pub own_look: Option<Box<Theme>>,
     }
 }
 
@@ -247,6 +254,10 @@ impl Op for PasteElements {
 
     fn run(self, cx: &mut Cx) -> Result<DuplicatedElements> {
         let mut elements = self.elements;
+        if let Some(own) = &self.own_look {
+            check_theme(Self::NAME, own)?;
+            write_out(own, "", &mut elements, is_dark(&cx.deck.theme.colors));
+        }
         for e in &mut elements {
             validate(e).map_err(|m| Error::bad_input(Self::NAME, m))?;
             super::util::each_mut(std::slice::from_mut(e), &mut |x| {

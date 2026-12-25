@@ -189,8 +189,8 @@ deck's theme (colours, fonts, text styles, the layouts you made, what every slid
 behind it), its page size and, if you ask, its slides as examples. In KastenFlow it is an
 ordinary `.deck` file in the vault's `templates/slides/` folder, which the deck list
 leaves out and agents may read but not write. A new deck can start from it (with its
-look, its shape and, if you want them, its slides), and *Apply a template* puts its
-look on a deck that exists: the theme is replaced, the page size too when you ask, and
+look, its shape and, if you want them, its slides), and *Look like another deck*
+puts its look, or that of any other deck, on a deck that exists: the theme is replaced, the page size too when you ask, and
 every slide keeps its words and elements. Layouts the deck has that the template lacks
 are kept after the template's own, so no slide changes layout.
 

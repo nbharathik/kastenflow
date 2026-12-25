@@ -17,7 +17,9 @@ describe("Keyboard shortcuts", () => {
     expect(withKeys.length).toBeGreaterThan(30);
     // The keys of a show are the show's own list, in a section after these (see master-presenting.test.tsx).
     const rows = [...document.querySelectorAll('.ks-dg-keys-group:not([aria-label="Presenting"]) li')];
-    expect(rows).toHaveLength(withKeys.length);
+    // One more: Alt+F10, which the bar at what is picked listens for itself.
+    expect(rows).toHaveLength(withKeys.length + 1);
+    expect(rows.filter((r) => r.textContent?.includes("Go to the bar at what is picked")).map((r) => r.querySelector("kbd")?.textContent)).toEqual(["Alt+F10"]);
     for (const command of withKeys) {
       const row = rows.find((r) => r.querySelector(".ks-dg-keys-label")?.textContent === command.label && [...r.querySelectorAll("kbd")].map((k) => k.textContent).join("|") === command.keys?.map((k) => showCombo(k)).join("|"));
       expect(row, `${command.id} (${command.label})`).toBeTruthy();
@@ -39,7 +41,7 @@ describe("Keyboard shortcuts", () => {
     expect(within(screen.getByRole("region", { name: "Slides" })).getByText("New slide")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Text" })).getByText("Bold")).toBeTruthy();
     const groups = shortcutGroups();
-    expect(groups.flatMap((g) => g.rows).length).toBe([...COMMANDS.values()].filter((c) => c.keys?.length).length);
+    expect(groups.flatMap((g) => g.rows).length).toBe([...COMMANDS.values()].filter((c) => c.keys?.length).length + 1);
   });
 
   it("narrows the list by name as it is typed, and hides an area with nothing left", async () => {
@@ -73,7 +75,7 @@ describe("Keyboard shortcuts", () => {
 
   it("says in one line how a block is moved, with the sizes the arrow keys really nudge by", async () => {
     await mountDialogs({ dialog: "shortcuts" });
-    expect(screen.getByText("Drag the move handle to move a block; arrow keys nudge by 1, Shift+arrow by 10")).toBeTruthy();
+    expect(screen.getByText("Drag the move handle to move a block; hold Alt to leave a copy; arrow keys nudge by 1, Shift+arrow by 10")).toBeTruthy();
     // It stays when the list is narrowed to nothing.
     fireEvent.change(screen.getByLabelText("Search shortcuts"), { target: { value: "no such thing" } });
     expect(screen.getByText(/Drag the move handle/)).toBeTruthy();

@@ -235,6 +235,9 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
+.ks-dg-themes.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .ks-dg-themes + .ks-dg-heading {
   margin-top: 12px;
 }

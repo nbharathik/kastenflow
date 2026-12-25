@@ -275,6 +275,13 @@ pub fn duplicate_slide(agent: &mut Agent, store: &mut dyn Store, args: &Value) -
             "`count` is between 1 and {MOST_COPIES}."
         )));
     }
+    let named = args.get("from").and_then(Value::as_str).map(str::trim);
+    if let Some(from) = named.filter(|f| !f.is_empty()) {
+        let source = store.read(&super::session::full_name(from))?;
+        if source.name != name {
+            return super::copy_slide::copy(agent, store, args, &name, &source, count);
+        }
+    }
     let edited = agent.edit(store, &name, None, |engine| {
         let id = slide_id(engine.deck(), args.get("slide").unwrap_or(&Value::Null))?;
         let mut made = Vec::new();

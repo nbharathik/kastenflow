@@ -11,11 +11,12 @@ use super::geometry::{rect_of, set_rect};
 use super::seated::{follow, slot_rect};
 use super::util::ids_on;
 use super::{Cx, Op, Scope, op_types};
+use crate::composites::guess_language;
 use crate::error::{Error, Result};
 use crate::ids::{ELEMENT, IdGen};
 use crate::markdown;
 use crate::model::{
-    Base, ChartEl, ChartKind, ChartSeries, Deck, Element, Extra, ImageEl, Layout, ListKind,
+    Base, ChartEl, ChartKind, ChartSeries, CodeEl, Deck, Element, Extra, ImageEl, Layout, ListKind,
     Paragraph, PlaceholderDef, PlaceholderKind, Slide, TableEl, TableRow, TableStyle, Text,
     TextFit, Theme, empty_cell,
 };
@@ -47,6 +48,44 @@ pub fn words_of(def: Option<&PlaceholderDef>, words: Option<&str>) -> Text {
         _ => slot_text(def.and_then(|d| d.list.as_ref()), words),
     }
 }
+
+/// The block of code a slot for code holds when words come for it: the code of one fence, or the words
+/// as they are written, coloured as any block is. None for words around code, which stay words.
+fn code_block(def: &PlaceholderDef, words: Option<&str>) -> Option<Element> {
+    if def.role != CODE_ROLE || def.style.as_deref() != Some(CODE_ROLE) {
+        return None;
+    }
+    let words = words?.trim_end();
+    let (language, code) = match words.trim_start().strip_prefix("```") {
+        Some(fenced) => {
+            let (language, body) = fenced.split_once('\n')?;
+            (language.trim(), body.strip_suffix("```")?.trim_end())
+        }
+        None => ("", words.trim_start_matches(['\r', '\n'])),
+    };
+    if code.trim().is_empty() || code.contains("```") {
+        return None;
+    }
+    let language = if language.is_empty() {
+        guess_language(code)
+    } else {
+        language
+    };
+    Some(Element::Code(CodeEl {
+        base: Base::new(""),
+        language: language.to_owned(),
+        code: code.to_owned(),
+        theme: None,
+        line_numbers: false,
+        first_line: None,
+        focus: Vec::new(),
+        font_size: None,
+        extra: Extra::new(),
+    }))
+}
+
+/// The role of the slot that takes code; its text style has the same name.
+const CODE_ROLE: &str = "code";
 
 /// The roles of the slots that take a table and a chart.
 pub(super) const TABLE_ROLE: &str = "table";
@@ -116,6 +155,10 @@ pub fn placeholder_element(
     {
         *made.base_mut() = base;
         return made;
+    }
+    if let Some(mut block) = code_block(def, markdown_text) {
+        *block.base_mut() = base;
+        return block;
     }
     match def.kind {
         PlaceholderKind::Image => Element::Image(ImageEl::slot(base)),
