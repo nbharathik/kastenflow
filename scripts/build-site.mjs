@@ -11,7 +11,7 @@
 
 import { execFileSync, execSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** What the demo may load: its own files, pictures and files it makes
@@ -36,6 +36,23 @@ export function secureDemoPage(html) {
   if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) throw new Error("the demo's page has an inline script, which its policy would block");
   if (!html.includes("<head>")) throw new Error("the demo's page has no head for its security policy");
   return html.replace("<head>", `<head>\n    <meta http-equiv="Content-Security-Policy" content="${DEMO_CSP}" />`);
+}
+
+/** Every page of the built demo gets the policy; none is published without. Gives back their names. */
+export function secureDemo(folder) {
+  const pages = readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && /\.x?html?$/i.test(entry.name))
+    .map((entry) => relative(folder, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
+  if (!pages.includes("index.html")) throw new Error("the demo has no index.html");
+  for (const name of pages) {
+    const file = join(folder, name);
+    try {
+      writeFileSync(file, secureDemoPage(readFileSync(file, "utf8")));
+    } catch (error) {
+      throw new Error(`${name}: ${error.message}`, { cause: error });
+    }
+  }
+  return pages;
 }
 
 /**
@@ -88,9 +105,8 @@ function main() {
     // A relative base serves the demo from any folder, such as /<repository>/demo/.
     pnpm("-C", "app", "exec", "vite", "build", "--base", "./", "--outDir", `../${out}/demo`, "--emptyOutDir");
     // The demo holds only its own files, as the app does: GitHub Pages sends
-    // no policy of its own, so the page carries one.
-    const demoPage = join(out, "demo", "index.html");
-    writeFileSync(demoPage, secureDemoPage(readFileSync(demoPage, "utf8")));
+    // no policy of its own, so each page carries one.
+    secureDemo(join(out, "demo"));
 
     pnpm("-C", "packages/web-viewer", "exec", "vite", "build", "--outDir", `../../${out}/app`, "--emptyOutDir");
     checkViewerPage(readFileSync(join(out, "app", "index.html"), "utf8"));
