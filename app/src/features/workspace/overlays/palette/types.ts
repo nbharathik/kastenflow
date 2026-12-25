@@ -34,6 +34,8 @@ export interface PaletteRow {
   title?: string;
   /** The box stays open: the row shows more in it. */
   stay?: boolean;
+  /** Choosing it puts these words in the box, which stays open and looks for them. `run` has nothing to do then. */
+  fill?: string;
   /** Not to be kept among the recent searches. */
   quiet?: boolean;
   actions?(): PaletteAction[];
