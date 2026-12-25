@@ -2,6 +2,7 @@
 //! op; the frontend never touches the filesystem.
 
 mod app_settings;
+mod automations;
 mod backup;
 mod brainstorm;
 mod bridge;
@@ -149,6 +150,7 @@ pub fn run() {
         .manage(smart::Runtime::default())
         .manage(commands::imports::ImportStop::default())
         .manage(drops::Drops::default())
+        .manage(automations::Automations::default())
         // The vault's own files, to the windows that show them. Left to Tauri, every web view would
         // be answered, a page in the browser tab among them.
         .register_asynchronous_uri_scheme_protocol(vault_files::SCHEME, vault_files::handler)
@@ -226,6 +228,8 @@ pub fn run() {
                 show_files(&handle, kasten.root());
                 // Agents on MCP can ask the app to build a LaTeX document or keep its PDF.
                 bridge::start_for_app(&handle, kasten);
+                // What the person set to happen by itself, on a clock of its own.
+                automations::start(&handle, kasten);
                 let watcher = runtime::start(&handle, std::sync::Arc::clone(kasten));
                 // Keep the watcher for the life of the app.
                 handle.manage(std::sync::Mutex::new(watcher));
@@ -241,6 +245,8 @@ pub fn run() {
         // Typing is committed on close, not lost to the 30 s wait.
         // Then one last push, if the backup lacks something.
         RunEvent::Exit => {
+            // An automation at work is stopped, and what it held is thrown away.
+            automations::stop(handle);
             // A LaTeX engine still building does not outlive the app.
             plugins::latex::proc::kill_all();
             // So does a coding agent (Claude Code, OpenCode) and what it started, whichever way the app was closed.

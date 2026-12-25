@@ -49,6 +49,7 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                     let _ = events.emit_to(MAIN, "vault-rescanned", ());
                 }
                 let _ = events.emit_to(MAIN, "vault-changed", &paths);
+                crate::automations::files_changed(&events, &paths, changes.rescan);
             }
             Err(problem) => {
                 let _ = events.emit_to(MAIN, "vault-error", problem);

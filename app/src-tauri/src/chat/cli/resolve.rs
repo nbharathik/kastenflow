@@ -140,6 +140,19 @@ pub fn resolve_with_command(agent: Agent, command: &str) -> Option<Found> {
     })
 }
 
+/// A program the chat does not run, by its file names, looked for in the same places.
+pub fn resolve_named(names: &[&str]) -> Option<Found> {
+    let places = Places::from_env();
+    folders(&places)
+        .into_iter()
+        .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
+        .find(|p| p.is_file())
+        .map(|path| Found {
+            shim: places.windows && is_shim(&path),
+            path,
+        })
+}
+
 /// `resolve_with` on this computer's files.
 pub fn resolve(agent: Agent) -> Option<Found> {
     resolve_with(agent, &Places::from_env(), &|p: &Path| p.is_file())

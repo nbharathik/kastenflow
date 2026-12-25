@@ -227,6 +227,7 @@ pub(super) fn launch<M: Model + 'static>(job: Launch<M>) -> Result<(ChatTurn, Wo
             link: &link,
             budgets: chats.budgets(),
             window: profile.window,
+            unattended: false,
             spent: Duration::ZERO,
         };
         let ending = loop {

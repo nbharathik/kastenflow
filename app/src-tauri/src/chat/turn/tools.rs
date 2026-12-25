@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use kasten_mcp::tools::{Called, Writes, call_full};
+use kasten_mcp::unattended::call_unattended;
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
@@ -203,19 +204,29 @@ impl Turn<'_> {
         let name = call.name.clone();
         let staging = self.changes.map(Arc::clone);
         let withdrawn = Arc::clone(stop);
+        let unattended = self.unattended;
         tokio::task::spawn_blocking(move || {
-            let writes = match &staging {
-                Some(set) => Writes::Staged(set.as_ref()),
-                None => Writes::Direct,
+            let called = match &staging {
+                Some(set) if unattended => {
+                    call_unattended(&kasten, &session, set.as_ref(), &name, input.clone())
+                }
+                // Without a set to hold its writes, a run nobody watches does nothing.
+                None if unattended => Err("This run has nowhere to keep its changes".to_owned()),
+                staging => {
+                    let writes = match staging {
+                        Some(set) => Writes::Staged(set.as_ref()),
+                        None => Writes::Direct,
+                    };
+                    call_full(
+                        &kasten,
+                        &session,
+                        writes,
+                        Some(withdrawn.as_ref()),
+                        &name,
+                        input.clone(),
+                    )
+                }
             };
-            let called = call_full(
-                &kasten,
-                &session,
-                writes,
-                Some(withdrawn.as_ref()),
-                &name,
-                input.clone(),
-            );
             let images = called.as_ref().map(pictures_of).unwrap_or_default();
             let result = called.map(|called| called.value);
             let described = describe(&kasten, &name, &input, &result);

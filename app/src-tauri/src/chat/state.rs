@@ -248,7 +248,7 @@ impl ChatState {
 }
 
 /// Runs keychain and vault work off the async threads.
-pub(super) async fn blocking<T, F>(work: F) -> Result<T, String>
+pub(crate) async fn blocking<T, F>(work: F) -> Result<T, String>
 where
     T: Send + 'static,
     F: FnOnce() -> Result<T, String> + Send + 'static,
