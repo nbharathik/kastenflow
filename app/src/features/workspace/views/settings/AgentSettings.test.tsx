@@ -46,4 +46,26 @@ describe("Settings → AI agents", () => {
     expect(writeText).not.toHaveBeenCalled();
     expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("The browser preview serves no MCP, so it has no token");
   });
+
+  it("saves a limit only when a number was typed: an emptied box keeps what was there", async () => {
+    const client = new MemoryVault({});
+    const start = await client.getConfig();
+    // Not a whole number of KB: leaving the box must not round it.
+    await client.setConfig({ ...start, guardrails: { ...start.guardrails, max_write_bytes: 1500 } });
+    await useWorkspace.getState().connect({ client });
+    const save = vi.spyOn(client, "setConfig");
+    render(<AgentSettings />);
+    const leave = async (name: string, typed?: string) => {
+      const box = (await screen.findByRole("spinbutton", { name })) as HTMLInputElement;
+      if (typed !== undefined) fireEvent.change(box, { target: { value: typed } });
+      await act(async () => void fireEvent.blur(box));
+      return box.value;
+    };
+    expect(await leave("Notes trashed per session", "")).toBe("5");
+    expect(await leave("Largest single write")).toBe("1");
+    expect(save).not.toHaveBeenCalled();
+    expect(await leave("Largest removal", "250")).toBe("100");
+    expect(await leave("Notes trashed per session", "2.4")).toBe("2");
+    expect((await client.getConfig()).guardrails).toMatchObject({ max_removed_fraction: 1, max_trash_per_session: 2, max_write_bytes: 1500 });
+  });
 });

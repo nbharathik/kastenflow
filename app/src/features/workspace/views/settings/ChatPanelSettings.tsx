@@ -12,6 +12,7 @@ import { PANEL_DEFAULTS, usePanelPrefs, type LiveBlocks, type OnSwitch, type Sel
 import type { ChatForm } from "../../../chat/frame";
 import { useChat } from "../../../chat/store";
 import { useWorkspace } from "../../store";
+import { NumberBox } from "./NumberBox";
 import { Group, resetOf, Row, Segmented, Switch } from "./parts";
 
 const FORMS: { id: ChatForm; label: string }[] = [
@@ -66,11 +67,8 @@ export function ChatPanelSettings() {
     };
   }, []);
 
-  const save = async (key: Key, typed: number) => {
-    if (!limits || !Number.isFinite(typed)) return;
-    const { min, max } = CHAT_LIMIT_RANGES[key];
-    const value = Math.min(max, Math.max(min, Math.round(typed)));
-    if (value === limits[key]) return;
+  const save = async (key: Key, value: number) => {
+    if (!limits || value === limits[key]) return;
     try {
       // As they are now: another one may have changed since this was drawn.
       const chat = useChat.getState().ensure();
@@ -125,23 +123,7 @@ export function ChatPanelSettings() {
             {...(limits ? resetOf(shown, DEFAULT_CHAT_LIMITS[key], (usual) => save(key, usual)) : {})}
           >
             <label className="flex items-center gap-1.5 text-13 text-muted">
-              <input
-                // Drawn again once the saved value is read, or after a reset.
-                key={`${limits ? "read" : "reading"}:${shown}`}
-                type="number"
-                min={CHAT_LIMIT_RANGES[key].min}
-                max={CHAT_LIMIT_RANGES[key].max}
-                disabled={!limits}
-                aria-label={label}
-                defaultValue={shown}
-                className="ui-field kasten-set-number"
-                onBlur={(event) => {
-                  // An empty box keeps what was there.
-                  if (event.currentTarget.value.trim() === "") event.currentTarget.value = String(shown);
-                  else void save(key, Number(event.currentTarget.value));
-                }}
-                onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-              />
+              <NumberBox label={label} value={shown} min={CHAT_LIMIT_RANGES[key].min} max={CHAT_LIMIT_RANGES[key].max} disabled={!limits} onSave={(next) => void save(key, next)} />
               {unit}
             </label>
           </Row>

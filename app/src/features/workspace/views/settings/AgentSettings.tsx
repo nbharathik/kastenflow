@@ -12,6 +12,7 @@ import { AgentModeSettings } from "./AgentModeSettings";
 import { CodingAgents } from "./CodingAgents";
 import { ConnectApps } from "./ConnectApps";
 import { entryById } from "./index";
+import { NumberBox } from "./NumberBox";
 import { Group, resetOf, Row } from "./parts";
 
 interface Limit {
@@ -22,13 +23,15 @@ interface Limit {
   store: (value: number) => number;
   /** What a new vault has (kasten-core's config.rs). */
   usual: number;
+  /** The largest that makes sense, as shown. */
+  most?: number;
 }
 
 const same = (v: number) => v;
 
 /** The labels and explanations of these are in the index, by `agents.limit.<key>`. */
 const LIMITS: Limit[] = [
-  { key: "max_removed_fraction", unit: "%", show: (v) => Math.round(v * 100), store: (v) => v / 100, usual: 0.4 },
+  { key: "max_removed_fraction", unit: "%", show: (v) => Math.round(v * 100), store: (v) => v / 100, usual: 0.4, most: 100 },
   { key: "max_notes_per_session_10min", unit: "notes", show: same, store: same, usual: 25 },
   { key: "max_trash_per_session", unit: "notes", show: same, store: same, usual: 5 },
   { key: "max_board_nodes_removed", unit: "cards", show: same, store: same, usual: 10 },
@@ -59,7 +62,7 @@ export function AgentSettings() {
   }, []);
 
   const save = async (key: string, value: number) => {
-    if (!client || !config || !Number.isFinite(value) || value < 0 || config.guardrails[key] === value) return;
+    if (!client || !config || config.guardrails[key] === value) return;
     try {
       // Read again first: the AI providers live in the same file and
       // may have changed since this section loaded it.
@@ -119,16 +122,12 @@ export function AgentSettings() {
           {limits.map((limit) => (
             <Row key={limit.key} id={`agents.limit.${limit.key}`} {...resetOf(config!.guardrails[limit.key]!, limit.usual, (usual) => save(limit.key, usual))}>
               <label className="flex items-center gap-1.5 text-13 text-muted">
-                <input
-                  // Drawn again after a reset.
-                  key={config!.guardrails[limit.key]}
-                  type="number"
+                <NumberBox
+                  label={limitLabel(limit.key)}
+                  value={limit.show(config!.guardrails[limit.key]!)}
                   min={0}
-                  aria-label={limitLabel(limit.key)}
-                  defaultValue={limit.show(config!.guardrails[limit.key]!)}
-                  className="ui-field kasten-set-number"
-                  onBlur={(e) => void save(limit.key, limit.store(Number(e.currentTarget.value)))}
-                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                  max={limit.most ?? 999_999}
+                  onSave={(next) => void save(limit.key, limit.store(next))}
                 />
                 {limit.unit}
               </label>
