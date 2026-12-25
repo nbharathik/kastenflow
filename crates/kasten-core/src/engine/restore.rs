@@ -13,9 +13,14 @@ use crate::history::{Actor, History};
 use crate::note::NoteFile;
 use crate::rollback::Rollback;
 use crate::time::Instant;
+use crate::trash::free_stamp;
 
 /// What a restore of the vault leaves as it is now.
-pub(super) const KEPT: [&str; 2] = [crate::config::CONFIG_PATH, crate::publish::RECORD_PATH];
+pub(super) const KEPT: [&str; 3] = [
+    crate::config::CONFIG_PATH,
+    crate::publish::RECORD_PATH,
+    crate::desk::DESK_PATH,
+];
 
 /// What a vault restore changed.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -27,6 +32,11 @@ pub struct VaultRestore {
     pub trashed: Vec<String>,
     /// The commit the restore made, which undo takes back whole.
     pub commit: Option<String>,
+}
+
+/// What is said of a change that history does not hold.
+pub(super) fn no_change(rev: &str) -> Error {
+    Error::Invalid(format!("No change {rev} in this vault's history"))
 }
 
 /// "2026-09-24 10:20" for a commit.
@@ -64,20 +74,27 @@ impl Kasten {
         now: Instant,
     ) -> Result<NoteFile> {
         let history = self.history_or_err()?;
+        history.commit_info(rev).map_err(|_| no_change(rev))?;
         // Anything typed or changed outside is committed first, so the
         // version it replaces stays in history.
         self.commit_edits()?;
         self.commit_external()?;
-        let text = history
-            .file_at(rev, path)?
+        // The very bytes it had then: a page in another encoding stays in it.
+        let bytes = history
+            .blob_at(rev, path)?
             .ok_or_else(|| Error::NotFound(format!("{path} at {rev}")))?;
+        if crate::note_text::decode(bytes.clone()).is_none() {
+            return Err(Error::Invalid(format!(
+                "That version of {path} holds no text KastenFlow can read, so the page stays as it is"
+            )));
+        }
         let label = when(history, rev);
         let note = self.apply(actor, "restore_version", false, now.millis, |vault| {
             let file = vault.path_of(path)?;
             if let Some(dir) = file.parent() {
                 fs::create_dir_all(dir)?;
             }
-            write_atomic(&file, text.as_bytes())?;
+            write_atomic(&file, &bytes)?;
             let note = vault.read(path)?;
             Ok(Change {
                 message: format!("restore: {} to {label}", note.meta.title),
@@ -106,16 +123,19 @@ impl Kasten {
         keep: &[&str],
     ) -> Result<VaultRestore> {
         let history = self.history_or_err()?;
+        history.commit_info(rev).map_err(|_| no_change(rev))?;
         // Anything typed or changed outside is committed first, so it stays in history.
         self.commit_edits()?;
         self.commit_external()?;
         let then = history.files_at(rev)?;
         let current = history.files_at("HEAD")?;
         let label = when(history, rev);
-        let stamp = now.compact();
         let (mut report, commit) =
             self.apply_committing(actor, "restore_vault", false, now.millis, &[], |vault| {
                 let mut report = VaultRestore::default();
+                // A folder of its own: what went to the trash a moment ago is
+                // not written over.
+                let stamp = free_stamp(vault, now);
                 // Every path is checked before anything is written.
                 for path in then.iter().chain(&current) {
                     if !path.starts_with(".trash/") {

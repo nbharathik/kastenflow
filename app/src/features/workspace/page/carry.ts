@@ -34,6 +34,9 @@ export async function carryPage(path: string): Promise<PageView | null> {
   return one.view;
 }
 
+/** Opens the page at `path` next at `view`, wherever it opens. */
+export const carryTo = (path: string, view: PageView): void => void carried.set(path, { view, undo: null, at: performance.now() });
+
 /** Where the page at `path` was, in the place it comes from. */
 export const carriedView = (path: string): PageView | null => fresh(path)?.view ?? null;
 

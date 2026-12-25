@@ -25,15 +25,15 @@ const choices = <T extends string>(list: readonly (readonly [T, string])[], now:
   list.map(([value, label]) => ({ id: value || "none", label, checked: value === now, onSelect: () => pick(value) }));
 
 /** The view with a setting on or off; one at its default is left out of the file. */
-function withFlag(view: TagView, key: "wrap" | "freeze_title" | "sub_items" | "hide_sub_items", on: boolean, usual = false): TagView {
+function withFlag(view: TagView, key: "wrap" | "freeze_title" | "sub_items" | "hide_sub_items" | "numbers" | "largest_first", on: boolean, usual = false): TagView {
   const next = { ...view };
   if (on === usual) delete next[key];
   else next[key] = on;
   return next;
 }
 
-/** Whether the view puts its pages in an order: a calendar and a timeline place them by day. */
-export const canSort = (view: TagView): boolean => view.type !== "calendar" && view.type !== "timeline";
+/** Whether the view puts its pages in an order: a calendar and a timeline place them by day, and a chart draws groups. */
+export const canSort = (view: TagView): boolean => view.type !== "calendar" && view.type !== "timeline" && view.type !== "chart";
 
 const FREE: readonly TagViewKind[] = ["table", "list", "gallery"];
 
@@ -110,6 +110,13 @@ function timelineItems(view: TagView, schema: TagSchema | null, onChange: Change
   ];
 }
 
+/** What is drawn and by what stands over the chart itself. */
+const chartItems = (view: TagView, onChange: Change): MenuEntry[] => [
+  { label: "Show the numbers", checked: view.numbers === true, onSelect: () => onChange(withFlag(view, "numbers", view.numbers !== true)) },
+  { label: "Largest first", checked: view.largest_first === true, onSelect: () => onChange(withFlag(view, "largest_first", view.largest_first !== true)) },
+  { label: "Hide empty groups", checked: hidesEmpty(view), onSelect: () => onChange(withHideEmpty(view, !hidesEmpty(view))) },
+];
+
 function tableItems(view: TagView, onChange: Change): MenuEntry[] {
   const compact = densityOf(view) === "compact";
   const roomy = () => {
@@ -136,7 +143,7 @@ function tableItems(view: TagView, onChange: Change): MenuEntry[] {
 
 /** A table shows sub-items as a tree, or not; the others show them as they are, or leave them out. A calendar has neither. */
 function subItems(view: TagView, sub: { menu: SubItems["menu"]; present: boolean } | undefined, onChange: Change): MenuEntry[] {
-  if (!sub || view.type === "calendar") return [];
+  if (!sub || view.type === "calendar" || view.type === "chart") return [];
   if (view.type !== "table") {
     const hidden = view.hide_sub_items === true;
     return sub.present || hidden ? [{ label: "Hide sub-items", checked: hidden, onSelect: () => onChange(withFlag(view, "hide_sub_items", !hidden)) }] : [];
@@ -169,10 +176,11 @@ interface Source {
   sub?: { menu: SubItems["menu"]; present: boolean };
   onChange: Change;
   onAddExisting?(): void;
+  onForms?(): void;
   onRenameTag?(): void;
 }
 
-export function moreItems({ view, schema, fields, total, sub, onChange, onAddExisting, onRenameTag }: Source): MenuEntry[] {
+export function moreItems({ view, schema, fields, total, sub, onChange, onAddExisting, onForms, onRenameTag }: Source): MenuEntry[] {
   const kind: MenuEntry[] =
     view.type === "kanban"
       ? boardItems(view, schema, onChange)
@@ -184,14 +192,17 @@ export function moreItems({ view, schema, fields, total, sub, onChange, onAddExi
             ? timelineItems(view, schema, onChange)
             : view.type === "table"
               ? tableItems(view, onChange)
-              : [];
+              : view.type === "chart"
+                ? chartItems(view, onChange)
+                : [];
   return [
     ...(canSort(view) ? [{ label: "Sort by", icon: icon("sort"), submenu: sortItems(view, fields, onChange) }] : []),
     ...(freeGroups(view, schema).length > 0 ? [{ label: "Group by", icon: icon("group"), submenu: groupItems(view, schema, onChange) }] : []),
     ...kind,
     ...subItems(view, sub, onChange),
-    ...(onAddExisting || onRenameTag ? ["divider" as const] : []),
+    ...(onAddExisting || onForms || onRenameTag ? ["divider" as const] : []),
     ...(onAddExisting ? [{ label: "Add existing pages…", icon: icon("list-plus"), onSelect: onAddExisting }] : []),
+    ...(onForms ? [{ label: "Forms…", icon: icon("todo"), onSelect: onForms }] : []),
     ...(onRenameTag ? [{ label: "Rename or merge this tag…", icon: icon("edit"), onSelect: onRenameTag }] : []),
     { heading: `${total.toLocaleString()} ${total === 1 ? "page" : "pages"}` },
   ];

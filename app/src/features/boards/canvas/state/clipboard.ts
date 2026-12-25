@@ -8,19 +8,20 @@
 // was copied are on the clipboard too, to paste into a page.
 
 import { isPagePath } from "../../../../lib/vault/note-name";
-import type { BoardEdge, BoardNode } from "../../../../lib/vault/types";
+import type { BoardChange, BoardEdge, BoardNode, RawItems } from "../../../../lib/vault/types";
 import { noteAt } from "../../../workspace/tree";
 import { bounds, shownRect } from "../model/geometry";
 import { clearCorner } from "../model/pasted";
 import type { Point } from "../model/placement";
-import { rawEdge, rawNode } from "../model/raw";
+import { asInFile, rawEdge, rawNode } from "../model/raw";
 import type { BoardController } from "./controller";
-import { removeFromBoard } from "./gestures";
 import { select, selectedNodes } from "./store";
 
 export interface Copied {
   nodes: BoardNode[];
   edges: BoardEdge[];
+  /** What was cut, as the file had it: it is put down with whatever another app keeps on it. */
+  inFile?: Promise<RawItems | undefined>;
 }
 
 /** What this window copied last, the mark it has on the clipboard, and its words. */
@@ -110,7 +111,11 @@ export const lastCopied = (): Copied | null => copied;
 /** Copies what is selected and takes it off the board (the notes stay). */
 export function cutSelection(board: BoardController, onto?: DataTransfer | null): number {
   const n = copySelection(board, onto);
-  if (n && copied) removeFromBoard(board, copied.nodes.map((node) => node.id), copied.edges.map((e) => e.id));
+  if (!n || !copied) return n;
+  const changes: BoardChange[] = [{ kind: "remove", ids: copied.nodes.map((node) => node.id) }];
+  if (copied.edges.length > 0) changes.unshift({ kind: "unlink", ids: copied.edges.map((e) => e.id) });
+  board.store.setState({ menu: null, editing: null });
+  copied.inFile = board.commit(changes).then((applied) => applied?.taken);
   return n;
 }
 
@@ -135,12 +140,17 @@ async function place(board: BoardController, from: Copied, dx: number, dy: numbe
   if (nodes.length === 0) return { placed: 0, skipped, gone };
   const ids = new Map(nodes.map((n) => [n.id, newId()]));
   const copies = nodes.map((n) => ({ ...n, id: ids.get(n.id)!, x: Math.round(n.x + dx), y: Math.round(n.y + dy) }));
-  const lines = from.edges.filter((e) => ids.has(e.from) && ids.has(e.to)).map((e) => ({ ...e, id: newId(), from: ids.get(e.from)!, to: ids.get(e.to)! }));
+  const lines = from.edges.filter((e) => ids.has(e.from) && ids.has(e.to)).map((e) => ({ ...e, was: e.id, id: newId(), from: ids.get(e.from)!, to: ids.get(e.to)! }));
   const sized = copies.flatMap((n) => [
     ...(n.kind === "file" && n.size ? [{ kind: "card_size" as const, id: n.id, size: n.size }] : []),
     ...(n.kind === "group" && n.collapsed ? [{ kind: "collapse" as const, id: n.id, collapsed: true }] : []),
+    // A copy is free to change; what was cut and put down elsewhere is the same thing, locked as before.
+    ...(from.inFile && n.locked ? [{ kind: "lock" as const, ids: [n.id], locked: true }] : []),
   ]);
-  const applied = await board.commit([{ kind: "restore", nodes: copies.map(rawNode), edges: lines.map(rawEdge) }, ...sized]);
+  const file = await from.inFile;
+  const was = new Map([...(file?.nodes ?? []), ...(file?.edges ?? [])].map((item) => [String(item.id), item]));
+  const asCut = (raw: Record<string, unknown>, id: string) => asInFile(raw, was.get(id));
+  const applied = await board.commit([{ kind: "restore", nodes: copies.map((n, i) => asCut(rawNode(n), nodes[i]!.id)), edges: lines.map((e) => asCut(rawEdge(e), e.was)) }, ...sized]);
   if (!applied) return null;
   select(board.store, copies.map((n) => n.id));
   return { placed: copies.length, skipped, gone };

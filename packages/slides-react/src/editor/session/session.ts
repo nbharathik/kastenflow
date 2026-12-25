@@ -72,6 +72,7 @@ export class EditorSession {
   /** The engine's memory is given back: nothing can be asked of it any more. */
   private freed = false;
   private readonly engine: DeckEngine;
+  private taken = 0;
   private stopListening: () => void = () => {};
   private readonly stopReferences: () => void;
   private current: EditorState;
@@ -412,13 +413,23 @@ export class EditorSession {
     return this.current.saving.status === "saved" && this.load(text);
   }
 
+  /** How often the deck became the text of its file: a change that comes with a higher number was made outside the editor. */
+  get outsideChanges(): number {
+    return this.taken;
+  }
+
   /**
    * The deck becomes the text of its file: theirs after a conflict, or a change made outside. It is one step of undo, and the steps
    * before it stay: an assistant's change, say, is taken back with the same key as the person's own. Answers whether the text is a deck.
    */
   load(text: string): boolean {
     const before = this.current;
-    if (!this.run(() => this.engine.takeIn(text))) return false;
+    // Counted before those who follow the deck are told of the change.
+    this.taken += 1;
+    if (!this.run(() => this.engine.takeIn(text))) {
+      this.taken -= 1;
+      return false;
+    }
     // The file says it already: nothing waits to be saved.
     this.saver.markClean(text);
     this.host.synced?.(text);

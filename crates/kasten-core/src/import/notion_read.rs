@@ -2,13 +2,16 @@
 //! `Title <32 hex digits>` and keeps a page's sub-pages in a folder of the
 //! same name beside it.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 
 use super::csv;
 use super::folder::attachment;
 use super::load::Loaded;
+use super::markdown::{Link, percent_decode, rewrite_links};
 use super::notion_db::{self, Column};
-use super::plan::{Attachment, clean_title};
+use super::notion_links::Titles;
+use super::notion_rows::rows_as_pages;
+use super::plan::{Attachment, clean_title, last_part};
 use super::walk::{SourceFile, notion_id};
 use crate::error::{Error, Result};
 use crate::frontmatter::split;
@@ -48,6 +51,11 @@ pub(crate) struct Database {
     pub columns: Vec<Column>,
     /// Where its row pages are.
     pub dir: String,
+    /// The tag as it was before its title was read whole.
+    pub short_tag: String,
+    /// What the view it was exported from showed (`X.csv` beside
+    /// `X_all.csv`): the names of its columns, then the titles of its rows.
+    pub view: Option<Vec<Vec<String>>>,
 }
 
 #[derive(Debug, Default)]
@@ -55,6 +63,8 @@ pub(crate) struct Export {
     pub pages: Vec<Page>,
     pub databases: Vec<Database>,
     pub files: Vec<Attachment>,
+    /// The names of each database's rows.
+    pub titles: Vec<Titles>,
 }
 
 impl Export {
@@ -119,6 +129,7 @@ pub(crate) fn read(loaded: Vec<Loaded>) -> Result<Export> {
         .filter(|l| l.file.ext() == "md")
         .map(|l| l.file.folder().to_owned())
         .collect();
+    let mut views: HashMap<String, Vec<Vec<String>>> = HashMap::new();
     for Loaded { file, text } in loaded {
         let Some(text) = text else {
             out.files.push(attachment(&file));
@@ -130,13 +141,15 @@ pub(crate) fn read(loaded: Vec<Loaded>) -> Result<Export> {
         let folder = file.folder().to_owned();
         let dir = join(&folder, stem);
         if file.ext() != "csv" {
+            let hash = content_hash(&text);
+            let text = text.trim_start_matches('\u{feff}').replace("\r\n", "\n");
             let wanted = heading(&text).unwrap_or_else(|| bare(stem).to_owned());
             out.pages.push(Page {
                 notion,
                 folder,
                 children: dir,
                 wanted: clean_title(&wanted),
-                hash: content_hash(&text),
+                hash,
                 key,
                 file: Some(file),
                 text,
@@ -152,6 +165,11 @@ pub(crate) fn read(loaded: Vec<Loaded>) -> Result<Export> {
         // `X_all.csv` holds every row; `X.csv` only the view's.
         let all = format!("{}_all.csv", file.rel.trim_end_matches(".csv"));
         if !file.stem().ends_with("_all") && alls.contains(&all) {
+            let mut rows = csv::rows(&text);
+            for row in rows.iter_mut().skip(1) {
+                row.truncate(1);
+            }
+            views.insert(dir, rows);
             continue;
         }
         let mut rows = csv::rows(&text);
@@ -179,62 +197,87 @@ pub(crate) fn read(loaded: Vec<Loaded>) -> Result<Export> {
             ),
         });
         out.databases.push(Database {
-            tag: slugify(&title),
-            columns: notion_db::columns(&headers, &rows),
+            tag: String::new(),
+            short_tag: slugify(&title),
+            columns: Vec::new(),
+            view: None,
             title,
             headers,
             rows,
             dir,
         });
     }
-    rows_as_pages(&mut out);
+    whole_titles(&mut out);
+    tags(&mut out);
+    rows_as_pages(&mut out.pages, &mut out.databases);
+    let name = |row: &Vec<String>| row.first().cloned().unwrap_or_default();
+    out.titles = out
+        .databases
+        .iter()
+        .map(|db| {
+            let names: Vec<String> = db.rows.iter().map(name).collect();
+            Titles::of(names.iter().map(String::as_str))
+        })
+        .collect();
+    for db in &mut out.databases {
+        db.columns = notion_db::columns(&db.headers, &db.rows, &out.titles);
+        db.view = views.remove(&db.dir);
+    }
     Ok(out)
 }
 
-/// Each database row a page: its Markdown if the export has one (matched
-/// by title, in order), else a page of its own.
-fn rows_as_pages(export: &mut Export) {
-    let mut named: HashMap<(String, String), VecDeque<usize>> = HashMap::new();
-    for (i, page) in export.pages.iter().enumerate() {
-        if page.role == Role::Page {
-            named
-                .entry((page.folder.clone(), page.wanted.to_lowercase()))
-                .or_default()
-                .push_back(i);
+/// A database is named by its file, where Notion cuts a long title and leaves
+/// out some marks. A page that links to it has the title whole.
+fn whole_titles(export: &mut Export) {
+    let letters = |text: &str| -> String {
+        let letters = text.chars().filter(|c| c.is_alphanumeric());
+        letters.flat_map(char::to_lowercase).collect()
+    };
+    let mut linked: HashMap<String, String> = HashMap::new();
+    for page in export.pages.iter().filter(|p| p.text.contains(".csv)")) {
+        rewrite_links(&page.text, |link| {
+            if let Link::Markdown {
+                text, destination, ..
+            } = link
+                && let Some(stem) = last_part(&percent_decode(destination)).strip_suffix(".csv")
+                && let Some(id) = notion_id(stem)
+            {
+                linked.insert(id.to_lowercase(), clean_title(text));
+            }
+            None
+        });
+    }
+    for page in &mut export.pages {
+        if let (Role::Database(d), Some(id)) = (page.role, &page.notion)
+            && let Some(title) = linked.remove(id)
+            && letters(&title).starts_with(&letters(&page.wanted))
+            && !letters(&page.wanted).is_empty()
+        {
+            page.wanted.clone_from(&title);
+            export.databases[d].title = title;
         }
     }
-    for (d, db) in export.databases.iter().enumerate() {
-        let mut keys: HashSet<String> = HashSet::new();
-        for (r, row) in db.rows.iter().enumerate() {
-            let name = clean_title(row.first().map_or("", |n| n.trim()));
-            let values = row.join("\u{1f}");
-            let found = named
-                .get_mut(&(db.dir.clone(), name.to_lowercase()))
-                .and_then(VecDeque::pop_front);
-            if let Some(i) = found {
-                let page = &mut export.pages[i];
-                page.role = Role::Row(d, r);
-                page.hash = content_hash(&format!("{}{values}", page.text));
-                continue;
-            }
-            let key = (1..)
-                .map(|n| match n {
-                    1 => format!("{}: {name}", db.dir),
-                    n => format!("{}: {name} ({n})", db.dir),
-                })
-                .find(|key| keys.insert(key.clone()))
-                .unwrap_or_default();
-            export.pages.push(Page {
-                file: None,
-                text: String::new(),
-                notion: None,
-                folder: db.dir.clone(),
-                children: String::new(),
-                wanted: name,
-                role: Role::Row(d, r),
-                key,
-                hash: content_hash(&values),
-            });
-        }
+}
+
+/// Tags the app gives a meaning of its own.
+const TAKEN: [&str; 3] = ["task", "skill", "capture"];
+
+/// Each database its own tag: those with one title are told apart by the page
+/// they are on, then by a number.
+fn tags(export: &mut Export) {
+    let mut taken: HashSet<String> = TAKEN.iter().map(|&t| t.to_owned()).collect();
+    // One nearer the top has the plain name.
+    let mut order: Vec<&mut Database> = export.databases.iter_mut().collect();
+    order.sort_by_key(|db| db.dir.matches('/').count());
+    for db in order {
+        let folder = last_part(super::plan::parent_folder(&db.dir));
+        let base = slugify(&db.title);
+        let with_page = slugify(&format!("{} {}", db.title, bare(folder)));
+        let numbered = (2..).map(|n| format!("{base}-{n}"));
+        db.tag = [base.clone(), with_page]
+            .into_iter()
+            .chain(numbered)
+            .find(|tag| taken.insert(tag.clone()))
+            .unwrap_or_default();
     }
 }

@@ -97,3 +97,20 @@ describe("a page that takes in its file", () => {
     for (const other of others) expect(editor.show(other).save()).toBe(other);
   });
 });
+
+describe("the block being written in", () => {
+  it("is known by its place in the text, and in a list it is the item alone", () => {
+    const body = "Text\n\n- one\n- two\n- three\n\nEnd\n";
+    editor.open(body);
+    const written = () => {
+      const { from, to } = editor.note.caretBlock()!;
+      return body.slice(from, to);
+    };
+    editor.caret("two");
+    expect(written()).toContain("two");
+    expect(written()).not.toMatch(/one|three/);
+    editor.caret("End");
+    expect(written()).toBe("End");
+    expect(editor.note.blocksAt([0, body.indexOf("End")]).map((el) => el.textContent)).toEqual(["Text", "End"]);
+  });
+});

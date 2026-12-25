@@ -16,6 +16,8 @@ import { thingsToAdd, thingsToDo, triggerAt, type BoxGroup, type BoxItem, type C
 
 interface Doing {
   actions: AiAction[];
+  /** A file of the vault that could not be used as an action, and why. */
+  problem?: string;
   skills: ChatSkill[];
 }
 
@@ -25,6 +27,8 @@ export interface BoxMenuState {
   groups: BoxGroup[];
   /** Still being read. */
   loading: boolean;
+  /** Said under the rows. */
+  note: string | null;
   active: BoxItem | null;
   /** Looks at the text again; `typed` when it changed, since a list only opens by typing. */
   look(text: string, caret: number, typed: boolean): void;
@@ -58,9 +62,10 @@ export function useBoxMenu({ page, canClear, onPick }: { page: NoteMeta | null; 
       .getState()
       .ensure()
       .aiActions()
-      .then((found) => found.actions.filter((a) => a.where.includes("chat")));
+      // Those for a page too: a chat about one can do them.
+      .then(({ actions, problems: [bad] }) => ({ actions: actions.filter((a) => a.where.includes("chat") || a.where.includes("editor")), problem: bad && `${bad.path} could not be used: ${bad.message}` }));
     // One that cannot be read leaves its group out; the rest is still there.
-    void Promise.all([actions.catch(() => []), skillsForChat().catch(() => [])]).then(([a, s]) => live && setDoing({ actions: a, skills: s }));
+    void Promise.all([actions.catch(() => ({ actions: [] })), skillsForChat().catch(() => [])]).then(([a, s]) => live && setDoing({ ...a, skills: s }));
     return () => {
       live = false;
     };
@@ -89,6 +94,7 @@ export function useBoxMenu({ page, canClear, onPick }: { page: NoteMeta | null; 
     label: kind === "do" ? "What the chat can do" : "Add to the message",
     groups,
     loading,
+    note: (kind === "do" && !trigger?.query && doing?.problem) || null,
     active,
     look(text, caret, typed) {
       const next = triggerAt(text, caret);

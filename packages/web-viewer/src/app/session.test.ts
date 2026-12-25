@@ -108,6 +108,55 @@ describe("a session", () => {
     expect(next.get().status).toBe("out");
   });
 
+  it("signs out at once while the engine is busy, and starts no other", async () => {
+    await open().signIn(account);
+    const never = new Promise<never>(() => undefined);
+    const end = vi.fn();
+    const engine = vi.fn(() => ({ open: () => never, addSent: () => never, destroy: () => never, end }) as never);
+    const told = vi.fn(() => expect(disk.own.size).toBe(0));
+    const session = new Session({ own: new MemoryStore(disk.own), pictures: new MemoryStore(disk.notes), engine, github: (token) => new GitHub({ token, fetch: hub.fetch }), gather: 0, tell: told });
+    void session.start();
+    await vi.waitFor(() => expect(session.get().status).toBe("in"));
+    await session.signOut();
+    void session.engine;
+    expect([session.get().status, left(), end.mock.calls.length, engine.mock.calls.length, told.mock.calls]).toEqual(["out", [], 1, 1, [["out"]]]);
+  });
+
+  it("deletes all it can when one part is held, says so, and can be asked again", async () => {
+    const first = open();
+    await first.signIn(account);
+    await settle(first);
+    expect(left()).toContain("texts");
+    const pictures = new MemoryStore(disk.notes);
+    const own = new MemoryStore(disk.own);
+    const held = vi.spyOn(own, "destroy").mockRejectedValueOnce(new Error("held"));
+    const session = new Session({ own, pictures, engine: () => new Library(new MemoryStore(disk.notes)), github: (token) => new GitHub({ token, fetch: hub.fetch }), gather: 0 });
+    await session.start();
+    await expect(session.signOut()).rejects.toThrow("held");
+    expect(disk.notes.size).toBe(0);
+    held.mockRestore();
+    await session.signOut();
+    expect([session.get().status, left()]).toEqual(["out", []]);
+  });
+
+  it("deletes notes that were left without an account, before the next one signs in", async () => {
+    disk.notes.set("texts", new Map([["library/old.md", { path: "library/old.md", sha: "1", text: "x" }]]));
+    disk.own.set("outbox", new Map([["1", { id: "1" }]]));
+    const sweep = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      disk.notes.clear();
+    });
+    const session = new Session({ own: new MemoryStore(disk.own), pictures: new MemoryStore(disk.notes), engine: () => (expect(disk.notes.size).toBe(0), new Library(new MemoryStore(disk.notes))), github: (token) => new GitHub({ token, fetch: hub.fetch }), gather: 0, sweep });
+    await session.start();
+    expect(session.get().status).toBe("out");
+    // What a person wrote and nobody has yet is not swept away.
+    expect(left()).toContain("outbox");
+    disk.own.clear();
+    await session.signIn(account);
+    await settle(session);
+    expect([sweep.mock.calls.length, session.get().vault.library.map((n) => n.title)]).toEqual([1, ["Harbour"]]);
+  });
+
   it("does not bring back a line whose answer was lost and which the computer has taken in", async () => {
     const session = open();
     await session.signIn(account);

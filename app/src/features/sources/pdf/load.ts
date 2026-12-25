@@ -67,6 +67,7 @@ export async function openPdf(bytes: Uint8Array, { path, ask, signal }: OpenOpti
     // A file that does not open leaves nothing behind in the worker.
     void task.destroy();
     if (err instanceof Error && err.name === "PasswordException") throw new Error("it needs a password. Open it to type the password first", { cause: err });
+    if (err instanceof Error && err.name === "InvalidPDFException") throw new Error("the file is damaged, or is not a PDF", { cause: err });
     throw err;
   }
 }

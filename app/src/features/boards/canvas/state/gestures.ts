@@ -2,8 +2,10 @@
 // sizing, folding, wrapping, connecting, nudging and taking things off.
 // Making new things is in making.ts.
 
+import { say } from "../../../../lib/say";
 import type { BoardChange, BoardEnd, BoardNode, BoardSide, LineStyle } from "../../../../lib/vault/types";
 import { noteAt } from "../../../workspace/tree";
+import { nameOf } from "../model/describe";
 import { CARD } from "../model/geometry";
 import { Z } from "../model/flow";
 import { align, clusterByTag, distribute, tidy, type Alignment, type Axis } from "../model/layout";
@@ -30,7 +32,12 @@ export function removeFromBoard(board: BoardController, ids: string[], edges: st
   const changes: BoardChange[] = [];
   if (edges.length) changes.push({ kind: "unlink", ids: edges });
   if (ids.length) changes.push({ kind: "remove", ids });
+  const gone = board.doc.nodes.filter((n) => ids.includes(n.id));
+  // The focus was on a button of the thing, and would go with it.
+  const held = document.activeElement?.closest<HTMLElement>(".react-flow__node");
+  held?.closest<HTMLElement>(".kasten-board")?.focus({ preventScroll: true });
   board.store.setState({ menu: null, editing: null });
+  if (changes.length > 0) say(gone.length === 1 ? `Removed ${nameOf(gone[0]!)}` : gone.length > 1 ? `Removed ${gone.length} things` : edges.length === 1 ? "Removed the connection" : `Removed ${edges.length} connections`);
   void board.commit(changes);
 }
 
@@ -162,10 +169,21 @@ export function restyleEdge(board: BoardController, id: string, style: EdgeStyle
   putEdge(board, id, style);
 }
 
+/** A label written on a connection that somebody took away meanwhile: it goes on a sticky between the things it joined. */
+async function keepLabel(board: BoardController, id: string, label: string): Promise<void> {
+  const { lostEdge } = board.store.getState();
+  if (lostEdge?.id !== id || !label.trim()) return;
+  board.store.setState({ lostEdge: null });
+  const ends = [board.node(lostEdge.from), board.node(lostEdge.to)].filter((n): n is BoardNode => Boolean(n));
+  const middle = (of: (n: BoardNode) => number) => (ends.length === 0 ? 0 : Math.round(ends.reduce((sum, n) => sum + of(n), 0) / ends.length));
+  const applied = await board.commit([{ kind: "sticky", text: label, x: middle((n) => n.x), y: middle((n) => n.y) }]);
+  if (applied) board.deps.toast("The connection you were writing on was deleted. Your words are on a sticky");
+}
+
 /** The same with the field of its label still open. */
 export function putEdge(board: BoardController, id: string, style: EdgeStyle): void {
   const edge = board.doc.edges.find((e) => e.id === id);
-  if (!edge) return;
+  if (!edge) return void (style.label && keepLabel(board, id, style.label));
   const same = (Object.keys(style) as (keyof EdgeStyle)[]).every((key) => (style[key] ?? "") === (edge[key] ?? ""));
   if (!same) void board.commit([{ kind: "edge", id, ...style }]);
 }

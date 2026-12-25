@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 use crate::note::NoteMeta;
 
+mod files;
 pub mod keep;
 pub(crate) mod redirect;
 pub(crate) mod scan;
@@ -26,10 +27,11 @@ pub struct LinkParts<'a> {
     pub alias: Option<&'a str>,
 }
 
-/// Splits a link's inner text at its first `|`, then its first `#`.
+/// Splits a link's inner text at its first `|`, then its first `#`. In a
+/// table that bar is written `\|`, or it would end the cell.
 pub fn parts(inner: &str) -> LinkParts<'_> {
     let (head, alias) = match inner.split_once('|') {
-        Some((head, alias)) => (head, Some(alias)),
+        Some((head, alias)) => (head.strip_suffix('\\').unwrap_or(head), Some(alias)),
         None => (inner, None),
     };
     let (target, heading) = match head.split_once('#') {
@@ -41,6 +43,13 @@ pub fn parts(inner: &str) -> LinkParts<'_> {
         heading,
         alias,
     }
+}
+
+/// Whether the link at `at` of `body` stands in a row of a table, where a
+/// bare `|` ends a cell.
+pub(crate) fn in_table_row(body: &str, at: usize) -> bool {
+    let line = body[..at].rfind('\n').map_or(0, |end| end + 1);
+    body[line..].trim_start().starts_with('|')
 }
 
 /// Whether a title can stand as a link's target as it is.

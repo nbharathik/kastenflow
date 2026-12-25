@@ -1,0 +1,65 @@
+/* Every slide of the deck, small: beside the theme's colours, and before and after another deck's look. */
+.ks-dp {
+  max-height: min(64vh, 560px);
+  padding: 8px;
+  overflow-y: auto;
+  border-radius: var(--ks-radius-md);
+  background: var(--ks-well);
+}
+.ks-dp:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 1px;
+}
+.ks-dp-grid,
+.ks-dp-heads {
+  display: grid;
+  gap: 8px;
+}
+.ks-dp-heads {
+  position: sticky;
+  z-index: 1;
+  top: -8px;
+  padding: 0 0 6px;
+  background: var(--ks-well);
+  color: var(--ks-muted);
+  font-size: 12px;
+}
+.ks-dp-tile {
+  display: block;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--ks-canvas);
+  box-shadow: 0 0 0 1px var(--ks-line);
+  line-height: 0;
+}
+
+/* The controls at the left and the deck at the right; one under the other in a narrow window. */
+.ks-dp-side > * {
+  flex: none;
+}
+.ks-dp-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.ks-dp-split.is-pick {
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+.ks-dp-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: min(64vh, 560px);
+  padding-right: 6px;
+  overflow-y: auto;
+}
+@media (max-width: 760px) {
+  .ks-dp-split,
+  .ks-dp-split.is-pick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ks-dp-split .ks-dp,
+  .ks-dp-side {
+    max-height: 34vh;
+  }
+}

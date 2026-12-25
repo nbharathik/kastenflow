@@ -12,6 +12,7 @@ mod cache;
 pub mod collect;
 pub mod commands;
 pub mod ended;
+mod engine_choice;
 pub mod engines;
 pub mod files;
 pub mod log;

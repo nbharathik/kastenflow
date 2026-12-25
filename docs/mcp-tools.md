@@ -1,7 +1,7 @@
 # MCP tools
 
 These are the tools KastenFlow's MCP server offers to agents such as Claude Code, Codex and
-the in-app chat (see [Connect AI agents](guide.md#connect-ai-agents)). Every tool goes through
+the in-app chat (see [Connect AI agents](agents.md#connect-ai-agents)). Every tool goes through
 the same rules as the app: locked pages are read-only, large removals wait for your
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
@@ -198,7 +198,7 @@ have selected in the app right now.
 | `apply_template` | yes | Fills an empty page from a template; a page that has text is refused. |
 | `set_task` | yes | Ticks or unticks one to-do in a note; a note that changed since is refused. A to-do that repeats ("every monday") gets its next one in the same change. |
 | `propose_edit` | yes | Sends a full rewrite of a note's body to your review queue. Agents are told to use it last. |
-| `batch` | yes | Up to 100 changes (1 MB) made as one, all or none, with one undo; one refusal refuses all. |
+| `batch` | yes | Up to 100 changes (1 MB) made as one, all or none, with one undo; one refusal refuses all. A batch can make a page together with its animation: a change after the animation shows it as `![words](animation:Its title)`. |
 
 ## Edit a page by its blocks
 
@@ -355,7 +355,7 @@ A small program in a picture, for a page or a slide ([Animations](animations.md)
 Skills are pages you keep for your AI: how you want things done (a skill), how they should look and
 sound (a style) and what it should know about you (memory). They are pages tagged `#skill` with a
 Kind, what they are For, a Status and, if you like, a line **When to use**. You add them and switch
-them on and off on the [Skills page](guide.md#skills). An agent sees only the ones that are on: one
+them on and off on the [Skills page](agents.md#skills). An agent sees only the ones that are on: one
 that is switched off, or in the trash, is not listed and its text is not given.
 
 An agent is told to list them before it writes pages, slides or boards. It can get them in three ways:
@@ -425,7 +425,7 @@ server offers them; each has its own description in the server's list.
   every code picture of a deck again when its data changed). KastenFlow must be open on the vault. A
   program an assistant wrote waits for you to press Allow to run, once for each deck; errors come back
   to the assistant with the line of the code.
-- **Animations:** `place_animation` (the assistant writes a small program that people step through and
+- **Animations:** the tool `animation` ([above](#animations)) puts one on a slide (the assistant writes a small program that people step through and
   change live, for a slot, a box or in the place of what a slide has, or changes one that is there:
   its program, its words, when it starts and which steps the slide goes through). KastenFlow must be
   open on the vault: its window runs the program once, and the assistant gets the steps, each mistake

@@ -34,7 +34,7 @@ export function pictureName(address: string, type: string): string {
 }
 
 /** For the page at `notePath()`, read each time: a rename moves it. */
-export function pageWebPictures(client: Pick<VaultClient, "saveAsset">, notePath: () => string, now: () => Date): WebPictures {
+export function pageWebPictures(client: Pick<VaultClient, "saveAsset" | "importSource">, notePath: () => string, now: () => Date): WebPictures {
   return {
     async fetch(address) {
       const bytes = await webPicture(address);

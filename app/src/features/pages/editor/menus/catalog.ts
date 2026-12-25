@@ -6,7 +6,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 
 import type { TagViewKind } from "../../../../lib/vault/types";
 import { slashItems as pluginSlash } from "../../../../plugins/contributions";
-import type { WriteAction } from "../../../chat/types";
+import type { AiAction, WriteAction } from "../../../chat/types";
 import type { ProjectViewLink } from "../links";
 import { nearWordStart } from "../../../workspace/overlays/match";
 import { NOTION_COLORS, type NotionColor } from "../blocks/color";
@@ -26,8 +26,10 @@ export type ChoiceAction =
   | { type: "link"; mode: "page" | "link" | "embed" | "board" | "database"; view?: TagViewKind }
   /** Picks files from the computer and attaches them, as a paste does. */
   | { type: "files" }
-  /** Opens the AI panel for this in the page. */
-  | { type: "ai"; action: WriteAction }
+  /** Asks the AI from the cursor. */
+  | { type: "ai"; action: Exclude<WriteAction, "explain"> }
+  /** Runs one of the AI actions on the page. */
+  | { type: "ai-action"; action: AiAction }
   /** Opens the template gallery to fill the empty page. */
   | { type: "template" }
   /** Opens the menu of slide decks to show in the page, and a new one. */
@@ -128,6 +130,7 @@ export const BLOCK_CHOICES: Choice[] = [
   dbView("list", "List view", "icon:list", "A database of notes as a simple list.", ["list"]),
   dbView("gallery", "Gallery view", "icon:gallery", "A database of notes as cards with their covers.", ["gallery", "cards", "grid", "images"]),
   dbView("calendar", "Calendar view", "icon:calendar", "A database of notes on a calendar, by date.", ["calendar", "dates", "schedule", "month"]),
+  dbView("chart", "Chart view", "icon:chart", "A database of notes counted or added up in a chart.", ["chart", "graph", "bars", "columns", "line", "pie", "ring", "number", "statistics"]),
   { key: "database", label: "Database", icon: "icon:database", description: "Show an existing tag database in the page.", keywords: ["table", "gallery", "database", "kanban", "board", "list", "inline", "tag", "view", "existing"], section: DATABASE, action: { type: "link", mode: "database" } },
   { key: "ask-ai", label: "Ask AI…", icon: "icon:sparkle", description: "Ask AI to write or change something here.", keywords: ["ai", "write", "draft", "assistant", "generate"], section: AI, action: { type: "ai", action: "ask" } },
   { key: "continue-ai", label: "Continue writing", icon: "icon:sparkle", description: "AI carries on from where you are.", keywords: ["ai", "continue", "more", "next", "write"], section: AI, action: { type: "ai", action: "continue" } },

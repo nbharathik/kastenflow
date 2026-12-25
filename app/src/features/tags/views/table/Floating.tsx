@@ -48,7 +48,7 @@ export function Floating({ anchor, label, onClose, children, className = "", rol
   // A browser tab's page beside the table steps aside while the panel is open (the menus and pickers of the table all sit in this panel).
   useOccludesElement(panel);
   // It fades out as its parent takes it away.
-  useLeaveGhost(panel, 90, true);
+  useLeaveGhost(panel, 140, true);
   // Placed from the first render: a hidden panel could not take focus.
   const [place, setPlace] = useState<Place | null>(() => {
     const box = anchor.current?.getBoundingClientRect();

@@ -107,6 +107,16 @@ describe("what a page does", () => {
     expect(useWebTabs.getState().tabs[id]).toEqual({ loading: false, live: false });
   });
 
+  it("opens a link that wants a window in a new tab beside its own, and leaves other browser tabs alone", async () => {
+    const base = split(openTab(initialLayout({ view: "home" }), web("https://a.example/")), web("https://right.example/"));
+    show(base);
+    const id = base.panes[0]!.active;
+    handleEvent({ id, kind: "new-tab", url: "https://b.example/" });
+    await vi.waitFor(() => expect(useWorkspace.getState().place.url).toBe("https://b.example/"));
+    const { panes } = useWorkspace.getState().layout;
+    expect(panes.map((p) => p.tabs.map((t) => t.place.url))).toEqual([[undefined, "https://a.example/", "https://b.example/"], ["https://right.example/"]]);
+  });
+
   it("offers the system's browser for a download it refused", () => {
     const toast = vi.spyOn(useWorkspace.getState(), "toast");
     handleEvent({ id: "t1", kind: "download", url: "https://a.example/file.zip" });

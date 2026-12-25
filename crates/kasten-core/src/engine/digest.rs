@@ -6,7 +6,7 @@
 //! kept in a cache file under the newest commit's id; the proposals still
 //! waiting are read fresh each time, since deciding one makes no commit.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -92,7 +92,7 @@ struct Acc {
 }
 
 fn group(history: &History, log: &[CommitInfo], since: u64) -> Vec<DigestSession> {
-    let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
+    let undone = CommitInfo::taken_back(log);
     let mut by: BTreeMap<&str, Acc> = BTreeMap::new();
     for commit in log.iter().filter(|c| c.agent && !c.merge) {
         let Some(id) = commit.session.as_deref() else {

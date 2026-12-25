@@ -13,7 +13,7 @@ import { Button } from "../../ui/Button";
 import { Modal } from "../../ui/Modal";
 import { KATEX } from "../pages/editor/blocks/katex-limits";
 import { useWorkspace } from "../workspace/store";
-import { useMathsDialog } from "./commands";
+import { useMathsDialog } from "./dialog";
 
 const EXAMPLE = "\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\lVert #1 \\rVert}\n";
 const LETTERS = "xyzabcdef";

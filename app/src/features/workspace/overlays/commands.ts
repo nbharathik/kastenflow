@@ -23,9 +23,10 @@ import { newAutomation } from "../../automations/requests";
 import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
 import { openLibrary, searchLibrary } from "../../library/request";
+import { lettersAfterThis } from "../../letters/start";
 import { replaceInMany } from "../../search/replace/replace-state";
 import { pickPdfs } from "../../sources/import";
-import { openMathsDialog } from "../../maths/commands";
+import { openMathsDialog } from "../../maths/dialog";
 import { openCompare } from "../../sources/compare/compare-state";
 import { openAddPaper } from "../../references/add-state";
 import { insertCitation } from "../../pages/editor/cite/registry";
@@ -84,6 +85,7 @@ const shell = () => useShell.getState();
 
 export const COMMANDS: Command[] = [
   { id: "new-page", label: "New page", words: "create add", run: () => newPageHere() },
+  { id: "form", label: "New with a form…", words: "add entry tag database properties fill in log expenses contacts survey", run: () => void import("../../forms/open").then((m) => m.chooseForm()) },
   { id: "back", label: "Back", words: "go to previous page before return history", when: canStepBack, run: stepBack },
   { id: "forward", label: "Forward", words: "go to next page again history", when: canStepForward, run: stepForward },
   { id: "templates", label: "New page from a template…", words: "template gallery travel trip meeting recipe budget plan spec", run: () => shell().openGallery({}) },
@@ -191,6 +193,7 @@ export const COMMANDS: Command[] = [
   { id: "stack-page", label: "Open this page in the side stack", words: "beside heptabase", needs: "movable", run: () => onOpenPage((path) => workspace().openInStack(path)) },
   { id: "kept-words", label: "Words that were not saved", words: "recover unsaved lost typing crash restore kept", when: () => leftUnsaved().length > 0, run: showKeptWords },
   { id: "notices", label: "Show the last notices", words: "messages toast notifications errors log what happened", run: () => showNotices(true) },
+  { id: "letters", label: "Letters on everything that can be pressed", words: "keyboard hints vimium link hints press click without mouse accessibility", run: lettersAfterThis },
   { id: "shortcuts", label: "Keyboard shortcuts", words: "help keys", run: () => shell().setShortcuts(true) },
   ...PAGE_COMMANDS,
   // After "Go to Trash" and the page's own: what matches a search equally well keeps this order.

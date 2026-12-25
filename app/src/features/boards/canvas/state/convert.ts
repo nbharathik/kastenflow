@@ -26,6 +26,8 @@ async function turn(board: BoardController, ids: string[], change: { kind: "note
   if (ids.length === 0) return;
   // Words of an open field go first, so the note has them.
   await board.flush();
+  // The file did not take them, which was said: the note would be made of the old ones.
+  if (ids.some((id) => board.words.ids.has(id))) return;
   const applied = await board.commit([{ ...change, ids }]);
   if (!applied) return;
   select(board.store, ids);
