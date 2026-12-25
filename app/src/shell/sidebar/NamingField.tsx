@@ -7,6 +7,7 @@ import { useRef } from "react";
 import { useWorkspace } from "../../features/workspace/store";
 import { useShell } from "../../lib/store";
 import { focusPageSoon } from "./focus-page";
+import { showRow } from "./tree-state";
 
 export function NamingField() {
   const done = useRef(false);
@@ -19,8 +20,10 @@ export function NamingField() {
     // A new project starts blank; "/" then "Template…" in its empty page fills it from one.
     void create({ kind: "project", title: name.trim(), template: null }, byKey).then((made) => {
       if (!made) return;
-      if (byKey) focusPageSoon(made.meta.title);
-      else toast(`Created “${made.meta.title}”`, { label: "Open", run: () => openPath(made.meta.path) });
+      if (byKey) {
+        showRow(made.meta.path);
+        focusPageSoon(made.meta.title);
+      } else toast(`Created “${made.meta.title}”`, { label: "Open", run: () => openPath(made.meta.path) });
     });
   };
   return (
@@ -37,7 +40,12 @@ export function NamingField() {
           if (event.nativeEvent.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
           event.preventDefault();
           event.stopPropagation();
-          finish(event.key === "Enter" ? event.currentTarget.value : "", true);
+          const field = event.currentTarget;
+          const name = event.key === "Enter" ? field.value : "";
+          finish(name, true);
+          // A new project's page gets the caret; else the keys go on in the tree, which would take a focus that is lost in it.
+          if (name.trim()) field.blur();
+          else field.closest<HTMLElement>("[data-list-keys]")?.focus({ preventScroll: true });
         }}
       />
     </div>

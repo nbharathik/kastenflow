@@ -28,11 +28,13 @@ interface TreeState {
   archived: ReadonlySet<string>;
   /** The row whose title is being typed. */
   renaming: string | null;
+  /** A page just made, whose row is to come into view as soon as it is there. */
+  arriving: string | null;
   /** The filter's text; null while its field is not open. */
   filter: string | null;
 }
 
-export const useTreeState = create<TreeState>()(() => ({ expanded: load(), closed: new Set(), limits: new Map(), archived: new Set(), renaming: null, filter: null }));
+export const useTreeState = create<TreeState>()(() => ({ expanded: load(), closed: new Set(), limits: new Map(), archived: new Set(), renaming: null, arriving: null, filter: null }));
 
 const get = useTreeState.getState;
 
@@ -85,8 +87,11 @@ export function setArchivedOpen(section: string, open: boolean): void {
 
 export const rename = (row: string | null): void => useTreeState.setState({ renaming: row });
 
+/** Brings the row of the page at `path` into view, once it is listed. */
+export const showRow = (path: string | null): void => useTreeState.setState({ arriving: path });
+
 /** Opens the filter's field, or closes it (null). */
 export const setFilter = (filter: string | null): void => useTreeState.setState({ filter });
 
 /** Forgets what lasts only while the window does (tests). */
-export const forgetTree = (): void => useTreeState.setState({ expanded: new Set(), closed: new Set(), limits: new Map(), archived: new Set(), renaming: null, filter: null });
+export const forgetTree = (): void => useTreeState.setState({ expanded: new Set(), closed: new Set(), limits: new Map(), archived: new Set(), renaming: null, arriving: null, filter: null });
