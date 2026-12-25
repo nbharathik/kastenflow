@@ -140,8 +140,8 @@ function arrangeItems(ctx: CommandContext): MenuItem[] {
 /** Help from the assistant (where the host has one) and the brand kit (where the host keeps one): their own group at the end of Tools. */
 function aiAndBrandItems(ctx: CommandContext): MenuItem[] {
   const { ai, brand } = ctx.session.host;
-  const tasks = ["ai.rewrite", "ai.shorten", "ai.bullets", "ai.grammar", "ai.layout", "ai.notes", "ai.build", "ai.check"];
-  return [...(ai ? [submenu("write-with-ai", "Write with AI", tasks.map((id) => commandItem(id, ctx)), "sparkles")] : []), ...(brand ? [commandItem("deck.brand-kit", ctx)] : [])];
+  const tasks = ["ai.rewrite", "ai.shorten", "ai.bullets", "ai.grammar", "ai.design-slide", "ai.design-deck", "ai.review-design", "ai.layout", "ai.notes", "ai.build", "ai.check"];
+  return [...(ai ? [submenu("write-with-ai", "Write with AI", tasks.map((id) => commandItem(id, ctx)), "sparkles")] : [commandItem("ai.design-slide", ctx)]), ...(brand ? [commandItem("deck.brand-kit", ctx)] : [])];
 }
 
 /** The menus in the order of the bar. */

@@ -28,6 +28,8 @@ export interface ContextMenuState {
 }
 
 export type DialogName =
+  // What the assistant changed of the design, before and after.
+  | "design-review"
   | "find"
   | "layouts"
   | "theme"

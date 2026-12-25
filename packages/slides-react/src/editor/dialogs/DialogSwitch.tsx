@@ -51,6 +51,9 @@ const LayoutDesigner = lazy(() => import("../layouts/LayoutDesigner.tsx").then((
 /** The scripts panel (code area, Run, the design and resume notes) is loaded when first asked for. */
 const ScriptsDialog = lazy(() => import("../scripts/ScriptsDialog.tsx").then((module) => ({ default: module.ScriptsDialog })));
 
+/** The review of a new design is loaded when there is one to look at. */
+const DesignReviewDialog = lazy(() => import("../design-review/DesignReviewDialog.tsx").then((module) => ({ default: module.DesignReviewDialog })));
+
 export interface DialogSwitchProps {
   session: EditorSession;
   ui: EditorUi;
@@ -118,6 +121,12 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return (
         <Suspense fallback={<HoldKeys onClose={onClose} />}>
           <ScriptsDialog {...props} />
+        </Suspense>
+      );
+    case "design-review":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <DesignReviewDialog {...props} />
         </Suspense>
       );
     case "header-footer":
