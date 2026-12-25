@@ -9,6 +9,7 @@ import "./page-properties.css";
 
 import { useEffect, useRef, useState } from "react";
 
+import { FoldBox } from "../../../lib/FoldBox";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { Icon } from "../../../ui/Icon";
 import { focusIsLost } from "../../../ui/place";
@@ -51,10 +52,10 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
   const typed = groups.flatMap(({ tag, schema }) => schema.properties.filter((def) => !seen.has(def.key) && seen.add(def.key)).map((def) => ({ tag, def })));
 
   return (
-    <section className="kasten-page-props kasten-page-column" aria-label={none ? "Project home" : "Properties"}>
+    <FoldBox as="section" open={!folded} className="kasten-page-props kasten-page-column" aria-label={none ? "Project home" : "Properties"}>
       <FoldBar note={note} defs={typed.map((t) => t.def)} folded={folded} none={none} />
       {!folded && !none && (
-      <>
+      <div data-fold-body="">
       <dl ref={list} className="kasten-props">
         <div className="kasten-prop">
           <dt>
@@ -94,8 +95,8 @@ export function PageProperties({ note, page, adding, onAdding }: PagePropertiesP
           <Icon name="plus" className="size-4" /> Add property
         </button>
       )}
-      </>
+      </div>
       )}
-    </section>
+    </FoldBox>
   );
 }
