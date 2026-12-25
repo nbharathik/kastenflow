@@ -16,6 +16,7 @@ import { useKeys } from "../../../../shortcuts/store";
 import { useDecks } from "../../../../slides/store";
 import { useSources } from "../../../../sources/store";
 import { usePrefs } from "../../../prefs";
+import { stampOf, useRevision } from "../../../revision";
 import { useWorkspace } from "../../../store";
 import { noteAt, tagCounts } from "../../../tree";
 import { searchKeys } from "../../match";
@@ -37,12 +38,24 @@ function pickedWords(): string | null {
 /** Whether the core is asked for `q`: not for one plain letter, which half the vault holds, but for one in a script where it is a word. */
 const asks = (q: string): boolean => (q.length > 1 || (q.codePointAt(0) ?? 0) > 0x24f) && !prefixOf(q);
 
-/** Reads the lists the box needs that nothing has read yet; the to-dos again, since only an open list keeps them up to date. */
+/** The vault and its notes as they were when the box last read the to-dos. */
+let tasksRead: { client: unknown; stamp: string } | null = null;
+
+/** Reads the to-dos, unless the box has them from the same notes: only an open list keeps them up to date. */
+function loadTasks(): void {
+  const now = { client: useWorkspace.getState().client, stamp: stampOf(useRevision.getState().revision, ["notes"]) };
+  const { rows, load } = useTaskRows.getState();
+  if (rows && tasksRead?.client === now.client && tasksRead.stamp === now.stamp) return;
+  tasksRead = now;
+  void load();
+}
+
+/** Reads the lists the box needs that nothing has read yet. */
 function loadLists(): void {
   if (!useDecks.getState().loaded) void useDecks.getState().load();
   if (!useDiagrams.getState().loaded) void useDiagrams.getState().load();
   if (useSources.getState().list === null) void useSources.getState().loadList();
-  void useTaskRows.getState().load();
+  loadTasks();
 }
 
 interface Answer {
