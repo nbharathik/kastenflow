@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import type { DiagramFile } from "../../lib/vault/types";
 import { Menu } from "../../shell/Menu";
 import { IconButton } from "../../ui/Button";
-import { Icon } from "../../ui/Icon";
+import type { MenuEntry } from "../../shell/menu-types";
+import { Icon, type IconName } from "../../ui/Icon";
 import { ErrorState } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
 import { takeDiagramPlace, usePlaceRequests } from "../workspace/place-requests";
@@ -13,12 +15,13 @@ import { InstallNotice } from "./InstallNotice";
 import { SilentNotice } from "./SilentNotice";
 import { DiagramAiTools } from "./ai/AiTools";
 import { useReloadOnChange } from "./ai/reload";
+import { copyEmbedItem, diagramItems } from "./diagram-items";
 import { useDiagramEditor } from "./editor";
 import { copyPng, downloadPng, downloadSvg } from "./exports";
 import { titleOfPath } from "./names";
 import type { EditorUi } from "./protocol";
 import type { DrawioSession, EditorStatus } from "./session";
-import { diagramChanged, onDiagramChanged, useDiagrams } from "./store";
+import { diagramChanged, onDiagramChanged, onDiagramMoved, useDiagrams } from "./store";
 import { notWhole } from "./whole";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -63,7 +66,8 @@ interface EditorProps {
 export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: EditorProps) {
   const client = useWorkspace((s) => s.client);
   const info = useDiagramEditor((s) => s.info);
-  const [file, setFile] = useState<{ path: string; xml: string; hash: string } | null>(null);
+  const notes = useWorkspace((s) => s.notes);
+  const [file, setFile] = useState<DiagramFile | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [status, setStatus] = useState<EditorStatus | null>(null);
   const session = useRef<DrawioSession | null>(null);
@@ -92,7 +96,7 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
         if (gone) return;
         asked.current = path;
         current.current = read.path;
-        setFile({ path: read.path, xml: read.xml, hash: read.hash });
+        setFile(read);
       },
       (err) => {
         if (!gone) setProblem(message(err));
@@ -102,6 +106,15 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
       gone = true;
     };
   }, [client, path]);
+
+  // Renamed or moved here: the editor goes on with it where it is now, and the tab follows (DiagramEditor is asked for the new path next).
+  useEffect(() => {
+    return onDiagramMoved((from, to) => {
+      if (from !== current.current) return;
+      current.current = to;
+      session.current?.movedTo(to);
+    });
+  }, []);
 
   // A new diagram made "from a template" asks for the editor's dialog once the editor is ready.
   const wantsTemplates = useDiagrams((s) => s.templateFor === current.current && current.current !== "");
@@ -134,7 +147,7 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
     setProblem(null);
     setStatus(null);
     const mine = <T,>(use: (value: T) => void) => (value: T) => void (asking.current === path && use(value));
-    client?.diagram(shown).then(mine((read) => setFile({ path: read.path, xml: read.xml, hash: read.hash })), mine((err) => setProblem(message(err))));
+    client?.diagram(shown).then(mine(setFile), mine((err) => setProblem(message(err))));
   };
   // A file that could not be opened is looked at again when it changes: a sync may only now have brought the rest of it.
   const again = useRef(startAgain);
@@ -154,6 +167,18 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
     onKept: () => useWorkspace.getState().toast(`“${title}” changed elsewhere. Your unsaved edits are kept, and saving puts them in a copy beside it.`),
   });
 
+  const icon = (name: IconName) => <Icon name={name} className="size-4" />;
+  const saved = (where: string) => useWorkspace.getState().toast(`Saved ${where}`);
+  const pictures: MenuEntry[] = [
+    { label: "Export as SVG", icon: icon("download"), onSelect: () => void downloadSvg(client!, shown).then(saved, tell) },
+    ...(installed
+      ? [
+          { label: "Export as PNG", icon: icon("image"), onSelect: () => void (session.current ? downloadPng(client!, shown, session.current).then(saved, tell) : Promise.resolve()) },
+          { label: "Copy as image", icon: icon("copy"), onSelect: () => void (session.current ? copyPng(session.current).then(() => useWorkspace.getState().toast("Copied the picture"), tell) : Promise.resolve()) },
+        ]
+      : []),
+  ];
+
   return (
     <div className="kasten-diagram-editor">
       <div className="flex min-h-11 items-center gap-2 border-b border-line px-3 py-1.5">
@@ -167,17 +192,7 @@ export function DiagramEditor({ path, onMoved, onClose, onOpenInTab, ui }: Edito
           <Menu
             label={`Export or copy ${title}`}
             buttonClass="ui-icon-btn"
-            items={[
-              { label: "Export as SVG", icon: <Icon name="download" className="size-4" />, onSelect: () => void downloadSvg(client!, shown).then((where) => useWorkspace.getState().toast(`Saved ${where}`), tell) },
-              ...(installed
-                ? [
-                    { label: "Export as PNG", icon: <Icon name="image" className="size-4" />, onSelect: () => void (session.current ? downloadPng(client!, shown, session.current).then((where) => useWorkspace.getState().toast(`Saved ${where}`), tell) : Promise.resolve()) },
-                    { label: "Copy as image", icon: <Icon name="copy" className="size-4" />, onSelect: () => void (session.current ? copyPng(session.current).then(() => useWorkspace.getState().toast("Copied the picture"), tell) : Promise.resolve()) },
-                  ]
-                : []),
-              "divider",
-              { label: "Copy embed for a page", icon: <Icon name="link" className="size-4" />, hint: "![[…]]", onSelect: () => void navigator.clipboard?.writeText(`![[${shown.slice(shown.lastIndexOf("/") + 1)}]]`).then(() => useWorkspace.getState().toast("Copied the embed"), tell) },
-            ]}
+            items={onClose ? [...pictures, "divider", copyEmbedItem(shown)] : diagramItems(shown, notes, { open: true, pictures })}
           >
             <Icon name="more" className="size-[17px]" />
           </Menu>
