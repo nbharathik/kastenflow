@@ -62,7 +62,7 @@ export function FormSetup({ part, host, onDone, onText }: Props) {
   }, [asks, list]);
   const done = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    done.current?.querySelector<HTMLElement>("[role=switch], input, button")?.focus({ preventScroll: true });
+    (done.current?.querySelector<HTMLElement>("[role=switch]") ?? done.current?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
   }, []);
 
   const toggle = (key: string, on: boolean) => {
@@ -122,9 +122,20 @@ export function FormSetup({ part, host, onDone, onText }: Props) {
         <HelpLine id={`${own}-help`} value={spec.help} onWrite={(help) => write({ help: help || null })} onEnter={onDone} />
       </div>
       <div className="kasten-form-row">
-        <p className="kasten-form-label">Asks for the title, then</p>
+        <div className="kasten-form-label">Asks for the title, then</div>
         {asks.length > 0 && (
-          <ul ref={list} className="kasten-form-asks" onPointerDown={onPointerDown}>
+          <ul
+            ref={list}
+            className="kasten-form-asks"
+            onPointerDown={onPointerDown}
+            onMouseDown={(event) => {
+              // The page would drag the whole block by it.
+              const row = (event.target as Element).closest<HTMLElement>("[role=switch]");
+              if (!row) return;
+              event.preventDefault();
+              row.focus({ preventScroll: true });
+            }}
+          >
             {asks.map((ask, at) =>
               missing.has(ask.key) ? (
                 <li key={ask.key} className="kasten-form-ask is-missing" data-reorder="">
@@ -154,11 +165,11 @@ export function FormSetup({ part, host, onDone, onText }: Props) {
         )}
         {others.length > 0 && (
           <>
-            <p className="kasten-form-label">Not asked</p>
+            <div className="kasten-form-label">Not asked</div>
             <ul className="kasten-form-asks">{others.map((def) => line(def.key, def.type, false, -1))}</ul>
           </>
         )}
-        {schemas !== null && defs.length === 0 && spec.tag !== "" && <p className="kasten-form-help">#{spec.tag} has no properties yet. Add them in the tag’s “Properties”.</p>}
+        {schemas !== null && defs.length === 0 && spec.tag !== "" && <div className="kasten-form-help">#{spec.tag} has no properties yet. Add them in the tag’s “Properties”.</div>}
         <label className="kasten-form-tick">
           <input type="checkbox" checked={spec.body} onChange={(event) => write({ body: event.target.checked ? "yes" : null })} />
           <span>Ask for the page’s text too, last</span>

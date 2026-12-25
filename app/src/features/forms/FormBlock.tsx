@@ -25,10 +25,10 @@ import { onWanted, takeWanted } from "./open";
 import { fieldsOf, specOf } from "./spec";
 import { Glyph } from "../tags/views/table/icons";
 
-/** Whether the keys are nowhere, or in the text of the page the form is in: then the first field may take them. */
+/** Whether the keys are nowhere, or with what the form stands in (the page's text, its scrolled box): then the first field may take them. */
 function keysAreFree(form: HTMLElement): boolean {
   const at = document.activeElement;
-  return !at || at === document.body || (at.matches(".ProseMirror") && at.contains(form));
+  return !at || at.contains(form);
 }
 
 /** Whether the page is a form and nothing else. */
@@ -154,9 +154,9 @@ export function FormBlock({ part, host }: { part: Part; host: WidgetHost }) {
         )}
         {draw({ ...(problem ? { "aria-invalid": true, "aria-describedby": `${id}-wrong` } : {}), ...(required ? { "aria-required": true } : {}) })}
         {problem && (
-          <p id={`${id}-wrong`} role="alert" className="kasten-form-wrong">
+          <div id={`${id}-wrong`} role="alert" className="kasten-form-wrong">
             {problem.text}
-          </p>
+          </div>
         )}
       </div>
     );
@@ -198,8 +198,8 @@ export function FormBlock({ part, host }: { part: Part; host: WidgetHost }) {
         add();
       }}
     >
-      {spec.title && spec.title !== (page && titleOf(page)) && <p className="kasten-form-title">{spec.title}</p>}
-      {spec.help && <p className="kasten-form-help">{spec.help}</p>}
+      {spec.title && spec.title !== (page && titleOf(page)) && <div className="kasten-form-title">{spec.title}</div>}
+      {spec.help && <div className="kasten-form-help">{spec.help}</div>}
       {remark && (
         <div className="kasten-form-remark" role="status">
           <span>{remark}</span>
@@ -246,9 +246,9 @@ export function FormBlock({ part, host }: { part: Part; host: WidgetHost }) {
       )}
       {(spec.body || entry.body !== "") && row(BODY, "Text", false, (aria) => <TextField id={idOf(BODY)} value={entry.body} onChange={(body) => edit(key, { ...stateOf(key).entry, body })} aria={aria} />)}
       {state.why && (
-        <p role="alert" className="kasten-form-wrong">
+        <div role="alert" className="kasten-form-wrong">
           Not added: {state.why}
-        </p>
+        </div>
       )}
       <div className="kasten-form-foot">
         <Button tone="primary" disabled={schemas === null || spec.tag === ""} onClick={add}>
