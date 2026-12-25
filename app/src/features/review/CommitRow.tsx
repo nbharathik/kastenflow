@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { lazyNow } from "../../lib/lazy-now";
 import type { ChangedFile, CommitInfo, NoteMeta, VaultClient } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
@@ -51,7 +52,7 @@ export function CommitRow({ commit, undone, author = true }: { commit: CommitInf
   const [open, setOpen] = usePlaceState(`change ${commit.id}`, false);
   const change = describeChange(commit.summary);
   return (
-    <li className="rounded-md">
+    <FoldBox as="li" open={open} className="rounded-md">
       <button
         type="button"
         aria-expanded={open}
@@ -82,7 +83,7 @@ export function CommitRow({ commit, undone, author = true }: { commit: CommitInf
       </button>
       {open && <CommitFiles id={commit.id} />}
       {open && !undone && !commit.undoes && <UndoChange commit={commit} />}
-    </li>
+    </FoldBox>
   );
 }
 
@@ -186,7 +187,7 @@ export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5
   const shown = all ? files : files.slice(0, FIRST_FILES);
   const byPath = new Map(notes.map((n) => [n.path, n]));
   return (
-    <div className={className}>
+    <FoldBox open stage={all} head="box" data-fold-body="" className={className}>
       {shown.map((file) => (
         <FileDiff key={file.path} file={file} note={byPath.get(file.path)} withSource={files.some((f) => f.path === file.path.replace(/\.svg$/, "") && f.before !== f.after)} />
       ))}
@@ -195,7 +196,7 @@ export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5
           Show {count(files.length - shown.length, "more file")}
         </button>
       )}
-    </div>
+    </FoldBox>
   );
 }
 

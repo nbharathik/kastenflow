@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { useGlide } from "./use-glide";
 import type { Hit, NoteStats } from "../../lib/vault/types";
 import { dragNotes } from "../workspace/drag";
@@ -134,16 +135,16 @@ export function CardGrid(props: CardGridProps) {
         const first = start;
         start += group.rows.length;
         return (
-          <section key={group.key} aria-label={group.label}>
+          <FoldBox as="section" key={group.key} open={!group.folded} aria-label={group.label}>
             <div className="mb-2">
               <GroupHeading group={group} tagColors={tagColors} onFold={onFold} />
             </div>
             {!group.folded && group.rows.length > 0 && (
-              <div role="listbox" aria-label={`${group.label} cards`} aria-multiselectable="true" className={GRID}>
+              <div data-fold-body="" role="listbox" aria-label={`${group.label} cards`} aria-multiselectable="true" className={GRID}>
                 {cardsOf(group, first)}
               </div>
             )}
-          </section>
+          </FoldBox>
         );
       })}
     </div>

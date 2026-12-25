@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { Button } from "../../ui/Button";
 import { Words } from "../../ui/Words";
 import { useRescue } from "../rescue/state";
@@ -54,13 +55,13 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
   };
 
   return (
-    <li className="kasten-health-issue" data-issue={issue.id} data-level={level}>
+    <FoldBox as="li" open={previewing} className="kasten-health-issue" data-issue={issue.id} data-level={level}>
       <span aria-hidden="true" className="kasten-health-issue-dot" />
       <div className="kasten-health-issue-text">
         <span className="kasten-health-issue-title">{issue.text}</span>
         {issue.detail && <span className="kasten-health-issue-detail">{issue.detail}</span>}
         {plan && previewing && (
-          <div className="kasten-health-preview" role="group" aria-label="What the fix would do">
+          <div data-fold-body="" className="kasten-health-preview" role="group" aria-label="What the fix would do">
             <ul>
               {plan.will.map((line) => (
                 <li key={line}>{line}</li>
@@ -109,6 +110,6 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
           )}
         </div>
       )}
-    </li>
+    </FoldBox>
   );
 }

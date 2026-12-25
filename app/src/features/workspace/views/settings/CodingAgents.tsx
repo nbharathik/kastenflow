@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 
+import { FoldBox } from "../../../../lib/FoldBox";
 import { lazyNow } from "../../../../lib/lazy-now";
 import { Button } from "../../../../ui/Button";
 import { Words } from "../../../../ui/Words";
@@ -67,7 +68,7 @@ export function CodingAgents() {
         const check = checks[agent.id];
         const detail = agent.found ? [agent.version ?? "Installed", agent.path].filter(Boolean).join(" · ") : "Not found on this computer";
         return (
-          <div key={agent.id} data-agent={agent.id}>
+          <FoldBox key={agent.id} open={opened[agent.id] === true} data-agent={agent.id}>
             <Row label={agent.label} detail={detail}>
               <div className="flex gap-1.5">
                 <Button size="sm" icon="settings" aria-expanded={opened[agent.id] === true} onClick={() => setOpened((o) => ({ ...o, [agent.id]: !o[agent.id] }))} aria-label={`Settings for ${agent.label}`}>
@@ -91,7 +92,7 @@ export function CodingAgents() {
                 {check.message}
               </p>
             )}
-          </div>
+          </FoldBox>
         );
       })}
     </Block>

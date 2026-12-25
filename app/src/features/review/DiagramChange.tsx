@@ -4,6 +4,7 @@
 
 import { useMemo, useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { diagramChange, diagramChangeWords } from "../diagrams/change";
 import { noteDiff } from "./change-words";
 import { DiffStats, DiffView } from "./DiffView";
@@ -15,7 +16,7 @@ export function DiagramChange({ path, before, after }: { path: string; before: s
   const sentences = useMemo(() => diagramChangeWords(diagramChange(before, after)), [before, after]);
   const { lines } = useMemo(() => (text ? noteDiff(path, before, after) : { lines: [] }), [text, path, before, after]);
   return (
-    <div>
+    <FoldBox open={text}>
       <ul aria-label="What changed in the diagram" className="space-y-0.5 px-3 py-2 text-13">
         {sentences.map((sentence) => (
           <li key={sentence}>{sentence}</li>
@@ -28,11 +29,11 @@ export function DiagramChange({ path, before, after }: { path: string; before: s
         {text && <DiffStats lines={lines} />}
       </div>
       {text && (
-        <div className="max-h-80 overflow-auto border-t border-line">
+        <div data-fold-body="" className="max-h-80 overflow-auto border-t border-line">
           <DiffView lines={lines} mode="unified" context={2} limit={200} label={`Changes to ${path}`} />
         </div>
       )}
-    </div>
+    </FoldBox>
   );
 }
 

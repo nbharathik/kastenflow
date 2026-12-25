@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useFoldGlide } from "../../lib/fold-glide";
 import { useNews } from "../../lib/use-kept";
 import type { Checkpoint, CommitInfo, SessionInfo, Undone } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
@@ -69,6 +70,7 @@ interface RowProps {
 function SessionRow({ session, commits, checkpoints, undone, onChanged, focus }: RowProps) {
   const [open, setOpen] = useState(focus !== null);
   const row = useRef<HTMLLIElement>(null);
+  useFoldGlide(row, open);
   // Once for each time it is asked for: shown again with its tab, a session that was folded since stays folded.
   const askedAgain = useNews();
   useEffect(() => {
@@ -126,7 +128,7 @@ function SessionRow({ session, commits, checkpoints, undone, onChanged, focus }:
       </button>
 
       {open && (
-        <div className="border-t border-line px-3.5 pb-3.5 pt-2">
+        <div data-fold-body="" className="border-t border-line px-3.5 pb-3.5 pt-2">
           {own.length > 0 ? (
             <ul className="-mx-1.5 space-y-px">
               {own.map((commit) => (
