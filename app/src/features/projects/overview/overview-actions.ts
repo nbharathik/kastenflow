@@ -17,8 +17,17 @@ import { overviewProp, readOverview, type Overview } from "./overview";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** The overview of `project`, and a way to change it (false when it could not be written): kept in step with the page's properties, and written in order. */
-export function useSavedOverview(project: NoteMeta): [Overview, (next: Overview, say?: Say) => Promise<boolean>] {
+/** Writes the `overview` property of the page at `path`; an error when it could not. */
+export type WriteOverview = (path: string, overview: string[] | null) => Promise<unknown>;
+
+const writeAlone: WriteOverview = async (path, overview) => {
+  const { client, noteChanged } = useWorkspace.getState();
+  noteChanged((await writeProps(client!, path, { overview })).meta);
+};
+
+/** The overview of `project`, and a way to change it (false when it could not be written): kept in step with the page's properties, and written in order,
+ * with `write` when more than the property changes. */
+export function useSavedOverview(project: NoteMeta): [Overview, (next: Overview, say?: Say, write?: WriteOverview) => Promise<boolean>] {
   const fromPage = project.props.overview;
   const stamp = JSON.stringify(fromPage ?? null);
   const [overview, setOverview] = useState<Overview>(() => readOverview(project.props));
@@ -34,15 +43,13 @@ export function useSavedOverview(project: NoteMeta): [Overview, (next: Overview,
     if (writing.current === 0) setOverview(readOverview(latest.current.props));
   }, [stamp]);
 
-  const save = useCallback(async (next: Overview, say: Say = useWorkspace.getState().toast) => {
+  const save = useCallback(async (next: Overview, say: Say = useWorkspace.getState().toast, write: WriteOverview = writeAlone) => {
     setOverview(next);
     writing.current++;
     const run = chain.current.then(async () => {
-      const { client, noteChanged } = useWorkspace.getState();
-      if (!client) return false;
+      if (!useWorkspace.getState().client) return false;
       try {
-        const saved = await writeProps(client, latest.current.path, { overview: overviewProp(next) });
-        noteChanged(saved.meta);
+        await write(latest.current.path, overviewProp(next));
         return true;
       } catch (err) {
         say(`The project's views could not be saved: ${message(err)}`, "failed");

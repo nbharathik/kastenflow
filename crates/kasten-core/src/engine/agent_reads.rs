@@ -51,6 +51,7 @@ fn named_by(op: &AgentOp, into: &mut HashSet<String>) {
     match op {
         AgentOp::Batch { ops, .. } => ops.iter().for_each(|op| named_by(op, into)),
         AgentOp::MergeNotes { from, .. } => into.extend(from.iter().cloned()),
+        AgentOp::SplitPage { into: page, .. } => into.extend(page.iter().cloned()),
         _ => {}
     }
 }

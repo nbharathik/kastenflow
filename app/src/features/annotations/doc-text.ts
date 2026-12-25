@@ -25,6 +25,7 @@ function leafText(node: Node): string {
     const target = parseWikiTarget(String(node.attrs.value));
     return target.alias || target.title;
   }
+  if (node.type.name === "block_name") return "";
   return node.type.name === "math_inline" ? String(node.attrs.value) : " ";
 }
 

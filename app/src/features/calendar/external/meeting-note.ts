@@ -5,8 +5,8 @@
 // into the notes otherwise. Dropping an event on a day asks the same for that
 // day (`makeEventNote`) and offers Undo; neither writes to the calendar.
 
-import { isDay, shortDay } from "../../../lib/dates";
-import type { NoteFile } from "../../../lib/vault/types";
+import { dayOf, isDay, shortDay } from "../../../lib/dates";
+import type { NoteFile, NoteMeta } from "../../../lib/vault/types";
 import type { Draft } from "../../workspace/store-types";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
@@ -41,6 +41,21 @@ export function makeMeetingNote(event: ExternalEvent): Promise<NoteFile | null> 
   const workspace = useWorkspace.getState();
   const hasTemplate = workspace.notes.some((note) => note.path === TEMPLATE_PATH);
   return workspace.create(meetingDraft(event, hasTemplate), true);
+}
+
+/** The note already made for an event: tagged as a meeting, of its day, with its name. */
+export function meetingNoteOf(notes: readonly NoteMeta[], event: ExternalEvent): NoteMeta | null {
+  const day = event.start.slice(0, 10);
+  const title = event.title.trim() || "Meeting";
+  return notes.find((note) => note.kind === "page" && !note.path.startsWith("templates/") && note.tags.includes("meeting") && dayOf(note.props.date) === day && titleOf(note) === title) ?? null;
+}
+
+/** Opens the event's note, made first when there is none. */
+export async function openMeetingNote(event: ExternalEvent): Promise<void> {
+  const { notes, openPath } = useWorkspace.getState();
+  const made = meetingNoteOf(notes, event);
+  if (made) openPath(made.path);
+  else await makeMeetingNote(event);
 }
 
 /** Makes the note for an event dropped on `day`, without opening it; the

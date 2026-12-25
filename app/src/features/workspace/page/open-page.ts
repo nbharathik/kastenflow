@@ -311,6 +311,15 @@ export function setPageView(session: PageSession, read: (() => PageView) | null)
   if (entry) entry.view = read;
 }
 
+/** The page whose text has the focus, wherever it is shown (a tab, a peek, a card), and its caret. */
+export function typedPage(): { path: string; caret: number | null } | null {
+  for (const { session, view } of open) {
+    const now = view?.();
+    if (now?.focused) return { path: nowAt(session.path), caret: now.caret };
+  }
+  return null;
+}
+
 /** Registers the undo of a page's editor. */
 export function setPageHistory(session: PageSession, history: PageHistory | null): void {
   const entry = entryOf(session);

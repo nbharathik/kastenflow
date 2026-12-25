@@ -107,7 +107,7 @@ describe("a project's home", () => {
   it("turns sections on and off, keeps them in the page's properties, and hides the home", async () => {
     const home = await openProject();
     fireEvent.click(within(home).getByRole("button", { name: "Customize project home" }));
-    const menu = screen.getByRole("dialog", { name: "Customize project home" });
+    const menu = await screen.findByRole("dialog", { name: "Customize project home" });
     await act(async () => fireEvent.click(within(menu).getByRole("checkbox", { name: /Task board/ })));
     await expect.poll(() => text(PROJECT)).toMatch(/props:\n {2}home: \[summary, capture, pages, boards, todo, recent, kanban\]/);
     // The board loads on first use; its card is the project's #task note.
