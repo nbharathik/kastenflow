@@ -38,6 +38,8 @@ fn a_tool_writes_only_where_the_policy_is_asked() {
     sources(&src, &mut files);
     assert!(files.len() > 60, "the sources are where this test looks");
     let mut found = Vec::new();
+    // A file of tests is no tool; those inside a file are cut off below.
+    files.retain(|file| !file.ends_with("tests.rs"));
     for file in files {
         let text = fs::read_to_string(&file).unwrap();
         // Up to the tests in the file.

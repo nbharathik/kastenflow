@@ -115,7 +115,11 @@ fn the_point_is_one_sentence_and_never_long() {
         "{} [@a-long-key, p. 4]. Two.",
         "word ".repeat(39).trim_end()
     );
-    assert!(first_sentence(&cited).ends_with("word…"));
+    assert!(first_sentence(&cited).ends_with("word… [@a-long-key, p. 4]"));
+    assert_eq!(
+        first_sentence("One. [@a] [@b, p. 4] Two [@c]."),
+        "One. [@a] [@b, p. 4]"
+    );
     assert_eq!(
         first_sentence("About 3.5 percent. Next."),
         "About 3.5 percent."
@@ -216,4 +220,39 @@ fn chunks_are_tracked_when_their_title_is_a_heading_that_says_the_same() {
         entries[3].sources[0].section, None,
         "it says something else than the heading it is called after"
     );
+}
+
+#[test]
+fn a_passage_from_a_source_is_shown_whole_with_its_way_back() {
+    let page = "> One idea for each note. It can be linked.\n>\n> [@a, p. 1] · [A primer, p. 1](kasten:pdf/a.pdf?page=1&highlight=h)\n\nComment: for the talk\n\nSo say others. And more.\n";
+    let chunk = StoryChunk {
+        title: "One idea for each…".to_owned(),
+        markdown: page.to_owned(),
+    };
+    let mut from = source(page);
+    from.title = Some("Notes on a primer".to_owned());
+    let made = draft_chunks(&from, &[chunk]).remove(0);
+    assert_eq!(made.title, "Notes on a primer");
+    let (shown, _) = body_blocks(&made);
+    let words: Vec<String> = shown
+        .iter()
+        .map(|b| match b {
+            Block::Quote { runs, .. } | Block::Paragraph { runs } => plain(runs),
+            _ => panic!("only words"),
+        })
+        .collect();
+    assert_eq!(
+        words,
+        [
+            "One idea for each note. It can be linked.",
+            "[@a, p. 1] · A primer, p. 1",
+            "So say others."
+        ]
+    );
+    let notes = made.notes.unwrap();
+    assert!(
+        !notes.contains("[@") && !notes.contains("(kasten:"),
+        "{notes}"
+    );
+    assert!(notes.contains("Comment: for the talk") && notes.contains("And more."));
 }

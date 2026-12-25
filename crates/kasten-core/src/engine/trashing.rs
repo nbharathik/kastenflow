@@ -37,7 +37,7 @@ fn along(sub_pages: usize) -> String {
     }
 }
 
-/// " with 5 pages and 1 board", for a commit message; nothing for none.
+/// " with 5 pages and 1 whiteboard", for a commit message; nothing for none.
 fn holding(contents: &ProjectContents) -> String {
     match contents.words() {
         words if words.is_empty() => words,

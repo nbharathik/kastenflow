@@ -40,7 +40,7 @@ export function OverviewColumn({ project }: { project: NoteMeta }) {
 
 /** Turns the sections on and off and puts them in order, for this project wherever its overview is beside a page. */
 export function CustomizeOverview({ project }: { project: NoteMeta }) {
-  return <Customize label="Project overview" defs={PROJECT_SECTIONS} sections={panelSections(project.props)} defaults={PANEL_DEFAULT} onChange={(sections) => void savePanel(project, sections)} />;
+  return <Customize label="Project overview" defs={PROJECT_SECTIONS} sections={panelSections(project.props)} defaults={PANEL_DEFAULT} onChange={(sections) => savePanel(project, sections)} />;
 }
 
 /** How far each project's overview was scrolled: another page of the project draws the panel anew. */

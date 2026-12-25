@@ -234,7 +234,7 @@ fn a_deck_exports_and_comes_back_as_a_deck() {
     let text = deck_text("Round trip");
     let made = store.create("Round trip", &text).unwrap();
     let deck = canonical::parse(&made.text).unwrap();
-    let (bytes, _) = store.make_pptx(&deck).unwrap();
+    let (bytes, _) = store.make_pptx(&deck, false).unwrap();
     assert_eq!(&bytes[..2], b"PK", "a PowerPoint file is a zip");
     let written = store.write_export(&made.name, "pptx", &bytes).unwrap();
     assert_eq!(written.path, "round-trip.pptx");
@@ -321,7 +321,7 @@ fn an_export_writes_citations_as_the_editor_draws_them_from_the_bibliography_in_
     let deck = cited_deck();
 
     // With no bibliography in the folder the file keeps the keys, numbered as the deck numbers them.
-    let (bare, _) = store.make_pptx(&deck).unwrap();
+    let (bare, _) = store.make_pptx(&deck, false).unwrap();
     let found = paragraphs(&bare);
     assert!(
         found.contains(&"(vaswani2017attention; lecun2015deep)".to_owned()),
@@ -331,7 +331,7 @@ fn an_export_writes_citations_as_the_editor_draws_them_from_the_bibliography_in_
 
     // With one, the works are written from it: a number, a label, and the list.
     fs::write(store.root().join("refs.bib"), BIB).unwrap();
-    let (written, warnings) = store.make_pptx(&deck).unwrap();
+    let (written, warnings) = store.make_pptx(&deck, false).unwrap();
     assert!(warnings.is_empty(), "{warnings:?}");
     let found = paragraphs(&written);
     assert!(found.contains(&"[1]".to_owned()), "{found:?}");

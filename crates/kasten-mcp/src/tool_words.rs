@@ -203,7 +203,7 @@ pub fn doing(kasten: &Kasten, name: &str, input: &Value) -> Doing {
     let mut names = names_only(input);
     let found = file_of(kasten, input);
     if let Some((key, path)) = &found
-        && path.ends_with(".md")
+        && kasten_core::note_name::is_note(path)
         && let Ok(note) = kasten.read(path)
     {
         names[*key] = clip(&note.meta.title, 80).into();

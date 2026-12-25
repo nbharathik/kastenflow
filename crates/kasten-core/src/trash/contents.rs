@@ -70,11 +70,11 @@ impl ProjectContents {
         self.pages + self.boards + self.decks + self.diagrams + self.files
     }
 
-    /// `5 pages, 1 board and 1 deck`; empty when there is nothing.
+    /// `5 pages, 1 whiteboard and 1 deck`; empty when there is nothing.
     pub fn words(&self) -> String {
         let parts: Vec<String> = [
             some(self.pages, "page", "pages"),
-            some(self.boards, "board", "boards"),
+            some(self.boards, "whiteboard", "whiteboards"),
             some(self.decks, "deck", "decks"),
             some(self.diagrams, "diagram", "diagrams"),
             some(self.files, "other file", "other files"),
@@ -152,13 +152,13 @@ mod tests {
         );
         assert_eq!(
             contents.words(),
-            "3 pages, 1 board, 1 deck, 1 diagram and 2 other files"
+            "3 pages, 1 whiteboard, 1 deck, 1 diagram and 2 other files"
         );
         assert_eq!(ProjectContents::default().words(), "");
         let one = ProjectContents {
             boards: 1,
             ..ProjectContents::default()
         };
-        assert_eq!(one.words(), "1 board");
+        assert_eq!(one.words(), "1 whiteboard");
     }
 }

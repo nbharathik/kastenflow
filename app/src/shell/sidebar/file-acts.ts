@@ -46,5 +46,5 @@ export function moveFile(path: string, folder: string | null): void {
   const where = folder === null ? "Pages" : (treeOf(useWorkspace.getState().notes).projectNote.get(folder)?.title ?? folder);
   if (isBoard(path)) run(boards().then((at) => at.moveBoard(path, folder)));
   else if (isDeck(path)) withDeck(path, (at, client, deck) => at.moveDecks(client, [deck], folder, where).then(at.tell));
-  else run(diagrams().then((at) => at.moveDiagram(path, folder, where)));
+  else run(diagrams().then((at) => at.moveDiagram(path, folder)));
 }

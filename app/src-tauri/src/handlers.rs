@@ -167,6 +167,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::tag_changes::change_tag_properties,
         commands::tag_changes::plan_tag_rename,
         commands::tag_changes::rename_tag,
+        commands::tag_changes::undo_tag_change,
         commands::formulas::tag_formulas,
         commands::formulas::check_formula,
         commands::meta::update_props,

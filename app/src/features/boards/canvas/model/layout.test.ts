@@ -69,6 +69,12 @@ describe("layout helpers", () => {
     expect(at(moved, "c")).toEqual([360, 220]);
   });
 
+  it("keeps the order of a row that is not quite level when it tidies", () => {
+    const row = [sticky("one", 0, 12), sticky("two", 300, 0), sticky("three", 600, 5), sticky("below", 0, 300)];
+    const moved = after(row, tidy(row, row));
+    expect(["one", "two", "three", "below"].map((id) => at(moved, id))).toEqual([[0, 0], [300, 0], [0, 160], [300, 160]]);
+  });
+
   it("moves what is inside a section with it, and not on its own", () => {
     const nodes = [section("s", 0, 0, 500, 400), sticky("in", 40, 80), sticky("other", 0, 800)];
     const changes = align(nodes, nodes, "left");

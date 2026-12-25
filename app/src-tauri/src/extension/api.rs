@@ -170,7 +170,7 @@ pub(super) fn target_of(body: Option<TargetBody>) -> Result<Target, Reply> {
         },
         "page" if wants(&[&body.project]) => match body.path {
             Some(path)
-                if path.ends_with(".md")
+                if kasten_core::note_name::is_note(&path)
                     && !path.contains(['\\', '\0'])
                     && !path.contains("..") =>
             {

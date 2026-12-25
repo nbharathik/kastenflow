@@ -346,7 +346,7 @@ impl Kasten {
                 || p.strip_prefix(crate::automation::FOLDER)
                     .is_some_and(|rest| rest.starts_with('/'))
         };
-        let note = |p: &&String| p.ends_with(".md") && !own(p);
+        let note = |p: &&String| crate::note_name::is_note(p) && !own(p);
         for path in worked.edits.paths().iter().filter(note) {
             self.writable(path)?;
         }

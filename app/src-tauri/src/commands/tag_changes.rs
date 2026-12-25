@@ -43,3 +43,9 @@ pub fn rename_tag(
 ) -> Result<TagRename, String> {
     state.run(|k| k.rename_tag(&HUMAN, &from, &to, Instant::now()))
 }
+
+/// Takes the last of these changes back in a vault without history.
+#[tauri::command(async)]
+pub fn undo_tag_change(state: State<'_, OpenVault>, id: String) -> Result<(), String> {
+    state.run(|k| k.undo_kept_change(&id, Instant::now()))
+}

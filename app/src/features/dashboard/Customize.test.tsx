@@ -68,6 +68,28 @@ describe("Customize", () => {
     expect((within(menu).getByRole("checkbox", { name: "Alpha" }) as HTMLInputElement).checked).toBe(false);
   });
 
+  it("goes on from the last press while a choice is still being saved", async () => {
+    const written: Id[][] = [];
+    function Slow() {
+      const [sections, set] = useState<Id[]>(USUAL);
+      const save = async (next: Id[]) => {
+        await new Promise((done) => setTimeout(done, 5));
+        written.push(next);
+        set(next);
+      };
+      return <Customize label="Home" defs={DEFS} sections={sections} defaults={USUAL} onChange={save} />;
+    }
+    render(<Slow />);
+    const menu = open();
+    const box = (name: string) => within(menu).getByRole("checkbox", { name }) as HTMLInputElement;
+    fireEvent.click(box("Gamma"));
+    expect(box("Gamma").checked).toBe(true);
+    fireEvent.click(box("Delta"));
+    fireEvent.click(box("Alpha"));
+    await vi.waitFor(() => expect(written).toEqual([["a", "b", "c"], ["a", "b", "c", "d"], ["b", "c", "d"]]));
+    expect(box("Alpha").checked).toBe(false);
+  });
+
   it("keeps a section's hint for its tooltip and marks the ones that sit at the side", () => {
     render(<Host />);
     const menu = open();

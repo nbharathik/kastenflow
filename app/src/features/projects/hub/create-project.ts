@@ -11,15 +11,15 @@ import { undoCommitted, untouched } from "../../workspace/undo";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** Makes a blank project, and opens it unless told not to; false when the core refused (the notice says why). */
-export async function createProject(title: string, open = true): Promise<boolean> {
+/** Makes a blank project, and opens it unless told not to. Its page's path; null when the core refused (the notice says why). */
+export async function createProject(title: string, open = true): Promise<string | null> {
   const name = title.trim();
-  if (!name || !useWorkspace.getState().client) return false;
+  if (!name || !useWorkspace.getState().client) return null;
   // Typing waiting to be written goes first, as its own change.
   await flushOpenPage();
   const { create, toast } = useWorkspace.getState();
   const made = await create({ kind: "project", title: name, template: null }, open);
-  if (!made) return false;
+  if (!made) return null;
   if (open) focusPageSoon(made.meta.title);
   toast(`Created “${made.meta.title}”`, {
     label: "Undo",
@@ -27,7 +27,7 @@ export async function createProject(title: string, open = true): Promise<boolean
     // Its folder goes with it: only while nothing was made in it.
     fits: () => useWorkspace.getState().notes.every((n) => n.path === made.meta.path || n.project !== made.meta.project) && untouched(made),
   });
-  return true;
+  return made.meta.path;
 }
 
 /** A project a setup is added to. */

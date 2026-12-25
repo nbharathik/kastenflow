@@ -26,6 +26,7 @@ import { Canvas } from "./Canvas";
 import { BoardContext } from "./context";
 import { BoardController, type BoardDeps } from "./state/controller";
 import { leaseBoard, type Lease } from "./state/registry";
+import { latestWindowStep } from "./state/window-step";
 import { entered } from "./trail";
 
 const SectionsPanel = lazy(() => import("./SectionsPanel"));
@@ -44,7 +45,7 @@ export function boardDeps(client: VaultClient, at: string): BoardDeps {
     toast: (text, how) => workspace().toast(text, how),
     open: (file, how) => workspace().openPath(file, how),
     create: (draft) => workspace().create(draft, false),
-    trash: async (file) => void (await workspace().trash(file)),
+    trash: async (file) => ((await workspace().trash(file)) === null ? null : latestWindowStep()),
     refresh: () => workspace().refresh(),
     fresh: {
       // The path alone may be another new note's by now.

@@ -81,6 +81,15 @@ pub fn keep(name: &str) -> bool {
         && !sensitive(name)
 }
 
+/// What the app sets for an agent that works in `folder`: no git where the
+/// folder's own settings or hooks could make git start a program. The agents
+/// run `git status` by themselves, and a vault may come from someone else.
+pub fn git_kept_out(folder: &std::path::Path) -> Option<(String, String)> {
+    let nowhere = if cfg!(windows) { "NUL" } else { "/dev/null" };
+    (!kasten_core::history::git_starts_nothing(folder))
+        .then(|| ("GIT_DIR".to_owned(), nowhere.to_owned()))
+}
+
 /// The environment of an agent: what `vars` holds of the kept names, then
 /// `set` (what the app sets itself, which is never taken away again).
 pub fn scrubbed(

@@ -13,7 +13,7 @@ import { makeNotes } from "../state/convert";
 import { removeFromBoard, setCardSize, setColor, toggleFold, wrapInSection } from "../state/gestures";
 import { openBeside, openFile } from "../state/making";
 import { ColorDot } from "./ColorDot";
-import { closeOnEscape, focusBoard, focusFirst, inBar, moveAlong, useDismiss } from "./dismiss";
+import { closeOnEscape, focusBoard, focusFirst, handBack, inBar, moveAlong, useDismiss } from "./dismiss";
 import { FloatingPanel } from "./FloatingPanel";
 import { ToolIcon, type ToolIconName } from "./icons";
 import { LayoutMenu } from "./LayoutMenu";
@@ -131,6 +131,14 @@ export function SelectionBar() {
   const busy = useBoardState((s) => s.moving || s.menu !== null || s.editing !== null);
   const doc = useBoardState((s) => s.doc);
   const bar = useRef<HTMLDivElement>(null);
+  const hold = useCallback((el: HTMLDivElement | null) => {
+    bar.current = el;
+    const back = handBack(el);
+    return () => {
+      back?.();
+      bar.current = null;
+    };
+  }, []);
   const [panel, setPanel] = useState<"size" | "align" | null>(null);
   const ids = useMemo(() => (key ? key.split(" ") : []), [key]);
   const byId = useMemo(() => new Map(doc.nodes.map((n) => [n.id, n])), [doc]);
@@ -230,7 +238,7 @@ export function SelectionBar() {
 
   return (
     <NodeToolbar nodeId={ids} isVisible position={below ? Position.Bottom : Position.Top} offset={offset}>
-      <div ref={bar} className="kasten-toolbar kasten-selbar nodrag nopan" role="toolbar" aria-label="Selection" onKeyDown={inBar} data-kind={section ? "section" : nodes.length > 1 ? "several" : cards.length ? "card" : "item"}>
+      <div ref={hold} className="kasten-toolbar kasten-selbar nodrag nopan" role="toolbar" aria-label="Selection" onKeyDown={inBar} data-kind={section ? "section" : nodes.length > 1 ? "several" : cards.length ? "card" : "item"}>
         {actions.map(render)}
       </div>
     </NodeToolbar>

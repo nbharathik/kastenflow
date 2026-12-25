@@ -49,6 +49,21 @@ async function ready(container: HTMLElement) {
   });
 }
 
+describe("the code of a page that waits", () => {
+  it("runs nothing beside the code until it is allowed there", async () => {
+    const backend = new FakeBackend();
+    backend.trustOf = { madeBy: "claude-code", needsAllow: true, allowed: false, stamp: "read" };
+    const { container } = mount(new FakeAuthor(), backend);
+    const allow = await screen.findByRole("button", { name: "Allow to run" });
+    FakeObserver.show(true);
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(backend.made).toEqual([]);
+    fireEvent.click(allow);
+    await ready(container);
+    expect(backend.stamps).toEqual(["read"]);
+  });
+});
+
 describe("the files and the editor", () => {
   it("lists the files, opens index.html in the editor and shows the page beside it", async () => {
     const { container } = mount();

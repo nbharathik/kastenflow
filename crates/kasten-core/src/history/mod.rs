@@ -6,6 +6,7 @@
 mod adding;
 mod aside;
 mod auth;
+mod brought;
 mod bundle;
 mod changes;
 mod copying;
@@ -56,6 +57,7 @@ use crate::error::{Error, Result};
 
 pub use adding::LeftOut;
 pub use auth::{GitToken, SignIn, choose, https_origin, redact, redacted};
+pub use brought::git_starts_nothing;
 pub use bundle::{BundleHeader, read_bundle_header, restore_from_bundle, verify_bundle};
 pub use changes::FileChange;
 pub(crate) use copying::is_copy;

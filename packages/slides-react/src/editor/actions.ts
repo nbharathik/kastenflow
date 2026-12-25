@@ -12,11 +12,15 @@ import { showDeck } from "../present/custom-show.ts";
 import { nothingToShow } from "../present/plan.ts";
 import { makeFile } from "./exporting/make-file.ts";
 import { askToKeep } from "./keep-ink/keep-ink.ts";
+import { isAway } from "./export-dialog/choices.ts";
 import { type ExportCheck, asksFirst } from "./preflight/gate.ts";
 import type { SlidesHost } from "./host.ts";
 import type { Exported } from "./session/exporting.ts";
 import type { EditorSession } from "./session/session.ts";
 import type { EditorActions, EditorUi } from "./ui-state.ts";
+
+/** What is said when no slide would go in a PowerPoint file. */
+const ALL_AWAY = "Every slide in this deck is hidden or a backup. Put the hidden slides in the file, or show at least one, and try again.";
 
 type Make = (job: ExportJob) => Promise<Exported> | Exported;
 
@@ -69,6 +73,7 @@ export function defaultActions(session: EditorSession, host: SlidesHost, ui?: Ed
     exportAs(format, options) {
       session.commitOpen();
       if (format === "html") unless(nothingToShow(session.deck), () => hand((job) => session.exports.html({ notes: options?.notes === true, voice: options?.voice !== false }, job), format));
+      else if (format === "pptx" && options?.scope !== "current" && options?.includeHidden !== true && session.deck.slides.every(isAway)) tell(ALL_AWAY);
       else if (format === "pptx" || format === "markdown") hand((job) => (format === "pptx" ? session.exports.pptx(options, job) : session.exports.markdown()), format);
       else tell(`Export as ${format} is not available here yet.`);
     },

@@ -199,7 +199,7 @@ A web address pasted over picked words links them.
 
 ## Press anything without the mouse
 
-Press **F8** (or **Ctrl+;**), also while you write, and everything in view that can be pressed gets
+Press **F4** (or **Ctrl+;**), also while you write, and everything in view that can be pressed gets
 one or two letters: buttons, links, tabs, rows and fields. Type the letters and it is pressed.
 **Backspace** takes a letter back. **Escape**, a click or a scroll takes the letters away.
 Settings → Keyboard shortcuts changes the key.

@@ -53,9 +53,11 @@ pub(super) fn export(
     staged: Option<&Mutex<ChangeSet>>,
     deck: &Deck,
     refs: Option<&Refs>,
+    hidden: bool,
 ) -> StoreResult<(Vec<u8>, Vec<String>)> {
     let options = Options {
         today: Day::read(&kasten_core::today()),
+        include_hidden: hidden,
         ..Options::default()
     };
     let made = export_with(deck, &Pictures(kasten, staged), &options, refs)

@@ -210,7 +210,7 @@ impl Kasten {
             taken: None,
             found,
         };
-        if self.not_to_take(&weighed) {
+        if self.not_to_take(&weighed) || self.off_a_locked_card(folder, &weighed) {
             return Ok(weighed);
         }
         let found = &weighed.found;
@@ -235,6 +235,34 @@ impl Kasten {
     /// Whether two paths are one file that only changed its capitals.
     fn same_file(&self, a: &str, b: &str) -> bool {
         a.to_lowercase() == b.to_lowercase() && self.history.get().is_some_and(|h| h.ignores_case())
+    }
+
+    /// Whether the change takes from a locked card what it shows: the file
+    /// itself, or, on the board, the card's file for another one while the
+    /// first is still there. A card that follows its page's new name may.
+    fn off_a_locked_card(&self, folder: &Path, weighed: &Weighed) -> bool {
+        let found = &weighed.found;
+        if found.what == FileWhat::Deleted {
+            return self.no_locked_cards(&found.path, "delete it").is_err();
+        }
+        let path = found.old_path();
+        if !path.ends_with(".canvas") {
+            return false;
+        }
+        let read = |bytes: &Option<Vec<u8>>| {
+            let text = bytes.as_deref().and_then(utf8)?;
+            Canvas::parse(text).ok()
+        };
+        let (Some(before), Some(after)) = (read(&weighed.base), read(&weighed.after)) else {
+            return false;
+        };
+        let Ok(now) = self.board_with_locks(path) else {
+            return false;
+        };
+        now.locked_nodes().iter().any(|id| {
+            let shown = before.file_on(id);
+            shown != after.file_on(id) && shown.is_some_and(|file| folder.join(file).exists())
+        })
     }
 
     /// Whether the change is one that is never taken over.

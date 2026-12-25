@@ -144,13 +144,20 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
     if *look {
         server = mcp::looking(server);
     }
-    let (args, start, extra) = match agent {
+    let (args, start, mut extra) = match agent {
         Agent::ClaudeCode => {
             let config = match mcp::write_claude_config(&setup.cache, &root, chat, &server) {
                 Ok(path) => path,
                 Err(err) => return failed(err),
             };
-            let args = args::claude_args_for(&mcp::plain(&config), session, closed);
+            let settings = match mcp::write_claude_settings(&setup.cache, &root) {
+                Ok(path) => path,
+                Err(err) => return failed(err),
+            };
+            let args = args::with_settings(
+                args::claude_args_for(&mcp::plain(&config), session, closed),
+                &mcp::plain(&settings),
+            );
             (
                 args::told_too(
                     if *look {
@@ -179,6 +186,7 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
             },
         ),
     };
+    extra.extend(env::git_kept_out(&root));
     let spec = Spec {
         program: setup.program.path.clone(),
         args: prefs::apply(agent, &setup.prefs, args),

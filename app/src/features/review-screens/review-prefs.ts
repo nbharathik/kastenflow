@@ -3,10 +3,14 @@
 // each kind of review was last marked done, the day the reminder was put off,
 // and whether highlights to revisit show. These are the window's own choices,
 // not vault content: opening a review writes nothing to the vault, and nothing
-// here says a review was missed.
+// here says a review was missed. A review saved as a page says its day itself,
+// so the day of the last review is also known on another computer.
 
+import { useMemo } from "react";
 import { create } from "zustand";
 
+import { dayFrom, dayOf } from "../../lib/dates";
+import type { NoteMeta } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 import { onVaultWindow } from "../workspace/vault-window";
 import type { ReviewKind } from "./assemble";
@@ -72,14 +76,31 @@ export const useReviewPrefs = create<ReviewPrefsState>()((set, get) => ({
 onVaultWindow(() => useReviewPrefs.setState({ saved: load() }));
 
 
-/** This vault's choices, and a way to change them. */
+/** The day of the newest review of `kind` saved as a page, up to `today`. */
+export function lastSaved(notes: readonly Pick<NoteMeta, "kind" | "props">[], kind: ReviewKind, today: string): string | null {
+  let last: string | null = null;
+  for (const { kind: is, props } of notes) {
+    if (props.review !== kind || is === "template") continue;
+    const day = dayOf(props.date);
+    if (day && day <= today && (last === null || day > last)) last = day;
+  }
+  return last;
+}
+
+const newer = (a: string | null, b: string | null): string | null => (a && b ? (a > b ? a : b) : (a ?? b));
+
+/** This vault's choices, with the day of each kind's last review from this window or the saved pages, whichever is newer; and a way to change them. */
 export function useVaultReview(): [ReviewPrefs, (patch: Partial<ReviewPrefs>) => void] {
   const vault = useWorkspace((s) => s.client?.label ?? "");
-  const prefs = useReviewPrefs((s) => s.saved[vault]) ?? DEFAULT_REVIEW;
+  const notes = useWorkspace((s) => s.notes);
+  const saved = useReviewPrefs((s) => s.saved[vault]) ?? DEFAULT_REVIEW;
+  const today = dayFrom(0);
+  const pages = useMemo(() => ({ daily: lastSaved(notes, "daily", today), weekly: lastSaved(notes, "weekly", today) }), [notes, today]);
+  const prefs = useMemo(() => ({ ...saved, last: { daily: newer(saved.last.daily, pages.daily), weekly: newer(saved.last.weekly, pages.weekly) } }), [saved, pages]);
   return [prefs, (patch) => useReviewPrefs.getState().set(vault, patch)];
 }
 
-/** The choices of the vault open now, outside a component. */
+/** What this window remembers of the vault open now, outside a component. */
 export function currentReview(): ReviewPrefs {
   const vault = useWorkspace.getState().client?.label ?? "";
   return useReviewPrefs.getState().saved[vault] ?? DEFAULT_REVIEW;

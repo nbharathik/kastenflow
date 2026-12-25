@@ -1,7 +1,7 @@
 // What opens from "Customize" on a dashboard: its sections to turn on and off
 // and to put in order, by the grip or by the arrows.
 
-import { useRef, type MouseEvent, type RefObject } from "react";
+import { useRef, useState, type MouseEvent, type RefObject } from "react";
 
 import { useFlip } from "../../lib/flip";
 import { IconButton } from "../../ui/Button";
@@ -16,7 +16,29 @@ interface CustomizeMenuProps extends CustomizeProps<string> {
   onClose(): void;
 }
 
-export function CustomizeMenu({ label, defs, sections, defaults, onChange, extra, columns, resetLabel = "Reset to the usual", anchor, onClose }: CustomizeMenuProps) {
+/** The choice as it was last made, also while it is being saved: a second press
+ * goes on from the first, and the saves are made one after the other. */
+function useAhead<Id extends string>(saved: readonly Id[], save: CustomizeProps<Id>["onChange"]): [readonly Id[], (next: Id[]) => void] {
+  const [ahead, setAhead] = useState<readonly Id[] | null>(null);
+  const last = useRef<Promise<unknown> | null>(null);
+  const choose = (next: Id[]) => {
+    const saving = last.current ? last.current.then(() => save(next)) : save(next);
+    if (!saving) return;
+    setAhead(next);
+    const done: Promise<unknown> = saving
+      .catch(() => {}) // Whoever saves has said why it could not; the list goes back to what is saved.
+      .then(() => {
+        if (last.current !== done) return;
+        last.current = null;
+        setAhead(null);
+      });
+    last.current = done;
+  };
+  return [ahead ?? saved, choose];
+}
+
+export function CustomizeMenu({ label, defs, sections: saved, defaults, onChange: save, extra, columns, resetLabel = "Reset to the usual", anchor, onClose }: CustomizeMenuProps) {
+  const [sections, onChange] = useAhead(saved, save);
   const list = useRef<HTMLUListElement>(null);
   const zoneOf = (id: string) => (columns ? columns.of(id) : (defs.find((d) => d.id === id)?.zone ?? "main"));
   // Shown sections in their order, the main column's and then the side's.

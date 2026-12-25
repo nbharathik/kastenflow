@@ -379,7 +379,7 @@ impl Maker {
                 |name| name,
             );
         let mut slide = Slide::new(plan.id.clone(), name);
-        slide.notes = plan.notes.clone();
+        slide.notes = page::spoken(&plan.notes);
         Bench {
             place: Place {
                 theme: &self.theme,
