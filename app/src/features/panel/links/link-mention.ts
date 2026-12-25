@@ -6,6 +6,10 @@ type Range = [start: number, end: number];
 
 const WORD_START = /^[\p{L}\p{N}_]/u;
 const WORD_END = /[\p{L}\p{N}_]$/u;
+/** Scripts written without spaces: a word of theirs has no edge to look for. */
+const UNSPACED = "\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Myanmar}\\p{Script=Khmer}\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ー";
+const UNSPACED_START = new RegExp(`^[${UNSPACED}]`, "u");
+const UNSPACED_END = new RegExp(`[${UNSPACED}]$`, "u");
 
 /** Text that must stay as written, after fenced code is taken out. */
 const INLINE: RegExp[] = [
@@ -101,8 +105,8 @@ export function linkMention(body: string, title: string, target?: string): strin
     const start = match.index;
     const end = start + match[0].length;
     // Whole words: a word character at the title's edge may not run on into the text.
-    if (WORD_START.test(match[0]) && WORD_END.test(body.slice(Math.max(0, start - 2), start))) continue;
-    if (WORD_END.test(match[0]) && WORD_START.test(body.slice(end, end + 2))) continue;
+    if (WORD_START.test(match[0]) && !UNSPACED_START.test(match[0]) && WORD_END.test(body.slice(Math.max(0, start - 2), start))) continue;
+    if (WORD_END.test(match[0]) && !UNSPACED_END.test(match[0]) && WORD_START.test(body.slice(end, end + 2))) continue;
     if (blocked.some(([from, to]) => start < to && end > from)) continue;
     const written = match[0].replace(/\s+/g, " ");
     const named = target ?? name;
