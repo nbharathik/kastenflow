@@ -2,7 +2,7 @@
 // (steps that come in, morphs, backup slides, the overview, the laser, the black screen), and the deck as one page that scrolls with
 // its notes under `?view=scroll` when the export is asked to carry them (it does not by default). Nothing is fetched: reveal.js, the styles, the fonts and the pictures are all in the file.
 
-import type { Deck, ExportWarning } from "@kasten-slides/wasm";
+import type { Deck, ExportWarning, Slide } from "@kasten-slides/wasm";
 import { createElement } from "react";
 
 import { toEmbedUrl } from "../embed/embed-url.ts";
@@ -16,12 +16,17 @@ import scrollCss from "../present/scroll.css?raw";
 // Formulas are drawn as the markup is made, so KaTeX is loaded with this file.
 import "../render/math.ts";
 import { engineFor } from "../render/engine.ts";
+import { readAnimations } from "./html-animations.ts";
 import { pageStyles, readPictures } from "./html-assets.ts";
+import { LIVING_CSS, withoutStandIns } from "./html-living.tsx";
 import { pagePieces } from "./html-page.ts";
 import { pageScript, revealSource } from "./html-runtime.ts";
 import { ExportTree } from "./html-tree.tsx";
 import { fontsForPage } from "./html-fonts.ts";
 import { type ExportJob, drawn, roomFor } from "./job.ts";
+import type { VoiceHost } from "../voice/voice.ts";
+import voiceCss from "./html-voice.css?raw";
+import { readVoice } from "./html-sounds.ts";
 import { katexStyles } from "./katex-css.ts";
 
 export interface HtmlOptions {
@@ -29,6 +34,8 @@ export interface HtmlOptions {
   name?: string;
   /** Whether the speaker notes go in the file (for the page that scrolls). Off when left out: a page that is handed on is for an audience. */
   notes?: boolean;
+  /** Where the person's voice on each slide is kept: with it the page plays it. */
+  voice?: VoiceHost;
   /** For tests: the style sheets to read the renderer's rules and fonts from, instead of the page's. */
   sheets?: ArrayLike<CSSStyleSheet>;
 }
@@ -71,27 +78,32 @@ function embedAddresses(value: unknown): string[] {
   return [...own, ...Object.values(record).flatMap((inner) => (inner !== null && typeof inner === "object" ? embedAddresses(inner) : []))];
 }
 
-const TOO_LARGE = "The pictures in this deck are too large for one web page: it would be over 512 MB. Make the largest ones smaller and try again.";
+const TOO_LARGE = "The pictures and sounds in this deck are too large for one web page: it would be over 512 MB. Make the largest ones smaller and try again.";
 
-/** The deck as a web page. `host` gives the pictures the deck names; `job` hears how far it is, and can stop it. */
-export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" | "readImage">, options: HtmlOptions = {}, job: ExportJob = {}): Promise<HtmlExport> {
+/** The deck as a web page. `host` gives the pictures the deck names, and its animations where it has them (without, they are pictures); `job` hears how far it is, and can stop it. */
+export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" | "readImage" | "animations">, options: HtmlOptions = {}, job: ExportJob = {}): Promise<HtmlExport> {
   const nothing = nothingToShow(deck);
   if (nothing !== null) throw new Error(nothing);
   const plan = planOf(deck);
   const warnings: ExportWarning[] = [];
-  const { found, missing } = await readPictures(host, deck, job, roomFor(TOO_LARGE));
-  for (const path of missing) warnings.push(told(`The picture ${path} could not be read, so its place is grey.`));
+  const weigh = roomFor(TOO_LARGE);
+  const { found, missing } = await readPictures(host, deck, job, weigh);
+  const animations = await readAnimations(deck, plan.columns.flatMap((column) => column.slides), host, job, weigh);
+  const voice = options.voice ? await readVoice(options.voice, deck.id, plan, job, weigh) : null;
+  if (voice && voice.quiet > 0) warnings.push(told(`${voice.quiet === 1 ? "One slide has" : `${voice.quiet} slides have`} no recording: the page shows ${voice.quiet === 1 ? "it" : "each"} for five seconds.`));
+  for (const path of [...missing, ...(animations?.missing ?? [])]) warnings.push(told(`The picture ${path} could not be read, so its place is grey.`));
+  for (const note of animations?.warnings ?? []) warnings.push(told(note));
 
   // Each picture goes in the page once, however many slides show it.
   const pictures: Blob[] = [];
-  const place = new Map<string, number>();
-  const imageUrl = (path: string): string | undefined => {
-    const data = found.get(path);
+  const place = new Map<Blob, number>();
+  const imageUrl = (path: string, slide: Slide): string | undefined => {
+    const data = found.get(path) ?? animations?.still(path, slide);
     if (data === undefined) return undefined;
-    let at = place.get(path);
+    let at = place.get(data);
     if (at === undefined) {
       at = pictures.push(data) - 1;
-      place.set(path, at);
+      place.set(data, at);
     }
     return `ks-img:${at}`;
   };
@@ -101,7 +113,8 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
   await drawn();
   const { renderToStaticMarkup } = await import("react-dom/server");
   // React hints the browser to fetch the first pictures (a `<link rel="preload">` for each); here they are stand-ins, filled in by the script.
-  const slides = renderToStaticMarkup(createElement(ExportTree, { plan, imageUrl, notes: options.notes === true })).replaceAll(/<link\b[^>]*\bks-img:[^>]*>/g, "")
+  const markup = renderToStaticMarkup(createElement(ExportTree, { plan, imageUrl, notes: options.notes === true, living: animations?.placed }));
+  const slides = (animations ? withoutStandIns(markup) : markup).replaceAll(/<link\b[^>]*\bks-img:[^>]*>/g, "")
     .replaceAll(/\ssrc="ks-img:(\d+)"/g, ' data-ks-img="$1"');
 
   const { css: slideCss, missing: fonts } = await pageStyles(slides, deck, options.sheets ? { sheets: options.sheets } : {});
@@ -115,11 +128,11 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
   if (holds(deck.slides, "embed")) warnings.push(told(EMBEDS_LIVE));
   if (embedAddresses(deck.slides).some((address) => toEmbedUrl(address)?.provider === "youtube")) warnings.push(told(YOUTUBE_FROM_DISK));
 
-  const script = pageScript(await revealSource());
+  const script = pageScript(await revealSource(), animations?.frames != null);
   job.signal?.throwIfAborted();
   const pieces = pagePieces({
     title: deck.title,
-    css: [REVEAL_CSS, presentCss, scrollCss, notesCss, slideCss, carried.css, math ?? ""].join("\n"),
+    css: [REVEAL_CSS, presentCss, scrollCss, notesCss, slideCss, carried.css, math ?? "", ...(animations?.frames ? [LIVING_CSS] : []), voice ? voiceCss : ""].join("\n"),
     slides,
     script,
     data: {
@@ -130,15 +143,18 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
       loop: deck.present.loop === true,
       autoAdvance: deck.present.autoAdvance ?? 0,
       count: plan.count,
+      ...(voice ? { voice: voice.slides } : {}),
       slides: plan.columns.flatMap((column, h) =>
         column.slides.map((slide, v) => {
           // The effects a slide names for its steps; a slide with none says nothing.
           const fx = fxPlanOf(slide, deck.theme);
-          return { id: slide.id, number: plan.numbers.get(slide.id) ?? 0, backup: v > 0, h, v, ...(hasFx(fx) ? { fx } : {}) };
+          return { id: slide.id, number: plan.numbers.get(slide.id) ?? 0, backup: v > 0, h, v, ...(hasFx(fx) ? { fx } : {}), ...(animations?.data.has(slide.id) ? { animations: animations.data.get(slide.id) } : {}) };
         }),
       ),
+      ...(animations?.frames ? { animations: animations.frames } : {}),
     },
     pictures,
+    ...(voice ? { sounds: voice.sounds } : {}),
   });
   // Put together as a Blob too, piece by piece: the page is never in memory as one long string.
   const bytes = new Uint8Array(await new Blob(pieces).arrayBuffer());

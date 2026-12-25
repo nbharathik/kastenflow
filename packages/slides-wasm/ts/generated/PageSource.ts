@@ -42,6 +42,10 @@ markdown?: string | null,
  */
 made?: string | null, 
 /**
+ * The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.
+ */
+form?: string | null, 
+/**
  * The diagram (a draw.io file of the host, by its path) a picture was drawn from. `page` names the same file, and `hash`
  * is the diagram's fingerprint when the picture was drawn, so the host can offer "Update from diagram" when it has changed.
  */

@@ -77,6 +77,10 @@ const LEFT_OUT: &[(&str, &str)] = &[
         "split_slide",
         "a step of update_elements, beside the add_slide it goes with",
     ),
+    (
+        "update_talk_slides",
+        "a step of update_elements, which get_deck names when slides are older than their page",
+    ),
     // The editor's own bookkeeping, with no meaning for an agent.
     (
         "add_slides",
@@ -150,10 +154,6 @@ const LEFT_OUT: &[(&str, &str)] = &[
     (
         "add_page_slides",
         "Insert, Page reads a page of the app; deck_from_note starts from a note",
-    ),
-    (
-        "update_talk_slides",
-        "the slides of a talk follow their page when a person says so",
     ),
     (
         "add_storyboard_slides",

@@ -57,6 +57,9 @@ model! {
         /// How the element came to be made from the page. A storyboard writes what the element said then: 16 hex digits of FNV-1a over its content (its words, pictures and looks; not where it stands, its name, its steps or its link). An element whose content no longer gives this was changed by hand, and an update with `keepEdits` leaves it alone; moving an element is not a change. Any other text is the host's own word for it, and the deck keeps it without reading it. (Deck format 2.)
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub made: Option<String>,
+        /// The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub form: Option<String>,
         /// The diagram (a draw.io file of the host, by its path) a picture was drawn from. `page` names the same file, and `hash`
         /// is the diagram's fingerprint when the picture was drawn, so the host can offer "Update from diagram" when it has changed.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -125,6 +128,7 @@ impl PageSource {
             hash: None,
             markdown: None,
             made: None,
+            form: None,
             diagram: None,
             table: None,
             tag: None,

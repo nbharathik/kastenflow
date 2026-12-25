@@ -1,6 +1,7 @@
 import { type JSX, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { DOCK_WIDTH, chromeOf, useChromeValue } from "../chrome/chrome.ts";
+import { ReviewLine } from "../design-review/ReviewLine.tsx";
 import { AiPanel } from "../panels/ai/AiPanel.tsx";
 import type { EditorSession } from "../session/session.ts";
 import type { DockName, EditorUi } from "../ui-state.ts";
@@ -140,6 +141,7 @@ export function RightDock({ session, ui }: { session: EditorSession; ui: EditorU
         <span className="ks-dock-spacer" />
         <IconButton icon="x" label="Close" className="ks-dock-close" onClick={() => ui.openDock(null)} />
       </div>
+      {shown === "ai" ? <ReviewLine session={session} ui={ui} /> : null}
       <div className="ks-dock-body" role="tabpanel">
         {shown === "ai" ? <AiPanel session={session} ui={ui} /> : null}
         {shown === "notes" && Notes ? (

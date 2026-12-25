@@ -1,6 +1,6 @@
 // Starts the exported web page. This file is pasted into the page after reveal.js and the presentation's runtime, as the last part
 // of one script; it is not a module of the app, and it expects these names to be there: `Reveal`, `config`, `fit`, `stepfx`, `fx`,
-// `transitions`, `morph` and `chrome` (runtime files, each as an object of what it exports). The page holds the slides as markup, with a layer for
+// `transitions`, `morph`, `voice` and `chrome` (runtime files, each as an object of what it exports). The page holds the slides as markup, with a layer for
 // each step of a slide that has steps, a few facts in `#ks-data`, and the pictures in it, once each.
 
 var data = JSON.parse(document.getElementById("ks-data").textContent);
@@ -147,6 +147,10 @@ function startShow() {
   reveal.on("autoanimate", morph.animateMorph);
   // reveal.js cuts from slide to slide, and the transition of the slide that arrives is played over the cut.
   reveal.on("slidechanged", transitions.transitionListener());
+  // The living animations, in a deck that has some (html-living-boot.js). R plays those of the slide again.
+  if (typeof living !== "undefined") {
+    living.followAnimations(reveal, data, function (event) { return ["restart", "again"].includes(keys.actionOf(event, false)) && !dom.typingIn(document.activeElement); });
+  }
   reveal.initialize().then(function () {
     fit.keepFit(reveal, function () { return data.size; });
     showLayers(false);
@@ -158,7 +162,10 @@ function startShow() {
         return found ? [found.h, found.v] : null;
       },
       fullscreenTarget: root,
+      extras: typeof living === "undefined" ? {} : { rows: [keys.AGAIN_KEY] },
     });
+    // The person's voice, where the page has it.
+    if (data.voice) voice.attachVoice(reveal, host, { slides: data.voice, sounds: data.sounds || [] }, data.loop === true);
   });
   return reveal;
 }

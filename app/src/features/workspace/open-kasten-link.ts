@@ -1,10 +1,11 @@
 // Following a `kasten:` link (lib/kasten-links.ts). A link only ever opens a
-// place: a page at a heading, a PDF at a page and highlight, a board at a
-// card or section, a deck. One whose target is missing or in the trash says
-// so in a notice. Nothing here runs an op that changes the vault.
+// place: a page at a heading or a highlight, a PDF at a page and highlight, a
+// board at a card or section, a deck. One whose target is missing or in the
+// trash says so in a notice. Nothing here runs an op that changes the vault.
 
 import { parseKastenLink, type KastenLink } from "../../lib/kasten-links";
 import type { VaultClient } from "../../lib/vault/types";
+import { showTextHighlight } from "../annotations/highlight-spot";
 import { showSpot } from "../sources/highlight-request";
 import { openAt } from "./page/jump";
 import { requestBoardNode } from "./place-requests";
@@ -23,7 +24,8 @@ async function open(link: KastenLink, client: VaultClient, how: OpenHow | undefi
     case "note": {
       const note = workspace.notes.find((n) => n.id === link.id);
       if (!note) return GONE.note;
-      if (link.heading) openAt(note.path, { heading: link.heading, ...(link.nth ? { nth: link.nth } : {}) }, how);
+      if (link.highlight) showTextHighlight(note.path, link.highlight, how);
+      else if (link.heading) openAt(note.path, { heading: link.heading, ...(link.nth ? { nth: link.nth } : {}) }, how);
       else workspace.openPath(note.path, how);
       return null;
     }

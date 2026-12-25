@@ -1,10 +1,11 @@
 // Settings → AI agents → Connect an app: one button per app connects it to this vault. Claude Code is set up with its own
-// command; the others get KastenFlow's entry in their MCP settings file, after the person has seen which file. The desktop
+// command; the others get KastenFlow's entry in their MCP settings file, after the person has seen which file. Disconnect takes
+// the entry out again and leaves the rest of the file. The desktop
 // app does the work (`mcp_setup_*`); the browser preview shows nothing here.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { mcpSetupConnect, mcpSetupStatus, type SetupApp } from "../../../../lib/api";
+import { mcpSetupConnect, mcpSetupDisconnect, mcpSetupStatus, type SetupApp } from "../../../../lib/api";
 import { Button } from "../../../../ui/Button";
 import { useWorkspace } from "../../store";
 import { Row } from "./parts";
@@ -42,11 +43,11 @@ export function ConnectApps() {
   }, []);
   useEffect(load, [load]);
 
-  const connect = async (app: SetupApp) => {
+  const change = async (app: SetupApp, how: (id: string) => Promise<string>) => {
     setAsking(null);
     setBusy(app.id);
     try {
-      toast(await mcpSetupConnect(app.id));
+      toast(await how(app.id));
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), "failed");
     } finally {
@@ -77,7 +78,7 @@ export function ConnectApps() {
               {app.state !== "missing" &&
                 (asking === app.id ? (
                   <div className="flex gap-1.5">
-                    <Button size="sm" tone="primary" onClick={() => void connect(app)}>
+                    <Button size="sm" tone="primary" onClick={() => void change(app, mcpSetupConnect)}>
                       Connect
                     </Button>
                     <Button size="sm" onClick={() => setAsking(null)}>
@@ -85,15 +86,22 @@ export function ConnectApps() {
                     </Button>
                   </div>
                 ) : (
-                  <Button
-                    size="sm"
-                    {...(app.state === "connected" ? { icon: "check" as const } : {})}
-                    disabled={busy !== null}
-                    // Claude Code is set up by its own command; a file is shown first.
-                    onClick={() => (app.id === "claude-code" ? void connect(app) : setAsking(app.id))}
-                  >
-                    {busy === app.id ? "Connecting…" : app.state === "connected" ? "Connect again" : app.state === "other" ? "Switch to this vault" : "Connect"}
-                  </Button>
+                  <div className="flex gap-1.5">
+                    {app.state !== "ready" && (
+                      <Button size="sm" disabled={busy !== null} aria-label={`Disconnect ${app.label}`} onClick={() => void change(app, mcpSetupDisconnect)}>
+                        Disconnect
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      {...(app.state === "connected" ? { icon: "check" as const } : {})}
+                      disabled={busy !== null}
+                      // Claude Code is set up by its own command; a file is shown first.
+                      onClick={() => (app.id === "claude-code" ? void change(app, mcpSetupConnect) : setAsking(app.id))}
+                    >
+                      {busy === app.id ? "Working…" : app.state === "connected" ? "Connect again" : app.state === "other" ? "Switch to this vault" : "Connect"}
+                    </Button>
+                  </div>
                 ))}
             </li>
           ))}

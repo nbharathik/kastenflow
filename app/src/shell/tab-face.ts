@@ -5,6 +5,7 @@ import { useWebTitles, webTitle } from "../features/browser/titles";
 import { deckTitle, useDecks } from "../features/slides/store";
 import { sourceTitle, useSources } from "../features/sources/store";
 import { draftSpec, isDraft } from "../features/workspace/drafts";
+import { reviewName } from "../features/review-screens/place";
 import { iconOf, titleOf } from "../features/workspace/names";
 import { useWorkspace } from "../features/workspace/store";
 import type { Place } from "../features/workspace/tabs";
@@ -50,12 +51,14 @@ export function tabFace(place: Place, notes: NoteMeta[], boards: readonly BoardI
   // A project's overview and a graph around a page name what they are of.
   if (place.view === "overview") {
     const project = place.path ? noteAt(notes, place.path) : undefined;
-    return { icon: lineIcon("dashboard"), title: project ? `${titleOf(project)} overview` : "Project overview" };
+    // Its page and its other views are one project: the tab stays as it is from one to the next.
+    return project ? { icon: iconOf(project), title: titleOf(project) } : { icon: lineIcon("dashboard"), title: "Project overview" };
   }
   if (place.view === "graph" && place.path) {
     const page = noteAt(notes, place.path);
     return { icon: lineIcon("graph"), title: page ? `Graph · ${titleOf(page)}` : "Graph" };
   }
+  if (place.view === "reviews") return { icon: lineIcon("calendar-check"), title: place.path ? reviewName(place.path, notes) : "Reviews" };
   const nav = findNav(place.view);
   return { icon: lineIcon(nav?.icon ?? "page"), title: nav?.label ?? place.view };
 }

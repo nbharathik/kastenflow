@@ -74,9 +74,10 @@ afterEach(() => {
 async function open(seed: Record<string, string> = { "references.bib": BIB }) {
   const vault: MemoryVault = await sampleVault(seed);
   render(<PdfReader path={PRIMER} />);
-  await screen.findByRole("region", { name: "Page 2" });
-  await within(screen.getByRole("region", { name: "Page 2" })).findByText("Words of page 2.");
-  const bar = screen.getByRole("button", { name: "Clip" });
+  // Of pages longer than the view only the first is drawn.
+  const last = pdf.size.height > 2000 ? 1 : 2;
+  await within(await screen.findByRole("region", { name: `Page ${last}` })).findByText(`Words of page ${last}.`);
+  const bar = screen.getByRole("button", { name: "Clip a figure to the gallery" });
   return { vault, bar };
 }
 

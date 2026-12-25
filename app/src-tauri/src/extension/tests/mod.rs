@@ -12,6 +12,7 @@ mod paper;
 mod routes;
 mod rules;
 mod store;
+mod web;
 
 use std::fs;
 use std::io::{Read, Write};
@@ -91,6 +92,11 @@ impl Door {
     }
 
     pub fn with(setup: Setup) -> Door {
+        Door::lent(setup, |_| {})
+    }
+
+    /// A door the app lends more to: `lend` fills it in before it opens.
+    pub fn lent(setup: Setup, lend: impl FnOnce(&mut Shared)) -> Door {
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/dev-vault");
         let id = ulid_at(Instant::now().millis);
         let vault = std::env::temp_dir().join(format!("kasten-ext-vault-{id}"));
@@ -113,6 +119,7 @@ impl Door {
         built.papers = Some(Box::new(move |draft| {
             for_papers.lock().unwrap().push(draft)
         }));
+        lend(&mut built);
         let shared = Arc::new(built);
         shared.on.store(true, Ordering::Relaxed);
         let runtime = tokio::runtime::Builder::new_multi_thread()

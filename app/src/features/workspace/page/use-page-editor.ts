@@ -77,10 +77,11 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
     },
     [session, body],
   );
+  const onArriving = useCallback((arriving: boolean) => session.expect(arriving), [session]);
   // A page the editor cannot turn into Markdown is not saved, and says so.
   const onSaveFailed = useCallback((words: string, message: string) => session.failEdit(words, message), [session]);
   const [editorReady, setEditorReady] = useState(0);
-  usePageJumps(session.path, editor, editorReady);
+  usePageJumps(session.path, editor, editorReady, bodyRoot);
   /** Where the page is, kept as it scrolls: once it is hidden or gone, its box says 0. */
   const spot = useRef<PageSpot>({ scroll: 0 });
   const onScroll = useCallback(
@@ -141,5 +142,5 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
     },
     [loaded, session, journal, compact, headless, tab, paneId, body],
   );
-  return { body, onBody, onSaveFailed, editorReady, onReady, onScroll };
+  return { body, onBody, onArriving, onSaveFailed, editorReady, onReady, onScroll };
 }

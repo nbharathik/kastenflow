@@ -9,6 +9,7 @@ import type { Command } from "../workspace/overlays/commands";
 import { useBoardPrefs } from "./board-prefs";
 import { boardInFront } from "./canvas/active";
 import type { BoardController } from "./canvas/state/controller";
+import { askBoardTitle } from "./rename-request";
 
 const onBoard = () => Boolean(boardInFront());
 const prefs = () => useBoardPrefs.getState();
@@ -33,6 +34,20 @@ export const BOARD_COMMANDS: Command[] = [
     words: "whiteboard slides talk fullscreen show slideshow",
     when: onBoard,
     run: withBoard(async (board) => (await import("./canvas/state/present")).present(board)),
+  },
+  {
+    id: "board-rename",
+    label: "Board: rename…",
+    words: "whiteboard title name change",
+    when: onBoard,
+    run: withBoard((board) => askBoardTitle(board.path, board.title)),
+  },
+  {
+    id: "board-duplicate",
+    label: "Board: duplicate",
+    words: "whiteboard copy clone",
+    when: onBoard,
+    run: withBoard(async (board) => (await import("./actions")).duplicateBoard(board.path, true)),
   },
   {
     id: "board-outline",

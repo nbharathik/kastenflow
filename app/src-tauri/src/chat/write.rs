@@ -19,7 +19,7 @@ use super::write_prompt::system;
 // What the tests of the prompt reach by this module's path.
 #[cfg(test)]
 pub use super::write_prompt::{AROUND, MOST, Scope, WriteAction};
-pub use super::write_prompt::{WriteRequest, prompt};
+pub use super::write_prompt::{WriteRequest, prompt, skills_for_pages};
 use crate::closing::MAIN;
 use crate::commands::notes::OpenVault;
 
@@ -47,16 +47,18 @@ pub struct Written {
 }
 
 /// Asks `model` for `request`, passing the answer's text to `text` as it
-/// comes; `cancel` stops it, keeping what came.
+/// comes; `cancel` stops it, keeping what came. `skills` is how the user wants
+/// pages written (`skills_for_pages`).
 pub async fn write(
     model: &impl Model,
     request: &WriteRequest,
+    skills: &str,
     text: &(dyn Fn(&str) + Sync),
     cancel: &AtomicBool,
 ) -> Result<Written, String> {
     write_with(
         model,
-        system(request.action),
+        &format!("{}{skills}", system(request.action)),
         prompt(request)?,
         text,
         cancel,
@@ -159,9 +161,12 @@ pub async fn ai_write(
     let model = state
         .model(&kasten, &request.provider, &request.model)
         .await?;
+    let skills = tauri::async_runtime::spawn_blocking(move || skills_for_pages(&kasten))
+        .await
+        .unwrap_or_default();
     let running = state.writes.start(&request.id)?;
     let send = to_window(&app, &request.id);
-    write(&model, &request, &send, running.flag()).await
+    write(&model, &request, &skills, &send, running.flag()).await
 }
 
 /// How a piece of the answer for request `id` reaches the editor: as an

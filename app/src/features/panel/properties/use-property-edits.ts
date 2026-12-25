@@ -40,11 +40,12 @@ function adjustTags(tags: string[], add: string[], remove: string[]): string[] {
 }
 
 /**
- * Properties Kasten keeps for a page's own views: a project's home sections and its saved overview tables.
- * They are changed in those views (Customize, the overview's tables), so the property list does not offer
+ * Properties Kasten keeps for a page's own views: a project's home sections, those of its
+ * overview beside a page with the pages pinned there, and its saved overview tables.
+ * They are changed in those views (Customize, the pins, the overview's tables), so the property list does not offer
  * them as text; they stay in the file as they are.
  */
-export const VIEW_KEYS: ReadonlySet<string> = new Set(["home", "overview"]);
+export const VIEW_KEYS: ReadonlySet<string> = new Set(["home", "overview", "panel_sections", "pinned_pages"]);
 
 /** A note's tags and properties with edits on their way applied, and how
  * to change them: each edit sends just its key and shows at once, rolls

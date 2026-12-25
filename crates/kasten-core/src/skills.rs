@@ -4,14 +4,18 @@
 //! before it writes and follows the active ones. Everything here is made of
 //! the ordinary ops (a project, a tag database, notes and their properties),
 //! so history, undo and the agent modes treat a skill like any other page.
+//! A skill is in use while its Status is `active` or it has none; anything else
+//! switches it off, and a skill that is off is never handed to an agent.
 //! `skills_setup.rs` makes the project, the database and three starter pages;
-//! `skills_input.rs` checks the values of a skill to save.
+//! `skills_input.rs` checks the values of a skill to save; `engine/skills_add.rs` adds
+//! a new one, or makes a page one, for the person.
 
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::Kasten;
 use crate::error::{Error, Result};
+use crate::frontmatter::{Front, set_key_raw, split, yaml_list};
 use crate::history::Actor;
 use crate::note::NoteMeta;
 use crate::ops::{Kind, NewNote, Saved};
@@ -30,8 +34,64 @@ pub const KINDS: [&str; 3] = ["skill", "style", "memory"];
 /// What a skill is for.
 pub const FORS: [&str; 5] = ["pages", "slides", "boards", "diagrams", "any"];
 pub const STATUSES: [&str; 2] = ["active", "draft"];
+/// The property that says when a skill is used, in one line.
+pub const WHEN: &str = "When to use";
+/// The longest line that says what a skill is about, in characters.
+const MOST_ABOUT: usize = 200;
 /// The longest skill text, in bytes.
 pub(crate) const MOST_BODY: usize = 100_000;
+
+/// A skill's name as a command: its title in small letters, with dashes.
+pub fn command_name(title: &str) -> String {
+    crate::slug::slugify(title)
+}
+
+/// Whether a tag, as it may be written (`#Skill`), is the skills' own.
+pub(crate) fn is_skill_tag(tag: &str) -> bool {
+    tag.trim().trim_start_matches('#').eq_ignore_ascii_case(TAG)
+}
+
+/// Text that came from somewhere else (an import, a page clipped from the web), with its skill switched off when it is
+/// one: what others wrote instructs an assistant only once the person has switched it on. Other text stays as it is.
+pub(crate) fn switched_off(text: String) -> String {
+    let parts = split(&text);
+    let Some(tags) = Front::read(parts.prefix).tags.map(|t| t.0) else {
+        return text;
+    };
+    if !tags.iter().any(|t| is_skill_tag(t)) {
+        return text;
+    }
+    let eol = crate::ops::eol_of(&text);
+    let mut off = Map::new();
+    off.insert("Status".to_owned(), json!("draft"));
+    let prefix = crate::props::set_props(parts.prefix, &off, eol).unwrap_or_else(|_| {
+        // Properties that cannot be written: without the tag it is an ordinary page.
+        let rest: Vec<String> = tags.into_iter().filter(|t| !is_skill_tag(t)).collect();
+        let list = (!rest.is_empty()).then(|| yaml_list(&rest));
+        set_key_raw(parts.prefix, "tags", list.as_deref(), eol)
+    });
+    format!("{prefix}{}", parts.body)
+}
+
+/// The first sentence of a page's first words, cut where it is long.
+fn first_words(excerpt: &str) -> String {
+    let text = excerpt.trim();
+    let end = [". ", "! ", "? "]
+        .iter()
+        .filter_map(|stop| text.find(stop).map(|at| at + 1))
+        .min()
+        .unwrap_or(text.len());
+    shortened(&text[..end], MOST_ABOUT)
+}
+
+/// `text` in at most `most` characters, with "…" where it was cut.
+pub fn shortened(text: &str, most: usize) -> String {
+    if text.chars().count() <= most {
+        return text.to_owned();
+    }
+    let cut: String = text.chars().take(most.saturating_sub(1)).collect();
+    format!("{}…", cut.trim_end())
+}
 
 /// A skill as the lists show it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -43,6 +103,12 @@ pub struct Skill {
     #[serde(rename = "for")]
     pub for_: Vec<String>,
     pub status: Option<String>,
+    /// Whether it is in use: its Status is `active`, or it has none.
+    pub active: bool,
+    /// When to use it, as the person wrote it.
+    pub when: Option<String>,
+    /// What it is about in one line: when to use it, else its first sentence.
+    pub about: String,
     /// A `[[link]]` to a page, deck or board that shows the skill at work.
     pub example: Option<String>,
 }
@@ -66,13 +132,22 @@ impl Skill {
             Some(Value::String(one)) if !one.trim().is_empty() => vec![one.trim().to_owned()],
             _ => Vec::new(),
         };
+        let status = text("Status");
+        let when = text(WHEN).map(|w| w.split_whitespace().collect::<Vec<_>>().join(" "));
         Skill {
             id: note.id.clone(),
             path: note.path.clone(),
             title: note.title.clone(),
             kind: text("Kind"),
             for_,
-            status: text("Status"),
+            active: status
+                .as_deref()
+                .is_none_or(|s| s.eq_ignore_ascii_case("active")),
+            status,
+            about: when
+                .as_deref()
+                .map_or_else(|| first_words(&note.excerpt), |w| shortened(w, MOST_ABOUT)),
+            when,
             example: text("Example"),
         }
     }
@@ -110,7 +185,7 @@ impl Kasten {
         Ok(self
             .list()?
             .into_iter()
-            .filter(|n| n.kind != "template" && n.tags.iter().any(|t| t.eq_ignore_ascii_case(TAG)))
+            .filter(|n| n.kind != "template" && n.tags.iter().any(|t| is_skill_tag(t)))
             .collect())
     }
 
@@ -168,9 +243,6 @@ impl Kasten {
         if let Some(kind) = kind {
             filters.push(json!({"key": "Kind", "op": "is", "value": kind}));
         }
-        if filter.active_only {
-            filters.push(json!({"key": "Status", "op": "is_not", "value": "draft"}));
-        }
         let mut notes = apply_view(
             self.skill_notes()?,
             &json!({ "filter": filters }),
@@ -188,7 +260,11 @@ impl Kasten {
             });
             notes = apply_view(notes, &view, schema.as_ref());
         }
-        Ok(notes.iter().map(Skill::of).collect())
+        Ok(notes
+            .iter()
+            .map(Skill::of)
+            .filter(|skill| skill.active || !filter.active_only)
+            .collect())
     }
 
     /// The skill called `reference` (its id, path or title, in any case); none when no skill is.
@@ -248,7 +324,7 @@ impl Kasten {
             if self.find_skill(&checked.title)?.is_none() {
                 checked.new_props()?;
             }
-            self.setup_skills(actor, now)?;
+            self.prepare_skills(actor, now)?;
         }
         let Some(found) = self.find_skill(&checked.title)? else {
             let props = checked.new_props()?;

@@ -5,10 +5,12 @@
 import type { Deck } from "@kasten-slides/wasm";
 import type { ComponentType } from "react";
 
+import type { VoiceHost } from "../voice/voice.ts";
 import type { RehearsalStore } from "../present/rehearsal-store.ts";
 import type { ShowReport } from "../present/show-log.ts";
 import type { PresentSync } from "../present/sync.ts";
 import type { EditorAiHost } from "./ai/ai-host.ts";
+import type { AnimationHost } from "./animation-host.ts";
 import type { BrandHost } from "./brand/brand-host.ts";
 import type { GeneratorLibraryHost, GeneratorRequest, GeneratorResult, GeneratorTrust } from "./code-picture/types.ts";
 import type { ChartTagsHost } from "./chart-sheet/source-host.ts";
@@ -271,6 +273,8 @@ export interface SlidesHost {
   generatorTrust?: GeneratorTrust;
   /** The code pictures kept for every deck ("Save to library", and the library among the templates). Left out, the editor offers no library. */
   generatorLibrary?: GeneratorLibraryHost;
+  /** The living animations of the image store: opened, kept and changed. Left out, a deck shows their stills and the editor offers none. */
+  animations?: AnimationHost;
   /** The scripts saved beside the deck (File, Scripts…): read, saved, run in the host's sandbox, and applied to the deck. Left out, the editor offers no scripts. */
   scripts?: ScriptsHost;
   /**
@@ -426,6 +430,8 @@ export interface SlidesHost {
    * the vault. Left out, they are kept in the page's local storage, the last ten for each deck.
    */
   rehearsals?: RehearsalStore;
+  /** Where what the person says on each slide is kept. Left out, a rehearsal records no voice and "Your voice" is not offered. */
+  voice?: VoiceHost;
   /**
    * Whether the deck is a favourite of the host's (a star beside its name), and how to change that. A host without favourites leaves
    * this out, and the title bar shows no star.

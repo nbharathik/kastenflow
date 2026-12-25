@@ -89,6 +89,12 @@ impl PartKind {
         }
     }
 
+    /// The part called `name`, as its file and the tools spell it: `steps`, `two-by-two`.
+    pub fn named(name: &str) -> Option<PartKind> {
+        let value = serde_json::Value::String(name.trim().to_owned());
+        serde_json::from_value(value).ok()
+    }
+
     /// The most entries it is drawn with: more would be too small to read.
     pub fn most(self) -> usize {
         match self {

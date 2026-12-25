@@ -106,6 +106,14 @@ pub struct DiagramPicture {
     pub bytes: Vec<u8>,
 }
 
+/// A page of the host that slides were made from, as it is now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AgentPage {
+    pub title: String,
+    /// Its Markdown, without the frontmatter.
+    pub markdown: String,
+}
+
 /// What a store is asked to draw.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Draw {
@@ -185,6 +193,12 @@ pub trait Store {
         Ok(())
     }
 
+    /// The page slides of a deck were made from, by its path and its own id, as an assistant may read it. `None` when there
+    /// is none, when it cannot be read, or when an assistant may not: which of those it is is not said.
+    fn page(&mut self, _path: &str, _id: Option<&str>) -> Option<AgentPage> {
+        None
+    }
+
     /// The keys of the bibliography, when the store has one.
     fn references(&mut self) -> Option<Refs> {
         None
@@ -219,6 +233,12 @@ pub trait Store {
     /// Draws a slide, or all of them, as a PNG for the agent to look at. Only a store that has something to draw with can.
     fn draw(&mut self, _deck: &Deck, _what: Draw) -> StoreResult<Drawn> {
         unavailable("Drawing a slide")
+    }
+
+    /// Every slide in one picture, for a build that was just written: a store may give up sooner than for a drawing that
+    /// was asked for, since the build's answer waits for it.
+    fn glance(&mut self, deck: &Deck) -> StoreResult<Drawn> {
+        self.draw(deck, Draw::Grid)
     }
 
     /// Draws a slide before and after a change, side by side, with the changed boxes outlined.

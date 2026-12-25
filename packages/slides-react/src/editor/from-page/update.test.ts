@@ -66,7 +66,7 @@ describe("bringing blocks up to date", () => {
     mine.paragraphs[0]!.runs = [{ t: "my own words" }];
     session.elements.patch({ text: mine as never }, [now().id]);
     pages.edit(PATH, "- one point\n- two better points");
-    await applyReview(session, await reviewSources(session), new Set(), new Map());
+    applyReview(session, await reviewSources(session), new Set());
     expect(lines(now())).toEqual(["my own words", "two points"]);
     expect(await reviewSources(session)).toEqual([]);
   });

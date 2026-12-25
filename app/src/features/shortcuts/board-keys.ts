@@ -1,5 +1,4 @@
-// A whiteboard's own keys and gestures: the board's list (BoardHelp) and the
-// sheet of all keys both read them here.
+// A whiteboard's own keys and gestures, for the sheet of all keys.
 
 import type { KeyTable } from "./sheet";
 
@@ -52,7 +51,7 @@ export const BOARD_KEYS: readonly KeyTable[] = [
       ["Delete", "Take off the board (the note stays)"],
       ["Ctrl+Z, Ctrl+Shift+Z", "Undo, redo"],
       ["Ctrl+A, Shift+drag", "Select all, add to the selection"],
-      ["Ctrl+C, Ctrl+X, Ctrl+V", "Copy, cut and paste, onto this board or another"],
+      ["Ctrl+C, Ctrl+X, Ctrl+V", "Copy, cut and paste, onto any board; a picture, a web address or words from anywhere"],
       ["Ctrl+D", "Duplicate the selection"],
       ["Ctrl+F", "Find a card, sticky or section on the board"],
     ],

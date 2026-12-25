@@ -55,7 +55,9 @@ function readEscapes(target: string): string {
 }
 
 /** A source link's spot: `sources/x.pdf#page=3&highlight=ID`, as highlight
- * cards write it, relative to the note at `from`. Null for other links. */
+ * cards write it, relative to the note at `from`. A note that was moved keeps
+ * its links as they were, and they still find their PDF: a link up and into
+ * `sources/` means the vault's own. Null for other links. */
 export function spotOfLink(href: string, from: string): Spot | null {
   const [target = "", fragment = ""] = href.split("#");
   const decoded = readEscapes(target);
@@ -65,8 +67,10 @@ export function spotOfLink(href: string, from: string): Spot | null {
     if (part === "..") parts.pop();
     else if (part && part !== ".") parts.push(part);
   }
-  const source = parts.join("/");
-  if (!source.startsWith("sources/")) return null;
+  const path = parts.join("/");
+  const moved = /^(?:\.\.\/)+(sources\/.+)$/.exec(decoded)?.[1];
+  const source = path.startsWith("sources/") ? path : moved;
+  if (!source) return null;
   const params = new URLSearchParams(fragment);
   const page = Number(params.get("page"));
   return { source, ...(Number.isInteger(page) && page > 0 ? { page } : {}), ...(params.get("highlight") ? { highlight: params.get("highlight")! } : {}) };

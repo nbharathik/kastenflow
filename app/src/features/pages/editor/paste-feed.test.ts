@@ -18,7 +18,7 @@ function parts(text: string, size: number) {
   const all: Part[] = [feed.first];
   const rests: string[] = [];
   for (;;) {
-    rests.push(feed.rest()?.src ?? "");
+    rests.push(feed.rest()[0]?.src ?? "");
     const part = feed.next(size);
     if (!part) break;
     all.push(part);

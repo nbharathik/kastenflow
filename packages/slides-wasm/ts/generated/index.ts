@@ -35,6 +35,8 @@ export type * from "./Align.ts";
 export type * from "./AlignElements.ts";
 export type * from "./AlignMode.ts";
 export type * from "./Anchor.ts";
+export type * from "./AnimationStart.ts";
+export type * from "./AnimationUse.ts";
 export type * from "./ApplyTemplate.ts";
 export type * from "./ApplyTheme.ts";
 export type * from "./ArchivedSlide.ts";

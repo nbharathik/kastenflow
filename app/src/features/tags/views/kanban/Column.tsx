@@ -10,6 +10,7 @@ import { useFlip } from "../../../../lib/flip";
 import type { PropDef } from "../../../../lib/vault/types";
 import { optionSwatch } from "../../../panel/properties/schemas";
 import type { Column } from "../../model";
+import type { ColumnFoot } from "../types";
 import { columnKey, takesCards } from "./model";
 import { Card } from "./Card";
 import { QuickAdd } from "./QuickAdd";
@@ -25,9 +26,11 @@ interface ColumnProps {
   defs: readonly PropDef[];
   colorBy: PropDef | null;
   today: string;
+  /** More under its cards that is not a note. */
+  foot?: ColumnFoot;
 }
 
-export const BoardColumn = memo(function BoardColumn({ column, def, defs, colorBy, today }: ColumnProps) {
+export const BoardColumn = memo(function BoardColumn({ column, def, defs, colorBy, today, foot }: ColumnProps) {
   const [adding, setAdding] = useState(false);
   const cards = useRef<HTMLUListElement>(null);
   // Cards slide to their place when one is added, moved or dropped; a very
@@ -35,7 +38,7 @@ export const BoardColumn = memo(function BoardColumn({ column, def, defs, colorB
   useFlip(cards, column.notes.length > LONG ? "" : column.notes.map((n) => n.path).join("\n"));
   const takes = takesCards(column.value, def);
   const tone = column.value === null ? null : optionSwatch(column.value, def.options);
-  const count = column.notes.length;
+  const count = column.notes.length + (foot?.count ?? 0);
   const style = tone ? ({ "--col-fg": tone.fg, "--col-bg": tone.bg } as CSSProperties) : undefined;
   return (
     <section
@@ -51,10 +54,11 @@ export const BoardColumn = memo(function BoardColumn({ column, def, defs, colorB
           {count.toLocaleString()}
         </span>
       </header>
-      <ul ref={cards} className={`kasten-kanban-cards${count > LONG ? " is-long" : ""}`} data-cards data-keep-scroll={`column ${columnKey(column.value)}`} aria-label={`Cards in ${column.label}`}>
+      <ul ref={cards} className={`kasten-kanban-cards${column.notes.length > LONG ? " is-long" : ""}`} data-cards data-keep-scroll={`column ${columnKey(column.value)}`} aria-label={`Cards in ${column.label}`}>
         {column.notes.map((note) => (
           <Card key={note.path} note={note} defs={defs} colorBy={colorBy} today={today} />
         ))}
+        {foot && foot.count > 0 && <li className="kasten-kanban-foot">{foot.node}</li>}
         {count === 0 && (
           <li className="kasten-kanban-empty" aria-hidden="true">
             {takes ? "Drop cards here" : "No cards"}

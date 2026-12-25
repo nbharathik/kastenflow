@@ -28,7 +28,7 @@ export interface BlockNow extends Found {
 }
 
 /** What the page says now of the blocks an element was made from; null when the page cannot be read. */
-export async function blockNow(session: Pick<EditorSession, "host">, element: Element): Promise<BlockNow | null> {
+export async function blockNow(session: { host: Parameters<typeof readBody>[0] }, element: Element): Promise<BlockNow | null> {
   const { source } = element;
   const page = source ? await readBody(session.host, source.page) : undefined;
   if (!source || !page) return null;

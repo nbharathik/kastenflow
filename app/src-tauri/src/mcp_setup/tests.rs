@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use super::claude::{add_args, check_add, state_from};
 use super::edit::{Found, Launch, codex_found, codex_merge, json_entry, json_found, json_merge};
 use super::paths::{FileApp, Homes};
-use super::{connect_file, file_info, write_whole};
+use super::{connect_file, disconnect_file, file_info, write_whole};
 
 fn launch() -> Launch {
     Launch {
@@ -44,7 +44,7 @@ impl Drop for Scratch {
 #[test]
 fn json_merge_adds_the_entry_and_keeps_everything_else_in_order() {
     let before = r#"{"theme":"dark","mcpServers":{"other":{"command":"x"}},"zoom":1}"#;
-    let after = json_merge(Some(before), "mcpServers", json_entry(&launch(), false)).unwrap();
+    let after = json_merge(Some(before), "mcpServers", &json_entry(&launch(), false)).unwrap();
     let value: Value = serde_json::from_str(&after).unwrap();
     let keys: Vec<&String> = value.as_object().unwrap().keys().collect();
     assert_eq!(keys, ["theme", "mcpServers", "zoom"]);
@@ -61,14 +61,14 @@ fn json_merge_adds_the_entry_and_keeps_everything_else_in_order() {
 
 #[test]
 fn json_merge_makes_a_file_from_nothing_and_replaces_an_old_entry() {
-    let fresh = json_merge(None, "servers", json_entry(&launch(), true)).unwrap();
+    let fresh = json_merge(None, "servers", &json_entry(&launch(), true)).unwrap();
     assert_eq!(
         serde_json::from_str::<Value>(&fresh).unwrap()["servers"]["kasten"]["type"],
         "stdio"
     );
     let old = r#"{"mcpServers":{"kasten":{"command":"C:\\old\\KastenFlow.exe","args":["--mcp"]}}}"#;
     assert_eq!(json_found(Some(old), "mcpServers", &launch()), Found::Other);
-    let next = json_merge(Some(old), "mcpServers", json_entry(&launch(), false)).unwrap();
+    let next = json_merge(Some(old), "mcpServers", &json_entry(&launch(), false)).unwrap();
     assert_eq!(
         json_found(Some(&next), "mcpServers", &launch()),
         Found::Same
@@ -79,12 +79,12 @@ fn json_merge_makes_a_file_from_nothing_and_replaces_an_old_entry() {
 #[test]
 fn json_merge_leaves_a_file_with_comments_alone() {
     let commented = "{\n  // my servers\n  \"servers\": {}\n}";
-    assert!(json_merge(Some(commented), "servers", json_entry(&launch(), true)).is_err());
+    assert!(json_merge(Some(commented), "servers", &json_entry(&launch(), true)).is_err());
     assert!(
         json_merge(
             Some(r#"{"servers": []}"#),
             "servers",
-            json_entry(&launch(), true)
+            &json_entry(&launch(), true)
         )
         .is_err()
     );
@@ -165,6 +165,37 @@ fn a_file_with_comments_is_not_touched() {
     assert!(connect_file(FileApp::VsCode, &homes, &launch()).is_err());
     assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
     assert!(!file.with_file_name("mcp.json.before-kastenflow").exists());
+}
+
+#[test]
+fn connecting_and_disconnecting_leaves_every_other_byte_as_it_was() {
+    let scratch = Scratch::new("and-back");
+    let homes = scratch.homes();
+    for (app, text) in [
+        (
+            FileApp::Cursor,
+            "{\n\t\"n\" : 1.50,\n\t\"mcpServers\": {\n\t\t\"other\": {\"command\": \"x\"}\n\t}\n}",
+        ),
+        (
+            FileApp::Codex,
+            "# mine\nmodel = \"o4\"   # the good one\n\n[mcp_servers.other]\ncommand = \"y\"\n",
+        ),
+    ] {
+        let file = app.file(&homes);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, text).unwrap();
+        connect_file(app, &homes, &launch()).unwrap();
+        assert_eq!(file_info(app, &homes, &launch()).state, "connected");
+        let said = disconnect_file(app, &homes).unwrap();
+        assert!(said.starts_with("Disconnected"), "{said}");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+        assert_eq!(file_info(app, &homes, &launch()).state, "ready");
+        assert!(
+            disconnect_file(app, &homes)
+                .unwrap()
+                .contains("not connected")
+        );
+    }
 }
 
 /// Every way the entry is written, merged: one `kasten` server is left, the other servers and lines stay, and a second run changes nothing.

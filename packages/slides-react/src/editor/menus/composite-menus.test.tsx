@@ -39,7 +39,7 @@ describe("the Insert menu", () => {
     expect(row(/^Insert gallery/).textContent).toMatch(/Ctrl\+\/|⌘\//);
     expect(itemsOf(/^Text & content/)).toEqual(["Text box", "Formula", "Code block", "Citation…", "Emoji…"]);
     // A web page is also last under Media, besides under Pages & links.
-    expect(itemsOf(/^Media/)).toEqual(["Image from computer…", "Image from the gallery…", "Audio…", "Video…", "Icon…", "Web page…"]);
+    expect(itemsOf(/^Media/)).toEqual(["Image from computer…", "Image from the gallery…", "Animation…", "Audio…", "Video…", "Icon…", "Web page…"]);
     expect(itemsOf(/^Data/)).toEqual(["Table…", "Chart", "Line chart", "Pie chart", "Token probabilities"]);
     // A page of the vault only where the host has pages.
     expect(itemsOf(/^Pages & links/)).toEqual(["Web page…", "Insert link…", "QR code"]);

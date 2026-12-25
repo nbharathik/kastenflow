@@ -7,7 +7,7 @@ import { type ReviewRow, applyReview, reviewElement } from "../sources/review.ts
 import { TextButton } from "../ui/Button.tsx";
 import { Dialog } from "../ui/Dialog.tsx";
 import { type Piece, readable, readableElement, wordDiff } from "./diff.ts";
-import { updateOperations } from "./update.ts";
+import { blockNow, isBlock, updateOperations } from "./update.ts";
 import "./from-page.css";
 
 function Side({ label, pieces, mark: Mark }: { label: string; pieces: readonly Piece[]; mark: "ins" | "del" }): JSX.Element {
@@ -54,14 +54,14 @@ export function PageChangesDialog({ session, onClose }: DialogProps): JSX.Elemen
     if (!row || busy) return;
     setBusy(true);
     try {
-      if (update && row.block) {
-        const operations = await updateOperations(session, row.slide, row.element, row.block);
+      const now = update && element && isBlock(element) ? await blockNow(session, element) : null;
+      if (now && element) {
+        const operations = await updateOperations(session, slide, element.id, now);
         const done = operations.length > 0 ? session.run(() => session.core.applyBatch(operations)) : undefined;
         if (operations.length === 0) session.host.notify?.("This could not be updated. Drag it from the page again.", "failed");
         else if (done) session.host.notify?.("Updated from the page.");
       } else {
-        const choice = update ? "replace" : "keep";
-        await applyReview(session, [{ ...row, state: "edited" }], new Set(), new Map([[row.key, choice]]));
+        applyReview(session, [{ ...row, state: "edited" }], new Set(update ? [row.key] : []));
         if (update) session.host.notify?.("Updated from the page.");
       }
       onClose();

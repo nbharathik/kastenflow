@@ -92,8 +92,16 @@ fn the_tool_is_listed_like_the_others_and_needs_a_note() {
         .iter()
         .find(|s| s.name == "deck_from_note")
         .expect("listed");
-    assert_eq!(tool.input_schema["required"], json!(["note"]));
-    for key in ["note", "include_linked", "theme", "title", "project"] {
+    // One of `note` and `notes` is asked for, which a schema cannot say in a way every client reads.
+    assert_eq!(tool.input_schema["required"], Value::Null);
+    for key in [
+        "note",
+        "notes",
+        "include_linked",
+        "theme",
+        "title",
+        "project",
+    ] {
         assert!(tool.input_schema["properties"][key].is_object(), "{key}");
     }
     assert!(tool.description.contains("speaker notes") && tool.description.contains("lint"));
@@ -102,6 +110,8 @@ fn the_tool_is_listed_like_the_others_and_needs_a_note() {
     assert!(none.contains("No note called"), "{none}");
     let empty = call(&k, &s, "deck_from_note", json!({"note": " "})).unwrap_err();
     assert!(empty.contains("`note`"), "{empty}");
+    let neither = call(&k, &s, "deck_from_note", json!({})).unwrap_err();
+    assert!(neither.contains("`note`"), "{neither}");
 }
 
 #[test]
@@ -603,6 +613,298 @@ fn the_tool_lists_draft_and_storyboard() {
     for key in ["draft", "split", "storyboard"] {
         assert!(tool.input_schema["properties"][key].is_object(), "{key}");
     }
-    assert_eq!(tool.input_schema["required"], json!(["note"]));
     assert!(tool.description.contains("draft: true"));
+}
+
+#[test]
+fn each_section_is_shown_as_what_it_is() {
+    let (v, k, s) = open();
+    let note = "---
+title: Lanes
+---
+## How a lane is made
+
+1. Count the riders
+2. Draw the lane
+3. Paint it
+
+## Less is more
+
+> Less is more. \u{2014} Mies
+
+## What it costs
+
+Most of it is kerbs.
+
+| Part | Cost |
+|---|---|
+| Kerbs | 400 |
+| Paint | 90 |
+
+## The wheel
+
+The wheel.
+";
+    fs::write(v.0.join("library/lanes.md"), note).unwrap();
+    let k2 = Kasten::open(&v.0).unwrap();
+    drop(k);
+    let made = call(&k2, &s, "deck_from_note", json!({"note": "Lanes"})).unwrap();
+    let done = &made["result"];
+    let deck = deck_at(&v, done["deck"].as_str().unwrap());
+    let layouts: Vec<&str> = deck.slides.iter().map(|s| s.layout.as_str()).collect();
+    assert_eq!(
+        layouts,
+        ["title", "title-only", "quote", "table", "section"]
+    );
+    let table = deck.slides[3]
+        .elements
+        .iter()
+        .find_map(|e| match e {
+            Element::Table(t) => Some(t),
+            _ => None,
+        })
+        .expect("a table");
+    assert_eq!(table.rows.len(), 3);
+    assert_eq!(table.rows[1].cells[0].text.plain_text(), "Kerbs");
+    assert_eq!(deck.slides[3].notes, "Most of it is kerbs.");
+    assert_eq!(done["lint"]["errors"], json!(0), "{}", done["lint"]);
+}
+
+// ---- several notes
+
+/// The commits of the vault, to see that nothing was written.
+fn newest(k: &Kasten) -> String {
+    k.log(None, 1).unwrap()[0].id.clone()
+}
+
+#[test]
+fn one_note_the_agent_may_not_read_refuses_the_whole_call_and_nothing_is_quoted_or_made() {
+    let (v, k, s) = open();
+    // Files that are there and that no agent may read: in a hidden folder, and beside the vault.
+    fs::create_dir_all(v.0.join(".private")).unwrap();
+    fs::write(
+        v.0.join(".private/secret.md"),
+        "## Salaries\n\n- Forty-two thousand\n",
+    )
+    .unwrap();
+    let drafted = draft_of(&k, &s);
+    let before = newest(&k);
+    for refused in [
+        "No such note",
+        ".private/secret.md",
+        "../secret.md",
+        "library/../.private/secret.md",
+    ] {
+        for more in [
+            json!({}),
+            json!({"draft": true}),
+            json!({"storyboard": drafted}),
+        ] {
+            // Whichever place it has in the list.
+            for notes in [
+                json!(["Retrieval talk", "Method notes", refused]),
+                json!([refused, "Retrieval talk"]),
+            ] {
+                let mut args = more.clone();
+                args["notes"] = notes;
+                let error = call(&k, &s, "deck_from_note", args.clone()).unwrap_err();
+                for words in ["Salaries", "Forty-two", "Models know", "One machine"] {
+                    assert!(!error.contains(words), "{args}: {error}");
+                }
+                // What one page is refused with is what several are.
+                let mut alone = more.clone();
+                alone["note"] = json!(refused);
+                assert_eq!(
+                    error,
+                    call(&k, &s, "deck_from_note", alone).unwrap_err(),
+                    "{args}"
+                );
+            }
+        }
+    }
+    assert_eq!(newest(&k), before, "nothing was written");
+    assert!(!v.0.join("library/retrieval-talk.deck").exists());
+}
+
+#[test]
+fn a_list_of_one_note_is_the_same_as_naming_it() {
+    let (_v, k, s) = open();
+    for more in [json!({"draft": true}), json!({"title": "The talk"})] {
+        let run = |key: &str, value: Value| {
+            let mut args = more.clone();
+            args[key] = value;
+            let mut done = call(&k, &s, "deck_from_note", args).unwrap()["result"].clone();
+            // The second deck of a name has a path of its own.
+            for key in ["deck", "hash"] {
+                done.as_object_mut().unwrap().remove(key);
+            }
+            done
+        };
+        let named = run("note", json!("Retrieval talk"));
+        assert_eq!(named, run("notes", json!(["Retrieval talk"])));
+        assert_eq!(
+            named,
+            run(
+                "notes",
+                json!(["Retrieval talk", "library/retrieval-talk.md"])
+            ),
+            "a note named twice is used once"
+        );
+    }
+}
+
+#[test]
+fn several_notes_are_one_deck_with_a_section_for_each() {
+    let (v, k, s) = open();
+    let made = call(
+        &k,
+        &s,
+        "deck_from_note",
+        json!({"notes": ["Method notes", "Retrieval talk"]}),
+    )
+    .unwrap();
+    let done = &made["result"];
+    assert_eq!(
+        done["from"],
+        json!(["library/method-notes.md", "library/retrieval-talk.md"])
+    );
+    assert_eq!(done["title"], json!("Method notes"));
+    assert_eq!(done["pictures"], json!(1));
+    let deck = deck_at(&v, done["deck"].as_str().unwrap());
+    let sections: Vec<String> = deck
+        .slides
+        .iter()
+        .filter(|slide| slide.layout == "section")
+        .map(|slide| words(&slide.elements[0]))
+        .collect();
+    assert_eq!(sections, ["Method notes", "Retrieval talk"]);
+    assert_eq!(done["lint"]["errors"], json!(0), "{}", done["lint"]);
+}
+
+#[test]
+fn several_notes_draft_one_storyboard_and_each_slide_remembers_its_own_note() {
+    let (v, k, s) = open();
+    let notes = json!(["Method notes", "Retrieval talk"]);
+    let drafted = call(
+        &k,
+        &s,
+        "deck_from_note",
+        json!({"notes": notes, "draft": true}),
+    )
+    .unwrap()["result"]
+        .clone();
+    assert_eq!(
+        drafted["notes"],
+        json!(["library/method-notes.md", "library/retrieval-talk.md"])
+    );
+    let entries = drafted["entries"].as_array().unwrap().clone();
+    let all: Vec<(&str, &str)> = entries
+        .iter()
+        .map(|e| {
+            (
+                e["title"].as_str().unwrap(),
+                e["sources"][0]["page"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    let (method, talk) = ("library/method-notes.md", "library/retrieval-talk.md");
+    assert_eq!(
+        all,
+        [
+            ("Method notes", method),
+            ("Setup", method),
+            ("Analysis", method),
+            ("Retrieval talk", talk),
+            ("Why retrieval?", talk),
+            ("The pipeline", talk),
+            ("References", talk),
+        ],
+        "a section slide for each note, which says the words before its first heading"
+    );
+    assert_eq!(entries[0]["layout"], json!("section"));
+    assert_eq!(entries[0]["point"], json!("How the runs were made."));
+    let made = call(
+        &k,
+        &s,
+        "deck_from_note",
+        json!({"notes": notes, "storyboard": entries, "title": "Both"}),
+    )
+    .unwrap();
+    let done = &made["result"];
+    assert_eq!(
+        done["pictures"],
+        json!(1),
+        "found beside the note it is in: {done}"
+    );
+    let deck = deck_at(&v, done["deck"].as_str().unwrap());
+    let kept: Vec<(String, String)> = deck
+        .slides
+        .iter()
+        .flat_map(|slide| &slide.elements)
+        .filter_map(|e| e.base().source.as_ref())
+        .filter(|source| source.sync)
+        .map(|source| {
+            (
+                source.page.clone(),
+                source.section.clone().unwrap_or_default(),
+            )
+        })
+        .collect();
+    for (page, section) in [
+        (method, "Setup"),
+        (method, "Analysis"),
+        (talk, "Why retrieval?"),
+    ] {
+        assert!(
+            kept.contains(&(page.to_owned(), section.to_owned())),
+            "{section} in {kept:?}"
+        );
+    }
+}
+
+#[test]
+fn several_notes_of_one_project_are_called_after_it_and_what_cannot_be_meant_is_refused() {
+    let (v, k, s) = open();
+    drop(k);
+    let folder = v.0.join("projects/photo-organiser/pages");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        folder.join("first-part.md"),
+        "---\ntitle: First part\n---\n## One\n\n- a\n",
+    )
+    .unwrap();
+    fs::write(
+        folder.join("second-part.md"),
+        "---\ntitle: Second part\n---\n## Two\n\n- b\n",
+    )
+    .unwrap();
+    let k = Kasten::open(&v.0).unwrap();
+    let project = k
+        .read("projects/photo-organiser/_project.md")
+        .unwrap()
+        .meta
+        .title;
+    let drafted = call(
+        &k,
+        &s,
+        "deck_from_note",
+        json!({"notes": ["First part", "Second part"], "draft": true}),
+    )
+    .unwrap();
+    assert_eq!(drafted["result"]["title"], json!(project));
+    for (args, said) in [
+        (
+            json!({"note": "First part", "notes": ["Second part"]}),
+            "not both",
+        ),
+        (json!({"notes": []}), "`note`"),
+        (
+            json!({"notes": ["First part", "Second part"], "include_linked": true}),
+            "`include_linked`",
+        ),
+        (json!({"notes": vec!["First part"; 21]}), "at most 20"),
+    ] {
+        let error = call(&k, &s, "deck_from_note", args).unwrap_err();
+        assert!(error.contains(said), "{error}");
+    }
 }

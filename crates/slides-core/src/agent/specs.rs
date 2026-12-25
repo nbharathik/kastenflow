@@ -56,8 +56,6 @@ const HIDDEN: &[&str] = &[
     // A storyboard is drafted and edited by a person in the editor; an assistant makes slides with `add_slide` (or `deck_from_note`).
     "add_storyboard_slides",
     "acknowledge_source",
-    // The slides of a talk follow its page when the person says so, beside the page.
-    "update_talk_slides",
     // The spelling check's word list and the deck's font files are the editor's own dialogs.
     "set_dictionary",
     "set_deck_fonts",
@@ -69,6 +67,9 @@ const HIDDEN: &[&str] = &[
     "grow_part",
     "rearrange_slide",
     "split_slide",
+    // Brings slides up to date with their page, which the store reads: a step of `update_elements` that `get_deck` names
+    // when there is something to update.
+    "update_talk_slides",
 ];
 
 /// Whether `name` is an operation that is not a tool of its own (see `HIDDEN`): it works inside

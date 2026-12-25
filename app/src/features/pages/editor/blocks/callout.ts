@@ -11,6 +11,7 @@ import { wrapIn } from "@milkdown/kit/prose/commands";
 import { $command, $nodeSchema, $remark } from "@milkdown/kit/utils";
 
 import type { RemarkProcessor } from "../remark-context";
+import { keepUnderHeader } from "./list-item";
 import { containsLineBreak, eachParent, type MdNode } from "./mdast";
 import { inlineMarkdown, isBlankBody, titleIn, titleMarkdown } from "./titles";
 
@@ -111,7 +112,6 @@ function toCallout(quote: MdNode, src: string, processor: RemarkProcessor): MdNo
   };
 }
 
-
 const header = (node: MdNode, _parent: unknown, state: Parameters<typeof titleMarkdown>[1], info: unknown) => calloutHeader(node as unknown as CalloutAttrs, titleMarkdown(node, state, info, " ", "\n"));
 
 export const remarkCallout = $remark("kastenCallout", () => function (this: RemarkProcessor) {
@@ -119,7 +119,7 @@ export const remarkCallout = $remark("kastenCallout", () => function (this: Rema
   (data.toMarkdownExtensions ??= []).push({
     handlers: { calloutHeader: header },
     // The header and the first body line are one paragraph in Markdown terms.
-    join: [(left: MdNode) => (left.type === "calloutHeader" ? 0 : undefined)],
+    join: [keepUnderHeader],
   });
   return (tree: unknown, file: { value?: unknown }) => {
     const src = String(file.value ?? "");

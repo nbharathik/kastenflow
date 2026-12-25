@@ -58,6 +58,10 @@
   min-width: 130px;
   flex: 0 1 auto;
 }
+/* Where room is short the name gives way, never a button: its word would lie over the next one. */
+.ks-editor .ks-titlebar > .ks-btn {
+  flex: none;
+}
 /* The menus sit in the same row as the name, after it. */
 .ks-editor .ks-titlebar .ks-menubar {
   flex: none;
@@ -289,7 +293,7 @@
 }
 
 /* A narrow editor, in two steps: the assistant and the exports keep only their marks, then Present does. */
-@container ks-titlebar (max-width: 1010px) {
+@container ks-titlebar (max-width: 1130px) {
   .ks-title-word,
   .ks-title-ai .ks-btn-text {
     display: none;
