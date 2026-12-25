@@ -129,7 +129,8 @@ fn checked(input: ProviderInput) -> Result<Provider, String> {
 /// Adds the provider, or replaces the one of the same name where it is.
 /// `key`: None leaves a stored key alone, empty deletes it, anything else
 /// is stored. The key goes first, so a keychain that refuses it changes
-/// nothing.
+/// nothing. A key kept for the address the provider had before is forgotten:
+/// nothing would lead to it any more, not even removing the provider.
 pub fn save(
     kasten: &Kasten,
     keys: &dyn KeyStore,
@@ -144,11 +145,22 @@ pub fn save(
     }
     let mut config = kasten.config();
     let providers = &mut config.ai.providers;
-    match providers.iter_mut().find(|p| p.name == provider.name) {
-        Some(existing) => *existing = provider,
-        None => providers.push(provider),
-    }
+    let place = providers.iter().position(|p| p.name == provider.name);
+    let before = match place {
+        Some(at) => Some(std::mem::replace(&mut providers[at], provider.clone())),
+        None => {
+            providers.push(provider.clone());
+            None
+        }
+    };
     kasten.set_config(config).map_err(|e| e.to_string())?;
+    if let Some(before) = before
+        && address::origin_of(&before).ok() != address::origin_of(&provider).ok()
+    {
+        address::forget_key(keys, &before).map_err(|e| {
+            format!("Saved, but the key for the address before is still in the keychain: {e}")
+        })?;
+    }
     Ok(list(kasten, keys))
 }
 
