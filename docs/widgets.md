@@ -16,7 +16,7 @@ Nothing in a widget is code. Opening a page with one changes nothing, reaches no
 
 - The first line is the **part**: its kind, a colon and its title. A part without a title is the kind alone.
 - The lines under it are its **settings**: a name, a colon and a value. A value is the rest of the line as it stands; it needs no quotation marks.
-- A setting that can stand more than once (`row`, `option`, `step`, `zone`) has a line for each.
+- A setting that can stand more than once (`row`, `option`, `step`, `zone`, `ask`) has a line for each.
 - A part can hold parts. Each begins with `- `, and what belongs to it is two spaces further in.
 - Kinds and names of settings may be written in capitals. Empty lines and lines that begin with `#` are kept and mean nothing.
 
@@ -67,8 +67,11 @@ A change to a value changes only that value's bytes. A setting that is not known
 | `field` | A number, words or a day to type | `value`, `type` (number, text, day), `unit`, `hint` |
 | `steps` | A list to tick off | `step`, `done` (`1, 3`), `numbered` |
 | `sum` | A value worked out from the others | `formula`, `unit`, `decimals`, `note`, `size` |
+| `form` | Fields for the properties of a tag; each answer becomes a page | `tag`, `ask` (one line for each, `author (required)`), `body`, `help` |
 
-`yes` and `no` are the two values of `seconds`, `date`, `ask`, `edit` and `numbered`.
+`yes` and `no` are the two values of `seconds`, `date`, `ask`, `edit`, `body` and `numbered`.
+
+**A form** needs `tag`. It asks for the title first and, with `body: yes`, for the page's text last. A property the tag does not have stays in the lines, and the form says so. What is typed and not added yet is kept by the app, not in the page. See [Add pages with a form](databases.md#add-pages-with-a-form).
 
 **Rows** are `columns: Month | Hours` and a `row: October | 12` for each, or `table: Expenses` for the first table under that heading of the page (`table: 2` for the second table of the page). A `|` inside a cell is written `\|`.
 

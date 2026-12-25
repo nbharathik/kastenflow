@@ -157,6 +157,32 @@ The order is saved with the view and shown to everyone who opens it; each move h
 **Undo**. Add a sort and the order is set aside (and comes back when you remove the
 sort).
 
+## Add pages with a form
+
+For a reading log, expenses, contacts or lab samples: a form asks for the properties you
+choose, in your order, and makes one page of each answer. The arrow beside **New** has
+**New with a form…**; the tag's **More** menu has **Forms…**, and Ctrl+K has **New with a
+form…** for all of them.
+
+- The first time, a page such as "Reading log form" is made and opens with its settings:
+  the tag, one line of help, a switch for each property, **Required**, and whether to ask
+  for the page's text. Drag a property, or press **Alt** with an arrow key, to move it.
+  The sliders button at the form's top right opens them again.
+- Fill it in with the keys: **Tab** goes to the next field, **Enter** adds the page and the
+  first field is ready for the next one. In the text, Enter is a new line and
+  **Ctrl+Enter** adds; Ctrl+Enter adds from anywhere. In a list of choices ↓ and ↑ mark
+  one and Enter takes it. A day is typed as you say it ("2 oct", "tomorrow"): Enter takes
+  it, Enter again adds.
+- Each entry is one new page with the tag, one change with **Undo**. A form in a project
+  files its pages there.
+- What does not fit is said at its field, and nothing is written until it does. What you
+  typed stays: when the tab or the window is closed, and when the page could not be saved.
+- The form is a page like any other. Pin it in the sidebar, choose it as the place of a
+  quick note, or show it in another page with `![[Reading log form]]`, where it can be
+  filled in too. A page can also hold a form among other things: type **/form**.
+- When a property a form asks for is renamed or deleted, the form still opens, says which
+  one is gone, and offers to use another or take it out.
+
 ## Paste from a spreadsheet
 
 Copy cells in Excel, Google Sheets or Numbers (or any tab- or comma-separated text),

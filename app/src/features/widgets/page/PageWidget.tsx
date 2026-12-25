@@ -11,12 +11,14 @@ import type { WidgetOpen, WidgetSpec } from "../../pages/editor/links";
 import { Popup } from "../../pages/page/Popup";
 import { liveBlocks } from "../ask/live-blocks";
 import { change } from "../model/change";
+import { read } from "../model/read";
 import type { WidgetHost } from "../view/host";
 import { WidgetView } from "../view/WidgetView";
 import { TextOfWidget } from "./TextOfWidget";
 
 const WidgetSettings = lazy(() => import("../settings/WidgetSettings").then((m) => ({ default: m.WidgetSettings })));
 const AskBlock = lazy(() => import("../ask/AskBlock").then((m) => ({ default: m.AskBlock })));
+const FormSetup = lazy(() => import("../../forms/FormSetup").then((m) => ({ default: m.FormSetup })));
 
 /** The page around a widget that a model is told of, on each side of it. */
 const AROUND = 2000;
@@ -41,13 +43,15 @@ export function PageWidget({ spec, path, title }: { spec: WidgetSpec; path: stri
     () => ({
       place: "page",
       editable: spec.editable,
+      fills: spec.editable || spec.path !== undefined,
+      settings: spec.editable ? () => setOpen("settings") : spec.path === undefined ? undefined : () => void import("../../forms/open").then((m) => m.openForm(spec.path!, "setup")),
       pagePath: path,
       pageBody: () => latest.current.body(),
       change: (at, changes, how) => write(change(lines.current, at, changes), how?.gather),
       source: () => lines.current,
       replace: (source) => write(source),
     }),
-    [spec.editable, path, write],
+    [spec.editable, spec.path, path, write],
   );
   const close = useCallback(() => setOpen(null), []);
   /** Closes it with the block picked: the page would otherwise take the keys with its caret somewhere else. */
@@ -57,17 +61,27 @@ export function PageWidget({ spec, path, title }: { spec: WidgetSpec; path: stri
   }, []);
   const asks = liveBlocks();
 
+  // A form is set up where it stands, not in a popup over it.
+  const form = useMemo(() => (/^\s*form\b/im.test(spec.source) ? read(spec.source).part : null), [spec.source]);
+  const setup = open === "settings" && spec.editable && form?.kind === "form";
+
   if (open === "text") return <TextOfWidget source={spec.source} onDone={(source) => (write(source), leave())} onCancel={leave} />;
   return (
     <div className={`kasten-page-widget${open ? " is-open" : ""}`}>
-      <WidgetView source={spec.source} host={host} />
+      {setup ? (
+        <Suspense fallback={<div className="kasten-widget-coming" aria-hidden="true" />}>
+          <FormSetup part={form} host={host} onDone={close} onText={() => setOpen("text")} />
+        </Suspense>
+      ) : (
+        <WidgetView source={spec.source} host={host} />
+      )}
       {spec.editable && (
         <div className="kasten-widget-tools">
           {asks && <IconButton size="sm" icon="sparkle" label="Change it by asking" onClick={() => setOpen("ask")} />}
-          <IconButton ref={settingsButton} size="sm" icon="sliders" label="Widget settings" aria-haspopup="dialog" aria-expanded={open === "settings"} onClick={() => setOpen((was) => (was === "settings" ? null : "settings"))} />
+          <IconButton ref={settingsButton} size="sm" icon="sliders" label={form?.kind === "form" ? "Set up this form" : "Widget settings"} aria-haspopup={form?.kind === "form" ? undefined : "dialog"} aria-expanded={open === "settings"} onClick={() => setOpen((was) => (was === "settings" ? null : "settings"))} />
         </div>
       )}
-      {open === "settings" && spec.editable && (
+      {open === "settings" && !setup && spec.editable && (
         // Outside the popup, so that the first field is there when it takes the keys.
         <Suspense fallback={null}>
           <Popup label="Widget settings" className="kasten-widget-settings" anchor={settingsButton} onClose={leave}>

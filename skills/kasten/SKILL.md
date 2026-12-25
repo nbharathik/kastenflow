@@ -108,6 +108,7 @@ they go together, or with tools' names for their arguments. Then call them with
 - Many changes at once: `batch`
 - Pages by blocks: `read_page_blocks`, `edit_page`
 - Small live blocks in a page (counter, clock, countdown, progress, list of tasks, habit, chart, calculator): `widget` with an action of list, add, change, remove or help. Use help when not sure how one is written.
+- A form for a tag (reading log, expenses, contacts) is a page with a `widget` of the kind `form`: `form`, then `tag: reading-log`, an `ask: author` line for each property in order (`ask: author (required)`), `help:` for one line of help, `body: yes` to ask for the text. The person fills it in; to add entries yourself, create the pages with the tag and its properties.
 - Sub-pages: `set_parent`, `reorder_children`, `split_page`
 - Projects: `project_outline`, `create_project`, `set_project_state`, `list_setups`, `save_project_setup`
 - Tags and templates: `update_tag_schema`, `rename_tag`, `set_tag_views`, `set_view_order`, `create_template`, `update_template`

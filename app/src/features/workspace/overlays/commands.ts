@@ -83,6 +83,7 @@ const shell = () => useShell.getState();
 
 export const COMMANDS: Command[] = [
   { id: "new-page", label: "New page", words: "create add", run: () => newPageHere() },
+  { id: "form", label: "New with a form…", words: "add entry tag database properties fill in log expenses contacts survey", run: () => void import("../../forms/open").then((m) => m.chooseForm()) },
   { id: "back", label: "Back", words: "go to previous page before return history", when: canStepBack, run: stepBack },
   { id: "forward", label: "Forward", words: "go to next page again history", when: canStepForward, run: stepForward },
   { id: "templates", label: "New page from a template…", words: "template gallery travel trip meeting recipe budget plan spec", run: () => shell().openGallery({}) },
