@@ -155,18 +155,18 @@ await page.waitForTimeout(1200);
 results.push({ ...(await measure("pan at 100%", () => wheel(3000, 14, 9))), zoom: await zoom() });
 
 /** The centre of a node of this kind nearest the middle of the view. */
-async function nodeNearCentre(selector) {
+async function nodeNearCentre(selector, atLeast = 40) {
   return page.evaluate(
-    ([selector, centre]) => {
+    ([selector, centre, atLeast]) => {
       let best = null;
       for (const el of document.querySelectorAll(selector)) {
         const r = el.getBoundingClientRect();
         const d = Math.hypot(r.x + r.width / 2 - centre.x, r.y + r.height / 2 - centre.y);
-        if (r.width > 40 && (!best || d < best.d)) best = { d, x: r.x + r.width / 2, y: r.y + Math.min(20, r.height / 2) };
+        if (r.width > atLeast && (!best || d < best.d)) best = { d, x: r.x + r.width / 2, y: r.y + Math.min(20, r.height / 2) };
       }
       return best;
     },
-    [selector, centre],
+    [selector, centre, atLeast],
   );
 }
 
@@ -181,7 +181,7 @@ await page.locator(".kasten-board").focus();
 await page.keyboard.press("Shift+Digit1");
 await page.waitForTimeout(500);
 await page.keyboard.press("Control+a");
-const any = await nodeNearCentre(".react-flow__node-card");
+const any = await nodeNearCentre(".react-flow__node-card", 4);
 if (any) results.push({ ...(await measure("drag everything, all in view", () => drag(any, 3000))), zoom: await zoom() });
 results.push({ ...(await measure("choose everything and let go", async () => {
   for (let i = 0; i < 6; i++) {

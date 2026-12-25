@@ -5,6 +5,7 @@
 import { useReactFlow } from "@xyflow/react";
 import { useEffect } from "react";
 
+import { motionMs } from "../../../../lib/motion";
 import { usePlaceRequests, takeBoardNode } from "../../../workspace/place-requests";
 import { useWorkspace } from "../../../workspace/store";
 import type { BoardController } from "../state/controller";
@@ -22,7 +23,7 @@ export function useLinkedNode(board: BoardController): void {
       return;
     }
     select(board.store, [request.node]);
-    const frame = requestAnimationFrame(() => void flow.fitView({ nodes: [{ id: request.node }], padding: 0.3, maxZoom: 1, duration: 250 }));
+    const frame = requestAnimationFrame(() => void flow.fitView({ nodes: [{ id: request.node }], padding: 0.3, maxZoom: 1, duration: motionMs(240) }));
     return () => cancelAnimationFrame(frame);
   }, [waiting, board, flow]);
 }
