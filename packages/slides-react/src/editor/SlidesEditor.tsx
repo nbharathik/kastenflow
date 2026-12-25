@@ -25,6 +25,7 @@ import { RecoveryHost } from "./recovery/RecoveryHost.tsx";
 import { DeckFonts } from "./fonts/DeckFonts.tsx";
 import { EditorWebPreview } from "./preview/EditorWebPreview.tsx";
 import { EditorSession, type SessionOptions } from "./session/session.ts";
+import { StageFoot } from "./stage-foot/StageFoot.tsx";
 import { followTitle } from "./titlebar/follow-title.ts";
 import { TitleBar } from "./titlebar/TitleBar.tsx";
 import { Toolbar } from "./toolbar/Toolbar.tsx";
@@ -259,6 +260,7 @@ export function Workspace({ session, ui, className = "ks-editor", theme, autoFoc
             {view.galleryOpen && view.view === "edit" ? <Gallery.Part session={session} ui={ui} /> : null}
             <main className="ks-center">
               {view.view === "edit" ? <SlideCanvas session={session} ui={ui} /> : null}
+              {view.view === "edit" ? <StageFoot session={session} ui={ui} /> : null}
               {view.view === "outline" ? <Outline.Part session={session} ui={ui} /> : null}
               {view.view === "grid" ? <Grid.Part session={session} ui={ui} /> : null}
               {view.view === "edit" ? <NotesPane session={session} ui={ui} /> : null}

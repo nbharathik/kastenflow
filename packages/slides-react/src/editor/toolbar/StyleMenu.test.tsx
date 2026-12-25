@@ -2,6 +2,7 @@ import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { chromeOf } from "../chrome/chrome.ts";
 import { runCommand } from "../commands/index.ts";
 import { styleNames } from "../commands/text-style.ts";
 import { textBox } from "../factory.ts";
@@ -13,6 +14,7 @@ afterEach(cleanup);
 
 async function withBox() {
   const editor = await openEditor();
+  chromeOf(editor.ui).setFormatBar(true);
   render(<Toolbar session={editor.session} ui={editor.ui} />);
   const [id] = editor.session.elements.insert([textBox({ x: 40, y: 40, w: 400, h: 80 }, "Hello world")]) as [string];
   act(() => editor.session.select([id]));
@@ -30,6 +32,7 @@ async function open() {
 describe("the text style list", () => {
   it("is not in the bar with nothing to format, and shows the style the box is set in", async () => {
     const editor = await openEditor();
+    chromeOf(editor.ui).setFormatBar(true);
     render(<Toolbar session={editor.session} ui={editor.ui} />);
     act(() => editor.session.select([]));
     expect(screen.queryByRole("button", { name: "Text style" })).toBeNull();
@@ -43,10 +46,10 @@ describe("the text style list", () => {
     const names = styleNames(session.deck.theme);
     expect(names.slice(0, 4)).toEqual(["title", "subtitle", "display", "body"]);
     for (const label of ["Title", "Subtitle", "Body", "Caption", "Quote"]) expect(row(new RegExp(`^${label}$`)), label).toBeTruthy();
-    // The title is drawn bold, the quote slanted: the sample beside each name says how the style looks.
+    // The title is drawn bold, and the quote slanted where the theme slants it: the sample beside each name says how the style looks.
     const title = row(/^Title$/).querySelector<HTMLElement>(".ks-style-sample")!;
     expect(title.style.fontWeight).toBe("700");
-    expect(row(/^Quote$/).querySelector<HTMLElement>(".ks-style-sample")!.style.fontStyle).toBe("italic");
+    expect(row(/^Quote$/).querySelector<HTMLElement>(".ks-style-sample")!.style.fontStyle).toBe(session.deck.theme.textStyles.quote?.italic ? "italic" : "normal");
     expect(row(/^Body$/).getAttribute("aria-checked")).toBe("true");
   });
 

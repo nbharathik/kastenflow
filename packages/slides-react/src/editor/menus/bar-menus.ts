@@ -76,6 +76,7 @@ function viewItems(ctx: CommandContext): MenuItem[] {
       ...["view.notes", "view.filmstrip", "view.snap", "lint.badges"].map((id) => commandItem(id, ctx)),
       ...["view.rulers", "view.grid-lines", "view.guides"].map((id) => commandItem(id, ctx)),
       commandItem("view.density", ctx, { checked: chromeOf(ctx.ui).state.density === "compact" }),
+      commandItem("view.format-bar", ctx, { checked: chromeOf(ctx.ui).state.formatBar }),
     ],
     ["view.format-panel", "view.themes-panel", "view.motion-panel", "view.steps-panel", "view.comments-panel", "view.access-panel", "view.ideas-panel", "view.history-panel", "view.ai-panel", ...(ctx.session.host.notesPanel ? ["view.deck-notes"] : [])].map((id) => commandItem(id, ctx)),
     [commandItem("view.full-screen", ctx)],
