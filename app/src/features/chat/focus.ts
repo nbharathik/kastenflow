@@ -24,6 +24,8 @@ export interface LeftSelection {
 }
 
 let catcher: HTMLTextAreaElement | null = null;
+/** Words typed for a box that did not come: the next opening, or the box itself, goes on from them. */
+let kept = "";
 let timer = 0;
 let back: Place = [];
 let left: LeftSelection | null = null;
@@ -61,10 +63,17 @@ function dropCatcher(): string {
   return words;
 }
 
+/** Stops waiting for the box; the words stay for it. */
+const stopWaiting = (): void => {
+  if (catcher) kept = dropCatcher();
+};
+
 /** Takes the keys until the box is there. */
 function waitForBox(): void {
   if (catcher) return catcher.focus();
   const field = document.createElement("textarea");
+  field.value = kept;
+  kept = "";
   // Out of sight, but not hidden: a hidden field takes no keys.
   Object.assign(field.style, { position: "fixed", right: "0", bottom: "0", width: "1px", height: "1px", opacity: "0", pointerEvents: "none" });
   field.setAttribute("aria-label", "Message, opening the chat");
@@ -73,7 +82,7 @@ function waitForBox(): void {
     if (event.key !== "Escape") return;
     event.preventDefault();
     event.stopPropagation();
-    dropCatcher();
+    stopWaiting();
     useShell.getState().toggleChat(false);
     leaveChat();
   });
@@ -89,6 +98,26 @@ function waitForBox(): void {
   }, GIVE_UP_MS);
 }
 
+/** Takes the keys from now on, for a chat that is about to be opened from the page: what is typed belongs to it. */
+export function catchTyping(): void {
+  rememberPage();
+  waitForBox();
+}
+
+/** What was typed since `catchTyping`, for the thread that was chosen for it. The keys are caught until the chat has its box. */
+export function typedMeanwhile(): string {
+  const words = kept + (catcher?.value ?? "");
+  kept = "";
+  if (catcher) catcher.value = "";
+  return words;
+}
+
+/** The chat does not open after all: the cursor goes back to the page. */
+export function stopCatching(): void {
+  stopWaiting();
+  leaveChat();
+}
+
 /** Whether the box was asked for and is not there yet. */
 export const boxIsWanted = (): boolean => catcher !== null;
 
@@ -101,9 +130,10 @@ function enter(box: HTMLTextAreaElement): void {
 
 /** Called by a message box as it appears or can be written in: it gets the cursor, and `give` what was typed meanwhile, when it was asked for. */
 export function takeWantedBox(box: HTMLTextAreaElement, give: (words: string) => void): void {
-  if (!catcher || box.disabled || box.closest(OWN) || !isShown(box)) return;
-  const had = document.activeElement === catcher || document.activeElement === document.body;
-  const words = dropCatcher();
+  if ((!catcher && !kept) || box.disabled || box.closest(OWN) || !isShown(box)) return;
+  const had = catcher !== null && (document.activeElement === catcher || document.activeElement === document.body);
+  const words = kept + dropCatcher();
+  kept = "";
   if (words) give(words);
   if (had) enter(box);
 }
@@ -113,7 +143,7 @@ export function giveUpBox(chat: HTMLElement): void {
   const now = document.activeElement;
   // The box may have the cursor already: it could be written in until the list of AIs was read.
   const had = now !== null && (now === catcher || (chat.contains(now) && now.matches(BOX)));
-  dropCatcher();
+  stopWaiting();
   if (had) chat.querySelector<HTMLElement>(".kasten-chat-empty button")?.focus();
 }
 
@@ -121,6 +151,7 @@ export function giveUpBox(chat: HTMLElement): void {
 export function focusComposer(): void {
   const box = chatBox();
   if (box && !box.disabled) {
+    stopWaiting();
     // A chat that is just folding away comes back.
     if (box.closest(".kasten-chat-dock") && !useShell.getState().chatOpen) {
       useShell.getState().toggleChat(true);
@@ -150,7 +181,7 @@ export function leaveChat(): void {
 
 /** Folds the chat and goes back to the page. */
 export function foldChat(): void {
-  dropCatcher();
+  stopWaiting();
   leaveChat();
   useShell.getState().toggleChat(false);
 }

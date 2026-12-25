@@ -145,9 +145,9 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "duplicate_slide",
             false,
-            "Copies a slide right after itself, `count` times (1 to 10). A copy keeps its elements' ids, so a copy changed a little is ready for a Morph transition (set_morph).",
+            "Copies a slide right after itself, `count` times (1 to 10), or the slide of the deck `from` to the end of this one. Copies keep element ids, ready for set_morph.",
             object(
-                json!({ "deck": deck_property(), "slide": slide_property(), "count": { "type": "integer", "minimum": 1, "maximum": 10 } }),
+                json!({ "deck": deck_property(), "slide": slide_property(), "from": { "type": "string" }, "count": { "type": "integer", "minimum": 1, "maximum": 10 } }),
                 &["slide"],
             ),
         ),

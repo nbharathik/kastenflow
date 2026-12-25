@@ -7,7 +7,7 @@ import { Directory } from "./directory";
 import { extract } from "./extract";
 import { splitNote } from "./frontmatter";
 import { readNote, type NoteInfo } from "./note";
-import { fileKind, isVisible, kindOf, nameOf, projectOf } from "./paths";
+import { fileKind, isNote, isVisible, kindOf, nameOf, projectOf } from "./paths";
 import { readable } from "./readable";
 import { groupTasks, Vault } from "./vault";
 import { parseYaml } from "./yaml";
@@ -130,6 +130,14 @@ describe("where a link goes", () => {
     expect(ask.link("kasten:deck/projects/one/talk.deck?slide=s-1")).toMatchObject({ to: "file", kind: "deck" });
     expect(ask.link("kasten:settings/ai")).toMatchObject({ to: "nowhere" });
   });
+});
+
+it("knows a page with another ending", () => {
+  const directory = new Directory([note("library/plan.md", "title: Mine"), note("library/plan.markdown", "title: Theirs"), note("library/Old.MD", "title: Old")], []);
+  expect(["a.md", "a.MD", "a.markdown", "a.mdx"].map(isNote)).toEqual([true, true, true, false]);
+  expect(nameOf("library/Old.MD")).toBe("Old");
+  expect(directory.note("library/old")?.title).toBe("Old");
+  expect(directory.note("library/plan")?.title).toBe("Mine");
 });
 
 describe("the lists", () => {

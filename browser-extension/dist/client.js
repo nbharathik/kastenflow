@@ -132,9 +132,9 @@ export class Kasten {
             throw notKasten(200);
         return { token, id: text(id) ? id : "", vault: text(vault) ? vault : "" };
     }
-    /** The places a capture can go. */
-    async targets() {
-        return placesIn(await this.call("GET", "/v1/targets"));
+    /** The places a capture can go; with `page`, the pages that have these words in their title, or are at this path. */
+    async targets(page = "") {
+        return placesIn(await this.call("GET", page ? `/v1/targets?page=${encodeURIComponent(page)}` : "/v1/targets"));
     }
     /** Keeps a capture. `clip` names it, so that Kasten knows it when it is sent once more. */
     async capture(request, clip) {

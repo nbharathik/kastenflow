@@ -72,7 +72,7 @@ describe("Context chips", () => {
     await vault.addToBoard(board, ["library/plan.md"]);
     const chips = await showPanel();
 
-    add(/A board/);
+    add(/A whiteboard/);
     fireEvent.click(await screen.findByRole("option", { name: /Trip/ }));
     await expect.poll(() => chipLabels(chips)).toEqual(["Plan", "Trip"]);
 

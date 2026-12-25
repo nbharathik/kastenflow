@@ -326,3 +326,45 @@ describe("what the deck is for", () => {
     expect(hintsOf(deck).every(Boolean)).toBe(true);
   });
 });
+
+describe("a project that chose a look for its decks", () => {
+  const kit = () => {
+    const engine = DeckEngine.create("Ours", "Classic");
+    const { theme, size } = engine.deck;
+    engine.dispose();
+    return JSON.stringify({ format: "kasten-brand", formatVersion: 1, name: "Talks", colors: {}, look: { theme, size } });
+  };
+  const vaultWithLook = () => {
+    const text = kit();
+    return Object.assign(fakeVault(), { brandKit: vi.fn(async (project: string | null) => ({ path: "x", project, text, hash: "h", modified: 1 })) });
+  };
+
+  it("is what a new deck of the project starts with", async () => {
+    const client = vaultWithLook();
+    useWorkspace.setState({ client, notes: [] });
+    useDecks.setState({ draftProject: "Talks" });
+    show();
+    const box = (await screen.findByRole("checkbox", { name: "Start with the look of “Talks”" })) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Quarterly review" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(client.createDeck).toHaveBeenCalled());
+    expect(made(client).theme.name).toBe("Classic");
+    expect(made(client).theme).toHaveProperty("x-look");
+  });
+
+  it("gives way to a template that is picked", async () => {
+    const client = vaultWithLook();
+    useWorkspace.setState({ client, notes: [] });
+    useDecks.setState({ draftProject: "Talks" });
+    show();
+    const box = (await screen.findByRole("checkbox", { name: "Start with the look of “Talks”" })) as HTMLInputElement;
+    fireEvent.click(screen.getByRole("radio", { name: /^Dark/ }));
+    expect(box.checked).toBe(false);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Quarterly review" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(client.createDeck).toHaveBeenCalled());
+    expect(made(client).theme.name).toBe("Dark");
+    expect(made(client).theme).not.toHaveProperty("x-look");
+  });
+});

@@ -19,6 +19,7 @@ describe("preview excerpts", () => {
       ["from $5 to $ 6", "from $5 to $ 6"],
       ["an $ unclosed one", "an $ unclosed one"],
       ["empty $$ here", "empty $$ here"],
+      ["See ![A chart](../assets/a.png) here!", "See A chart here!"],
       [String.raw`$\frac{*a*}{[[b]]}$`, String.raw`\frac{*a*}{[[b]]}`],
       // Only punctuation is escaped: TeX and Windows paths keep their backslashes.
       [String.raw`Area $\pi r^2$ in C:\Users, not \$5 or \*this\*`, String.raw`Area \pi r^2 in C:\Users, not $5 or *this*`],

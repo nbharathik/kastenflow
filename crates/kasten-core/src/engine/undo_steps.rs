@@ -10,6 +10,7 @@ use crate::deck;
 use crate::error::{Error, Result};
 use crate::frontmatter::{Front, split};
 use crate::history::FileChange;
+use crate::import::watch::{ImportStage, Watch};
 use crate::merge::merge3;
 use crate::merge_note::{updated, with_updated};
 use crate::rollback::Rollback;
@@ -141,8 +142,8 @@ pub(super) fn take_out(change: &FileChange, current: Held) -> Planned<Option<Wri
 }
 
 /// What undoing `changes` writes. Every path is checked before anything is
-/// read or written.
-pub(super) fn plan(vault: &Vault, changes: &[FileChange]) -> Planned<Vec<Write>> {
+/// read or written; `watch` can stop it.
+pub(super) fn plan(vault: &Vault, changes: &[FileChange], watch: &Watch) -> Planned<Vec<Write>> {
     let files = changes
         .iter()
         .map(|c| vault.committed_file(&c.path))
@@ -169,6 +170,7 @@ pub(super) fn plan(vault: &Vault, changes: &[FileChange]) -> Planned<Vec<Write>>
         }
     }
     for (at, (change, current)) in changes.iter().zip(now).enumerate() {
+        watch.step(ImportStage::Preparing, at, changes.len())?;
         if !done.contains(&at) {
             writes.extend(take_out(change, current)?);
         }

@@ -3,9 +3,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { useApp, useSession, useToday } from "./context";
+import { dayOf } from "../core/dates";
+import { useApp, useSession } from "./context";
 import { Button, Go, Icon, Row, Segmented, Unsent } from "./parts";
 import { Screen, StatusLine } from "./Screen";
+import { SharedWithYou } from "./SharedWithYou";
 
 /** Captures made since the page was opened that are still worth a look. */
 const RECENT = 6;
@@ -16,14 +18,13 @@ export function CaptureScreen({ shown }: { shown: boolean }) {
   const [draft, setDraft] = useState(() => prefs.getDraft());
   const [saved, setSaved] = useState("");
   const [failed, setFailed] = useState(false);
-  const today = useToday();
   /** While one is being kept, a second tap means the same one. */
   const saving = useRef(false);
   const change = (next: typeof draft) => {
     setDraft(next);
     prefs.setDraft(next);
   };
-  // Another app may share something while the page is open.
+  // Something shared by another app, or taken back from what waits, is put in from elsewhere.
   useEffect(() => prefs.subscribe(() => setDraft(prefs.getDraft())), [prefs]);
   useEffect(() => {
     if (shown) field.current?.focus({ preventScroll: true });
@@ -49,7 +50,8 @@ export function CaptureScreen({ shown }: { shown: boolean }) {
     saving.current = true;
     setFailed(false);
     try {
-      await session.capture(text, journal ? today : "");
+      // The day it is now: the screen may have been drawn before midnight.
+      await session.capture(text, journal ? dayOf(new Date()) : "");
       // Only now, when it is kept, is the field emptied; what was typed meanwhile stays.
       const left = prefs.getDraft().text;
       const next = { ...prefs.getDraft(), text: left.startsWith(text) ? left.slice(text.length).trimStart() : left };
@@ -75,6 +77,7 @@ export function CaptureScreen({ shown }: { shown: boolean }) {
         </Go>
       }
     >
+      <SharedWithYou />
       <form
         onSubmit={(event) => {
           event.preventDefault();

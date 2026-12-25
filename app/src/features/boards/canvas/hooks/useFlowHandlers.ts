@@ -90,8 +90,8 @@ export function useFlowHandlers(board: BoardController): Partial<ReactFlowProps<
           if (data.size !== "expanded") setCardSize(board, [node.id], "expanded");
           board.store.setState({ focusCard: { id: node.id, at: "end" } });
         } else if (node.type === "board" && data.file && !data.missing) board.deps.enter(data.file);
-        // A diagram is edited over the board, where it is.
-        else if (node.type === "diagram" && data.file && !data.missing) openFile(board, data.file, "here");
+        // A diagram is edited over the board, where it is; a PDF is read beside it.
+        else if ((node.type === "diagram" || node.type === "file") && data.file && !data.missing) openFile(board, data.file, "here");
         else if (node.type === "sticky" || node.type === "shape" || node.type === "section" || node.type === "link") board.store.setState({ editing: node.id });
       },
       onEdgeDoubleClick: (_, edge) => board.store.setState({ editing: edge.id }),

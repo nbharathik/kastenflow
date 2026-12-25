@@ -185,20 +185,25 @@ function Connection() {
 }
 
 function SignOut() {
-  const { session, prefs } = useApp();
+  const { session, prefs, shared } = useApp();
   const waiting = useSession((s) => s.waiting.size);
   const stuck = useSession((s) => [...s.waiting.values()].filter((capture) => capture.stuck).length);
   const [asking, setAsking] = useState(false);
   const [typed, setTyped] = useState(false);
+  const [left, setLeft] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const ask = async () => {
     setTyped(await prefs.anyTyped());
+    // Another tab may have it too, or it came after this one was opened.
+    await shared.start();
+    setLeft(shared.get().length > 0);
     setAsking(true);
   };
   const go = async () => {
     setAsking(false);
     setBusy(true);
+    setFailed(false);
     try {
       await session.signOut();
       leave();
@@ -211,7 +216,7 @@ function SignOut() {
     <section className="group">
       <div className="setting-buttons">
         <Button kind="danger" disabled={busy} onClick={() => void ask()}>
-          <Icon name="undo" /> Sign out and forget this device
+          <Icon name="undo" /> {busy ? "Signing out" : "Sign out and forget this device"}
         </Button>
       </div>
       {failed && (
@@ -230,11 +235,13 @@ function SignOut() {
           {waiting > 0 && (
             <p>
               If you sign out now, {waiting === 1 ? "it is" : "they are"} lost for good. {waiting > stuck && `Connect to the internet and let ${waiting - stuck === 1 ? "it" : "them"} be sent first. `}
-              {stuck > 0 && `GitHub does not take ${stuck === waiting ? (stuck === 1 ? "it" : "them") : `${stuck} of them`}: open ${stuck === 1 ? "it" : "each"} under Capture and copy the text.`}
+              {stuck > 0 && `GitHub does not take ${stuck === waiting ? (stuck === 1 ? "it" : "them") : `${stuck} of them`}: open ${stuck === 1 ? "it" : "each"} under Quick note and copy the text.`}
             </p>
           )}
-          {typed && <p>What you have typed under Capture and not saved is lost too.</p>}
+          {typed && <p>What you have typed under Quick note and not saved is lost too.</p>}
+          {left && <p>What another app shared and you have not added is lost too.</p>}
           <p>Your token, the notes on this device and the search index are deleted from it. Your notes on GitHub and on your computer stay as they are.</p>
+          <p>The names of notes you opened may stay in your browser's history. You can clear it in the browser.</p>
           <p>If you do not need the token any more, delete it on GitHub as well.</p>
         </Ask>
       )}

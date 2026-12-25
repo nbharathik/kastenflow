@@ -16,6 +16,8 @@ export const GAP = 16;
 const MARGIN = { x: 48, y: 40 };
 /** The least a new element is shrunk to, as a share of the size it prefers; where that does not fit it goes in the middle of the slide instead. */
 const LEAST = 0.25;
+/** Less than this share of the size it prefers is too small to be beside the prompts of empty slots. */
+const SMALL = 0.5;
 /** An element that covers this share of the slide is its background, which a new element goes over. */
 const BACKGROUND = 0.75;
 
@@ -185,6 +187,19 @@ export function isEmptyPrompt(element: Element): boolean {
   return element.type === "image" && element.src === "";
 }
 
+/**
+ * Whether an element is what the slot of a layout for a table or a chart starts with, as the engine makes it: a table with nothing in it,
+ * or the chart of four sample columns. It holds the place for the real one, which goes in its stead.
+ */
+export function isStarter(element: Element): boolean {
+  if (element.type === "table" && element.placeholder === "table") {
+    return element.rows.every((row) => row.cells.every((cell) => cell.text.paragraphs.every((paragraph) => paragraph.runs.every((run) => run.t === "" && !run.field))));
+  }
+  if (element.type !== "chart" || element.placeholder !== "chart" || element.x != null) return false;
+  const [series] = element.series;
+  return element.title == null && element.series.length === 1 && series?.name === "Sample" && series.values.join() === "4,7,5,9" && element.categories.join() === "First,Second,Third,Fourth";
+}
+
 function unionOf(boxes: readonly Box[]): Box | null {
   if (boxes.length === 0) return null;
   const x = Math.min(...boxes.map((b) => b.x));
@@ -205,7 +220,7 @@ function boxIn(theme: Theme, layout: string, element: Element): Box | null {
  */
 export function occupiedBy(theme: Theme, layout: string, elements: readonly Element[], slide: { w: number; h: number }): Box[] {
   return elements.flatMap((element) => {
-    if (isEmptyPrompt(element)) return [];
+    if (isEmptyPrompt(element) || isStarter(element)) return [];
     const box = boxIn(theme, layout, element);
     return box && box.w * box.h < BACKGROUND * slide.w * slide.h ? [box] : [];
   });
@@ -251,8 +266,9 @@ export interface Placed {
   slot?: { id: string; role: string };
 }
 
-/** The part of the slide a slot stands for: `picture`, `text`, `code`, or null for the title and the small lines, which take words only. */
-function slotFor(on: PlaceOn, element: Element): "picture" | "text" | "code" | null {
+/** The part of the slide a slot stands for: `data` (a table or a chart), `picture`, `text`, `code`, or null for the title and the small lines, which take words only. */
+function slotFor(on: PlaceOn, element: Element): "data" | "picture" | "text" | "code" | null {
+  if (isStarter(element) && !element.locked) return "data";
   if (!isEmptyPrompt(element) || element.locked) return null;
   if (element.type === "image") return "picture";
   if (placeholderOf(on.theme, on.layout, element)?.style === "code") return "code";
@@ -283,7 +299,7 @@ function promptBox(on: PlaceOn, element: Element, box: Box): Box {
   return element.type === "image" ? box : wordsBox(on.theme, box, { paragraphs: [{ runs: [{ t: slot?.prompt ?? "" }] }] }, slot ?? {});
 }
 
-const ORDER = { picture: ["picture", "text"], block: ["picture", "text", "code"], code: ["code", "text", "picture"], none: [] } as const;
+const ORDER = { picture: ["picture", "text", "data"], block: ["data", "picture", "text", "code"], code: ["code", "text", "picture"], none: [] } as const;
 
 /** The empty slot a new thing takes: the one picked, else the first that suits it. */
 export function slotToFill(on: PlaceOn, slots: NonNullable<PlaceHow["slots"]>): Element | undefined {
@@ -303,7 +319,7 @@ function inTheWay(on: PlaceOn, prompts: boolean): Box[] {
     const slot = placeholderOf(on.theme, on.layout, element);
     if (!box) return [];
     if (element.placeholder === "title") return [box];
-    if (isEmptyPrompt(element)) {
+    if (isEmptyPrompt(element) || isStarter(element)) {
       if (!prompts) return [];
       return [promptBox(on, element, box)];
     }
@@ -330,17 +346,33 @@ export function containIn(room: Box, size: { w: number; h: number }, middle: boo
 /** Where a new thing that prefers `size` goes on the slide, and the empty slot it takes the place of, if it takes one. */
 export function placeNew(on: PlaceOn, size: { w: number; h: number }, how: PlaceHow = {}): Placed {
   const slot = how.corner ? undefined : slotToFill(on, how.slots ?? "none");
-  const room = slot ? boxOf(on.theme, on.layout, slot) : null;
-  if (slot && room) {
+  const all = slot ? boxOf(on.theme, on.layout, slot) : null;
+  if (slot && all) {
+    // A place for a picture may run to the edge of the slide; words and numbers there would touch it.
+    const room = slot.type === "image" && how.slots !== "picture" ? inside(all, on.size) : all;
     const box = how.fit === "fill" ? room : how.fit === "wide" ? { ...room, h: Math.max(Math.min(size.h, room.h), Math.min(how.least?.h ?? 0, on.size.h - room.y)) } : containIn(room, size, slot.type === "image");
     return { box, slot: { id: slot.id, role: slot.placeholder ?? "" } };
   }
   const title = titleBox(on);
-  const all = inTheWay(on, true);
+  const taken = inTheWay(on, true);
   if (how.fit === "wide") {
     const least = how.least ?? { w: 0, h: 0 };
     const shown = inTheWay(on, false);
-    return { box: wideBoxFor(size, least, all, on.size, title) ?? wideBoxFor(size, least, shown, on.size, title) ?? middleBox(size, shown, on.size) };
+    return { box: wideBoxFor(size, least, taken, on.size, title) ?? wideBoxFor(size, least, shown, on.size, title) ?? middleBox(size, shown, on.size) };
   }
-  return { box: freeBoxFor(size, all, on.size, how.corner, title) ?? boxFor(size, inTheWay(on, false), on.size, how.corner, title) };
+  const beside = freeBoxFor(size, taken, on.size, how.corner, title);
+  if (beside && beside.w >= size.w * SMALL) return { box: beside };
+  // Beside the prompts of the layout it would be tiny: they are not on the slide when it is shown, so it may go over them.
+  const over = freeBoxFor(size, inTheWay(on, false), on.size, how.corner, title);
+  if (over && over.w > (beside?.w ?? 0)) return { box: over };
+  return { box: beside ?? middleBox(size, inTheWay(on, false), on.size) };
+}
+
+/** The part of a slot that is inside the margins of the slide. */
+function inside(box: Box, slide: Size): Box {
+  const x = Math.max(box.x, box.x <= 0 ? MARGIN.x : 0);
+  const y = Math.max(box.y, box.y <= 0 ? MARGIN.y : 0);
+  const right = box.x + box.w >= slide.w ? slide.w - MARGIN.x : box.x + box.w;
+  const bottom = box.y + box.h >= slide.h ? slide.h - MARGIN.y : box.y + box.h;
+  return { x, y, w: right - x, h: bottom - y };
 }

@@ -126,7 +126,7 @@ export function AddContext({ thread, page, showFollow = true }: { thread: Compos
           </button>
           <button type="button" role="menuitem" onClick={() => go("board")}>
             <Icon name="board" className="size-4" />
-            <span className="kasten-chat-menu-label">A board…</span>
+            <span className="kasten-chat-menu-label">A whiteboard…</span>
           </button>
           <button type="button" role="menuitem" onClick={() => go("diagram")}>
             <Icon name="diagram" className="size-4" />

@@ -13,7 +13,9 @@ use super::{Change, Kasten};
 use crate::agent::Session;
 use crate::config::CONFIG_PATH;
 use crate::error::{Error, Result};
-use crate::history::{Actor, CommitInfo, History};
+use crate::history::{Actor, CommitInfo, FileChange, History};
+use crate::import::ImportProgress;
+use crate::import::watch::{ImportStage, Watch};
 use crate::publish::RECORD_PATH;
 use crate::rollback::Rollback;
 use crate::time::Instant;
@@ -213,6 +215,21 @@ impl Kasten {
 
     /// Reverts one commit, such as an import, as a new commit.
     pub fn undo_commit(&self, rev: &str, now: Instant) -> Result<Undone> {
+        self.undo_commit_watched(rev, now, &|_| true)
+    }
+
+    /// `undo_commit`, telling `go_on` how far it is, as an import does; false
+    /// stops it with nothing changed, until the last file is written.
+    pub fn undo_commit_watched(
+        &self,
+        rev: &str,
+        now: Instant,
+        go_on: &dyn Fn(ImportProgress) -> bool,
+    ) -> Result<Undone> {
+        let watch = Watch {
+            what: "undo",
+            go_on,
+        };
         let history = self.history_for_undo()?;
         let commit = history
             .commit_info(rev)
@@ -231,6 +248,7 @@ impl Kasten {
                 commit.summary
             )));
         }
+        watch.step(ImportStage::Reading, 0, 0)?;
         let changes = history.changes(&commit.id)?;
         if !changes.is_empty() && changes.iter().all(|c| c.path == RECORD_PATH) {
             return Err(Error::Invalid(
@@ -238,7 +256,7 @@ impl Kasten {
                     .to_owned(),
             ));
         }
-        if let Some(conflict) = self.revert(history, &commit, now, &[])? {
+        if let Some(conflict) = self.revert_watched(history, &commit, changes, now, &[], &watch)? {
             return Ok(Undone {
                 reverted: Vec::new(),
                 conflict: Some(conflict),
@@ -266,7 +284,24 @@ impl Kasten {
         now: Instant,
         by: &[(&str, String)],
     ) -> Result<Option<UndoConflict>> {
-        let mut changes = history.changes(&commit.id)?;
+        let watch = Watch {
+            what: "undo",
+            go_on: &|_| true,
+        };
+        let changes = history.changes(&commit.id)?;
+        self.revert_watched(history, commit, changes, now, by, &watch)
+    }
+
+    /// `revert`, with what the commit changed read already, and how far it is told to `watch`.
+    fn revert_watched(
+        &self,
+        history: &History,
+        commit: &CommitInfo,
+        mut changes: Vec<FileChange>,
+        now: Instant,
+        by: &[(&str, String)],
+        watch: &Watch,
+    ) -> Result<Option<UndoConflict>> {
         // What is on the web does not change by an undo here, so the record
         // of it stays, also when a commit of outside changes holds it.
         changes.retain(|change| change.path != RECORD_PATH);
@@ -306,7 +341,7 @@ impl Kasten {
                 let whole = moved.as_ref().filter(|moved| moved.can_go_whole(vault));
                 let planned = match whole {
                     Some(moved) => moved.plan(vault, &changes),
-                    None => plan(vault, &changes),
+                    None => plan(vault, &changes, watch),
                 };
                 let writes = match planned {
                     Ok(writes) => writes,
@@ -335,7 +370,8 @@ impl Kasten {
                         }
                         None => Vec::new(),
                     };
-                    for (path, bytes, current) in in_order(&writes) {
+                    for (i, (path, bytes, current)) in in_order(&writes).enumerate() {
+                        watch.step(ImportStage::Writing, i, writes.len())?;
                         // It went with the folder, and is as it should be.
                         if bytes == current || whole.is_some_and(|m| m.has_left(path)) {
                             continue;
@@ -346,6 +382,7 @@ impl Kasten {
                         unnamed = self.rest_goes_along(vault, moved, &mut done)?;
                     }
                     named.extend(writes.iter().map(|(path, _, _)| path.clone()));
+                    watch.step(ImportStage::Saving, writes.len(), writes.len())?;
                     Ok(named)
                 })();
                 let paths = match written {

@@ -182,6 +182,7 @@ function KeyRow({ id, keys, changed, recording, note, onRecord, onNote }: KeyRow
         type="button"
         aria-label={`Change the key for ${label}`}
         aria-pressed={recording}
+        data-takes-keys={recording || undefined}
         ref={change}
         onClick={() => onRecord(!recording)}
         onKeyDown={recording ? record : undefined}

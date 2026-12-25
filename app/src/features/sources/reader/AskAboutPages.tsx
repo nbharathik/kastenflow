@@ -8,10 +8,12 @@ import "./ask-pages.css";
 import { useMemo, useRef, useState } from "react";
 
 import type { Highlight } from "../../../lib/vault/types";
+import { Button } from "../../../ui/Button";
 import { Icon } from "../../../ui/Icon";
 import { openChat } from "../../chat/frame";
 import { useChat } from "../../chat/store";
 import { Popup } from "../../pages/page/Popup";
+import { rootOf } from "../store";
 import { MAX_PAGES, parsePages, pdfChip } from "./ai-context";
 
 interface Props {
@@ -44,11 +46,13 @@ function Form({ source, title, current, pages: total, highlights, onDone }: Prop
   const checked = useMemo(() => check(spec, total), [spec, total]);
   const named = "pages" in checked ? checked.pages : [];
   const marked = highlights.filter((h) => named.includes(h.page));
+  const marks = new Set(marked.map(rootOf)).size;
   const ask = () => {
     if (!("pages" in checked)) return;
-    const chip = pdfChip(source, title, checked.pages, withMarks ? marked.map((h) => h.id) : []);
+    const chip = pdfChip(source, title, checked.pages, withMarks ? marked.map((h) => h.id) : [], marks);
     useChat.getState().start({ context: [chip], open: true, follow: false });
     onDone();
+    // The cursor goes to the message box: the question is next.
     openChat();
   };
   return (
@@ -74,16 +78,16 @@ function Form({ source, title, current, pages: total, highlights, onDone }: Prop
       {marked.length > 0 && (
         <label>
           <input type="checkbox" checked={withMarks} onChange={(event) => setWithMarks(event.target.checked)} />
-          Include the {marked.length} {marked.length === 1 ? "highlight" : "highlights"} on {named.length === 1 ? "this page" : "these pages"}
+          Include the {marks} {marks === 1 ? "highlight" : "highlights"} on {named.length === 1 ? "this page" : "these pages"}
         </label>
       )}
       <div className="kasten-reader-ask-actions">
-        <button type="button" onClick={onDone}>
+        <Button size="sm" onClick={onDone}>
           Cancel
-        </button>
-        <button type="submit" disabled={"error" in checked}>
+        </Button>
+        <Button type="submit" size="sm" tone="primary" disabled={"error" in checked}>
           Ask in chat
-        </button>
+        </Button>
       </div>
     </form>
   );

@@ -1,7 +1,8 @@
 // AI in a page, with a scripted provider: the panel opens below the text
 // it is about, the answer is only a preview until taken, taking it is one
 // change one undo takes back, and Discard, Escape and Stop leave the page
-// as it was. The slash menu opens it too.
+// as it was. It is how a page in a window of its own is answered, where the
+// slash menu opens it; everywhere else the chat answers (chat/asked).
 
 import { parserCtx, serializerCtx } from "@milkdown/kit/core";
 import { undo } from "@milkdown/kit/prose/history";
@@ -21,6 +22,8 @@ import { BLOCK_CHOICES } from "../menus/catalog";
 import { choiceCommand } from "../menus/slash";
 import { closeAi, onAiOpen, openAi, type AiOpen } from "./ai";
 import { AiPanel } from "./AiPanel";
+
+vi.mock("../../../workspace/own-window", async (original) => ({ ...(await original<typeof import("../../../workspace/own-window")>()), inOwnWindow: true }));
 
 const editor = useTestEditor();
 const BODY = "Pack the tent. Check the poles.\n\nThe tent goes last.\n";

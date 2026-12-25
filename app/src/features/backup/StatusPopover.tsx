@@ -69,7 +69,7 @@ export function StatusPopover({ anchor, side = "right", onClose }: { anchor?: Re
   const running = busy === "sync" || sync?.state === "syncing";
 
   return (
-    <Popup label="Sync status" anchor={anchor} onClose={onClose} className={`absolute bottom-full ${side === "left" ? "left-0" : "right-0"} mb-1 w-[340px] space-y-2 p-3 text-left text-13 text-ink`}>
+    <Popup label="Sync status" anchor={anchor} onClose={onClose} className={`kasten-backup-popover absolute bottom-full ${side === "left" ? "left-0" : "right-0"} mb-1 w-[340px] space-y-2 p-3 text-left text-13 text-ink`}>
       <div role="status" className="space-y-1">
         <p className="font-medium">{sync?.label ?? "Reading how the sync stands"}</p>
         {sync?.detail && !choosing && <p className="break-words text-muted">{sync.detail}</p>}

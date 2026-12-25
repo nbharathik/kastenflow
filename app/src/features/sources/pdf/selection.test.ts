@@ -2,7 +2,7 @@ import type { TextContent } from "pdfjs-dist/types/src/display/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Transform } from "./geometry";
-import { completeParts, partOfWords, selectedText, selectionParts } from "./selection";
+import { completeParts, partOfWords, selectedText, selectionParts, wholeWords } from "./selection";
 import { wordsOf } from "./words";
 
 const HEIGHT = 800;
@@ -74,6 +74,26 @@ describe("a selection over the pages", () => {
       [3, "and the head"],
     ]);
     expect(selectedText(pick(sheet, "first", "head"), sheet)).toBe("first all of the second and the head");
+  });
+
+  it("has a word split over two pages whole in one of them, and both halves marked", () => {
+    const read = (from: string, to: string, ...pages: string[]) => {
+      const sheet = draw(...pages);
+      const range = pick(sheet, from, to);
+      const found = selectionParts(range, sheet, plain);
+      const whole = wholeWords(found);
+      expect(whole.map((p) => p.rects)).toEqual(found.map((p) => p.rects));
+      const words = selectedText(range, sheet);
+      sheet.remove();
+      return [whole.map((p) => p.text), words];
+    };
+    expect(read("this is", "it all", "this is an exam-", "ple, of it all")).toEqual([["this is an example,", "of it all"], "this is an example, of it all"]);
+    // Nothing else on the second page: the word goes there.
+    expect(read("this is", "ple", "this is an exam-", "ple")).toEqual([["this is an", "example"], "this is an example"]);
+    // Hyphens that belong to the words stay.
+    expect(read("a self", "one", "a self-", "taught one")).toEqual([["a self-taught", "one"], "a self-taught one"]);
+    expect(read("both pre", "war", "both pre-", "and post-war")).toEqual([["both pre-", "and post-war"], "both pre- and post-war"]);
+    expect(read("the end", "Next", "the end.", "Next")).toEqual([["the end.", "Next"], "the end. Next"]);
   });
 
   it("gives no part for a page it only touches", () => {

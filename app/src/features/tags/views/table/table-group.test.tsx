@@ -28,7 +28,7 @@ const view = async (vault: Parameters<typeof savedView>[0]) => savedView(vault);
 describe("a grouped table", () => {
   it("groups by a select in the order of its options, with the notes without a value last", async () => {
     const { grid } = await open("{name: G1, type: table, group_by: status, columns: [status, points]}");
-    expect(heads(grid)).toEqual(["Todo", "Doing", "Done", "No value"]);
+    expect(heads(grid)).toEqual(["Todo", "Doing", "Done", "No status"]);
     expect(counts(grid)).toEqual(["1", "1", "1", "1"]);
     expect(rowTitles(grid)).toEqual(["Book flights", "Write intro", "Plan budget", "Loose"]);
     // Headers and the new row are rows of the grid: they count in its size, and the count is still of the notes.
@@ -44,7 +44,7 @@ describe("a grouped table", () => {
     const dates = await open("{name: G3, type: table, group_by: due, columns: [due]}");
     expect(heads(dates.grid)).toHaveLength(2);
     expect(heads(dates.grid)[0]).toMatch(/2026/);
-    expect(heads(dates.grid)[1]).toBe("No value");
+    expect(heads(dates.grid)[1]).toBe("No due");
     expect(counts(dates.grid)).toEqual(["1", "3"]);
   });
 
@@ -53,7 +53,7 @@ describe("a grouped table", () => {
     fireEvent.click(screen.getByRole("button", { name: "Collapse the group Todo" }));
     expect(rowTitles(first.grid)).toEqual(["Write intro", "Plan budget", "Loose"]);
     // The header stays, with its count; the foot still counts every note.
-    expect(heads(first.grid)).toEqual(["Todo", "Doing", "Done", "No value"]);
+    expect(heads(first.grid)).toEqual(["Todo", "Doing", "Done", "No status"]);
     expect(headRow(first.grid, "Todo").getAttribute("aria-expanded")).toBe("false");
     expect(count()).toBe("4 notes");
     cleanup();
@@ -118,12 +118,14 @@ describe("the calculations row", () => {
   });
 
   it("calculates over the filtered rows, and per group in the headers", async () => {
-    const { grid } = await open("{name: C2, type: table, group_by: status, columns: [status, points], calcs: {points: sum, status: unique}}");
+    const { grid } = await open("{name: C2, type: table, group_by: status, columns: [status, points, due], calcs: {points: sum, status: unique, due: latest}}");
     const foot = grid.querySelector<HTMLElement>(".kasten-table-calcs")!;
     expect(within(foot).getByRole("button", { name: /points: Sum 12/ })).toBeTruthy();
     expect(within(foot).getByRole("button", { name: /status: Unique 3/ })).toBeTruthy();
     expect(within(headRow(grid, "Todo")).getByText("Sum 5")).toBeTruthy();
-    expect(within(headRow(grid, "No value")).getByText("Sum 4")).toBeTruthy();
+    expect(within(headRow(grid, "No status")).getByText("Sum 4")).toBeTruthy();
+    // Nothing to count there: no word without its number.
+    expect(within(headRow(grid, "No status")).queryByText("Latest")).toBeNull();
     cleanup();
     const filtered = await open("{name: C3, type: table, columns: [points], filter: [{key: status, op: is, value: Todo}], calcs: {points: max}}");
     expect(within(filtered.grid.querySelector<HTMLElement>(".kasten-table-calcs")!).getByRole("button", { name: /Max 5/ })).toBeTruthy();

@@ -1,7 +1,8 @@
 // Find in a PDF, from match to match: Enter and Shift+Enter, F3 and Ctrl+G.
 // It begins at the page in view, or with the words picked there, and shows
 // the first match while the rest of the PDF is still being read. Escape
-// closes it and leaves the reader at the match.
+// closes it and leaves the reader at the match. "Aa" matches case and "ab"
+// whole words, as in the find bar of a page and kept with it.
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -10,6 +11,8 @@ import { say } from "../../../../lib/say";
 import { useNews } from "../../../../lib/use-kept";
 import type { PdfRect } from "../../../../lib/vault/types";
 import { IconButton } from "../../../../ui/Button";
+import { OptionButtons, optionsAfter } from "../../../pages/editor/find/OptionButtons";
+import { readFindOptions, writeFindOptions, type FindOptions } from "../../../pages/editor/find/options";
 import { selectedText } from "../../pdf/selection";
 import { readWords } from "../../pdf/words";
 import { firstMatch, fold, knownText, matchBoxes, matchesIn, needlesOf, placeOf, search, stepFrom, type At, type Findings } from "./engine";
@@ -19,6 +22,8 @@ import { Said } from "../../../../ui/Said";
 
 /** What the pages show of a search. */
 export interface FindShown {
+  /** The PDF it was looked for in. */
+  doc: PDFDocumentProxy;
   /** The boxes of each match on a page. A page not read yet has none; a newer FindShown follows once it is. */
   boxes(page: number): readonly PdfRect[][];
   /** The match the reader is at. */
@@ -46,6 +51,7 @@ const NONE: readonly PdfRect[][] = [];
 
 interface Search {
   needles: readonly string[];
+  options: FindOptions;
   found: Findings;
   at: At | null;
 }
@@ -81,6 +87,7 @@ function status(query: string, now: Search | null): string {
 
 export function PdfFind({ doc, current, onMatches, onGo, onClose, focusRef }: Props) {
   const [query, setQuery] = useState("");
+  const [options, setOptions] = useState(readFindOptions);
   const [now, setNow] = useState<Search | null>(null);
   // Counts the pages whose boxes came in, so that the pages are told.
   const [read, setRead] = useState(0);
@@ -91,7 +98,8 @@ export function PdfFind({ doc, current, onMatches, onGo, onClose, focusRef }: Pr
   const boxes = useRef({ needles: [] as readonly string[], pages: new Map<number, PdfRect[][] | null>() });
   const back = useRef<HTMLElement | null>(null);
   /** The words the last finished search was for. */
-  const finished = useRef<{ doc: PDFDocumentProxy; query: string } | null>(null);
+  const finished = useRef<{ doc: PDFDocumentProxy; query: string; options: FindOptions } | null>(null);
+  const looked = useRef(doc);
   /** A step past the pages read so far, taken when they are there. */
   const waiting = useRef(false);
   const version = useRef(0);
@@ -105,14 +113,14 @@ export function PdfFind({ doc, current, onMatches, onGo, onClose, focusRef }: Pr
   };
 
   /** The boxes of a page's matches, once its words are read; null when they cannot be. */
-  const boxesOf = async (needles: readonly string[], page: number): Promise<PdfRect[][] | null> => {
+  const boxesOf = async ({ needles, options }: Pick<Search, "needles" | "options">, page: number): Promise<PdfRect[][] | null> => {
     if (boxes.current.needles !== needles) boxes.current = { needles, pages: new Map() };
     const { pages } = boxes.current;
     const known = pages.get(page);
     if (known) return known;
     pages.set(page, null);
     try {
-      const made = matchBoxes(await readWords(doc, page), needles);
+      const made = matchBoxes(await readWords(doc, page), needles, options);
       pages.set(page, made);
       if (boxes.current.pages === pages && made.length > 0) setRead((n) => n + 1);
       return made;
@@ -126,10 +134,10 @@ export function PdfFind({ doc, current, onMatches, onGo, onClose, focusRef }: Pr
   const go = (search: Search, at: At) => {
     const next = { ...search, at };
     show(next);
-    from.current = { page: at.page, offset: matchesIn(knownText(doc, at.page) ?? "", search.needles)[at.index]?.start ?? 0 };
-    void boxesOf(search.needles, at.page).then(async (found) => {
+    from.current = { page: at.page, offset: matchesIn(knownText(doc, at.page, search.options) ?? "", search.needles, search.options)[at.index]?.start ?? 0 };
+    void boxesOf(search, at.page).then(async (found) => {
       // Another reader of the same page may be on its way with the boxes.
-      const all = found ?? matchBoxes(await readWords(doc, at.page), search.needles);
+      const all = found ?? matchBoxes(await readWords(doc, at.page), search.needles, search.options);
       const rect = all[at.index]?.[0];
       if (rect && live.current.now?.at === at) live.current.onGo(at.page, rect);
       // A page that cannot be read says so itself.
@@ -186,10 +194,14 @@ export function PdfFind({ doc, current, onMatches, onGo, onClose, focusRef }: Pr
   }, []);
 
   useEffect(() => {
-    if (finished.current?.doc === doc && finished.current.query === query) return;
+    const last = finished.current;
+    if (last?.doc === doc && last.query === query && last.options === options) return;
     finished.current = null;
     waiting.current = false;
-    const needles = needlesOf(query);
+    // Read again from a changed file: what was found stood in the one before.
+    if (looked.current !== doc) show(null);
+    looked.current = doc;
+    const needles = needlesOf(query, options);
     if (needles.length === 0) return show(null);
     const stop = new AbortController();
     const timer = setTimeout(() => {
@@ -200,42 +212,44 @@ export function PdfFind({ doc, current, onMatches, onGo, onClose, focusRef }: Pr
         if (stop.signal.aborted) return;
         // Steps taken meanwhile count.
         if (live.current.now?.needles === needles) at = live.current.now.at;
-        const search: Search = { needles, found, at };
+        const search: Search = { needles, options, found, at };
         if (found.done) {
-          finished.current = { doc, query };
-          const said = status(query, { ...search, at: at ?? firstMatch(doc, found, needles, from.current) });
+          finished.current = { doc, query, options };
+          const said = status(query, { ...search, at: at ?? firstMatch(doc, found, needles, from.current, options) });
           say(said, { about: "find" });
         }
-        const next = at ? (waiting.current ? stepFrom(found, at, 1) : null) : firstMatch(doc, found, needles, from.current);
+        const next = at ? (waiting.current ? stepFrom(found, at, 1) : null) : firstMatch(doc, found, needles, from.current, options);
         if (!next) return show(search);
         waiting.current = false;
         go(search, next);
       };
       // A PDF closed meanwhile ends the search with it.
-      void search(doc, needles, from.current.page, news, stop.signal).catch(() => {});
+      void search(doc, needles, from.current.page, news, stop.signal, options).catch(() => {});
     }, PAUSE_MS);
     return () => {
       clearTimeout(timer);
       stop.abort();
     };
-  }, [doc, query]);
+  }, [doc, query, options]);
 
   const needles = now?.needles;
+  const by = now?.options;
   const at = now?.at ?? null;
   const shown = useMemo((): FindShown | null => {
-    if (!needles) return null;
+    if (!needles || !by) return null;
     return {
+      doc,
       boxes(page) {
         const kept = boxes.current.needles === needles ? boxes.current.pages.get(page) : undefined;
         if (kept) return kept;
         // Asked while the pages are drawn: read after it.
-        if (kept === undefined) queueMicrotask(() => live.current.now?.needles === needles && void boxesOf(needles, page));
+        if (kept === undefined) queueMicrotask(() => live.current.now?.needles === needles && void boxesOf({ needles, options: by }, page));
         return NONE;
       },
       at,
       version: ++version.current,
     };
-  }, [needles, at, read]);
+  }, [needles, by, at, read]);
   useEffect(() => {
     live.current.onMatches(shown);
   }, [shown]);
@@ -245,6 +259,10 @@ export function PdfFind({ doc, current, onMatches, onGo, onClose, focusRef }: Pr
     const to = back.current;
     onClose();
     if (to?.isConnected) to.focus({ preventScroll: true });
+  };
+  const choose = (next: FindOptions) => {
+    setOptions(next);
+    writeFindOptions(next);
   };
   const none = !now || now.found.total === 0;
 
@@ -269,12 +287,18 @@ export function PdfFind({ doc, current, onMatches, onGo, onClose, focusRef }: Pr
             e.preventDefault();
             e.stopPropagation();
             e.currentTarget.select();
+          } else {
+            const next = optionsAfter(e, options);
+            if (!next) return;
+            e.preventDefault();
+            choose(next);
           }
         }}
       />
       <Said about="find" className="kasten-pdf-find-count">
         {status(query, now)}
       </Said>
+      <OptionButtons options={options} onChoose={choose} />
       <IconButton icon="chevron-up" size="sm" label="Previous match" title="Previous match (Shift+Enter)" disabled={none} onClick={() => step(-1)} />
       <IconButton icon="chevron-down" size="sm" label="Next match" title="Next match (Enter)" disabled={none} onClick={() => step(1)} />
       <IconButton icon="close" size="sm" label="Close find" onClick={close} />
