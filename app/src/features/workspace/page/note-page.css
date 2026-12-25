@@ -141,6 +141,32 @@
   }
 }
 
+/* A row that is dragged lands at the line beside another. */
+.kasten-footer-order > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+
+  &[data-land]::after {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--notion-blue);
+    content: "";
+    pointer-events: none;
+  }
+
+  &[data-land="before"]::after {
+    top: -1px;
+  }
+
+  &[data-land="after"]::after {
+    bottom: -1px;
+  }
+}
+
 /* The row while a title is typed in it: the field stands where the words stood. */
 .kasten-footer-subpages .kasten-new-subpage.is-typing {
   flex-direction: row;

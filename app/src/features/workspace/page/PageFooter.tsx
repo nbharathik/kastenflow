@@ -14,6 +14,7 @@ import { howFromPage } from "../open-how";
 import { useWorkspace } from "../store";
 import { childrenOf } from "../tree";
 import { canHoldPages, NewSubPage } from "./NewSubPage";
+import { SubPageLinks } from "./SubPageLinks";
 import type { BodyStore } from "./use-page-editor";
 
 /** Whether one of the toggles there used to be was left open. */
@@ -55,9 +56,7 @@ export function PageFooter({ note, client, body }: { note: NoteMeta; client: Vau
     <footer className="kasten-page-footer" aria-label="About this page">
       {(children.length > 0 || canHoldPages(note)) && (
         <section className="kasten-footer-subpages" aria-label={children.length > 0 ? "Sub-pages" : undefined}>
-          {children.map((child) => (
-            <FooterLink key={child.path} note={child} from={note.path} />
-          ))}
+          {children.length > 0 && <SubPageLinks pages={children}>{(child) => <FooterLink note={child} from={note.path} />}</SubPageLinks>}
           {canHoldPages(note) && <NewSubPage under={note} />}
         </section>
       )}
