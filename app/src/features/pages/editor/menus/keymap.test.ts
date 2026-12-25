@@ -135,3 +135,21 @@ describe("typing shortcuts", () => {
     expect(editor.save()).toBe("x costs $5 and $10\n");
   });
 });
+
+describe("Escape in a peek", () => {
+  it("picks the block first, and leaves the second one to the peek, which closes", () => {
+    editor.open("One line\n");
+    const { view } = editor;
+    const around = document.createElement("div");
+    around.className = "kasten-peek-body";
+    view.dom.replaceWith(around);
+    around.append(view.dom);
+    const left: boolean[] = [];
+    around.addEventListener("keydown", (event) => left.push(!event.defaultPrevented));
+    const escape = () => view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    escape();
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    escape();
+    expect(left).toEqual([false, true]);
+  });
+});

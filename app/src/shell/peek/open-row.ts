@@ -32,6 +32,7 @@ export function backToRow(path: string | null): void {
   const { activeElement } = document;
   if (path === null || (activeElement && activeElement !== document.body)) return;
   const row = openRowOf(path);
-  const list = row?.closest<HTMLElement>("[data-list-keys]");
+  // A list or a table has the keys itself and points at its row.
+  const list = row?.closest<HTMLElement>('[data-list-keys], [role="grid"][tabindex="0"]');
   (list ?? row)?.focus({ preventScroll: true });
 }

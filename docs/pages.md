@@ -38,7 +38,8 @@ and goes on working, so you can read through many pages without leaving it.
 - **Make it wider or narrower:** drag its edge.
 - **Open it as the full page:** the second button in its bar, or **Ctrl+Enter** while you are
   in the bar.
-- **Close it:** **Esc**, or a press on empty space beside it.
+- **Close it:** **Esc**, or a press on empty space beside it. With the cursor in the text,
+  the first **Esc** picks the block, as on any page, and the second closes the peek.
 
 A **center peek** shows the page over the middle of the window instead. Decks and diagrams
 have no peek: they open in full.
