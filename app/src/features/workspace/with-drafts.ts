@@ -65,6 +65,7 @@ const RULES = {
   dayMentions: "pass",
   related: none,
   tasks: "pass",
+  noteTasks: "own",
   history: none,
   version: "own",
   restoreVersion: "make",
@@ -221,6 +222,7 @@ export function withDrafts(client: VaultClient, hooks: DraftHooks): VaultClient 
     notesAt: (paths) => client.notesAt(known(paths)),
     agentMarked: (paths) => client.agentMarked(known(paths)),
     read: async (path) => (untouched(path) ? draftFile(path) : client.read(await real(path))),
+    noteTasks: async (path) => (untouched(path) ? { note: draftFile(path), tasks: [] } : client.noteTasks(await real(path))),
     create: async (note) => client.create(note.parent && isDraft(note.parent) ? { ...note, parent: await real(note.parent) } : note),
     async saveBody(path, body, base) {
       if (untouched(path)) return { status: "written", note: await make(path, { body }) };

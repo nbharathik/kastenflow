@@ -10,26 +10,25 @@ import type { TaskRow } from "../../lib/vault/types";
 import { DateField } from "../../ui/DateField";
 import { giveFocus } from "../../ui/place";
 import { Icon } from "../../ui/Icon";
-import { useWorkspace } from "../workspace/store";
 import { setTaskDay } from "./todo-actions";
 
 export function TaskDay({ row, today, className }: { row: TaskRow; today: string; className: string }) {
-  const [editing, setEditing] = useState(false);
+  // The to-do as it was when its field opened: the page may change while a day is typed.
+  const [editing, setEditing] = useState<TaskRow | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const late = !row.done && row.due !== null && row.due < today;
   if (editing) {
     return (
       <DateField
         autoFocus
-        value={row.due ?? ""}
-        label={`Day of “${withoutDay(row.text)}”`}
+        value={editing.due ?? ""}
+        label={`Day of “${withoutDay(editing.text)}”`}
         className="kasten-task-day-field"
-        onChange={(day) => void setTaskDay(row, day)}
+        onChange={(day) => void setTaskDay(editing, day)}
         onLeave={(how) => {
-          setEditing(false);
+          setEditing(null);
           if (how !== "blur") requestAnimationFrame(() => giveFocus(button.current));
         }}
-        onUnread={(text) => useWorkspace.getState().toast(`“${text}” is no day that can be read, so nothing was changed`, "failed")}
       />
     );
   }
@@ -41,7 +40,7 @@ export function TaskDay({ row, today, className }: { row: TaskRow; today: string
       className={`${className} kasten-task-day${late ? " is-late" : row.due === today ? " is-today" : ""}${row.due ? "" : " is-none"}`}
       aria-label={row.due ? `Change the day of “${withoutDay(row.text)}”: ${words}` : `Give “${withoutDay(row.text)}” a day`}
       title={row.due ? `${stampDay(row.due)}. Click to change it` : "Give it a day"}
-      onClick={() => setEditing(true)}
+      onClick={() => setEditing(row)}
     >
       {words || <Icon name="calendar" className="size-3.5" />}
     </button>

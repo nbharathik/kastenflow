@@ -97,7 +97,6 @@ pub use engine::DiagramPicture;
 pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
 pub use engine::PersonBatch;
-pub use engine::TaskSet;
 pub use engine::{Activity, ActivityIndex};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,
@@ -123,6 +122,7 @@ pub use engine::{
 pub use engine::{MAX_TAGGED, TagAdded};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
 pub use engine::{NewStudio, StudioInfo};
+pub use engine::{NoteTasks, TaskSet};
 pub use engine::{ProjectSmart, SMART_PLUGIN, SMART_PROJECT_KEY};
 pub use engine::{Revision, RevisionArea, area_of, shipped_template};
 pub use error::{Error, Result};

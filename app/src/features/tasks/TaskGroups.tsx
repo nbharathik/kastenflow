@@ -1,11 +1,12 @@
 // The Tasks list: to-dos in their groups, ticked in place.
 
-import type { KeyboardEvent } from "react";
+import { useMemo, type KeyboardEvent } from "react";
 
 import { isDay, shortDay } from "../../lib/dates";
 import { withoutDay } from "../../lib/repeat";
 import type { TaskRow } from "../../lib/vault/types";
 import { TaskDay } from "../dashboard/TaskDay";
+import { rowKeys } from "../dashboard/task-rows";
 import { tickTask } from "../dashboard/todo-actions";
 import { howFrom, howFromView, useWorkspace } from "../workspace/store";
 import type { Grouping, TaskGroup } from "./filters";
@@ -24,6 +25,7 @@ interface Props {
 
 export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
   const { openPath } = useWorkspace.getState();
+  const keys = useMemo(() => rowKeys(rows), [rows]);
   // Thousands of to-dos draw in steps, as the reader scrolls to them.
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
   const { shown, more } = useReveal(total);
@@ -63,7 +65,7 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
           </div>
           <ul className="kasten-tasks-list">
             {g.rows.map((row) => (
-              <Row key={`${row.path}:${row.line}`} row={row} by={by} today={today} />
+              <Row key={keys.get(row)} row={row} by={by} today={today} />
             ))}
           </ul>
         </section>

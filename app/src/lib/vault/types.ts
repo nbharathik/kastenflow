@@ -214,6 +214,8 @@ export interface VaultClient
   /** Notes about the same things as the note at `path`, linked or not, the most alike first. */
   related(path: string, limit?: number): Promise<RelatedNote[]>;
   tasks(): Promise<TaskRow[]>;
+  /** A note and its to-dos as its file has them now, in the words `tasks` shows. */
+  noteTasks(path: string): Promise<{ note: NoteFile; tasks: TaskRow[] }>;
   /** Commits newest first; with a path, those that changed that note. */
   history(path: string | null, limit?: number): Promise<CommitInfo[]>;
   /** A note's text at a commit. */

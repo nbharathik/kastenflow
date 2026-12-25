@@ -284,6 +284,29 @@ fn set_task_changes_one_check_box_and_refuses_a_stale_hash_and_a_line_that_is_no
 }
 
 #[test]
+fn the_to_dos_of_a_note_are_read_from_its_file_in_the_words_the_lists_show() {
+    let (t, k, _s) = open();
+    let note = with_tasks(&k);
+    let path = &note.meta.path;
+    let mut listed = k.tasks().unwrap();
+    listed.retain(|r| &r.path == path);
+    assert_eq!(k.note_tasks(path).unwrap().tasks, listed);
+
+    // Written outside the app a moment ago: the index does not know it yet.
+    let body = kasten_core::frontmatter::split(&note.text).body;
+    let text = note.text.replacen(
+        body,
+        &format!("- [ ] **First** of [[Plans|all]]\n{body}"),
+        1,
+    );
+    std::fs::write(t.vault.root().join(path), text).unwrap();
+    let now = k.note_tasks(path).unwrap();
+    assert_eq!(now.tasks.len(), listed.len() + 1);
+    assert_eq!(now.tasks[0].text, "First of all");
+    assert_eq!(now.note.hash, k.read(path).unwrap().hash);
+}
+
+#[test]
 fn set_task_waits_in_review_and_a_proposal_gone_stale_is_refused_when_accepted() {
     let (_t, k, s) = open();
     let note = with_tasks(&k);

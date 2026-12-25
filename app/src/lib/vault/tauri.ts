@@ -131,6 +131,7 @@ export function tauriVault(label: string): VaultClient {
     dayMentions: (from, to) => invoke<DayMention[]>("day_mentions", { from, to }),
     related: (path, limit) => invoke<RelatedNote[]>("related_notes", { path, limit }),
     tasks: () => invoke<TaskRow[]>("list_tasks"),
+    noteTasks: (path) => invoke<{ note: NoteFile; tasks: TaskRow[] }>("note_tasks", { path }),
     history: (path, limit) => invoke<CommitInfo[]>("note_history", { path, limit }),
     version: (rev, path) => invoke<string | null>("note_version", { rev, path }),
     restoreVersion: (path, rev) => invoke<NoteFile>("restore_version", { path, rev }),
