@@ -4,6 +4,8 @@ Make a talk, a lecture or a review, and show it from KastenFlow. Write it as a p
 
 - [Start a deck](#start-a-deck)
 - [Write a talk](#write-a-talk)
+- [Find your way on the Slides page](#find-your-way-on-the-slides-page)
+- [Get ready for a talk](#get-ready-for-a-talk)
 - [Make a deck from pages you have](#make-a-deck-from-pages-you-have)
 - [Find your way in the editor](#find-your-way-in-the-editor)
 - [Write and arrange](#write-and-arrange)
@@ -19,7 +21,7 @@ Make a talk, a lecture or a review, and show it from KastenFlow. Write it as a p
 
 ## Start a deck
 
-Choose **Slides** in the sidebar. It lists your decks, the one edited last first. **New deck** has every way to start one:
+Choose **Slides** in the sidebar. **Start a deck** shows a blank deck and real pictures of the designs, those you used last first: one press makes the deck and opens it, ready for its title. A click on the heading folds the row away. **New deck** at the top has every way to start one:
 
 | Choose | For |
 | --- | --- |
@@ -29,6 +31,8 @@ Choose **Slides** in the sidebar. It lists your decks, the one edited last first
 | **Write a talk** | A page on the left, its slides on the right |
 | **From an outline** | Titles and points typed as a list |
 | **Import PowerPoint…** | A `.pptx` file |
+
+You can also drop PowerPoint, PDF and Markdown files on the page. You see first what each will be, and one **Undo** takes them all back. A PDF becomes a picture of each page, up to 300 pages.
 
 In the window with the designs, **What is it for?** gives you empty slides for a purpose, such as a lecture, a pitch or a thesis defence. With **Blank** and **Include example slides** you get a short example talk to write over.
 
@@ -57,6 +61,25 @@ A picture, a table, code or a formula goes on the slide too. When a section is t
 - The theme's name above the slides opens the other designs.
 - **Present** starts at the slide you are writing. With Shift it starts at the first.
 - The **•••** menu beside it presents with your notes, exports the talk as PowerPoint or PDF, and has **Make a deck**, for when you want to finish the slides by hand. The page stays as it is.
+
+## Find your way on the Slides page
+
+- **Go on with** is the deck you left, at its slide. **Enter** opens it.
+- **Your decks** follow, the one edited last first, as cards or as rows. Move the pointer across a picture to leaf through the deck; a click opens it at that slide. **Space** shows a deck large beside the list, where the arrows turn its slides.
+- **Find** a deck by its name or its project. Under the decks stand the single slides that hold your words.
+- **Filter** narrows the decks by project, design or year, and by whether the talk was given. The page says how many are left, with **show all** beside it.
+- **Pick** several decks with the box on a card, or with `X`. A bar then saves each as PDF or PowerPoint, moves or copies them, or moves them to the trash.
+- **Kept slides**, those you keep for use again, stand at the end.
+
+The arrows go through all of it. `P` presents a deck, `R` rehearses it, `C` opens the designs and `/` goes to the search field.
+
+## Get ready for a talk
+
+Choose **Set the day of the talk…** in the menu of a deck, and write it as you would say it: "Friday at 10, 15 minutes, Room 4". The Slides page then shows your next talk: how far off it is, whether it fits its time, when you last rehearsed it and what still needs a look. **Rehearse**, **Present**, **Handout** and **PDF** are beside it.
+
+If you were asked for a file, give its name there. **Hand in** makes it under that name, and the page says later whether the deck changed since.
+
+The day after the talk, the page asks once whether to keep the version you gave. To give it again, choose **Give the talk again…** in its menu: a copy gets the new day, and the first stays as it was.
 
 ## Make a deck from pages you have
 
