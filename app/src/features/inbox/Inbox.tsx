@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { dayFrom } from "../../lib/dates";
+import { loadMovePicker } from "../../shell/move-picker";
 import { useWorkspace } from "../workspace/store";
 import { inboxCards } from "../workspace/tree";
 import { Capture } from "../workspace/views/Capture";
@@ -12,8 +13,8 @@ import { ViewFrame } from "../../ui/ViewFrame";
 
 /** The Inbox: quick notes by the day they were caught, newest first.
  * Each can be tagged, put on a
- * board, moved, made a page or marked done; Triage takes the captures one at
- * a time (`triage` opens it at once, as the palette's "Triage captures" does). */
+ * board, moved, made a page or marked done; Triage takes the notes one at
+ * a time (`triage` opens it at once, as the palette's "Sort the Inbox" does). */
 export function Inbox({ triage: start = false }: { triage?: boolean }) {
   const notes = useWorkspace((s) => s.notes);
   const today = dayFrom(0);
@@ -30,6 +31,14 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
     setTriage(start);
   }
 
+  // M is the key pressed most here: its picker is fetched before it is asked for.
+  useEffect(() => {
+    const load = () => void loadMovePicker().catch(() => {});
+    if (triage) return load();
+    const timer = setTimeout(load, 300);
+    return () => clearTimeout(timer);
+  }, [triage]);
+
   return (
     <ViewFrame width="page" className="pb-24">
       <div className="flex items-center gap-3">
@@ -42,14 +51,14 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
             type="button"
             onClick={() => setTriage(true)}
             className="rounded-lg bg-accent px-3 py-1.5 text-13 font-medium text-on-accent shadow-card transition hover:brightness-110"
-            title="One capture at a time, with keys"
+            title="Sort the Inbox: one note at a time, with keys"
           >
-            Triage {queue.length}
+            Sort {queue.length}
           </button>
         )}
       </div>
       <p className="mt-1 text-14 text-muted">
-        Catch thoughts here, then give each a home: a project, a board, a tag, or the trash when it is done.
+        Quick notes land here. Then give each a home: a project, a board, a tag, or the trash when it is done.
         {later > 0 && !triage ? ` ${later} put off until later.` : ""}
       </p>
       {triage ? (

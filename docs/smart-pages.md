@@ -54,7 +54,7 @@ on**.
   every starter with a picture, and your own templates.
 - **From a starter:** **+ New → New smart page** (on Home, a tab's **+** menu or a
   project's home), then pick **Dashboard**, **Tracker**, **Gallery**, **Map** or
-  **Timeline**. Or type `/smart` in the capture field, or use *New smart page* in the
+  **Timeline**. Or type `/smart` in the quick note field, or use *New smart page* in the
   command palette.
 - **From a page you have:** its ••• menu → **View → Turn into smart page…**, then
   pick a starter. Your text stays as the page's notes.

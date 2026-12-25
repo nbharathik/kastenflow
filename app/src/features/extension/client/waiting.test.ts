@@ -121,7 +121,16 @@ describe("a clip that was on its way", () => {
     const { env, storage, fake } = setup((call) => ((call.body as { target?: { kind: string } }).target?.kind === "project" ? { status: 422, body: { error: "No project called trip" } } : undefined), { lastTarget: { kind: "project", project: "trip" } });
     await onMenuClick(env, words("One"), tab(1));
     expect(fake.calls).toHaveLength(2);
-    expect(said(storage)).toEqual(["Sent to Captures: Page 1. No project called trip, so it went to your inbox."]);
+    expect(said(storage)).toEqual(["Sent to Captures: Page 1. No project called trip, so it went to your Inbox."]);
+  });
+
+  it("stays when its page is saved already but its note is not", async () => {
+    const page = (id: string, note?: string) => ({ id, at: 1, note: "", part: false, request: { url: TAB.url!, title: id, text: "Body", ...(note ? { note, noted: "2026-12-25T10:00" } : {}) } }) satisfies Clip;
+    const saved = { status: 409, body: { error: "Already saved", existing: [{ path: "inbox/a.md", title: "A", captured: null }] } };
+    // One without a note is as an earlier version kept it.
+    const { env, storage } = setup(() => saved, { "clip:a": page("a"), "clip:b": page("b", "Why I keep it") });
+    await sendNow(env);
+    expect(clips(storage)).toMatchObject([{ id: "b", held: "saved", request: { note: "Why I keep it" } }]);
   });
 
   it("waits when the answer is not Kasten's, whatever it looks like", async () => {
