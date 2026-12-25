@@ -124,7 +124,8 @@ pub use engine::{
 pub use engine::{DeckEdit, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use engine::{Digest, DigestSession};
 pub use engine::{
-    Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, Replaced,
+    Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, ReplaceScope,
+    Replaced, WideReplace,
 };
 pub use engine::{
     Health, HealthCounts, HistoryHealth, HistoryTrouble, IndexHealth, LastCheck, TrashHealth,

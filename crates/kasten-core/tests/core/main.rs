@@ -203,6 +203,7 @@ mod rename;
 mod rename_rollback;
 mod replace;
 mod replace_refusals;
+mod replace_within;
 mod rescan;
 mod reshape;
 mod restore;

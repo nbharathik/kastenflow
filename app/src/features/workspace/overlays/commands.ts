@@ -22,6 +22,7 @@ import { chatShortcut, focusComposer } from "../../chat/focus";
 import { newCollection } from "../../collections/requests";
 import { capturesPlace } from "../../extension/captures";
 import { searchLibrary } from "../../library/request";
+import { replaceInMany } from "../../search/replace/replace-state";
 import { pickPdfs } from "../../sources/import";
 import { openCompare } from "../../sources/compare/compare-state";
 import { openAddPaper } from "../../references/add-state";
@@ -92,6 +93,7 @@ export const COMMANDS: Command[] = [
   { id: "captures", label: "Go to Captures", words: "capture clip web pages links saved browser extension table database", run: () => workspace().go(capturesPlace) },
   { id: "library", label: "Go to Card Library", words: "all pages", run: () => workspace().go({ view: "library" }) },
   { id: "search", label: "Search everything", words: "find full text filter tag project", run: () => searchLibrary() },
+  { id: "replace-many", label: "Replace in many pages…", words: "find replace all project vault", run: () => replaceInMany() },
   { id: "tasks", label: "Go to Tasks", words: "todo to-do checklist", run: () => workspace().go({ view: "tasks" }) },
   { id: "tags", label: "Go to Tag Database", words: "tags database kanban board table properties schema", run: () => workspace().go({ view: "tags" }) },
   { id: "rename-tag", label: "Rename or merge a tag…", words: "database hashtag change name combine join everywhere", run: renameTagInFront },
