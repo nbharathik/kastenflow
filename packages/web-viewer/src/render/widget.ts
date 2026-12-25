@@ -12,7 +12,7 @@ interface Part {
   parts: Part[];
 }
 
-const KINDS = new Set("clock countdown counter progress button list number habit chart box columns tabs text table slider choice field steps sum".split(" "));
+const KINDS = new Set("clock countdown counter progress button list number habit chart box columns tabs text table slider choice field steps sum form".split(" "));
 const LONGEST = 64 * 1024;
 const DEEPEST = 24;
 
@@ -103,6 +103,10 @@ function write(part: Part, out: Block[], depth: number): void {
       if (rows.length > 0) out.push({ type: "table", align: [], head: cells(one(part, "columns") ?? ""), rows });
       break;
     }
+    case "form":
+      // What it asks for; it can only be filled in in the app.
+      say(title, one(part, "help"), all(part, "ask").map((ask) => ask.replace(/\s*\(required\)$/i, "")).join(", "));
+      break;
     default:
       say(title);
   }

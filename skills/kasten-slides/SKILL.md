@@ -118,10 +118,10 @@ Fill a slide:
   size and colour, alignment, spacing and indents of some or all paragraphs of a
   box), `add_diagram`,
   `place_image` (keeps proportions; `placeholder`, `box` or `auto`),
-  `place_animation` (a small program people step through and change live, for
+  `animation` (with `deck` and `slide`: a small program people step through and change live, for
   something that changes, a process with steps or a quantity to play with; one or
   two in a talk, and a plain picture for a photo, one fact or a list; the skill
-  `kasten-animations` says how to write one; `animation` puts one on a page), `add_elements`
+  `kasten-animations` says how to write one), `add_elements`
   (any element, including the composites), `patch_elements`, `transform_elements`
   (move, resize, rotate), `align_elements`, `distribute_elements`, `group_elements`,
   `reorder_elements`, `delete_elements`, `replace_all`.

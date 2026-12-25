@@ -307,7 +307,7 @@ export function animateThis({ theme, slide, number, size, picked, how = "", deck
   const content = (text: string): string => text.replace(/<(\/?)slide-content/gi, "< $1slide-content");
   const prompt = `Animate what I picked on slide ${number} (“${content(slideTitle(slide))}”, id ${slide.id})${deckPath ? ` of the deck ${deckPath}` : ""}. How it should move: ${wish}
 
-Write one new animation of the same content and put it on that slide in the same place, with the deck's animation tool (place_animation): \`box\` x ${box.x}, y ${box.y}, w ${box.w}, h ${box.h}. Make the animation itself ${box.w * scale} wide and ${box.h * scale} high (\`width\` and \`height\`), so that ${scale === 1 ? "one of its units is one unit of the slide and " : ""}every place and size below can be used as it is.
+Write one new animation of the same content and put it on that slide in the same place, with the tool \`animation\` (\`action\` make, with this deck and slide). What is named below besides its words and its code goes into \`on_slide\`: \`box\` x ${box.x}, y ${box.y}, w ${box.w}, h ${box.h}. Make the animation itself ${box.w * scale} wide and ${box.h * scale} high (\`width\` and \`height\`), so that ${scale === 1 ? "one of its units is one unit of the slide and " : ""}every place and size below can be used as it is.
 
 - Keep my words, numbers, formulas and code exactly, and the look: the same places, sizes and colours. Add no facts of your own.
 - Name colours as they are named below; they follow the deck's theme. Behind it is ${colour(background)}: draw no ground of your own.

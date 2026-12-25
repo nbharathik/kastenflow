@@ -231,3 +231,28 @@ fn links_in_a_page_of_an_old_encoding_follow_too() {
         .unwrap();
     assert_eq!(renamed.not_relinked, ["library/w.md"]);
 }
+
+#[test]
+fn links_in_a_table_follow_and_its_cells_stay() {
+    let t = dev_vault();
+    let target = create_note(&t.vault, &page("Old name"), NOW).unwrap();
+    let other = create_note(&t.vault, &page("Other"), NOW).unwrap();
+    let row = "| [[Old name\\|here]] | [[Old name#Part\\|there]] | [[Old name]] |\n";
+    let text = format!("{}| a | b | c |\n| - | - | - |\n{row}", other.text);
+    fs::write(t.vault.path_of(&other.meta.path).unwrap(), &text).unwrap();
+
+    let renamed = rename_note(&t.vault, &target.meta.path, "New name", NOW).unwrap();
+    let after = t.vault.read(&other.meta.path).unwrap().text;
+    assert_eq!(after, text.replace("Old name", "New name"));
+
+    // A title a link cannot hold is linked by path, with a name to show: its
+    // bar must not end the cell.
+    rename_note(&t.vault, &renamed.note.meta.path, "Name # 3", NOW).unwrap();
+    assert_eq!(
+        t.vault.read(&other.meta.path).unwrap().text,
+        text.replace(
+            row,
+            "| [[library/name-3\\|here]] | [[library/name-3#Part\\|there]] | [[library/name-3\\|Name # 3]] |\n"
+        )
+    );
+}
