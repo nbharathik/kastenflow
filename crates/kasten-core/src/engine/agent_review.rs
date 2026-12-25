@@ -5,6 +5,7 @@
 use super::Kasten;
 use super::agent::WINDOW_MS;
 use super::agent_counts::Whose;
+use super::agent_removed::page_share;
 use crate::agent::{AgentOp, Session};
 use crate::diff::removed_fraction;
 use crate::error::Result;
@@ -14,10 +15,6 @@ use crate::time::Instant;
 
 /// How long a note sent to the trash is held against the agent that sent it.
 const HOUR_MS: u64 = 60 * 60 * 1000;
-
-fn percent(fraction: f64) -> String {
-    format!("{:.0}%", fraction * 100.0)
-}
 
 impl Kasten {
     /// Paths the op would change that exist now, and how many new files it makes.
@@ -85,7 +82,7 @@ impl Kasten {
     }
 
     /// What kind of op this is for the agent modes: one that waits for review
-    /// whoever is trusted (`Always`), one over a limit that holds now (`Soft`;
+    /// whoever is trusted (`Always`, or `Person` when Autonomous does not lift it), one over a limit that holds now (`Soft`;
     /// a trusted session has had the limits lifted that trust lifts), or an
     /// ordinary one. The refusals have been made already (`refusals`).
     pub(super) fn op_class(
@@ -94,8 +91,8 @@ impl Kasten {
         op: &AgentOp,
         now: Instant,
     ) -> Result<OpClass> {
-        // Skills: an instruction for every agent, so a change to one waits (not in Autonomous).
-        let class = self.skill_review_reason(op);
+        // Skills: an instruction for every agent, so a change to one waits in every mode.
+        let class = self.skill_review_reason(op)?;
         if class != OpClass::Ordinary {
             return Ok(class);
         }
@@ -195,15 +192,15 @@ impl Kasten {
         } = op
         {
             let note = self.vault.read(path)?;
-            let body = split(&note.text).body;
-            let new = crate::sections::replace_section(body, heading, markdown)?;
-            let removed = removed_fraction(body, &new);
-            if removed > limits.max_removed_fraction {
-                return Ok(Some(format!(
-                    "Removes {} of the note's text (the limit is {})",
-                    percent(removed),
-                    percent(limits.max_removed_fraction)
-                )));
+            let parts = split(&note.text);
+            let new = crate::sections::replace_section(parts.body, heading, markdown)?;
+            let alone = removed_fraction(parts.body, &new);
+            let after = format!("{}{new}", parts.prefix);
+            let texts = (note.text.as_str(), after.as_str());
+            if let Some(over) =
+                self.removes_too_much(session, path, texts, alone, page_share, now)?
+            {
+                return Ok(Some(over.told("the note's text")));
             }
         }
         let going = match op {

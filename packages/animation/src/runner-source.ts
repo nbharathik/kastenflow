@@ -40,9 +40,11 @@ const asData = (value: unknown): string => JSON.stringify(value).replace(/</g, "
 const newNonce = (): string => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 let ready: string | null = null;
+/** The page of the frame before it has its word (`{nonce}`) and its work (in the script element `job`): for a page that holds many frames,
+ * keeps this text once and fills in the rest itself, as `runnerPage` does. */
+export const runnerText = (): string => (ready ??= withFiles(doorPage).replace('<script id="page" type="application/json">', (tag) => tag + asData(withFiles(framePage))));
 /** The page of the frame: the outer page, with the inner one written into it, and with its own work when it stands alone. */
 export function runnerPage(job?: unknown): string {
-  ready ??= withFiles(doorPage).replace('<script id="page" type="application/json">', (tag) => tag + asData(withFiles(framePage)));
-  const page = ready.replaceAll("{nonce}", newNonce());
+  const page = runnerText().replaceAll("{nonce}", newNonce());
   return job === undefined ? page : page.replace('<script id="job" type="application/json">', (tag) => tag + asData(job));
 }

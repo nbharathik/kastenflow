@@ -2,6 +2,7 @@
 // does; and, for Advanced, how many recent tabs stay ready.
 
 import { KEEP_DEFAULT, KEEP_MAX } from "../../../../shell/keep-alive";
+import { isProjectPlace, PROJECT_PLACE_LABEL, PROJECT_PLACES } from "../../../projects/panel/where";
 import { isOpens, OPENS, OPENS_LABEL } from "../../opens";
 import { usePrefs } from "../../prefs";
 import { Row, resetOf, Segmented } from "./parts";
@@ -26,6 +27,20 @@ export function OpeningRows() {
           {OPENS.map((value) => (
             <option key={value} value={value}>
               {OPENS_LABEL[value]}
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row id="pages.project" {...resetOf(prefs.projectOverview, "panel", (projectOverview) => prefs.set({ projectOverview }))}>
+        <select
+          aria-label="Show the project overview in"
+          value={prefs.projectOverview}
+          onChange={(event) => isProjectPlace(event.target.value) && prefs.set({ projectOverview: event.target.value })}
+          className="ui-field kasten-set-select"
+        >
+          {PROJECT_PLACES.map((value) => (
+            <option key={value} value={value}>
+              {PROJECT_PLACE_LABEL[value]}
             </option>
           ))}
         </select>

@@ -46,6 +46,16 @@ pub fn answers(kasten: &Kasten, session: &Session) {
     );
 }
 
+/// The call that is meant: `use_tool` stands in for the tool it names.
+pub fn meant(name: &str, args: Value) -> (String, Value) {
+    if name == "use_tool"
+        && let Ok((name, args)) = crate::tools::unwrapped(args.clone())
+    {
+        return (name, Value::Object(args));
+    }
+    (name.to_owned(), args)
+}
+
 /// `session` begins the call `name`, in words for the person.
 pub fn begins(kasten: &Kasten, session: &Session, name: &str, args: &Value) {
     let does = doing(kasten, name, args);

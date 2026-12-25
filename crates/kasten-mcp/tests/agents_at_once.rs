@@ -130,6 +130,22 @@ fn one_that_is_off_gets_nothing_and_one_that_is_paused_only_reads() {
             "{tool}: {refused}"
         );
     }
+    // The tool that stands in for others, and what is read without a tool.
+    let refused = claude
+        .call(
+            "use_tool",
+            json!({"tool": "read_note", "arguments": {"note": ROADMAP}}),
+        )
+        .unwrap_err();
+    assert!(refused.contains("is turned off"), "{refused}");
+    for (method, params) in [
+        ("prompts/list", json!({})),
+        ("prompts/get", json!({"name": "any"})),
+        ("resources/read", json!({"uri": "kasten://any"})),
+    ] {
+        let answer = claude.request(method, params).to_string();
+        assert!(answer.contains("is turned off"), "{method}: {answer}");
+    }
     codex.call("read_note", json!({"note": ROADMAP})).unwrap();
     let refused = codex
         .call("append", json!({"note": ROADMAP, "markdown": "No."}))

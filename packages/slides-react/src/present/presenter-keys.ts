@@ -1,6 +1,6 @@
 // The keys of the presenter's window. They drive the show: next and back, the black and the white screen, going to a slide by its
 // number, ending the show, and the timer. What each key means is the show's own table (runtime/keys.js), so a key does the same in
-// whichever window is in front. (The notes' size, Ctrl + and Ctrl -, is the view's own and is passed in; the pen's keys are the ink's.)
+// whichever window is in front. (The notes' size is the view's own and is passed in; the pen's keys are the ink's.)
 
 import { useEffect, useRef, useState } from "react";
 
@@ -32,6 +32,8 @@ export interface PresenterKeys {
   white?: boolean;
   /** Asks for a position, and for the black screen up (true) or for the slide back from under a black or a white one (false). */
   onGo(position: Position, paused?: boolean): void;
+  /** Asked before a move: true when it was only for the end of the show, which comes after the last step. */
+  onPast?: ((key: Direction | "first" | "last") => boolean) | undefined;
   /** W: the white screen, up or down. */
   onWhite?: ((on: boolean) => void) | undefined;
   /** F: the audience's window full screen, or not. */
@@ -40,10 +42,12 @@ export interface PresenterKeys {
   onKeys?: (() => void) | undefined;
   /** Escape, with nothing typed: the show is asked to end. */
   onEnd?: (() => void) | undefined;
-  /** Ctrl and plus or minus or zero. */
+  /** Plus or minus, also with Ctrl, and Ctrl and zero. */
   onResize(by: number | "reset"): void;
   onToggleTimer(): void;
   onResetTimer(): void;
+  /** Shift R: the slide's animations begin again, in both windows. Left out in a deck that has none. */
+  onAgain?: (() => void) | undefined;
   /** Escape, before it arms the end of the show: returns true when it put something away (a pen that was in hand). */
   onEscape?: (() => boolean) | undefined;
   /**
@@ -53,6 +57,12 @@ export interface PresenterKeys {
   open?: boolean;
   /** O or G: every slide in a grid, to pick one. */
   onOverview?: (() => void) | undefined;
+  /** Z: a part of the slide larger, or the whole of it again. */
+  onMagnify?: (() => void) | undefined;
+  /** D: the notes scroll by themselves, or stop. */
+  onScrolling?: (() => void) | undefined;
+  /** Q: a line for a question from the audience. */
+  onQuestion?: (() => void) | undefined;
 }
 
 /** Ctrl and these: the size of the notes. */
@@ -130,7 +140,12 @@ export function usePresenterKeys(asked: PresenterKeys): { typed: string; endArme
         run?.();
         return run !== undefined;
       };
-      if (isMove(action)) return called(() => ask.onGo(target(plan, position, wayOf(plan, action))));
+      if (isMove(action)) {
+        const way = wayOf(plan, action);
+        return called(() => {
+          if (!ask.onPast?.(way)) ask.onGo(target(plan, position, way));
+        });
+      }
       switch (action) {
         case "leave":
           return called(escape);
@@ -144,10 +159,23 @@ export function usePresenterKeys(asked: PresenterKeys): { typed: string; endArme
           return called(ask.onFullscreen);
         case "keys":
           return called(ask.onKeys);
+        case "magnify":
+          return called(ask.onMagnify);
+        case "scroll":
+          return called(ask.onScrolling);
+        case "question":
+          return called(ask.onQuestion);
+        case "larger":
+          return called(() => ask.onResize(1));
+        case "smaller":
+          return called(() => ask.onResize(-1));
         case "timer":
           return called(ask.onToggleTimer);
         case "restart":
           return called(ask.onResetTimer);
+        // Without animations it is the R it always was.
+        case "again":
+          return called(ask.onAgain ?? ask.onResetTimer);
         case "go": {
           if (typedNow.current === "") return false;
           // A slide asked for by its number is shown, also from under a black or a white screen.
@@ -193,7 +221,7 @@ export function usePresenterKeys(asked: PresenterKeys): { typed: string; endArme
         return;
       }
       // A key held down goes on through the slides, and does everything else once.
-      if (event.repeat && !isMove(action)) return action === "go" ? undefined : event.preventDefault();
+      if (event.repeat && !isMove(action) && action !== "larger" && action !== "smaller") return action === "go" ? undefined : event.preventDefault();
       if (act(action)) event.preventDefault();
     };
     window.addEventListener("keydown", keys);

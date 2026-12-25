@@ -165,8 +165,15 @@
 
   let before = 0;
   let slow = 0;
-  const frame = () => {
-    if (!playing || failed) return;
+  let run = 0;
+  /** One moment after the other, in one row only: a jump while it plays starts a new row, and the old one ends. */
+  const goOn = () => {
+    const mine = ++run;
+    before = real.now();
+    real.frame(() => frame(mine));
+  };
+  const frame = (mine) => {
+    if (!playing || failed || mine !== run) return;
     const now = real.now();
     const passed = Math.min(0.1, (now - before) / 1000);
     before = now;
@@ -193,7 +200,7 @@
     slow = A.cost > 250 ? slow + A.cost : 0;
     if (slow > 5000) return A.fail(Object.assign(new Error(`Each moment takes about ${Math.round(A.cost)} ms to draw, so nothing else could go on, and it was ended. Draw fewer things, or do less in each frame.`), { stuck: true }));
     state(playing);
-    if (playing) real.frame(frame);
+    if (playing) real.frame(() => frame(mine));
   };
   const play = () => {
     if (playing || failed || !built) return;
@@ -201,8 +208,7 @@
     // At the end of a step, playing goes on with the next; at the very end, it begins again.
     if (moment.time >= here.seconds && !A.endless) go(moment.step < last() ? { step: moment.step + 1, time: 0, carried: moment.carried, keep: true } : { step: 0, time: 0 });
     playing = true;
-    before = real.now();
-    real.frame(frame);
+    goOn();
     state();
   };
 
@@ -346,8 +352,7 @@
       if (failed) return;
       if (data.play ?? was) {
         playing = true;
-        before = real.now();
-        real.frame(frame);
+        goOn();
       }
       state();
     },

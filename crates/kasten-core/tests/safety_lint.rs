@@ -207,7 +207,7 @@ const RULES: &[Rule] = &[
                 "a file the backup's history removed, only while it holds what this vault's last commit does, so history keeps it",
             ),
             (
-                "crates/kasten-core/src/engine/undo.rs",
+                "crates/kasten-core/src/engine/undo_steps.rs",
                 1,
                 "a file the undone commit made and nothing changed since; its text stays in that commit",
             ),
@@ -240,6 +240,16 @@ const RULES: &[Rule] = &[
                 "crates/kasten-core/src/rollback.rs",
                 1,
                 "a file the failed op itself made",
+            ),
+            (
+                "crates/kasten-mcp/src/setup_files.rs",
+                1,
+                "the copy written beside an AI app's settings file, when putting it in place failed",
+            ),
+            (
+                "crates/kasten-core/src/underway.rs",
+                3,
+                "the notes of a change under way in Kasten's own cache, once it is done; and a file an agent's change or a batch had just made when its program was ended, in no commit and only while it still holds exactly what that change wrote",
             ),
             (
                 "app/src-tauri/src/plugins/clean.rs",

@@ -70,6 +70,10 @@ pub fn test_agent_server(state: State<'_, OpenVault>) -> Result<ServerTest, Stri
     let kasten = state.require()?;
     let exe =
         std::env::current_exe().map_err(|e| format!("Could not tell where KastenFlow is: {e}"))?;
-    let server = crate::chat::cli::mcp::server_for(&exe, kasten.root());
+    let mut server = crate::chat::cli::mcp::server_for(&exe, kasten.root(), "");
+    // It works in no session, as the server of an agent from outside.
+    if let Some(at) = server.args.iter().position(|arg| arg == "--session") {
+        server.args.truncate(at);
+    }
     Ok(test_server(&server))
 }

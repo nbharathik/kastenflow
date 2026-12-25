@@ -92,7 +92,13 @@ impl Kasten {
     /// The watcher saw these files change; they are indexed now and
     /// committed after a quiet spell.
     pub fn outside_changes(&self, paths: &[String], now: u64) {
+        // A program ended in the middle of its change writes no more: the
+        // files it left are put back now, not kept as somebody's edit.
+        let _ = self.lock.mend_if_free();
         let _ = self.index().refresh(&self.vault, paths);
+        if let Some(revision) = self.follow_put_back() {
+            self.announce(revision);
+        }
         self.state().outside = Some(now);
         // The quiet spell before its commit starts now.
         self.wake_workers();
@@ -115,6 +121,7 @@ impl Kasten {
         if self.unfinished_get_latest() {
             return Ok(None);
         }
+        let _ = self.follow_put_back();
         let waiting: Vec<String> = self.state().edits.keys().cloned().collect();
         // A file too big for GitHub that the list already names (at the size
         // it has now) has nothing to commit: it stays in `dirty`, which tells
@@ -143,6 +150,27 @@ impl Kasten {
             self.wake_workers();
         }
         Ok(id)
+    }
+
+    /// Before a person's change: what another program wrote goes into history
+    /// as an entry of its own. The entry of the change would hold it
+    /// otherwise, and undoing the change would take a page away that somebody
+    /// else had just put there. Looked for only when something was seen, or
+    /// when nobody watches. It never stands in the way of the change.
+    pub(super) fn outside_goes_first(&self, history: &History) {
+        let (seen, unwatched) = {
+            let state = self.state();
+            (state.outside, state.unwatched)
+        };
+        if seen.is_none() && !unwatched || self.unfinished_get_latest() {
+            return;
+        }
+        if self.commit_external_held(history).is_ok() {
+            let mut state = self.state();
+            if state.outside == seen {
+                state.outside = None;
+            }
+        }
     }
 
     /// Runs the schedule: batched edits and outside changes are committed

@@ -22,7 +22,7 @@ describe("what the presenter's toolbar may ask of the show", () => {
     const white = vi.fn();
     const fullscreen = vi.fn();
     const stage = document.createElement("div");
-    const to = { reveal: { configure }, stage, chrome: { white, fullscreen } };
+    const to = { reveal: { configure }, stage, chrome: { white, fullscreen }, onEnded: vi.fn() };
     applyLook({ white: true, fullscreen: true, numbers: true, loop: true, auto: 4, cursor: true }, to);
     expect(white).toHaveBeenCalledWith(true);
     expect(fullscreen).toHaveBeenCalledTimes(1);

@@ -48,6 +48,7 @@ pub fn action(name: &str, input: &Value) -> String {
         .or_else(|| crate::latex_words::action(name, input))
         .or_else(|| crate::smart_words::action(name, input))
         .or_else(|| crate::studio_words::action(name, input))
+        .or_else(|| crate::widget_words::action(name, input))
         .or_else(|| crate::parity_words::action(name, input));
     if let Some(words) = own {
         return words;

@@ -13,6 +13,7 @@ mod agent_counts;
 mod agent_policy;
 mod agent_reads;
 mod agent_refusals;
+mod agent_removed;
 mod agent_review;
 mod agents;
 mod ai_actions;
@@ -124,8 +125,10 @@ mod setup_save_manifest;
 mod setup_save_plan;
 mod setup_saved;
 mod setup_skeleton;
+mod setup_things;
 mod setups;
 mod skill_review;
+mod skills_add;
 mod smart;
 mod smart_agent;
 mod smart_author;
@@ -153,6 +156,7 @@ mod tag_rename;
 pub use tag_rename::TagRename;
 mod trash_agent;
 mod trashing;
+mod underway;
 mod undo;
 mod undo_page;
 mod undo_projects;
@@ -219,7 +223,9 @@ pub use restore::VaultRestore;
 pub use revision::{Revision, RevisionArea, area_of};
 pub use setup_manage::SetupGone;
 pub use setup_save::{SavedSetup, SetupPage, SetupSource};
+pub use setup_things::SetupThing;
 pub use setups::{AppliedSetup, SetupInfo, SetupPlan, SetupTarget, setups};
+pub use skills_add::SkillChoice;
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
@@ -338,6 +344,10 @@ impl Kasten {
             )));
         }
         let lock = WriteLock::new(vault.root());
+        // A change that was cut short is put back before the index reads the
+        // files. What is being made this moment, another program finishes; and
+        // what cannot be put back now is, with the next change.
+        let _ = lock.mend_if_free();
         // A damaged history keeps nobody from their notes.
         let (found, history_news) =
             history_rescue::opened(crate::history::find(vault.root(), &lock));
@@ -534,6 +544,8 @@ impl Kasten {
         // holds the lock and makes the one commit.
         let in_batch = self.in_batch();
         let done = self.lock.hold(|| {
+            // A change cut short before this one was put back.
+            counted = self.follow_put_back();
             let batched = batch && !actor.is_agent();
             if let Some(history) = self.history.get().filter(|_| !batched && !in_batch) {
                 // A git command run by hand is at work: the op waits, with
@@ -552,6 +564,8 @@ impl Kasten {
                 // for a person's batch as for an agent's.
                 if actor.is_agent() || op == "batch" {
                     self.commit_external_held(history)?;
+                } else {
+                    self.outside_goes_first(history);
                 }
             }
             // Weighed under the lock, once for a batch: what the agent read is
@@ -564,7 +578,12 @@ impl Kasten {
             // A mode set for a project that is gone is not one for a new
             // project of its name (engine/left_modes.rs).
             let left = self.modes_left_behind(op);
-            let mut change = run(&self.vault)?;
+            // From here to the commit an agent's change, or a batch, is noted on
+            // disk: a program ended meanwhile leaves nothing half made, and
+            // nothing uncounted or without its name.
+            let mut underway = self.note_change(actor, op);
+            let mut change =
+                run(&self.vault).inspect_err(|_| self.change_failed(underway.take()))?;
             self.refresh_or_later(&change.paths);
             // The files changed, whatever happens to the commit: counted now,
             // told to the listener when the lock is let go.
@@ -616,6 +635,11 @@ impl Kasten {
                         &trailers,
                     ) {
                         Ok(commit) => commit,
+                        Err(err) if op == "batch" => {
+                            // All or nothing (engine/batch_apply.rs).
+                            self.change_failed(underway.take());
+                            return Err(err);
+                        }
                         Err(err) => {
                             // The files are already written and the index
                             // follows them. History only grows, so they are

@@ -171,6 +171,15 @@ fn described(
             staged: false,
         };
     }
+    // The widget tool.
+    if let Some(told) = kasten_mcp::widget_words::told(name, input, value) {
+        return Described {
+            ok: true,
+            summary: told.summary,
+            paths: told.paths,
+            staged: false,
+        };
+    }
     // And the structure, page-block and parity tools.
     if let Some(told) = kasten_mcp::parity_words::told(name, input, value) {
         return Described {

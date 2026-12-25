@@ -177,6 +177,7 @@ pub(super) fn write_one(
 ) -> Result<()> {
     let full = vault.committed_file(path)?;
     let Some(bytes) = bytes else {
+        crate::underway::removing(&full)?;
         crate::in_use::remove_file(&full)?;
         if let Some(was) = current {
             done.replaced(&full, was.clone());

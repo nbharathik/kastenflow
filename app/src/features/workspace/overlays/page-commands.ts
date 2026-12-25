@@ -10,13 +10,16 @@ import { askPageOpens } from "../../../shell/PageOpens";
 import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
 import { homeItem, templateItems } from "../../projects/home-menu";
+import { currentProject } from "../../projects/overview/open";
 import { askToPublish } from "../../publish/request";
 import { movePageToTrash } from "../../projects/trash/request";
+import { toggleSkill } from "../../skills/page";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
 import { highlightSelection } from "../../annotations/highlight-registry";
 import { openComments } from "../../panel/panel-store";
-import { pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
+import { pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, talkFromProject, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
+import { canBeTalk, toggleTalk } from "../../talk/state";
 import { setProjectSmart, smartAvailable } from "../../smart/availability";
 import { smartSideOf } from "../../smart/use-smart-side";
 import { linkFor } from "../links";
@@ -80,6 +83,16 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note) void setLocked(note, !note.locked);
+    },
+  },
+  {
+    id: "page-skill",
+    label: "Use this page as an AI skill, or stop",
+    words: "skill style memory assistant agent instructions follow",
+    needs: "page",
+    run: () => {
+      const note = openNote();
+      if (note && movable(note)) toggleSkill(note);
     },
   },
   {
@@ -188,9 +201,23 @@ export const PAGE_COMMANDS: Command[] = [
     },
   },
   {
+    id: "talk-page",
+    label: "Write this page as a talk, or show it as a plain page",
+    words: "talk slides beside presentation speak notes toggle on off",
+    needs: "page",
+    when: () => {
+      const note = openNote();
+      return note !== undefined && canBeTalk(note);
+    },
+    run: () => {
+      const note = openNote();
+      if (note && canBeTalk(note)) toggleTalk(note);
+    },
+  },
+  {
     id: "sections-deck",
     label: "Turn this page's sections into a deck",
-    words: "slides presentation talk make create from page",
+    words: "slides presentation storyboard divider cut make create",
     needs: "page",
     run: () => {
       const note = openNote();
@@ -256,6 +283,13 @@ export const PAGE_COMMANDS: Command[] = [
       const note = openNote();
       if (note) askPageOpens(note.path);
     },
+  },
+  {
+    id: "project-talk",
+    label: "Make a talk from pages of this project…",
+    words: "slides presentation deck storyboard several sections",
+    when: () => currentProject(workspace().place, workspace().notes) !== undefined,
+    run: () => talkFromProject(),
   },
   {
     id: "project-home",

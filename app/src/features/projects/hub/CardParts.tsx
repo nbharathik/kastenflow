@@ -1,5 +1,5 @@
-// The pieces a project's card and its row in the list share: the status
-// marks, the to-do figures, the next action and the "…" button.
+// The pieces of a project's card: the status marks, the to-do figures, the
+// next action and the "…" button.
 
 import type { MouseEvent } from "react";
 
@@ -8,7 +8,7 @@ import { stampDay } from "../../../lib/dates";
 import { Icon } from "../../../ui/Icon";
 import { howFrom, useWorkspace } from "../../workspace/store";
 import { HealthMark, StatusChip } from "../state/StateChips";
-import { openOverviewOf } from "./hub-actions";
+import { openPageOf } from "./hub-actions";
 import { openOf, overdueOf, progressOf } from "./hub-model";
 
 /** What a card or row asks of the list it is in. */
@@ -100,7 +100,7 @@ export function MoreButton({ s, tab, actions }: { s: ProjectSummary; tab: boolea
   );
 }
 
-/** Opens a project's overview the way the click or key asks. */
+/** Opens a project the way the click or key asks. */
 export function openFrom(s: ProjectSummary, event: Parameters<typeof howFrom>[0]): void {
-  openOverviewOf(s, howFrom(event));
+  openPageOf(s, howFrom(event));
 }

@@ -10,3 +10,5 @@ export { PageView } from "./embed/PageView.tsx";
 export type { PageViewProps } from "./embed/PageView.tsx";
 export { kindOfLink, followLink, nameOfPath } from "./pages/follow.ts";
 export { isPageLink, makePageLink, parsePageLink } from "./pages/links.ts";
+export { animationFiles, animationOf, clickSteps, hasAnimations, isAnimation, isAnimationPath } from "./animation/use.ts";
+export { readStillWith } from "./render/animation-still.ts";
