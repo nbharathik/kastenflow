@@ -23,6 +23,9 @@ interface AutomationsState {
 const NOTHING: AutomationsState = { list: null, error: null, client: null, turn: 0 };
 export const useAutomationStore = create<AutomationsState>(() => NOTHING);
 
+/** By name, "Review 2" before "Review 10". */
+const ORDER = new Intl.Collator(undefined, { numeric: true });
+
 /** Reads started; only the latest one's answer counts. */
 let reads = 0;
 
@@ -32,7 +35,7 @@ export async function loadAutomations(): Promise<void> {
   if (useAutomationStore.getState().client !== client) useAutomationStore.setState({ ...NOTHING, client });
   if (!client) return;
   try {
-    const list = await client.automations();
+    const list = (await client.automations()).sort((a, b) => ORDER.compare(a.title, b.title));
     if (read === reads) useAutomationStore.setState((s) => ({ list, error: null, turn: s.turn + 1 }));
   } catch (err) {
     if (read === reads) useAutomationStore.setState((s) => ({ error: message(err), turn: s.turn + 1 }));

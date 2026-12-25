@@ -26,7 +26,7 @@ export function KeyField({ service, value, onChange, onLeave, stored, busy, onRe
     stored === "here"
       ? "Kept in this computer's keychain for this address. Leave this empty to keep it."
       : stored === "before"
-        ? "The stored key belongs to the address before. Paste one for this address if it needs one."
+        ? "The stored key belongs to the address before. It goes when you save; paste one for this address if it needs one."
         : service.group === "key"
           ? null
           : "Only if the server asks for one.";

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use super::claude::{add_args, check_add, state_from};
 use super::edit::{Found, Launch, codex_found, codex_merge, json_entry, json_found, json_merge};
 use super::paths::{FileApp, Homes};
-use super::{connect_file, disconnect_file, file_info, write_whole};
+use super::{codex_without, connect_file, disconnect_file, file_info, write_whole};
 
 fn launch() -> Launch {
     Launch {
@@ -249,6 +249,41 @@ fn codex_merge_keeps_the_comments_above_the_next_table_and_lines_in_arrays_of_ar
 }
 
 #[test]
+fn what_is_set_for_the_server_besides_stays_when_it_is_connected_again() {
+    let set = "\n[mcp_servers.kasten.tools.\"add tags\"]\napproval_mode = \"approve\"\n";
+    let first = codex_merge(None, &launch()).unwrap();
+    let mine = first.replace("args =", "startup_timeout_sec = 20 # slow disk\nargs =");
+    let mine = format!("{mine}MINE = \"1\"\n{set}");
+    // Allowing a tool for good does not make it another vault's server.
+    assert_eq!(codex_found(Some(&mine), &launch()), Found::Same);
+    assert_eq!(codex_merge(Some(&mine), &launch()).unwrap(), mine);
+    let other = Launch {
+        vault: r"D:\Work".to_owned(),
+        ..launch()
+    };
+    assert_eq!(codex_found(Some(&mine), &other), Found::Other);
+    let moved = codex_merge(Some(&mine), &other).unwrap();
+    assert_eq!(codex_found(Some(&moved), &other), Found::Same, "{moved}");
+    for kept in [
+        "startup_timeout_sec = 20 # slow disk\n",
+        "tools.\"add tags\".approval_mode = \"approve\"\n",
+        "KASTEN_VAULT = \"D:\\\\Work\"\nMINE = \"1\"\n",
+    ] {
+        assert!(moved.contains(kept), "{moved}");
+    }
+    assert!(codex_without(&moved).unwrap().is_empty());
+}
+
+#[test]
+fn codex_settings_with_windows_line_endings_keep_them() {
+    let before = "model = \"o4\"\r\n\r\n[mcp_servers.other]\r\ncommand = \"y\"\r\n";
+    let after = codex_merge(Some(before), &launch()).unwrap();
+    assert!(!after.replace("\r\n", "").contains('\n'), "{after:?}");
+    assert_eq!(codex_found(Some(&after), &launch()), Found::Same);
+    assert_eq!(codex_without(&after).unwrap(), before);
+}
+
+#[test]
 fn codex_merge_refuses_what_it_cannot_change_safely_and_the_file_is_left_alone() {
     let before = "mcp_servers = { kasten = { command = \"old\" }, other = { command = \"y\" } }\n";
     let said = codex_merge(Some(before), &launch()).unwrap_err();
@@ -353,4 +388,12 @@ fn claude_mcp_get_is_read_for_this_program_and_vault() {
         state_from(Some(1), "No MCP server found with name: kasten", &launch()),
         "ready"
     );
+}
+
+#[test]
+fn codex_starts_the_program_and_no_longer_asks_an_address() {
+    let old = "[mcp_servers.kasten]\nurl = \"http://127.0.0.1:1/mcp\"\nbearer_token_env_var = \"T\"\ntool_timeout_sec = 90\n";
+    let new = codex_merge(Some(old), &launch()).unwrap();
+    assert!(!new.contains("url") && !new.contains("bearer"), "{new}");
+    assert!(new.contains("tool_timeout_sec = 90"), "{new}");
 }

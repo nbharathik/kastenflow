@@ -51,7 +51,7 @@ impl Kasten {
         };
         if !latex::is_source_path(path) {
             return Err(Error::Invalid(format!(
-                "{path} is not a LaTeX source: save_source writes {} files",
+                "{path} is not a LaTeX source file: those end in {}",
                 SOURCE_EXTENSIONS.join(", ")
             )));
         }

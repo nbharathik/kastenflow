@@ -53,6 +53,13 @@ describe("what is kept of a thread", () => {
     expect(back.changes).toEqual(original.changes);
   });
 
+  it("shows what waits as the backend has it, when the window closed before it heard of it, or after it was applied", () => {
+    const waits = { id: "set-2", count: 2, paths: ["library/a.md", "library/b.md"] };
+    expect(restore("c1", loaded({ changes: waits }, null)).changes).toEqual(waits);
+    const blob = JSON.parse(JSON.stringify(savedOf(finished())));
+    expect(restore("c1", loaded({ changes: { id: "set-3", count: 0, paths: [] } }, blob)).changes).toBeUndefined();
+  });
+
   it("keeps the chip of a LaTeX file, which it names by the file's path", () => {
     const chips = [
       { kind: "latex" as const, label: "main.tex", ref: ["projects/p/latex/paper/main.tex"], origin: "auto" as const },

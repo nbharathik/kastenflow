@@ -52,9 +52,14 @@ pub fn journal_path(project: Option<&str>, date: &str) -> Result<String> {
 }
 
 /// `journal_path`, and the project (when there is one) has to exist in the
-/// vault: a folder under `projects/` with a `_project.md`.
+/// vault: a folder under `projects/` with a `_project.md`. A day no calendar
+/// has (`2026-02-31`) is refused, unless the vault holds a file of that name.
 pub fn journal_path_in(vault: &Vault, project: Option<&str>, date: &str) -> Result<String> {
     let path = journal_path(project, date)?;
+    let real = date.get(..10).is_some_and(crate::dates::is_real_day);
+    if !real && !vault.exists(&path) {
+        return Err(Error::Invalid(format!("Not a day: {date}")));
+    }
     if let Some(name) = project {
         project_folder_in(vault, name)?;
     }
