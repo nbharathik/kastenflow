@@ -26,7 +26,7 @@ import { makeTodos, stickiesOf, turnOver } from "../state/convert";
 import type { Direction } from "../model/by-keys";
 import { addNext, backToThing, chooseNext, chooseToward, cursorOf, dropLink, finishLink, moveByKeys, moveLink, nextConnection, removeByKeys, sizeByKeys, startLink, toggleBeside, writeIn } from "../state/by-keys";
 import type { BoardController } from "../state/controller";
-import { restyleEdge, setCardSize, setColor, stackNodes, wrapInSection } from "../state/gestures";
+import { restyleEdges, setCardSize, setColor, stackNodes, wrapInSection } from "../state/gestures";
 import { addChild, addShape, addSticky, newCard, openFile } from "../state/making";
 import { select, selectedEdges, selectedNodes } from "../state/store";
 import { present } from "../state/present";
@@ -55,7 +55,7 @@ function colourSelection(board: BoardController, color: string | null): boolean 
     return true;
   }
   const edges = selectedEdges(state);
-  for (const edge of edges) restyleEdge(board, edge.id, { color: color ?? "" });
+  restyleEdges(board, edges.map((e) => e.id), { color: color ?? "" });
   return edges.length > 0;
 }
 

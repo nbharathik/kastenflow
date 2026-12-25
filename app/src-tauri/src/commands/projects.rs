@@ -4,7 +4,7 @@
 use kasten_core::{
     AppliedSetup, Instant, NoteFile, ProjectContents, ProjectState, ProjectSummary, SavedSetup,
     SetupGone, SetupInfo, SetupPlan, SetupSource, SetupTarget, SkillChoice, SkillsSetup,
-    skills::SkillInput,
+    StandingInput, StandingSaved, skills::SkillInput,
 };
 use serde::Deserialize;
 use tauri::State;
@@ -20,6 +20,18 @@ pub fn set_project_state(
     change: ProjectState,
 ) -> Result<NoteFile, String> {
     state.run(|k| k.set_project_state(&HUMAN, &path, &change, Instant::now()))
+}
+
+/// Writes how a project stands, in one sentence, on its page and sets its
+/// health to match, in one commit. `today` is the person's day.
+#[tauri::command(async)]
+pub fn project_standing(
+    state: State<'_, OpenVault>,
+    path: String,
+    standing: StandingInput,
+    today: String,
+) -> Result<StandingSaved, String> {
+    state.run(|k| k.project_standing(&HUMAN, &path, &standing, &today, Instant::now()))
 }
 
 /// Every project with its counts and state. `today` is the person's day.

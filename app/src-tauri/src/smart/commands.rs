@@ -417,9 +417,9 @@ pub fn smart_set_web_images(
     state: State<'_, OpenVault>,
     page: String,
     allow: bool,
+    stamp: Option<String>,
 ) -> Result<(), String> {
     let kasten = state.require()?;
-    let id = page::read(&kasten, &page)?.meta.id.unwrap_or_default();
     let dir = data_dir(&app).ok_or("KastenFlow has no place to keep this choice.")?;
-    settings::set_web_images(&dir, &id, allow, &page::fingerprint(&kasten, &page))
+    trust::set_pictures(&kasten, &dir, &page, allow, stamp.as_deref())
 }

@@ -25,6 +25,7 @@ import { pageScript, revealSource } from "./html-runtime.ts";
 import { ExportTree } from "./html-tree.tsx";
 import { fontsForPage } from "./html-fonts.ts";
 import { type ExportJob, drawn, roomFor } from "./job.ts";
+import { safePictures } from "./photos.ts";
 import type { VoiceHost } from "../voice/voice.ts";
 import voiceCss from "./html-voice.css?raw";
 import { readVoice } from "./html-sounds.ts";
@@ -37,6 +38,8 @@ export interface HtmlOptions {
   notes?: boolean;
   /** Where the person's voice on each slide is kept: with it the page plays it. */
   voice?: VoiceHost;
+  /** Cut the cropped parts of pictures out of them. On when left out; off, whoever has the file can find them in it. */
+  cutCropped?: boolean;
   /** For tests: the style sheets to read the renderer's rules and fonts from, instead of the page's. */
   sheets?: ArrayLike<CSSStyleSheet>;
 }
@@ -81,10 +84,20 @@ function embedAddresses(value: unknown): string[] {
 
 const TOO_LARGE = "The pictures and sounds in this deck are too large for one web page: it would be over 512 MB. Make the largest ones smaller and try again.";
 
-/** The deck as a web page. `host` gives the pictures the deck names, and its animations where it has them (without, they are pictures); `job` hears how far it is, and can stop it. */
-export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" | "readImage" | "animations">, options: HtmlOptions = {}, job: ExportJob = {}): Promise<HtmlExport> {
-  const nothing = nothingToShow(deck);
+/** The bytes of a picture from the host, by its own reader or from the address it shows it at. */
+async function readWith(host: Pick<SlidesHost, "imageUrl" | "readImage">, path: string): Promise<Uint8Array | undefined> {
+  if (host.readImage) return host.readImage(path);
+  const url = host.imageUrl(path);
+  const response = url ? await fetch(url) : null;
+  return response?.ok ? new Uint8Array(await response.arrayBuffer()) : undefined;
+}
+
+/** The deck as a web page. `from` gives the pictures the deck names, and its animations where it has them (without, they are pictures); `job` hears how far it is, and can stop it. */
+export async function exportHtml(whole: Deck, from: Pick<SlidesHost, "imageUrl" | "readImage" | "animations">, options: HtmlOptions = {}, job: ExportJob = {}): Promise<HtmlExport> {
+  const nothing = nothingToShow(whole);
   if (nothing !== null) throw new Error(nothing);
+  const { deck, read, warnings: untold } = await safePictures(whole, (path) => readWith(from, path), options.cutCropped !== false);
+  const host = { imageUrl: (path: string) => from.imageUrl(path), readImage: read, ...(from.animations ? { animations: from.animations } : {}) };
   const plan = planOf(deck);
   const warnings: ExportWarning[] = [];
   const weigh = roomFor(TOO_LARGE);
@@ -128,6 +141,8 @@ export async function exportHtml(deck: Deck, host: Pick<SlidesHost, "imageUrl" |
   if (holds(deck.slides, "video")) warnings.push(told("Videos are not put in the page: it shows their stills."));
   if (holds(deck.slides, "embed")) warnings.push(told(EMBEDS_LIVE));
   if (embedAddresses(deck.slides).some((address) => toEmbedUrl(address)?.provider === "youtube")) warnings.push(told(YOUTUBE_FROM_DISK));
+
+  warnings.push(...untold);
 
   const script = pageScript(await revealSource(), animations?.frames != null);
   job.signal?.throwIfAborted();

@@ -15,7 +15,8 @@ export interface CustomizeProps<Id extends string> {
   defs: readonly SectionDef<Id>[];
   sections: readonly Id[];
   defaults: readonly Id[];
-  onChange(next: Id[]): void;
+  /** A choice that is saved in a file answers when it is; the list shows it at once. */
+  onChange(next: Id[]): void | Promise<unknown>;
   extra?: ReactNode;
   /** Where there are two columns: the one each section stands in, and how to put it in the other. */
   columns?: { of(id: Id): "main" | "side"; put(id: Id, column: "main" | "side"): void; moved: boolean; reset(): void };

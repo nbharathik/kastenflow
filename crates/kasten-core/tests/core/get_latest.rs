@@ -9,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use common::{NOW, dev_vault};
+use kasten_core::backup::SyncAnswer;
 use kasten_core::history::{self, Actor, History};
 use kasten_core::{Instant, Kasten, Kind, LatestOutcome, NewNote};
 
@@ -229,6 +230,37 @@ fn an_edit_wins_over_a_delete() {
     assert!(text(two.a.root(), NOTE).contains("Still needed."));
 }
 
+/// The same page is there on both, whichever of the two joins the changes.
+#[test]
+fn a_page_trashed_on_one_and_edited_on_the_other_is_in_sight_on_both() {
+    for the_one_who_joins_edited in [true, false] {
+        let two = two_computers();
+        let (first, second) = (&two.a, &two.b);
+        let (editor, trasher) = match the_one_who_joins_edited {
+            true => (second, first),
+            false => (first, second),
+        };
+        edit(
+            editor,
+            NOTE,
+            "Triage them daily.",
+            "Triage them daily. Still needed.",
+        );
+        trasher.trash(&Actor::Human, NOTE, NOW).unwrap();
+        first.push(NOW.millis).unwrap();
+
+        second.get_latest(at(1)).unwrap();
+        second.push(at(1).millis).unwrap();
+        first.get_latest(at(2)).unwrap();
+
+        for k in [first, second] {
+            assert!(text(k.root(), NOTE).contains("Still needed."));
+            assert!(k.list_trash().unwrap().is_empty());
+        }
+        assert_eq!(head(first), head(second));
+    }
+}
+
 #[test]
 fn settings_that_clash_are_set_aside() {
     let two = two_computers();
@@ -376,6 +408,22 @@ fn asking_again_after_a_stop_says_what_came_in() {
     assert_eq!(
         two.a.get_latest(at(3)).unwrap().outcome,
         LatestOutcome::UpToDate
+    );
+}
+
+#[test]
+fn a_sync_after_a_stop_says_what_came_in() {
+    let two = two_computers();
+    two.b
+        .create(&Actor::Human, &page("Written on the laptop"), NOW)
+        .unwrap();
+    two.b.push(NOW.millis).unwrap();
+    two.a.stop_get_latest_before_the_branch_moves();
+    assert!(two.a.sync(at(1), false, true).is_err());
+    let answer = two.a.sync(at(2), false, true).unwrap();
+    assert!(
+        matches!(&answer, SyncAnswer::Synced(done) if done.brought == 1 && done.files == 1),
+        "{answer:?}"
     );
 }
 

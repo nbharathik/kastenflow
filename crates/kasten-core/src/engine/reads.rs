@@ -147,14 +147,18 @@ impl Kasten {
         Ok(found)
     }
 
-    /// A file's text at a commit; a deck's from where it was then, when it was moved since.
+    /// A file's text at a commit; a deck's or a page's from where it was then, when it was moved since.
     pub fn file_at(&self, rev: &str, path: &str) -> Result<Option<String>> {
         match self.history.get() {
             Some(_) if crate::veil::scope::hidden(path) => Ok(None),
-            Some(history) if path.ends_with(".deck") => {
-                history.file_at(rev, &history.path_at(rev, path)?)
+            Some(history) => {
+                let then = history.path_then(rev, path)?;
+                // What it was while it stood where an AI may not look stays there.
+                if crate::veil::scope::hidden(&then) {
+                    return Ok(None);
+                }
+                history.file_at(rev, &then)
             }
-            Some(history) => history.file_at(rev, path),
             None => Ok(None),
         }
     }

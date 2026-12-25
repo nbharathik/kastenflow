@@ -38,10 +38,16 @@ export function ViewTabs({ views, active, schema, onSelect, onSave }: ViewTabsPr
   const reorder = (from: number, to: number) => onSave([...moveSort(views, from, to)], views[active]!.name, { text: `Moved the view “${views[from]!.name}”` });
   const { list, onPointerDown } = useReorder<HTMLDivElement>("x", reorder);
 
-  // The chosen tab is in sight, also when there are more than fit.
+  // The chosen tab is in sight, also when there are more than fit. Only the row moves:
+  // scrollIntoView would take the page along to a database further down on it.
   const chosen = views[active]?.name;
   useLayoutEffect(() => {
-    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    const row = list.current;
+    const tab = row?.querySelector('[aria-selected="true"]')?.getBoundingClientRect();
+    if (!row || !tab) return;
+    const { left, right } = row.getBoundingClientRect();
+    if (tab.left < left) row.scrollLeft += tab.left - left;
+    else if (tab.right > right) row.scrollLeft += tab.right - right;
   }, [chosen, list]);
 
   /** Runs `make` with a schema that has a date: a timeline places pages by one, so a database without gets one first. */

@@ -72,7 +72,8 @@ describe("the switch", () => {
     expect(backend.running).toBe(true);
     expect(usePlugins.getState().on.smart).toBe(true);
     expect(smartAvailable()).toBe(true);
-    expect(useRunSwitch.getState().pages).toEqual({});
+    // The page asked again by itself and heard the new answer.
+    await waitFor(() => expect(useRunSwitch.getState().pages).toEqual({ "library/a.md": true }));
   });
 
   it("stays as it was when the app refuses", async () => {

@@ -4,6 +4,7 @@
 // nodes inside a section that is laid out stay put inside it.
 
 import type { BoardChange, BoardNode } from "../../../../lib/vault/types";
+import { inRows } from "./by-keys";
 import { GAP, PAD, bounds, bottom, holds, rectOf, right, sectionAround, shownRect, type Rect } from "./geometry";
 import { carried } from "./sections";
 import { isPagePath } from "../../../../lib/vault/note-name";
@@ -92,7 +93,8 @@ export function tidy(all: readonly BoardNode[], selected: readonly BoardNode[]):
   const items = topLevel(selected);
   const box = bounds(items.map(shownRect));
   if (!box || items.length < 2) return [];
-  const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
+  // A row put down by hand is never quite level: it is read as one all the same.
+  const sorted = inRows(items);
   const columns = Math.ceil(Math.sqrt(sorted.length));
   const moves: Moves = new Map();
   let top = box.y;

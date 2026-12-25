@@ -14,7 +14,7 @@ use std::collections::{HashMap, HashSet};
 use super::again::{Standing, standing};
 use super::canvas;
 use super::files::place_files;
-use super::front::{Keys, own_title, with_keys};
+use super::front::{Keys, own_aliases, own_title, with_keys};
 use super::front_links::with_links;
 use super::journal::journal_days;
 use super::markdown::{inline_tags, without_title};
@@ -65,7 +65,11 @@ pub(crate) fn plan(ctx: &Context, gathered: Gathered, warnings: Warnings) -> Res
         .iter()
         .filter_map(|p| Some((p.note.as_ref()?, p.title.as_str())))
     {
-        for alias in &note.aliases {
+        for alias in note
+            .aliases
+            .iter()
+            .chain(&own_aliases(split(&note.text).prefix))
+        {
             resolver.add_alias(alias, title);
         }
     }

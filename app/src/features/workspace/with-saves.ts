@@ -21,7 +21,7 @@ import type { MethodName } from "./with-drafts";
 
 /** About the one file their first argument names: what waits in it is saved first. */
 const PAGE = [
-  "append", "nameBlock", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "setHiddenFromAi", "reorderChildren", "duplicate", "saveAsTemplate",
+  "append", "nameBlock", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "projectStanding", "setHiddenFromAi", "reorderChildren", "duplicate", "saveAsTemplate",
   "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram", "duplicateBoard", "createBoardFrom", "saveBoardTemplate",
   "addComment", "replyComment", "editComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
   "putBackTextHighlight", "textHighlightCard",
@@ -184,7 +184,7 @@ export function withSaves(client: VaultClient): VaultClient {
         if (first) notesOf(answer).forEach(takeIn);
         if (name === "nameBlock") takeIn((answer as { note: NoteFile }).note);
         if (TEXT_MOVED.has(name)) takeInMoved(answer as MovedBlocks | MergedNotes);
-        tellOtherWindows(pathsOf(args, answer));
+        tellOtherWindows(pathsOf(args, answer), MOVED.has(name) ? movesOf(args[0] as string, answer) : undefined);
         return answer;
       } finally {
         written();

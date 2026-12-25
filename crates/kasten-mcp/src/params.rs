@@ -19,7 +19,7 @@ pub struct SearchArgs {
     /// Only this type: card, page, journal, project, chat, board, diagram or slide.
     #[serde(rename = "type", alias = "kind")]
     pub note_type: Option<String>,
-    /// Only notes changed on or after this day, YYYY-MM-DD.
+    /// Only notes changed after this day, YYYY-MM-DD.
     pub after: Option<String>,
     /// Only notes changed before this day, YYYY-MM-DD.
     pub before: Option<String>,
@@ -136,7 +136,7 @@ pub struct CreateNoteArgs {
     /// The Markdown body. Link other notes with [[Their title]], or [[their/path|Their title]] when several notes share the title.
     #[serde(default)]
     pub body: String,
-    /// A project's folder name under projects/; without it the note goes to the inbox (cards) or the library (pages).
+    /// A project's folder name or title; without it the note goes to the inbox (cards) or the library (pages).
     pub project: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,

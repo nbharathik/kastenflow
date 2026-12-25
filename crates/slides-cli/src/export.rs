@@ -1,7 +1,9 @@
-//! `slides export <deck> -o <out.pptx> [--assets <dir>] [--steps expand|final|animate]`: the
+//! `slides export <deck> -o <out.pptx> [--assets <dir>] [--steps expand|final|animate] [--hidden]`: the
 //! deck as a PowerPoint file (or, for `-o out.pdf`, `out.png` and `out.html`, drawn by a browser: see `drawn`). Pictures are read from the assets folder, which is the
 //! deck's own folder unless `--assets` names another. A slide with steps is a slide
-//! for each state, or with `--steps final` just the state after the last click. A
+//! for each state, or with `--steps final` just the state after the last click. Hidden and backup
+//! slides stay out unless `--hidden` asks for them, and a warning says how many. The
+//! cropped part of a picture is cut out of it unless `--keep-cropped` leaves it, hidden, in the file. A
 //! citation is written as the editor draws it (its label or number, the list of
 //! references) from the `.bib` files beside the deck, and as its keys where there are none.
 
@@ -73,6 +75,8 @@ pub fn run(args: &Args) -> Result<(), Failure> {
     }
     let options = Options {
         steps: steps_mode(args)?,
+        include_hidden: args.has("hidden"),
+        cut_cropped: !args.has("keep-cropped"),
         today: Some(deckfile::today()),
         ..Options::default()
     };

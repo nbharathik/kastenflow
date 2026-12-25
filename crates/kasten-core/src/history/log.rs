@@ -10,6 +10,7 @@ use serde::Serialize;
 use super::History;
 use super::log_walk::{walk_around, walk_log};
 use super::loose::may_read;
+use super::moved::Follow;
 use super::walk::{entries, missing};
 use crate::error::Result;
 use crate::note::content_hash;
@@ -131,6 +132,13 @@ const MAKING_WALK: usize = 50_000;
 /// The most commits `version_with` looks through, the newest first.
 const VERSION_WALK: usize = 5_000;
 
+/// Whether the commit names a version of any file.
+fn names_a_version(commit: &git2::Commit) -> bool {
+    commit
+        .message()
+        .is_ok_and(|message| message.contains("Kasten-Version-Of:"))
+}
+
 /// Whether the commit names a version of `path` (an empty commit with the `Kasten-Version-Of` trailer).
 pub(super) fn names_version_of(commit: &git2::Commit, path: &str) -> bool {
     let message = commit.message().unwrap_or_default();
@@ -144,7 +152,8 @@ pub(super) fn entry_id(tree: &git2::Tree, path: &str) -> Option<Oid> {
 
 impl History {
     /// Commits newest first; with a path, only those that changed it. A deck
-    /// that was moved keeps the entries from where it was before. The last
+    /// that was moved and a page that was renamed keep the entries from where
+    /// they were before. The last
     /// answers are kept (history/kept_log.rs).
     pub fn log(&self, path: Option<&str>, limit: usize) -> Result<Vec<CommitInfo>> {
         let repo = self.repo();
@@ -211,8 +220,8 @@ impl History {
         Ok(found)
     }
 
-    /// The entries that name a version of `path`, newest first, however long ago: only what each entry says is read,
-    /// not the files it holds.
+    /// The entries that name a version of `path`, newest first, however long ago: what each entry says is read,
+    /// and the files it holds only when other files have named versions too.
     pub fn named_versions(&self, path: &str) -> Result<Vec<CommitInfo>> {
         let repo = self.repo();
         let mut walk = repo.revwalk()?;
@@ -220,10 +229,23 @@ impl History {
             return Ok(Vec::new());
         }
         walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
+        let mut file = Follow::new(path);
+        let mut unread = Vec::new();
         let mut out = Vec::new();
         for id in walk {
-            let commit = repo.find_commit(id?)?;
-            if names_version_of(&commit, path) {
+            let id = id?;
+            let commit = repo.find_commit(id)?;
+            unread.push(id);
+            if !names_a_version(&commit) {
+                continue;
+            }
+            // One of another file may be this one's under its earlier name.
+            if !names_version_of(&commit, &file.path) {
+                for id in unread.drain(..) {
+                    file.step(&repo, &repo.find_commit(id)?)?;
+                }
+            }
+            if names_version_of(&commit, &file.path) {
                 out.push(info(&commit));
             }
         }

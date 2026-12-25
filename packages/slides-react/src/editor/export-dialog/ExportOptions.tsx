@@ -7,7 +7,7 @@ import { hasAnimations } from "../../animation/use.ts";
 import type { PngOptions, PngScale } from "../../export/png.ts";
 import { pixelsOf } from "../../export/raster.ts";
 import { Segmented, Toggle } from "../ui/Fields.tsx";
-import type { ExportChoices, ExportKind, Sheets } from "./choices.ts";
+import { type ExportChoices, type ExportKind, type Sheets, hasCropped, isAway } from "./choices.ts";
 
 interface OptionsProps {
   deck: Deck;
@@ -70,8 +70,18 @@ const LIVING: Record<ExportChoices["pptx"]["animations"], string> = {
   film: "Each animation plays as a film. Making the films can take a few minutes.",
 };
 
+/** Whether what was cropped away of the pictures is cut out of them. */
+function Cropped({ on, onChange }: { on: boolean; onChange(on: boolean): void }): JSX.Element {
+  return (
+    <Field label="" hint={on ? "What was cropped away is not in the file." : "Anyone who has the file can bring back what was cropped away."}>
+      <Toggle label="Remove cropped parts" on={on} onChange={onChange} />
+    </Field>
+  );
+}
+
 export function ExportOptions({ deck, kind, choices, voiced, onChange }: OptionsProps): JSX.Element {
   const stepped = deck.slides.some((slide) => !slide.hidden && (slide.steps ?? 0) > 0);
+  const away = deck.slides.filter(isAway).length;
   const set = <K extends "pdf" | "handout" | "pptx" | "png" | "html" | "print">(key: K, change: Partial<ExportChoices[K]>): void => onChange({ ...choices, [key]: { ...choices[key], ...change } });
   switch (kind) {
     case "pdf":
@@ -124,6 +134,12 @@ export function ExportOptions({ deck, kind, choices, voiced, onChange }: Options
             </Field>
           ) : null}
           <Toggle label="Speaker notes in the file" on={choices.pptx.notes} onChange={(notes) => set("pptx", { notes })} />
+          {away > 0 && choices.pptx.scope === "all" ? (
+            <Field label="" hint={`${away === 1 ? "One hidden or backup slide" : `${away} hidden or backup slides`} ${choices.pptx.includeHidden ? `${away === 1 ? "goes" : "go"} in the file. Anyone who has it can show ${away === 1 ? "it" : "them"}.` : `${away === 1 ? "stays" : "stay"} out of the file.`}`}>
+              <Toggle label="Hidden slides in the file" on={choices.pptx.includeHidden} onChange={(includeHidden) => set("pptx", { includeHidden })} />
+            </Field>
+          ) : null}
+          {hasCropped(deck) ? <Cropped on={choices.pptx.cutCropped} onChange={(cutCropped) => set("pptx", { cutCropped })} /> : null}
         </>
       );
     case "png": {
@@ -145,6 +161,7 @@ export function ExportOptions({ deck, kind, choices, voiced, onChange }: Options
           <Field label="" hint="With the notes in, anyone who has the file can read them.">
             <Toggle label="Speaker notes in the page" on={choices.html.notes} onChange={(notes) => set("html", { notes })} />
           </Field>
+          {hasCropped(deck) ? <Cropped on={choices.html.cutCropped} onChange={(cutCropped) => set("html", { cutCropped })} /> : null}
           {voiced > 0 ? (
             <Field label="" hint={`${voiced === 1 ? "One slide has" : `${voiced} slides have`} a recording. The page plays each with its slide and goes on by itself.`}>
               <Toggle label="Your voice in the page" on={choices.html.voice} onChange={(voice) => set("html", { voice })} />

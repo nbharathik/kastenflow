@@ -10,6 +10,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import type { SetupInfo, SetupPlan } from "../../../lib/vault/project-types";
 import { Button } from "../../../ui/Button";
 import { Modal } from "../../../ui/Modal";
+import { focusIsLost } from "../../../ui/place";
 import { useWorkspace } from "../../workspace/store";
 import { addSetup, type SetupHome } from "./create-project";
 import { SavedChoice } from "./SavedChoice";
@@ -92,9 +93,12 @@ export function SetupDialog({ project, onClose }: { project: SetupHome; onClose:
   // The keyboard starts on the chosen one, once there is one.
   const radios = useRef<HTMLDivElement>(null);
   const there = setups !== null;
+  const started = useRef(false);
   useEffect(() => {
-    if (there) radios.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
-  }, [there]);
+    // Read again after a delete: the row that had the focus is gone.
+    if (there && (!started.current || focusIsLost())) radios.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+    started.current = there;
+  }, [there, setups]);
   const onRadioKey = (event: KeyboardEvent<HTMLElement>) => {
     const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
     if (step === 0 || choices.length === 0) return;

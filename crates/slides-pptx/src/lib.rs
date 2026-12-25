@@ -27,6 +27,7 @@ mod media;
 mod notes;
 mod numbers;
 mod package;
+pub mod photo;
 mod presentation;
 mod props;
 mod rawpart;
@@ -63,8 +64,8 @@ pub use steps::{Page, StepsMode, pages};
 pub struct Options {
     /// Write the speaker notes.
     pub notes: bool,
-    /// Keep hidden slides, still hidden in the file. When false, hidden slides
-    /// and backup slides (which are written hidden) are left out.
+    /// Keep hidden slides and backup slides, both hidden in the file, with their notes. Off unless
+    /// it is asked for: whoever is given the file can show them. A warning says how many there are.
     pub include_hidden: bool,
     /// What a slide with steps becomes: a slide for each state, or just the last.
     pub steps: StepsMode,
@@ -73,6 +74,9 @@ pub struct Options {
     pub markers: bool,
     /// Write this slide alone, by id, even when it is hidden: it keeps its number.
     pub only: Option<String>,
+    /// Cut the cropped part of a picture out of its pixels. When false it is only hidden in the file,
+    /// and whoever has the file can bring it back.
+    pub cut_cropped: bool,
     /// The day the file is written: what today's date says until a program that opens the file brings it up to date. Without
     /// one it says its format.
     pub today: Option<Day>,
@@ -89,10 +93,11 @@ impl Default for Options {
     fn default() -> Options {
         Options {
             notes: true,
-            include_hidden: true,
+            include_hidden: false,
             steps: StepsMode::Expand,
             markers: true,
             only: None,
+            cut_cropped: true,
             today: None,
         }
     }
@@ -172,6 +177,8 @@ pub fn export_with(
     let layouts = layouts_of(deck);
     let mut shared = Shared::new(media);
     shared.today = options.today;
+    shared.cut_cropped = options.cut_cropped;
+    shared.warnings.extend(steps::told_of_hidden(deck, options));
     let numbers = steps::numbers(deck, &pages);
     shared.plain_numbers = numbers
         .iter()

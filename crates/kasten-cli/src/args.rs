@@ -22,6 +22,29 @@ const SWITCHES: [&str; 10] = [
     "-h",
 ];
 
+/// The options each command takes, beside the ones every command does.
+const TAKES: [(&str, &[&str]); 16] = [
+    ("init", &["--name"]),
+    ("capture", &["--tags", "--plain"]),
+    ("search", &["--limit"]),
+    ("verify", &["--remote"]),
+    ("history", &["--limit"]),
+    ("restore", &["--vault-wide"]),
+    ("import", &["--kind", "--project", "--dry-run"]),
+    ("sessions", &["--limit"]),
+    ("proposals", &["--diff"]),
+    ("accept", &["--by"]),
+    ("reject", &["--by"]),
+    ("trust", &["--minutes"]),
+    ("backup-file", &["--computer"]),
+    ("get-latest", &["--from"]),
+    ("backup-now", &["--carry-on", "--yes"]),
+    ("dev-generate", &["--notes", "--boards"]),
+];
+
+/// The options every command takes.
+const ALWAYS: [&str; 3] = ["--vault", "--json", "--agent"];
+
 /// `kasten tool NAME --json '{…}'` gives the tool its arguments; every other command prints JSON with `--json`.
 fn takes_json(positional: &[String], arg: &str) -> bool {
     arg == "--json" && positional.first().is_some_and(|command| command == "tool")
@@ -76,6 +99,23 @@ impl Args {
         }
     }
 
+    /// Refuses an option `command` does not take: one mistyped or meant for
+    /// another command (`restore … --dry-run`) must not be passed over.
+    pub fn check(&self, command: &str) -> Result<(), String> {
+        let own = TAKES
+            .iter()
+            .find(|(name, _)| *name == command)
+            .map_or(&[][..], |(_, own)| *own);
+        let known = |flag: &str| ALWAYS.contains(&flag) || own.contains(&flag);
+        match self.flags.iter().find(|(flag, _)| !known(flag)) {
+            Some((flag, _)) => Err(format!(
+                "{command} has no option {flag}; it takes {}",
+                [own, &ALWAYS].concat().join(", ")
+            )),
+            None => Ok(()),
+        }
+    }
+
     /// The vault: `--vault`, else `KASTEN_VAULT`, else the current folder
     /// when it is a vault.
     pub fn vault(&self) -> Result<PathBuf, String> {
@@ -121,5 +161,22 @@ mod tests {
         assert!(Args::parse(["--tags".to_owned()]).is_err());
         let tool = Args::parse(["tool", "search", "--json", "{}"].map(String::from)).unwrap();
         assert_eq!(tool.value("--json"), Some("{}"));
+    }
+
+    #[test]
+    fn an_option_of_another_command_is_refused() {
+        let check = |words: &[&str]| {
+            Args::parse(words.iter().map(|w| (*w).to_owned()))
+                .unwrap()
+                .check(words[0])
+        };
+        assert_eq!(check(&["search", "x", "--limit", "3", "--json"]), Ok(()));
+        assert_eq!(check(&["reindex", "--vault", "a"]), Ok(()));
+        let why = check(&["restore", "--vault-wide", "abc", "--dry-run"]).unwrap_err();
+        assert!(
+            why.contains("--dry-run") && why.contains("--vault-wide"),
+            "{why}"
+        );
+        assert!(check(&["search", "x", "--limt=3"]).is_err());
     }
 }

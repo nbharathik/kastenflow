@@ -1,4 +1,4 @@
-//! Project setups (Research, Writing, Presentation): a few pages, a board and
+//! Project setups (Research, Paper, Talk and the rest): a few pages, a board and
 //! sometimes a deck added to a new or an existing project as one commit that
 //! undo takes back. The preview says exactly what the apply writes, nothing the
 //! person has is ever overwritten, and agents cannot apply one.
@@ -76,10 +76,20 @@ fn text(f: &Fresh, path: &str) -> String {
 }
 
 #[test]
-fn offers_research_writing_and_presentation() {
+fn offers_a_start_for_each_kind_of_project() {
     let all = setups();
     let ids: Vec<&str> = all.iter().map(|s| s.id.as_str()).collect();
-    assert_eq!(ids, ["research", "writing", "presentation"]);
+    assert_eq!(
+        ids,
+        [
+            "research",
+            "writing",
+            "presentation",
+            "course",
+            "experiment",
+            "trip"
+        ]
+    );
     for s in &all {
         assert!(
             !s.name.is_empty() && !s.summary.is_empty() && !s.icon.is_empty(),
@@ -115,6 +125,15 @@ fn offers_research_writing_and_presentation() {
     );
     assert_eq!(all[0].tags, ["experiment", "reading"]);
     assert!(all[1].tags.is_empty() && all[2].tags.is_empty());
+    // Research and Experiment bring the same tag: whichever comes first, the vault has the same one.
+    let tag = |id: &str| {
+        fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(format!("defaults/setups/{id}/vault/tags/experiment.yaml")),
+        )
+        .unwrap()
+    };
+    assert_eq!(tag("research"), tag("experiment"));
 }
 
 #[test]

@@ -118,3 +118,14 @@ export function setLayout(session: PageSession, key: LayoutKey | typeof SLIDES_T
   session.editHeader(key, value);
   void session.flush();
 }
+
+/** How an open page was drawn (`sections`, `talk`) before it became a smart page: `layout` has one value, so making it smart takes the other out of the file. */
+const beforeSmart = new WeakMap<PageSession, string | null>();
+
+export function noteLayoutBeforeSmart(session: PageSession): void {
+  const was = usePageLayouts.getState().of.get(session)?.layout;
+  if (was !== "smart") beforeSmart.set(session, was ?? null);
+}
+
+/** What a smart page's `layout` goes back to; none when it was an ordinary page, or was not made smart here. */
+export const layoutBeforeSmart = (session: PageSession): string | null => beforeSmart.get(session) ?? null;

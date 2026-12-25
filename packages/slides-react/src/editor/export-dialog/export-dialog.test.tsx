@@ -10,9 +10,14 @@ afterEach(cleanup);
 const button = (name: string) => screen.getByRole("button", { name });
 const pick = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
 
-async function opened() {
+async function opened(hidden = false) {
   const actions = { exportAs: vi.fn(), pdf: vi.fn(), png: vi.fn(), print: vi.fn() };
-  const kit = await mountDialogs({ dialog: "export", prepare: (engine) => void engine.apply("set_slide_steps", { slide: engine.deck.slides[0]!.id, steps: 2 }) });
+  const kit = await mountDialogs({ dialog: "export", prepare: (engine) => {
+    engine.apply("set_slide_steps", { slide: engine.deck.slides[0]!.id, steps: 2 });
+    if (!hidden) return;
+    engine.apply("add_slide", { layout: "title-only" });
+    engine.apply("set_slide_flags", { ids: [engine.deck.slides.at(-1)!.id], hidden: true });
+  } });
   act(() => void (kit.ui.actions = actions));
   return { ...kit, actions };
 }
@@ -35,11 +40,29 @@ describe("Export", () => {
     pick("PowerPoint");
     pick("A slide for every step");
     fireEvent.click(button("Export"));
-    expect(actions.exportAs).toHaveBeenCalledWith("pptx", { scope: "all", steps: "expand", notes: true, animations: "still" });
+    expect(actions.exportAs).toHaveBeenCalledWith("pptx", { scope: "all", steps: "expand", notes: true, animations: "still", includeHidden: false, cutCropped: true });
     cleanup();
     const again = await opened();
     fireEvent.click(button("Export"));
-    expect(again.actions.exportAs).toHaveBeenCalledWith("pptx", { scope: "all", steps: "expand", notes: true, animations: "still" });
+    expect(again.actions.exportAs).toHaveBeenCalledWith("pptx", { scope: "all", steps: "expand", notes: true, animations: "still", includeHidden: false, cutCropped: true });
+  });
+
+  it("leaves hidden and backup slides out of a PowerPoint file, says how many, and asks anew each time", async () => {
+    const hiding = async () => {
+      const kit = await opened(true);
+      pick("PowerPoint");
+      return kit;
+    };
+    const { actions } = await hiding();
+    expect(screen.getByText("One hidden or backup slide stays out of the file.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Hidden slides in the file" }));
+    expect(screen.getByText(/goes in the file/)).toBeTruthy();
+    fireEvent.click(button("Export"));
+    expect(actions.exportAs).toHaveBeenCalledWith("pptx", expect.objectContaining({ includeHidden: true }));
+    cleanup();
+    const again = await hiding();
+    fireEvent.click(button("Export"));
+    expect(again.actions.exportAs).toHaveBeenCalledWith("pptx", expect.objectContaining({ includeHidden: false }));
   });
 
   it("makes a PowerPoint file of the open slide alone, and asks that anew each time", async () => {
@@ -59,11 +82,11 @@ describe("Export", () => {
     pick("Web page");
     fireEvent.click(screen.getByRole("checkbox", { name: "Speaker notes in the page" }));
     fireEvent.click(button("Export"));
-    expect(actions.exportAs).toHaveBeenCalledWith("html", { notes: true, voice: true });
+    expect(actions.exportAs).toHaveBeenCalledWith("html", { notes: true, voice: true, cutCropped: true });
     cleanup();
     const again = await opened();
     fireEvent.click(button("Export"));
-    expect(again.actions.exportAs).toHaveBeenCalledWith("html", { notes: false, voice: true });
+    expect(again.actions.exportAs).toHaveBeenCalledWith("html", { notes: false, voice: true, cutCropped: true });
   });
 
   it("opens at Print when that was asked for, and closes for the system's window", async () => {

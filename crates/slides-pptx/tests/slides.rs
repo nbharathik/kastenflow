@@ -8,10 +8,44 @@ use slides_pptx::Options;
 use common::inspect::{self, package_with, root_attributes};
 use common::{decks, variety};
 
+/// The hidden and the backup slides go in the file too.
+fn with_hidden() -> Options {
+    Options {
+        include_hidden: true,
+        ..Options::default()
+    }
+}
+
+#[test]
+fn hidden_and_backup_slides_stay_out_unless_asked_for_and_the_export_says_so() {
+    let (deck, files) = variety::sectioned();
+    let left_out = slides_pptx::export(&deck, &files, &Options::default()).unwrap();
+    let said: Vec<&str> = left_out
+        .warnings
+        .iter()
+        .map(|w| w.message.as_str())
+        .collect();
+    assert!(
+        said.contains(&"3 hidden or backup slides are not in the file"),
+        "{said:?}"
+    );
+    let package = package_with(&deck, &files, &Options::default());
+    assert_eq!(inspect::slide_names(&package).len(), 4);
+
+    let kept = slides_pptx::export(&deck, &files, &with_hidden()).unwrap();
+    assert!(
+        kept.warnings.iter().any(|w| w
+            .message
+            .starts_with("3 hidden or backup slides are in the file")),
+        "{:?}",
+        kept.warnings
+    );
+}
+
 #[test]
 fn hidden_and_backup_slides_are_hidden_in_the_file_and_can_be_left_out() {
     let (deck, files) = variety::sectioned();
-    let package = package_with(&deck, &files, &Options::default());
+    let package = package_with(&deck, &files, &with_hidden());
     let hidden_in_file: Vec<bool> = inspect::slide_names(&package)
         .iter()
         .map(|part| {
@@ -54,7 +88,7 @@ fn hidden_and_backup_slides_are_hidden_in_the_file_and_can_be_left_out() {
 #[test]
 fn sections_list_every_slide_once_backup_slides_included() {
     let (deck, files) = variety::sectioned();
-    let package = package_with(&deck, &files, &Options::default());
+    let package = package_with(&deck, &files, &with_hidden());
     let all = inspect::elements("presentation", &package.parts["ppt/presentation.xml"]);
     let named: Vec<&str> = all
         .iter()
@@ -86,6 +120,7 @@ fn notes_are_written_for_the_slides_that_have_them_and_can_be_left_out() {
         &files,
         &Options {
             markers: false,
+            include_hidden: true,
             ..Options::default()
         },
     );

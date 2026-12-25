@@ -90,7 +90,7 @@ impl Kasten {
         self.commit_external()?;
         // The very bytes it had then: a page in another encoding stays in it.
         let bytes = history
-            .blob_at(rev, path)?
+            .blob_at(rev, &history.path_then(rev, path)?)?
             .ok_or_else(|| Error::NotFound(format!("{path} at {rev}")))?;
         if crate::note_text::decode(bytes.clone()).is_none() {
             return Err(Error::Invalid(format!(
@@ -118,7 +118,8 @@ impl Kasten {
     /// which `undo_commit` takes back whole. `.kasten/config.yaml` stays as it
     /// is now: going back in time must not bring back an older agent mode,
     /// guardrail limit, plugin choice or backup address. So does the record of
-    /// what is on the web, which no restore changes.
+    /// what is on the web, which no restore changes, and what agents proposed:
+    /// what waits in Review goes on waiting, and what was decided stays so.
     pub fn restore_vault(&self, actor: &Actor, rev: &str, now: Instant) -> Result<VaultRestore> {
         self.restore_vault_keeping(actor, rev, now, &KEPT)
     }
@@ -138,7 +139,11 @@ impl Kasten {
         self.commit_external()?;
         let then = history.files_at(rev)?;
         let current = history.files_at("HEAD")?;
-        let kept = |path: &&String| path.starts_with(".trash/") || keep.contains(&path.as_str());
+        let kept = |path: &&String| {
+            path.starts_with(".trash/")
+                || path.starts_with(crate::agent::PROPOSALS)
+                || keep.contains(&path.as_str())
+        };
         let away = current.iter().filter(|path| !then.contains(path));
         let plan = PutBack {
             back: then.iter().filter(|path| !kept(path)).cloned().collect(),

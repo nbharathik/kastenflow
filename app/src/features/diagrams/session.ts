@@ -58,6 +58,8 @@ export class DrawioSession {
   private inflight = 0;
   /** The editor was handed what the file says now (`adopt`) and has not said it has it. */
   private adopted = false;
+  /** The picture is missing or old, and nobody has asked the editor for one yet. */
+  private undrawn: boolean;
   /** Whether the frame can be seen. Out of sight it has no size, and a picture drawn then has its words in the wrong places. */
   private seen = true;
 
@@ -65,6 +67,7 @@ export class DrawioSession {
     this.o = { saveAfterMs: 800, pictureAfterMs: 2000, exportWaitMs: 10_000, silentAfterMs: 20_000, ...options };
     this.exports = new ExportQueue((action) => this.o.post(action));
     this.path = options.path;
+    this.undrawn = options.undrawn ?? false;
     this.hash = options.hash;
     this.saved = options.xml;
     this.latest = options.xml;
@@ -154,6 +157,9 @@ export class DrawioSession {
         } else if (this.adopted) {
           this.adopted = false;
           void this.redrawPicture();
+        } else if (this.undrawn && !this.unsaved) {
+          this.undrawn = false;
+          void this.redrawPicture(true);
         }
         break;
       case "autosave":
@@ -183,6 +189,11 @@ export class DrawioSession {
       default:
         break;
     }
+  }
+
+  /** The file was renamed or moved, with everything saved first: what is drawn from now on is saved where it is now. */
+  movedTo(path: string): void {
+    this.path = path;
   }
 
   /** Asks the editor to show its template dialog (a new diagram from a template). */
@@ -286,7 +297,7 @@ export class DrawioSession {
 
   /** The picture for the source as it is, kept for that source alone: the source is not written again (it is the file as it was
    * loaded). A change made meanwhile has a picture of its own coming. */
-  private async redrawPicture(): Promise<void> {
+  private async redrawPicture(quiet = false): Promise<void> {
     const drawn = this.latest;
     const hash = this.hash;
     const answer = await this.ask(exportPicture());
@@ -295,7 +306,8 @@ export class DrawioSession {
     try {
       await this.run(async () => void (await this.o.client.saveDiagramPreview(this.path, svg, hash)));
       this.pictureStale = false;
-      this.status({ kind: "saved" });
+      if (quiet) this.o.onDrawn?.();
+      else this.status({ kind: "saved" });
     } catch {
       // The source changed meanwhile, or the picture was refused: the next change's picture, or another turn, will do it.
     }

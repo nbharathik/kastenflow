@@ -139,9 +139,36 @@ fn prepare(text: &str) -> String {
     out
 }
 
-/// The runs of a line of a page: its marks read, its wiki links made links, its stray HTML gone.
+/// The scheme of the host's links to a place that is no page of words: a PDF at a highlight, a board at a card.
+const PLACE: &str = "kasten:";
+
+/// The runs of a line of a page: its marks read, its wiki links made links, its stray HTML gone. A link to a place of the
+/// host is `page:` and the place, as every link into the host is, so that a slide leads there too.
 pub(super) fn runs(text: &str) -> Vec<Run> {
-    inline_runs(&prepare(text))
+    let mut found = inline_runs(&prepare(text));
+    for run in &mut found {
+        if let Some(place) = run.link.as_deref().filter(|l| l.starts_with(PLACE)) {
+            run.link = Some(page_link(place, None));
+        }
+    }
+    found
+}
+
+/// The same for the links of some Markdown that stays Markdown.
+pub(super) fn with_places(markdown: &str) -> String {
+    let start = format!("]({PLACE}");
+    let mut out = String::with_capacity(markdown.len());
+    let mut rest = markdown;
+    while let Some(at) = rest.find(&start) {
+        let (before, from) = rest.split_at(at + 2);
+        let Some(end) = from.find([')', ' ', '\n']) else {
+            break;
+        };
+        out.push_str(before);
+        out.push_str(&page_link(&from[..end], None));
+        rest = &from[end..];
+    }
+    out + rest
 }
 
 /// The same, all of it bold.

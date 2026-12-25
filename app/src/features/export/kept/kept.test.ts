@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateRawSync } from "node:zlib";
 
+import { loadSlides } from "@kasten-slides/wasm";
 import type { Block, Inline } from "@kastenflow/web-viewer/render";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -30,6 +31,8 @@ let vault: EverythingVault;
 let set: ExportSet;
 
 beforeAll(async () => {
+  // Photographs are cleaned by the engine, which this window cannot fetch.
+  await loadSlides(readFileSync(join(import.meta.dirname, "../../../../../packages/slides-wasm/pkg/slides_wasm_bg.wasm")));
   // jsdom reads no pictures and says nothing either: here it says so at once.
   vi.stubGlobal("Image", class { onerror?: () => void; set src(_: string) { queueMicrotask(() => this.onerror?.()); } });
   vault = new EverythingVault();
