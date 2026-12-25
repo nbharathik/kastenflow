@@ -51,6 +51,7 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>, bell: Bell) -> Option<VaultWa
                     crate::page_window::tell(&events, "vault-rescanned", ());
                 }
                 crate::page_window::tell(&events, "vault-changed", &paths);
+                crate::automations::files_changed(&events, &paths, changes.rescan);
             }
             Err(problem) => {
                 crate::page_window::tell(&events, "vault-error", problem);

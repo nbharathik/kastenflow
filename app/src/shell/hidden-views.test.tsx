@@ -53,6 +53,7 @@ const PATHS: Record<Exclude<CoreViewId, "web">, (string | undefined)[]> = {
   references: [undefined],
   reviews: [undefined, "weekly"],
   published: [undefined],
+  automations: [undefined, "automations/weekly-review.md"],
   agents: [undefined],
   skills: [undefined],
   search: [undefined],

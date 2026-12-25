@@ -95,6 +95,7 @@ My notes/
     ai/                          AI actions: Markdown prompts the chat and the editor run
     setups/                      project setups you saved (see Saved setups)
     smart/                       smart page templates you saved
+  automations/                   what happens by itself, one file each (see Automations)
   tags/                          one YAML schema per tag
   views/                         one YAML file per saved collection (a saved search)
   assets/                        pasted and dropped images and files, and animations (name.animation.svg)
@@ -618,6 +619,50 @@ Without `layout: talk` the comments mean nothing, and stay as they are.
 
 - `templates/setups/<name>.yaml` is a project setup you saved with **Save as a setup…**: `name`, `icon`, `summary`, `home`, `props`, `pages` and `tags`. The keys `boards`, `decks` and `diagrams` are there when it keeps any. Beside it, `templates/setups/<name>/pages/*.md` are the starting pages (the page itself, with its own id, parent and dates replaced by placeholders and the project's name by `{{project}}`) and `templates/setups/<name>/vault/tags/*.yaml` are the tag schemas, views included. Whiteboards, decks and diagrams stand in `boards/`, `decks/` and `diagrams/` with `.txt` after their name (`boards/map.canvas.txt`, `diagrams/flow.drawio.txt` with its picture `diagrams/flow.drawio.svg.txt`), so they are not taken for whiteboards, decks and diagrams of the vault; the manifest names them without it. Links between the kept files lead to the new project's own copies, a deck gets an id of its own, and a diagram is copied byte for byte. Starting a project from a setup copies these in as one change and never replaces a file. Only plain names are accepted: no `..`, no separators, no hidden names, and at most 60 pages and 1 MB, and 40 whiteboards, decks and diagrams of 2 MB each and 8 MB together; a hand-made setup that breaks that is listed but refused when used. These files are not templates for the template gallery and do not show in its list.
 - `templates/smart/<name>/` is a smart page you saved as a template: the page's code folder as it was, and its text as `page.txt`. A folder that holds any file a smart page may not have is refused as a whole.
+
+## Automations
+
+An automation is one Markdown file in `automations/`: when it starts, what it does, and, when it asks an agent, what it asks. The app makes and changes these files; they can also be written by hand.
+
+```markdown
+---
+id: 01KA8Z6V3M5Q9T2R7W4X1Y0BCD
+type: automation
+title: Weekly review
+when: {kind: time, every: week, days: [friday], at: "16:00"}
+do:
+  - {kind: fill, what: weekly-review, into: page}
+  - {kind: ask, engine: claude-code}
+limits: {turns: 20, minutes: 10, tokens: 200000, dollars: 0.5, runs-a-day: 10}
+created: 2026-10-01T09:00:00+02:00
+---
+
+Look at the week's page and add what I should do next.
+```
+
+- **`type: automation`** makes it one, in this folder and right in it. Any other file here is an ordinary note, and a note elsewhere that says `type: automation` is a page.
+- **`when`** has a `kind`:
+  - `time`: `at` is the time of day where you are, `HH:MM`. `every` is `day`, `week` (with `days`, such as `[monday, friday]`) or `month` (with `day`, 1 to 31; in a shorter month its last day);
+  - `button`: only when you press Run;
+  - `capture`: a new note in the Inbox;
+  - `tag`: a note is given the tag named by `tag`.
+- **`do`** is a list of steps, done in order:
+  - `add-tag` and `remove-tag` (`tag`), and `move` (`project`, a project's folder; without it, the Inbox) change the note that started it, so they go with `capture` and `tag` only;
+  - `journal` adds a line (`text`) to the day's journal;
+  - `create` makes a page from a `template`, with a `title` and an optional `project`;
+  - `fill` writes something the app puts together itself: `what` is `weekly-review`, `sleeping-projects`, `link-suggestions` or `day-summary`, and `into` is `page` or `journal`;
+  - `ask` asks an agent the text below the frontmatter: `engine` is `claude-code`, `codex` or `chat`, with an optional `model`, and for `chat` an optional `provider`. There is one at most, and it comes last.
+- Texts may hold `{{date}}` and, when a note started it, `{{title}}` and `{{link}}`.
+- **`limits`** (optional) stop a run that goes too far: `turns` (1 to 50), `minutes` (1 to 30), `tokens` (1000 to 1000000), `dollars` (0.01 to 5) and `runs-a-day` (1 to 50, a press of Run not counted). The example shows what holds without them.
+- **`review: false`** (optional) lets the steps write at once instead of waiting for you to look. It is refused with an `ask` step: what an agent writes is always looked at first.
+
+**What is refused.** A file that says anything this version does not know does not run, and the app says why: an unknown key or kind in `when`, `do` or `limits`, a time that is none, a limit out of range, a step without the note it needs, or a tag added that would start it again. Other keys at the top are kept and ignored. When the app changes a file it writes only the lines of what changed; other keys, comments, line ends and the text stay byte for byte.
+
+**Who may write them.** Only a person. Agents cannot write anything in `automations/`, whatever their mode. Automations are left out of lists, search, to-dos, backlinks and the graph, and are never published. A page or tag they name that is renamed is not followed: the file stays as you last looked at it.
+
+**What is not in the vault.** Whether an automation is on, when it last ran and what came of it are kept in the app's own data on each computer. So a vault from elsewhere starts nothing: each automation is off until you turn it on there, and one that is on in two computers runs on both. It is turned on for the file as you see it; when the file changes in any way, it stops until you look at it and turn it on again. If what the app keeps is damaged, it is set aside and everything counts as off.
+
+**When it runs.** Only while the app is open. A time that passed meanwhile is caught up once, with the newest one; none from before it was turned on is. When the clocks change, a time that does not exist that day is the first moment after it, and one that comes twice counts once. Notes that were there when it was turned on do not start it, nor do notes an automation wrote.
 
 ## Files left out of the backup
 

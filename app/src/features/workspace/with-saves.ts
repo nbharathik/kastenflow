@@ -32,7 +32,7 @@ const MOVES = ["move", "moveToInbox", "nest", "convert", "trash", "renameDiagram
 /** May change any file, or reads them all for a plan: everything that can be is saved first. A page that cannot be saved keeps its words, and joins them with the change later. */
 const ANY = [
   "undoCommit", "undoSession", "undoSessionPage", "acceptProposal", "acceptProposalHunks", "replaceUnder", "replaceWithin", "runBatch", "checkPlan", "tidyProject", "applyPlan", "addTagToMany", "changeTasks", "renameCitationKey", "saveDecks", "journalAppend",
-  "importNotes", "keepCopy", "changeTagProperties", "renameTag", "renameSource", "sourceNotes",
+  "importNotes", "keepCopy", "changeTagProperties", "renameTag", "renameSource", "sourceNotes", "automationRun", "automationApply",
 ] as const satisfies readonly MethodName[];
 
 /** Put the vault back, or hand on more than one file: not without everything saved. */
@@ -47,7 +47,7 @@ const SAVES = [
   "setTagViews", "setTagProperties", "setConfig", "createCollection", "updateCollection", "renameCollection", "trashCollection",
   "addHighlight", "editHighlight", "removeHighlight", "highlightCard", "addHighlights", "putBackHighlights", "rereadHighlights", "trashSource", "restoreSource", "addReference", "updateReference", "replaceReference", "adoptBib",
   "rejectProposal", "setAgentPolicy", "setAgentAccess", "setAgentOwnMode", "renameSetup", "trashSetup",
-  "createAnimation", "editAnimation", "trashAnimation", "restoreAnimation",
+  "createAnimation", "editAnimation", "trashAnimation", "restoreAnimation", "automationSave", "automationTrash",
 ] as const satisfies readonly MethodName[];
 
 /** Names of the client's calls: one it does not have does not compile. */
@@ -68,6 +68,8 @@ type Left = Names<
   | "agentsNow" | "untrustSession" | "testAgentServer"
   | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
   | "planTagProperties" | "planTagRename"
+  | "automations" | "automationSwitch" | "automationTry" | "automationStop" | "automationRuns" | "automationChanges" | "automationRecalc" | "automationDiscard"
+  | "automationEngines" | "automationEstimate" | "onAutomationsChanged"
   | "animations" | "animation" | "animationKnown" | "allowAnimation" | "animationsToDraw"
   | "findNotes" | "findPassages" | "searchOldText" | "oldTextState" | "setOldText" | "findWithin"
 >;

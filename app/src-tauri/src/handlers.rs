@@ -7,10 +7,10 @@ use tauri::Wry;
 use tauri::ipc::Invoke;
 
 use crate::{
-    backup, brainstorm, browser, calendars, capture, chat, clip, closing, commands, desktop_prefs,
-    diagrams, downloads, drops, extension, framing, git_host, guard, main_window, mcp_setup,
-    meaning, page_window, poster, presenter, presenter_move, presenter_screen, publish, rehearsals,
-    reveal, shortcut, startup, terminal, update_install, updates, web, web_picture,
+    automations, backup, brainstorm, browser, calendars, capture, chat, clip, closing, commands,
+    desktop_prefs, diagrams, downloads, drops, extension, framing, git_host, guard, main_window,
+    mcp_setup, meaning, page_window, poster, presenter, presenter_move, presenter_screen, publish,
+    rehearsals, reveal, shortcut, startup, terminal, update_install, updates, web, web_picture,
 };
 
 /// Every command of the app, wrapped by the guard.
@@ -575,6 +575,21 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::rescue::keep_copy,
         commands::rescue::vault_moved,
         commands::rescue::answer_vault_moved,
+        // --- automations (1.2.6)
+        automations::commands::automations,
+        automations::commands::automation_save,
+        automations::commands::automation_trash,
+        automations::commands::automation_switch,
+        automations::commands::automation_try,
+        automations::commands::automation_run,
+        automations::commands::automation_stop,
+        automations::commands::automation_runs,
+        automations::commands::automation_changes,
+        automations::commands::automation_apply,
+        automations::commands::automation_recalc,
+        automations::commands::automation_discard,
+        automations::commands::automation_engines,
+        automations::commands::automation_estimate,
         // --- rehearsals (1.2)
         rehearsals::rehearsals,
         rehearsals::add_rehearsal,
