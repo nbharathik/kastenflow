@@ -14,6 +14,9 @@ use crate::note::NoteFile;
 use crate::rollback::Rollback;
 use crate::time::Instant;
 
+/// What a restore of the vault leaves as it is now.
+pub(super) const KEPT: [&str; 2] = [crate::config::CONFIG_PATH, crate::publish::RECORD_PATH];
+
 /// What a vault restore changed.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -88,9 +91,10 @@ impl Kasten {
     /// Puts every tracked file back as it was at `rev`, as one new commit,
     /// which `undo_commit` takes back whole. `.kasten/config.yaml` stays as it
     /// is now: going back in time must not bring back an older agent mode,
-    /// guardrail limit, plugin choice or backup address.
+    /// guardrail limit, plugin choice or backup address. So does the record of
+    /// what is on the web, which no restore changes.
     pub fn restore_vault(&self, actor: &Actor, rev: &str, now: Instant) -> Result<VaultRestore> {
-        self.restore_vault_keeping(actor, rev, now, &[crate::config::CONFIG_PATH])
+        self.restore_vault_keeping(actor, rev, now, &KEPT)
     }
 
     /// `restore_vault`, leaving the files named in `keep` as they are now.

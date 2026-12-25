@@ -104,6 +104,7 @@ My notes/
     backup-skip.yaml             files left out of the backup because they are over 100 MB
     proposals/                   agent edits waiting for review, JSON
     imports/                     what each import brought in (see Imports)
+    published.json               what is on the web (see Published pages)
     cache/                       index, search vectors, backup state (safe to delete)
     write.lock                   held while one program writes
   .gitignore                     ignores .kasten/cache/ and write.lock
@@ -511,6 +512,32 @@ skipped:
 ```
 
 An entry is dropped when its file is gone or smaller than the limit. Keys it does not know are kept.
+
+## Published pages
+
+`.kasten/published.json` remembers what you put on the web: which repository and address the pages go to, and what is there now. It is kept in history with the notes, and only you change it, never an agent:
+
+```json
+{
+  "format": "kasten-published",
+  "formatVersion": 1,
+  "site": {"repo": "me/pages", "url": "https://me.github.io/pages/", "public": false, "mark": "01M7…"},
+  "items": [
+    {
+      "id": "01M8…", "kind": "project", "path": "projects/trip/_project.md", "title": "Trip", "slug": "trip",
+      "subpages": true, "skip": ["projects/trip/pages/costs.md"], "skipIds": {"projects/trip/pages/costs.md": "01M5…"},
+      "listed": false, "at": "2026-12-20T09:00:00Z",
+      "pages": [{"path": "projects/trip/_project.md", "id": "01M4…", "title": "Trip", "slug": "", "mark": "9f2c…"}]
+    }
+  ]
+}
+```
+
+- `kind` is `page`, `project` or `deck`. `slug` is the folder on the site; it stays when the title changes, so links that were passed on keep working. The first page has the slug `""`.
+- `mark` of a page is a hash of its title, icon, cover and text as they went out. KastenFlow compares it with the note to say what changed since. `mark` of the site is the same word as in the repository, so nothing is ever sent to another one.
+- `skip` are pages you left out by hand; `skipIds` finds them again after a move. `listed` lets search engines list the pages.
+- Changing or deleting this file changes nothing on the web. So Undo does not take a publish back, and restoring the vault to an earlier time leaves the file as it is: use **What is published**. When two computers published, their lists are joined.
+- Keys a version does not know are kept. A file that cannot be read is never written over.
 
 ## Highlights and sources
 
