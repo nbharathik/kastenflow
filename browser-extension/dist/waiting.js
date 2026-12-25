@@ -27,7 +27,7 @@ export const titleOf = (clip) => clip.request.title?.trim() || clip.request.url;
 function readClip(value) {
     if (!value || typeof value !== "object")
         return null;
-    const { id, at, request, note, part, why, held } = value;
+    const { id, at, request, note, part, why, held, slow } = value;
     if (typeof id !== "string" || typeof at !== "number" || !request || typeof request !== "object" || typeof request.url !== "string")
         return null;
     return {
@@ -38,6 +38,7 @@ function readClip(value) {
         part: part === true,
         ...(typeof why === "string" ? { why } : {}),
         ...(held === "saved" || held === "refused" ? { held } : {}),
+        ...(slow === true ? { slow } : {}),
     };
 }
 const everything = (storage) => storage.all().catch(() => ({}));
@@ -52,8 +53,10 @@ export async function keepClip(storage, clip) {
     const waiting = await waitingClips(storage);
     if (waiting.length >= MOST_CLIPS || waiting.reduce((sum, one) => sum + bytes(one), bytes(clip)) > MOST_BYTES)
         return false;
+    // Two of the same millisecond, or one after the clock was set back, still go in the order they were made.
+    const last = waiting.at(-1)?.at ?? -Infinity;
     try {
-        await storage.set({ [CLIP + clip.id]: clip });
+        await storage.set({ [CLIP + clip.id]: { ...clip, at: Math.max(clip.at, last + 1) } });
         return true;
     }
     catch {

@@ -901,12 +901,13 @@ Browser. What you send while KastenFlow is closed waits in the browser.
 - **What it can do.** It can add captures and nothing else: it cannot read a note,
   change one or delete one. KastenFlow listens on `127.0.0.1` (this computer only), by
   default on port 7434, only while it runs and only with the switch on. Each capture is
-  one change in the history, and **Undo** takes it back.
+  one change in the history, and **Undo** takes it back. Before the extension sends anything,
+  KastenFlow has to show that it is the one it was paired with; until then every capture waits.
 - **If it cannot reach KastenFlow**, the popup says so: KastenFlow is closed, the switch is
   off, or the port is different (the popup has an Advanced field for it). You can go on
   sending: what you send waits in this browser, up to 20 captures (4 MB together), and
   goes with your next one, when you open the popup, or when the browser starts. The
-  button shows how many wait, and the popup lists them, each with **Remove**. When there
+  button shows how many wait, and the popup lists them, each with **Remove**, and with **Try again** when KastenFlow could not keep it. When there
   is no room for another, it says so instead of losing it.
 
 ## Connect AI agents

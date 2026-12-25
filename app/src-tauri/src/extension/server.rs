@@ -2,7 +2,9 @@
 //! Kasten runs and the switch in Settings is on. A request gets in only when
 //! the Host is exactly this address and port (so a name pointed here by DNS
 //! rebinding is refused), the Origin is a browser extension's, and, past
-//! pairing, the bearer token is one that was paired from that same origin.
+//! pairing, the bearer token is one that was paired from that same origin. A
+//! hello carries no token: it is how the extension learns that this is KastenFlow
+//! before it sends one.
 //! No CORS header is ever sent and OPTIONS is refused: the extension has host
 //! permission for this address and needs neither, so no web page can read an
 //! answer. Each connection serves one request.
@@ -29,7 +31,7 @@ use tokio::task::JoinHandle;
 use super::api::{self, Reply};
 use super::repeats::Repeats;
 use super::shared::{Shared, held};
-use super::{pdfs, picture};
+use super::{hello, pdfs, picture};
 
 /// The biggest request body: a page's text is cut to this on the way.
 pub(super) const MAX_BODY: usize = 2 << 20;
@@ -150,6 +152,7 @@ pub(super) fn extension_origin(origin: &str) -> bool {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Route {
+    Hello,
     Pair,
     Targets,
     Capture,
@@ -215,19 +218,33 @@ fn door(parts: &Parts, shared: &Shared, host: &str, now: Instant) -> Result<Admi
             "Only the KastenFlow browser extension may ask",
         ));
     };
-    if !held(&shared.limits).admit(now) {
+    let hello = parts.uri.path() == "/v1/hello";
+    let within = {
+        let mut limits = held(&shared.limits);
+        if hello {
+            limits.hellos.take(now)
+        } else {
+            limits.admit(now)
+        }
+    };
+    if !within {
         return Err(refuse(
             S::TOO_MANY_REQUESTS,
             "Too many requests. Try again in a minute",
         ));
     }
     let route = match (parts.method.as_str(), parts.uri.path()) {
+        ("POST", "/v1/hello") => Route::Hello,
         ("POST", "/v1/pair") => Route::Pair,
-        ("GET", "/v1/targets") => Route::Targets,
+        // A browser puts no Origin on an extension's GET, so the extension asks with POST.
+        ("GET" | "POST", "/v1/targets") => Route::Targets,
         ("POST", "/v1/capture") => Route::Capture,
         ("POST", "/v1/picture") => Route::Picture,
         ("POST", "/v1/pdf") => Route::Pdf,
-        (_, "/v1/pair" | "/v1/targets" | "/v1/capture" | "/v1/picture" | "/v1/pdf") => {
+        (
+            _,
+            "/v1/hello" | "/v1/pair" | "/v1/targets" | "/v1/capture" | "/v1/picture" | "/v1/pdf",
+        ) => {
             return Err(refuse(
                 S::METHOD_NOT_ALLOWED,
                 "That route does not take this method",
@@ -236,7 +253,7 @@ fn door(parts: &Parts, shared: &Shared, host: &str, now: Instant) -> Result<Admi
         _ => {
             return Err(refuse(
                 S::NOT_FOUND,
-                "KastenFlow's extension routes are /v1/pair, /v1/targets, /v1/capture, /v1/picture and /v1/pdf",
+                "KastenFlow's extension routes are /v1/hello, /v1/pair, /v1/targets, /v1/capture, /v1/picture and /v1/pdf",
             ));
         }
     };
@@ -255,7 +272,7 @@ fn door(parts: &Parts, shared: &Shared, host: &str, now: Instant) -> Result<Admi
             return Err(refuse(S::PAYLOAD_TOO_LARGE, why));
         }
     }
-    if route != Route::Pair {
+    if !matches!(route, Route::Hello | Route::Pair) {
         let token = single(headers, header::AUTHORIZATION).and_then(|v| v.strip_prefix("Bearer "));
         let known =
             token.and_then(|token| held(&shared.store).find(token).map(|p| p.origin.clone()));
@@ -355,6 +372,9 @@ async fn handle(
                 Reply::no(StatusCode::REQUEST_TIMEOUT, "That request was too slow")
             }
             Err(Unread::Broken) => Reply::no(StatusCode::BAD_REQUEST, "That request was cut short"),
+            Ok(bytes) if route == Route::Hello => {
+                hello::hello(&shared, &admitted.origin, &host, &bytes)
+            }
             Ok(bytes) if route == Route::Pair => {
                 let at_ms = kasten_core::Instant::now().millis;
                 let reply = api::pair(&shared, &admitted.origin, &bytes, now, at_ms);

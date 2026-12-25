@@ -54,6 +54,15 @@ impl Reply {
         }))
     }
 
+    /// Not now: KastenFlow is busy with this clip or with others like it. The
+    /// extension keeps it, and need not hold back the clips behind it.
+    pub fn keeping(why: &str) -> Reply {
+        Reply {
+            status: StatusCode::TOO_MANY_REQUESTS,
+            body: json!({ "error": why, "keeping": true }),
+        }
+    }
+
     pub fn no(status: StatusCode, why: impl Into<String>) -> Reply {
         Reply {
             status,
@@ -376,10 +385,7 @@ pub(super) fn capture(shared: &Shared, clip: Option<&str>, body: &[u8], keep: Ke
         Seen::New => {}
         Seen::Kept(answer) => return Reply::ok(answer),
         Seen::Now => {
-            return Reply::no(
-                StatusCode::TOO_MANY_REQUESTS,
-                "KastenFlow is still keeping that. Try again in a minute",
-            );
+            return Reply::keeping("KastenFlow is still keeping that. Try again in a minute");
         }
     }
     // Whatever goes wrong inside, the clip is not taken for one that is still being kept.

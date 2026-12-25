@@ -10,9 +10,8 @@ import { MAX_NOTE } from "../../../../../browser-extension/src/capture";
 import type { PageRead, Tab } from "../../../../../browser-extension/src/env";
 import { startPopup, type PopupEnv } from "../../../../../browser-extension/src/popup";
 import { FULL, type Clip } from "../../../../../browser-extension/src/waiting";
-import { READ, TAB, browser, kasten, kept, memory, type Answer, type Call } from "./kit";
+import { READ, TAB, TOKEN, browser, kasten, kept, memory, type Answer, type Call } from "./kit";
 
-const TOKEN = "tok-43-characters-long-0123456789abcdefghi";
 let root: HTMLElement;
 
 beforeEach(() => {
@@ -360,7 +359,7 @@ describe("a paired browser", () => {
     closed = false;
     press("Try again");
     expect(await within_().findByRole("button", { name: "Send to KastenFlow" })).toBeTruthy();
-    expect(fake.calls.filter((c) => c.path === "/v1/targets")).toHaveLength(2);
+    expect([fake.hellos.length, fake.calls.length]).toEqual([2, 1]);
   });
 
   it("keeps a clip while Kasten is closed, for the place that was used last, and sends it when it opens next", async () => {
