@@ -1,3 +1,4 @@
+import { filmstripShown, notesShown } from "../chrome/room.ts";
 import type { Command } from "./types.ts";
 
 /** View: zoom, the three views, panels, and presenting. */
@@ -44,6 +45,9 @@ export const viewCommands: Command[] = [
     id: "view.outline",
     label: "Outline",
     icon: "list-tree",
+    // L is for the list of titles, in the list of slides alone: on the slide it draws a line, as O draws an ellipse.
+    keys: ["L"],
+    scope: "filmstrip",
     checked: (_, ui) => ui.view === "outline",
     run: ({ ui }) => ui.setView(ui.state.view === "outline" ? "edit" : "outline"),
   },
@@ -51,6 +55,8 @@ export const viewCommands: Command[] = [
     id: "view.grid",
     label: "Grid view",
     icon: "grid-2x2",
+    keys: ["G"],
+    scope: "slides",
     checked: (_, ui) => ui.view === "grid",
     run: ({ ui }) => ui.setView(ui.state.view === "grid" ? "edit" : "grid"),
   },
@@ -58,14 +64,18 @@ export const viewCommands: Command[] = [
     id: "view.notes",
     label: "Speaker notes",
     icon: "notebook-pen",
-    checked: (_, ui) => ui.notesOpen && !ui.room.foldNotes,
+    // With Ctrl, so it works in a text box and in the notes themselves; next to New slide's Ctrl+M.
+    keys: ["Mod+Shift+M"],
+    scope: "global",
+    inFields: true,
+    checked: (_, ui) => notesShown(ui),
     run: ({ ui }) => ui.toggleNotes(),
   },
   {
     id: "view.filmstrip",
     label: "Filmstrip",
     icon: "panel-left",
-    checked: (_, ui) => ui.filmstripOpen && !ui.room.foldFilmstrip,
+    checked: (_, ui) => filmstripShown(ui),
     run: ({ ui }) => ui.toggleFilmstrip(),
   },
   {

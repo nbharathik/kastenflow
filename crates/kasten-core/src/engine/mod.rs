@@ -53,6 +53,7 @@ mod commits;
 mod create;
 mod deck_agent;
 mod deck_limits;
+mod deck_move;
 mod deck_picture;
 mod deck_scripts;
 mod decks;
@@ -223,6 +224,7 @@ pub use boards::{BoardApplied, BoardInfo};
 pub use brainstorm::{Brainstormed, Idea, MAX_IDEAS};
 pub use captures::TakenIn;
 pub use commits::Tick;
+pub use deck_move::DeckMoved;
 pub use decks::{DeckEdit, DeckInfo, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use diagram_picture::DiagramPicture;
 pub use digest::{Digest, DigestSession};
@@ -602,8 +604,9 @@ impl Kasten {
                 self.commit_edits_held(history)?;
                 // A batch is undone as one step, and a failed one puts back
                 // only the files it wrote: changes made outside go in first,
-                // for a person's batch as for an agent's.
-                if actor.is_agent() || op == "batch" {
+                // for a person's batch as for an agent's. So does a move of a
+                // deck: its undo gives back the bytes that were moved.
+                if actor.is_agent() || matches!(op, "batch" | "move_deck") {
                     self.commit_external_held(history)?;
                 } else {
                     self.outside_goes_first(history);

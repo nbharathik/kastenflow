@@ -94,7 +94,7 @@ describe("the palette", () => {
 });
 
 describe("the page menu", () => {
-  const entries = (smartPage: boolean) => pageMenuEntries({ note: note(), smart: false, smartPage, hasMap: false, sourceOpen: false, chooseOpens: () => {} });
+  const entries = (smartPage: boolean) => pageMenuEntries({ note: note(), smart: false, smartPage, hasMap: false, sourceOpen: false });
 
   it("offers Turn into smart page on an ordinary page, and no smart rows", () => {
     const rows = labels(entries(false));
@@ -110,9 +110,8 @@ describe("the page menu", () => {
 
   it("gives each a palette command that exists", () => {
     const ids = new Set(allCommands().map((c) => c.id));
-    const doing = (list: MenuEntry[]): string[] => list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? doing(e.submenu) : "foot" in e ? doing(e.foot) : [e.label]));
+    const doing = (list: MenuEntry[]): string[] => list.flatMap((e) => (e === "divider" || "heading" in e || "custom" in e ? [] : "submenu" in e ? (PALETTE_IDS[e.label] ? [e.label] : doing(e.submenu)) : "foot" in e ? doing(e.foot) : [e.label]));
     for (const row of [...doing(entries(true)), ...doing(entries(false))]) {
-      if (row === "Open links from this page in…") continue;
       expect(PALETTE_IDS[row], row).toBeTruthy();
       expect(ids.has(PALETTE_IDS[row]!), row).toBe(true);
     }
@@ -143,7 +142,7 @@ describe("the page menu", () => {
 
 describe("while smart pages are off (the plugin's default)", () => {
   beforeEach(() => usePlugins.setState({ on: { smart: false } }));
-  const entries = (smartPage: boolean, project?: string) => pageMenuEntries({ note: note(project ? { project } : {}), smart: false, smartPage, hasMap: false, sourceOpen: false, chooseOpens: () => {} });
+  const entries = (smartPage: boolean, project?: string) => pageMenuEntries({ note: note(project ? { project } : {}), smart: false, smartPage, hasMap: false, sourceOpen: false });
   const SMART_ROWS = ["Smart layout", "Turn into smart page…", "Edit code", "Save as smart template", "Export as HTML file"];
 
   it("leaves New smart page out of the + New menu, the capture field's /smart and the tab + menu", () => {

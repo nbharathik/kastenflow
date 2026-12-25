@@ -397,6 +397,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::decks::read_deck,
         commands::decks::references,
         commands::decks::create_deck,
+        commands::decks::move_deck,
         commands::decks::save_deck,
         commands::decks::save_decks,
         commands::decks::restore_deck,

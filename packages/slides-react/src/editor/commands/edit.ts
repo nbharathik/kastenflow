@@ -2,6 +2,7 @@ import { canCopyHere, copyHere, pasteHere } from "../clipboard/commands.ts";
 import { placeFor } from "../clipboard/place.ts";
 import { askInPlace } from "../clipboard/store.ts";
 import { selectAllHere } from "../select-all/select-all.ts";
+import { deleteSlides } from "../session/delete-slides.ts";
 import type { Command } from "./types.ts";
 
 /**
@@ -87,7 +88,7 @@ export const editCommands: Command[] = [
     // With cells picked in a table, Delete empties the cells: the table goes only when it is the frame that is selected.
     run: (context) => {
       const place = placeFor(context);
-      if (place === "slides") context.session.slides.remove();
+      if (place === "slides") deleteSlides(context.session);
       else if (place === "cells") context.session.tables.clear();
       else context.session.elements.remove();
     },

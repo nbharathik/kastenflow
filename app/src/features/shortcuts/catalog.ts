@@ -13,12 +13,14 @@ const KEY_ONLY: Record<string, string> = {
   "next-tab": "Next tab",
   "prev-tab": "Previous tab",
   "toggle-properties": "Fold or unfold this page's properties",
+  "peek-next": "Next page in the peek",
+  "peek-prev": "Previous page in the peek",
 };
 
 export const KEY_SECTIONS: { title: string; ids: string[] }[] = [
   {
     title: "Anywhere",
-    ids: ["palette", "new-page", "new-card", "journal", "prev-day", "next-day", "search", "chat-dock", "chat-add-selection", "chat-focus", "chat-copy-answer", "back", "forward", "sidebar", "panel", "page-history", "focus", "theme", "zoom-in", "zoom-out", "zoom-reset", "save", "undo", "redo", "next-part", "prev-part", "notices", "shortcuts"],
+    ids: ["palette", "new-page", "new-card", "journal", "prev-day", "next-day", "search", "chat-dock", "chat-add-selection", "chat-focus", "chat-copy-answer", "back", "forward", "sidebar", "panel", "page-history", "focus", "theme", "zoom-in", "zoom-out", "zoom-reset", "save", "peek-next", "peek-prev", "undo", "redo", "next-part", "prev-part", "notices", "shortcuts"],
   },
   { title: "Tabs and panes", ids: ["new-tab", "close-tab", "reopen-tab", "pin-tab", "next-tab", "prev-tab", "tab-left", "tab-right", "tab-across", "close-pane", "tab-sets", "split", "open-right", "stack", "stack-page", "own-window"] },
   { title: "Go to", ids: ["home", "inbox", "captures", "journal-page", "projects", "library", "animations", "tasks", "calendar", "tags", "collections", "boards", "slides", "diagrams", "highlights", "references", "triage", "review-daily", "review-weekly", "skills", "graph", "graph-page", "project-overview", "project-panel", "project-side", "project-full", "browser", "browser-address", "chat", "agents", "history", "review", "published", "trash", "settings"] },

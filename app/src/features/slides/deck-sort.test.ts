@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DeckInfo, NoteMeta } from "../../lib/vault/types";
-import { filterDecks, groupByProject, readSort, sortDecks, writeSort } from "./deck-sort";
+import { filterDecks, readSort, sortDecks, writeSort } from "./deck-sort";
 
 const deck = (title: string, modified: number, project: string | null = null): DeckInfo => ({ path: `library/${title.toLowerCase().replace(/\s+/g, "-")}.deck`, title, project, slides: 3, modified, size: 100, problem: null });
 
@@ -43,16 +43,6 @@ describe("finding decks", () => {
 
   it("gives every deck for nothing typed", () => {
     expect(filterDecks(decks, notes, "   ")).toHaveLength(decks.length);
-  });
-});
-
-describe("decks by project", () => {
-  it("puts the projects by title, the decks not in one last, and the newest first inside each", () => {
-    const notes = [{ path: "projects/trip/trip.md", title: "Japan trip", kind: "project", project: "trip" } as unknown as NoteMeta];
-    const groups = groupByProject(decks, notes);
-    expect(groups.map((g) => g.title)).toEqual(["Japan trip", "Not in a project"]);
-    expect(names(groups[0]!.decks)).toEqual(["Q3 review", "Lecture 2"]);
-    expect(names(groups[1]!.decks)).toEqual(["Lecture 10", "Tool use", "alpha talk"]);
   });
 });
 

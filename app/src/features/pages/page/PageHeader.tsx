@@ -1,6 +1,6 @@
 import "./title-date.css";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { longDay, shortDay } from "../../../lib/dates";
 import { useNews } from "../../../lib/use-kept";
@@ -31,6 +31,10 @@ export interface PageHeaderProps {
   titleReadOnly?: boolean;
   /** Puts the caret in the title, for a page just created. */
   autoFocusTitle?: boolean;
+  /** Asked just before the title takes the focus for `autoFocusTitle`: false leaves it where it is. */
+  mayFocusTitle?: (title: HTMLElement) => boolean;
+  /** Offers "Customize layout": what opens at its button (`anchor`). */
+  customize?: (anchor: RefObject<HTMLElement | null>, onClose: () => void) => ReactNode;
   /** Offers to put the page somewhere else (a project, under a page), with
    * where it is now, e.g. "Library": only on an empty page. */
   place?: { label: string; onMove: () => void };
@@ -50,9 +54,11 @@ export interface PageHeaderProps {
 }
 
 /** Notion's page header: cover, icon, and a big title, all from the frontmatter. */
-export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePaste, titleReadOnly, autoFocusTitle, place, onAddProperty, fresh, files, date, onDate, weekStart }: PageHeaderProps) {
+export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePaste, titleReadOnly, autoFocusTitle, mayFocusTitle, customize, place, onAddProperty, fresh, files, date, onDate, weekStart }: PageHeaderProps) {
   const [picker, setPicker] = useState<"icon" | "cover" | null>(null);
   const background = coverBackground(meta.cover, files?.url);
+  const [customizing, setCustomizing] = useState(false);
+  const customizeButton = useRef<HTMLButtonElement>(null);
   const titleRow = useRef<HTMLDivElement>(null);
   useTitleInSight(titleRow);
   const glyph = iconGlyph(meta.icon);
@@ -109,31 +115,34 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
             )}
           </div>
         )}
-        <div className="kasten-page-controls">
-          {/* Icons, no words: the name and the tooltip say what each does. "In … · Move" keeps its words: it says where the page is. */}
+        <div className={`kasten-page-controls${customizing ? " is-open" : ""}`}>
           {!glyph && (
-            <button type="button" className="is-icon" aria-label="Add icon" title="Add icon" onClick={() => onChange("icon", randomEmoji())}>
-              <Icon name="smile" className="size-4" />
+            <button type="button" onClick={() => onChange("icon", randomEmoji())}>
+              <Icon name="smile" className="size-3.5" /> Add icon
             </button>
           )}
           {!background && (
-            <button type="button" className="is-icon" aria-label="Add cover" title="Add cover" onClick={() => onChange("cover", randomCover())}>
-              <Icon name="image" className="size-4" />
+            <button type="button" onClick={() => onChange("cover", randomCover())}>
+              <Icon name="image" className="size-3.5" /> Add cover
             </button>
           )}
           {onAddProperty && (
-            <button type="button" className="is-icon" aria-label="Add property" title="Add property" onClick={onAddProperty}>
-              <Icon name="list-plus" className="size-4" />
+            <button type="button" onClick={onAddProperty}>
+              <Icon name="list-plus" className="size-3.5" /> Add property
+            </button>
+          )}
+          {customize && (
+            <button ref={customizeButton} type="button" aria-haspopup="dialog" aria-expanded={customizing} onClick={() => setCustomizing(!customizing)}>
+              <Icon name="sliders" className="size-3.5" /> Customize layout
             </button>
           )}
           {place && (
             <button type="button" onClick={place.onMove} title="Put this page in another project or in Pages">
-              <Icon name="folder" className="size-4" /> In {place.label} · Move
+              <Icon name="folder" className="size-3.5" /> In {place.label} · Move
             </button>
           )}
         </div>
-        {/* The title is a field, and a field is no heading: this one is for going from heading to heading. */}
-        <h1 className="sr-only">{meta.title || "Untitled"}</h1>
+        {customizing && customize?.(customizeButton, () => setCustomizing(false))}
         <div ref={titleRow} className={`kasten-page-title-row${date ? " has-date" : ""}`}>
           {/* A heading for screen readers to jump to, with no look of its own: the field in it has that. */}
           <h1 className="kasten-page-name" aria-label={meta.title.trim() || "Untitled"}>
@@ -145,6 +154,7 @@ export function PageHeader({ meta, onChange, onEnterBody, onTitleDone, onTitlePa
               onPaste={onTitlePaste}
               readOnly={titleReadOnly}
               autoFocus={autoFocusTitle}
+              mayFocus={mayFocusTitle}
               onDate={onDate}
               weekStart={weekStart}
             />
@@ -177,6 +187,7 @@ interface TitleFieldProps {
   onPaste?: (clip: Clip, whole: boolean) => boolean;
   readOnly?: boolean;
   autoFocus?: boolean;
+  mayFocus?: (title: HTMLElement) => boolean;
   onDate?: (day: string | null) => void;
   weekStart?: () => number;
 }
@@ -185,11 +196,12 @@ interface TitleFieldProps {
  * `field-sizing: content`), with no layout forced from script. */
 const SIZES_ITSELF = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content");
 
-function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoFocus, onDate, weekStart }: TitleFieldProps) {
+function TitleField({ value, onChange, onEnter, onDone, onPaste, readOnly, autoFocus, mayFocus, onDate, weekStart }: TitleFieldProps) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const opening = useNews();
   useEffect(() => {
-    if (opening(autoFocus) && autoFocus) ref.current?.focus();
+    const title = ref.current;
+    if (opening(autoFocus) && autoFocus && title && (mayFocus?.(title) ?? true)) title.focus();
   }, [autoFocus]);
 
   // The date menu for an `@` typed in the title, which reads the latest props.
