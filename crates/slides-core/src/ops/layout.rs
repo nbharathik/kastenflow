@@ -8,9 +8,10 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::geometry::{rect_of, set_rect};
-use super::seated::{follow, slot_rect};
+use super::seated::{follow, lies_in, slot_rect};
 use super::util::ids_on;
 use super::{Cx, Op, Scope, op_types};
+use crate::arrange::is_empty_slot;
 use crate::error::{Error, Result};
 use crate::ids::{ELEMENT, IdGen};
 use crate::markdown;
@@ -205,7 +206,8 @@ pub(crate) struct Moved {
 /// Puts `slide` on the layout `new`, which is in `theme` or about to be. What fills a slot the
 /// layout has stays in it, wherever the slot is now; what filled a slot it lacks stays where it was
 /// as a plain element, pinned to the box the slide's old layout gave it (`theme` still has that
-/// layout); slots the slide lacks are added empty. Nothing is deleted but a sample nobody touched.
+/// layout), and goes back into its slot when the slide comes to a layout that has it; slots
+/// the slide lacks are added empty. Nothing is deleted but a slot nobody filled and a sample nobody touched.
 pub(crate) fn put_on(ids: &mut IdGen, theme: &Theme, slide: &mut Slide, new: &Layout) -> Moved {
     // A sample table or chart nobody touched goes with the layout that brought it.
     slide.elements.retain(|e| {
@@ -217,15 +219,24 @@ pub(crate) fn put_on(ids: &mut IdGen, theme: &Theme, slide: &mut Slide, new: &La
     });
     let detached = carry_over(theme, slide, new);
     slide.layout = new.name.clone();
+    take_back(theme, slide, new);
     let added = add_missing_slots(ids, slide, new);
     Moved { added, detached }
 }
 
 /// Goes through what fills the slots of a slide that is about to be on `new`. What fills a slot that
 /// `new` has goes where the slot is there. What fills one it lacks is let go of: it stays where it was
-/// as a plain element, pinned to the box the slide's layout (which `theme` still has) gave it. Gives
+/// as a plain element, pinned to the box the slide's layout (which `theme` still has) gave it. A slot
+/// with nothing in it goes: let go of, it would be a box no one can see that takes the clicks. Gives
 /// the ids of the elements let go of.
 pub(super) fn carry_over(theme: &Theme, slide: &mut Slide, new: &Layout) -> Vec<String> {
+    slide.elements.retain(|e| {
+        !is_empty_slot(e)
+            || e.base()
+                .placeholder
+                .as_deref()
+                .is_some_and(|role| new.placeholder(role).is_some())
+    });
     let old = slide.layout.clone();
     let mut detached = Vec::new();
     for e in &mut slide.elements {
@@ -245,6 +256,31 @@ pub(super) fn carry_over(theme: &Theme, slide: &mut Slide, new: &Layout) -> Vec<
         }
     }
     detached
+}
+
+/// Puts words in the slot of `layout` they came from, when nothing else fills it: they lie just where one
+/// of the theme's layouts has that slot, which is where another layout let go of them.
+fn take_back(theme: &Theme, slide: &mut Slide, layout: &Layout) {
+    for def in &layout.placeholders {
+        let filled = |e: &Element| e.base().placeholder.as_deref() == Some(def.role.as_str());
+        if def.kind != PlaceholderKind::Text || slide.elements.iter().any(filled) {
+            continue;
+        }
+        let places: Vec<_> = theme
+            .layouts
+            .iter()
+            .filter_map(|l| l.placeholder(&def.role))
+            .map(slot_rect)
+            .collect();
+        let words = slide.elements.iter_mut().find(|e| {
+            matches!(e, Element::Text(_)) && places.iter().any(|place| lies_in(e, *place))
+        });
+        if let Some(e) = words {
+            let base = e.base_mut();
+            (base.x, base.y, base.w, base.h) = (None, None, None, None);
+            base.placeholder = Some(def.role.clone());
+        }
+    }
 }
 
 /// Adds an empty element for each slot of `layout` that nothing on the slide fills, at the bottom

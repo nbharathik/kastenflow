@@ -1,0 +1,1731 @@
+{
+  "format": "kasten-deck",
+  "formatVersion": 1,
+  "id": "d-3fkujoo3",
+  "present": {
+    "slideNumbers": false,
+    "stepLabel": "Step {n} / {total}"
+  },
+  "size": {
+    "h": 540,
+    "w": 960
+  },
+  "slides": [
+    {
+      "elements": [
+        {
+          "id": "e-swu5pmu0",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Why bread rises"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-hel72ys5",
+          "placeholder": "subtitle",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Flour, water, salt and time"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-uuoekhx6",
+      "layout": "title",
+      "notes": "Bring two doughs: one mixed this morning, one mixed yesterday."
+    },
+    {
+      "elements": [
+        {
+          "id": "e-8g3e5npo",
+          "placeholder": "quote",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Most of the work in a loaf is done while nobody is in the kitchen."
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-6anjuczm",
+          "placeholder": "caption",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "What every recipe leaves out"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-kucuw9i8",
+      "layout": "quote"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-fulo3dv1",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Something in the dough is alive"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-wp86ff7f",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Yeast eats the sugar in the flour"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "It gives off gas, and a little alcohol"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Warm is quick, cold is slow, and slow tastes of more"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-pipw5yev",
+      "layout": "title-body"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-ii9mtjmo",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Something else holds it in"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-p2bg4iwk",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Water and flour make long, stretchy strands"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Folding lays them side by side"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "They hold the gas as a skin holds a balloon"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-r86lmvpp",
+      "layout": "title-body"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-eslm01p1",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "One loaf, from evening to noon"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "children": [
+            {
+              "h": 240,
+              "id": "e-hgujwnuh",
+              "style": {
+                "stroke": {
+                  "alpha": 0.55,
+                  "color": "text2",
+                  "width": 1
+                }
+              },
+              "type": "line",
+              "w": 0,
+              "x": 246,
+              "y": 196.67
+            },
+            {
+              "h": 33.33,
+              "id": "e-jq7he2g4",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "20:00"
+                      }
+                    ],
+                    "style": "label"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 158,
+              "x": 72,
+              "y": 180
+            },
+            {
+              "h": 10,
+              "id": "e-j97d8fkc",
+              "shape": "ellipse",
+              "style": {
+                "fill": {
+                  "color": "accent1"
+                }
+              },
+              "type": "shape",
+              "w": 10,
+              "x": 241,
+              "y": 191.67
+            },
+            {
+              "h": 60,
+              "id": "e-96kjopn3",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "Mix, and leave it alone"
+                      }
+                    ],
+                    "style": "small"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 618,
+              "x": 270,
+              "y": 180
+            },
+            {
+              "h": 33.33,
+              "id": "e-930x213j",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "21:00"
+                      }
+                    ],
+                    "style": "label"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 158,
+              "x": 72,
+              "y": 240
+            },
+            {
+              "h": 10,
+              "id": "e-k93586jz",
+              "shape": "ellipse",
+              "style": {
+                "fill": {
+                  "color": "accent1"
+                }
+              },
+              "type": "shape",
+              "w": 10,
+              "x": 241,
+              "y": 251.67
+            },
+            {
+              "h": 60,
+              "id": "e-lxo9943s",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "Fold it four times"
+                      }
+                    ],
+                    "style": "small"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 618,
+              "x": 270,
+              "y": 240
+            },
+            {
+              "h": 33.33,
+              "id": "e-pbcbefza",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "Overnight"
+                      }
+                    ],
+                    "style": "label"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 158,
+              "x": 72,
+              "y": 300
+            },
+            {
+              "h": 10,
+              "id": "e-12616tcq",
+              "shape": "ellipse",
+              "style": {
+                "fill": {
+                  "color": "accent1"
+                }
+              },
+              "type": "shape",
+              "w": 10,
+              "x": 241,
+              "y": 311.67
+            },
+            {
+              "h": 60,
+              "id": "e-8yya28uh",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "It rises in the cold"
+                      }
+                    ],
+                    "style": "small"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 618,
+              "x": 270,
+              "y": 300
+            },
+            {
+              "h": 33.33,
+              "id": "e-yvs9wdbh",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "10:00"
+                      }
+                    ],
+                    "style": "label"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 158,
+              "x": 72,
+              "y": 360
+            },
+            {
+              "h": 10,
+              "id": "e-6bu4j103",
+              "shape": "ellipse",
+              "style": {
+                "fill": {
+                  "color": "accent1"
+                }
+              },
+              "type": "shape",
+              "w": 10,
+              "x": 241,
+              "y": 371.67
+            },
+            {
+              "h": 60,
+              "id": "e-cjlf52jl",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "Shape it, and wait"
+                      }
+                    ],
+                    "style": "small"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 618,
+              "x": 270,
+              "y": 360
+            },
+            {
+              "h": 33.33,
+              "id": "e-a3lintc2",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "11:00"
+                      }
+                    ],
+                    "style": "label"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 158,
+              "x": 72,
+              "y": 420
+            },
+            {
+              "h": 10,
+              "id": "e-aqt18rc0",
+              "shape": "ellipse",
+              "style": {
+                "fill": {
+                  "color": "accent1"
+                }
+              },
+              "type": "shape",
+              "w": 10,
+              "x": 241,
+              "y": 431.67
+            },
+            {
+              "h": 60,
+              "id": "e-s3397frl",
+              "text": {
+                "fit": "shrink",
+                "insets": {
+                  "bottom": 0,
+                  "left": 0,
+                  "right": 0,
+                  "top": 0
+                },
+                "paragraphs": [
+                  {
+                    "runs": [
+                      {
+                        "t": "Bake it hot"
+                      }
+                    ],
+                    "style": "small"
+                  }
+                ],
+                "valign": "top"
+              },
+              "type": "text",
+              "w": 618,
+              "x": 270,
+              "y": 420
+            }
+          ],
+          "h": 300,
+          "id": "e-bpyviuow",
+          "name": "Timeline",
+          "type": "group",
+          "w": 816,
+          "x": 72,
+          "y": 180
+        }
+      ],
+      "id": "s-p7lu6gau",
+      "layout": "title-only"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-zv82b6gr",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "How far the dough had risen"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-z4tu5ib3",
+          "placeholder": "caption",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Height in the jar, as a multiple of where it began"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "alt": "How far the dough had risen",
+          "categories": [
+            "0 h",
+            "2 h",
+            "4 h",
+            "6 h",
+            "8 h"
+          ],
+          "h": 256,
+          "id": "e-3zxz8g2p",
+          "kind": "line",
+          "series": [
+            {
+              "name": "On the table",
+              "values": [
+                1,
+                1.5,
+                2.1,
+                2.3,
+                2
+              ]
+            },
+            {
+              "name": "In the fridge",
+              "values": [
+                1,
+                1.1,
+                1.2,
+                1.4,
+                1.5
+              ]
+            }
+          ],
+          "type": "chart",
+          "w": 816,
+          "x": 72,
+          "y": 180
+        }
+      ],
+      "id": "s-q994uvvf",
+      "layout": "chart",
+      "notes": "The one on the table falls back after six hours: it has eaten all there was."
+    },
+    {
+      "elements": [
+        {
+          "id": "e-xq4zzcxf",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Too soon and too late"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-iw1pe6qz",
+          "placeholder": "label",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Too soon"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-tjkrfnt9",
+          "placeholder": "label2",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Too late"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-ho8epptn",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Tight crumb"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Tears at the side"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Pale crust"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-na3m1dfn",
+          "placeholder": "body2",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Flat loaf"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Large holes under the crust"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Tastes sour"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-vwed7lwj",
+      "layout": "comparison"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-1uutkf4v",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "How to tell without a clock"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-qmo5mxdd",
+          "placeholder": "body",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Press it with a wet finger"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Springs back at once: wait"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Comes back slowly: bake it now"
+                  }
+                ]
+              },
+              {
+                "list": "bullet",
+                "runs": [
+                  {
+                    "t": "Stays down: bake it at once, and call it flatbread"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-7io7uu4n",
+      "layout": "title-body"
+    },
+    {
+      "elements": [
+        {
+          "id": "e-0ut31b4z",
+          "placeholder": "title",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Now we taste it"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        },
+        {
+          "id": "e-4913a7l7",
+          "placeholder": "subtitle",
+          "text": {
+            "fit": "shrink",
+            "paragraphs": [
+              {
+                "runs": [
+                  {
+                    "t": "Yesterday's first"
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "text"
+        }
+      ],
+      "id": "s-atr7nbvp",
+      "layout": "thanks"
+    }
+  ],
+  "theme": {
+    "colors": {
+      "accent1": "#a3401d",
+      "accent2": "#b0562f",
+      "accent3": "#8b6a19",
+      "accent4": "#3b7a58",
+      "accent5": "#6b5ca5",
+      "accent6": "#3b7887",
+      "bg1": "#fbf6ec",
+      "bg2": "#f1e8d8",
+      "text1": "#2e2620",
+      "text2": "#695b4e"
+    },
+    "dimmedOpacity": 0.25,
+    "fonts": {
+      "body": {
+        "fallback": [
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif"
+        ],
+        "family": "Lato"
+      },
+      "code": {
+        "fallback": [
+          "Consolas",
+          "monospace"
+        ],
+        "family": "Roboto Mono"
+      },
+      "heading": {
+        "fallback": [
+          "Caladea",
+          "Georgia",
+          "serif"
+        ],
+        "family": "Cambria"
+      }
+    },
+    "highlight": {
+      "color": "accent1",
+      "width": 2
+    },
+    "layouts": [
+      {
+        "hideMaster": true,
+        "label": "Title",
+        "name": "title",
+        "placeholders": [
+          {
+            "h": 221.6,
+            "kind": "text",
+            "prompt": "Click to add the title of the talk",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 739.2,
+            "x": 62.4,
+            "y": 87.2
+          },
+          {
+            "h": 93.6,
+            "kind": "text",
+            "prompt": "Click to add your name, the place and the date",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 659.2,
+            "x": 62.4,
+            "y": 319.2
+          }
+        ]
+      },
+      {
+        "background": {
+          "color": "bg2"
+        },
+        "hideMaster": true,
+        "label": "Section",
+        "name": "section",
+        "placeholders": [
+          {
+            "h": 221.6,
+            "kind": "text",
+            "prompt": "Click to add the name of this part",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 739.2,
+            "x": 62.4,
+            "y": 87.2
+          },
+          {
+            "h": 93.6,
+            "kind": "text",
+            "prompt": "Click to add one line on what it is about",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 659.2,
+            "x": 62.4,
+            "y": 319.2
+          }
+        ]
+      },
+      {
+        "label": "Agenda",
+        "name": "agenda",
+        "placeholders": [
+          {
+            "h": 123.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 37.2
+          },
+          {
+            "h": 317.6,
+            "kind": "text",
+            "list": "number",
+            "prompt": "Click to add the parts of the talk, one on each line",
+            "role": "body",
+            "style": "agenda",
+            "valign": "top",
+            "w": 659.2,
+            "x": 62.4,
+            "y": 167.2
+          }
+        ]
+      },
+      {
+        "label": "Text",
+        "name": "title-body",
+        "placeholders": [
+          {
+            "h": 123.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 37.2
+          },
+          {
+            "h": 317.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add three or four short points",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 167.2
+          }
+        ]
+      },
+      {
+        "label": "Title only",
+        "name": "title-only",
+        "placeholders": [
+          {
+            "h": 123.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 37.2
+          }
+        ]
+      },
+      {
+        "label": "Two columns",
+        "name": "two-columns",
+        "placeholders": [
+          {
+            "h": 123.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 37.2
+          },
+          {
+            "h": 317.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add the first column",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 403.2,
+            "x": 62.4,
+            "y": 167.2
+          },
+          {
+            "h": 317.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add the second column",
+            "role": "body2",
+            "style": "body",
+            "valign": "top",
+            "w": 403.2,
+            "x": 494.4,
+            "y": 167.2
+          }
+        ]
+      },
+      {
+        "label": "Comparison",
+        "name": "comparison",
+        "placeholders": [
+          {
+            "h": 123.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 37.2
+          },
+          {
+            "h": 43.6,
+            "kind": "text",
+            "prompt": "Click to name the first",
+            "role": "label",
+            "style": "label",
+            "valign": "top",
+            "w": 403.2,
+            "x": 62.4,
+            "y": 167.2
+          },
+          {
+            "h": 43.6,
+            "kind": "text",
+            "prompt": "Click to name the second",
+            "role": "label2",
+            "style": "label",
+            "valign": "top",
+            "w": 403.2,
+            "x": 494.4,
+            "y": 167.2
+          },
+          {
+            "h": 273.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what speaks for it",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 403.2,
+            "x": 62.4,
+            "y": 211.2
+          },
+          {
+            "h": 273.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what speaks for it",
+            "role": "body2",
+            "style": "body",
+            "valign": "top",
+            "w": 403.2,
+            "x": 494.4,
+            "y": 211.2
+          }
+        ]
+      },
+      {
+        "hideMaster": true,
+        "label": "Picture right",
+        "name": "title-image",
+        "placeholders": [
+          {
+            "h": 163.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 395.2,
+            "x": 62.4,
+            "y": 37.2
+          },
+          {
+            "h": 283.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what to see in the picture",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 395.2,
+            "x": 62.4,
+            "y": 201.2
+          },
+          {
+            "h": 540,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 464,
+            "x": 496,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "label": "Picture left",
+        "name": "image-left",
+        "placeholders": [
+          {
+            "h": 163.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 395.2,
+            "x": 502.4,
+            "y": 37.2
+          },
+          {
+            "h": 283.6,
+            "kind": "text",
+            "list": "bullet",
+            "prompt": "Click to add what to see in the picture",
+            "role": "body",
+            "style": "body",
+            "valign": "top",
+            "w": 395.2,
+            "x": 502.4,
+            "y": 201.2
+          },
+          {
+            "h": 540,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 464,
+            "x": 0,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "hideMaster": true,
+        "label": "Full picture",
+        "name": "image-full",
+        "placeholders": [
+          {
+            "h": 432,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 960,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 71.6,
+            "kind": "text",
+            "prompt": "Click to add one line about the picture",
+            "role": "title",
+            "style": "lead",
+            "valign": "top",
+            "w": 739.2,
+            "x": 62.4,
+            "y": 443.2
+          }
+        ]
+      },
+      {
+        "label": "Picture with caption",
+        "name": "image-caption",
+        "placeholders": [
+          {
+            "h": 382,
+            "kind": "image",
+            "prompt": "Click to add a picture, or drop one here",
+            "role": "image",
+            "style": "caption",
+            "valign": "middle",
+            "w": 816,
+            "x": 72,
+            "y": 42
+          },
+          {
+            "h": 53.6,
+            "kind": "text",
+            "prompt": "Click to add what the picture shows and who made it",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 431.2
+          }
+        ]
+      },
+      {
+        "label": "Table",
+        "name": "table",
+        "placeholders": [
+          {
+            "h": 123.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 37.2
+          },
+          {
+            "h": 256,
+            "kind": "text",
+            "prompt": "Click to add a table",
+            "role": "table",
+            "style": "body",
+            "valign": "top",
+            "w": 816,
+            "x": 72,
+            "y": 180
+          },
+          {
+            "h": 47.6,
+            "kind": "text",
+            "prompt": "Click to add where the figures are from",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 437.2
+          }
+        ]
+      },
+      {
+        "label": "Chart",
+        "name": "chart",
+        "placeholders": [
+          {
+            "h": 123.6,
+            "kind": "text",
+            "prompt": "Click to add what the chart shows, in one sentence",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 37.2
+          },
+          {
+            "h": 256,
+            "kind": "text",
+            "prompt": "Click to add a chart",
+            "role": "chart",
+            "style": "body",
+            "valign": "top",
+            "w": 816,
+            "x": 72,
+            "y": 180
+          },
+          {
+            "h": 47.6,
+            "kind": "text",
+            "prompt": "Click to add where the figures are from",
+            "role": "caption",
+            "style": "caption",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 437.2
+          }
+        ]
+      },
+      {
+        "label": "Big number",
+        "name": "big-number",
+        "placeholders": [
+          {
+            "h": 265.6,
+            "kind": "text",
+            "prompt": "Click to add a number",
+            "role": "number",
+            "style": "big-number",
+            "valign": "bottom",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 87.2
+          },
+          {
+            "h": 131.6,
+            "kind": "text",
+            "prompt": "Click to add what it counts",
+            "role": "label",
+            "style": "lead",
+            "valign": "top",
+            "w": 659.2,
+            "x": 62.4,
+            "y": 353.2
+          }
+        ]
+      },
+      {
+        "label": "Quote",
+        "name": "quote",
+        "placeholders": [
+          {
+            "h": 261.6,
+            "kind": "text",
+            "prompt": "Click to add the words",
+            "role": "quote",
+            "style": "quote",
+            "valign": "bottom",
+            "w": 739.2,
+            "x": 62.4,
+            "y": 87.2
+          },
+          {
+            "h": 73.6,
+            "kind": "text",
+            "prompt": "Click to add who said it, and where",
+            "role": "caption",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 359.2
+          }
+        ]
+      },
+      {
+        "label": "Code",
+        "name": "code",
+        "placeholders": [
+          {
+            "h": 123.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 37.2
+          },
+          {
+            "h": 309.6,
+            "kind": "text",
+            "prompt": "Click to add code",
+            "role": "code",
+            "style": "code",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 175.2
+          }
+        ]
+      },
+      {
+        "label": "References",
+        "name": "references",
+        "placeholders": [
+          {
+            "h": 123.6,
+            "kind": "text",
+            "prompt": "Click to add the one thing this slide says",
+            "role": "title",
+            "style": "title",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 37.2
+          },
+          {
+            "h": 317.6,
+            "kind": "text",
+            "prompt": "Click to add the works you used, one on each line",
+            "role": "body",
+            "style": "reference",
+            "valign": "top",
+            "w": 835.2,
+            "x": 62.4,
+            "y": 167.2
+          }
+        ]
+      },
+      {
+        "hideMaster": true,
+        "label": "Thanks",
+        "name": "thanks",
+        "placeholders": [
+          {
+            "h": 221.6,
+            "kind": "text",
+            "prompt": "Click to add a word of thanks",
+            "role": "title",
+            "style": "display",
+            "valign": "bottom",
+            "w": 739.2,
+            "x": 62.4,
+            "y": 87.2
+          },
+          {
+            "h": 93.6,
+            "kind": "text",
+            "prompt": "Click to add how to reach you",
+            "role": "subtitle",
+            "style": "subtitle",
+            "valign": "top",
+            "w": 659.2,
+            "x": 62.4,
+            "y": 319.2
+          }
+        ]
+      },
+      {
+        "label": "Blank",
+        "name": "blank",
+        "placeholders": []
+      }
+    ],
+    "master": [
+      {
+        "h": 24,
+        "id": "master-number",
+        "text": {
+          "paragraphs": [
+            {
+              "align": "right",
+              "runs": [
+                {
+                  "field": "slideNumber",
+                  "t": "‹#›"
+                }
+              ],
+              "style": "running"
+            }
+          ]
+        },
+        "type": "text",
+        "w": 80,
+        "x": 817.6,
+        "y": 490
+      }
+    ],
+    "name": "Warm Paper",
+    "parts": "calm",
+    "textStyles": {
+      "agenda": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 24,
+        "spaceAfter": 15
+      },
+      "big-number": {
+        "color": "accent1",
+        "font": "heading",
+        "lineSpacing": 1,
+        "minSize": 48,
+        "size": 120,
+        "tracking": -0.025
+      },
+      "body": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "levels": [
+          18,
+          16
+        ],
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 22,
+        "spaceAfter": 9
+      },
+      "caption": {
+        "color": "text2",
+        "font": "body",
+        "lineSpacing": 1.35,
+        "minSize": 12,
+        "size": 14,
+        "tabular": true
+      },
+      "citation": {
+        "color": "text2",
+        "font": "body",
+        "size": 12
+      },
+      "code": {
+        "color": "text1",
+        "font": "code",
+        "lineSpacing": 1.4,
+        "minSize": 12,
+        "size": 16
+      },
+      "display": {
+        "color": "text1",
+        "font": "heading",
+        "lineSpacing": 1.12,
+        "minSize": 37,
+        "size": 52,
+        "tracking": -0.018
+      },
+      "label": {
+        "bold": true,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.25,
+        "minSize": 16,
+        "size": 20,
+        "weight": 600
+      },
+      "lead": {
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 26,
+        "spaceAfter": 0
+      },
+      "quote": {
+        "color": "text1",
+        "font": "heading",
+        "italic": true,
+        "lineSpacing": 1.3,
+        "minSize": 22,
+        "size": 35,
+        "tracking": -0.01
+      },
+      "reference": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 12,
+        "size": 16,
+        "spaceAfter": 8
+      },
+      "running": {
+        "color": "text2",
+        "font": "body",
+        "size": 12,
+        "tabular": true
+      },
+      "small": {
+        "bulletColor": "text2",
+        "bulletSize": 0.55,
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 14,
+        "size": 18,
+        "spaceAfter": 4
+      },
+      "subtitle": {
+        "color": "text2",
+        "font": "body",
+        "lineSpacing": 1.32,
+        "minSize": 16,
+        "size": 21,
+        "spaceAfter": 0
+      },
+      "table": {
+        "color": "text1",
+        "font": "body",
+        "lineSpacing": 1.2,
+        "size": 17,
+        "tabular": true
+      },
+      "title": {
+        "color": "text1",
+        "font": "heading",
+        "lineSpacing": 1.12,
+        "minSize": 26,
+        "size": 36,
+        "tracking": -0.01
+      }
+    }
+  },
+  "title": "Why bread rises"
+}

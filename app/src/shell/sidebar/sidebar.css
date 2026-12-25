@@ -292,15 +292,15 @@
     margin-right: -4px;
   }
   .side-actions .ui-icon-btn.is-sm {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
   }
   .side-head .side-actions {
     margin-right: 0;
   }
   .side-head .side-add {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
   }
   .side-head .side-add.is-quiet {
     opacity: 0;

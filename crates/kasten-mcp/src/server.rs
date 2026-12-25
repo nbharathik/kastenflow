@@ -261,6 +261,7 @@ impl KastenServer {
                 + Self::widget_tools()
                 + Self::structure_tools()
                 + Self::studio_tools()
+                + Self::animation_tools()
                 + Self::skills_tools()
                 + Self::parity_tools()
                 + Self::slides_entry_tools()
@@ -552,14 +553,16 @@ impl ServerHandler for KastenServer {
         })
     }
 
-    /// The skills in use, which clients show as commands.
+    /// What the server itself offers to ask, then the skills in use: clients show them as commands.
     async fn list_prompts(
         &self,
         _request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListPromptsResult, ErrorData> {
         self.may_read(&context)?;
-        crate::mcp_prompts::listed(&self.kasten)
+        let mut list = crate::mcp_prompts::listed(&self.kasten)?;
+        list.prompts.insert(0, crate::organise_prompt::prompt());
+        Ok(list)
     }
 
     async fn get_prompt(
@@ -568,6 +571,13 @@ impl ServerHandler for KastenServer {
         context: RequestContext<RoleServer>,
     ) -> Result<GetPromptResponse, ErrorData> {
         self.may_read(&context)?;
+        // It names a project, so it is answered with the eyes of an AI too.
+        let own = self
+            .kasten
+            .for_ai(|_| crate::organise_prompt::answer(&self.kasten, &request));
+        if let Some(own) = own {
+            return Ok(own.into());
+        }
         Ok(crate::mcp_prompts::read(&request, &self.kasten)?.into())
     }
 

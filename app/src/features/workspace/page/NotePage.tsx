@@ -300,6 +300,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
             fresh={blank}
             files={files}
             mark={<HiddenMark path={session.path} className="kasten-page-mark" iconClass="size-[18px]" />}
+            spellCheck={spellcheck}
             {...pageDateProps(live, panelPage, showProps && !session.path.startsWith("templates/"))}
           />
         )}

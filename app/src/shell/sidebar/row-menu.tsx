@@ -3,6 +3,7 @@
 
 import { startNewBoard } from "../../features/boards/store";
 import { hiddenItem } from "../../features/hidden-from-ai/switch";
+import { organiseItems } from "../../features/organise/menu";
 import { publishItem } from "../../features/publish/request";
 import { askToExport } from "../../features/projects/export/request";
 import { homeItem, overviewItems, saveSetupItem, talkItem } from "../../features/projects/home-menu";
@@ -81,6 +82,7 @@ function projectItems(note: NoteMeta, row: SideRow, { projects }: MenuAround): M
     { label: row.pinned ? "Unpin" : "Pin to top", icon: icon("pin"), onSelect: () => usePrefs.getState().togglePinnedProject(key) },
     ...(at > start ? [{ label: "Move up", icon: icon("chevron-up"), hint: editorKeys("Alt+↑"), onSelect: () => void stepProject(projects, key, -1) }] : []),
     ...(at >= 0 && at < end ? [{ label: "Move down", icon: icon("chevron-down"), hint: editorKeys("Alt+↓"), onSelect: () => void stepProject(projects, key, 1) }] : []),
+    ...organiseItems(note),
     talkItem(note),
     homeItem(note),
     { label: "Export project…", icon: icon("upload"), onSelect: () => askToExport(note.project) },

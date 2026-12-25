@@ -123,6 +123,8 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
           {adds && (
             <button
               type="button"
+              // For the pointer: the row's menu has the same for the keys, so it is no stop of its own.
+              tabIndex={-1}
               data-do="add"
               aria-label={note!.kind === "project" ? `Add a page to ${title}` : `Add a sub-page to ${title}`}
               title={note!.kind === "project" ? "Add a page" : "Add a sub-page"}

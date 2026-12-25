@@ -3,6 +3,7 @@
 // The app asks the person's own provider instead.
 
 import type { ActionRun, WriteRequest } from "../types";
+import { cannedAnimation } from "./animation-reply";
 import { cannedBlock } from "./block-reply";
 
 /** The sentences of `text`, without Markdown's marks. */
@@ -56,6 +57,8 @@ export function cannedWriting(request: WriteRequest): string {
       return cannedBlock(request.instruction, request.selection);
     case "continue":
       return "Next, note what you learned while it is fresh, and one thing you would do differently next time.";
+    case "animate":
+      return cannedAnimation(request);
     case "ask":
       if (!said.length) return [`- A first step for “${request.instruction.trim()}”`, "- What would make it easier?", "- Who could help, and by when?"].join("\n");
       if (/list|bullet|points/.test(asked)) return said.map((s) => `- ${ended(capital(s))}`).join("\n");

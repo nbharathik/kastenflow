@@ -10,7 +10,7 @@ import { locate, sectionAtOffset, wordsOf, type Range, type Words } from "../../
 import { editorText, offsetsOf, positionsOf, type EditorText } from "../../annotations/doc-text";
 import { setPainted, type Painted } from "../../annotations/paint";
 import type { Clip } from "../page/title-paste";
-import { findMatches, setQuery } from "./find/find";
+import { findMatches, reveal, setQuery } from "./find/find";
 import { matchNear } from "./find/near";
 import { focusAt, focusEnd } from "./menus/focus";
 import { foldAll, jumpToSection, listSections, revealPos, type SectionInfo } from "./sections/api";
@@ -35,6 +35,8 @@ export interface PageEditorHandle {
   pasteAtStart(clip: Clip): void;
   /** Where the caret is, or was last; null when nobody has put it in the page yet. */
   caret(): number | null;
+  /** The heading the caret is under; null when there is none, or nobody has put the caret in the page yet. */
+  heading(): string | null;
   /** Whether the text has the focus now. */
   focused(): boolean;
   /** Puts the caret back near `pos` when the page comes back, without
@@ -152,6 +154,12 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
     focusAt: (x, y) => focusAt(view, x, y),
     pasteAtStart: (clip) => pasteAtStart(view, clip),
     caret: () => (put ? view.state.selection.head : null),
+    heading: () => {
+      const { doc, selection } = view.state;
+      let over: string | null = null;
+      if (put) doc.forEach((node, at) => void (node.type.name === "heading" && at < selection.head && (over = node.textContent.trim() || null)));
+      return over;
+    },
     focused: () => view.hasFocus(),
     placeCaret: (pos, focus) => {
       const { state } = view;
@@ -165,7 +173,7 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
     showHeading: (text, nth) => {
       const at = headingAt(view.state.doc, text, nth);
       if (at === null) return false;
-      revealPos(view, at);
+      reveal(view, at + 1);
       select((now) => TextSelection.near(now.doc.resolve(at + 1)));
       (view.nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
       view.focus();
@@ -210,7 +218,7 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
       const found = text.full.slice(range.from, range.to) === quote ? range : locate(text.full, quote);
       const at = found && positionsOf(text, found);
       if (!at) return false;
-      revealPos(view, at.from);
+      reveal(view, at.from);
       const { state } = view;
       view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, at.from, at.to)).scrollIntoView());
       view.focus();

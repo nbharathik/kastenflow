@@ -1,47 +1,98 @@
-import { type JSX, type PointerEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Crop } from "@kasten-slides/wasm";
+import { type CSSProperties, type JSX, type PointerEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { isAnimationPath } from "../../animation/find.ts";
+import { isCover } from "../../render/cover.ts";
+import { adjustFilter } from "../../render/image-look.ts";
+import { coverCrop } from "../gallery/crop.ts";
 import type { EditorSession } from "../session/session.ts";
-import { type Box, type Side, cropEdge } from "./crop.ts";
+import { type Box, type Side, cropEdge, mirrored, movePicture, turnedWith, wholePicture } from "./crop.ts";
 import { cropMode } from "./crop-mode.ts";
 import "./aids.css";
 
 const SIDES: readonly Side[] = ["left", "top", "right", "bottom"];
 
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+/** What a drag has made of the picture so far: its frame, and its crop as it is seen. */
+interface Cropped {
+  box: Box;
+  crop: Crop | null;
+}
+
 /**
- * Crop mode for the picture whose id the mode names: a handle on each edge, dragged inward to hide more of the picture and outward to show
- * it again. Enter or Escape (or another selection) finishes. The box and the crop change together, as one step of undo, when a handle is let go.
+ * Crop mode for the picture whose id the mode names: the whole picture, dim where it is cut, with a handle on each edge of its frame, dragged
+ * inward to hide more and outward to show it again. The picture itself is dragged, or moved with the arrow keys, behind the frame. Enter or
+ * Escape (or another selection) finishes. The box and the crop change together, as one step of undo, when the pointer is let go.
  */
 export function CropLayer({ session, zoom }: { session: EditorSession; zoom: number }): JSX.Element | null {
   const id = useSyncExternalStore(cropMode.subscribe, cropMode.get, cropMode.get);
   const element = id ? session.slide.elements.find((e) => e.id === id) : undefined;
-  const [live, setLive] = useState<{ box: Box; side: Side } | null>(null);
+  const [live, setLive] = useState<Cropped | null>(null);
+  const [natural, setNatural] = useState<{ src: string; w: number; h: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  /** Where a drag of the picture began, measured along its edges. */
+  const from = useRef<{ x: number; y: number } | null>(null);
   const selected = session.state.selection.length === 1 && session.state.selection[0] === id;
-  // Leaving the picture (selecting something else, or it going away) ends the mode.
+  const mine = element?.type === "image" && selected;
+  // Leaving the picture (selecting something else, or it going away) ends the mode. A deck open beside this one, which never had the
+  // picture, leaves the mode alone.
+  const had = useRef(false);
   useEffect(() => {
-    if (id && (!element || element.type !== "image" || !selected)) cropMode.set(null);
-  }, [id, element, selected]);
+    if (had.current && !mine) cropMode.set(null);
+    had.current = id !== null && mine;
+  }, [id, mine]);
   useEffect(() => {
     if (id) root.current?.focus({ preventScroll: true });
   }, [id]);
-  if (!id || element?.type !== "image" || element.x == null || element.y == null || element.w == null || element.h == null) return null;
-  const box: Box = { x: element.x, y: element.y, w: element.w, h: element.h };
+  const box = element ? session.elements.boxOf(element) : null;
+  if (!id || element?.type !== "image" || !box) return null;
+  // A picture that only fills its slot is cut by the slot, not by a crop of its own: that cut is where cropping starts from.
+  const filled = !element.crop && isCover(element) && natural?.src === element.src ? coverCrop(natural, box) : null;
+  const crop = mirrored(element.crop ?? filled, element);
+  const now: Cropped = live ?? { box, crop };
 
-  const at = (event: PointerEvent, side: Side): number => {
-    const rect = root.current?.parentElement?.getBoundingClientRect();
-    if (!rect) return 0;
-    return side === "left" || side === "right" ? (event.clientX - rect.left) / zoom : (event.clientY - rect.top) / zoom;
+  /** The pointer in slide units, along the picture's own edges: a turned picture is measured as if it stood upright. */
+  const at = (event: PointerEvent): { x: number; y: number } => {
+    const rect = root.current?.parentElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const t = (-(element.rotation ?? 0) * Math.PI) / 180;
+    const [cx, cy] = [box.x + box.w / 2, box.y + box.h / 2];
+    const [dx, dy] = [(event.clientX - rect.left) / zoom - cx, (event.clientY - rect.top) / zoom - cy];
+    return { x: cx + dx * Math.cos(t) - dy * Math.sin(t), y: cy + dx * Math.sin(t) + dy * Math.cos(t) };
   };
-  const drag = (event: PointerEvent, side: Side): void => {
-    if (event.buttons === 0) return;
-    setLive({ box: cropEdge(box, element.crop, side, at(event, side)).box, side });
+  const keep = (next: Cropped): void => session.aids.setCrop(session.slide.id, id, turnedWith(next.box, box, element.rotation), mirrored(next.crop, element));
+  const grab = (event: PointerEvent): void => {
+    event.stopPropagation();
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    from.current = at(event);
   };
-  const drop = (event: PointerEvent, side: Side): void => {
+  const follow = (event: PointerEvent, side: Side | null): void => {
+    const start = from.current;
+    if (!start || event.buttons === 0) return;
+    const to = at(event);
+    if (side) setLive(cropEdge(box, crop, side, side === "left" || side === "right" ? to.x : to.y));
+    else setLive({ box, crop: movePicture(box, crop, to.x - start.x, to.y - start.y) });
+  };
+  const drop = (): void => {
+    from.current = null;
     setLive(null);
-    const out = cropEdge(box, element.crop, side, at(event, side));
-    session.aids.setCrop(session.slide.id, id, out.box, out.crop);
+    // A press that went nowhere changed nothing.
+    if (live) keep(live);
   };
-  const shown = live?.box ?? box;
+  const callOff = (): void => {
+    from.current = null;
+    setLive(null);
+  };
+
+  const place = (b: Box): CSSProperties => ({ left: (b.x - box.x) * zoom, top: (b.y - box.y) * zoom, width: b.w * zoom, height: b.h * zoom });
+  const whole = wholePicture(now.box, now.crop);
+  // An animation is drawn in the deck's colours by the slide itself, so it keeps its own drawing and has only the frame laid over it.
+  const src = isAnimationPath(element.src) ? undefined : session.host.imageUrl(element.src);
+  const look: CSSProperties = {
+    filter: adjustFilter(element.style?.adjust),
+    transform: element.flipH || element.flipV ? `scale(${element.flipH ? -1 : 1}, ${element.flipV ? -1 : 1})` : undefined,
+  };
 
   return (
     <div
@@ -49,30 +100,43 @@ export function CropLayer({ session, zoom }: { session: EditorSession; zoom: num
       className="ks-crop"
       tabIndex={-1}
       role="group"
-      aria-label="Crop the picture: drag an edge, Enter or Escape when done"
+      aria-label="Crop the picture: drag an edge or the picture, arrows move the picture, Enter or Escape when done"
       data-chrome=""
-      style={{ left: shown.x * zoom, top: shown.y * zoom, width: shown.w * zoom, height: shown.h * zoom }}
+      style={{ left: box.x * zoom, top: box.y * zoom, width: box.w * zoom, height: box.h * zoom, transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined }}
+      onDoubleClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === "Escape") {
-          event.preventDefault();
-          event.stopPropagation();
-          cropMode.set(null);
+        const arrow = ARROWS[event.key];
+        const done = event.key === "Enter" || event.key === "Escape";
+        if (!done && (!arrow || event.ctrlKey || event.metaKey || event.altKey)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === "Escape" && from.current) callOff();
+        else if (done) cropMode.set(null);
+        else if (arrow) {
+          const step = event.shiftKey ? 10 : 1;
+          const next = movePicture(box, crop, arrow[0] * step, arrow[1] * step);
+          if (JSON.stringify(next) !== JSON.stringify(crop)) keep({ box, crop: next });
         }
       }}
     >
-      {SIDES.map((side) => (
-        <span
-          key={side}
-          className="ks-crop-handle"
-          data-side={side}
-          onPointerDown={(event) => {
+      {src ? (
+        <div className="ks-crop-whole" style={place(whole)}>
+          <img src={src} alt="" draggable={false} style={look} onLoad={(event) => setNatural({ src: element.src, w: event.currentTarget.naturalWidth, h: event.currentTarget.naturalHeight })} />
+        </div>
+      ) : null}
+      <div className="ks-crop-frame" style={place(now.box)} onPointerDown={grab} onPointerMove={(event) => follow(event, null)} onPointerUp={drop} onPointerCancel={callOff}>
+        {src ? (
+          <div className="ks-crop-shown">
+            <img src={src} alt="" draggable={false} style={{ ...look, left: (whole.x - now.box.x) * zoom, top: (whole.y - now.box.y) * zoom, width: whole.w * zoom, height: whole.h * zoom }} />
+          </div>
+        ) : null}
+        {SIDES.map((side) => (
+          <span key={side} className="ks-crop-handle" data-side={side} onPointerDown={grab} onPointerMove={(event) => {
             event.stopPropagation();
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }}
-          onPointerMove={(event) => drag(event, side)}
-          onPointerUp={(event) => drop(event, side)}
-        />
-      ))}
+            follow(event, side);
+          }} />
+        ))}
+      </div>
     </div>
   );
 }

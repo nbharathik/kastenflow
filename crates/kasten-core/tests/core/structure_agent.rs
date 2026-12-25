@@ -94,7 +94,7 @@ fn the_structure_ops_are_in_the_batch_registry() {
     ] {
         assert!(kasten_core::batch::BATCHABLE.contains(&name), "{name}");
     }
-    for name in ["create_project", "trash_note", "merge_notes"] {
+    for name in ["create_project", "trash_note"] {
         assert!(!kasten_core::batch::BATCHABLE.contains(&name), "{name}");
     }
 }

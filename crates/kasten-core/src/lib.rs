@@ -68,6 +68,7 @@ pub mod note_text;
 mod old_text;
 mod ops;
 pub mod pages;
+pub mod plan;
 pub mod policy;
 mod preimage;
 pub mod props;
@@ -112,6 +113,7 @@ pub use captures::TRAILER as CAPTURES_TRAILER;
 pub use config::Config;
 pub use copies::Copy as SecondCopy;
 pub use engine::DiagramPicture;
+pub use engine::KeptReferences;
 pub use engine::KeptThought;
 pub use engine::MOST_JOURNAL_DAYS;
 pub use engine::NewProject;
@@ -134,6 +136,7 @@ pub use engine::{
     AppliedSetup, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget,
     SetupThing, setups,
 };
+pub use engine::{DayChange, MAX_TASK_CHANGES, NextWritten, PageChange, TasksChanged, TodoChange};
 pub use engine::{DeckEdit, DeckMoved, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use engine::{Digest, DigestSession};
 pub use engine::{
@@ -150,6 +153,7 @@ pub use engine::{
     ProjectSummary, TaskCounts,
 };
 pub use engine::{MAX_TAGGED, TagAdded, TagRename};
+pub use engine::{MadeNote, Turned};
 pub use engine::{MadeSmart, NewSmartPage, SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
 pub use engine::{NewStudio, StudioInfo};
 pub use engine::{NoteTasks, TaskSet};
@@ -171,7 +175,8 @@ pub use ops::{Kind, NewNote, Saved, create_note, save_body, set_meta, trash_note
 pub use rename::{Renamed, rename_note};
 pub use replace::{FindSpec, MatchSample};
 pub use search::{
-    Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage, Span,
+    Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage,
+    Span, ThingHit,
 };
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;

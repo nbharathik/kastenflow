@@ -82,9 +82,14 @@ export function DeckView({ path }: { path: string }) {
     let seq = 0;
     const check = () => {
       const ticket = ++seq;
+      const host = loaded?.status === "ready" ? loaded.host : null;
+      const base = host?.baseHash;
       void client.deck(path).then(
         (file) => {
-          if (live && ticket === seq) editing.current?.session.receive(file.text);
+          if (!live || ticket !== seq) return;
+          // The editor saved while the file was read: what was read may be older than its own save, so the file is read again.
+          if (host && host.baseHash !== base) check();
+          else editing.current?.session.receive(file.text);
         },
         () => {},
       );
@@ -99,7 +104,7 @@ export function DeckView({ path }: { path: string }) {
       live = false;
       stop();
     };
-  }, [client, path, wanted]);
+  }, [client, path, wanted, loaded]);
 
   // One object for as long as the deck is open: the mark draws itself, and the menu asks for its rows as it opens.
   const actions = useMemo(

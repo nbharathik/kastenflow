@@ -8,10 +8,11 @@ const ReplaceDialog = lazy(() => import("./ReplaceDialog"));
 
 export function ReplaceMount() {
   const request = useReplaceMany((s) => s.request);
+  const close = useReplaceMany((s) => s.close);
   if (!request) return null;
   return (
     <Suspense fallback={null}>
-      <ReplaceDialog scope={request.scope} />
+      <ReplaceDialog scope={request.scope} onClose={close} />
     </Suspense>
   );
 }

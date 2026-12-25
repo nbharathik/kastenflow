@@ -5,11 +5,10 @@
 
 use kasten_core::backup::{BackUpNow, SyncAnswer};
 use kasten_core::{Instant, Kasten};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, State};
 
 use super::blocking;
 use super::contract::BackupError;
-use crate::closing::MAIN;
 use crate::commands::notes::OpenVault;
 use crate::git_host::visibility;
 
@@ -28,7 +27,7 @@ pub async fn backup_now(
         Ok::<_, BackupError>(kasten.back_up_now(Instant::now().millis))
     })
     .await?;
-    let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
+    crate::page_window::tell(&app, "vault-committed", kasten_core::Tick::default());
     Ok(answer)
 }
 
@@ -62,7 +61,7 @@ pub async fn backup_look_due(
 /// Tells the window that a sync changed the vault, so it reads it again.
 fn tell(app: &AppHandle, answer: &SyncAnswer) {
     if matches!(answer, SyncAnswer::Synced(_)) {
-        let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
+        crate::page_window::tell(app, "vault-committed", kasten_core::Tick::default());
     }
 }
 

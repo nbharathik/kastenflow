@@ -4,6 +4,7 @@
 //! through [`tools`].
 
 mod agent_guide;
+pub mod animation_words;
 mod board_help;
 pub mod bridge;
 pub mod build;
@@ -17,6 +18,7 @@ mod http;
 mod json_entry;
 mod latex_instructions;
 pub mod latex_words;
+mod mcp_animation;
 mod mcp_board;
 mod mcp_diagram;
 mod mcp_diagram_ai;
@@ -38,8 +40,10 @@ mod mcp_structure;
 mod mcp_studio;
 mod mcp_widget;
 mod mcp_write;
+mod organise_prompt;
 mod page_instructions;
 mod params;
+mod params_animation;
 mod params_diagram;
 mod params_figure;
 mod params_latex;
@@ -57,6 +61,7 @@ pub mod parity_words;
 mod plugins;
 pub mod presence;
 mod schema;
+pub mod sent;
 mod server;
 mod session_id;
 mod setup;

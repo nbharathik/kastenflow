@@ -39,11 +39,11 @@ export function TopBar({ pane, first, alone = false }: { pane: Pane; first: bool
   // Beside the name of what is open, where that is what the path ends with.
   const crumbs = hidden ? way.map((crumb) => (crumb.id === place.path ? { ...crumb, mark: <HiddenMark path={place.path} /> } : crumb)) : way;
   const page = usePageParts(note, pane.id, bar);
-  const board = useBoardParts(place.view === "boards" && place.path ? place.path : null);
+  const board = useBoardParts(place.view === "boards" && place.path ? place.path : null, pane.id);
   const day = useJournalParts(place.path, journal);
   const actions = [...(day.actions ?? []), ...(page.actions ?? []), ...(board.actions ?? []), ...(parts?.actions ?? [])];
   // The journal has two buttons of its own for the days, so its panel button is quiet.
-  const panel = page.panel && { ...page.panel, quiet: journal };
+  const panel = page.panel ? { ...page.panel, quiet: journal } : board.panel;
   const more = [...(page.more ?? []), ...(board.more ?? []), ...(parts?.more ?? [])];
 
   return (

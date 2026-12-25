@@ -198,7 +198,9 @@ export class DeckEngine {
   apply<K extends OpName>(op: K, input: OpMap[K]["input"]): Applied<K> {
     // A step made of a batch holds the whole deck, so whatever comes next is covered by it. That copy takes time in a long deck, so only
     // what writes words is done so, never a drag.
-    if (this.openSlide !== null && WRITES.has(op) && (input as { slide?: unknown }).slide === this.openSlide) return this.applyBatch([[op, input]] as Parameters<DeckEngine["applyBatch"]>[0])[0] as Applied<K>;
+    // Replacing words everywhere may write the first title too.
+    const writes = op === "replace_all" || (WRITES.has(op) && (input as { slide?: unknown }).slide === this.openSlide);
+    if (this.openSlide !== null && writes) return this.applyBatch([[op, input]] as Parameters<DeckEngine["applyBatch"]>[0])[0] as Applied<K>;
     const applied = JSON.parse(guard(() => this.raw.apply(op, JSON.stringify(input)))) as Applied<K>;
     this.take(applied.changes);
     return applied;
@@ -225,6 +227,18 @@ export class DeckEngine {
       this.take(merged);
     }
     return applied;
+  }
+
+  /**
+   * The deck becomes what its file says now, after somebody else changed it: all of it, as one step of undo, with the steps before it kept.
+   * Throws a `SlidesError` and changes nothing if the text is not a deck.
+   */
+  takeIn(text: string): Changes {
+    const changes = JSON.parse(guard(() => this.raw.takeIn(text))) as Changes;
+    const { id } = JSON.parse(text) as Partial<Deck>;
+    if (id && id !== this.current.id) this.current = { ...this.current, id };
+    this.take(changes);
+    return changes;
   }
 
   undo(): Changes | null {

@@ -405,12 +405,30 @@ fn calls(spec: &ToolSpec, h: &Hidden) -> Vec<Value> {
         all.push(json!({"happened": "2026-09-01"}));
         all.push(json!({"happened": "week", "project": "numbat-clinic"}));
     }
-    if let Some(kinds) = fields.get("kind").and_then(|k| k["enum"].as_array()) {
-        for kind in kinds {
+    for several in ["kind", "action"] {
+        let ways = fields.get(several).and_then(|k| k["enum"].as_array());
+        for way in ways.into_iter().flatten() {
             for mut args in all.clone() {
-                args["kind"] = kind.clone();
+                args[several] = way.clone();
                 all.push(args);
             }
+        }
+    }
+    // A plan for a project that is shown, which names what is hidden.
+    if spec.name == "organise_project" {
+        for path in names("note", h) {
+            all.push(json!({"project": "photo-organiser", "changes": [
+                {"do": "trash", "path": path, "why": "Old"},
+                {"do": "link", "path": OPEN, "to": path, "why": "Goes with it"},
+            ]}));
+        }
+        all.push(json!({"project": "photo-organiser"}));
+    }
+    // A program to put on a page.
+    if spec.name == "animation" {
+        for args in &mut all {
+            args["code"] = json!("export default () => {};");
+            args["title"] = json!("Waves");
         }
     }
     if !looked_in("query") {
@@ -584,6 +602,15 @@ fn a_program_over_mcp_is_told_nothing_when_it_connects_reads_or_errs() {
         !refused.contains("zanzibar") && !refused.contains("Write as"),
         "{refused}"
     );
+    // The project is as one that is not there: its title is not told for its folder's name.
+    let organise = client
+        .request(
+            "prompts/get",
+            json!({"name": "organise_project", "arguments": {"project": "numbat-clinic"}}),
+        )
+        .to_string();
+    assert!(!organise.contains("Numbat clinic"), "{organise}");
+    assert!(organise.contains("there is no such project"), "{organise}");
     let tools = client.request("tools/list", json!({})).to_string();
     assert!(told(&tools).is_empty());
     for (tool, args) in [
@@ -679,7 +706,15 @@ fn work_for_an_ai_starts_only_behind_the_door() {
         }
     }
     starts.sort();
-    assert_eq!(starts, ["decks/routes.rs", "mcp_smart.rs", "server.rs"]);
+    assert_eq!(
+        starts,
+        [
+            "decks/routes.rs",
+            "mcp_animation.rs",
+            "mcp_smart.rs",
+            "server.rs"
+        ]
+    );
     let server = read("server.rs");
     assert!(server.contains("crate::door::responded("));
     // All that a program can ask the server for: whatever is new here answers

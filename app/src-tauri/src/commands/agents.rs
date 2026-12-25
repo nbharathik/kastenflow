@@ -25,6 +25,7 @@ pub fn list_proposals(state: State<'_, OpenVault>) -> Result<Vec<Proposal>, Stri
 #[tauri::command(async)]
 pub fn accept_proposal(state: State<'_, OpenVault>, id: String) -> Result<Value, String> {
     state.run(|k| {
+        super::plans::not_unseen(k, &id)?;
         k.commit_edits()?;
         k.accept_proposal(&id, &owner(), Instant::now())
     })
