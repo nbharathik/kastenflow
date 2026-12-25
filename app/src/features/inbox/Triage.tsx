@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { dayFrom, shortDay } from "../../lib/dates";
 import { freeKey, inFocusedPane, modalOpen } from "../../lib/keys";
@@ -19,25 +19,42 @@ import { undoLast } from "../workspace/undo";
 import { usePlaceState } from "../workspace/place-state";
 import { Said } from "../../ui/Said";
 
+/** Where triage is in its queue: the card in front, by its path, and its place for when it leaves. */
+export interface Spot {
+  path: string | null;
+  at: number;
+}
+export const FIRST: Spot = { path: null, at: 0 };
+
 /** Triage: the cards waiting to be dealt with, one at a time, with the list
  * around it in view. Every action has a key (the help line under the buttons
  * lists them) so a batch goes through without a menu, and every one says what
  * it did in a notice whose Undo takes it back; U presses the newest Undo.
  * What leaves the queue (filed, put off, archived, moved, made a page, done)
  * lets the next card slide in; tagging, boards, collections, tasks and
- * reading states leave the card in front of you. */
-export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => void }) {
+ * reading states leave the card in front of you, and so does a new capture
+ * that arrives meanwhile: a key never acts on another card than the one read.
+ * `kept` holds the place for whoever draws triage, so that a card opened from
+ * here leads back to it. */
+export function Triage({ cards, onExit, kept }: { cards: NoteMeta[]; onExit: () => void; kept?: [Spot, (spot: Spot) => void] }) {
   const today = dayFrom(0);
   const [weekOnly, setWeekOnly] = usePlaceState("triage week", false);
-  const [at, setAt] = usePlaceState("triage at", 0);
+  const own = useState<Spot>(FIRST);
+  const [spot, setSpot] = kept ?? own;
   const [picking, setPicking] = useState<Picking | null>(null);
   const root = useRef<HTMLElement>(null);
   const moving = useShell((s) => s.moving);
   const notes = useWorkspace((s) => s.notes);
   const thisWeek = useMemo(() => caughtThisWeek(cards, today), [cards, today]);
   const shown = weekOnly ? thisWeek : cards;
-  const index = Math.min(at, shown.length - 1);
+  const found = spot.path === null ? -1 : shown.findIndex((c) => c.path === spot.path);
+  const index = found >= 0 ? found : Math.min(spot.at, shown.length - 1);
   const card = shown[index];
+  const show = (i: number) => setSpot({ path: shown[i]?.path ?? null, at: i });
+  // Follows the card when the queue grows above it, and takes the next one when it leaves.
+  useEffect(() => {
+    if (card && (spot.path !== card.path || spot.at !== index)) setSpot({ path: card.path, at: index });
+  }, [card, index, spot, setSpot]);
   const home = useSuggestedHome(card);
   const goHome = useCallback(() => {
     return card && home?.project ? useWorkspace.getState().move(card.path, home.project.folder) : undefined;
@@ -45,7 +62,7 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
 
   useBringBack(cards, (path) => {
     const back = shown.findIndex((c) => c.path === path);
-    if (back >= 0) setAt(back);
+    if (back >= 0) show(back);
   });
 
   const perform = useCallback(
@@ -54,15 +71,15 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
       if (act === "stop") return onExit();
       if (act === "this-week") {
         setWeekOnly((on) => !on);
-        return setAt(0);
+        return setSpot(FIRST);
       }
       if (act === "undo") return void undoLast();
       if (!card) return;
       switch (act) {
         case "next":
-          return setAt(Math.min(index + 1, shown.length - 1));
+          return show(Math.min(index + 1, shown.length - 1));
         case "prev":
-          return setAt(Math.max(index - 1, 0));
+          return show(Math.max(index - 1, 0));
         case "move":
           return useShell.getState().setMoving(card.path);
         case "tag":
@@ -92,7 +109,7 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
           return workspace.openPath(card.path, "stack");
       }
     },
-    [card, index, shown.length, today, onExit, goHome],
+    [card, index, shown, today, onExit, goHome, setSpot],
   );
 
   // Set while an action that changes the vault is running: a key pressed meanwhile would act on the same card again.
@@ -105,7 +122,8 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
       // Keys for a field, or for another pane, are not triage's.
       if (!freeKey(event) || !inFocusedPane(root.current)) return;
       const act = actOf(event);
-      if (!act || (!card && act !== "stop" && act !== "this-week")) return;
+      // With the queue empty the last card can still be taken back.
+      if (!act || (!card && act !== "stop" && act !== "this-week" && act !== "undo")) return;
       // Enter on a button presses that button; it does not open the card.
       if (event.key === "Enter" && (event.target as HTMLElement | null)?.closest?.("button, a, [role='button']")) return;
       if (act === "home" && !home?.project) return;
@@ -123,7 +141,7 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
     return () => window.removeEventListener("keydown", onKey);
   }, [card, home, moving, picking, perform]);
 
-  if (!card) return <Empty cards={cards.length} weekOnly={weekOnly} onAll={() => setWeekOnly(false)} onExit={onExit} later={deferredFrom(notes, today)} />;
+  if (!card) return <Empty at={root} cards={cards.length} weekOnly={weekOnly} onAll={() => setWeekOnly(false)} onExit={onExit} later={deferredFrom(notes, today)} />;
 
   return (
     <section ref={root} aria-label="Sort the Inbox" className="mt-8">
@@ -139,7 +157,7 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
           value={weekOnly ? "week" : "all"}
           onChange={(value) => {
             setWeekOnly(value === "week");
-            setAt(0);
+            setSpot(FIRST);
           }}
           choices={[
             { value: "all", label: `All ${cards.length}` },
@@ -158,7 +176,7 @@ export function Triage({ cards, onExit }: { cards: NoteMeta[]; onExit: () => voi
           </span>
         ))}
       </p>
-      <TriageContext cards={shown} index={index} onPick={setAt} />
+      <TriageContext cards={shown} index={index} onPick={show} />
     </section>
   );
 }
@@ -184,11 +202,11 @@ function useBringBack(queue: readonly NoteMeta[], show: (path: string) => void):
   }, [queue]);
 }
 
-function Empty({ cards, weekOnly, onAll, onExit, later }: { cards: number; weekOnly: boolean; onAll(): void; onExit(): void; later: NoteMeta[] }) {
+function Empty({ at, cards, weekOnly, onAll, onExit, later }: { at: RefObject<HTMLElement | null>; cards: number; weekOnly: boolean; onAll(): void; onExit(): void; later: NoteMeta[] }) {
   const quiet = cards === 0 || !weekOnly;
   const first = later[0] ? deferredUntil(later[0]) : null;
   return (
-    <div className="mt-8 rounded-2xl border border-line bg-canvas p-12 text-center shadow-card">
+    <section ref={at} aria-label="Triage" className="mt-8 rounded-2xl border border-line bg-canvas p-12 text-center shadow-card">
       <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-muted" aria-hidden="true">
         <Icon name="party" className="size-6" />
       </span>
@@ -207,6 +225,6 @@ function Empty({ cards, weekOnly, onAll, onExit, later }: { cards: number; weekO
           Back to the list
         </button>
       </p>
-    </div>
+    </section>
   );
 }

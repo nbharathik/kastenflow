@@ -64,6 +64,34 @@ describe("the queue triage works through", () => {
   });
 });
 
+describe("the card in front", () => {
+  it("stays there when a new capture arrives above it", async () => {
+    await start();
+    await press("j");
+    expect(heading()).toBe("Plain thought");
+    await act(async () => {
+      await vault.capture("Just caught", [], null);
+      await useWorkspace.getState().refresh();
+    });
+    await waitFor(() => expect(screen.getByText("3 of 4")).toBeTruthy());
+    expect(heading()).toBe("Plain thought");
+    // The key is for the card that was read, not for one that took its place.
+    await press("d");
+    await waitFor(async () => expect((await vault.list()).map((n) => n.path)).not.toContain("inbox/plain.md"));
+    expect((await vault.list()).map((n) => n.path)).toContain("inbox/kiln.md");
+    await waitFor(() => expect(heading()).toBe("Old article"));
+  });
+
+  it("comes back with U when it was the last one", async () => {
+    await start({ "inbox/plain.md": SEED["inbox/plain.md"]! });
+    await press("d");
+    await screen.findByText("Inbox zero");
+    await press("u");
+    await waitFor(() => expect(heading()).toBe("Plain thought"));
+    expect((await vault.list()).map((n) => n.path)).toContain("inbox/plain.md");
+  });
+});
+
 describe("the Inbox and its triage", () => {
   it("follow the place: Esc stops triage, and the Inbox without the triage path shows the list", async () => {
     const view = await start();
