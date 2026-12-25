@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { loadPalette } from "../../features/workspace/overlays/PaletteNow";
 import { loadNotePage } from "../../features/workspace/page/LazyNotePage";
 
 import { usePrefs } from "../../features/workspace/prefs";
@@ -10,7 +11,7 @@ import { choose, row } from "./test-tree";
 
 let vault: MemoryVault;
 
-beforeAll(async () => { await loadNotePage(); }, 60_000);
+beforeAll(async () => { await loadNotePage(); await loadPalette(); }, 60_000);
 
 beforeEach(() => {
   freshWindow();

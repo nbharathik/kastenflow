@@ -3,8 +3,9 @@
 // itself, and Accept or Reject. A and R decide while the card has focus;
 // J and K move between cards.
 
-import { Suspense, lazy, useMemo, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { useMemo, type KeyboardEvent, type ReactNode, type Ref } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import { relativeTime } from "../../lib/dates";
 import type { NoteMeta, Proposal } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
@@ -21,7 +22,7 @@ import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
 
 /** A deck proposal is drawn as slides. The slides code is large, so it loads with the first one shown. */
-const DeckChange = lazy(() => import("./deck/DeckChange"));
+const DeckChange = lazyNow(() => import("./deck/DeckChange").then((m) => m.default));
 
 interface CardProps {
   proposal: Proposal;
@@ -154,9 +155,7 @@ function Change({ proposal: p, mode }: { proposal: Proposal; mode: DiffMode }) {
   if (isDiagramProposal(p)) return <DiagramProposalChange proposal={p} />;
   if (!isDeckProposal(p)) return <TextChange proposal={p} mode={mode} />;
   return (
-    <Suspense fallback={<p aria-busy="true" className="rounded-md border border-line bg-panel px-3 py-2 text-13 text-muted">{descriptionOf(p.diff) || "Reading the slides…"}</p>}>
-      <DeckChange proposal={p} />
-    </Suspense>
+    <DeckChange waiting={<p aria-busy="true" className="rounded-md border border-line bg-panel px-3 py-2 text-13 text-muted">{descriptionOf(p.diff) || "Reading the slides…"}</p>} proposal={p} />
   );
 }
 

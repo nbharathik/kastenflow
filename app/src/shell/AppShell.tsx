@@ -1,5 +1,7 @@
-import { lazy, Suspense, useEffect } from "react";
+import { useEffect } from "react";
 
+import { laterPart } from "../lib/later";
+import { lazyNow } from "../lib/lazy-now";
 import { loadNotePage } from "../features/workspace/page/LazyNotePage";
 import { usePlugins } from "../plugins/registry";
 import { forgetProjectSmart } from "../features/smart/availability";
@@ -8,12 +10,10 @@ import { usePeek } from "../features/peek/store";
 import { useProjectSide } from "../features/projects/panel/open";
 import { usePanels } from "../features/chat/panels/state";
 import { forgetChats } from "../features/chat/other-vault";
+import { loadPalette, PaletteNow } from "../features/workspace/overlays/PaletteNow";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { watchAhead } from "./watch-ahead";
-import { useWindowTitle } from "./window-title";
-import { useActivityWatch } from "../features/health/activity-now";
-import { useBackupWatch } from "../features/backup/use-backup-status";
 import { askAboutMove, useRescue } from "../features/rescue/state";
 import { useWeeklyCheck } from "../features/workspace/weekly-check";
 import { startLive } from "../features/workspace/status";
@@ -65,49 +65,53 @@ import { preloadViews, SettingsWindow } from "./lazy-views";
 import { Announcer } from "./Announcer";
 import { LeaveFocus } from "./focus-mode";
 import { Panes } from "./Panes";
+import { useWindowTitle } from "./window-title";
+import { useActivityWatch } from "../features/health/activity-now";
+import { useBackupWatch } from "../features/backup/use-backup-status";
 import { StatusLists, useNoStatusBar } from "./StatusAway";
 import { goToPage, watchParts } from "./parts";
 
+/** Fetched when it is first shown, and not already while the window rests. */
+const WHEN_ASKED = { ahead: false };
+
 // The AI button comes after the first frame and the chat's own code when it is first opened; What's new loads when a release is shown.
-const ChatHost = lazy(() => import("../features/chat/ChatHost"));
+const ChatHost = laterPart(() => import("../features/chat/ChatHost").then((m) => m.default), WHEN_ASKED);
 // The AI panels beside the pages load when the first one is opened (the list of open panels is all that stays here).
-const AiPanels = lazy(() => import("../features/chat/panels/AiPanels"));
-const WhatsNew = lazy(() => import("../features/updates/WhatsNew"));
+const AiPanels = lazyNow(() => import("../features/chat/panels/AiPanels").then((m) => m.default));
+const WhatsNew = laterPart(() => import("../features/updates/WhatsNew").then((m) => m.default), WHEN_ASKED);
 // The diagram host (the editor in a modal, pictures drawn again off screen) loads only once a diagram asks for it.
-const DiagramHost = lazy(() => import("../features/diagrams/DiagramHost"));
+const DiagramHost = laterPart(() => import("../features/diagrams/DiagramHost").then((m) => m.default), WHEN_ASKED);
 // The storyboard of a page and "turn slide numbers off in every deck" bring the slide engine: they load when one is asked for.
-const SlidesOverlays = lazy(() => import("../features/slides/SlidesOverlays"));
-const AllowGenerator = lazy(() => import("../features/slides/generator/AllowDialog"));
+const SlidesOverlays = laterPart(() => import("../features/slides/SlidesOverlays").then((m) => m.default), WHEN_ASKED);
+const AllowGenerator = laterPart(() => import("../features/slides/generator/AllowDialog").then((m) => m.default), WHEN_ASKED);
 // "Add a paper" and "Compare papers" load when one is asked for.
-const ResearchOverlays = lazy(() => import("../features/references/ResearchOverlays"));
+const ResearchOverlays = laterPart(() => import("../features/references/ResearchOverlays").then((m) => m.default), WHEN_ASKED);
 // "Export a project" (a bundle in a folder) loads when it is asked for.
-const ExportProject = lazy(() => import("../features/projects/export/ExportProject"));
+const ExportProject = laterPart(() => import("../features/projects/export/ExportProject").then((m) => m.default), WHEN_ASKED);
 // "Publish to the web", with the preview of what goes out, loads when it is asked for.
-const PublishDialog = lazy(() => import("../features/publish/PublishDialog"));
+const PublishDialog = laterPart(() => import("../features/publish/PublishDialog").then((m) => m.default), WHEN_ASKED);
 // The question before a project goes to the trash, with all that would go.
-const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
-const RenameTag = lazy(() => import("../features/tags/rename/RenameTag"));
-const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
+const TrashProject = laterPart(() => import("../features/projects/trash/TrashProject").then((m) => m.default), WHEN_ASKED);
+const RenameTag = laterPart(() => import("../features/tags/rename/RenameTag").then((m) => m.default), WHEN_ASKED);
+const SaveSetup = laterPart(() => import("../features/projects/setups/SaveSetup").then((m) => m.default), WHEN_ASKED);
 // The question before the app closes with something not saved, and the list of words an earlier run could not save.
 /** A project's overview over the view at hand. */
-const ProjectSide = lazy(() => import("../features/projects/panel/ProjectSide"));
-const LeaveQuestion = lazy(() => import("../features/workspace/page/LeaveQuestion").then((m) => ({ default: m.LeaveQuestion })));
-const KeptWords = lazy(() => import("../features/workspace/page/KeptWords").then((m) => ({ default: m.KeptWords })));
+const ProjectSide = laterPart(() => import("../features/projects/panel/ProjectSide").then((m) => m.default));
+const LeaveQuestion = laterPart(() => import("../features/workspace/page/LeaveQuestion").then((m) => m.LeaveQuestion));
+const KeptWords = laterPart(() => import("../features/workspace/page/KeptWords").then((m) => m.KeptWords), WHEN_ASKED);
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
-const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
+const BackupWizard = laterPart(() => import("../features/backup/wizard/WizardHost").then((m) => m.default), WHEN_ASKED);
 // The template gallery (with the starter kits and its previews) and the "Move to" picker load when they are opened.
-const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery").then((m) => ({ default: m.TemplateGallery })));
-const MovePicker = lazy(() => import("../features/workspace/overlays/MovePicker").then((m) => ({ default: m.MovePicker })));
-// What is not on the first frame loads when it is first shown: the palette and the shortcuts list (warmed while the window is idle,
-// so the first press is not slow), the vault chooser, the side stack and a page peek.
-const loadPalette = () => import("../features/workspace/overlays/Palette").then((m) => ({ default: m.Palette }));
-const Palette = lazy(loadPalette);
-const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
-const VaultChooser = lazy(() => import("../features/vaults/VaultChooser").then((m) => ({ default: m.VaultChooser })));
-const SwitchVault = lazy(() => import("../features/vaults/SwitchVault"));
-const RescueOverlays = lazy(() => import("../features/rescue/RescueOverlays").then((m) => ({ default: m.RescueOverlays })));
-const SideStack = lazy(() => import("../features/stack/SideStack").then((m) => ({ default: m.SideStack })));
-const PagePeek = lazy(() => import("./peek/PagePeek").then((m) => ({ default: m.PagePeek })));
+const TemplateGallery = laterPart(() => import("../features/templates/TemplateGallery").then((m) => m.TemplateGallery));
+const MovePicker = laterPart(() => import("../features/workspace/overlays/MovePicker").then((m) => m.MovePicker));
+// What is not on the first frame loads when it is first shown, or before that while the window rests: the shortcuts list, the side
+// stack and a page peek; the vault chooser and its like only when asked for.
+const ShortcutsHelp = laterPart(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => m.ShortcutsHelp));
+const VaultChooser = laterPart(() => import("../features/vaults/VaultChooser").then((m) => m.VaultChooser), WHEN_ASKED);
+const SwitchVault = laterPart(() => import("../features/vaults/SwitchVault").then((m) => m.default), WHEN_ASKED);
+const RescueOverlays = laterPart(() => import("../features/rescue/RescueOverlays").then((m) => m.RescueOverlays), WHEN_ASKED);
+const SideStack = laterPart(() => import("../features/stack/SideStack").then((m) => m.SideStack));
+const PagePeek = laterPart(() => import("./peek/PagePeek").then((m) => m.PagePeek));
 
 /** Loads and warms the page editor while the window is idle, so the first
  * page opens at once instead of waiting for the editor's code. */
@@ -244,9 +248,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
             <p className="p-8 text-14 text-muted">Opening your notes…</p>
           ) : choosing ? (
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <Suspense fallback={null}>
-                <VaultChooser problem={problem} />
-              </Suspense>
+              <VaultChooser problem={problem} />
             </div>
           ) : problem ? (
             <Problem text={problem} />
@@ -254,20 +256,14 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
             <div className="relative flex min-h-0 flex-1" data-peek-closes>
               <Panes />
               {stackOpen && !focusMode && (
-                <Suspense fallback={null}>
-                  <SideStack />
-                </Suspense>
+                <SideStack />
               )}
               {panelsOpen && !focusMode && (
                 <ViewBoundary place="ai-panels">
-                  <Suspense fallback={null}>
-                    <AiPanels />
-                  </Suspense>
+                  <AiPanels />
                 </ViewBoundary>
               )}
-              <Suspense fallback={null}>
-                <ChatHost />
-              </Suspense>
+              <ChatHost />
             </div>
           )}
         </main>
@@ -275,116 +271,72 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {!noStatusBar && <StatusBar />}
       <StatusLists />
       {paletteOpen && (
-        <Suspense fallback={null}>
-          <Palette />
-        </Suspense>
+        <PaletteNow />
       )}
       {/* Only over an open vault: the first-run screen has nothing to set yet. */}
       {settingsOpen && ready && !choosing && !problem && (
-        <Suspense fallback={null}>
-          <SettingsWindow />
-        </Suspense>
+        <SettingsWindow />
       )}
       {switching && (
-        <Suspense fallback={null}>
-          <SwitchVault />
-        </Suspense>
+        <SwitchVault />
       )}
       {shortcutsOpen && (
-        <Suspense fallback={null}>
-          <ShortcutsHelp />
-        </Suspense>
+        <ShortcutsHelp />
       )}
       {moving && (
-        <Suspense fallback={null}>
-          <MovePicker path={moving} />
-        </Suspense>
+        <MovePicker path={moving} />
       )}
       {gallery && (
-        <Suspense fallback={null}>
-          <TemplateGallery />
-        </Suspense>
+        <TemplateGallery />
       )}
       {peeking && (
-        <Suspense fallback={null}>
-          <PagePeek />
-        </Suspense>
+        <PagePeek />
       )}
       {projectAtSide && (
-        <Suspense fallback={null}>
-          <ProjectSide />
-        </Suspense>
+        <ProjectSide />
       )}
       <OpenMenuHost />
       {diagramsWork && (
-        <Suspense fallback={null}>
-          <DiagramHost />
-        </Suspense>
+        <DiagramHost />
       )}
       {askingToRun && (
-        <Suspense fallback={null}>
-          <AllowGenerator />
-        </Suspense>
+        <AllowGenerator />
       )}
       {slidesDialog && (
-        <Suspense fallback={null}>
-          <SlidesOverlays />
-        </Suspense>
+        <SlidesOverlays />
       )}
       {(addingPaper || comparing) && (
-        <Suspense fallback={null}>
-          <ResearchOverlays />
-        </Suspense>
+        <ResearchOverlays />
       )}
       {exporting && (
-        <Suspense fallback={null}>
-          <ExportProject />
-        </Suspense>
+        <ExportProject />
       )}
       {publishing && (
-        <Suspense fallback={null}>
-          <PublishDialog />
-        </Suspense>
+        <PublishDialog />
       )}
       {trashing && (
-        <Suspense fallback={null}>
-          <TrashProject />
-        </Suspense>
+        <TrashProject />
       )}
       {renamingTag && (
-        <Suspense fallback={null}>
-          <RenameTag />
-        </Suspense>
+        <RenameTag />
       )}
       {savingSetup && (
-        <Suspense fallback={null}>
-          <SaveSetup />
-        </Suspense>
+        <SaveSetup />
       )}
       {settingUpBackup && (
-        <Suspense fallback={null}>
-          <BackupWizard />
-        </Suspense>
+        <BackupWizard />
       )}
       {whatsNew && (
-        <Suspense fallback={null}>
-          <WhatsNew />
-        </Suspense>
+        <WhatsNew />
       )}
       {lookingAtKept && (
-        <Suspense fallback={null}>
-          <KeptWords />
-        </Suspense>
+        <KeptWords />
       )}
       {rescuing && (
-        <Suspense fallback={null}>
-          <RescueOverlays />
-        </Suspense>
+        <RescueOverlays />
       )}
       {leaving && (
-        <Suspense fallback={null}>
-          <LeaveQuestion />
-        </Suspense>
+        <LeaveQuestion />
       )}
       <Toasts />
       <Announcer />

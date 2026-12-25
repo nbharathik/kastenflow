@@ -7,7 +7,7 @@ import { useDecks } from "../features/slides/store";
 import type { Place } from "../features/workspace/tabs";
 import { LazyBoard } from "../features/boards/canvas/LazyBoard";
 import { LazyDeck } from "../features/slides/LazyDeck";
-import { fetchPutOff } from "../lib/later";
+import { fetchPutOff, laterPart } from "../lib/later";
 import { lazyNow, type LazyNow } from "../lib/lazy-now";
 import { usedViews } from "./used-views";
 
@@ -47,7 +47,7 @@ export const LibraryView = lazyNow(() => library().then((m) => m.LibraryView));
 export const Review = lazyNow(() => review().then((m) => m.Review));
 export const History = lazyNow(() => history().then((m) => m.History));
 /** Settings: a window over the app, not a view, but fetched ahead with them. */
-export const SettingsWindow = lazyNow(() => settings().then((m) => m.SettingsWindow));
+export const SettingsWindow = laterPart(() => settings().then((m) => m.SettingsWindow), { ahead: false });
 export const TagsHome = lazyNow(() => tagsHome().then((m) => m.TagsHome));
 export const TagDatabase = lazyNow(() => tagDatabase().then((m) => m.TagDatabase));
 export const BoardsHome = lazyNow(() => boardsHome().then((m) => m.BoardsHome));
@@ -128,7 +128,7 @@ function preloaded(): (() => Promise<unknown>)[] {
     // A view this person uses comes with what its files open in.
     return code ? [code.home, ...(code.file && (used.includes(view) || view === "tags") ? [code.file] : [])] : [];
   });
-  return [fetchPutOff, projectHome, slides, ...loads.map((code) => code.load), SettingsWindow.load];
+  return [fetchPutOff, projectHome, slides, ...loads.map((code) => code.load), SettingsWindow.fetch];
 }
 
 /** Fetches the lazy views' code in idle time, one view per idle spell.

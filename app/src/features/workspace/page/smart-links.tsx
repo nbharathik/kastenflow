@@ -4,16 +4,16 @@
 // page's path says which page it sits in, so at most four blocks run at once
 // in one page.
 
-import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
+import { lazyNow } from "../../../lib/lazy-now";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
 import type { LinkProvider } from "../../pages/editor/links";
 
 type SmartLinks = Required<Pick<LinkProvider, "mountSmart">>;
 
 /** The block's code loads when the first smart page is shown. */
-const LazySmartBlock = lazy(() => import("../../smart/SmartBlock").then((m) => ({ default: m.SmartBlock })));
+const LazySmartBlock = lazyNow(() => import("../../smart/SmartBlock").then((m) => m.SmartBlock));
 
 /** `page` gives the path of the page the editor is showing. */
 export function smartLinks(page: () => string): SmartLinks {
@@ -22,9 +22,7 @@ export function smartLinks(page: () => string): SmartLinks {
       const root = createRoot(host);
       root.render(
         <ViewBoundary place={spec.path}>
-          <Suspense fallback={<p className="px-3 py-6 text-center text-13 text-muted">Opening the smart page…</p>}>
-            <LazySmartBlock pagePath={spec.path} pageId={spec.id} title={spec.title} view={spec.view} scope={page()} />
-          </Suspense>
+          <LazySmartBlock waiting={<p className="px-3 py-6 text-center text-13 text-muted">Opening the smart page…</p>} pagePath={spec.path} pageId={spec.id} title={spec.title} view={spec.view} scope={page()} />
         </ViewBoundary>,
       );
       return () => root.unmount();

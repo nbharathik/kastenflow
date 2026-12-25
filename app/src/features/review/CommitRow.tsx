@@ -4,8 +4,9 @@
 // opens it while it still exists. In the desktop app an opened change can be
 // undone as a new commit, or the whole vault put back to it.
 
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import type { ChangedFile, CommitInfo, NoteMeta, VaultClient } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
@@ -28,7 +29,7 @@ import { isPagePath } from "../../lib/vault/note-name";
 const FIRST_FILES = 8;
 
 /** A deck a commit changed is drawn as slides. The slides code is large, so it loads with the first one shown. */
-const DeckVersions = lazy(() => import("./deck/DeckChange").then((loaded) => ({ default: loaded.DeckVersions })));
+const DeckVersions = lazyNow(() => import("./deck/DeckChange").then((m) => m.DeckVersions));
 
 /** What each commit changed, per client: commits never change, so once is enough. */
 const changesCache = new WeakMap<VaultClient, Map<string, ChangedFile[]>>();
@@ -236,9 +237,7 @@ function FileDiff({ file, note, withSource }: { file: ChangedFile; note: NoteMet
       ) : picture ? (
         <PictureChange withSource={withSource} />
       ) : deck ? (
-        <Suspense fallback={<p className="px-3 py-2 text-13 text-muted">Reading the slides…</p>}>
-          <DeckVersions before={file.before} after={file.after} gone="The deck that was removed" bare />
-        </Suspense>
+        <DeckVersions waiting={<p className="px-3 py-2 text-13 text-muted">Reading the slides…</p>} before={file.before} after={file.after} gone="The deck that was removed" bare />
       ) : textChanged ? (
         <div className="max-h-80 overflow-auto">
           <DiffView lines={lines} mode="unified" context={2} limit={200} label={`Changes to ${file.path}`} />

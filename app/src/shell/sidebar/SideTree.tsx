@@ -2,8 +2,9 @@
 // and screen readers, drawing only the rows in view. The rows are plain
 // (SideRow.tsx); what a click, a key, a drag or a menu does is here, once.
 
-import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 
+import { lazyNow } from "../../lib/lazy-now";
 import { movePageToTrash } from "../../features/projects/trash/request";
 import { usePrefs } from "../../features/workspace/prefs";
 import { useWorkspace } from "../../features/workspace/store";
@@ -32,7 +33,7 @@ import { howFromPage } from "../../features/workspace/open-how";
 
 const PickedBar = laterPart(() => import("./PickedBar").then((m) => m.PickedBar));
 /** The new-Studio dialog loads when it is first opened. */
-const NewStudioDialog = lazy(() => import("../../features/studio/NewStudioDialog").then((m) => ({ default: m.NewStudioDialog })));
+const NewStudioDialog = lazyNow(() => import("../../features/studio/NewStudioDialog").then((m) => m.NewStudioDialog));
 
 /** The rows' height, as `--row-nav` has it (styles.css). */
 const ROW = { comfortable: 28, compact: 24 } as const;
@@ -242,9 +243,7 @@ export function SideTree({ onAbove, enter, after }: Props) {
       {picking && <PickedBar keys={keys} asking={asking} ask={setAsking} />}
       {menu && row && <PointMenu x={menu.x} y={menu.y} label={`More for ${row.title}`} items={rowMenu(row, around(row))} onClose={() => setMenu(null)} />}
       {makingStudio && (
-        <Suspense fallback={null}>
-          <NewStudioDialog onClose={() => setMakingStudio(false)} />
-        </Suspense>
+        <NewStudioDialog onClose={() => setMakingStudio(false)} />
       )}
     </>
   );

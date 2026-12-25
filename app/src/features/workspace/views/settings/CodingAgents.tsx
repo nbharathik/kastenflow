@@ -4,8 +4,9 @@
 // one gets the commands that install it, and "Test" asks the program itself
 // for its version and whether it is signed in.
 
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
+import { lazyNow } from "../../../../lib/lazy-now";
 import { Button } from "../../../../ui/Button";
 import { listAgents, testAgent } from "../../../chat/agents/client";
 import type { AgentCheck, AgentInfo } from "../../../chat/agents/types";
@@ -13,7 +14,7 @@ import { useChat } from "../../../chat/store";
 import { Block, Row } from "./parts";
 
 // Its own chunk: the app's first load does not carry the form.
-const AgentPrefsForm = lazy(() => import("./AgentPrefsForm"));
+const AgentPrefsForm = lazyNow(() => import("./AgentPrefsForm").then((m) => m.default));
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -77,9 +78,7 @@ export function CodingAgents() {
               </div>
             </Row>
             {opened[agent.id] && (
-              <Suspense fallback={<p className="px-3 pb-2 text-12 text-muted">Opening…</p>}>
-                <AgentPrefsForm id={agent.id} label={agent.label} onSaved={refresh} />
-              </Suspense>
+              <AgentPrefsForm waiting={<p className="px-3 pb-2 text-12 text-muted">Opening…</p>} id={agent.id} label={agent.label} onSaved={refresh} />
             )}
             {!agent.found && (
               <p className="px-3 pb-2 text-12 text-muted" role="note">

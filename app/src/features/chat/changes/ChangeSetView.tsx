@@ -7,8 +7,9 @@
 import "../../review/review.css";
 import "./changes.css";
 
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { lazyNow } from "../../../lib/lazy-now";
 import { Icon } from "../../../ui/Icon";
 import { DiagramBeforeAfter } from "../../diagrams/ai/BeforeAfter";
 import { diffLines } from "../../review/diff";
@@ -20,7 +21,7 @@ import type { ChangesView, FileChange, Recalculated } from "../types";
 import { KIND_WORDS, loadChanges, ordered, recalcChanges, staleOf } from "./changes";
 
 /** A deck is drawn as slides; the slides code is large, so it loads with the first one shown. */
-const DeckVersions = lazy(() => import("../../review/deck/DeckChange").then((m) => ({ default: m.DeckVersions })));
+const DeckVersions = lazyNow(() => import("../../review/deck/DeckChange").then((m) => m.DeckVersions));
 
 const kb = (bytes: number) => (bytes < 1024 ? `${bytes} bytes` : bytes < 1_048_576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`);
 
@@ -156,9 +157,7 @@ function File({ file }: { file: FileChange }) {
             <DiffView lines={lines} mode="unified" label={`Changes to ${file.title}`} />
           </div>
         ) : (
-          <Suspense fallback={<p aria-busy="true" className="kasten-changes-note">Reading the slides…</p>}>
-            <DeckVersions before={file.before} after={file.after} words={file.new ? `New deck “${file.title}”` : `Changes to “${file.title}”`} />
-          </Suspense>
+          <DeckVersions waiting={<p aria-busy="true" className="kasten-changes-note">Reading the slides…</p>} before={file.before} after={file.after} words={file.new ? `New deck “${file.title}”` : `Changes to “${file.title}”`} />
         ))}
     </article>
   );
