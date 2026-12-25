@@ -175,6 +175,15 @@ fn in_line(line: &str, base: usize, out: &mut Vec<Cite>) {
     }
 }
 
+/// The citations in one line of prose. The ranges are bytes of `line`.
+pub(crate) fn citations_in_line(line: &str) -> Vec<Cite> {
+    let mut out = Vec::new();
+    if line.contains('@') && line.contains('[') {
+        in_line(line, 0, &mut out);
+    }
+    out
+}
+
 /// The citations in a page's text, in order, outside its frontmatter and code.
 /// The ranges are bytes of `text`.
 pub fn citations(text: &str) -> Vec<Cite> {
