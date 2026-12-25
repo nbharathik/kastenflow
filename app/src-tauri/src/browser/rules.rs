@@ -160,7 +160,7 @@ fn no_scheme_the_app_serves_files_by_answers_a_browser_webview() {
     let app = include_str!("../lib.rs");
     for (scheme, registered, presenter) in [
         ("asset", "(vault_files::SCHEME, vault_files::handler)", true),
-        ("smart", "smart::protocol::handler", false),
+        ("smart", "smart::protocol::handler", true),
         (
             "diagrams",
             "serves(ctx.webview_label(), diagrams::protocol::SCHEME)",

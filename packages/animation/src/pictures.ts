@@ -125,8 +125,8 @@ export async function stillOf(file: AnimationFile, options: PictureOptions & { a
 /** The steps as the file keeps them, so a list or an export can name them without running anything. */
 export function stepsFor(state: PlayerState): NonNullable<AnimationFile["settings"]["steps"]> {
   let at = 0;
-  return state.steps.map(({ name, seconds, notes }) => {
-    const step = { name, at: Math.round(at * 1000) / 1000, seconds: Math.round(seconds * 1000) / 1000, ...(notes && { notes }) };
+  return state.steps.map(({ name, seconds, auto, notes }) => {
+    const step = { name, at: Math.round(at * 1000) / 1000, seconds: Math.round(seconds * 1000) / 1000, ...(auto && { auto: true }), ...(notes && { notes }) };
     at += seconds;
     return step;
   });

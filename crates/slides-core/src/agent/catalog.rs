@@ -93,7 +93,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "update_elements",
             false,
-            "Applies several operations to a deck together: all take effect, or none does. Each is {\"op\": name, \"input\": {...}} with any operation's name (add_slide, add_part, rearrange_slide, add_elements, patch_elements, transform_elements, set_text, add_diagram, delete_elements, align_elements, set_transition ...) and the input its own tool takes, without `deck`. A later operation may use what an earlier one returned: \"$1.slide\" is the `slide` operation 1 returned, \"$1.elements.body\" the id of its body slot. Use it to build a slide in one call.",
+            "Applies several operations to a deck together: all take effect, or none does. Each is {\"op\": name, \"input\": {...}} with any operation's name (add_slide, add_part, rearrange_slide, add_elements, patch_elements, set_text, add_diagram, delete_elements, set_transition ...) and the input its own tool takes, without `deck`. A later one may use what an earlier one returned: \"$1.slide\" is the `slide` operation 1 returned, \"$1.elements.body\" the id of its body slot. Use it to build a slide in one call.",
             object(
                 json!({
                     "deck": deck_property(),
@@ -195,7 +195,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "export",
             false,
-            "Writes the deck as a file beside it: `pptx` (editable PowerPoint with native shapes, text and pictures; warnings say what could not be written exactly), `markdown` (the outline) or `png` (a picture of each slide, up to 20, as render_slide draws them, so it needs a browser or the open KastenFlow app). PDF and HTML are written by KastenFlow Slides itself (File, Download).",
+            "Writes the deck as a file beside it: `pptx` (editable PowerPoint with native shapes, text and pictures; warnings say what could not be written exactly), `markdown` (the outline) or `png` (a picture of each slide, up to 20, which needs a browser or the open app). PDF and HTML are written by the app itself (File, Download).",
             object(
                 json!({ "deck": deck_property(), "format": { "type": "string", "enum": ["pptx", "markdown", "pdf", "png", "html"] } }),
                 &[],
@@ -281,7 +281,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "set_chart_data",
             false,
-            "Fills a chart (an element of type `chart`, made with add_elements) with numbers and sets how it looks, in one change. Give the table once: `csv` (a header row, then a row for each category: its name, then a number for each series; for a scatter chart the first column is the horizontal number), or `rows` (the same as lists), or `categories` with `series`. `kind` is column, stackedColumn, line, area, stackedArea, pie, doughnut, scatter or combo (`lines` names the series a combo draws as lines). `xTitle`, `yTitle`, `format` (a number pattern such as `#,##0` or `0.0%`, on the axis and the marks), `labels`, `legend` and `legendPosition` set the rest. What you leave out stays. A mistake names the field and changes nothing.",
+            "Fills a chart (an element of type `chart`, made with add_elements) with numbers and sets how it looks, in one change. Give the table once: `csv` (a header row, then for each category its name and a number for each series; for a scatter chart the first column is the horizontal number), `rows` (the same as lists), or `categories` with `series`. `kind` is column, stackedColumn, line, area, stackedArea, pie, doughnut, scatter or combo (`lines` names the series a combo draws as lines). `xTitle`, `yTitle`, `format` (such as `#,##0` or `0.0%`, on the axis and the marks), `labels`, `legend` and `legendPosition` set the rest. What you leave out stays. A mistake names the field and changes nothing.",
             object(
                 json!({
                     "deck": deck_property(), "slide": slide_property(),

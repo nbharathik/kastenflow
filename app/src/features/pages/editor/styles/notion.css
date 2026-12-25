@@ -177,6 +177,11 @@
     background: transparent;
   }
 
+  /* The text alone, before its editor is there, leaves the room of the row with the language above it. */
+  & .milkdown-code-block-placeholder {
+    padding-top: 32px;
+  }
+
   /* Notion's code blocks have no line numbers or current-line band. */
   & .cm-gutters {
     display: none;

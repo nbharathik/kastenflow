@@ -95,6 +95,13 @@ describe("RowList", () => {
     expect(current()).toBe("Cat");
   });
 
+  it("opens on a middle click too, and says which button it was", () => {
+    render(<List />);
+    fireEvent(screen.getByText("Bee"), new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen.mock.calls[0]).toMatchObject(["Bee", { button: 1 }]);
+  });
+
   it("opens on a click, picks on its checkbox, and leaves a row's buttons their own click", () => {
     render(<List />);
     const row = screen.getByRole("row", { name: /Bee/ });

@@ -19,7 +19,12 @@ pub(crate) fn decode(bytes: &[u8], kind: Option<&str>) -> String {
         kind.and_then(charset_in).and_then(named),
         meta_charset(&bytes[..bytes.len().min(META_READ)]),
     ];
-    let utf8 = std::str::from_utf8(bytes).map_or_else(|e| e.error_len().is_none(), |_| true);
+    // A piece of a character at the end is a cut in UTF-8 only when the text
+    // before it holds whole ones: alone, it is a letter of another set.
+    let utf8 = std::str::from_utf8(bytes).map_or_else(
+        |e| e.error_len().is_none() && !bytes[..e.valid_up_to()].is_ascii(),
+        |_| true,
+    );
     let plain = bytes.is_ascii();
     for set in said.into_iter().flatten() {
         // Every byte is a letter in a set of single bytes, so such a set is
@@ -105,7 +110,9 @@ fn meta_charset(head: &[u8]) -> Option<&'static Encoding> {
         at = end;
         // `charset` must be an attribute of its own, unless the tag stands for
         // the header: a description may well talk about character sets.
-        let name = tag.find("charset")?;
+        let Some(name) = tag.find("charset") else {
+            continue;
+        };
         let own = tag[..name].matches(['"', '\'']).count() % 2 == 0;
         if (own || tag.contains("http-equiv"))
             && let Some(set) = charset_in(tag).and_then(named)

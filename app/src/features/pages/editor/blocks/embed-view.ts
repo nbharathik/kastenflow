@@ -12,6 +12,7 @@ import { sectionOf } from "../../markdown/sections";
 import { isFileTarget, linksOf, parseWikiTarget, type EmbeddedPage } from "../links";
 import { el, withGlyph } from "../ui/dom";
 import { describe, siteOf, webAddress } from "../web-picture/address";
+import { freshHost } from "./embed-host";
 import { embedTool } from "./embed-tools";
 import { SmartEmbed } from "./smart-embed";
 
@@ -56,6 +57,8 @@ export class EmbedCard {
   private drawn: string | null = null;
   private ticket = 0;
   private smart: SmartEmbed | null = null;
+  /** The widgets drawn live in the content, to take away with it. */
+  private widgets: (() => void)[] = [];
 
   constructor(
     private readonly dom: HTMLElement,
@@ -94,10 +97,12 @@ export class EmbedCard {
     this.drawn = null;
     this.ticket++;
     this.smart?.unmount();
+    this.dropWidgets();
   }
 
-  /** Whether an event belongs to a smart page's live view in this embed, so the page around it leaves it alone. */
+  /** Whether an event belongs to a smart page's live view or a widget in this embed, so the page around it leaves it alone. */
   owns(target: EventTarget | null): boolean {
+    if (this.widgets.length > 0 && target instanceof Element && this.dom.contains(target.closest("[data-widget]"))) return true;
     return this.smart?.owns(target) ?? false;
   }
 
@@ -110,10 +115,29 @@ export class EmbedCard {
       this.smart ??= new SmartEmbed(this.ctx);
       if (this.smart.mount(body, page, heading)) return;
     }
-    this.draw(label, page.icon, embedContent(this.ctx, page, heading));
+    const content = embedContent(this.ctx, page, heading);
+    this.draw(label, page.icon, content);
+    this.drawWidgets(page);
+  }
+
+  /** The content's widgets, live and only to look at, in place of their words. */
+  private drawWidgets(page: EmbeddedPage): void {
+    const mount = linksOf(this.ctx).mountWidget;
+    if (!mount) return;
+    for (const still of this.dom.querySelectorAll<HTMLElement>("[data-widget]")) {
+      const source = still.dataset.widget ?? "";
+      const nothing = () => {};
+      const mounted = mount(freshHost(still), { source, editable: false, ...(page.path ? { path: page.path } : {}), body: () => page.markdown, write: nothing, remove: nothing, leave: nothing });
+      this.widgets.push(mounted.unmount);
+    }
+  }
+
+  private dropWidgets(): void {
+    for (const unmount of this.widgets.splice(0)) queueMicrotask(unmount);
   }
 
   private draw(label: string, icon: string | undefined, content: Node): void {
+    this.dropWidgets();
     const head = el("span", "kasten-embed-head");
     head.append(
       withGlyph(el("span", "kasten-embed-icon"), icon ?? "icon:page", 16),

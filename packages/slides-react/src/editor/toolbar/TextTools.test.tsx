@@ -2,6 +2,7 @@ import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { chromeOf } from "../chrome/chrome.ts";
 import { table, textBox } from "../factory.ts";
 import { selectionAt } from "../table/cells.ts";
 import { button, click, fakeTextBox, isDisabled, openEditor, row } from "../menus/testing.ts";
@@ -13,6 +14,7 @@ afterEach(cleanup);
 
 async function setup() {
   const editor = await openEditor();
+  chromeOf(editor.ui).setFormatBar(true);
   render(<Toolbar session={editor.session} ui={editor.ui} />);
   return editor;
 }

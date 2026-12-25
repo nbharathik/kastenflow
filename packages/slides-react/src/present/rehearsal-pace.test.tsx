@@ -88,13 +88,11 @@ describe("the summary", () => {
   const record: RehearsalRecord = { deckId: "d", revision: "r", at: 0, totalMs: 160_000, slides: timing(["a", 100_000], ["b", 60_000]).slides };
   const comparison: RunComparison = { outdated: false, rows: [{ id: "a", title: "A", ms: 100_000 }, { id: "b", title: "B", ms: 60_000 }] };
 
-  it("lists the slides that left the plan, with how far, under the table", () => {
+  it("says beside each slide how far it left the plan", () => {
     render(<RehearsalSummary deck={deck} record={record} comparison={comparison} inline />);
-    const section = screen.getByRole("region", { name: "Against the plan" });
-    expect(section.textContent).toContain("1 slide ran over, 1 on time.");
-    const list = screen.getByRole("list", { name: "Slides that left the plan" });
-    expect(list.textContent).toContain("Over by 0:40 (plan 1:00)");
-    expect(list.textContent).not.toContain("2.");
+    expect(screen.getByText(/1 slide ran over, 1 on time\./)).toBeTruthy();
+    expect(screen.getByRole("row", { name: /^1\. A/ }).textContent).toContain("0:40 over (plan 1:00)");
+    expect(screen.getByRole("row", { name: /^2\. B/ }).textContent).toContain("on time");
   });
 
   it("says what the plan was made from", () => {

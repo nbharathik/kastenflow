@@ -32,7 +32,7 @@ impl KastenServer {
 #[tool_router(router = selection_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "What the user has selected in KastenFlow now: up to five pieces of text from a page, a PDF, a slide or a LaTeX file, each with path, title, heading, place and words (for a slide, the ids of the selected elements). Ask when the user says \"this\" or \"the selected part\". Needs the app open: it answers \"nothing is selected\", \"the app is closed\" or \"the selection is out of date\". The app shows the user that a client is reading it, and shares it for two minutes after each ask.",
+        description = "What the user has selected in KastenFlow now: up to five pieces of text from a page, a PDF, a slide or a LaTeX file, each with path, title, heading, place and words (for a slide, the selected elements' ids). Ask when the user says \"this\" or \"the selected part\". Needs the app open; it says when nothing is selected, the app is closed or the selection is out of date. The user sees that a client reads it, and shares it for two minutes after each ask.",
         annotations(read_only_hint = true)
     )]
     async fn get_selection(&self) -> CallToolResult {

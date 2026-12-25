@@ -11,6 +11,7 @@
 export type Parity = string;
 
 const EDIT = "tool exists: edit_page, read_page_blocks";
+const WIDGET = "tool exists: widget";
 
 /** The slash menu (`menus/catalog.ts`), by choice key. The colour choices share the key `colour`. */
 export const SLASH: Readonly<Record<string, Parity>> = {
@@ -50,6 +51,19 @@ export const SLASH: Readonly<Record<string, Parity>> = {
   deck: "tool exists: edit_page, create_deck; an embed of the deck",
   citation: "tool exists: edit_page, list_references; [@key] in the text",
   "smart-page": "tool exists: set_note_meta; layout sections",
+  "ask-block": "UI only: asks a model for a block; an outside agent makes one with widget",
+  counter: WIDGET,
+  progress: WIDGET,
+  clock: WIDGET,
+  countdown: WIDGET,
+  timer: WIDGET,
+  habit: WIDGET,
+  button: WIDGET,
+  "task-list": WIDGET,
+  "page-list": WIDGET,
+  "live-number": WIDGET,
+  chart: WIDGET,
+  calculator: WIDGET,
   colour: "tool exists: edit_page; the same span the editor writes around the words",
 };
 
@@ -101,7 +115,11 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Off in this project": "UI only: switching smart pages on or off is the person's choice",
   "Hide project home": "UI only: the way the project is shown",
   "Show project home": "UI only: the way the project is shown",
+  "Write this page as a talk": "tool exists: set_note_meta; layout talk",
+  "Show as a plain page": "tool exists: set_note_meta; layout without a value",
   "Make a talk from pages…": "tool exists: deck_from_note; its `notes`",
+  "Publish to the web…": "UI only: what others may see is the person's choice",
+  "Published on the web…": "UI only: what others may see is the person's choice",
   "Ask AI about this page": "UI only: opens the assistant panel",
   "Move to Trash": "tool exists: trash_note; a whole project waits for review",
 };
@@ -127,7 +145,9 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "smart-page-layout": "UI only: a person turns a page into a smart page",
   "smart-page-flip": "UI only: which side of a smart page is shown",
   "smart-page-history": "tool exists: get_history",
+  publish: "UI only: what others may see is the person's choice",
   "sections-deck": "tool exists: deck_from_note",
+  "talk-page": "tool exists: set_note_meta; layout talk",
   "project-talk": "tool exists: deck_from_note; its `notes`",
   "peek-page": "UI only: windows and tabs",
   "save-template": "tool exists: create_template; waits for review",
@@ -154,6 +174,11 @@ export const BLOCK_MENU: Readonly<Record<string, Parity>> = {
   "Turn into": EDIT,
   Colour: "tool exists: edit_page; the same span the editor writes around the words",
   "Group into toggle": "tool exists: edit_page; the toggle step",
+  "Turn into columns": "tool exists: edit_page; the wrap_columns step",
+  Columns: "UI only: opens the entries for the columns a block is in",
+  "Add a column": EDIT,
+  "Equal widths": EDIT,
+  "Turn back into plain blocks": EDIT,
   Duplicate: "tool exists: edit_page; insert a copy of the block's text after it",
   Delete: "tool exists: edit_page; the delete step (the page can be put back from its history)",
   "Copy link to this location": "UI only: the clipboard",

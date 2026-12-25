@@ -91,6 +91,7 @@ describe("the health page's sections", () => {
     expect(noHistory.summary).toContain("History is off");
     // Each of them leads to the settings that fix it.
     expect(section(sectionsOf(input({ health: report({ backup: { state: "failing", lastPush: 1, failures: 4, lastError: "x" } }) })), "backup").issues[0]?.go).toEqual({ settings: "backup" });
+    expect(noHistory.issues[0]?.go).toEqual({ settings: "history", row: "history.history" });
   });
 
   it("lists each second version with what left it: compare it with its original, or, without one, trash only the copy", () => {

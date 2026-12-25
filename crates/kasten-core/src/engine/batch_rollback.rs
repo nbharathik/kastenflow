@@ -132,6 +132,9 @@ impl Kasten {
         before: &Before,
         made: &[String],
     ) -> (Option<Revision>, Left) {
+        // Step by step first, which goes on from anywhere if the program ends
+        // meanwhile (crate::underway). What follows makes sure of each file.
+        crate::underway::stop_and_put_back();
         let mut stuck = Vec::new();
         let mut restored = Vec::new();
         for path in made.iter().filter(|p| !before.dirty.contains(*p)) {

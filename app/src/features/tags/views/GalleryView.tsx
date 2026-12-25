@@ -39,12 +39,13 @@ function Tile({ note, defs }: { note: NoteMeta; defs: PropDef[] }) {
   );
 }
 
-export function GalleryView({ tag, schema, view, notes, project = null }: ViewProps) {
+export function GalleryView({ tag, schema, view, notes, project = null, add: make }: ViewProps) {
   const home = useNoteHome();
   const made = useContext(MadeContext);
   const add = async () => {
-    const note = await addNote(tag, "Untitled", fillOf(view, schema), { project: project ?? home.project, parent: home.parent });
-    if (note) made(note.meta.path);
+    const values = fillOf(view, schema);
+    const note = make ? await make("Untitled", values) : (await addNote(tag, "Untitled", values, { project: project ?? home.project, parent: home.parent }))?.meta;
+    if (note) made(note.path);
   };
   const defs = rowDefs(schema);
   const [limit, setLimit] = usePlaceState("gallery limit", PAGE);

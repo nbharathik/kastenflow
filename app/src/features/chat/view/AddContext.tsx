@@ -220,7 +220,7 @@ function ContextMenu({ within, onClose, children }: { within: RefObject<HTMLElem
 }
 
 /** Any page or card by title; the latest changed first before you type. */
-export function NotePick({ notes, within, onClose, onPick }: { notes: NoteMeta[]; within: RefObject<HTMLElement | null>; onClose: () => void; onPick: (note: NoteMeta) => void }) {
+export function NotePick({ label = "Add a page or card", notes, within, onClose, onPick }: { label?: string; notes: NoteMeta[]; within: RefObject<HTMLElement | null>; onClose: () => void; onPick: (note: NoteMeta) => void }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
@@ -229,7 +229,7 @@ export function NotePick({ notes, within, onClose, onPick }: { notes: NoteMeta[]
   const found = useMemo(() => (query.trim() ? matchTitles(notes, query, 8) : byModified(notes).slice(0, 8)), [notes, query]);
   const current = Math.min(active, Math.max(0, found.length - 1));
   return (
-    <div ref={box} role="dialog" aria-label="Add a page or card" className="kasten-chat-menu is-search">
+    <div ref={box} role="dialog" aria-label={label} className="kasten-chat-menu is-search">
       <input
         autoFocus
         value={query}

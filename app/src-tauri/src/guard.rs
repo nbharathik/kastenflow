@@ -4,8 +4,8 @@
 //! the app did not catch, is refused, so no page can ever stand in for
 //! Kasten's own. The quick capture window can call only the commands
 //! capturing needs, the presenter's window only the two that pass a
-//! message on and close it and the two that read and keep a rehearsal,
-//! and a window of any other name, none.
+//! message on and close it, the two that read and keep a rehearsal and the
+//! two that begin and end the closed frame of an animation, and a window of any other name, none.
 //!
 //! One exception to "own pages only": a frame is a navigation too, and the
 //! window cannot tell one from the window's own. While a deck is being
@@ -50,12 +50,15 @@ const CAPTURE_COMMANDS: &[&str] = &[
 ];
 
 /// What the presenter's window needs: to pass a message to the window that presents, to close itself, and, for a rehearsal, to read the
-/// runs of the deck it times and keep the one it has just made (never to clear them).
+/// runs of the deck it times and keep the one it has just made (never to clear them). The deck's animations live in it too, each in a
+/// closed frame: it may begin one and end it.
 const PRESENTER_COMMANDS: &[&str] = &[
     "presenter_post",
     "presenter_close",
     "rehearsals",
     "add_rehearsal",
+    "generator_frame_open",
+    "smart_frame_close",
 ];
 
 /// The most embedded origins one presentation may name.
@@ -196,11 +199,12 @@ pub(crate) fn may_navigate(window: &str, url: &Url, embeds: Option<&Embeds>) -> 
     // the diagram editor's pages may load, in the main window only. Nothing
     // that shows one is a page of Kasten's, so it can call no command. The
     // same holds for a smart page's sandboxed frame (the `smart` scheme).
-    // The presenter's window shows the same embeds live (muted) beside the notes, so it may load the origins the show named; it gets no
-    // other frame, and no more commands.
+    // The presenter's window shows the same embeds live (muted) beside the notes, so it may load the origins the show named; it gets one
+    // other frame, the closed one an animation of the deck runs in, and no more commands.
     own_page(url)
         || (window == MAIN
             && (diagrams_page_on(url, cfg!(windows)) || crate::smart::guard::smart_page(url)))
+        || (window == PRESENTER && crate::smart::guard::animation_page(url))
         || (matches!(window, MAIN | PRESENTER) && embeds.is_some_and(|embeds| embeds.allows(url)))
 }
 
@@ -279,13 +283,35 @@ mod tests {
     }
 
     #[test]
-    fn the_presenter_window_gets_embeds_but_no_diagram_or_smart_frames_and_no_more_commands() {
+    fn the_presenter_window_gets_embeds_and_animations_but_no_other_frame_and_no_more_commands() {
         let diagram = if cfg!(windows) {
             Url::parse("http://diagrams.localhost/index.html").unwrap()
         } else {
             Url::parse("diagrams://localhost/index.html").unwrap()
         };
         assert!(!may_navigate(PRESENTER, &diagram, None));
+        let smart = |rest: &str| {
+            let base = if cfg!(windows) {
+                "http://smart.localhost"
+            } else {
+                "smart://localhost"
+            };
+            Url::parse(&format!("{base}/{rest}")).unwrap()
+        };
+        let id = crate::smart::generator::ID;
+        let animation = smart(&format!("secret/{id}/animation.html"));
+        assert!(may_navigate(PRESENTER, &animation, None));
+        assert!(!may_navigate(CAPTURE, &animation, None));
+        for other in [
+            format!("secret/{id}/index.html"),
+            format!("secret/{id}/x/animation.html"),
+            "secret/page/animation.html".to_owned(),
+        ] {
+            assert!(!may_navigate(PRESENTER, &smart(&other), None), "{other}");
+        }
+        assert!(!may_call(PRESENTER, "smart_frame_open"));
+        assert!(!may_call(PRESENTER, "smart_call"));
+        assert!(!may_call(PRESENTER, "generator_allow"));
         assert!(!may_call(PRESENTER, "allow_embeds"));
     }
 

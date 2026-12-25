@@ -11,6 +11,7 @@ import { $prose } from "@milkdown/kit/utils";
 
 import { openToggleAt } from "../blocks/folds";
 import { isTitle } from "../blocks/titles";
+import { changedBlocks, remarked } from "../changed-span";
 import { revealPos } from "../sections/api";
 
 export interface FindOptions {
@@ -42,8 +43,8 @@ const OBJECT = "￼";
 const WORD_BEFORE = /[\p{L}\p{N}_]$/u;
 const WORD_AFTER = /^[\p{L}\p{N}_]/u;
 
-/** Where `query` occurs in `doc`, in the order it stands. */
-export function findMatches(doc: Node, query: string, options: Partial<FindOptions> = {}): Match[] {
+/** Where `query` occurs in `doc`, in the order it stands; only in the blocks between `from` and `to` when given. */
+export function findMatches(doc: Node, query: string, options: Partial<FindOptions> = {}, from = 0, to = doc.content.size): Match[] {
   const { matchCase = false, wholeWord = false } = options;
   const needle = matchCase ? query : query.toLowerCase();
   if (!needle) return [];
@@ -61,7 +62,7 @@ export function findMatches(doc: Node, query: string, options: Partial<FindOptio
     }
     return out;
   };
-  doc.descendants((node, pos) => {
+  doc.nodesBetween(from, to, (node, pos) => {
     if (!node.isTextblock) return true;
     // The block's text, and where in the document each of its characters is.
     let text = "";
@@ -82,12 +83,30 @@ const key = new PluginKey<FindState>("KASTEN_FIND");
 
 type Meta = { query?: string; index?: number; options?: FindOptions; matches?: Match[] };
 
+const markOf = (m: Match, current: boolean) => Decoration.inline(m.from, m.to, { class: current ? "kasten-find-match is-current" : "kasten-find-match" });
+
 function decorate(doc: Node, matches: Match[], index: number): DecorationSet {
   if (matches.length === 0) return DecorationSet.empty;
   return DecorationSet.create(
     doc,
-    matches.map((m, i) => Decoration.inline(m.from, m.to, { class: i === index ? "kasten-find-match is-current" : "kasten-find-match" })),
+    matches.map((m, i) => markOf(m, i === index)),
   );
+}
+
+/** `old` after a change of the page, or with another match as the current one: only the blocks that changed are searched
+ * again, and the matches around them move along. */
+function followed(old: FindState, tr: Transaction, wanted: number): FindState {
+  const span = changedBlocks(tr);
+  const moved = span ? old.matches.map((m) => ({ from: tr.mapping.map(m.from, 1), to: tr.mapping.map(m.to, -1) })) : old.matches;
+  // One that was in a block taken out has no words left.
+  const kept = moved.filter((m) => m.from < m.to);
+  const matches = span ? [...kept.filter((m) => m.from < span.from), ...findMatches(tr.doc, old.query, old.options, span.from, span.to), ...kept.filter((m) => m.from >= span.to)] : old.matches;
+  const index = matches.length === 0 ? 0 : Math.min(Math.max(wanted, 0), matches.length - 1);
+  const [was, is] = [moved[old.index], matches[index]];
+  const outside = (m: Match | undefined): m is Match => m !== undefined && !(span && m.from >= span.from && m.from < span.to);
+  const again = matches.flatMap((m, i) => (!outside(m) || m === was || m === is ? [markOf(m, i === index)] : []));
+  const spans = [...(span ? [span] : []), ...[was, is].filter(outside)];
+  return { ...old, index, matches, decorations: remarked(old.decorations.map(tr.mapping, tr.doc), tr.doc, spans, again) };
 }
 
 const EMPTY: FindState = { query: "", options: NO_OPTIONS, index: 0, matches: [], decorations: DecorationSet.empty };
@@ -104,6 +123,7 @@ export const findPlugin = $prose(
           const query = meta?.query ?? old.query;
           const options = meta?.options ?? old.options;
           if (!query) return { ...EMPTY, options };
+          if (meta?.query === undefined && !meta?.options && !meta?.matches) return followed(old, tr, meta?.index ?? old.index);
           // The caller that already looked for the matches in this very document hands them on.
           const matches = meta?.matches ?? findMatches(tr.doc, query, options);
           const wanted = meta?.index ?? (meta?.query !== undefined ? 0 : old.index);
@@ -139,6 +159,9 @@ function reveal(view: EditorView, match: Match): void {
   revealPos(view, match.from);
 }
 
+/** What the find bar and a project's tabs cover at the top of the pane. */
+const COVERED = 96;
+
 /** Dispatches `tr`, then shows the current match: opens what hides it, selects
  * it and scrolls to it, without taking focus. Opening comes before the
  * selection, or a folded section's guard would move the caret out of it. */
@@ -150,14 +173,28 @@ function show(view: EditorView, tr: Transaction): void {
   reveal(view, match);
   const { state } = view;
   view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, match.from, match.to)).scrollIntoView());
+  if (!view.hasFocus()) scrollTo(view, match.from);
+}
+
+/** The editor only scrolls to its selection while it has the keyboard, and here the find bar has it: a match out of sight comes to the middle. */
+function scrollTo(view: EditorView, pos: number): void {
+  const { node } = view.domAtPos(pos);
+  const line = node instanceof HTMLElement ? node : node.parentElement;
+  const pane = line?.closest(".kasten-page-main")?.getBoundingClientRect();
+  if (!line || !pane) return;
+  const { top, bottom } = line.getBoundingClientRect();
+  if (top < pane.top + COVERED || bottom > pane.bottom) line.scrollIntoView?.({ block: "center" });
 }
 
 /** Looks for `query`, from the match nearest the caret. */
-export function setQuery(view: EditorView, query: string): void {
+export function setQuery(view: EditorView, query: string, stay = false): void {
   const from = view.state.selection.from;
   const matches = findMatches(view.state.doc, query, findState(view.state).options);
   const index = Math.max(0, matches.findIndex((m) => m.to >= from));
-  show(view, view.state.tr.setMeta(key, { query, index, matches }));
+  const tr = view.state.tr.setMeta(key, { query, index, matches });
+  // Only marked: the person is writing somewhere else in the page.
+  if (stay) view.dispatch(tr);
+  else show(view, tr);
 }
 
 /** Changes what counts as a match (case, whole words), keeping the query. */

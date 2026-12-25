@@ -25,3 +25,15 @@ pub fn smart_page_on(url: &Url, windows: bool) -> bool {
 pub fn smart_page(url: &Url) -> bool {
     smart_page_on(url, cfg!(windows))
 }
+
+/// Whether `path` is that of the closed page an animation runs in, and of no other file of the
+/// scheme: `/<frame>/<the runner's id>/animation.html`.
+pub fn animation_path(path: &str) -> bool {
+    let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+    matches!(parts.as_slice(), [frame, id, "animation.html"] if !frame.is_empty() && *id == super::generator::ID)
+}
+
+/// Whether `url` is the closed page an animation runs in.
+pub fn animation_page(url: &Url) -> bool {
+    smart_page(url) && animation_path(url.path())
+}
