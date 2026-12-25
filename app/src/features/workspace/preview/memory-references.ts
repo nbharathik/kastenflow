@@ -28,6 +28,7 @@ import { entriesOf } from "./bib-scan";
 import { appendChunk, checkKey, checkName, checkType, checkValue, pick, renameKey, renderEntry, replaceEntry, setFields } from "./bib-edit";
 import { arxivKey, doiKey, duplicatesIn, suggestKeyFrom, type Located } from "./bib-ids";
 import { countOf, renameIn } from "./cite-text";
+import { sign, type Signs } from "./memory-revision";
 import { MemoryAnnotations } from "./memory-annotations";
 import { contentHash } from "./vault-text";
 
@@ -81,6 +82,11 @@ function swapInSlides(text: string, from: string, to: string): string {
 }
 
 export class MemoryReferences extends MemoryAnnotations implements ReferenceOps, BundleOps {
+  protected override revisionSigns(): Signs {
+    const signs = super.revisionSigns();
+    return { ...signs, references: `${signs.references}|${sign(this.bibFiles)}` };
+  }
+
   /** The `.bib` files, the managed one first, then the rest by path. */
   private bibPaths(): string[] {
     return Object.keys(this.bibFiles).sort((a, b) => Number(b === MANAGED_BIB) - Number(a === MANAGED_BIB) || (a < b ? -1 : a > b ? 1 : 0));
@@ -135,7 +141,11 @@ export class MemoryReferences extends MemoryAnnotations implements ReferenceOps,
     const text = this.bibFiles[MANAGED_BIB] ?? "";
     if (contentHash(text) !== baseHash) throw changedSince();
     const next = change(text);
-    if (next !== text) this.bibFiles[MANAGED_BIB] = next;
+    if (next !== text) {
+      this.bibFiles[MANAGED_BIB] = next;
+      // The counters move, so the pages that cite the work show it as it is now.
+      this.persist();
+    }
     return contentHash(next);
   }
 
