@@ -126,6 +126,15 @@ export function keepWords(path: string, words: Unsaved): void {
 
 const quota = (err: unknown) => err instanceof DOMException && (err.name === "QuotaExceededError" || err.code === 22 || err.name === "NS_ERROR_DOM_QUOTA_REACHED");
 
+/** When the words this window stored or read under each key were typed. */
+const known = new Map<string, number>();
+
+/** Whether what is stored was typed in another window since this one looked: it goes when that window has saved it. */
+function anothers(at: string): boolean {
+  const typed = /"at":(\d+)(?:,"seen":\d+)?\}\s*$/.exec((localStorage.getItem(at) ?? "").slice(-96))?.[1];
+  return typed !== undefined && known.get(at) !== Number(typed);
+}
+
 /** Puts what is waiting into storage now, as the window closes or hides. Answers whether all of it is there: storage can be full or blocked. */
 export function writeUnsavedNow(): boolean {
   if (timer) clearTimeout(timer);
@@ -133,8 +142,10 @@ export function writeUnsavedNow(): boolean {
   let all = true;
   for (const [at, unsaved] of waiting) {
     try {
-      if (unsaved) store(at, JSON.stringify(unsaved));
-      else localStorage.removeItem(at);
+      if (unsaved) {
+        store(at, JSON.stringify({ ...unsaved, at: unsaved.at }));
+        known.set(at, unsaved.at);
+      } else if (!anothers(at)) localStorage.removeItem(at);
     } catch {
       // The save to the vault still runs.
       if (unsaved) all = false;
@@ -188,6 +199,7 @@ function read(at: string, now: number): Unsaved | null {
     localStorage.removeItem(at);
     return null;
   }
+  known.set(at, found.at);
   const { seen, title, retitled, draft, words } = found;
   return {
     body: found.body,
