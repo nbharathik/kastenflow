@@ -35,10 +35,10 @@ const meta = (title: string): NoteMeta => ({
 const file = (title: string): NoteFile => ({ meta: meta(title), text: "", hash: "h" });
 
 const capture = vi.fn(async (markdown: string) => file(markdown.split("\n")[0]!));
-const clipUrl = vi.fn(async (url: string) => file(url));
+const clipPage = vi.fn(async (url: string) => ({ kind: "saved", note: file(url) }));
 
 function setup(kind = "memory") {
-  useWorkspace.setState({ client: { kind, capture, clipUrl } as unknown as VaultClient, notes: [], ...derive(initialLayout()), toasts: [], stack: [], stackOpen: false });
+  useWorkspace.setState({ client: { kind, capture, clipPage } as unknown as VaultClient, notes: [], ...derive(initialLayout()), toasts: [], stack: [], stackOpen: false });
   render(<CaptureBar />);
   return screen.getByRole("textbox", { name: "Quick note" }) as HTMLTextAreaElement;
 }
@@ -52,7 +52,7 @@ beforeEach(async () => {
   // "New smart page" is offered once the person has turned smart pages on (they start off).
   usePlugins.setState({ on: { smart: true } });
   capture.mockClear();
-  clipUrl.mockClear();
+  clipPage.mockClear();
   useShell.setState({ paletteOpen: false, gallery: null });
   useDecks.setState({ creating: false, draftProject: null });
   useBoards.setState({ creating: false, draftProject: null });
@@ -118,7 +118,7 @@ describe("the capture field", () => {
     type(box, "https://example.com/article");
     const clip = screen.getByRole("button", { name: "Clip the page" });
     await act(async () => void fireEvent.click(clip));
-    expect(clipUrl).toHaveBeenCalledWith("https://example.com/article");
+    expect(clipPage).toHaveBeenCalledWith("https://example.com/article");
     expect(capture).not.toHaveBeenCalled();
   });
 

@@ -10,6 +10,7 @@ import { Button, Icon } from "./parts";
 import type { Prefs } from "./prefs";
 import { isTab, TABS, toHash, type Tab } from "./routes";
 import type { Session } from "./session";
+import type { Shared } from "./shared";
 import { SignIn } from "./SignIn";
 import { usePageUpdate } from "./update";
 import { connectTo, showSample } from "./world";
@@ -22,7 +23,7 @@ const TAB_LOOKS: Record<Tab, { name: string; icon: IconName }> = {
   search: { name: "Search", icon: "search" },
 };
 
-export function App({ session, nav, prefs }: { session: Session; nav: Nav; prefs: Prefs }) {
+export function App({ session, nav, prefs, shared }: { session: Session; nav: Nav; prefs: Prefs; shared: Shared }) {
   const status = useSyncExternalStore(session.subscribe, () => session.get().status);
   if (status === "starting") return null;
   if (status === "broken") {
@@ -38,15 +39,15 @@ export function App({ session, nav, prefs }: { session: Session; nav: Nav; prefs
     );
   }
   if (status === "out") return <SignIn connect={connectTo} onIn={(account) => session.signIn(account)} onSample={showSample} />;
-  return <Inside session={session} nav={nav} prefs={prefs} />;
+  return <Inside session={session} nav={nav} prefs={prefs} shared={shared} />;
 }
 
-function Inside({ session, nav, prefs }: { session: Session; nav: Nav; prefs: Prefs }) {
+function Inside({ session, nav, prefs, shared }: { session: Session; nav: Nav; prefs: Prefs; shared: Shared }) {
   const trail = useSyncExternalStore(nav.subscribe, nav.get);
   const wide = useWide();
   const shown = seen(trail, wide);
   const open = wide && shown[1] ? toHash(shown[1].route) : "";
-  const app = useMemo(() => ({ session, nav, prefs, open }), [session, nav, prefs, open]);
+  const app = useMemo(() => ({ session, nav, prefs, shared, open }), [session, nav, prefs, shared, open]);
   const own = trail.places.findLast((place) => isTab(place.route))?.route.at;
   const last = trail.places.at(-1)!.route.at;
   const tab = (own ?? (last === "day" ? "journal" : "notes")) as Tab;

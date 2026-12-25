@@ -201,8 +201,13 @@
   width: 18rem;
   max-height: min(30rem, 60vh);
   padding: 6px;
+  /* Only where a window is too low for the part that stays. */
   overflow-y: auto;
   font-size: var(--text-13);
+
+  & > :not(.kasten-chat-model-scroll) {
+    flex: none;
+  }
 
   & [role="radiogroup"] {
     display: flex;
@@ -236,6 +241,20 @@
       background: var(--notion-hover);
       background-image: radial-gradient(circle at 12px 50%, var(--notion-accent) 3.5px, transparent 4px);
     }
+  }
+}
+
+/* The AI, its model and its settings, above what the chat may change. */
+.kasten-chat-model-scroll {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 5rem;
+  overflow-y: auto;
+
+  & > * {
+    flex: none;
   }
 }
 

@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
 import { reflectBrowser } from "../../plugins/browser/link";
 import { Button } from "../../ui/Button";
 import { useDraft } from "../workspace/views/settings/drafts";
 import { Block, Group, Note, resetOf, Row, Segmented, Switch } from "../workspace/views/settings/parts";
+import { addressOf } from "./address";
 import { browserBackend } from "./backend";
-import { enginesOf, useBrowserPrefs, validEngineUrl, type WebLinks } from "./prefs";
+import { ENGINES, enginesOf, useBrowserPrefs, validEngineUrl, withFavourite, type WebLinks } from "./prefs";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -88,37 +89,45 @@ export function BrowserSettings() {
 
 /** Adds a search engine of the person's own: a name and an address with `%s` where the words go. */
 function AddEngine() {
-  const { custom, set } = useBrowserPrefs();
+  const { custom, engine: chosen, set } = useBrowserPrefs();
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   useDraft(name.trim() !== "" || url.trim() !== "");
   const ok = name.trim() !== "" && validEngineUrl(url);
+  const add = (event: FormEvent) => {
+    event.preventDefault();
+    if (!ok) return;
+    set({ custom: [...custom.filter((c) => c.name !== name.trim()), { name: name.trim(), url: url.trim() }] });
+    setName("");
+    setUrl("");
+  };
+  const remove = (gone: string) => {
+    const left = custom.filter((c) => c.name !== gone);
+    // The one searched with is gone: back to the usual one, not to this one again should it ever come back.
+    set({ custom: left, ...(chosen === gone && !enginesOf(left).some((e) => e.name === gone) ? { engine: ENGINES[0]!.name } : {}) });
+  };
   return (
     <Block id="browser.addEngine" titled>
       <div className="kasten-set-form">
-        <div className="flex flex-wrap items-center gap-2">
+        <form className="flex flex-wrap items-center gap-2" onSubmit={add}>
           <input className="ui-field w-36" aria-label="Engine name" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
           <input className="ui-field min-w-0 flex-1" aria-label="Engine address" placeholder="https://example.com/search?q=%s" value={url} onChange={(e) => setUrl(e.target.value)} />
           <Button
             size="sm"
             icon="plus"
+            type="submit"
             disabled={!ok}
-            onClick={() => {
-              set({ custom: [...custom.filter((c) => c.name !== name.trim()), { name: name.trim(), url: url.trim() }] });
-              setName("");
-              setUrl("");
-            }}
           >
             Add
           </Button>
-        </div>
+        </form>
         {custom.length > 0 && (
           <ul className="mt-2 text-13">
             {custom.map((engine) => (
               <li key={engine.name} className="flex items-center gap-2 py-0.5">
                 <span className="font-medium">{engine.name}</span>
                 <span className="min-w-0 flex-1 truncate text-muted">{engine.url}</span>
-                <Button size="sm" tone="quiet" aria-label={`Remove ${engine.name}`} onClick={() => set({ custom: custom.filter((c) => c.name !== engine.name) })}>
+                <Button size="sm" tone="quiet" aria-label={`Remove ${engine.name}`} onClick={() => remove(engine.name)}>
                   Remove
                 </Button>
               </li>
@@ -136,27 +145,29 @@ function Favourites() {
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   useDraft(title.trim() !== "" || url.trim() !== "");
-  const ok = /^https?:\/\/[^\s/]+\S*$/i.test(url.trim());
+  const address = addressOf(url);
+  const add = (event: FormEvent) => {
+    event.preventDefault();
+    if (!address) return;
+    set({ favourites: withFavourite(favourites, address, title) });
+    setTitle("");
+    setUrl("");
+  };
   return (
     <Block id="browser.favourites" titled>
       <div className="kasten-set-form">
-        <div className="flex flex-wrap items-center gap-2">
+        <form className="flex flex-wrap items-center gap-2" onSubmit={add}>
           <input className="ui-field w-36" aria-label="Favourite name" placeholder="Name" value={title} onChange={(e) => setTitle(e.target.value)} />
           <input className="ui-field min-w-0 flex-1" aria-label="Favourite address" placeholder="https://example.com" value={url} onChange={(e) => setUrl(e.target.value)} />
           <Button
             size="sm"
             icon="plus"
-            disabled={!ok}
-            onClick={() => {
-              const address = url.trim();
-              set({ favourites: [...favourites.filter((f) => f.url !== address), { title: title.trim() || address.replace(/^https?:\/\/(www\.)?/i, ""), url: address }] });
-              setTitle("");
-              setUrl("");
-            }}
+            type="submit"
+            disabled={!address}
           >
             Add
           </Button>
-        </div>
+        </form>
         {favourites.length > 0 && (
           <ul className="mt-2 text-13">
             {favourites.map((fav) => (

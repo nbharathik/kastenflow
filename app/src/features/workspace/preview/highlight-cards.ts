@@ -3,6 +3,7 @@
 // a highlight card's title and body.
 
 import { HIGHLIGHT_COLORS, type Highlight, type NewHighlight } from "../../../lib/vault/source-types";
+import { escapeMarkdown } from "../../sources/compare/pages";
 import { slugify } from "./vault-text";
 
 export const MAX_SOURCE_BYTES = 100 * 1024 * 1024;
@@ -66,10 +67,7 @@ export function checkColor(color: string): void {
 export const cardTitle = (text: string) => shortened(text.replace(/[[\]|#]/g, " ")) || "Highlight";
 
 /** The quote on one line, escaped so it stays plain text in a blockquote. */
-export function quoted(text: string): string {
-  const line = oneLine(text).replaceAll("[[", "\\[[");
-  return /^([#>\-+*=]|\d{1,9}[.)])/.test(line) ? `\\${line}` : line;
-}
+export const quoted = escapeMarkdown;
 
 /** A vault path as a Markdown link's target: characters a link or a URL
  * reads specially (spaces, `#`, `%`, brackets…) percent-encoded, letters in

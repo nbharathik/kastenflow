@@ -11,6 +11,7 @@ import { droppedAt } from "../../../../lib/drop";
 import type { NoteMeta } from "../../../../lib/vault/types";
 import type { ListKeys } from "../../../../ui/useListKeys";
 import { dragNotes, draggedNotes } from "../../../workspace/drag";
+import { titleOf } from "../../../workspace/names";
 import { useWorkspace } from "../../../workspace/store";
 import { setCell } from "../../save-value";
 import { runAndTell } from "../table/bulk-run";
@@ -31,14 +32,14 @@ interface Args {
   keys: ListKeys;
 }
 
-/** Gives the pages the group's value: one page as one step of Ctrl+Z, several as one commit with its Undo. */
+/** Gives the pages the group's value: one page as one change, several as one commit, each with its notice and Undo. */
 async function moveInto(group: PageGroup, pages: readonly NoteMeta[], spec: GroupSpec, schema: ViewProps["schema"]): Promise<void> {
   const moves = pages.flatMap((note) => {
     const value = valueToMove(note, spec, group.id, schema);
     return value === undefined || sameValue(note.props[spec.key], value) ? [] : [{ note, value }];
   });
   if (moves.length === 0) return;
-  if (moves.length === 1) return void (await setCell(moves[0]!.note.path, spec.key, moves[0]!.value));
+  if (moves.length === 1) return void (await setCell(moves[0]!.note.path, spec.key, moves[0]!.value, `Moved “${titleOf(moves[0]!.note)}” to ${group.label}`));
   if (moves.length > 100) return useWorkspace.getState().toast("Up to 100 pages can be dragged at once. Use Set property in the bar for more.");
   await runAndTell(
     moves.map(({ note, value }) => ({ kind: "update_props", path: note.path, props: { [spec.key]: value } })),

@@ -83,6 +83,9 @@ export function build({ url, title, read, what, target, tags, note = "" }) {
     }
     return { request: base, kept: "link", cut: false };
 }
+/** Whether the page's tags say that it is a paper or an article. Nearly every page has some tags, such as one for the size of the screen. */
+export const isPaper = ({ meta, ld }) => meta.some(([name, content]) => /^(?:citation_|dc\.|dcterms\.|prism\.)/.test(name) || (name === "og:type" && content.trim().toLowerCase() === "article")) ||
+    ld.some((text) => /"@type"\s*:\s*\[?[^\]}:]*"(?:(?:Scholarly|Tech|News)?Article|Thesis|Report|Book|Chapter|BlogPosting)"/.test(text));
 /** The request "Save as paper" sends: the page's address and title with its tags and nothing of its text. Tags are dropped from the end, never the request refused, if the page has so many that it would not fit. */
 export function buildPaper({ url, title, tags }) {
     const base = { url, title: title.trim().slice(0, 300) };

@@ -154,6 +154,7 @@ mod setup_things;
 mod setups;
 mod skill_review;
 mod skills_add;
+mod slides;
 mod smart;
 mod smart_agent;
 mod smart_answers;
@@ -230,6 +231,7 @@ use crate::vault::Vault;
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use agents::{AgentNow, AgentState, AgentsNow, Together};
+pub use ai_actions::SavedAction;
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{

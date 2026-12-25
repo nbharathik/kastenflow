@@ -1,7 +1,8 @@
 // A slide deck shown inside a page: `![[path/talk.deck]]` on a line of its
 // own. The card shows the deck's current slide with arrows, a counter, Present
 // and Open (the window draws it: LinkProvider.mountDeck); the Markdown stays
-// the link.
+// the link. `![[path/talk.deck#slide]]` begins at the slide with that id, so a
+// page can hold one slide of a talk: live, and one press from its deck.
 
 import "./deck-embed.css";
 
@@ -14,12 +15,16 @@ import { freshHost } from "./embed-host";
 export class DeckEmbed {
   private readonly body: HTMLElement;
   private readonly title: HTMLElement;
-  private mounted: { path: string; unmount: () => void } | null = null;
+  private mounted: { path: string; slide: string | null; unmount: () => void } | null = null;
   private path: string | null = null;
+  /** The link as the page has it now. */
+  private value = "";
 
   constructor(
     private readonly dom: HTMLElement,
     private readonly ctx: Ctx,
+    /** Writes what the embed points at into the page. */
+    private readonly write: (value: string) => boolean = () => false,
   ) {
     this.title = el("span", "kasten-embed-title");
     const head = el("span", "kasten-embed-head");
@@ -39,7 +44,9 @@ export class DeckEmbed {
   }
 
   render(value: string): void {
-    const target = parseWikiTarget(value).title;
+    this.value = value;
+    const { title: target, heading } = parseWikiTarget(value);
+    const slide = heading || null;
     const links = linksOf(this.ctx);
     const deck = findDeck(links.decks?.() ?? [], target);
     this.title.textContent = deck?.title ?? target.replace(/^.*\//, "").replace(/\.deck$/i, "");
@@ -49,9 +56,22 @@ export class DeckEmbed {
       this.body.replaceChildren(el("p", "kasten-embed-note", { textContent: deck ? "Decks show here in the app." : `No deck “${target}”.` }));
       return;
     }
-    if (this.mounted?.path === deck.path) return;
+    if (this.mounted?.path === deck.path && this.mounted.slide === slide) return;
     this.unmount();
-    this.mounted = { path: deck.path, unmount: links.mountDeck(freshHost(this.body), deck.path) };
+    this.mounted = { path: deck.path, slide, unmount: links.mountDeck(freshHost(this.body), deck.path, { id: slide, choose: (id) => this.choose(id) }) };
+  }
+
+  /** The same link with another slide in it; the rest of it stays as it was written. */
+  private choose(slide: string | null): boolean {
+    const { value, mounted } = this;
+    const bar = value.indexOf("|");
+    const target = (bar < 0 ? value : value.slice(0, bar)).replace(/#.*$/, "").trimEnd();
+    const before = mounted?.slide ?? null;
+    // The slide is on the screen already, so the card is not drawn anew when the link changes.
+    if (mounted) mounted.slide = slide;
+    const written = this.write(`${target}${slide ? `#${slide}` : ""}${bar < 0 ? "" : value.slice(bar)}`);
+    if (!written && mounted) mounted.slide = before;
+    return written;
   }
 
   destroy(): void {

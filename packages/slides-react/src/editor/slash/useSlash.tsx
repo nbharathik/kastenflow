@@ -2,12 +2,13 @@ import { type JSX, type KeyboardEvent, type RefObject, useCallback, useEffect, u
 
 import type { TextEditorHandle } from "../../text/index.ts";
 import { isEmptyPlaceholder } from "../canvas/empty.ts";
+import { wordsOfCell } from "../clipboard/table.ts";
 import { findElement } from "../session/scope.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { OpenWords } from "../text-ui/open-words.ts";
 import type { EditorUi } from "../ui-state.ts";
 import type { Anchor } from "../ui/Popover.tsx";
-import { type SlashItem, slashItems, slashQuery, slashRows } from "./model.ts";
+import { type SlashItem, type SlashPlace, codeQuery, slashItems, slashQuery, slashRows } from "./model.ts";
 import { SlashList } from "./SlashList.tsx";
 
 interface Asked {
@@ -24,23 +25,24 @@ interface Slash {
 }
 
 /**
- * The "/" list of an open text box: it opens under the caret, follows what is typed after the "/", and takes the arrows, Enter and Tab.
+ * The "/" list of an open text box or cell: it opens under the caret, follows what is typed after the "/", and takes the arrows, Enter and Tab.
  * Escape leaves the "/" in the words. What is picked takes the "/" and its word away, and then does what the Insert menu does.
  */
-export function useSlash({ session, ui, id, handle, words, off }: { session: EditorSession; ui: EditorUi; id: string; handle: RefObject<TextEditorHandle | null>; words: OpenWords; off: boolean }): Slash {
+export function useSlash({ session, ui, id, handle, words, place }: { session: EditorSession; ui: EditorUi; id: string; handle: RefObject<TextEditorHandle | null>; words: OpenWords; place: SlashPlace }): Slash {
   const [asked, setAsked] = useState<Asked | null>(null);
   const [at, setAt] = useState(0);
   // Escape was pressed for the "/" the caret is behind: the list stays away until the caret has left it.
   const waved = useRef(false);
   const context = useMemo(() => ({ session, ui }), [session, ui]);
   const open = asked !== null;
-  const items = useMemo(() => (open ? slashItems(context) : []), [open, context]);
+  const items = useMemo(() => (open ? slashItems(context, place) : []), [open, context, place]);
   const query = asked?.query ?? "";
   const rows = useMemo(() => slashRows(items, query), [items, query]);
 
   const look = useCallback((): void => {
     const text = handle.current;
-    const typed = off || !text || text.composing() ? null : slashQuery(text.beforeCaret());
+    const before = !text || text.composing() ? null : text.beforeCaret();
+    const typed = place === "code" ? codeQuery(before, text ? wordsOfCell(text.getText()) : null) : slashQuery(before);
     if (typed === null) waved.current = false;
     const where = typed === null || waved.current ? null : (text?.caretRect() ?? null);
     setAsked((now) => {
@@ -49,7 +51,7 @@ export function useSlash({ session, ui, id, handle, words, off }: { session: Edi
       return { query: typed, anchor: now?.anchor ?? where };
     });
     setAt(0);
-  }, [handle, off]);
+  }, [handle, place]);
 
   // A box opened by typing "/" on it has the "/" before the first change of its own.
   useEffect(look, [look]);
@@ -65,6 +67,14 @@ export function useSlash({ session, ui, id, handle, words, off }: { session: Edi
     setAsked(null);
     text.cutBefore(asked.query.length + 1, !item.inText);
     if (item.inText) return void item.run(context);
+    if (place === "cell") {
+      // The row or column goes in round the cell, and the writing goes on in it.
+      session.commitOpen();
+      session.stopEditing();
+      void item.run(context);
+      if (session.state.cells) session.startEditingCell(session.state.cells);
+      return;
+    }
     // The box may have been opened only for this: then it is as it was before, and what is added is one step of undo.
     words.leave();
     session.stopEditing();

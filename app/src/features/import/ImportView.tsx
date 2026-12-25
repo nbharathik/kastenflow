@@ -29,15 +29,22 @@ function useNextPlace(stage: string) {
   useEffect(() => {
     if (was.current === stage) return;
     was.current = stage;
-    const now = view.current?.querySelector<HTMLElement>("[data-import-now]");
+    const now = [...(view.current?.querySelectorAll<HTMLElement>("[data-import-now]") ?? [])].at(-1);
     const lost = document.activeElement === null || document.activeElement === document.body;
     if (now) {
       if (lost || !now.contains(document.activeElement)) now.focus({ preventScroll: true });
-      if (stage === "plan" || stage === "done") now.scrollIntoView?.({ behavior: scrollMotion(), block: "start" });
+      // Progress only comes clear of the window's edge, where its Cancel would lie under the assistant's button.
+      now.scrollIntoView?.({ behavior: scrollMotion(), block: stage === "plan" || stage === "done" ? "start" : "nearest" });
     } else if (lost) view.current?.querySelector("input")?.focus();
   }, [stage]);
   return view;
 }
+
+const Stopped = () => (
+  <p className="kasten-import-stopped" role="status">
+    Stopped. Nothing was changed.
+  </p>
+);
 
 export function ImportView() {
   const { from, source, project, busy, plan, done, error, stopped } = useImportJob();
@@ -55,7 +62,11 @@ export function ImportView() {
         {!done && <p className="kasten-import-about">From another app or a folder on this computer. Everything arrives as one project, in one change you can undo.</p>}
 
         {done ? (
-          <ResultCard done={done} undoing={busy === "undoing"} onUndo={() => void undo()} onAgain={again} />
+          <>
+            <ResultCard done={done} undoing={busy === "undoing"} onUndo={() => void undo()} onAgain={again} />
+            {busy && <ImportWork key={busy} busy={busy} />}
+            {stopped && <Stopped />}
+          </>
         ) : (
           <>
             <KindPicker picked={info} disabled={busy !== null} onPick={(id) => useImportJob.setState({ from: id })} />
@@ -75,20 +86,16 @@ export function ImportView() {
               </label>
               <label className="kasten-import-field">
                 <span>Project</span>
-                <input className="ui-field" value={project} onChange={(e) => edit({ project: e.target.value })} placeholder="Named after the folder" disabled={busy !== null} />
-                <small>The project everything goes into. Journal days join your journal.</small>
+                <input className="ui-field" value={info.kind === "bundle" ? "" : project} onChange={(e) => edit({ project: e.target.value })} placeholder={info.kind === "bundle" ? "Its own name" : "Named after the folder"} disabled={busy !== null || info.kind === "bundle"} />
+                <small>{info.kind === "bundle" ? "A KastenFlow project keeps its own name, so this is left empty." : "The project everything goes into. Journal days join your journal."}</small>
               </label>
               <Button type="submit" size="lg" tone={plan ? "secondary" : "primary"} disabled={!source.trim() || busy !== null}>
                 See what would come in
               </Button>
             </form>
 
-            {busy && <ImportWork key={busy === "importing" ? "importing" : "looking"} busy={busy} />}
-            {stopped && (
-              <p className="kasten-import-stopped" role="status">
-                Stopped. Nothing was changed.
-              </p>
-            )}
+            {busy && <ImportWork key={busy} busy={busy} />}
+            {stopped && <Stopped />}
             {plan && busy !== "importing" && <PlanCard plan={plan} busy={busy !== null} onImport={() => void start()} />}
             {browsing && (
               <FolderPicker

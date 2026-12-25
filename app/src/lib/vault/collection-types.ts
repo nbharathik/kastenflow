@@ -79,16 +79,6 @@ export interface CapturedBefore {
 /** What clipping a page did: it was kept, it was already saved, or the address is a PDF's, which `fetchSource` keeps. Nothing was written for the last two. */
 export type ClipOutcome = { kind: "saved"; note: NoteFile } | { kind: "existing"; existing: CapturedBefore[] } | { kind: "pdf"; url: string };
 
-/** What `clipUrl` throws for an address that is a PDF's, not a page's. */
-export class PdfAddress extends Error {
-  readonly url: string;
-  constructor(url: string) {
-    super("That address is a PDF");
-    this.name = "PdfAddress";
-    this.url = url;
-  }
-}
-
 /** What adding a tag to many pages did. */
 export interface TagAdded {
   /** The tag, as written to the pages. */

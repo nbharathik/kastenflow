@@ -355,7 +355,9 @@ fn a_program_blocked_by_the_folder_says_which_folder_and_what_to_do() {
     );
     let other = start_failure(Agent::OpenCode, "boom", folder);
     assert!(
-        other.contains("could not be started") && other.contains("boom"),
+        other.contains("could not be started")
+            && other.contains("in a terminal")
+            && !other.contains("boom"),
         "{other}"
     );
     // A test runs in no folder of the person's, so none is named.

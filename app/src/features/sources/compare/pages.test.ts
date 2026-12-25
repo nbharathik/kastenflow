@@ -14,6 +14,7 @@ describe("escaping a quotation for a page", () => {
   it("keeps the words and stops Markdown or a citation being made of them", () => {
     expect(escapeMarkdown("a * b _c_ `d` [1] <x> | \\")).toBe("a \\* b \\_c\\_ \\`d\\` \\[1\\] \\<x> \\| \\\\");
     expect(escapeMarkdown("# not a heading")).toBe("\\# not a heading");
+    expect(escapeMarkdown("$x_1$ ~~or~~ a == b == c, y = 2")).toBe("\\$x\\_1\\$ \\~\\~or\\~\\~ a \\=\\= b \\=\\= c, y = 2");
     expect(escapeMarkdown("2. not a list")).toBe("2\\. not a list");
     expect(escapeMarkdown("  spaced \n  out  ")).toBe("spaced out");
   });

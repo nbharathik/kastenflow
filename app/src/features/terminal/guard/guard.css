@@ -53,6 +53,14 @@
     font-weight: 500;
   }
 
+  .kg-beside {
+    display: flex;
+    min-height: 0;
+    flex-shrink: 0;
+  }
+  .kg-beside[data-state="closing"] {
+    animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
+  }
   .kg-panel {
     display: flex;
     width: 400px;
@@ -64,11 +72,14 @@
     outline: none;
   }
   /* In a narrow pane it lies over the terminal, which keeps its size. */
-  .kg-frame[data-over] .kg-panel {
+  .kg-frame[data-over] .kg-beside {
     position: absolute;
     z-index: var(--z-sticky);
     inset: 0;
+  }
+  .kg-frame[data-over] .kg-panel {
     width: auto;
+    flex: 1;
     border-left: 0;
   }
   .kg-panel-head {

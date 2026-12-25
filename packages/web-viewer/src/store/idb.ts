@@ -18,7 +18,10 @@ export class DiskStore implements Store {
   ) {}
 
   private open(): Promise<IDBDatabase> {
-    if (this.closed) return Promise.reject(new ClosedError());
+    return this.closed ? Promise.reject(new ClosedError()) : this.connect();
+  }
+
+  private connect(): Promise<IDBDatabase> {
     this.database ??= new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(this.name, 1);
       request.onupgradeneeded = () => {
@@ -30,6 +33,7 @@ export class DiskStore implements Store {
         // Only signing out, here or in another tab, ever asks for this: the database is about to be deleted.
         database.onversionchange = () => {
           this.closed = true;
+          this.database = null;
           database.close();
         };
         database.onclose = () => (this.database = null);
@@ -68,10 +72,43 @@ export class DiskStore implements Store {
     return finished;
   }
 
+  /** Its rows go first: they are then gone even while another page still holds the database. */
   async destroy(): Promise<void> {
-    const open = this.database;
+    const open = this.connect();
     this.closed = true;
-    (await open?.catch(() => null))?.close();
-    await done(indexedDB.deleteDatabase(this.name));
+    await soon(this.empty(open)).catch(() => undefined);
+    this.database = null;
+    // Should it only open later, it is closed then.
+    void open.then((database) => database.close(), () => undefined);
+    await Promise.resolve();
+    // The browser calls it blocked also when the other page is just about to let go, so only the time counts.
+    await soon(done(indexedDB.deleteDatabase(this.name)));
   }
+
+  private async empty(open: Promise<IDBDatabase>): Promise<void> {
+    const transaction = (await open).transaction([...this.tables], "readwrite");
+    for (const table of this.tables) transaction.objectStore(table).clear();
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error("The browser's database refused"));
+    });
+  }
+}
+
+/** Another page, or work that does not end, holds the database. */
+export class HeldError extends Error {
+  constructor() {
+    super("The browser's database is still in use");
+    this.name = "HeldError";
+  }
+}
+
+/** Longer than a page needs to let go of a database. */
+const PATIENCE = 5000;
+
+/** `work`, or an error when it takes too long. */
+function soon<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new HeldError()), PATIENCE)));
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }

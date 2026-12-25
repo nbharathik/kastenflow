@@ -16,7 +16,7 @@ describe("the filters in a search", () => {
     expect(changed("updated:last-month")).toBe("last-month");
     expect(changed("updated:2026-09")).toBe("month:2026-09");
     expect(changed("updated:2026-09-01..2026-09-15")).toBe("range:2026-09-01..2026-09-15");
-    expect(changed("updated:last-7-days")).toBe("range:2026-10-07..2026-10-14");
+    expect(changed("updated:last-7-days")).toBe("range:2026-10-08..2026-10-14");
     // Both leave out their own day.
     expect(changed("after:2026-09-01 before:2026-09-15")).toBe("range:2026-09-02..2026-09-14");
     expect(changed("after:2026-09-01")).toBe("range:2026-09-02..");

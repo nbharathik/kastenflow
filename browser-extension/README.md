@@ -45,15 +45,15 @@ Settings; to forget it on this side, press **Unpair this browser** in the popup.
 ## Send things
 
 - **The toolbar button** opens a popup. Pick what to send (the selection, the page, or
-  only its link), where it goes (Captures, a project, or a quote in a page), add a note
-  and tags, and press **Send to KastenFlow**.
+  only its link), where it goes (Captures, a project, or a quote in a page; **Another page…**
+  finds a page that is not in the list by words of its title), add a note and tags, and press **Send to KastenFlow**.
 - **Note** is for your own words: why you keep it, or a to-do. It is written above the page's
   text (or above the quote) and read like anything you type in KastenFlow: "read again
   tomorrow #work" becomes a to-do with a day, and the note gets the tag. It holds up to 2,000
   characters. A page can never fill it in.
 - **Right-click** a page, a selection, a link or a picture, and choose **Send ... to
   KastenFlow**. It goes to where the last send from the popup went, and the toolbar button
-  shows a tick, or a mark when something went wrong (the popup then says what).
+  shows a tick for a moment, or a mark that stays when something went wrong (the popup then says what).
 - **Send picture** (right-click a picture) makes a card that shows it. KastenFlow fetches the
   picture into your `assets/` folder just after, as it does the pictures of a page you send;
   one the site does not give out keeps its web address.
