@@ -174,6 +174,7 @@ mod nesting;
 mod note_refs_cache;
 mod notes_at;
 mod old_notes;
+mod old_text;
 mod ops;
 mod page_layout;
 mod page_lock;

@@ -53,6 +53,8 @@ interface PanelState {
   /** Each pane's own, by pane id, once chosen there. */
   tabs: Readonly<Record<string, PanelTab>>;
   widths: Readonly<Record<string, number>>;
+  /** The version a page's history is to show when it opens: the one before `commit`. */
+  before: { path: string; commit: string } | null;
   setTab(pane: string, tab: PanelTab): void;
   /** Sets a pane's width, within bounds; `remember` also makes it what
    * panels start with, and stores it (on drag end). */
@@ -83,6 +85,7 @@ export const usePanel = create<PanelState>()((set) => ({
   width: savedWidth(),
   tabs: {},
   widths: {},
+  before: null,
   setTab(pane, tab) {
     set((s) => ({ tab, tabs: { ...pinned(s.tabs, s.tab), [pane]: tab } }));
     keep(TAB_KEY, tab);
@@ -105,6 +108,12 @@ export function openHistory(): void {
   const pane = useWorkspace.getState().layout.focus;
   usePanel.getState().setTab(pane, "history");
   useShell.getState().openPanel(pane);
+}
+
+/** The history of the page at `path`, which is in front, at the version before `commit`. */
+export function openHistoryBefore(path: string, commit: string): void {
+  usePanel.setState({ before: { path, commit } });
+  openHistory();
 }
 
 /** The panel, open on the page's comments. */

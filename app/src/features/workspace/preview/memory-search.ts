@@ -7,6 +7,7 @@ import type { FindRequest, Found, FoundNotes, OldText, OldTextState, Passage, Se
 import type { NoteMeta } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { MemoryProjectTrash } from "./memory-project-trash";
+import { oldSamples } from "./old-samples";
 
 /** Text to compare: lower case, without accents, each letter still where it was. */
 export const fold = (text: string): string => text.replace(/[\u0080-\uffff]/g, (c) => c.normalize("NFD")[0]!).toLowerCase();
@@ -64,7 +65,7 @@ function passagesOf(body: string, words: readonly string[]): (Passage & { held: 
 }
 
 export class MemorySearch extends MemoryProjectTrash implements SearchOps {
-  private oldText = false;
+  private oldText = true;
 
   private bodyOf(path: string): string {
     return splitFrontmatter(this.data.files[path]?.text ?? "").body;
@@ -99,9 +100,15 @@ export class MemorySearch extends MemoryProjectTrash implements SearchOps {
       .map(({ held: _, ...passage }) => passage);
   }
 
-  /** The preview keeps no history to look in. */
-  async searchOldText(): Promise<OldText[]> {
-    return [];
+  /** Samples of removed text: the preview does not read its history for more. */
+  async searchOldText(query: string, limit = 20): Promise<OldText[]> {
+    const { words } = readQuery(query);
+    if (!this.oldText || words.length === 0) return [];
+    const notes = new Map((await this.list()).map((note) => [note.path, note]));
+    return oldSamples
+      .filter(({ path, text }) => words.every((w) => fold(text).includes(w)) && !this.bodyOf(path).includes(text))
+      .slice(0, limit)
+      .map((old) => ({ ...old, title: notes.get(old.path)?.title ?? old.title, gone: !notes.has(old.path), marks: marksOf(old.text, words) }));
   }
 
   async oldTextState(): Promise<OldTextState> {

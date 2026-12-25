@@ -125,7 +125,8 @@ pub struct OldText {
 pub struct OldTextState {
     /// The person has it on.
     pub on: bool,
-    /// All of history has been read.
+    /// All of history was read once. The few commits made since may wait for
+    /// the app to rest; `read` and `total` count them too.
     pub ready: bool,
     pub read: usize,
     pub total: usize,
