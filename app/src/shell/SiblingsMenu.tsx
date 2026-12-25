@@ -8,6 +8,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "reac
 import { createPortal } from "react-dom";
 
 import { Popup } from "../features/pages/page/Popup";
+import { getReady } from "../features/workspace/page/get-ready";
 import { howFrom, useWorkspace } from "../features/workspace/store";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
 import { Row } from "../ui/Row";
@@ -41,6 +42,10 @@ export function SiblingsMenu({ label, items, current, anchor, onClose }: Props) 
   const rows = useMemo(() => shown.map((item) => item.id), [shown]);
   const keys = useListKeys({
     rows,
+    prefetch: (id) => {
+      const target = items.find((i) => i.id === id)?.target;
+      return getReady(typeof target === "string" ? target : target?.path);
+    },
     onOpen: (id, event) => {
       const item = items.find((i) => i.id === id);
       onClose();

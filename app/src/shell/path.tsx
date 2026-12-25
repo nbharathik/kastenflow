@@ -64,6 +64,7 @@ function noteCrumb(notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb {
     icon: <IconOrEmoji icon={iconOf(note)} />,
     onOpen: (event) => useWorkspace.getState().openPath(note.path, howFrom(event)),
     onContextMenu: openMenuHandlers(note.path).onContextMenu,
+    ahead: note.path,
     siblings: siblings(label, () => notesBeside(notes, note), note.path),
   };
 }

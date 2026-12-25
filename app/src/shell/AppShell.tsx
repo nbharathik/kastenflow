@@ -9,6 +9,7 @@ import { usePanels } from "../features/chat/panels/state";
 import { useChat } from "../features/chat/store";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
+import { watchAhead } from "./watch-ahead";
 import { useWindowTitle } from "./window-title";
 import { useActivityWatch } from "../features/health/activity-now";
 import { useBackupWatch } from "../features/backup/use-backup-status";
@@ -174,7 +175,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useFirstPage();
   useKeepSafeStep();
   useEffect(() => {
-    const stops = [keepPlaceInLists(), watchParts()];
+    const stops = [keepPlaceInLists(), watchParts(), watchAhead()];
     return () => stops.forEach((stop) => stop());
   }, []);
 

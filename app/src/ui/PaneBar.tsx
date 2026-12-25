@@ -27,6 +27,8 @@ export interface PaneCrumb {
   /** Goes there; how is in the event (`howFrom`). The last crumb is where you are and has none. */
   onOpen?: (event: MouseEvent) => void;
   onContextMenu?: (event: MouseEvent) => void;
+  /** The file it opens, to be got ready while the pointer rests on it. */
+  ahead?: string;
   /** A quiet number after the name, such as how many a list holds. */
   count?: number | string;
   /** The list of what is beside it, opened by the arrow after its name, ↓ on it or, for where you are, a press. */
@@ -263,6 +265,7 @@ function Crumb({ crumb, last, nextAway }: { crumb: PaneCrumb; last: boolean; nex
           onClick={last || !onOpen ? toggle : onOpen}
           onAuxClick={(event) => event.button === 1 && !last && onOpen?.(event)}
           onContextMenu={crumb.onContextMenu}
+          data-ahead={crumb.ahead}
           onKeyDown={(event) => {
             if (!siblings || open || event.key !== "ArrowDown") return;
             event.preventDefault();
