@@ -88,7 +88,11 @@ fn a_project_hidden_from_ai_is_not_named_as_a_close_one() {
     let v = vault();
     let page = v.0.join("projects/photo-organiser/_project.md");
     let text = std::fs::read_to_string(&page).unwrap();
-    std::fs::write(&page, text.replacen("---\n", "---\nhidden_from_ai: true\n", 1)).unwrap();
+    std::fs::write(
+        &page,
+        text.replacen("---\n", "---\nhidden_from_ai: true\n", 1),
+    )
+    .unwrap();
     let k = Kasten::open(&v.0).unwrap();
     let s = Session::start("claude-code", Instant::now());
     for name in ["photo-organizer", "photo-organiser"] {
