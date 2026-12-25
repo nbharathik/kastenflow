@@ -193,7 +193,7 @@ Import brings in notes from Obsidian, Notion, Logseq, Roam, Evernote, Bear, Appl
 
 **One change.** Everything arrives as one project, in one change that **Undo** takes back whole. A page called **Import report** in the project keeps the list of what was changed and what stayed behind, with links to files no page uses, so none gets forgotten. A large import shows how far it is, and **Cancel** stops it with nothing written. It goes on while you open another view; the status bar then shows it. If the app or the computer stops in the middle, what was written so far is taken back the next time the vault opens, and you are told.
 
-**What is not read is named.** Links in the folder that lead to another place, hidden files and folders, and `node_modules` are left out, and the report lists them. A web page (`.html`) becomes a page of its text; if it holds more, such as a form, a drawing or a script, the original file is kept and linked too.
+**What is not read is named.** Links in the folder that lead to another place, hidden files and folders, and `node_modules` are left out, and the report lists them. A web page (`.html`) becomes a page of its text; if it holds more, such as a form, a drawing or a script, the original file is kept and linked too. A note in an old text encoding and a damaged canvas stay as files of the project.
 
 **Again later.** Import the same folder again and only what is new comes in, into the same project. A page that changed in the folder is brought up to date if you have not edited it here. If you have, yours stays, and the report names it. Pages you moved, renamed or put in the trash here stay as you left them. To bring everything in once more as a second project, give the project another name.
 
