@@ -7,11 +7,11 @@ import "../sources/colors.css";
 import "../sources/reader/reader-marks.css";
 import "./annotations.css";
 
-import type { ToolbarFeatureConfig } from "@milkdown/crepe/feature/toolbar";
 import { editorViewCtx } from "@milkdown/kit/core";
 import type { Ctx } from "@milkdown/kit/ctx";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
+import type { GroupHandle } from "../pages/editor/menus/toolbar-groups";
 import { HIGHLIGHT_COLORS, COLOR_NAMES } from "../sources/colors";
 import { keepColor, lastColor } from "../sources/last-color";
 import type { Box } from "../../ui/stay-inside";
@@ -20,8 +20,6 @@ import { openCommentPop } from "./comment-pop";
 import { keyNow } from "./highlight-keys";
 import { highlighterAt, type Highlighter } from "./highlight-registry";
 import { letGo } from "./mark-events";
-
-type Group = ReturnType<Parameters<NonNullable<ToolbarFeatureConfig["buildToolbar"]>>[0]["addGroup"]>;
 
 const COMMENT_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" style="fill:none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 9.5h8M8 12.5h5"/></svg>';
@@ -49,7 +47,7 @@ function run(ctx: Ctx, pick: (page: Highlighter, words: Words) => void): void {
 }
 
 /** Adds the five colours and Comment to a toolbar group. */
-export function addHighlightItems(group: Group): Group {
+export function addHighlightItems(group: GroupHandle): GroupHandle {
   HIGHLIGHT_COLORS.forEach((color, i) => {
     const key = `kasten-hl-${color}`;
     group.addItem(key, {

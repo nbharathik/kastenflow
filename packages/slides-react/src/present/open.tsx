@@ -38,6 +38,8 @@ export interface PresentRequest {
   onPresenter?: () => void;
   /** The talk is a rehearsal: the presenter's window starts timing it. */
   rehearse?: boolean;
+  /** Records what is said in a rehearsal. */
+  voice?: PresentModeProps["voice"];
   /** Something for the person presenting to know, shown in the presenter's window alone. */
   note?: string | null;
   /** What the F key does; the page's own full screen when left out. */

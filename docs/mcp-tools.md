@@ -154,7 +154,7 @@ have selected in the app right now.
 | `list_notes` | no | Notes without their text, newest first, filtered by project, tag or type; with `excerpts`, the first words of each. |
 | `find_duplicates` | no | Notes that say the same, or almost, in the vault, in a project or like one note, the most alike first. |
 | `query_tag` | no | Rows of a tag's database, filtered and sorted, with each row's parent and sub-page count; formula properties are worked out for today. |
-| `get_journal` | no | A day's journal note (today by default); reading never creates it. |
+| `get_journal` | no | A day's journal note (today by default); reading never creates it. With `happened`, what happened instead: `day`, `week` (seven days), `review` with a `project` (since its last review, or a week) or a first day (YYYY-MM-DD), up to `date`, or today. It answers what was written, changed, ticked and moved on, pages begun and left, and which agents did what, for the whole vault or one `project`. `by` is `user`, `agent` or `both`; empty lists are left out, each holds 40 at most, and `more` says how many were cut. |
 | `get_history` | no | The changes made to a note, newest first, with who made them. |
 | `list_tags` | no | Every tag in use with its note count, and the schemas of tags that have one. |
 | `list_templates` | no | The vault's templates: name, type, icon, tags and a glimpse of each. |
@@ -175,7 +175,7 @@ have selected in the app right now.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `capture` | yes | A new card in the inbox from Markdown; its first line becomes the title. |
+| `capture` | yes | A new card in the inbox from Markdown; its first line becomes the title. A single line is read for its day, `#tags` and `[]` to-do mark. So `Call Ana tomorrow 14:00 #work` becomes a to-do with a day, a time and a tag; `>project` stays words, and a longer text is kept as it is. |
 | `create_note` | yes | A new card or page with a body, tags and properties, in a project, the inbox or the library, or under a parent page; optionally from a template. |
 | `append` | yes | Adds Markdown to a note, at its end or under a heading. Never removes text. |
 | `replace_section` | yes | Replaces the text under one heading, up to the next heading of the same level. Large removals wait for review. |
@@ -400,6 +400,13 @@ server offers them; each has its own description in the server's list.
   every code picture of a deck again when its data changed). KastenFlow must be open on the vault. A
   program an assistant wrote waits for you to press Allow to run, once for each deck; errors come back
   to the assistant with the line of the code.
+- **Animations:** `place_animation` (the assistant writes a small program that people step through and
+  change live, for a slot, a box or in the place of what a slide has, or changes one that is there:
+  its program, its words, when it starts and which steps the slide goes through). KastenFlow must be
+  open on the vault: its window runs the program once, and the assistant gets the steps, each mistake
+  with its line, what to put right and a sheet of small pictures. One that does not run is not placed.
+  A program an assistant wrote waits for Allow to run, once for each program. `get_slide` tells which
+  pictures are animations, with their title, steps and program. See [Animations](animations.md).
 - **Saved scripts:** `deck_script` keeps scripts that build slides, and two short notes (a design
   note and a resume note), as plain files in a folder beside the deck (`talk.scripts/`), so a later
   session can carry on in the same design. It has one `kind` for each job: `list`, `read`, `save`

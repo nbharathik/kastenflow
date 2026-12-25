@@ -9,8 +9,8 @@ use tauri::ipc::Invoke;
 use crate::{
     backup, brainstorm, browser, calendars, capture, chat, clip, closing, commands, desktop_prefs,
     diagrams, downloads, drops, extension, framing, git_host, guard, main_window, mcp_setup,
-    meaning, poster, presenter, presenter_move, presenter_screen, publish, rehearsals, reveal,
-    shortcut, startup, terminal, update_install, updates, web,
+    meaning, page_window, poster, presenter, presenter_move, presenter_screen, publish, rehearsals,
+    reveal, shortcut, startup, terminal, update_install, updates, web,
 };
 
 /// Every command of the app, wrapped by the guard.
@@ -222,9 +222,17 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::agents::reject_proposal,
         commands::agents::list_sessions,
         commands::agents::activity_digest,
+        commands::agents::happened,
         commands::agents::undo_session,
         commands::agents::trust_session,
         commands::agents::commit_changes,
+        // --- the agents at work
+        commands::agents_now::agents_now,
+        commands::agents_now::set_agent_access,
+        commands::agents_now::set_agent_own_mode,
+        commands::agents_now::untrust_session,
+        commands::agents_now::undo_session_page,
+        commands::agents_now::test_agent_server,
         // --- agent modes and checkpoints (1.2.2)
         commands::agent_modes::agent_policy,
         commands::agent_modes::set_agent_policy,
@@ -245,8 +253,10 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         crate::smart::commands::smart_clear_errors,
         crate::smart::commands::smart_web_images,
         crate::smart::commands::smart_set_web_images,
-        crate::smart::commands::smart_frame_open,
-        crate::smart::commands::smart_frame_close,
+        crate::smart::frames::smart_frame_open,
+        crate::smart::frames::smart_frame_close,
+        crate::smart::frames::smart_frame_loaded,
+        crate::smart::frames::smart_run_again,
         crate::smart::commands::smart_trust,
         crate::smart::commands::smart_allow_run,
         crate::smart::commands::smart_run_enabled,
@@ -255,6 +265,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         crate::smart::commands::smart_set_project_setting,
         crate::smart::commands::smart_history,
         crate::smart::commands::smart_restore_version,
+        crate::smart::page_settings::smart_set_setting,
         // --- code pictures (1.2.4): the frame their code runs in, who may run an agent's code, and the library
         crate::smart::generator::generator_frame_open,
         crate::smart::generator::generator_allowed,
@@ -272,6 +283,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         crate::smart::author::smart_file_write,
         crate::smart::author::smart_file_delete,
         crate::smart::author::smart_kit_files,
+        crate::smart::listing::smart_pages,
         // --- Studios (1.2.5): the window's calls for a Studio's frame, who may run it and its files go here only
         crate::studio::commands::studio_list,
         crate::studio::commands::studio_starters,
@@ -308,6 +320,8 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         crate::plugins::latex::vault_commands::latex_create,
         crate::plugins::latex::vault_commands::latex_set_engine,
         crate::plugins::latex::vault_commands::latex_export_pdf,
+        crate::plugins::latex::pack::latex_pack_check,
+        crate::plugins::latex::pack::latex_pack_save,
         crate::plugins::latex::send::latex_send,
         // --- the agents' bridge (1.2.2): the window's answers to what an agent asks of the app go here only
         crate::bridge::window::diagram_png_answer,
@@ -345,6 +359,10 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         publish::publish_live,
         // --- smart (1.2.2): Smart pages go here only
         // --- slides
+        page_window::open_page_window,
+        page_window::page_window_close,
+        page_window::close_page_windows,
+        page_window::tell_windows,
         presenter::open_presenter,
         presenter::presenter_post,
         presenter::presenter_close,
@@ -373,6 +391,12 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::decks::remove_library_layout,
         commands::brand::read_brand_kit,
         commands::brand::save_brand_kit,
+        commands::maths::math_macros,
+        commands::maths::save_math_macros,
+        commands::voice::voice,
+        commands::voice::voice_sound,
+        commands::voice::save_voice,
+        commands::voice::remove_voice,
         // --- browser
         browser::browser_open,
         browser::browser_bounds,

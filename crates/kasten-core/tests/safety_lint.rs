@@ -192,6 +192,11 @@ const RULES: &[Rule] = &[
                 "a zip found inside a zip of notes, once unpacked, in the app's own cache; never the zip a person picked",
             ),
             (
+                "crates/kasten-core/src/agent/live.rs",
+                1,
+                "the file that says an agent is connected and what it is doing (.kasten/cache/agents/, never committed), once the connection is over or nothing was heard of it for a day",
+            ),
+            (
                 "crates/kasten-core/src/atomic.rs",
                 5,
                 "the temporary file of an atomic write, and ones interrupted writes left an hour or more ago",

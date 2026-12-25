@@ -46,6 +46,8 @@ class ListItemView implements NodeView {
     // The caret stays where it is while the box is pressed.
     box.addEventListener("mousedown", (event) => event.preventDefault());
     this.mark.addEventListener("click", () => this.tick());
+    // Shown again later, a hidden page must not play the tick once more.
+    this.mark.addEventListener("animationend", () => this.dom.classList.remove("is-ticked-now"));
     this.render();
   }
 
@@ -81,10 +83,13 @@ class ListItemView implements NodeView {
     const task = kind === "checked" || kind === "unchecked";
     const key = `${kind}:${label}:${this.view.editable}`;
     if (this.shown !== key) {
+      // Only a box that was open a moment ago draws its tick with a small motion, not one that is opened ticked.
+      const ticked = kind === "checked" && this.shown.startsWith("unchecked");
       this.shown = key;
       this.mark.className = `label ${kind}${this.view.editable ? "" : " readonly"}`;
       this.mark.textContent = label;
       this.dom.classList.toggle("is-done", kind === "checked");
+      this.dom.classList.toggle("is-ticked-now", ticked);
       if (task) {
         this.mark.setAttribute("role", "checkbox");
         this.mark.setAttribute("aria-checked", String(kind === "checked"));

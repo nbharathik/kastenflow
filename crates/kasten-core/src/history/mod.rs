@@ -25,6 +25,7 @@ mod remote;
 mod renew;
 mod restage;
 mod shelter;
+mod span;
 mod start;
 mod trail;
 mod untrash;
@@ -60,6 +61,7 @@ pub use remote::check_remote;
 pub use renew::HistorySource;
 pub(crate) use renew::{fetch_whole, put_in_place, start_again};
 pub(crate) use shelter::{bring_back, is_gone};
+pub(crate) use span::{SpanChange, SpanCommit};
 pub(crate) use trail::{End, Want};
 pub(crate) use worktree::blob_id;
 
@@ -344,8 +346,8 @@ fn signature(repo: &Repository, actor: &Actor) -> Result<Signature<'static>> {
     })
 }
 
-/// The commit message: agent commits carry their session and op as
-/// trailers, accepted proposals who approved them, and undo commits what
+/// The commit message: agent commits carry the agent's name, their session
+/// and op as trailers, accepted proposals who approved them, and undo commits what
 /// they undo.
 fn full_message(message: &str, actor: &Actor, op: &str, extra: &[(&str, String)]) -> String {
     // One line, whatever a title or path in it holds, so nothing in it can
@@ -357,13 +359,19 @@ fn full_message(message: &str, actor: &Actor, op: &str, extra: &[(&str, String)]
         .collect();
     let mut trailers: Vec<(&str, String)> = match actor {
         Actor::Human => vec![],
-        Actor::Agent { session, .. } => {
+        Actor::Agent { client, session } => {
             vec![
+                ("Kasten-Agent", client.clone()),
                 ("Kasten-Session", session.clone()),
                 ("Kasten-Op", op.to_owned()),
             ]
         }
-        Actor::Approved { session, by, .. } => vec![
+        Actor::Approved {
+            client,
+            session,
+            by,
+        } => vec![
+            ("Kasten-Agent", client.clone()),
             ("Kasten-Session", session.clone()),
             ("Kasten-Op", op.to_owned()),
             ("Approved-by", by.clone()),

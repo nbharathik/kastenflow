@@ -55,6 +55,7 @@ import { useRenameBoard } from "../features/boards/rename-request";
 import { useRenameRequest } from "../features/tags/rename/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
+import { useMathsDialog } from "../features/maths/commands";
 import { usePaperDialog } from "../features/references/add-state";
 import { useCompareDialog } from "../features/sources/compare/compare-state";
 import { OpenMenuHost } from "./open-menu";
@@ -65,9 +66,12 @@ import { useSidebarShown } from "./sidebar/shown";
 import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
 import { preloadViews } from "./lazy-views";
+import { loadReader } from "../capture/reader";
+import { fetchPutOff, laterPart } from "../lib/later";
 import { Announcer } from "./Announcer";
 import { LeaveFocus } from "./focus-mode";
 import { Panes } from "./Panes";
+import { MovePicker } from "./move-picker";
 import { StatusLists, useNoStatusBar } from "./StatusAway";
 import { goToPage, watchParts } from "./parts";
 
@@ -83,6 +87,8 @@ const SlidesOverlays = lazy(() => import("../features/slides/SlidesOverlays"));
 const AllowGenerator = lazy(() => import("../features/slides/generator/AllowDialog"));
 // "Add a paper" and "Compare papers" load when one is asked for.
 const ResearchOverlays = lazy(() => import("../features/references/ResearchOverlays"));
+// "Your maths commands" loads KaTeX, for its drawings, when it is asked for.
+const MathsDialog = lazy(() => import("../features/maths/MathsDialog"));
 // "Export a project" (a bundle in a folder) loads when it is asked for.
 const ExportProject = lazy(() => import("../features/projects/export/ExportProject"));
 // "Publish to the web", with the preview of what goes out, loads when it is asked for.
@@ -101,13 +107,12 @@ const KeptWords = lazy(() => import("../features/workspace/page/KeptWords").then
 const CloseQuestion = lazy(() => import("../features/workspace/overlays/CloseQuestion").then((m) => ({ default: m.CloseQuestion })));
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
 const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
-// The template gallery (with the starter kits and its previews) and the "Move to" picker load when they are opened.
+// The template gallery (with the starter kits and its previews) loads when it is opened.
 const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery").then((m) => ({ default: m.TemplateGallery })));
-const MovePicker = lazy(() => import("../features/workspace/overlays/MovePicker").then((m) => ({ default: m.MovePicker })));
-// What is not on the first frame loads when it is first shown: the palette and the shortcuts list (warmed while the window is idle,
+// What is not on the first frame loads when it is first shown: the palette, the box for a quick note and the shortcuts list (warmed while the window is idle,
 // so the first press is not slow), the vault chooser, the side stack and a page peek.
-const loadPalette = () => import("../features/workspace/overlays/Palette").then((m) => ({ default: m.Palette }));
-const Palette = lazy(loadPalette);
+const Palette = laterPart(() => import("../features/workspace/overlays/Palette").then((m) => m.Palette));
+const QuickNote = laterPart(() => import("../features/workspace/views/QuickNote").then((m) => m.QuickNote));
 const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
 const VaultChooser = lazy(() => import("../features/vaults/VaultChooser").then((m) => ({ default: m.VaultChooser })));
 const SwitchVault = lazy(() => import("../features/vaults/SwitchVault"));
@@ -120,10 +125,11 @@ const PagePeek = lazy(() => import("./peek/PagePeek").then((m) => ({ default: m.
 function preloadEditor(): void {
   if (import.meta.env.MODE === "test") return;
   const load = () =>
-    void loadNotePage()
+    // What a press opens comes first: a quick note does not wait for the editor.
+    void Promise.all([fetchPutOff(), loadReader()])
+      .then(() => loadNotePage())
       .then(() => import("../features/pages/editor/warm"))
       .then((warm) => warm.warmEditor())
-      .then(() => loadPalette())
       // Warming ahead of need: the page loads the same code itself when it is opened.
       .catch(() => {});
   if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(load, { timeout: 2000 });
@@ -140,6 +146,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const focusMode = useShell((s) => s.focusMode);
   const paletteOpen = useShell((s) => s.paletteOpen);
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
+  const quickNote = useShell((s) => s.quickNote);
   const settingsOpen = useSettingsJump((s) => s.open);
   const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
@@ -157,6 +164,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const numbering = useSlideNumbers((s) => s.open);
   const slidesDialog = storyboarding || numbering;
   const addingPaper = usePaperDialog((s) => s.request !== null);
+  const writingMaths = useMathsDialog((s) => s.open);
   const comparing = useCompareDialog((s) => s.request !== null);
   const exporting = useExportRequest((s) => s.request !== null);
   const publishing = usePublish((s) => s.request !== null);
@@ -296,16 +304,13 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <SwitchVault />
         </Suspense>
       )}
+      {quickNote && <QuickNote />}
       {shortcutsOpen && (
         <Suspense fallback={null}>
           <ShortcutsHelp />
         </Suspense>
       )}
-      {moving && (
-        <Suspense fallback={null}>
-          <MovePicker path={moving} />
-        </Suspense>
-      )}
+      {moving && <MovePicker path={moving} />}
       {gallery && (
         <Suspense fallback={null}>
           <TemplateGallery />
@@ -340,6 +345,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {(addingPaper || comparing) && (
         <Suspense fallback={null}>
           <ResearchOverlays />
+        </Suspense>
+      )}
+      {writingMaths && (
+        <Suspense fallback={null}>
+          <MathsDialog />
         </Suspense>
       )}
       {exporting && (

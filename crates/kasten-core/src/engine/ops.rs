@@ -59,9 +59,23 @@ impl Kasten {
         heading: Option<&str>,
         now: Instant,
     ) -> Result<NoteFile> {
+        self.append_with(actor, path, now, |body| {
+            crate::sections::append_under(body, markdown, heading)
+        })
+    }
+
+    /// `append`, with where the text goes decided from the body as it is
+    /// inside the write lock.
+    pub(super) fn append_with(
+        &self,
+        actor: &Actor,
+        path: &str,
+        now: Instant,
+        add: impl Fn(&str) -> Result<String>,
+    ) -> Result<NoteFile> {
         let note = self.apply(actor, "append", false, now.millis, |vault| {
             let current = vault.read(path)?;
-            let body = crate::sections::append_under(split(&current.text).body, markdown, heading)?;
+            let body = add(split(&current.text).body)?;
             let note = ops::save_body(vault, path, &body, &current.hash, now)?
                 .note()
                 .clone();

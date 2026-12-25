@@ -38,7 +38,7 @@ const sentence = (name: string) => {
 export function opWords(op: AgentOp): string {
   switch (op.kind) {
     case "capture":
-      return "Capture a new card";
+      return "Add a quick note";
     case "create_note": {
       const made = `Create ${op.type === "card" ? "card" : "page"} ${quote(op.title)}`;
       return op.template ? `${made} from the template ${quote(op.template)}` : made;

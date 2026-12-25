@@ -1,0 +1,13 @@
+version: 1
+title: Habit tracker
+kit: "1"
+queries:
+  habits:
+    tag: habit
+size:
+  height: 300
+settings:
+  - { key: title, label: Title, type: text, default: Habit tracker }
+  - { key: tag, label: Notes tagged, type: tag, default: habit }
+  - { key: days, label: Days shown, type: number, default: 14, min: 7, max: 31 }
+  - { key: color, label: Colour, type: color, default: green }

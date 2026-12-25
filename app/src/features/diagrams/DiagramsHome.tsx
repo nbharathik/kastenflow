@@ -135,7 +135,7 @@ export function DiagramsHome() {
 
       {list.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex h-9 w-60 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted transition focus-within:border-accent/60 focus-within:ring-[3px] focus-within:ring-accent/15">
+          <label className="flex h-9 w-60 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-muted transition focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent/15">
             <Icon name="search" />
             <input type="search" aria-label="Find a diagram" placeholder="Find a diagram" value={query} onChange={(e) => setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent text-13 text-ink outline-none" />
           </label>

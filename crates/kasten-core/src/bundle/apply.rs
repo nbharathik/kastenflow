@@ -19,10 +19,24 @@ use crate::error::{Error, Result};
 use crate::import::unfinished::{self, Coming, Mark};
 use crate::note::content_hash;
 use crate::rollback::Rollback;
+use crate::trash::naming::Places;
 use crate::vault::Vault;
 
 fn stale() -> Error {
     Error::Invalid("The vault changed while the import was being prepared; import again".to_owned())
+}
+
+/// Where the project's folder and the files that had to be renamed are now.
+fn places(prepared: &Prepared) -> Places {
+    let folder = (prepared.slug != prepared.old_folder)
+        .then_some((prepared.old_folder.as_str(), prepared.slug.as_str()));
+    // In the pages of a bundle a bare file name means the file that came with them.
+    let name = |path: &'_ str| path.rfind('/').map_or(0, |at| at + 1);
+    let names = prepared
+        .files
+        .iter()
+        .map(|(old, new)| (&old[name(old)..], &new[name(new)..]));
+    Places::new(folder, prepared.files.iter()).with_names(names)
 }
 
 /// The text of a file with what the import settled written in it. A skill arrives switched off: what another person
@@ -60,11 +74,15 @@ fn settled(prepared: &Prepared, file: &Move, bytes: Vec<u8>) -> Vec<u8> {
         }
     } else {
         out = rewrite::ids(&out, &prepared.ids);
-        if prepared.slug != prepared.old_folder {
-            out = rewrite::folder(&out, &prepared.old_folder, &prepared.slug);
-        }
-        for (old, new) in &prepared.files {
-            out = rewrite::file(&out, old, new);
+        // Only where the text names a file: a web address or code that looks like one stays.
+        let places = places(prepared);
+        if !places.is_empty() {
+            let moved = if file.how == How::Note {
+                places.in_page(&out)
+            } else {
+                places.in_json(&out)
+            };
+            out = moved.unwrap_or(out);
         }
         for (old, new) in &prepared.keys {
             match file.how {

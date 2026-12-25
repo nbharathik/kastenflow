@@ -5,9 +5,10 @@ import { Kasten, KastenError } from "./client.js";
 import { forgetPairing, loadSettings } from "./settings.js";
 import { changeClip, dropClip, tell, titleOf, waitingClips } from "./waiting.js";
 export const NOT_PAIRED = "This browser is not paired with KastenFlow yet.";
+export const TOO_OLD = "This KastenFlow is too old to take a note. Update it, and the clip goes with its note.";
 const words = (error) => (error instanceof Error ? error.message : String(error));
 const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
-/** Sends one clip. One that cannot go where it was meant to (a project or a page that is gone by now) goes to the inbox. */
+/** Sends one clip. One that cannot go where it was meant to (a project or a page that is gone by now) goes to the Inbox. */
 export async function sendClip(env, clip) {
     const settings = await loadSettings(env.storage);
     if (!settings.token)
@@ -15,7 +16,7 @@ export async function sendClip(env, clip) {
     const first = await attempt(env, settings, clip);
     if (first.kind !== "refused" || (clip.request.target?.kind ?? "inbox") === "inbox")
         return first;
-    const second = await attempt(env, settings, { ...clip, request: { ...clip.request, target: { kind: "inbox" } }, note: [clip.note, `${first.text}, so it went to your inbox.`].filter(Boolean).join(" ") });
+    const second = await attempt(env, settings, { ...clip, request: { ...clip.request, target: { kind: "inbox" } }, note: [clip.note, `${first.text}, so it went to your Inbox.`].filter(Boolean).join(" ") });
     // Refused there as well: it is the clip, and the first answer says why.
     return second.kind === "refused" ? first : second;
 }
@@ -42,6 +43,10 @@ async function attempt(env, settings, clip) {
             case "saved":
                 return { kind: "saved", text: `${text}${error.existing[0] ? ` as “${error.existing[0].title}”` : ""}` };
             case "invalid":
+                // A KastenFlow from before notes turns the whole clip away. It waits for a newer one, so the note is not lost.
+                if (clip.request.note !== undefined && text.includes("unknown field `note`"))
+                    return { kind: "waits", text: TOO_OLD };
+                return { kind: "refused", text };
             case "too-big":
                 return { kind: "refused", text };
             default:
@@ -56,8 +61,8 @@ async function settle(storage, clip, outcome) {
         await tell(storage, clip.id, true, outcome.text);
         return dropClip(storage, clip.id);
     }
-    if (outcome.kind === "saved" && !clip.part) {
-        // The page is there: another snapshot of it is made only when asked for.
+    if (outcome.kind === "saved" && !clip.part && clip.request.note === undefined) {
+        // The page is there: another snapshot of it is made only when asked for. (A note is not there yet, so its clip stays.)
         await tell(storage, clip.id, false, `${outcome.text}. Nothing was sent: open the extension on that page to save another snapshot.`);
         return dropClip(storage, clip.id);
     }

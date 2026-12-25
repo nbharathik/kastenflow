@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 
 import { hasAnimations } from "../animation/use.ts";
 import { nothingToShow } from "../present/plan.ts";
-import { stillsFor } from "../render/animation-still.ts";
+import { stillsFor } from "../render/stills-ahead.ts";
 import type { ImageUrl } from "../render/index.ts";
 import { SlideBoundary, SlideView } from "../render/index.ts";
 import { engineFor } from "../render/engine.ts";

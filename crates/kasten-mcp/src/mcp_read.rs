@@ -45,7 +45,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "A day's journal note; defaults to today. Reading never creates it. With `project`, that project's journal.",
+        description = "A day's journal note; defaults to today. Reading never creates it. With `project`, that project's. With `happened`, what was written, changed and done, and by whom.",
         annotations(read_only_hint = true)
     )]
     async fn get_journal(&self, Parameters(args): Parameters<JournalArgs>) -> CallToolResult {

@@ -16,7 +16,7 @@ import { RowList } from "../../../ui/RowList";
 import { EmptyState, ErrorState } from "../../../ui/States";
 import { useListKeys } from "../../../ui/useListKeys";
 import { Wait } from "../../../ui/Wait";
-import { FileDiff } from "../../review/CommitRow";
+import { FileChange } from "../../review/FileChange";
 import { count } from "../../review/words";
 import { flushOpenPage } from "../../workspace/page/open-page";
 import { reloadLists } from "../../workspace/reload";
@@ -169,7 +169,7 @@ function List({ changes, picks, onPick }: { changes: CopyChange[]; picks: Picks;
             open.has(change.path) && (
               <div key={`${change.path} diff`} role="row" className="kg-open">
                 <div role="gridcell" className="p-2">
-                  <FileDiff file={change} note={undefined} withSource={false} />
+                  <FileChange file={change} note={undefined} withSource={false} />
                 </div>
               </div>
             ),

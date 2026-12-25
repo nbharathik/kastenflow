@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 
 import { keyTitle } from "../features/shortcuts/store";
 import { usePrefs } from "../features/workspace/prefs";
+import { hasOwnWindow, openInOwnWindow } from "../features/workspace/own-window";
 import { useWorkspace } from "../features/workspace/store";
 import { stepOf } from "../features/workspace/tab-moves";
 import { activeTab, type Pane, type Place, type Tab } from "../features/workspace/tabs";
@@ -211,6 +212,7 @@ function TabMenu({ pane, at, onClose }: { pane: Pane; at: MenuAt; onClose: () =>
   const items: MenuEntry[] = [
     { label: tab.pinned ? "Unpin tab" : "Pin tab", onSelect: () => ws.togglePin(pane.id, tab.id) },
     { label: "Open in split view", onSelect: () => ws.splitRight(tab.place) },
+    ...(hasOwnWindow(tab.place.path) ? [{ label: "Open in its own window", command: "own-window", onSelect: () => void openInOwnWindow(tab.place.path!) }] : []),
     ...(tab.place.view === "page" && tab.place.path ? [{ label: "Open in side stack", onSelect: () => ws.openInStack(tab.place.path!) }] : []),
     "divider",
     { label: "Move tab left", command: "tab-left", disabled: stepOf(pane, tab.id, -1) === null, onSelect: () => moveTabBy(pane, tab.id, -1) },

@@ -6,7 +6,7 @@
 //! a deck are kept with the project's name and folder as placeholders, a
 //! deck's id too; a diagram byte for byte, since its picture carries the hash
 //! of its source. Links between what is kept lead to the copies in the new
-//! project (`follow`); links to anything else stay as they are.
+//! project; links to anything else, web addresses and code stay as they are.
 
 use std::fs;
 
@@ -24,6 +24,7 @@ use crate::error::{Error, Result};
 use crate::frontmatter::{join, split};
 use crate::import::{Link, relative, rewrite_links};
 use crate::ops::eol_of;
+use crate::trash::naming::Places;
 use crate::vault::Vault;
 
 /// What a file in a setup's folder ends in after its own ending.
@@ -94,9 +95,8 @@ pub struct SetupThing {
 /// Where each kept file was and where it goes, for links between them.
 #[derive(Default)]
 pub(super) struct Kept {
-    /// Vault path, path in the new project, and whether its bare name says
-    /// which file is meant too: the original keeps the same name.
-    moves: Vec<(String, String, bool)>,
+    /// Vault path, and path in the new project.
+    moves: Vec<(String, String)>,
     /// Each kept page's id with the placeholder that stands for it.
     ids: Vec<(String, String)>,
 }
@@ -108,10 +108,9 @@ impl Kept {
         // A page or a slide may show a diagram by its picture, which goes along.
         if path.ends_with(diagrams::EXT) {
             self.moves
-                .push((diagrams::sidecar_of(path), diagrams::sidecar_of(&new), true));
+                .push((diagrams::sidecar_of(path), diagrams::sidecar_of(&new)));
         }
-        self.moves
-            .push((path.to_owned(), new, kind_of(path).is_some()));
+        self.moves.push((path.to_owned(), new));
     }
 
     /// Notes the id of a kept page, `key` in the placeholder.
@@ -119,23 +118,22 @@ impl Kept {
         self.ids.push((id.to_owned(), format!("{{{{id:{key}}}}}")));
     }
 
-    /// `text` with every path of a kept file leading to its copy.
-    fn paths(&self, text: &str) -> String {
-        let mut out = text.to_owned();
-        for (old, new, named) in &self.moves {
-            out = rewrite::moved(&out, old, new);
-            if *named {
-                let name = old.rsplit('/').next().unwrap_or(old);
-                out = rewrite::named(&out, name, new);
-            }
-        }
-        out
+    /// Where the kept files are in the new project. A board, a deck or a
+    /// diagram is known by its bare name too, and then gets its whole path:
+    /// the original keeps the same name.
+    fn places(&self) -> Places {
+        let names = self
+            .moves
+            .iter()
+            .filter(|(old, _)| !old.ends_with(".md"))
+            .map(|(old, new)| (old.rsplit('/').next().unwrap_or(old), new.as_str()));
+        Places::new(None, self.moves.iter()).with_names(names)
     }
 
     /// Where a link that led to `target` leads now; none when it stays.
     fn target(&self, target: &str, own: &str) -> Option<String> {
-        match self.moves.iter().find(|(old, ..)| old == target) {
-            Some((_, new, _)) => Some(new.clone()),
+        match self.moves.iter().find(|(old, _)| old == target) {
+            Some((_, new)) => Some(new.clone()),
             // Something of the project that is not kept: the link stays as written.
             None if target.starts_with(own) => None,
             None => Some(target.to_owned()),
@@ -146,7 +144,10 @@ impl Kept {
     /// its links to other kept files leading to their copies. A page with no
     /// such link stays byte for byte.
     pub fn page(&self, text: &str, from: &str, rel: &str, project: &str) -> String {
-        let out = self.paths(text);
+        let out = self
+            .places()
+            .in_page(text)
+            .unwrap_or_else(|| text.to_owned());
         let own = format!("projects/{project}/");
         let at = format!("projects/{FOLDER}/{rel}");
         let parts = split(&out);
@@ -189,7 +190,8 @@ impl Kept {
 
     /// A board's or a deck's JSON with paths and ids of what is kept followed.
     fn json(&self, text: &str) -> String {
-        placed(&rewrite::ids(&self.paths(text), &self.ids))
+        let out = rewrite::ids(text, &self.ids);
+        placed(&self.places().in_json(&out).unwrap_or(out))
     }
 }
 
@@ -379,6 +381,39 @@ mod tests {
             kept().page(plain, "projects/trip/pages/a.md", "pages/a.md", "trip"),
             plain
         );
+    }
+
+    #[test]
+    fn a_web_address_that_looks_like_a_path_stays() {
+        let page = "---\ntitle: A\nprops:\n  site: https://example.com/projects/trip/pages/plan.md\n---\nhttps://example.com/projects/trip/pages/plan [w](https://example.com/projects/trip/talks/map.canvas)\n";
+        assert_eq!(
+            kept().page(page, "projects/trip/pages/a.md", "pages/a.md", "trip"),
+            page
+        );
+        let board = r#"{"nodes": [{"url": "https://example.com/projects/trip/pages/plan.md"}, {"file": "projects/trip/pages/plan.md"}, {"text": "[w](https://example.com/projects/trip/pages/plan) [[projects/trip/pages/plan]]"}]}"#;
+        assert_eq!(
+            kept().json(board),
+            board
+                .replace("\"projects/trip", "\"projects/{{slug}}")
+                .replace("[[projects/trip", "[[projects/{{slug}}")
+        );
+    }
+
+    #[test]
+    fn code_that_looks_like_a_link_or_a_path_stays() {
+        let code = "```sh\ncp projects/trip/pages/plan.md x\n![[flow.drawio]] [m](../talks/map.canvas) [[projects/trip/pages/plan]]\n```\n`[[projects/trip/pages/plan]]` `[m](../talks/map.canvas)`\n";
+        let page = |link: &str| format!("{code}{link}\n");
+        assert_eq!(
+            kept().page(
+                &page("![[flow.drawio]]"),
+                "projects/trip/pages/a.md",
+                "pages/a.md",
+                "trip"
+            ),
+            page("![[projects/{{slug}}/diagrams/flow.drawio]]")
+        );
+        let deck = json!({"code": "[[projects/trip/pages/plan]]", "text": code}).to_string();
+        assert_eq!(kept().json(&deck), deck);
     }
 
     #[test]

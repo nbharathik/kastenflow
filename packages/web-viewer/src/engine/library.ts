@@ -19,6 +19,8 @@ import type { Change, Store } from "../store/store";
 
 /** Raised when notes are read in a new way: what is known of each is then read again from its text. */
 const READING = 2;
+/** The person's own maths commands, which the pages' formulas are drawn with. */
+const MATHS = "templates/macros.tex";
 /** GitHub may answer with the branch as it was a moment ago; what was just sent stays shown this long. */
 const JUST_SENT = 120_000;
 /** Work that may take long is done in turns of this many milliseconds, so that a note opens in between. */
@@ -49,6 +51,8 @@ export interface Drawn {
   info: NoteInfo;
   page: Page;
   backlinks: { path: string; title: string; icon: string; context: string }[];
+  /** The person's own maths commands, for a page with formulas. */
+  maths: string;
 }
 
 export interface Row {
@@ -228,7 +232,8 @@ export class Library {
           })
           .map(({ note, context }) => ({ path: note.path, title: note.title, icon: note.icon, context }))
       : [];
-    return { info, page, backlinks };
+    const maths = (await this.store.get<Kept>("texts", MATHS))?.text ?? "";
+    return { info, page, backlinks, maths };
   }
 
   /** A note, or one section of it, to show inside another. Null when it is not here. */
@@ -307,7 +312,7 @@ export class Library {
   }
 
   private async wanted(): Promise<Entry[]> {
-    const texts = this.tree.entries.filter((entry) => isNote(entry.path) || /\.bib$/i.test(entry.path));
+    const texts = this.tree.entries.filter((entry) => isNote(entry.path) || /\.bib$/i.test(entry.path) || entry.path === MATHS);
     const missing: Entry[] = [];
     for (const entry of texts) {
       if (isNote(entry.path)) {
