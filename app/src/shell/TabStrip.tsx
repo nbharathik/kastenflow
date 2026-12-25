@@ -76,10 +76,10 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
     return () => watch.disconnect();
   }, [pane.active, pane.tabs.length, clipped]);
 
-  // The keyboard stays in the row when the tab it was on is closed or moved with a key.
+  // The keyboard stays in the row when the tab it was on is closed or moved with a key, and goes along to the tab shown next (Ctrl+Tab).
   const held = useRef(false);
   useLayoutEffect(() => {
-    if (!held.current) return;
+    if (!held.current && !list.current?.contains(document.activeElement)) return;
     held.current = false;
     list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
   }, [order, pane.active]);
