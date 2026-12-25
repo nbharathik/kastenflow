@@ -4,6 +4,8 @@
 
 import type { ReactNode } from "react";
 
+import { linkWords } from "../../../../lib/dates";
+
 const INLINE = /(\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|\[\[[^\]\n]+\]\]|\[[^\]\n]+\]\([^)\n]*\)|\*[^*\n]+\*|_[^_\n]+_)/g;
 
 /** Bold, italic, code and links within one line. */
@@ -17,7 +19,7 @@ export function inline(text: string): ReactNode[] {
     if (at > last) out.push(text.slice(last, at));
     if (token.startsWith("**") || token.startsWith("__")) out.push(<strong key={key++}>{token.slice(2, -2)}</strong>);
     else if (token.startsWith("`")) out.push(<code key={key++}>{token.slice(1, -1)}</code>);
-    else if (token.startsWith("[[")) out.push(<span key={key++} className="kasten-sticky-link">{token.slice(2, -2).split("|").pop()}</span>);
+    else if (token.startsWith("[[")) out.push(<span key={key++} className="kasten-sticky-link">{linkWords(token.slice(2, -2).split("|").pop()!)}</span>);
     else if (token.startsWith("[")) out.push(<span key={key++} className="kasten-sticky-link">{token.slice(1, token.indexOf("]"))}</span>);
     else out.push(<em key={key++}>{token.slice(1, -1)}</em>);
     last = at + token.length;

@@ -38,10 +38,13 @@ interface WizardState {
   verdict: Verdict | null;
   /** The name was taken: the repository by that name, to use instead. */
   taken: RepoRow | null;
+  /** The sign-in may use a repository and not make one: a token for one repository. */
+  cannotCreate: boolean;
   picker: Picker;
   /** Runs the last job again (set by the job, used by "Try again"). */
   retry: (() => void) | null;
-  show(): void;
+  /** `where`: straight to the sign-in to GitHub, for whoever asked for that. */
+  show(where?: "github"): void;
   hide(): void;
   go(step: Step): void;
   patch(change: Partial<Omit<WizardState, "show" | "hide" | "go" | "patch" | "reset">>): void;
@@ -57,6 +60,7 @@ const FRESH = {
   summary: null as Summary | null,
   verdict: null as Verdict | null,
   taken: null as RepoRow | null,
+  cannotCreate: false,
   picker: null as Picker,
   retry: null as (() => void) | null,
 };
@@ -64,7 +68,12 @@ const FRESH = {
 export const useBackupWizard = create<WizardState>()((set, get) => ({
   ...FRESH,
   open: false,
-  show: () => set({ open: true }),
+  show: (start) => {
+    const { step, job } = get();
+    // Asked for GitHub: begin there, unless something is half done.
+    const begin = start === "github" && (step === "where" || step === "next" || (step === "first" && job === "done"));
+    set(begin ? { ...FRESH, open: true, where: "github", step: "signin" } : { open: true });
+  },
   // Finished: nothing is left to continue. Otherwise the progress stays.
   hide: () => (get().step === "next" ? set({ ...FRESH, open: false }) : set({ open: false, picker: null })),
   go: (step) => set({ step }),
@@ -72,5 +81,5 @@ export const useBackupWizard = create<WizardState>()((set, get) => ({
   reset: () => set({ ...FRESH, open: false }),
 }));
 
-/** Opens "Keep your notes safe": the guided backup setup. */
-export const openBackupWizard = (): void => useBackupWizard.getState().show();
+/** Opens the guided setup: where the backup goes, or the sign-in to GitHub when that is what was asked for. */
+export const openBackupWizard = (where?: "github"): void => useBackupWizard.getState().show(where);

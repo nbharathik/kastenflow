@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { brief } from "../../annotations/brief";
 import { versionTime } from "../../panel/history/versions";
-import { commentSent, setCommentDraft, useCommentDraft, writeCommentDrafts, type DraftPage } from "./comment-drafts";
+import { commentDraft, commentSent, setCommentDraft, useCommentDraft, writeCommentDrafts, type DraftPage } from "./comment-drafts";
 import { authorName, openIn, type PlacedComment } from "./comment-groups";
 import { useAddFocus } from "./focus-add";
 
@@ -104,11 +104,13 @@ export function AddComment({ label, page, part, parts, about, onAbout, pane = nu
     };
   }, []);
   const submit = async () => {
-    if (!text.trim() || busy) return;
+    // As they are now: the key can come before the field was drawn with the last letter.
+    const words = commentDraft(page, part, parts);
+    if (!words.trim() || busy) return;
     setBusy(true);
-    const added = await onAdd(text);
+    const added = await onAdd(words);
     setBusy(false);
-    if (added) commentSent(page, part, text, parts);
+    if (added) commentSent(page, part, words, parts);
   };
   return (
     <form

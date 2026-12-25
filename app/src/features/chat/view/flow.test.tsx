@@ -15,7 +15,7 @@ import { flushStream, useChat } from "../store";
 import { CLAUDE, resetChat, scriptedChat, type Scripted } from "../test-kit";
 import type { Answer, Part } from "../thread";
 import { Conversation } from "./Conversation";
-import { RATE_WAIT_SECONDS } from "./AnswerLines";
+import { RATE_WAIT_SECONDS } from "./Failure";
 import { clock } from "./use-elapsed";
 
 const flowCss = readFileSync("src/features/chat/flow.css", "utf8");
@@ -283,6 +283,18 @@ describe("offline", () => {
     expect(screen.queryByText("Offline — will send when you're back")).toBeNull();
     expect(store().threads[id]!.offline).toBeUndefined();
     expect(within(screen.getByRole("log")).getAllByText("Are you there?")).toHaveLength(1);
+  });
+
+  it("asks a model on this computer at once, but not one it passes on to the cloud", async () => {
+    const { id, box } = await show();
+    online(false);
+    act(() => useChat.setState({ providers: [{ ...CLAUDE, name: "Ollama", kind: "openai", baseUrl: "http://localhost:11434/v1", model: "small" }] }));
+    act(() => store().choose(id, "Ollama", "big:cloud"));
+    await send(box, "Over there?");
+    expect(chat.requests).toEqual([]);
+    act(() => store().choose(id, "Ollama", "small"));
+    await send(box, "Are you here?");
+    expect(chat.requests.map((r) => r.text)).toEqual(["Are you here?"]);
   });
 
   it("holds what came back from an earlier run until Send now, and Remove drops it", async () => {

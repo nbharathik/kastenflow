@@ -3,6 +3,7 @@
 // matter: what links here, what is linked from here, what points here through
 // a property, whiteboards, and pages that only name it.
 
+import { linkWords } from "../../../lib/dates";
 import type { Backlink, BoardInfo, NoteMeta, RelatedNote } from "../../../lib/vault/types";
 import type { IconName } from "../../../ui/Icon";
 import { projectTitle } from "../../boards/store";
@@ -68,16 +69,16 @@ export function rowsOf(lists: LinkLists, notes: readonly NoteMeta[]): LinkRow[] 
   };
   const listed = (note: NoteMeta): Omit<Making, "sides"> => ({ id: note.path, path: note.path, page: true, title: titleOf(note), icon: note, where: whereIfShared(note, notes) });
 
-  for (const b of lists.backlinks) add("to", { ...found(b.path, b.title, b.icon), context: readable(b.snippet) });
+  for (const b of lists.backlinks) add("to", { ...found(b.path, b.title, b.icon), context: readable(b.snippet, true) });
   for (const link of lists.out) {
     if (link.kind === "missing") add("from", { id: `missing:${link.target.toLowerCase()}`, title: link.target, path: null, page: false, icon: null, line: "alert", context: "No page has this name yet" });
     else if (link.note) add("from", { ...listed(link.note), ...(link.kind === "day" ? { line: "journal" as const } : link.shared > 1 ? { context: `${link.shared} pages share this name; this one is nearest` } : {}) });
     // A day not written yet: its page is made on writing.
-    else add("from", { id: `journal/${link.target.slice(0, 4)}/${link.target}.md`, path: `journal/${link.target.slice(0, 4)}/${link.target}.md`, page: false, title: link.target, icon: null, line: "journal" });
+    else add("from", { id: `journal/${link.target.slice(0, 4)}/${link.target}.md`, path: `journal/${link.target.slice(0, 4)}/${link.target}.md`, page: false, title: linkWords(link.target), icon: null, line: "journal" });
   }
   for (const { note, keys } of lists.related) add("to", { ...listed(note), context: `through ${keys.join(", ")}` });
   for (const board of lists.boards) add("boards", { id: board.path, path: board.path, page: false, title: board.title, icon: null, line: "board", context: `${board.project ? `${projectTitle(notes, board.project)} · ` : ""}${things(board.nodes)}` });
-  for (const m of lists.mentions) add("mentions", { ...found(m.path, m.title, m.icon), mention: readable(m.snippet) });
+  for (const m of lists.mentions) add("mentions", { ...found(m.path, m.title, m.icon), mention: readable(m.snippet, true) });
   return [...rows.values()];
 }
 
@@ -109,10 +110,13 @@ const BEFORE = 24;
 
 /** `text` cut round the first `title` in it: what is before, the title as written, what follows. */
 export function pickedOut(text: string, title: string): [before: string, picked: string, after: string] {
-  const at = title ? text.toLowerCase().indexOf(title.toLowerCase()) : -1;
+  // A link to a day reads as that day's words; one only written out, as it is.
+  const place = (words: string) => (words ? text.toLowerCase().indexOf(words.toLowerCase()) : -1);
+  const said = linkWords(title);
+  const [at, length] = place(said) >= 0 ? [place(said), said.length] : [place(title), title.length];
   if (at < 0) return [text, "", ""];
   const before = text.slice(0, at);
   // Cut at a word, so the line starts with a whole one.
   const near = before.length > BEFORE ? `…${before.slice(before.length - BEFORE).replace(/^\S*\s/, "")}` : before;
-  return [near, text.slice(at, at + title.length), text.slice(at + title.length)];
+  return [near, text.slice(at, at + length), text.slice(at + length)];
 }

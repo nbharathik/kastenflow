@@ -1,7 +1,7 @@
 import { BackupStatusButton } from "../features/backup/StatusButton";
+import type { Tone } from "../features/backup/sync-state";
 import { ActivityStatus } from "../features/health/ActivityStatus";
 import { ImportStatus } from "../features/import/ImportStatus";
-import { type Tone } from "../features/workspace/status";
 import { NoticesButton } from "../features/workspace/overlays/NoticeList";
 import { useWorkspace } from "../features/workspace/store";
 import { openable } from "../features/workspace/tree";

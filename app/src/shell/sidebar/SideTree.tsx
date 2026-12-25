@@ -26,6 +26,7 @@ import type { SideRow as Row, SideSection } from "./rows";
 import { SectionHead } from "./SectionHead";
 import { SideRow } from "./SideRow";
 import { setFilter, showRow, useTreeState } from "./tree-state";
+import { askNewStudio, useNewStudio } from "../../features/studio/requests";
 import { useSideRows } from "./useSideRows";
 import { useTree, useTreeKeys } from "./use-tree-keys";
 import { howFromPage } from "../../features/workspace/open-how";
@@ -97,11 +98,11 @@ export function SideTree({ onAbove, enter, after }: Props) {
   const typed = filter?.trim().toLowerCase() ?? "";
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [asking, setAsking] = useState<PickedMenu | null>(null);
-  const [makingStudio, setMakingStudio] = useState(false);
+  const makingStudio = useNewStudio((s) => s.asked);
   const box = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLDivElement>(null);
 
-  const newStudio = useCallback(() => setMakingStudio(true), []);
+  const newStudio = useCallback(() => askNewStudio(true), []);
   const { keys, onKeyDown } = useTreeKeys(tree, {
     makes: (section) => addTo(section.id, newStudio),
     menu: (id, at) => {
@@ -245,7 +246,7 @@ export function SideTree({ onAbove, enter, after }: Props) {
       {menu && row && <PointMenu x={menu.x} y={menu.y} label={`More for ${row.title}`} items={rowMenu(row, around(row))} onClose={() => setMenu(null)} />}
       {makingStudio && (
         <Suspense fallback={null}>
-          <NewStudioDialog onClose={() => setMakingStudio(false)} />
+          <NewStudioDialog onClose={() => askNewStudio(false)} />
         </Suspense>
       )}
     </>

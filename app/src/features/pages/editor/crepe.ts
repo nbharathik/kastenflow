@@ -48,6 +48,7 @@ import { openLinkKeys } from "./blocks/open-link";
 import { linkEndsAtItsEnd, linkInputRule } from "./blocks/link";
 import { emptyLine, listItemSpacing, remarkEmptyTodo } from "./blocks/list-item";
 import { listItemView } from "./blocks/list-item-view";
+import { atDateInputRule, atDatesPlugin } from "./blocks/at-dates";
 import { wikiLinkView } from "./blocks/wikilink-view";
 import { freshWords } from "./fresh-words";
 import { foldKeyCtx, smartCtx, smartPageCtx } from "./sections/key";
@@ -87,11 +88,11 @@ import { selectionToolbar } from "./menus/toolbar-view";
 import { menusCloseWithEditor } from "./ui/close-with-editor";
 import { configureUndoSteps } from "./undo-steps";
 import { shareSchema, stateFor } from "./shared-schema";
-import { webPictures } from "./web-picture/view";
 import { talk } from "./talk";
 import { askBlockPlace } from "./widgets/ask-place";
 import { remarkWidget, widgetSchema } from "./widgets/node";
 import { widgetKeys, widgetView } from "./widgets/view";
+import { webPictures } from "./web-pictures";
 import { remarkWikiLink, wikiLinkSchema } from "./wikilink";
 
 /** What an editor is given of the page it holds. Everything in it goes when the page does (see `openIn`). */
@@ -283,7 +284,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(clipboardPlugin)
     .use(carryBlocks)
     .use(fileLinks)
-    .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks].flat())
+    .use([remarkWikiLink, wikiLinkSchema, wikiLinkView, aloneLinks, atDatesPlugin].flat())
     .use(openLinkKeys)
     .use([remarkCellBreaks, remarkHighlight, highlightSchema].flat())
     .use([linkEndsAtItsEnd, linkInputRule, addresses].flat())
@@ -303,7 +304,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pickLinks)
     .use([blockHandle, blockRangePlugin, gutter, codeLanguagePicker, slashMenu, mentionMenu, embedSpots, readOnly ? [] : selectionToolbar, talk, notionKeymap, placeholder, menusCloseWithEditor].flat())
     .use(tabKeys)
-    .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
+    .use([todoInputRule, dividerInputRule, numberedInputRule, headingInputRule, codeInputRule, ...markRules, toggleInputRule, calloutInputRule, quoteInputRule, wikiLinkInputRule, atDateInputRule, mathBlockInputRule, mathInlineInputRule, ...arrowRules]);
   if (readOnly) crepe.setReadonly(true);
   await crepe.create();
   const view = viewOf(crepe);

@@ -149,16 +149,26 @@ fn a_push_is_waited_for_only_while_the_backup_lacks_a_commit() {
 #[test]
 fn a_push_waits_for_the_push_delay_after_a_commit() {
     let now = || kasten_core::Instant::now().millis;
-    let (_t, k) = with_remote(120);
+    let (_t, k) = with_remote(180);
     k.push(now()).unwrap();
     save_text(&k, PATH, "New body\n");
     k.commit_edits().unwrap();
     let wait = k.push_wait(now()).expect("a push is coming");
     assert!(
-        (100_000..=120_000).contains(&wait),
+        (160_000..=180_000).contains(&wait),
         "waits out the delay: {wait}"
     );
-    assert_eq!(k.push_wait(now() + 121_000), Some(0));
+    assert_eq!(k.push_wait(now() + 181_000), Some(0));
+}
+
+#[test]
+fn the_two_minutes_older_vaults_were_given_are_the_usual_half_minute() {
+    let now = || kasten_core::Instant::now().millis;
+    let (_t, k) = with_remote(120);
+    k.push(now()).unwrap();
+    save_text(&k, PATH, "New body\n");
+    k.commit_edits().unwrap();
+    assert!(k.push_wait(now()).is_some_and(|wait| wait <= 30_000));
 }
 
 #[test]

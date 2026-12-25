@@ -4,15 +4,21 @@ import { useWorkspace } from "../workspace/store";
 import { importDeck, summary } from "./import-deck";
 import { useDecks } from "./store";
 
-/**
- * "Import PowerPoint…": chooses a `.pptx` and makes a deck of it, which then opens. `project` is where the deck
- * goes and `title` what to call it (the file's name when empty).
- */
-export function ImportButton({ project, title, className, children, onFailed }: { project: string | null; title?: string; className?: string; children: ReactNode; onFailed?(message: string): void }) {
+interface ImportOptions {
+  /** Where the deck goes: a project's folder, or null for none. */
+  project: string | null;
+  /** What to call it; the file's name when empty. */
+  title?: string;
+  /** Hears why it did not work, in place of a notice. */
+  onFailed?(message: string): void;
+}
+
+/** Bringing in a `.pptx`: `choose` asks for the file, and the deck made of it opens. Put `field` somewhere in what is drawn: it is out of sight. */
+export function useImport({ project, title, onFailed }: ImportOptions): { busy: boolean; choose(): void; field: ReactNode } {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  const choose = async (event: ChangeEvent<HTMLInputElement>) => {
+  const read = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     const client = useWorkspace.getState().client;
@@ -32,12 +38,22 @@ export function ImportButton({ project, title, className, children, onFailed }: 
     }
   };
 
+  return {
+    busy,
+    choose: () => input.current?.click(),
+    field: <input ref={input} type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" aria-label="PowerPoint file" hidden onChange={(event) => void read(event)} />,
+  };
+}
+
+/** "Import PowerPoint…" as a button. */
+export function ImportButton({ className, children, ...options }: ImportOptions & { className?: string; children: ReactNode }) {
+  const { busy, choose, field } = useImport(options);
   return (
     <>
-      <button type="button" disabled={busy} onClick={() => input.current?.click()} className={className}>
+      <button type="button" disabled={busy} onClick={choose} className={className}>
         {busy ? "Importing…" : children}
       </button>
-      <input ref={input} type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" aria-label="PowerPoint file" hidden onChange={(event) => void choose(event)} />
+      {field}
     </>
   );
 }

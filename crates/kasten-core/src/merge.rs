@@ -9,11 +9,11 @@ fn lines(text: &str) -> Vec<&str> {
 }
 
 /// Largest file the merge attempts, in lines per side; bigger ones conflict.
-const MAX_LINES: usize = 4000;
+pub(crate) const MAX_LINES: usize = 4000;
 
 /// For each line of `base`, the index of the line of `other` it matches in
 /// a longest common subsequence.
-fn matches(base: &[&str], other: &[&str]) -> Vec<Option<usize>> {
+pub(crate) fn matches(base: &[&str], other: &[&str]) -> Vec<Option<usize>> {
     let (n, m) = (base.len(), other.len());
     let mut table = vec![0u32; (n + 1) * (m + 1)];
     let at = |i: usize, j: usize| i * (m + 1) + j;
@@ -45,6 +45,17 @@ fn matches(base: &[&str], other: &[&str]) -> Vec<Option<usize>> {
 /// Merges the edits `ours` and `theirs` made to `base`, or returns None if
 /// they changed the same lines differently.
 pub fn merge3(base: &str, ours: &str, theirs: &str) -> Option<String> {
+    merge3_with(base, ours, theirs, |_, _, _| None)
+}
+
+/// `merge3`, asking `both` for the text where each side only added lines at
+/// the same place. It gets the merged text so far, our lines and theirs.
+pub(crate) fn merge3_with(
+    base: &str,
+    ours: &str,
+    theirs: &str,
+    both: impl Fn(&str, &str, &str) -> Option<String>,
+) -> Option<String> {
     if ours == theirs || theirs == base {
         return Some(ours.to_owned());
     }
@@ -77,6 +88,9 @@ pub fn merge3(base: &str, ours: &str, theirs: &str) -> Option<String> {
             out.extend(their_part.iter().copied());
         } else if their_part == base_part || our_part == their_part {
             out.extend(our_part.iter().copied());
+        } else if base_part.is_empty() {
+            let added = both(&out, &our_part.concat(), &their_part.concat())?;
+            out.push_str(&added);
         } else {
             return None;
         }

@@ -54,7 +54,7 @@ describe("secrets", () => {
     fireEvent.change(field, { target: { value: "github_pat_SECRET" } });
     expect(document.body.textContent).not.toContain("github_pat_SECRET");
     click("Sign in with token");
-    await screen.findByRole("heading", { name: "Choose the repository" });
+    await screen.findByRole("heading", { name: "A private repository" });
     expect(document.body.innerHTML).not.toContain("github_pat_SECRET");
     expect(JSON.stringify(useBackupWizard.getState())).not.toContain("github_pat_SECRET");
     for (const spy of spies) expect(JSON.stringify(spy.mock.calls)).not.toContain("github_pat_SECRET");

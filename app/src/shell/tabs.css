@@ -230,6 +230,10 @@
   container-type: inline-size;
   container-name: pane;
 }
+/* Not while something in it is shown over the whole window: it would be the frame of that and clip it (`useOverWindow`). */
+.kasten-pane[data-over-window] {
+  container-type: normal;
+}
 
 @container pane (max-width: 760px) {
   .kasten-pane :is(.kasten-page, .kasten-journal-blank) {

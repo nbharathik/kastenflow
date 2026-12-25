@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stopLooking, useLooking } from "../../history/looking";
 import { MemoryVault } from "../../workspace/preview/memory-vault";
 import { useWorkspace } from "../../workspace/store";
+import { openHistoryBefore, usePanel } from "../panel-store";
 import { openWithPanel, toasts } from "../test-page";
 
 const PATH = "library/notes.md";
@@ -69,6 +70,18 @@ describe("History tab", () => {
     await waitFor(() => expect(newest!.textContent).toContain("+1 −1 words"));
     await waitFor(() => expect(oldest!.textContent).toContain("+4 words"));
   });
+
+  it("shows the page as it was before a change, when that was asked for", async () => {
+    await saveVersion("Third draft\nShared line\n");
+    const [, second] = await vault.history(PATH);
+    await openWithPanel(vault, PATH, "history");
+    await list();
+    act(() => openHistoryBefore(PATH, second!.id));
+    const over = await layer();
+    await expect.poll(() => over.textContent, { timeout: 20_000 }).toContain("First");
+    expect((await rows())[2]!.getAttribute("aria-current")).toBe("true");
+    expect(usePanel.getState().before).toBeNull();
+  }, LONG);
 
   it("shows the page as it was over the page, which stays exactly as it is", async () => {
     const { editor } = await openWithPanel(vault, PATH, "history");

@@ -21,7 +21,9 @@ pub mod board;
 pub mod bridge;
 pub mod bundle;
 pub(crate) mod capture;
+mod captures;
 pub mod cite;
+pub mod clashes;
 pub mod clip;
 pub mod collections;
 pub mod comments;
@@ -57,11 +59,13 @@ mod lock;
 mod loose;
 mod marks;
 pub mod merge;
+mod merge_note;
 mod moving;
 mod natural;
 mod note;
 pub mod note_name;
 pub mod note_text;
+mod old_text;
 mod ops;
 pub mod pages;
 pub mod policy;
@@ -103,6 +107,7 @@ pub mod watch;
 pub mod widget;
 
 pub use aside::keep_aside;
+pub use captures::TRAILER as CAPTURES_TRAILER;
 pub use config::Config;
 pub use copies::Copy as SecondCopy;
 pub use engine::DiagramPicture;
@@ -112,6 +117,7 @@ pub use engine::NewProject;
 pub use engine::PersonBatch;
 pub use engine::SkillChoice;
 pub use engine::SourceRenamed;
+pub use engine::TakenIn;
 pub use engine::UndonePage;
 pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
@@ -127,10 +133,11 @@ pub use engine::{
     AppliedSetup, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget,
     SetupThing, setups,
 };
-pub use engine::{DeckEdit, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
+pub use engine::{DeckEdit, DeckMoved, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use engine::{Digest, DigestSession};
 pub use engine::{
-    Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, Replaced,
+    Expected, MAX_REPLACE_NOTES, MAX_REPLACEMENTS, NoteMatches, ReplaceRequest, ReplaceScope,
+    Replaced, WideReplace,
 };
 pub use engine::{Happened, HappenedAgent, HappenedPage, HappenedProject, HappenedTodo};
 pub use engine::{
@@ -163,7 +170,9 @@ pub use note_text::Encoding;
 pub use ops::{Kind, NewNote, Saved, create_note, save_body, set_meta, trash_note};
 pub use rename::{Renamed, rename_note};
 pub use replace::{FindSpec, MatchSample};
-pub use search::{Backlink, DayMention, Hit};
+pub use search::{
+    Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage, Span,
+};
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;
 pub use survey::{Survey, SurveyedVault, is_logseq, survey};
