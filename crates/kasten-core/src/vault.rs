@@ -32,6 +32,9 @@ pub struct Vault {
     root: PathBuf,
     /// The folders a walk could not read, by path.
     unread: Arc<Mutex<BTreeSet<String>>>,
+    /// The pages in an old encoding that an op on another page wrote anew, to
+    /// keep their links right.
+    reencoded: Arc<Mutex<BTreeSet<String>>>,
 }
 
 /// The path of `name` in the folder `prefix`, which is empty for the vault's own.
@@ -99,6 +102,7 @@ impl Vault {
         Ok(Vault {
             root,
             unread: Arc::default(),
+            reencoded: Arc::default(),
         })
     }
 
@@ -288,6 +292,32 @@ impl Vault {
                 .is_err_and(|err| err.kind() != std::io::ErrorKind::NotFound)
         });
         folders.iter().cloned().collect()
+    }
+
+    /// Notes that the page at `rel` was in an old encoding and is in UTF-8
+    /// now, though nobody opened it.
+    pub(crate) fn note_reencoded(&self, rel: &str) {
+        let mut pages = self.reencoded.lock().unwrap_or_else(|p| p.into_inner());
+        pages.insert(rel.to_owned());
+    }
+
+    /// A sentence about those pages, if there were any.
+    pub(crate) fn reencoded_notice(&self) -> Option<String> {
+        let pages = self.reencoded.lock().unwrap_or_else(|p| p.into_inner());
+        let first: Vec<&str> = pages.iter().take(3).map(String::as_str).collect();
+        let more = match pages.len() {
+            0 => return None,
+            1..=3 => String::new(),
+            n => format!(" and {} more", n - 3),
+        };
+        let one = pages.len() == 1;
+        Some(format!(
+            "{}{more} {} in an old encoding and {} saved as UTF-8 when {} links were updated",
+            first.join(", "),
+            if one { "was" } else { "were" },
+            if one { "is" } else { "are" },
+            if one { "its" } else { "their" },
+        ))
     }
 
     fn any_in(

@@ -110,6 +110,7 @@ const RULES = {
   deck: "pass",
   references: "pass",
   createDeck: "pass",
+  moveDeck: "pass",
   saveDeck: "pass",
   saveDecks: "pass",
   deckTemplates: "pass",

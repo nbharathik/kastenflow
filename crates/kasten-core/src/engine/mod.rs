@@ -31,6 +31,7 @@ mod away;
 mod backup_check;
 mod backup_extra;
 mod backup_file;
+mod backup_join;
 mod backup_link;
 mod backup_now;
 mod backup_pull;
@@ -53,6 +54,7 @@ mod commits;
 mod create;
 mod deck_agent;
 mod deck_limits;
+mod deck_move;
 mod deck_picture;
 mod deck_scripts;
 mod decks;
@@ -104,6 +106,7 @@ mod links;
 mod live_config;
 mod marks;
 mod math_macros;
+mod merge_along;
 mod old_text;
 mod ops;
 mod packing;
@@ -161,6 +164,7 @@ mod source_links;
 mod source_marks;
 mod source_notes;
 mod sources;
+mod split_up;
 mod stage;
 mod studio;
 mod studio_agent;
@@ -217,12 +221,14 @@ pub use away::WhileAway;
 pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
+pub use backup_join::Restarted;
 pub use batch_person::PersonBatch;
 pub use board_stats::NoteStats;
 pub use boards::{BoardApplied, BoardInfo};
 pub use brainstorm::{Brainstormed, Idea, MAX_IDEAS};
 pub use captures::TakenIn;
 pub use commits::Tick;
+pub use deck_move::DeckMoved;
 pub use decks::{DeckEdit, DeckInfo, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use diagram_picture::DiagramPicture;
 pub use digest::{Digest, DigestSession};
@@ -260,6 +266,7 @@ pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
 pub use undo_page::UndonePage;
 pub use unlisted::Unlisted;
 pub use vault_id::vault_id_at;
+pub(crate) use verify::is_day;
 pub use verify::{Problem, Report};
 pub use voice::{Voice, VoiceTake};
 
@@ -517,7 +524,8 @@ impl Kasten {
         let settings = self.config_notice();
         let index = self.index().notice();
         let import = self.state().import_taken_back.clone();
-        [history, settings, index, import]
+        let encoding = self.vault.reencoded_notice();
+        [history, settings, index, import, encoding]
             .into_iter()
             .flatten()
             .collect()
@@ -602,8 +610,9 @@ impl Kasten {
                 self.commit_edits_held(history)?;
                 // A batch is undone as one step, and a failed one puts back
                 // only the files it wrote: changes made outside go in first,
-                // for a person's batch as for an agent's.
-                if actor.is_agent() || op == "batch" {
+                // for a person's batch as for an agent's. So does a move of a
+                // deck: its undo gives back the bytes that were moved.
+                if actor.is_agent() || matches!(op, "batch" | "move_deck") {
                     self.commit_external_held(history)?;
                 } else {
                     self.outside_goes_first(history);

@@ -36,6 +36,10 @@ pub struct Activity {
     /// The entry of what changed while the app was closed, to tell once.
     pub away: Option<WhileAway>,
     pub index: ActivityIndex,
+    /// Folders that could not be read, by path.
+    pub unread: Vec<String>,
+    /// Why the settings file is not in force, in a sentence, while it is not.
+    pub settings: Option<String>,
     /// What to tell the person, a sentence each (see `Health`).
     pub notices: Vec<String>,
 }
@@ -55,6 +59,7 @@ impl Kasten {
             .filter(|status| status.state != BackupState::Off || status.last_written.is_some());
         // Each lock is taken and let go on its own line (see `health`).
         let unindexed = self.state().unindexed.len();
+        let settings = self.settings_trouble();
         let notices = self.notices();
         Activity {
             backup: self.backup_status(now),
@@ -64,6 +69,8 @@ impl Kasten {
             history_trouble,
             away,
             index: ActivityIndex { unindexed },
+            unread: self.vault.unread(),
+            settings,
             notices,
         }
     }

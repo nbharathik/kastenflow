@@ -96,7 +96,8 @@ CREATE TABLE notes (
   words INTEGER NOT NULL,
   locked INTEGER NOT NULL,
   url_key TEXT,
-  children_order TEXT NOT NULL DEFAULT '[]'
+  children_order TEXT NOT NULL DEFAULT '[]',
+  opens TEXT
 );
 CREATE INDEX notes_title ON notes(title_key);
 CREATE INDEX notes_id ON notes(id);

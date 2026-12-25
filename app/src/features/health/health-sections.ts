@@ -6,7 +6,7 @@
 
 import { relativeTime } from "../../lib/dates";
 import type { BackupStatus } from "../../lib/vault/backup-types";
-import type { Health, SecondCopy } from "../../lib/vault/health-types";
+import type { Health, HistoryTrouble, SecondCopy } from "../../lib/vault/health-types";
 import type { DiagramInfo, NoteMeta, Problem, VerifyReport } from "../../lib/vault/types";
 import { fromOtherComputer, originalOf } from "../backup/copies";
 import { syncStateOf } from "../backup/sync-state";
@@ -24,7 +24,7 @@ export type Repair =
   | { kind: "trash-copy"; copy: string; original: string | null }
   | { kind: "create-page"; title: string; project: string | null }
   | { kind: "redraw-picture"; diagram: string; title: string }
-  | { kind: "start-history" }
+  | { kind: "start-history"; backedUp?: boolean }
   | { kind: "history-from-backup" }
   | { kind: "history-from-file" }
   | { kind: "write-settings" };
@@ -87,7 +87,7 @@ function saving({ health, saves, commitError }: HealthInput): Section {
   if (failed !== undefined) {
     level = "fail";
     summary = `${failed} could not be saved. Your edits are still in the window.`;
-  } else if (commitError) {
+  } else if (commitError && !health.history.trouble) {
     level = "fail";
     summary = `History could not be updated: ${commitError}`;
   } else if (health.configProblem) {
@@ -111,18 +111,18 @@ function saving({ health, saves, commitError }: HealthInput): Section {
 }
 
 /** The ways back to a history, when the vault's own cannot be used. */
-function damagedHistory(what: string, inBackup: boolean): Section {
+function damagedHistory({ what, off }: HistoryTrouble, inBackup: boolean): Section {
   const issues: Issue[] = [
-    ...(inBackup ? [{ id: "history-from-backup", text: "Bring the history back from your backup", repair: { kind: "history-from-backup" } as const }] : []),
+    ...(inBackup ? [{ id: "history-from-backup", text: "Bring the history back from your backup", detail: "The best way: every version it holds is there at once.", repair: { kind: "history-from-backup" } as const }] : []),
     { id: "history-from-file", text: "Bring the history back from a backup file", repair: { kind: "history-from-file" } },
-    { id: "start-history", text: "Start a new history", repair: { kind: "start-history" } },
+    { id: "start-history", text: "Start a new history", repair: { kind: "start-history", backedUp: inBackup } },
   ];
-  return { id: "backup", title: "History and backup", level: "warn", summary: `History is off: ${what}. Your pages open and save as always, but no version of them is kept and nothing is backed up.`, issues };
+  return { id: "backup", title: "History and backup", level: "warn", summary: off === false ? `Nothing is backed up: ${what}. New versions are kept on this computer only.` : `History is off: ${what}. Your pages open and save as always, but no version of them is kept and nothing is backed up.`, issues };
 }
 
 /** How the sync stands, in the words the status bar and Settings use (backup/sync-state.ts), with the pages two computers changed. */
 function sync({ health, notes, remote = null, backup = null, clashes, now }: HealthInput): Section {
-  if (health.history.trouble) return damagedHistory(health.history.trouble.what, health.history.inBackup ?? false);
+  if (health.history.trouble) return damagedHistory(health.history.trouble, health.history.inBackup ?? false);
   const copies = health.conflicts.filter(fromOtherComputer);
   const issues = copies.map((copy) => copyIssue(copy, notes, clashes, "Two computers changed the same lines."));
   const waiting = issues.filter((issue) => issue.choose).length;

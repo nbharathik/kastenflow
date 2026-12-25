@@ -137,6 +137,7 @@ mod tests {
             words: 0,
             props,
             locked: false,
+            opens: None,
             children_order: Vec::new(),
         }
     }
