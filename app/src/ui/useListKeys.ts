@@ -273,6 +273,8 @@ export class ListKeys {
         const act = options.actions?.[command.action];
         const ids = this.subjects();
         if (!act || ids.length === 0) return false;
+        // Ctrl+K is search everywhere; it means "everything for these" only while the bar for picked rows says so.
+        if (command.action === "all" && this.state.picked.size === 0) return false;
         act(ids);
         return true;
       }
