@@ -62,8 +62,9 @@ pub fn day_word(text: &str) -> Option<&'static str> {
 }
 
 /// The days a word covers as of `today`, weeks starting on `week_start`
-/// (1 Monday, 0 Sunday, 6 Saturday). The last and next days are counted
-/// from today and hold it. `overdue` is every day before today: what is done
+/// (1 Monday, 0 Sunday, 6 Saturday). The last 7 days are seven days,
+/// today the last of them; the next 7 are today and the seven that follow, so
+/// that what is due in a week is among them. `overdue` is every day before today: what is done
 /// is never overdue, which whoever asks has to see to.
 pub fn span(word: &str, today: &str, week_start: i64) -> Option<DateRange> {
     let now = Day::parse(today)?;
@@ -91,8 +92,8 @@ pub fn span(word: &str, today: &str, week_start: i64) -> Option<DateRange> {
         "tomorrow" => days(1, 1),
         "this-week" => days(-into, 6 - into),
         "last-week" => days(-into - 7, -into - 1),
-        "last-7-days" => days(-7, 0),
-        "last-30-days" => days(-30, 0),
+        "last-7-days" => days(-6, 0),
+        "last-30-days" => days(-29, 0),
         "next-7-days" => days(0, 7),
         "this-month" => months(year, month)?,
         "last-month" if month == 1 => months(year - 1, 12)?,

@@ -120,7 +120,7 @@ describe("comparing three papers without AI", () => {
     const d = within(await dialog());
     await d.findByRole("list", { name: "Papers" });
     fireEvent.click(d.getByRole("button", { name: "Create comparison page" }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Made “Comparison:/)));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Made “Comparison:/), expect.objectContaining({ label: "Undo" })));
     const text = await made("Comparison: Vaswani et al., 2017; Devlin and Chang, 2019; Brown, 2020");
     const rows = text.split("\n").filter((l) => l.startsWith("|"));
     expect(rows[0]).toBe("| Paper | Question | Method | Evidence | Limitations | Relevance |");
@@ -149,7 +149,7 @@ describe("comparing three papers without AI", () => {
     fireEvent.click(d.getAllByRole("button", { name: /^Evidence: 2 of 2 highlights$/ })[0]!);
     fireEvent.click(d.getByRole("checkbox", { name: /Use the highlight on page 7/ }));
     fireEvent.click(d.getByRole("button", { name: "Create outline" }));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Made “Outline:/)));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Made “Outline:/), expect.objectContaining({ label: "Undo" })));
     const text = await made("Outline: Vaswani et al., 2017; Devlin and Chang, 2019");
     expect(text).toContain("## Vaswani et al., 2017: Attention is all you need");
     expect(text).toContain("> The Transformer relies entirely on attention.");

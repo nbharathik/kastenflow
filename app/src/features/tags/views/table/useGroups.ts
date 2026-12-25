@@ -94,7 +94,11 @@ export function useGroups(tag: string, view: TagView, schema: TagSchema | null, 
     for (const group of groups) {
       const all = members.get(group.id) ?? [];
       const calcs: Record<string, string> = {};
-      for (const { column, fn, kind } of calced) calcs[column.key] = calcText(fn, calculate(fn, all, column.key, kind));
+      for (const { column, fn, kind } of calced) {
+        const result = calculate(fn, all, column.key, kind);
+        // A group with nothing to calculate stays empty: "Sum" alone says nothing.
+        if (result.value !== null) calcs[column.key] = calcText(fn, result);
+      }
       const collapsed = shut.has(key(group.id));
       items.push({ id: group.id, label: group.label, count: all.length, collapsed, calcs });
       if (collapsed) continue;

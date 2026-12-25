@@ -30,6 +30,8 @@ export interface SettingEntry {
   /** Drawn only when something makes it relevant (a remote is set, an update
    * is possible): shown on the page, but search does not count it. */
   quiet?: boolean;
+  /** Drawn, and found, only while this holds: the computer can do it. */
+  when?: () => boolean;
 }
 
 export { ENTRIES };
@@ -61,7 +63,7 @@ export interface Found {
 /** Whether a search counts the entry: it is drawn in this app (desktop or
  * browser preview) and not only when something makes it relevant. */
 export function isOffered(entry: SettingEntry, desktop: boolean): boolean {
-  if (entry.quiet) return false;
+  if (entry.quiet || entry.when?.() === false) return false;
   return entry.only === undefined || (entry.only === "desktop") === desktop;
 }
 
