@@ -64,7 +64,7 @@ use locks::Writing;
 pub(crate) use log::COPY_OF;
 pub use log::CommitInfo;
 pub(crate) use mend::{Found, find};
-pub(crate) use moved::MOVED_FROM;
+pub(crate) use moved::{MOVED_FROM, page_id};
 pub use named::{LABEL_MAX, clean_label};
 pub(crate) use notes_changed::{Edited, NoteChange, Reader};
 pub use packing::Packed;

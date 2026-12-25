@@ -10,8 +10,7 @@ use serde::Serialize;
 use super::Kasten;
 use super::restore::{PutBack, VaultRestore, when};
 use crate::error::{Error, Result};
-use crate::frontmatter::{Front, split};
-use crate::history::{Actor, History};
+use crate::history::{Actor, History, page_id};
 use crate::time::Instant;
 
 /// What taking a project back to an earlier day would do.
@@ -34,9 +33,7 @@ pub struct ProjectBack {
 
 /// The id a page's own header gives it.
 fn id_in(history: &History, rev: &str, path: &str) -> Option<String> {
-    let bytes = history.blob_at(rev, path).ok()??;
-    let text = crate::note_text::decode(bytes)?;
-    Front::text(&Front::read(split(&text.0).prefix).id).filter(|id| !id.is_empty())
+    page_id(history.blob_at(rev, path).ok()??)
 }
 
 /// Whether `path` is the page `page`, one of its companion files or in its

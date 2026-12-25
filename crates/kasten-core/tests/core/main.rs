@@ -237,6 +237,7 @@ mod related;
 mod remote;
 mod rename;
 mod rename_rollback;
+mod renamed_page_history;
 mod replace;
 mod replace_refusals;
 mod replace_within;
