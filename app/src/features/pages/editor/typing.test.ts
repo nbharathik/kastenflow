@@ -75,9 +75,13 @@ describe("links typed out", () => {
   };
 
   it("an address is a link, without the mark after it", () => {
-    expect(typed("see https://a.org/x_y, and (https://b.org/q?a=1). End")).toBe("see <https://a.org/x_y>, and (<https://b.org/q?a=1>). End\n");
+    expect(typed("see https://a.org/x_y, and (https://b.org/q?a=1). End")).toBe("see https://a.org/x_y, and (https://b.org/q?a=1). End\n");
     expect(links()).toEqual(["https://a.org/x_y>https://a.org/x_y", "https://b.org/q?a=1>https://b.org/q?a=1"]);
     expect(typed("go to https://a.org/x now")).toBe("go to https://a.org/x now\n");
+    // `,b` typed on to an address is part of it, in the page as in the file.
+    editor.open("<https://a.org/x>,b\n").caret("b", true).type("c");
+    expect(editor.save()).toBe("https://a.org/x,bc\n");
+    expect(links()).toEqual(["https://a.org/x,bc>https://a.org/x,bc"]);
   });
 
   it("an address goes where it says after a change, and ends where a space is typed", () => {

@@ -7,7 +7,7 @@ import { Fragment, Slice, type Node, type ResolvedPos, type Schema } from "@milk
 
 import { isTitle } from "../blocks/titles";
 
-const isList = (node: Node | null | undefined) => node?.type.name === "bullet_list" || node?.type.name === "ordered_list";
+export const isList = (node: Node | null | undefined) => node?.type.name === "bullet_list" || node?.type.name === "ordered_list";
 
 /** Blocks as a slice for a caret at `$from`. */
 export function fitted(content: Fragment, $from: ResolvedPos): Slice {
@@ -17,9 +17,13 @@ export function fitted(content: Fragment, $from: ResolvedPos): Slice {
   const line = (node: Node) => (node.type.name === "paragraph" && node.content.size > 0 ? 1 : 0);
   // One heading or paragraph into a line that has words: only its words.
   if (content.childCount === 1 && first.isTextblock && !first.type.spec.code) return new Slice(content, line(first) || $from.parent.content.size > 0 ? 1 : 0, line(first) || $from.parent.content.size > 0 ? 1 : 0);
-  // A list into an item: its items go on after this one.
+  // A list into an item: its items go on after this one. When the item has words, an empty item takes their place in what is pasted.
   const inItem = $from.depth > 1 && $from.node(-1).type.name === "list_item" && $from.index(-1) === 0;
-  if (inItem && isList(first) && content.childCount === 1 && first.firstChild?.firstChild?.type.name === "paragraph") return new Slice(content, 3, 1);
+  if (inItem && isList(first) && content.childCount === 1 && first.firstChild?.firstChild?.type.name === "paragraph") {
+    const { paragraph, list_item } = first.type.schema.nodes;
+    const all = $from.parentOffset > 0 ? first.copy(Fragment.from(list_item!.create(null, paragraph!.create())).append(first.content)) : first;
+    return new Slice(Fragment.from(all), 3, 1);
+  }
   return new Slice(content, $from.parent.content.size > 0 ? line(first) : 0, $from.parentOffset < $from.parent.content.size ? line(last) : 0);
 }
 

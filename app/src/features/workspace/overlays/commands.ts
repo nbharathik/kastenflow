@@ -255,6 +255,8 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
       ["/", "Insert any block"],
       ["Ctrl+F", "Find in the page"],
       ["Ctrl+Alt+F", "Find and replace"],
+      ["Ctrl+Shift+V", "Paste the words alone"],
+      ["Esc, then Tab", "Leave the text"],
     ],
   },
   {
@@ -281,12 +283,13 @@ export const EDITOR_SHORTCUTS: { title: string; rows: [string, string][] }[] = [
     rows: [
       ["# ## ### + space", "Headings"],
       ["- or 1. + space", "Lists"],
-      ["[] + space", "To-do"],
+      ["[] or [x] + space", "To-do, open or done"],
       ["> + space", "Toggle"],
       ['" + space', "Quote"],
       ["---", "Divider"],
       ["```", "Code block"],
-      ["-> <- =>", "→ ← ⇒"],
+      ["==words==", "Highlight"],
+      ["-> <- <-> =>", "→ ← ↔ ⇒"],
     ],
   },
   {

@@ -141,6 +141,8 @@ export const notionKeymap = $prose((ctx) => {
         keydown: (view, event) => {
           // Keys of an input method's composition are its own (Enter confirms a word).
           if (composing(event)) return false;
+          // Escape and then Tab leaves the text everywhere, a list too, where Tab would else move the picked item in.
+          if (event.key === "Tab" && view.state.selection instanceof NodeSelection && !view.state.selection.node.isInline) return true;
           handle ??= keydownHandler({ ...bindings(ctx), "Mod-/": (_s, _d, v) => (v ? openMenuHere(v) : false) });
           const used = guardSelectedBlock(view, event) || handle(view, event);
           // Returning true only stops ProseMirror; the browser's own action must stop too.
