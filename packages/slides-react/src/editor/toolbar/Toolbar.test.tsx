@@ -1,15 +1,19 @@
 import type { Element } from "@kasten-slides/wasm";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chromeOf } from "../chrome/chrome.ts";
 import { shape, textBox } from "../factory.ts";
 import { button, click, isDisabled, nextFrame, openEditor, row } from "../menus/testing.ts";
 import { Toolbar } from "./Toolbar.tsx";
 
+beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
-async function setup() {
+/** `formatting` is the choice in the View menu that makes the row follow what is picked. */
+async function setup(formatting = false) {
   const editor = await openEditor();
+  chromeOf(editor.ui).setFormatBar(formatting);
   render(<Toolbar session={editor.session} ui={editor.ui} />);
   return editor;
 }
@@ -21,23 +25,33 @@ function barNames(): string[] {
     .map((b) => (b.getAttribute("aria-label") ?? "").replace(/^(Undo|Redo) .*/, "$1"));
 }
 
+/** The row as it always stands. */
+const ROW = ["Undo", "Redo", "Text box", "Picture", "Shape", "Icon", "Table", "Chart", "Diagram", "More to insert", "Layout", "Theme", "Design ideas"];
+
 describe("the toolbar", () => {
-  it("has the tools for the slide, in order, when nothing is selected, and is a toolbar", async () => {
+  it("has what goes on the slide, in words, and the slide's own at the right, and is a toolbar", async () => {
     const { session } = await setup();
     act(() => session.select([]));
-    expect(barNames()).toEqual(["Undo", "Redo", "Paint format", "Zoom", "Insert gallery…", "Select", "Text box", "Image", "Shape", "Line", "Background", "Layout", "Theme", "Transition", "Format options"]);
+    expect(barNames()).toEqual(ROW);
     // The groups are named for a screen reader.
-    for (const group of ["History", "Zoom", "Insert", "Slide"]) expect(screen.getByRole("group", { name: group }), group).toBeTruthy();
+    for (const group of ["History", "Insert", "Slide"]) expect(screen.getByRole("group", { name: group }), group).toBeTruthy();
   });
 
-  it("swaps to the tools for a text box when one is selected, and leaves out what does not apply", async () => {
+  it("stays as it is whatever is picked", async () => {
     const { session } = await setup();
+    act(() => void session.elements.insert([textBox({ x: 40, y: 40, w: 300, h: 60 }, "Words")]));
+    expect(session.state.selection).toHaveLength(1);
+    expect(barNames()).toEqual(ROW);
+  });
+
+  it("swaps to the tools for a text box when the person wants formatting there, and leaves out what does not apply", async () => {
+    const { session } = await setup(true);
     act(() => {
       const [id] = session.elements.insert([textBox({ x: 40, y: 40, w: 300, h: 60 }, "Words")]) as [string];
       session.select([id]);
     });
     expect(barNames()).toEqual([
-      "Undo", "Redo", "Paint format", "Zoom",
+      "Undo", "Redo", "Paint format",
       "Text style", "Font", "Decrease font size", "Font sizes", "Increase font size",
       "Bold", "Italic", "Underline", "Strikethrough", "Text colour", "Highlight colour", "Insert link",
       "Align", "Line and paragraph spacing", "Bulleted list", "Numbered list", "Bullets and numbering", "Decrease indent", "Increase indent", "Clear formatting",
@@ -51,16 +65,16 @@ describe("the toolbar", () => {
   });
 
   it("keeps the font and the paragraph out of the bar for a picture, which has no words", async () => {
-    const { session } = await setup();
+    const { session } = await setup(true);
     act(() => {
       const [id] = session.elements.insert([{ type: "image", id: "", src: "assets/x.png", x: 0, y: 0, w: 100, h: 100 } as Element]) as [string];
       session.select([id]);
     });
-    expect(barNames()).toEqual(["Undo", "Redo", "Paint format", "Zoom", "Border colour", "Border weight", "Border dash", "Shadow", "Opacity", "Order", "Align objects", "Animate", "Format options"]);
+    expect(barNames()).toEqual(["Undo", "Redo", "Paint format", "Border colour", "Border weight", "Border dash", "Shadow", "Opacity", "Order", "Align objects", "Animate", "Format options"]);
   });
 
   it("comes back to the insert tools when the selection is cleared", async () => {
-    const { session } = await setup();
+    const { session } = await setup(true);
     act(() => {
       const [id] = session.elements.insert([textBox({ x: 40, y: 40, w: 300, h: 60 }, "Words")]) as [string];
       session.select([id]);
@@ -72,7 +86,8 @@ describe("the toolbar", () => {
   });
 
   it("opens the format options from the button at its right edge, and shows them open", async () => {
-    const { ui } = await setup();
+    const { session, ui } = await setup(true);
+    act(() => void session.elements.insert([shape("rect", { x: 10, y: 10, w: 50, h: 50 })]));
     expect(button("Format options").getAttribute("aria-pressed")).toBe("false");
     click(button("Format options"));
     expect(ui.state.panel).toBe("format");
@@ -82,13 +97,13 @@ describe("the toolbar", () => {
   it("does not take the focus from a text box: its buttons are marked and the mouse leaves the focus", async () => {
     await setup();
     for (const b of within(screen.getByRole("toolbar")).getAllByRole("button")) expect(b.hasAttribute("data-ks-keep-focus"), b.getAttribute("aria-label") ?? "").toBe(true);
-    const pressed = fireEvent.mouseDown(button("Select"));
+    const pressed = fireEvent.mouseDown(button("Table"));
     // fireEvent returns false when a handler called preventDefault, which is what keeps the focus where it is.
     expect(pressed).toBe(false);
   });
 });
 
-describe("undo, redo and zoom", () => {
+describe("undo, redo and the menus", () => {
   it("say what they would undo, and are on only when there is something to do", async () => {
     const { session } = await setup();
     expect(isDisabled(button(/^Undo/))).toBe(true);
@@ -103,34 +118,19 @@ describe("undo, redo and zoom", () => {
     expect(session.slide.elements.some((e) => e.type === "shape")).toBe(true);
   });
 
-  it("shows Fit, then the zoom picked from the menu, and checks it", async () => {
-    const { ui } = await setup();
-    expect(button("Zoom").textContent).toBe("Fit");
-    click(button("Zoom"));
-    expect(row(/^Fit/).getAttribute("aria-checked")).toBe("true");
-    click(row("150%"));
-    expect(ui.state.zoom).toBe(1.5);
-    expect(button("Zoom").textContent).toBe("150%");
-    click(button("Zoom"));
-    expect(row("150%").getAttribute("aria-checked")).toBe("true");
-    click(row(/^Fit/));
-    expect(button("Zoom").textContent).toBe("Fit");
-  });
-
   it("closes the menu on a second click on the button", async () => {
     await setup();
-    click(button("Zoom"));
+    click(button("Picture"));
     expect(screen.getByRole("menu")).toBeTruthy();
-    fireEvent.pointerDown(button("Zoom"));
-    click(button("Zoom"));
+    fireEvent.pointerDown(button("Picture"));
+    click(button("Picture"));
     expect(screen.queryByRole("menu")).toBeNull();
   });
 });
 
 describe("what goes on the slide", () => {
-  it("marks the tool in use, and the text box button puts a box on the slide instead of arming a tool", async () => {
+  it("puts a text box on the slide at once instead of arming a tool", async () => {
     const { session } = await setup();
-    expect(button("Select").getAttribute("aria-pressed")).toBe("true");
     const before = session.slide.elements.length;
     click(button("Text box"));
     expect(session.state.tool).toBe("select");
@@ -170,11 +170,12 @@ describe("what goes on the slide", () => {
 
   it("arms a line, an arrow or a connector, and opens the image sources", async () => {
     const { session, ui } = await setup();
-    click(button("Line"));
+    click(button("More to insert"));
+    click(row("Line"));
     click(row(/^Curved arrow connector/));
     expect(session.state.tool).toBe("arrow:curved");
-    expect(button("Line").getAttribute("aria-pressed")).toBe("true");
-    click(button("Image"));
+    expect(button("More to insert").getAttribute("aria-pressed")).toBe("true");
+    click(button("Picture"));
     click(row(/^Image from the gallery/));
     expect(ui.state.galleryOpen).toBe(true);
   });
@@ -189,28 +190,26 @@ describe("the slide's own buttons", () => {
     expect(session.slide.layout).toBe("two-columns");
     click(button("Layout"));
     expect(row("Two columns").getAttribute("aria-checked")).toBe("true");
-    expect(screen.getAllByRole("menuitemcheckbox").length).toBe(session.deck.theme.layouts.length);
+    // One row for each layout, and the choice at their end.
+    expect(screen.getAllByRole("menuitemcheckbox").length).toBe(session.deck.theme.layouts.length + 1);
   });
 
-  it("open the themes panel, and the transitions panel, and show them open", async () => {
+  it("open the themes panel, and the design ideas, and show them open", async () => {
     const { ui } = await setup();
     expect(button("Theme").getAttribute("aria-pressed")).toBe("false");
     click(button("Theme"));
     expect(ui.state.panel).toBe("themes");
     expect(button("Theme").getAttribute("aria-pressed")).toBe("true");
-    click(button("Transition"));
-    expect(ui.state.panel).toBe("transitions");
+    click(button("Design ideas"));
+    expect(ui.state.panel).toBe("ideas");
     expect(button("Theme").getAttribute("aria-pressed")).toBe("false");
-    expect(button("Transition").getAttribute("aria-pressed")).toBe("true");
-    click(button("Transition"));
+    expect(button("Design ideas").getAttribute("aria-pressed")).toBe("true");
+    click(button("Design ideas"));
     expect(ui.state.panel).toBeNull();
   });
 
-  it("open the background dialog, and the dialog of layouts from the end of the layout list", async () => {
+  it("open the dialog of layouts from the end of the layout list", async () => {
     const { ui } = await setup();
-    click(button("Background"));
-    expect(ui.state.dialog).toBe("background");
-    ui.openDialog(null);
     click(button("Layout"));
     click(row(/^Change layout/));
     expect(ui.state.dialog).toBe("layouts");
@@ -219,7 +218,7 @@ describe("the slide's own buttons", () => {
 
 describe("tooltips", () => {
   it("come from the toolbar itself, with the keys, after a short wait, so the row cannot clip them", async () => {
-    const { session } = await setup();
+    const { session } = await setup(true);
     act(() => {
       const [id] = session.elements.insert([textBox({ x: 40, y: 40, w: 300, h: 60 }, "Words")]) as [string];
       session.select([id]);
@@ -243,37 +242,36 @@ describe("tooltips", () => {
 describe("the keyboard", () => {
   it("goes from button to button with Left and Right, skipping what is off", async () => {
     await setup();
-    button("Select").focus();
-    fireEvent.keyDown(button("Select"), { key: "ArrowRight" });
+    button("Picture").focus();
+    fireEvent.keyDown(button("Picture"), { key: "ArrowRight" });
+    expect(document.activeElement).toBe(button("Shape"));
+    fireEvent.keyDown(button("Shape"), { key: "ArrowLeft" });
+    fireEvent.keyDown(button("Picture"), { key: "ArrowLeft" });
     expect(document.activeElement).toBe(button("Text box"));
+    // Before it, Undo and Redo are off, and so cannot be reached.
     fireEvent.keyDown(button("Text box"), { key: "ArrowLeft" });
-    expect(document.activeElement).toBe(button("Select"));
-    // The gallery's plus comes first in the group; before it, Undo and Redo are off, and so cannot be reached: the first button that can is the zoom.
-    fireEvent.keyDown(button("Select"), { key: "ArrowLeft" });
-    expect(document.activeElement).toBe(button("Insert gallery…"));
-    fireEvent.keyDown(button("Insert gallery…"), { key: "ArrowLeft" });
-    expect(document.activeElement).toBe(button("Zoom"));
+    expect(document.activeElement).toBe(button("Text box"));
   });
 
   it("opens a dropdown with the keyboard so that its first row is ready, and gives the focus back", async () => {
     await setup();
-    button("Zoom").focus();
+    button("Picture").focus();
     // A click made by the keyboard has no detail.
-    fireEvent.click(button("Zoom"));
+    fireEvent.click(button("Picture"));
     await nextFrame();
-    expect(document.activeElement).toBe(row(/^Fit/));
+    expect(document.activeElement).toBe(row(/^Image from computer/));
     fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(row("50%"));
+    expect(document.activeElement).toBe(row(/^Image from the gallery/));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(document.activeElement).toBe(button("Zoom"));
+    expect(document.activeElement).toBe(button("Picture"));
   });
 
   it("keeps a key pressed in an open dropdown from the editor's shortcuts", async () => {
     const { session } = await setup();
     act(() => void session.elements.insert([shape("rect", { x: 10, y: 10, w: 50, h: 50 })]));
-    button("Zoom").focus();
-    fireEvent.click(button("Zoom"));
+    button("Picture").focus();
+    fireEvent.click(button("Picture"));
     await nextFrame();
     const seen = vi.fn();
     document.body.addEventListener("keydown", seen);
@@ -324,26 +322,21 @@ describe("a window too narrow for the groups", () => {
     };
   }
 
-  it("sends the slide's own buttons into a more menu, and takes them back when there is room", async () => {
+  it("gives up the words first, and then has all but the first tools in More", async () => {
     const layout = withLayout();
     try {
       await setup();
-      expect(screen.queryByRole("button", { name: "More tools" })).toBeNull();
-      expect(button("Theme")).toBeTruthy();
-      // Four groups of 150 do not fit in 500, with the room the bar keeps for its own button and the format options.
-      await layout.resize(500);
-      expect(screen.queryByRole("button", { name: "Theme" })).toBeNull();
-      expect(button("Select")).toBeTruthy();
-      expect(button("Format options")).toBeTruthy();
-      click(button("More tools"));
-      const more = screen.getByRole("dialog", { name: "More tools" });
-      expect(within(more).getByRole("button", { name: "Theme" })).toBeTruthy();
-      expect(within(more).queryByRole("button", { name: "Select" })).toBeNull();
-      // A button in the menu works as it does in the bar.
-      click(within(more).getByRole("button", { name: "Background" }));
-      await layout.resize(1000);
-      expect(screen.queryByRole("button", { name: "More tools" })).toBeNull();
-      expect(button("Theme")).toBeTruthy();
+      const bar = screen.getByRole("toolbar");
+      await layout.resize(1200);
+      expect(bar.dataset.room).toBe("words");
+      await layout.resize(800);
+      expect(bar.dataset.room).toBe("icons");
+      expect(barNames()).toEqual(ROW);
+      await layout.resize(400);
+      expect(barNames()).toEqual(["Undo", "Redo", "Text box", "Picture", "Shape", "More to insert", "Layout", "Theme", "Design ideas"]);
+      click(button("More to insert"));
+      click(row(/^Data/));
+      expect(row(/^Table/)).toBeTruthy();
     } finally {
       layout.restore();
     }
@@ -352,14 +345,14 @@ describe("a window too narrow for the groups", () => {
   it("keeps the first groups and the format options in the bar however narrow it is, and goes from the last group first", async () => {
     const layout = withLayout();
     try {
-      const { session } = await setup();
+      const { session } = await setup(true);
       act(() => {
         const [id] = session.elements.insert([textBox({ x: 40, y: 40, w: 300, h: 60 }, "Words")]) as [string];
         session.select([id]);
       });
-      // History, zoom, font, text style, paragraph, shape style and arrange: seven groups of 150.
-      await layout.resize(760);
-      // Room for 760 - 16 - 30 = 714 minus the more button: four groups.
+      // History, font, text style, paragraph, shape style and arrange: six groups of 150.
+      await layout.resize(610);
+      // Room for 610 - 16 - 30 = 564 minus the more button: three groups.
       expect(screen.queryByRole("button", { name: "Animate" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Fill colour" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Align" })).toBeNull();
@@ -367,7 +360,6 @@ describe("a window too narrow for the groups", () => {
       expect(button("Font")).toBeTruthy();
       await layout.resize(100);
       expect(button(/^Undo/)).toBeTruthy();
-      expect(button("Zoom")).toBeTruthy();
       expect(button("Font")).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Bold" })).toBeNull();
       expect(button("Format options")).toBeTruthy();

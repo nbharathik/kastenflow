@@ -109,7 +109,7 @@ describe("Presenting keys", () => {
     const kit = await mountDialogs({ dialog: null });
     act(() => void (kit.ui.actions = { present: vi.fn() }));
     render(<SlideshowButton session={kit.session} ui={kit.ui} />);
-    click(screen.getByRole("button", { name: "Slideshow options" }));
+    click(screen.getByRole("button", { name: "Ways to present" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Keys while presenting…" }));
     expect(kit.ui.state.dialog).toBe("presenting");
     const card = await screen.findByRole("dialog", { name: "Presenting" });

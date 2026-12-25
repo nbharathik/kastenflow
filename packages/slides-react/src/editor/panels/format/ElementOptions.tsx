@@ -9,6 +9,7 @@ import { CompositeSections } from "./composites/CompositeSections.tsx";
 import { PageSourceSection } from "./composites/PageSourceSection.tsx";
 import { FillSection } from "./FillSection.tsx";
 import { ImageSection } from "./ImageSection.tsx";
+import { OpacitySection } from "./OpacitySection.tsx";
 import { PositionSection } from "./PositionSection.tsx";
 import { RadiusSection } from "./RadiusSection.tsx";
 import { ShadowSection } from "./ShadowSection.tsx";
@@ -27,6 +28,7 @@ const APPLIES = {
   radius: (e: Element) => e.type === "shape" && e.shape === "roundRect",
   shadow: (e: Element) => e.type === "shape" || e.type === "text" || e.type === "image" || isLine(e),
   arrows: isLine,
+  opacity: (e: Element) => e.type === "shape" || e.type === "text" || isLine(e),
   text: (e: Element) => textOf(e) !== null,
   image: (e: Element) => e.type === "image",
   table: (e: Element) => e.type === "table",
@@ -44,6 +46,7 @@ export function ElementOptions({ session, ui, elements, theme }: SectionProps) {
   const radius = section(APPLIES.radius);
   const shadow = section(APPLIES.shadow);
   const arrows = section(APPLIES.arrows);
+  const opacity = section(APPLIES.opacity);
   const text = section(APPLIES.text);
   const image = section(APPLIES.image);
   const table = section(APPLIES.table);
@@ -55,17 +58,19 @@ export function ElementOptions({ session, ui, elements, theme }: SectionProps) {
       <AnimationSection {...all} />
       <CompositeSections {...all} />
       {fromPage ? <PageSourceSection {...fromPage} /> : null}
-      <SizeSection {...all} />
-      <PositionSection {...all} />
-      {fill ? <FillSection {...fill} /> : null}
-      {border ? <BorderSection {...border} /> : null}
-      {radius ? <RadiusSection {...radius} /> : null}
-      {shadow ? <ShadowSection {...shadow} /> : null}
-      {arrows ? <ArrowsSection {...arrows} /> : null}
+      {/* What the thing is made of comes first, then how it looks, and where it stands last. */}
       {text ? <TextSection {...text} /> : null}
       {image ? <ImageSection {...image} /> : null}
       <CodePictureSection {...all} />
       {table ? <TableSection {...table} /> : null}
+      {fill ? <FillSection {...fill} /> : null}
+      {border ? <BorderSection {...border} /> : null}
+      {arrows ? <ArrowsSection {...arrows} /> : null}
+      {radius ? <RadiusSection {...radius} /> : null}
+      {shadow ? <ShadowSection {...shadow} /> : null}
+      {opacity ? <OpacitySection {...opacity} /> : null}
+      <SizeSection {...all} />
+      <PositionSection {...all} />
       <AccessSection {...all} />
     </>
   );
