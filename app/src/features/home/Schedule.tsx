@@ -60,7 +60,7 @@ export function Schedule() {
   const meetingRows = (list: readonly Meeting[], past = false) =>
     list.map((m) => {
       const here = m.start <= now && m.end > now && m.end !== m.start;
-      const caption = here ? "Now" : day.next?.meeting === m ? `Next up · ${inWords(day.next.minutes)}` : null;
+      const caption = here ? "Now" : day.next?.meeting === m ? `Next up, ${inWords(day.next.minutes)}` : null;
       return <EventRow key={m.part.key} meeting={m} past={past} caption={caption} />;
     });
   const todoRow = (t: (typeof day.due)[number]) => <TodoRow key={keys.get(t.row)} row={t.row} today={today} showPage where="project" timed />;

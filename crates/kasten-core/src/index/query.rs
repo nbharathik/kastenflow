@@ -299,15 +299,31 @@ impl Index {
         Ok(found)
     }
 
-    /// Paths of notes with a link to `title`.
+    /// Paths of notes with a link to `title`, in their text or a property.
     pub fn linking(&self, title: &str) -> Result<Vec<String>> {
+        let key = title.trim().to_lowercase();
         let mut stmt = self.conn.prepare_cached(
             "SELECT DISTINCT n.path FROM links l JOIN notes n ON n.num = l.num WHERE l.target = ?1",
         )?;
-        let rows = stmt.query_map([title.trim().to_lowercase()], |r| r.get(0))?;
-        let mut found: Vec<String> = rows.collect::<std::result::Result<_, _>>()?;
-        scope::sift(&mut found, |each| each);
-        Ok(found)
+        let rows = stmt.query_map([&key], |r| r.get(0))?;
+        let mut out = rows.collect::<std::result::Result<Vec<String>, _>>()?;
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT path, props FROM notes WHERE instr(props, '[[') > 0")?;
+        let mut rows = stmt.query([])?;
+        while let Some(row) = rows.next()? {
+            let props: String = row.get(1)?;
+            if serde_json::from_str(&props)
+                .is_ok_and(|props| crate::links::relations::names(&props, &key))
+            {
+                let path = row.get(0)?;
+                if !out.contains(&path) {
+                    out.push(path);
+                }
+            }
+        }
+        scope::sift(&mut out, |each| each);
+        Ok(out)
     }
 
     /// Every to-do outside templates, by note and line.

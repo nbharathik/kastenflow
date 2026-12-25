@@ -85,11 +85,11 @@ function AgentLine({ session, trustedUntil }: { session: DigestSession; trustedU
   const until = useStillTrusted(trustedUntil);
   return (
     <li className="kasten-agent-row is-line">
-      <button type="button" data-rove="" className={`kasten-agent-oneline${until ? " is-trusted" : ""}`} title={`${session.client} · ${changeLine(session)}${until ? ` · ${trustedWords(until)}` : ""}`} aria-label={`See ${session.client} in History`} onClick={() => showSession(session.id)}>
+      <button type="button" data-rove="" className={`kasten-agent-oneline${until ? " is-trusted" : ""}`} title={`${session.client}, ${changeLine(session)}${until ? `, ${trustedWords(until)}` : ""}`} aria-label={`See ${session.client} in History`} onClick={() => showSession(session.id)}>
         <ClientBadge client={session.client} />
         <span className="kasten-agent-oneline-text">
           {changeLine(session)}
-          {waiting && ` · ${waiting}`}
+          {waiting && `, ${waiting}`}
         </span>
         <TrustedMark until={until} />
       </button>
@@ -151,7 +151,7 @@ function AgentRow({ session, trustedUntil, onTrust, onChanged }: AgentRowProps) 
         {changeLine(session)}
         {waiting && (
           <>
-            {" · "}
+            {", "}
             <span className="kasten-agent-waiting">{waiting}</span>
           </>
         )}

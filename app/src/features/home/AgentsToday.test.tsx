@@ -130,7 +130,7 @@ describe("Home's Agents today", () => {
     useClient([digest([session({ id: "A", client: "agent-a" }), session({ id: "B", client: "agent-b", proposalsWaiting: 1 }), session({ id: "C", client: "agent-c", proposalsWaiting: 3 })])]);
     render(<AgentsToday />);
     const card = await screen.findByRole("region", { name: "Agents today" });
-    await within(card).findByText("3 agents · 9 changes · 4 waiting for you");
+    await within(card).findByText("3 agents, 9 changes, 4 waiting for you");
     const order = within(card)
       .getAllByRole("button", { name: /^See .* in History$/ })
       .map((b) => b.getAttribute("aria-label"));

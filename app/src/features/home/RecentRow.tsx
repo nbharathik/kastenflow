@@ -41,7 +41,7 @@ export const RecentRow = memo(function RecentRow({ item, project, two = false }:
         detail={
           <>
             <HiddenMark path={item.path} />
-            {project && `${project} · `}
+            {project && `${project}, `}
             {time}
           </>
         }
