@@ -106,12 +106,13 @@ fn names_version_of(commit: &git2::Commit, path: &str) -> bool {
         && trailer(message, "Kasten-Version-Of:").as_deref() == Some(path)
 }
 
-fn entry_id(tree: &git2::Tree, path: &str) -> Option<Oid> {
+pub(super) fn entry_id(tree: &git2::Tree, path: &str) -> Option<Oid> {
     tree.get_path(Path::new(path)).ok().map(|e| e.id())
 }
 
 impl History {
-    /// Commits newest first; with a path, only those that changed it.
+    /// Commits newest first; with a path, only those that changed it. A deck
+    /// that was moved keeps the entries from where it was before.
     pub fn log(&self, path: Option<&str>, limit: usize) -> Result<Vec<CommitInfo>> {
         let repo = self.repo();
         let mut walk = repo.revwalk()?;
@@ -121,19 +122,16 @@ impl History {
         // Commits in the same second keep their order: parents after children.
         walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
         let mut out = Vec::new();
+        let mut file = path.map(super::moved::Follow::new);
         for id in walk {
             if out.len() >= limit {
                 break;
             }
             let commit = repo.find_commit(id?)?;
-            if let Some(path) = path {
-                let now = entry_id(&commit.tree()?, path);
-                let before = match commit.parent(0) {
-                    Ok(parent) => entry_id(&parent.tree()?, path),
-                    Err(_) => None,
-                };
+            if let Some(file) = &mut file {
                 // A commit that only names the file's version changes nothing in it, and is listed all the same.
-                if now == before && !names_version_of(&commit, path) {
+                let named = names_version_of(&commit, &file.path);
+                if !file.step(&commit)? && !named {
                     continue;
                 }
             }

@@ -135,9 +135,12 @@ impl Kasten {
         Ok(found)
     }
 
-    /// A file's text at a commit.
+    /// A file's text at a commit; a deck's from where it was then, when it was moved since.
     pub fn file_at(&self, rev: &str, path: &str) -> Result<Option<String>> {
         match self.history.get() {
+            Some(history) if path.ends_with(".deck") => {
+                history.file_at(rev, &history.path_at(rev, path)?)
+            }
             Some(history) => history.file_at(rev, path),
             None => Ok(None),
         }

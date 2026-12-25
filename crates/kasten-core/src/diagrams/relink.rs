@@ -29,7 +29,9 @@ pub(crate) fn retarget(body: &str, old: &str, new: &str, bare_follows: bool) -> 
         let inner = &body[span.clone()];
         let cut = inner.find(['|', '#']).unwrap_or(inner.len());
         let raw = &inner[..cut];
-        let target = raw.trim();
+        let written = raw.trim();
+        // In a table the `|` before an alias is written `\|`.
+        let target = written.strip_suffix('\\').unwrap_or(written).trim_end();
         let replacement = if target == old {
             new
         } else if bare_follows && target.eq_ignore_ascii_case(old_name) {
@@ -38,7 +40,7 @@ pub(crate) fn retarget(body: &str, old: &str, new: &str, bare_follows: bool) -> 
             continue;
         };
         let lead = &raw[..raw.len() - raw.trim_start().len()];
-        let trail = &raw[raw.trim_end().len()..];
+        let trail = &raw[lead.len() + target.len()..];
         out.push_str(&body[last..span.start]);
         out.push_str(lead);
         out.push_str(replacement);
@@ -52,7 +54,7 @@ pub(crate) fn retarget(body: &str, old: &str, new: &str, bare_follows: bool) -> 
     Some(out)
 }
 
-/// Rewrites the links in every page that named the diagram at `old`, which
+/// Rewrites the links in every page that named the diagram (or deck) at `old`, which
 /// is now at `new`. Returns the pages written; each is noted in `done` with
 /// the bytes it held, so that the caller can put them back if a later step of
 /// its op fails.
