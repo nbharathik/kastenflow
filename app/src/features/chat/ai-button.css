@@ -13,6 +13,10 @@
   pointer-events: none;
   transition: transform var(--motion-base) var(--ease-standard);
 }
+/* Less motion: it stands at its new place at once. */
+:root[data-motion-reduced] .kasten-ai-corner {
+  transition: none;
+}
 
 .kasten-ai-button {
   position: relative;
