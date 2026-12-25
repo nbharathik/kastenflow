@@ -70,6 +70,12 @@ they go together, or with tools' names for their arguments. Then call them with
   and a kanban view comes with its columns and counts. Moving a card to
   another column is `update_props` on its select property, such as
   `{"status": "Done"}`.
+- **A chart is a view too.** `set_tag_views` with
+  `{"name": "Spent", "type": "chart", "chart": "column", "group_by": "day",
+  "interval": "month", "measure": "sum", "value": "price", "color_by": "kind"}`:
+  `chart` is column, bar, line, area, pie, ring or number; without `measure` it
+  counts pages. `![[tags/expense.yaml#Spent]]` shows it in a page. Send all the
+  tag's views, the ones it has included.
 - **Brainstorm on boards.** For ideas, plans and comparisons, make cards
   (`create_note`, type `card`), then put them on a whiteboard:
   `create_board`, then `add_to_board` with `layout: "grid"` or
@@ -160,6 +166,11 @@ A page is Markdown, one block after another with a blank line between. Beside he
 - **A sub-page** is a page made with `create_note` and `parent`; write its `[[Title]]` where the reader should find it.
 
 Do not write the page's title as a heading: the page shows it already. Go down one heading level at a time.
+
+**A form for a tag** (a reading log, expenses, contacts) is a page with a `widget` of the kind `form`:
+first `form`, then `tag: reading-log`, an `ask: author` line for each property in order
+(`ask: author (required)`), `help:` with one line of help, and `body: yes` to ask for the text too. The
+person fills it in. To add entries yourself, create the pages with the tag and its properties.
 
 ## Building a dashboard page
 

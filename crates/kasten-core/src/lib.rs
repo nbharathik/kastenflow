@@ -36,6 +36,7 @@ mod copies;
 pub mod dates;
 pub mod days;
 pub mod deck;
+pub mod desk;
 pub mod diagrams;
 pub mod diff;
 mod engine;
@@ -176,8 +177,8 @@ pub use ops::{Kind, NewNote, Saved, create_note, save_body, set_meta, trash_note
 pub use rename::{Renamed, rename_note};
 pub use replace::{FindSpec, MatchSample};
 pub use search::{
-    Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage,
-    Span, ThingHit,
+    Backlink, DayMention, DeckHits, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState,
+    Passage, SlideCopy, SlideHit, SlideQuery, SlidesFound, Span, ThingHit, ThingPlace,
 };
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;

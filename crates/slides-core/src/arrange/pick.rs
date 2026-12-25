@@ -102,7 +102,7 @@ pub fn pick(title: &str, pieces: &[Piece]) -> Pick {
 }
 
 /// How many slides of a title and words may stand next to each other before the next one is given another look.
-const ALIKE: usize = 2;
+pub(super) const ALIKE: usize = 2;
 /// The most characters said about each of two things that stand side by side.
 const SIDE: usize = 260;
 /// The most characters of a point that stands in a column.
@@ -197,30 +197,6 @@ pub fn as_lead(theme: &Theme, paragraphs: &[Paragraph]) -> Option<Vec<Paragraph>
     })
 }
 
-/// The most points that are set larger, and the most characters of one.
-const FEW_POINTS: usize = 4;
-const LARGE_POINT: usize = 80;
-
-/// What is alone under a title, larger when there is little of it: a sentence as a lead, a few short points in the
-/// size of an agenda with its room between them. None for more than that, or in a theme with no such styles.
-pub fn as_larger(theme: &Theme, paragraphs: &[Paragraph]) -> Option<Vec<Paragraph>> {
-    let few = (2..=FEW_POINTS).contains(&paragraphs.len())
-        && paragraphs.iter().all(|p| {
-            p.list.is_some()
-                && p.style.is_none()
-                && p.level.unwrap_or(0) == 0
-                && said(p).chars().count() <= LARGE_POINT
-        });
-    if few && theme.is_calm() && theme.text_style("agenda").is_some() {
-        let larger = |p: &Paragraph| Paragraph {
-            style: Some("agenda".to_owned()),
-            ..p.clone()
-        };
-        return Some(paragraphs.iter().map(larger).collect());
-    }
-    as_lead(theme, paragraphs)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,19 +261,6 @@ mod tests {
         ticked[0].list_style = Some(crate::model::ListStyle::Check);
         let kept = pick_after("t", &[Piece::Words(&ticked)], 2);
         assert_eq!((kept.layout, kept.part), ("title-body", None));
-    }
-
-    #[test]
-    fn a_few_short_points_are_set_larger_and_more_or_longer_ones_are_not() {
-        let deck = crate::Engine::create("t", "Light", 1).expect("a deck");
-        let style = |words: &str| {
-            as_larger(&deck.deck().theme, &parse(words)).and_then(|p| p[0].style.clone())
-        };
-        assert_eq!(style("- a\n- b\n- c").as_deref(), Some("agenda"));
-        assert_eq!(style("One line.").as_deref(), Some("lead"));
-        assert_eq!(style("- a\n- b\n- c\n- d\n- e"), None);
-        assert_eq!(style("- a\n  - under a"), None);
-        assert_eq!(style(&format!("- a\n- {}", "long ".repeat(20))), None);
     }
 
     #[test]

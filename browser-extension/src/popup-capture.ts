@@ -4,13 +4,14 @@
 // once; what is sent then waits in the browser.
 
 import { NO_AREA } from "./background.js";
-import { build, buildPaper, MAX_NOTE, parseTags, readInTime, type Built, type What } from "./capture.js";
+import { build, buildPaper, isPaper, MAX_NOTE, parseTags, readInTime, type Built, type What } from "./capture.js";
 import { Kasten } from "./client.js";
 import { sendClip, waitsText, type Outcome } from "./deliver.js";
 import { fill, h } from "./dom.js";
 import type { PageRead } from "./env.js";
 import type { Settings, Target, Targets } from "./model.js";
 import { isPdf, isWebPage } from "./page.js";
+import { findPages, pageFinder } from "./popup-find.js";
 import { noticeLine, trouble, type Notice, type PopupEnv } from "./popup-env.js";
 import { forgetPairing, saveLastTarget } from "./settings.js";
 import { dropClip, FULL, keepClip, makeClip, takeResult, type Clip } from "./waiting.js";
@@ -23,6 +24,9 @@ const decode = (value: string): Target => {
   return { kind: "inbox" };
 };
 
+/** "Another page…" in the list of places: no place yet, the page is still to be found. */
+const FIND = "find";
+
 const kb = (n: number): string => (n < 1024 ? `${n} bytes` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 const WORDS: Record<Built["kept"], string> = { selection: "The selection", page: "The page", text: "The page's text", link: "Only the link", picture: "The picture", pdf: "KastenFlow fetches the PDF into its sources" };
 
@@ -33,6 +37,13 @@ const knownPlaces = ({ vault, lastTarget: last }: Settings): Targets => ({
   projects: last.kind === "project" ? [{ id: last.project, name: last.project }] : [],
   pages: last.kind === "page" ? [{ path: last.path, title: last.path }] : [],
 });
+
+/** The places with the page the last capture went to, when it is not one of those changed last. */
+async function withLast(kasten: Kasten, { lastTarget: last }: Settings, places: Targets): Promise<Targets> {
+  if (last.kind !== "page" || places.pages.some(({ path }) => path === last.path)) return places;
+  const found = await findPages((page) => kasten.targets(page), last.path).catch(() => []);
+  return { ...places, pages: [...found.filter(({ path }) => path === last.path), ...places.pages] };
+}
 
 /** What the form is about. */
 interface Page {
@@ -53,7 +64,7 @@ export async function captureView(env: PopupEnv, root: HTMLElement, settings: Se
   const [places, page] = await Promise.allSettled([kasten.targets(), web && tab?.id !== undefined ? readInTime(env.read, tab.id) : Promise.resolve(null)]);
   const read: PageRead | null = page.status === "fulfilled" ? page.value : null;
   const about: Page = { tabId: tab?.id, url: tab?.url ?? "", title: tab?.title ?? read?.title ?? "", web, read };
-  if (places.status === "fulfilled") return form(env, root, settings, about, places.value, true, notice, mine, again);
+  if (places.status === "fulfilled") return form(env, root, settings, about, await withLast(kasten, settings, places.value), true, notice, mine, again);
   const said = await trouble(env, places.reason);
   // An unpaired browser is asked to pair again. Without Kasten a clip is still made, and waits for it.
   if (said.unpaired) return again({ text: said.text, bad: true });
@@ -88,15 +99,31 @@ function form(env: PopupEnv, root: HTMLElement, settings: Settings, { tabId, url
     { id: "where", name: "where" },
     option("inbox", `${places.inbox.name} (a note in your Inbox)`),
     places.projects.length > 0 ? h("optgroup", { label: "A note in a project" }, ...places.projects.map((p) => option(`project:${p.id}`, p.name))) : null,
-    places.pages.length > 0 ? h("optgroup", { label: "A quote in a page" }, ...places.pages.map((p) => option(`page:${p.path}`, p.title || p.path))) : null,
+    places.pages.length > 0 ? h("optgroup", { label: "A quote in a page" }, ...places.pages.map((p) => option(`page:${p.path}`, p.title || p.path)), there ? option(FIND, "Another page…") : null) : null,
   );
+  const finder = pageFinder(
+    (page) => new Kasten(settings.port, settings.token, env.send).targets(page),
+    (page) => {
+      const value = `page:${page.path}`;
+      if (![...where.options].some((o) => o.value === value)) where.querySelector(`option[value=${FIND}]`)?.before(option(value, page.title || page.path));
+      where.value = value;
+      placed();
+      where.focus();
+    },
+  );
+  finder.element.hidden = true;
+  const placed = () => {
+    finder.element.hidden = where.value !== FIND;
+    if (!finder.element.hidden) finder.field.focus();
+    summarise();
+  };
   const tags = h("input", { id: "tags", name: "tags", placeholder: "reading, rust", autocomplete: "off", spellcheck: "false" });
   const note = h("textarea", { id: "note", name: "note", rows: 2, placeholder: "Why you keep it, or a to-do" });
   const summary = h("p", { class: "hint", "aria-live": "polite" });
   const result = h("p", { role: "status", class: "notice", hidden: true });
   const send = h("button", { type: "submit", class: "primary", disabled: !web });
   /** A PDF has no place to pick, no note and no tags. */
-  const forCards = h("div", { class: "fields" }, h("label", { for: "where" }, "Send to"), where, h("label", { for: "note" }, "Note"), note, h("label", { for: "tags" }, "Tags"), tags);
+  const forCards = h("div", { class: "fields" }, h("label", { for: "where" }, "Send to"), where, finder.element, h("label", { for: "note" }, "Note"), note, h("label", { for: "tags" }, "Tags"), tags);
 
   const what = (): What => (root.querySelector<HTMLInputElement>("input[name=what]:checked")?.value as What | undefined) ?? first;
   const built = (): Built | string => {
@@ -105,6 +132,7 @@ function form(env: PopupEnv, root: HTMLElement, settings: Settings, { tabId, url
     // Said instead of cut: these are the person's own words.
     const over = note.value.trim().length - MAX_NOTE;
     if (over > 0) return `The note is ${over} ${over === 1 ? "character" : "characters"} too long. Up to ${MAX_NOTE} fit.`;
+    if (what() !== "pdf" && where.value === FIND) return "Find the page it goes to, or pick another place.";
     return build({ url, title: titleField.value, read, what: what(), target: decode(where.value), tags: parsed.tags, note: note.value });
   };
   function summarise(): void {
@@ -185,7 +213,7 @@ function form(env: PopupEnv, root: HTMLElement, settings: Settings, { tabId, url
       say(said.text, true);
     }
   };
-  const paper = h("button", { type: "button", hidden: !there || !web || !read?.paper, title: "Send the page's own citation tags to KastenFlow, to check and add as a reference", onclick: () => void submitPaper() }, "Save as paper");
+  const paper = h("button", { type: "button", hidden: !there || !web || !read?.paper || !isPaper(read.paper), title: "Send the page's own citation tags to KastenFlow, to check and add as a reference", onclick: () => void submitPaper() }, "Save as paper");
   /** The box is drawn in the page, so the popup makes way for it. */
   const drawArea = async () => {
     if (tabId !== undefined && (await env.pickArea(tabId))) return env.close();
@@ -228,7 +256,7 @@ function form(env: PopupEnv, root: HTMLElement, settings: Settings, { tabId, url
     h("p", { class: "hint" }, `${there ? "Connected to" : "Paired with"} ${places.vault || "KastenFlow"}. `, unpair),
   );
   for (const field of [titleField, note, tags]) field.addEventListener("input", summarise);
-  where.addEventListener("change", summarise);
+  where.addEventListener("change", placed);
   summarise();
   send.focus();
 }

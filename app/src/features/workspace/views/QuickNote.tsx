@@ -35,6 +35,10 @@ export function QuickNote() {
         hide: close,
         done: close,
         keep: (thought, target, open) => keepRead(thought, { target, open }),
+        form: (path) => {
+          close();
+          void import("../../forms/open").then((m) => m.openForm(path));
+        },
         notes: () => useWorkspace.getState().notes,
         here: placesHere(),
         // It is made anew each time it opens.

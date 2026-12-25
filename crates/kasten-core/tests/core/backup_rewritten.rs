@@ -5,6 +5,7 @@
 use crate::backup_support::{Remote, commit_page, with_backup};
 use crate::common::NOW;
 
+use kasten_core::backup::{BackUpNow, Held, NotBackedUp, SyncAnswer};
 use kasten_core::history::{BackupState, History};
 use kasten_core::{Instant, Kasten};
 
@@ -155,4 +156,95 @@ fn a_new_backup_address_is_not_a_rewrite() {
     // nothing was rewritten.
     assert!(k.push(NOW.millis + 10 * MIN).is_err());
     assert!(!k.backup_status(NOW.millis + 10 * MIN).lost_history);
+}
+
+/// `pushed_twice`, with everything that waits here sent as well.
+fn pushed_and_settled(k: &Kasten, remote: &Remote) -> String {
+    let first = pushed_twice(k, remote);
+    assert!(k.back_up_now(NOW.millis + 4 * MIN).is_ok());
+    assert_eq!(
+        k.back_up_now(NOW.millis + 5 * MIN),
+        BackUpNow::NothingToDo,
+        "nothing waits"
+    );
+    first
+}
+
+/// Nothing new to send must not read as "the backup has every change" when the
+/// backup lost what it had.
+#[test]
+fn a_reset_backup_is_noticed_with_nothing_new_to_send() {
+    let (_t, k, remote) = with_backup();
+    let first = pushed_and_settled(&k, &remote);
+    remote.force("main", git2::Oid::from_str(&first).unwrap());
+    let at = NOW.millis + 10 * MIN;
+
+    let answer = k.back_up_now(at);
+    assert!(
+        matches!(
+            &answer,
+            BackUpNow::Not {
+                reason: NotBackedUp::LostHistory
+            }
+        ),
+        "{answer:?}"
+    );
+    assert!(k.backup_status(at).lost_history);
+    assert_eq!(remote.tip("main"), Some(first));
+}
+
+#[test]
+fn a_sync_notices_a_reset_backup_with_nothing_new_to_send() {
+    let (_t, k, remote) = with_backup();
+    let first = pushed_and_settled(&k, &remote);
+    remote.force("main", git2::Oid::from_str(&first).unwrap());
+    let head = local_head(&k);
+    let at = Instant {
+        millis: NOW.millis + 10 * MIN,
+    };
+
+    for by_hand in [false, true] {
+        let answer = k.sync(at, false, by_hand).unwrap();
+        assert_eq!(
+            answer,
+            SyncAnswer::Held {
+                why: Held::LostHistory
+            }
+        );
+    }
+    assert!(k.backup_status(at.millis).lost_history);
+    assert_eq!(remote.tip("main"), Some(first));
+    assert_eq!(local_head(&k), head, "this computer's history moved");
+}
+
+/// A repository that was emptied, or made again under its old name, gets the
+/// whole history again even when nothing here changed since.
+#[test]
+fn an_emptied_backup_is_filled_again_with_nothing_new_here() {
+    for by_sync in [false, true] {
+        let (_t, k, remote) = with_backup();
+        pushed_and_settled(&k, &remote);
+        let repo = remote.repo();
+        repo.find_reference("refs/heads/main")
+            .unwrap()
+            .delete()
+            .unwrap();
+        let at = Instant {
+            millis: NOW.millis + 10 * MIN,
+        };
+        if by_sync {
+            let answer = k.sync(at, false, true).unwrap();
+            assert!(
+                matches!(&answer, SyncAnswer::Synced(done) if done.sent > 0),
+                "{answer:?}"
+            );
+        } else {
+            let answer = k.back_up_now(at.millis);
+            assert!(
+                matches!(answer, BackUpNow::Done { sent } if sent > 0),
+                "{answer:?}"
+            );
+        }
+        assert_eq!(remote.tip("main"), Some(local_head(&k)));
+    }
 }

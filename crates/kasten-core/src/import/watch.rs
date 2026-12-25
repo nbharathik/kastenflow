@@ -1,5 +1,5 @@
-//! How far an import is, told to whoever waits, who may stop it. Until the
-//! last file is written a stopped import leaves nothing behind.
+//! How far an import is, or taking one back, told to whoever waits, who may
+//! stop it. Until the last file is written, stopping it leaves everything as it was.
 
 use crate::error::{Error, Result};
 
@@ -37,6 +37,8 @@ pub struct ImportProgress {
 
 /// Hears the steps and says whether to go on.
 pub(crate) struct Watch<'a> {
+    /// What is stopped, for the sentence that says so: "import".
+    pub what: &'static str,
     pub go_on: &'a dyn Fn(ImportProgress) -> bool,
 }
 
@@ -46,8 +48,9 @@ impl Watch<'_> {
         if (self.go_on)(ImportProgress { stage, done, total }) || stage == ImportStage::Saving {
             return Ok(());
         }
-        Err(Error::Invalid(
-            "The import was stopped, and nothing was changed".to_owned(),
-        ))
+        Err(Error::Invalid(format!(
+            "The {} was stopped, and nothing was changed",
+            self.what
+        )))
     }
 }

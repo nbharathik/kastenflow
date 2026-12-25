@@ -25,6 +25,6 @@ export async function keepPdf(url: string, title?: string): Promise<void> {
   try {
     await fetchPdf(url, title);
   } catch (err) {
-    toast(`The PDF was not kept: ${message(err)}`, "failed");
+    toast(`The PDF was not kept: ${message(err)}`, { failed: true, again: () => keepPdf(url, title) });
   }
 }

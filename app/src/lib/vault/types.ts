@@ -14,12 +14,13 @@ import type { AssetOps } from "./asset-types";
 import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardMoved, BoardTemplate, BoardView } from "./board-types";
 import type { BundleOps } from "./bundle-types";
 import type { CollectionOps } from "./collection-types";
-import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
+import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest, SlideQuery, SlidesFound } from "./deck-types";
 import type { AnimationOps } from "./animation-types";
 import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
 import type { Happened, HappenedAsk } from "./happened-types";
 import type { HealthOps } from "./health-types";
+import type { DeskOps } from "./desk-types";
 import type { RescueOps } from "./rescue-types";
 import type { SearchOps } from "./search-types";
 import type { JournalOps } from "./journal-types";
@@ -51,7 +52,7 @@ import type { BackupStatus, CommitInfo, Emptied, VaultConfig, VaultRestore, Vaul
 import type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView } from "./tag-types";
 
 // Notes: see note-types.ts.
-export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, ThingHit, Trashed } from "./note-types";
+export type { Backlink, DayMention, Hit, MetaField, NewNote, NoteFile, NoteKind, NoteMeta, Placed, ProjectContents, RelatedNote, Renamed, Saved, TaskRow, ThingHit, ThingPlace, Trashed } from "./note-types";
 
 // History, backup, settings and the check: see status-types.ts.
 export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, Problem, VaultConfig, VaultRestore, VaultStatus, VerifyReport } from "./status-types";
@@ -88,7 +89,7 @@ export type { PageChange, TaskOps, TasksChanged, TodoChange } from "./task-types
 export type { JournalOps, ProjectJournalDay, ProjectJournalPage, ProjectJournalRef } from "./journal-types";
 
 // Slide decks: see deck-types.ts.
-export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, DeckVoice, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
+export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckHits, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest, SlideCopy, SlideHas, SlideHit, SlideQuery, SlidesFound, TextRange } from "./deck-types";
 export { saveDecksWasStale } from "./deck-types";
 
 // Diagrams (a `.drawio` source and its `.drawio.svg` picture): see diagram-types.ts.
@@ -164,6 +165,7 @@ export interface VaultClient
     HealthOps,
     AutomationOps,
     RescueOps,
+    DeskOps,
     AgentModeOps,
     AgentsNowOps,
     BatchOps,
@@ -261,6 +263,8 @@ export interface VaultClient
   restoreVersion(path: string, rev: string): Promise<NoteFile>;
   /** Names the file as it stands (a deck's "Before the committee"), or as it was at `rev`: a new entry in its history that changes nothing in it. Returns the entry's id. */
   nameVersion(path: string, label: string, rev?: string): Promise<string>;
+  /** The versions of the file that were given a name, newest first, however long ago. Left out in the browser preview, which keeps no history. */
+  namedVersions?(path: string): Promise<CommitInfo[]>;
   /** Puts every file back as it was at `rev`, as one commit; files made
    * since go to the trash. Undo takes it back with `undoCommit`. */
   restoreVault(rev: string): Promise<VaultRestore>;
@@ -324,6 +328,8 @@ export interface VaultClient
   decks(): Promise<DeckInfo[]>;
   /** A deck's text with the hash a save brings back. */
   deck(path: string): Promise<DeckFile>;
+  /** The slides that hold the words of `ask` and have what it asks for, by deck, the best first. While `waiting` is not 0 some decks are not read yet: ask again. */
+  searchSlides(ask: SlideQuery): Promise<SlidesFound>;
   /** The bibliography the citations of decks are looked up in: the text of every `.bib` file in the vault, one after another. Empty when there are none. */
   references(): Promise<string>;
   /** Creates a deck holding `text` (the Slides engine makes it) in the project or the library; resolves to its path. */
@@ -377,8 +383,6 @@ export interface VaultClient
   happened(ask: HappenedAsk): Promise<Happened>;
   /** Takes a session back. With `chat` it is a chat's own session, and all that was done in that chat goes, whichever agent answered. */
   undoSession(session: string, chat?: boolean): Promise<Undone>;
-  /** Fetches a web page and keeps its article as an inbox card (the desktop app only). */
-  clipUrl(url: string): Promise<NoteFile>;
   trustSession(session: string, minutes?: number): Promise<void>;
   /** The files a commit changed, before and after. */
   commitChanges(rev: string): Promise<ChangedFile[]>;

@@ -13,7 +13,27 @@ import type { BuildError } from "./types";
 
 const RUNNING = ["downloading", "verifying", "installing"];
 
-export function EngineCard({ error, session }: { error: BuildError; session: Session }) {
+/** An engine that can open any file here builds a document only once the person says so. */
+function AllowCard({ error, session }: { error: BuildError; session: Session }) {
+  const [name, id] = error.next === "allow-lua" ? ["LuaLaTeX", "latexmk-lua"] : ["Tectonic", "tectonic"];
+  return (
+    <div className="latex-engine" role="group" aria-label={`${name} needs your permission`}>
+      <h3>Build this document with {name}?</h3>
+      <p className="m-0 text-13 text-muted">{error.message}</p>
+      <div className="latex-actions">
+        {error.next !== "allow-tectonic-only" && <Button onClick={() => void session.useEngine("latexmk-pdf")}>Use pdfLaTeX instead</Button>}
+        <Button onClick={() => void session.useEngine(id!)}>Allow {name}</Button>
+      </div>
+      <p className="mb-0 mt-3 text-12 text-faint">Your choice is for this document on this computer.</p>
+    </div>
+  );
+}
+
+export function EngineCard(props: { error: BuildError; session: Session }) {
+  return props.error.next?.startsWith("allow-") ? <AllowCard {...props} /> : <MissingEngine {...props} />;
+}
+
+function MissingEngine({ error, session }: { error: BuildError; session: Session }) {
   const info = usePlugins((s) => s.info.find((p) => p.id === "latex"));
   const payload = usePlugins((s) => s.payload.latex);
   const installed = payload?.installed === true;

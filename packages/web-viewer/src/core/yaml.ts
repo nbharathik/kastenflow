@@ -93,11 +93,31 @@ export function parseYaml(source: string): Yaml {
   function valueOf(text: string, indent: number, depth: number): Yaml {
     const style = /^([|>])([+-]?)\d?([+-]?)(?:\s+#.*)?$/.exec(text);
     if (style) return blockText(style[1] === ">", (style[2] || style[3]) === "-", indent);
+    if (depth > DEEPEST) return inlineValue(text);
     // A flow value or a quoted text may close on a later line; a plain text may run on.
+    if (/^["'[{]/.test(text)) return overLines(text);
     let whole = text;
-    const plain = !/^["'[{]/.test(text);
-    while (at < lines.length && depth <= DEEPEST && (plain ? lines[at]!.indent > indent && lines[at]!.text !== "" : !closed(whole))) whole += ` ${lines[at++]!.text}`;
+    while (at < lines.length && lines[at]!.indent > indent && lines[at]!.text !== "") whole += ` ${lines[at++]!.text}`;
     return inlineValue(whole);
+  }
+
+  /** A value that starts with `text` and closes there or on a later line. Each line is read once, however many it takes. */
+  function overLines(text: string): Yaml {
+    let taken = 1;
+    /** Where each line taken in ends in the whole text. */
+    const ends = [text.length];
+    const { value, end } = flowValue(text, () => {
+      // Twice as many each time: adding them one by one would copy the whole text for each.
+      const more = lines.slice(at + ends.length - 1, at + ends.length - 1 + taken);
+      if (more.length === 0) return null;
+      taken *= 2;
+      for (const line of more) ends.push(ends.at(-1)! + 1 + line.text.length);
+      return more.map((line) => ` ${line.text}`).join("");
+    });
+    const last = ends.findIndex((one) => one >= end.at);
+    if (!nothingAfter(end.text.slice(end.at, ends[last]))) throw new Error("text after a value");
+    at += last;
+    return value;
   }
 
   function blockText(folded: boolean, strip: boolean, indent: number): string {
@@ -116,15 +136,6 @@ export function parseYaml(source: string): Yaml {
   }
 }
 
-function closed(text: string): boolean {
-  try {
-    inlineValue(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** `key: rest`, or null when the line is no entry of a map. */
 function keyOf(text: string): { key: string; rest: string } | null {
   const quoted = /^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*')\s*:(?:\s+(.*))?$/.exec(text);
@@ -136,14 +147,32 @@ function keyOf(text: string): { key: string; rest: string } | null {
 
 /** One value written on a line: quoted, `[…]`, `{…}` or plain. */
 function inlineValue(text: string): Yaml {
+  const { value, end } = flowValue(text);
+  if (!nothingAfter(text.slice(end.at))) throw new Error("text after a value");
+  return value;
+}
+
+/** Whether only spaces or a remark follow a value on its line. */
+const nothingAfter = (rest: string): boolean => /^\s*(?:#|$)/.test(rest);
+
+/** The value `text` starts with, and where in the text it ends. `more` gives further text while the value is still open, null when there is none. */
+function flowValue(text: string, more: () => string | null = () => null): { value: Yaml; end: { text: string; at: number } } {
   let at = 0;
   const value = read("", 0);
-  space();
-  if (at < text.length && text[at] !== "#") throw new Error("text after a value");
-  return value;
+  return { value, end: { text, at } };
+
+  /** Whether there is a sign at `where`, taking in more text if need be. */
+  function has(where: number): boolean {
+    while (where >= text.length) {
+      const next = more();
+      if (next === null) return false;
+      text += next;
+    }
+    return true;
+  }
 
   function space(): void {
-    while (at < text.length && /\s/.test(text[at]!)) at++;
+    while (has(at) && /\s/.test(text[at]!)) at++;
   }
 
   function read(until: string, depth: number): Yaml {
@@ -155,7 +184,7 @@ function inlineValue(text: string): Yaml {
       const out: Yaml[] = [];
       for (;;) {
         space();
-        if (at >= text.length) throw new Error("list not closed");
+        if (!has(at)) throw new Error("list not closed");
         if (text[at] === "]") return at++, out;
         out.push(read(",]", depth + 1));
         space();
@@ -168,7 +197,7 @@ function inlineValue(text: string): Yaml {
       const out: YamlMap = Object.create(null) as YamlMap;
       for (;;) {
         space();
-        if (at >= text.length) throw new Error("map not closed");
+        if (!has(at)) throw new Error("map not closed");
         if (text[at] === "}") return at++, out;
         const key = String(read(":,}", depth + 1) ?? "");
         space();
@@ -188,16 +217,17 @@ function inlineValue(text: string): Yaml {
 
   function doubleQuoted(): string {
     let out = "";
-    for (at++; at < text.length; at++) {
+    for (at++; has(at); at++) {
       const c = text[at]!;
       if (c === '"') return at++, out;
       if (c !== "\\") {
         out += c;
         continue;
       }
-      const next = text[++at] ?? "";
+      const next = has(++at) ? text[at]! : "";
       const wide = { x: 2, u: 4, U: 8 }[next];
       if (wide) {
+        has(at + wide);
         const code = parseInt(text.slice(at + 1, at + 1 + wide), 16);
         if (Number.isNaN(code) || code > 0x10ffff) throw new Error("bad escape");
         out += String.fromCodePoint(code);
@@ -209,9 +239,9 @@ function inlineValue(text: string): Yaml {
 
   function singleQuoted(): string {
     let out = "";
-    for (at++; at < text.length; at++) {
+    for (at++; has(at); at++) {
       if (text[at] !== "'") out += text[at];
-      else if (text[at + 1] === "'") out += text[at++];
+      else if (has(at + 1) && text[at + 1] === "'") out += text[at++];
       else return at++, out;
     }
     throw new Error("quote not closed");
@@ -219,7 +249,7 @@ function inlineValue(text: string): Yaml {
 
   function plain(until: string): string | null {
     const from = at;
-    for (; at < text.length; at++) {
+    for (; has(at); at++) {
       const c = text[at]!;
       if (c === "#" && at > 0 && /\s/.test(text[at - 1]!)) break;
       if (until.includes(c) && (c !== ":" || /[\s,}]/.test(text[at + 1] ?? " "))) break;

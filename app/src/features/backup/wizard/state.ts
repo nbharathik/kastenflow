@@ -40,6 +40,9 @@ interface WizardState {
   taken: RepoRow | null;
   /** The sign-in may use a repository and not make one: a token for one repository. */
   cannotCreate: boolean;
+  /** Another git host, as typed so far. The token is never kept here. */
+  address: string;
+  username: string;
   picker: Picker;
   /** Runs the last job again (set by the job, used by "Try again"). */
   retry: (() => void) | null;
@@ -61,6 +64,8 @@ const FRESH = {
   verdict: null as Verdict | null,
   taken: null as RepoRow | null,
   cannotCreate: false,
+  address: "",
+  username: "",
   picker: null as Picker,
   retry: null as (() => void) | null,
 };

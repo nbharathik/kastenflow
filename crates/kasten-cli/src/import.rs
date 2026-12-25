@@ -153,7 +153,10 @@ pub fn undo(args: &Args) -> Outcome {
     } else {
         let log = kasten.log(None, 1).map_err(|e| e.to_string())?;
         let summary = log.first().map_or("", |c| c.summary.as_str());
-        say!("Undid “{}”.", summary.trim_start_matches("undo: "));
+        say!(
+            "Undid “{}”.",
+            summary.strip_prefix("undo: ").unwrap_or(summary)
+        );
     }
     Ok(if undone.conflict.is_some() { 1 } else { 0 })
 }

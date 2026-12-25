@@ -105,6 +105,20 @@ pub(super) fn info(commit: &git2::Commit) -> CommitInfo {
 pub(crate) const COPY_OF: &str = "Kasten-Copy-Of";
 
 impl CommitInfo {
+    /// The commits of `log`, newest first, whose change was taken back and
+    /// still is: one whose undo was itself undone stands again.
+    pub(crate) fn taken_back(log: &[CommitInfo]) -> HashSet<&str> {
+        let mut undone = HashSet::new();
+        for commit in log {
+            if let Some(target) = commit.undoes.as_deref()
+                && !undone.contains(commit.id.as_str())
+            {
+                undone.insert(target);
+            }
+        }
+        undone
+    }
+
     /// The note this commit copied (a duplicate), from its `Kasten-Copy-Of` trailer.
     pub fn copy_of(&self) -> Option<String> {
         trailer(&self.message, "Kasten-Copy-Of:").filter(|path| !path.is_empty())
@@ -195,6 +209,25 @@ impl History {
             }
         }
         Ok(found)
+    }
+
+    /// The entries that name a version of `path`, newest first, however long ago: only what each entry says is read,
+    /// not the files it holds.
+    pub fn named_versions(&self, path: &str) -> Result<Vec<CommitInfo>> {
+        let repo = self.repo();
+        let mut walk = repo.revwalk()?;
+        if walk.push_head().is_err() {
+            return Ok(Vec::new());
+        }
+        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)?;
+        let mut out = Vec::new();
+        for id in walk {
+            let commit = repo.find_commit(id?)?;
+            if names_version_of(&commit, path) {
+                out.push(info(&commit));
+            }
+        }
+        Ok(out)
     }
 
     /// The commit that made the file or folder at `path` as it is now: its
@@ -345,6 +378,13 @@ impl History {
             .chain(missing(&repo)?)
             .collect();
         Ok((ids.len(), broken))
+    }
+
+    /// Whether history begins with the commit `rev`: no other is before it.
+    pub(crate) fn is_first(&self, rev: &str) -> Result<bool> {
+        let repo = self.repo();
+        let commit = repo.revparse_single(rev)?.peel_to_commit()?;
+        Ok(commit.parent_count() == 0)
     }
 
     /// The newest commit's id.

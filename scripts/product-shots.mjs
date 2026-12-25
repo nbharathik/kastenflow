@@ -58,7 +58,7 @@ async function openApp(page, url, place, theme) {
     localStorage.setItem("kasten.prefs.version", "99");
     localStorage.setItem("kasten.layout", JSON.stringify(saved));
     localStorage.setItem("kasten.theme", theme);
-    localStorage.setItem("kasten.recent", JSON.stringify(["library/seaside-trip.md", "library/zettelkasten-method.md"]));
+    localStorage.setItem("kasten.recent", JSON.stringify(["library/seaside-trip.md", "projects/photo-organiser/boards/brainstorm.canvas", "library/zettelkasten-method.md"]));
   }, [layout(place), theme]);
   await page.goto(`${url}/?samples=dev`);
   await page.getByRole("navigation", { name: "Sidebar" }).waitFor({ timeout: 30000 });
@@ -85,10 +85,11 @@ for (const shot of wanted) {
       await page.waitForLoadState("networkidle");
       await page.waitForTimeout(800);
       await page.mouse.move(shot.size.width - 4, shot.size.height - 4);
-      if (shot.then) await shot.then(page);
+      // A shot of another window, such as the presenter's, gives that one back.
+      const shown = (await shot.then?.(page)) ?? page;
       await page.waitForTimeout(700);
       const name = `${shot.name}${theme === "dark" ? "-dark" : ""}.webp`;
-      console.log(await writeWebp(writer, await page.screenshot(), join(to ?? join(root, shot.folder), name), { width: shot.width }));
+      console.log(await writeWebp(writer, await shown.screenshot(), join(to ?? join(root, shot.folder), name), { width: shot.width }));
     } catch (e) {
       problems.push(`${shot.name} ${theme}: ${e.message.split("\n")[0]}`);
     }

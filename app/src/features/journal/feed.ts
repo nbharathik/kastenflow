@@ -31,7 +31,7 @@ export function dayMarks(notes: readonly NoteMeta[], items: readonly DateItem[],
     if (!mark) marks.set(day, (mark = { journal: false, activity: 0, due: 0, ongoing: 0 }));
     return mark;
   };
-  for (const n of journalDays(notes)) at(n.title).journal = true;
+  for (const day of pagesByDay(notes).keys()) at(day).journal = true;
   for (const [day, found] of activityByDay(notes)) at(day).activity += found.created.length + found.edited.length;
   for (const item of items) at(item.day).due += 1;
   for (const range of ranges) for (const day of eachDay(range)) at(day).ongoing += 1;
@@ -64,15 +64,22 @@ export function dayOfNote(note: NoteMeta): string | null {
   return named ?? (isDay(note.title) ? note.title : null);
 }
 
+/** The vault's journal pages by the day they are for. */
+export function pagesByDay(notes: readonly NoteMeta[]): Map<string, NoteMeta> {
+  const pages = new Map<string, NoteMeta>();
+  for (const note of journalDays(notes)) {
+    const day = dayOfNote(note);
+    if (day && (!pages.has(day) || note.path === journalPath(day))) pages.set(day, note);
+  }
+  return pages;
+}
+
 /** The days the journal lists beside the page, newest first: every day
  * from `today` back to the first page, at least `min` of them and at most
  * ten years. */
 export function daysBack(notes: readonly NoteMeta[], today: string, min = 21): string[] {
   let first = addDays(today, 1 - min);
-  for (const n of journalDays(notes)) {
-    const day = dayOfNote(n);
-    if (day && day < first) first = day;
-  }
+  for (const day of pagesByDay(notes).keys()) if (day < first) first = day;
   const count = Math.min(daysBetween(first, today) + 1, MAX_DAYS);
   return Array.from({ length: count }, (_, i) => addDays(today, -i));
 }

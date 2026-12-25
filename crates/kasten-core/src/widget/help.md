@@ -19,6 +19,7 @@ slider: value, min, max, step, unit
 choice: needs option (+, `Mile = 1.609`); value (the one picked), as buttons|menu
 field: value, type number|text|day, unit, hint
 steps: needs step (+); done `1, 3`, numbered yes|no
+form: needs tag (each answer becomes a page with it); ask (+, a property of the tag, `author (required)`), body yes|no (ask for text), help (one line)
 sum: needs formula; unit, decimals, note, size normal|large
 
 ROWS: `columns: Month | Hours`, then `row: October | 12` for each; or `table: Heading` takes a table of the page.

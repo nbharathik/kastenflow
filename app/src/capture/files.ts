@@ -11,7 +11,7 @@ const linkTo = (file: File, path: string): string => {
 };
 
 /** Keeps `files`, and gives their links and the first thing that went wrong. */
-export async function addFiles(client: Pick<VaultClient, "saveAsset">, files: readonly File[]): Promise<{ links: string[]; problem: string | null }> {
+export async function addFiles(client: Pick<VaultClient, "saveAsset" | "importSource">, files: readonly File[]): Promise<{ links: string[]; problem: string | null }> {
   const links: string[] = [];
   let problem: string | null = null;
   for (const file of files) {
