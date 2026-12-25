@@ -40,7 +40,9 @@ export function useFocusOnOpen(root: RefObject<HTMLElement | null>, place: strin
       if (!el) return;
       // A link in the page before was followed: it goes with that page.
       const leaving = before?.contains(held) === true;
-      if (!leaving && (!(focusIsFree() || clickedList(held)) || el.contains(held) || held?.closest('[role="dialog"], [role="menu"]'))) return;
+      // The view before this page left it on the pane's box, for want of anything better: the page has a better place.
+      const resting = isPage && held === el;
+      if (!leaving && !resting && (!(focusIsFree() || clickedList(held)) || el.contains(held) || held?.closest('[role="dialog"], [role="menu"]'))) return;
       // The pane that is in use, or the only one.
       const { layout } = useWorkspace.getState();
       if (layout.panes.length > 1 && el.closest<HTMLElement>("[data-pane-id]")?.dataset.paneId !== layout.focus) return;
