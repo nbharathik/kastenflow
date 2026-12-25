@@ -205,6 +205,21 @@ export function dateRanges(notes: readonly NoteMeta[], schemas: readonly TagSche
   return listsFor(notes, schemas).ranges;
 }
 
+/** `found` with the days the notes hold under `keys`, which no tag calls dates; what is there already, alone or in a range, is not added again. */
+export function itemsBy(notes: readonly NoteMeta[], keys: readonly string[], found: DateItem[], ranges: readonly DateRange[]): DateItem[] {
+  const at = (path: string, key: string) => `${path}\u0000${key}`;
+  const known = new Set([...found.map((i) => at(i.path, i.key)), ...ranges.flatMap((r) => [at(r.path, r.startKey), at(r.path, r.endKey)])]);
+  const more: DateItem[] = [];
+  for (const note of notes) {
+    if (note.kind === "template") continue;
+    for (const key of keys) {
+      const day = known.has(at(note.path, key)) ? null : asDay(note.props?.[key]);
+      if (day) more.push({ path: note.path, note, key, day, tag: null });
+    }
+  }
+  return more.length > 0 ? merge(found, more.sort(byDayThenTitle), byDayThenTitle) : found;
+}
+
 /** Items by day. */
 export function byDay<T extends { day: string }>(items: readonly T[]): Map<string, T[]> {
   const out = new Map<string, T[]>();

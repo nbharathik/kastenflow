@@ -22,7 +22,7 @@ import { howFromView, useWorkspace } from "../workspace/store";
 import { ActionsContext, type Adding, type CalendarActions, type Dragged } from "./actions";
 import { addOnDay } from "./add";
 import { AgendaList } from "./AgendaList";
-import { addDays, byDay, dateItems, dateRanges, type DateItem } from "./dates";
+import { addDays, byDay, dateItems, dateRanges, itemsBy, type DateItem } from "./dates";
 import { canSubscribe } from "./external/api";
 import { EventPopoverProvider } from "./external/EventPopoverProvider";
 import { partsByDay } from "./external/external";
@@ -57,6 +57,11 @@ export interface CalendarScope {
   notes?: readonly NoteMeta[];
   /** What its view's filters ask of a new note. */
   fill?: Record<string, unknown>;
+  /** Notes that share no tag, such as a project's pages: `tag` only names the place. What one is called ("page"), and how one is made. */
+  noun?: string;
+  add?(title: string, props: Record<string, unknown>): Promise<NoteMeta | null>;
+  /** The properties that are dates here though no tag says so. */
+  dates?: readonly string[];
 }
 
 const MODES: readonly Mode[] = ["month", "week", "agenda"];
@@ -91,6 +96,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const scopeTag = scope?.tag;
   const scopeDate = scope?.date;
   const scopeNotes = scope?.notes;
+  const scopeDates = scope?.dates;
   // A tag database's calendar shows its notes by date, and nothing else.
   const chosen = usePrefs((s) => s.calendarShow);
   const show = scopeTag ? SCOPED_SHOW : chosen;
@@ -118,8 +124,11 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   const focusNext = useRef<string | null>(null);
 
   // Every dated item and range once: what is drawn is these, narrowed; whether there is anything at all is these too.
-  const allItems = useMemo(() => (schemas ? dateItems(notes, schemas) : NO_ITEMS), [notes, schemas]);
   const allRanges = useMemo(() => (schemas ? dateRanges(notes, schemas) : NO_RANGES), [notes, schemas]);
+  const allItems = useMemo(() => {
+    const found = schemas ? dateItems(notes, schemas) : NO_ITEMS;
+    return scopeDates?.length ? itemsBy(notes, scopeDates, found, allRanges) : found;
+  }, [notes, schemas, scopeDates, allRanges]);
   const items = useMemo(() => {
     const found = show.dated ? allItems : NO_ITEMS;
     return scopeDate ? found.filter((item) => item.key === scopeDate) : found;
@@ -315,7 +324,8 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     expanded,
     dragging: drag.dragging,
     pinned,
-    scopeTag: scopeTag ?? null,
+    // What its notes are called: "#book", or "page".
+    scopeTag: scope ? (scope.noun ?? `#${scope.tag}`) : null,
   };
   return (
     <ActionsContext.Provider value={actions}>

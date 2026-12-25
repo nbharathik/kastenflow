@@ -30,7 +30,8 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export function missingFor(view: TagView, properties: readonly PropDef[]): PropDef[] {
   if (view.type === "kanban") return has(properties, "select") ? [] : [STATUS];
   if (view.type === "timeline") return has(properties, "date") ? [] : [START, DUE];
-  if (view.type === "calendar") return has(properties, "date") ? [] : [DUE];
+  // A calendar of pages shows every day they hold, whichever property says it.
+  if (view.type === "calendar") return ofView(view) === "pages" || has(properties, "date") ? [] : [DUE];
   return [];
 }
 

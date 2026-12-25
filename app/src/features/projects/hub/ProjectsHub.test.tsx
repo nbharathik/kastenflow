@@ -57,6 +57,7 @@ describe("a project's card", () => {
   it("opens the project on a click, in a tab with Ctrl, and the overview from its own button", async () => {
     setup([photos]);
     await mountHub();
+    usePrefs.setState({ projectOverview: "full" });
     fireEvent.click(screen.getByRole("button", { name: "Overview of Photo organiser" }));
     expect(useWorkspace.getState().place).toEqual({ view: "overview", path: "projects/photos/_project.md" });
     fireEvent.click(cardOf("Photo organiser"), { ctrlKey: true });

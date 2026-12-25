@@ -4,7 +4,7 @@
 // day. A tag database's calendar adds a note with its tag instead.
 
 import { dayFrom } from "../../lib/dates";
-import type { TagSchema } from "../../lib/vault/types";
+import type { NoteMeta, TagSchema } from "../../lib/vault/types";
 import type { IconName } from "../../ui/icons";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
@@ -27,7 +27,7 @@ export const DAY_KEY = "date";
 
 interface Context {
   /** A tag database's calendar: its tag, and the date property it shows. */
-  scope?: { tag: string; date?: string; fill?: Record<string, unknown> };
+  scope?: { tag: string; date?: string; fill?: Record<string, unknown>; dates?: readonly string[]; add?(title: string, props: Record<string, unknown>): Promise<NoteMeta | null> };
   /** Told the note made in a tag database's calendar. */
   made?(path: string): void;
   schemas: readonly TagSchema[] | null;
@@ -44,14 +44,14 @@ export async function addOnDay(kind: AddKind, day: string, title: string, { scop
   if (scope || kind === "task") {
     const tag = scope?.tag ?? "task";
     const schema = schemas?.find((s) => s.name.toLowerCase() === tag.toLowerCase());
-    const dateKey = scope?.date ?? schema?.properties.find((p) => p.type === "date")?.key ?? "due";
+    const dateKey = scope?.date ?? (scope?.add ? (scope.dates?.[0] ?? DAY_KEY) : undefined) ?? schema?.properties.find((p) => p.type === "date")?.key ?? "due";
     // Its view's filters give the other values, so it shows up here.
     const props = scope ? { ...scope.fill, [dateKey]: day } : newTaskProps(schema, day);
     // One commit: the page carries its tag and its day from the start.
-    const note = await ws.create({ kind: "page", title, tags: [tag], props, project: scope ? (home?.project ?? null) : null, parent: scope ? (home?.parent ?? null) : null }, false);
+    const note = scope?.add ? await scope.add(title, props) : (await ws.create({ kind: "page", title, tags: [tag], props, project: scope ? (home?.project ?? null) : null, parent: scope ? (home?.parent ?? null) : null }, false))?.meta;
     if (!note) return false;
-    if (scope) made?.(note.meta.path);
-    ws.toast(`Added “${titleOf(note.meta)}” on ${when}`, { label: "Open", run: () => ws.openPath(note.meta.path) });
+    if (scope) made?.(note.path);
+    ws.toast(`Added “${titleOf(note)}” on ${when}`, { label: "Open", run: () => ws.openPath(note.path) });
     return true;
   }
   if (kind === "todo") {

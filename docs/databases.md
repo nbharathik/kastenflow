@@ -193,8 +193,10 @@ to an end date.
 On a page of a project, type `/` and choose **Project tasks**, **Project board**,
 **Project timeline**, **Project pages** or one of the project's own views. The view
 stands in the page and is live: what you change in it is changed in the project. The
-arrow in its corner opens it in the project. In the text it is one line,
-`![[Trip#view:Board]]`, which you can also write in a page of another project.
+arrow in its corner opens it in the project. **Project pages** has its filter and sort
+above it; they are kept for the project, so every page that shows it shows the same. In
+the text a view is one line, `![[Trip#view:Board]]`, which you can also write in a page of
+another project. When a view is renamed in its project, these lines are changed with it.
 
 **Change project layout** in the command palette (Ctrl+K) arranges a project's page:
 

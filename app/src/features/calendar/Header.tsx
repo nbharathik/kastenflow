@@ -93,8 +93,9 @@ function StepButton({ step, label, onStep }: { step: 1 | -1; label: string; onSt
 
 /** Shown while no note has a date: what the Calendar is for, and a start.
  * `scope` names the tag and date property a tag database's calendar shows. */
-export function EmptyState({ onAdd, scope }: { onAdd(): void; scope?: { tag: string; date?: string } }) {
+export function EmptyState({ onAdd, scope }: { onAdd(): void; scope?: { tag: string; date?: string; noun?: string } }) {
   if (scope) {
+    const noun = scope.noun ?? `#${scope.tag}`;
     return (
       <section className="kasten-cal-empty" aria-label="Nothing dated yet">
         <span className="kasten-cal-empty-icon" aria-hidden="true">
@@ -102,13 +103,13 @@ export function EmptyState({ onAdd, scope }: { onAdd(): void; scope?: { tag: str
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-14 font-semibold">
-            No #{scope.tag} notes with {scope.date ? `a ${scope.date}` : "a date"} yet
+            No {scope.noun ? `${noun}s` : `${noun} notes`} with {scope.date ? `a ${scope.date}` : "a date"} yet
           </h2>
           <p className="mt-0.5 text-13 leading-relaxed text-muted">Add one here, or double-click a day. Drag a note to another day to change its date.</p>
         </div>
         <button type="button" className="kasten-cal-empty-add" onClick={onAdd}>
           <Icon name="plus" className="size-4" />
-          New #{scope.tag} today
+          New {noun} today
         </button>
       </section>
     );

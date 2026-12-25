@@ -87,7 +87,10 @@ function Loaded({ path }: { path: string }) {
     const at = overview.tables.findIndex((t) => t.name === current.name);
     // A rename keeps the name unique, so the tab to show is what the view ended up called.
     const name = after.tables[at]?.name;
-    changeTables(after, name !== undefined && name !== current.name ? name : undefined);
+    if (name === undefined || name === current.name) return changeTables(after);
+    // The pages that show the view name it: they follow, in the same change.
+    void save(after, undefined, (page, value) => import("./rename-view").then((m) => m.writeRenamed(page, value, current.name, name)));
+    openProjectTab(project, tableTab(name));
   };
   const duplicate = (of: TagView) => {
     const next = addTable(overview, { ...of, name: `${of.name} copy` });

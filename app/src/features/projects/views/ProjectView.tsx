@@ -17,6 +17,7 @@ import type { NoteMeta, TagSchema, TagView } from "../../../lib/vault/types";
 import { Button } from "../../../ui/Button";
 import { Segmented } from "../../../ui/Segmented";
 import { FormulaProblems, useFormulaRows } from "../../tags/formula/use-formula-rows";
+import { CalendarView } from "../../calendar/CalendarView";
 import { addNote } from "../../tags/actions";
 import { NoteHomeContext } from "../../tags/home";
 import { applyView, findInView, groupDef } from "../../tags/model";
@@ -105,20 +106,24 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
             {view.scope === "vault" ? (
               <span className="text-12 text-muted">Every page in the vault</span>
             ) : (
-              view.type !== "calendar" && (
-                <Segmented
-                  label="Show"
-                  value={of}
-                  choices={[
-                    { value: "tasks", label: "Tasks" },
-                    { value: "pages", label: "Pages" },
-                  ]}
-                  onChange={(next) => onChange(showing(saved, next))}
-                />
-              )
+              <Segmented
+                label="Show"
+                value={of}
+                choices={[
+                  { value: "tasks", label: "Tasks" },
+                  { value: "pages", label: "Pages" },
+                ]}
+                onChange={(next) => onChange(showing(saved, next))}
+              />
             )}
             {missing.length === 0 && <ViewBar view={view} schema={table && of === "pages" ? null : schema} shown={shown.length} total={all.length} rows={all} onChange={onChange} find={{ query, onQuery: setQuery }} />}
             {after}
+          </div>
+        )}
+        {/* The list of pages has no tab of its own to be sorted and filtered in, so it brings its bar along. */}
+        {inPage && saved.tab === "pages" && (
+          <div className="kasten-project-view-bar">
+            <ViewBar view={view} schema={schema} shown={shown.length} total={all.length} rows={all} onChange={onChange} />
           </div>
         )}
         {loading ? null : missing.length > 0 ? (
@@ -128,6 +133,9 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
             <RevealedLine notes={listed.slice(shown.length)} view={view} schema={schema} onHide={() => reveal([])} />
             <FormulaProblems value={rows.problems}>
               <MadeContext.Provider value={made}>
+              {view.type === "calendar" && of === "pages" ? (
+                <PagesCalendar key={view.name} folder={folder} view={view} schema={pages} notes={listed} add={add} />
+              ) : (
               <ViewBody
                 key={`${of} ${view.name}`}
                 tag={table ? `${folder}/${view.name}` : tag}
@@ -141,6 +149,7 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
                 foot={foot}
                 label={`${view.name} in ${titleOf(project)}`}
               />
+              )}
               </MadeContext.Provider>
             </FormulaProblems>
             {view.type === "timeline" && of === "tasks" && <TimelineFoot project={project} view={view} schema={schema} />}
@@ -149,6 +158,12 @@ export function ProjectView({ project, view: saved, onChange, inPage = false, be
       </div>
     </NoteHomeContext.Provider>
   );
+}
+
+/** The project's pages by their days: those a property of the project's pages holds, and the usual ones (due, date, start and end). */
+function PagesCalendar({ folder, view, schema, notes, add }: { folder: string; view: TagView; schema: TagSchema; notes: readonly NoteMeta[]; add(title: string, props?: Record<string, unknown>): Promise<NoteMeta | null> }) {
+  const dates = useMemo(() => schema.properties.filter((p) => p.type === "date").map((p) => p.key), [schema]);
+  return <CalendarView scope={{ tag: folder, noun: "page", date: view.date, dates, notes, fill: fillOf(view, schema), add }} />;
 }
 
 /** What a view lacks, and the one button that adds it. */
