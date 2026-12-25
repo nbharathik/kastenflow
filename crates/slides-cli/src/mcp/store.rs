@@ -272,7 +272,10 @@ impl Store for FolderStore {
         let made = export_with(
             deck,
             &Pictures(&self.folder),
-            &Options::default(),
+            &Options {
+                today: Some(crate::deckfile::today()),
+                ..Options::default()
+            },
             refs.as_ref(),
         )
         .map_err(|e| StoreError::Invalid(e.to_string()))?;

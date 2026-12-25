@@ -1,81 +1,76 @@
 # Plugins
 
-Plugins are extra tools you can switch on or off. KastenFlow ships four official
-ones:
+Plugins are extra tools you can switch on or off. Five come with KastenFlow:
 
-| Plugin | What it adds | Starts | Applies to |
+| Plugin | What it adds | At first | Applies to |
 | --- | --- | --- | --- |
-| **draw.io** (Diagrams) | Flowcharts, architecture drawings and sketches in an editor of their own | On | This vault |
-| **LaTeX** | LaTeX documents with a PDF preview that updates as you type | Off | This vault |
-| **Smart pages** | Pages with a small app of their own, such as a tracker or a dashboard, that read your notes ([Smart pages](smart-pages.md)); a project can turn them on or off for its own pages | Off | This vault |
-| **Browser** | A browser tab inside KastenFlow, web previews and saving pages | Off | This computer |
+| **Diagrams** | Flowcharts, architecture drawings and sketches, in the draw.io editor | On | This vault |
+| **LaTeX** | LaTeX documents with a PDF beside them ([LaTeX](latex.md)) | Off | This vault |
+| **Smart pages** | Pages with a small app of their own, such as a tracker or a dashboard ([Smart pages](smart-pages.md)) | Off | This vault |
+| **Browser** | Web pages in a tab, and beside a slide ([below](#the-browser-tab)) | Off | This computer |
+| **Terminal** | Claude Code, Codex or a shell beside your notes ([AI agents](agents.md#claude-code-and-codex-in-kastenflow)) | On | This computer |
 
-Open **Settings → Plugins** (or press Ctrl+K and type "Plugins"). Each plugin has
-a card with a switch, a line about what it does and a status.
+- [Turn a plugin on or off](#turn-a-plugin-on-or-off)
+- [Turning a plugin off never hides your files](#turning-a-plugin-off-never-hides-your-files)
+- [The browser tab](#the-browser-tab)
 
 ## Turn a plugin on or off
 
-- Flip the switch on its card. That is one click.
-- Or use the command palette: **Turn on LaTeX**, **Turn off LaTeX**, and the same
-  for the others. **Plugins: open settings** goes to the page.
+Open Settings → Plugins and flip the switch. Or press `Ctrl+K` and type "Turn on" or "Turn off" and the plugin's name.
 
-Some plugins need a program that is not part of KastenFlow (draw.io's editor, the
-LaTeX program Tectonic). Turning one on downloads it from its official GitHub
-release once, checks its size and checksum, and keeps it in KastenFlow's own data
-folder, never in your vault. The card shows the progress ("Downloading 43 %", "21
-MB of 48 MB") with **Cancel**. A download that fails says why and offers **Retry**.
-**Remove download** deletes only KastenFlow's own copy of the program.
+A plugin for *this vault* is on or off for that vault only. One for *this computer* does not change your other computers.
+A project can also have its own choice for smart pages: **Smart pages** in the project's ••• menu.
 
-A card's status is one of: *Off*, *On*, *Downloading*, *Checking the download*,
-*Installing*, *Needs download* (with a **Download** button) or *Failed*.
-
-The card also says where the switch applies. A vault plugin is stored in the
-vault's settings, so it is on or off for that vault only. The Browser plugin is a
-setting of this computer.
+Diagrams and LaTeX need a program that is not part of KastenFlow. It is downloaded once, checked, and kept in
+KastenFlow's own data folder, never in your vault. If the plugin says *Needs download*, press **Download**; if a download failed,
+**Retry**. **Remove download** deletes only KastenFlow's copy of the program.
 
 ## Turning a plugin off never hides your files
 
-Your files are plain files in the vault. Switching a plugin off removes its
-buttons, menu items and commands and nothing else:
+Your files are plain files in the vault. Switching a plugin off takes away its buttons, menu items and commands, and
+nothing else.
 
-- A `.drawio` file is still listed in the sidebar and still opens, to a short
-  page that says "Turn on the draw.io plugin to open this" with a **Turn on
-  draw.io** button. A diagram embedded in a page still shows its picture, without
-  the Edit button.
-- LaTeX documents are still ordinary files in their folder. Their text is not
-  deleted or hidden.
-- Agents (for example Claude Code over MCP) stop being offered the tools of a
-  plugin that is off, and are offered them again when it is on. Agents never switch
-  a plugin themselves. For smart pages they can ask you to, and the request waits in
-  your list of changes to review, in every mode, until you accept it.
-- A few tools need two plugins together: turning a diagram into a LaTeX figure needs
-  both draw.io and LaTeX, and says which one to turn on if one is off.
-- Smart pages can also be turned on or off for one project: in the project's ••• menu,
-  **Smart pages** is *Use the vault's choice*, *On in this project* or *Off in this
-  project*.
+- A diagram is still listed and still shows its picture in pages. When you open it, a short page offers **Turn on draw.io**.
+- LaTeX documents stay in their folder as they are.
+- Agents are no longer offered the tools of that plugin. Agents never switch a plugin themselves. For smart pages they can ask
+  you to, and the request waits in your list of changes to review, in every mode, until you accept it.
 
-If you try something that needs a plugin that is off (say, editing a diagram), you
-get one line, "Turn on the draw.io plugin to edit this diagram", with a **Turn on**
-button.
+## The browser tab
 
-## draw.io
+The browser opens web pages in a tab inside KastenFlow, so you can read beside your notes and keep what matters. Turn it
+on in Settings → Browser (**Use the browser**) or in Settings → Plugins. Then **Open browser** in the palette (`Ctrl+K`) opens one.
 
-See [Diagrams](guide.md#diagrams) in the user guide. The editor is draw.io
-(diagrams.net) by JGraph Ltd; see [Third-party software](third-party.md).
+Its cookies and history are kept apart from KastenFlow's, no page in it can reach your notes, and it only
+opens web pages.
 
-## LaTeX
+### Go somewhere
 
-See [LaTeX documents](latex.md). Agents can write a whole paper with the LaTeX tools
-([MCP tools](mcp-tools.md#latex)).
+Type an address or something to search for. `Ctrl+L` puts the cursor in the address box. The **+** beside it, or
+`Ctrl+T` while a browser tab is in front, opens another one. The arrow beside the address opens the page in your usual
+browser.
 
-## Smart pages
+Links in your notes go to your usual browser. To open them here, set **Open web links in** in Settings → Browser to
+**A KastenFlow browser tab to the right**. `Shift`+click uses the other way. You choose the search engine and your
+favourite sites in the same place.
 
-See [Smart pages](smart-pages.md). They are off until you turn them on here, for the
-vault or for one project.
+### Keep a page
 
-## Browser
+- **Capture page** and **Capture selection** show what would be kept: a title you can change, the start of the text and where it
+  goes. Nothing is written until you press **Save**.
+- A capture becomes a note tagged `capture`, in the Inbox or a project. **Send to** changes the place. Sent to a page, it is added as a quote
+  with a link to its source.
+- If you have kept the page before, you are told so, with **Open** and **Save another snapshot**.
+- **Save as paper** reads the page's citation and makes a reference you check first.
+- When the tab shows a PDF, **Keep this PDF** puts it in your vault and opens it.
 
-The Browser plugin turns on the browser tab, the web previews in pages and slides,
-and saving a page as a paper or a capture. It belongs to this computer, so turning
-it on does not change another computer's setting. The same switch is in Settings →
-Browser. See [The browser tab](guide.md#the-browser-tab).
+To send pages from Chrome or Edge instead, use the [browser extension](captures.md).
+
+### Good to know
+
+- Some sites, Google among them, may refuse to sign you in inside an embedded browser. Open those in your usual one.
+- On macOS and Linux a page gets no camera, microphone, location or notifications, and your clipboard only when you paste.
+  On Windows the system asks you before a page gets any of these, and names the site.
+- The browser keeps up to four pages open at once. A tab you have not looked at for ten minutes is closed to save memory, and
+  loads again when you come back to it.
+- A menu or dialog over a web page hides the page for a moment.
+- **Clear browsing data** is in Settings → Browser. On a Mac it needs macOS 14 or later.

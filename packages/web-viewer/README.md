@@ -59,7 +59,7 @@ app does this at its next sync, and leaves notes without `journal` in the inbox.
 
 **A link** is a capture with exactly one web address, alone on its line. The address goes
 into `url` and `props.url` and stays in the body as well.
-Something shared from another app arrives as its title, its words and its link, each on
+Something shared from another app waits beside the note box until the person adds it. It arrives as its title, its words and its link, each on
 lines of their own and each once, and then follows the same rules.
 
 Line ends are `\n`, the text is UTF-8, and the commit messages are "Add a note from the web"
@@ -72,15 +72,18 @@ and "Add a journal line from the web".
   an address, a message, an error, a cache or the service worker.
 - The notes, the search index and the pictures that were opened are in a second database.
   They are as safe as the phone itself: a device without a lock shows them to whoever holds it.
-- **Sign out and forget this device** deletes the databases, the token first. Captures that
-  were not sent are lost by it, and it says so before.
+- **Sign out and forget this device** ends the worker and deletes the databases, the token first and
+  each one's rows before the database itself. If another page holds one, it says so. A visit without
+  an account deletes notes that were left. What was not sent, saved or added is lost by it, and it
+  says so before.
 - Notes never become HTML. A page is parsed into a tree of known pieces (`src/render/`), and
   React makes elements from those. What the tree does not know is shown as the text it is.
 - The page's policy (`build/plugins.ts`) lets it run only its own scripts, connect only to
   `api.github.com`, and show only its own pictures and ones out of its memory. It demands
   trusted types, so that no text can become HTML or a script by mistake. Pictures from other
   places on the web are named, not loaded: loading them would tell those places what is read.
-- `.kasten`, `trash` and `templates` are never fetched.
+- `.kasten`, `trash` and `templates` are never fetched, but for `templates/macros.tex`: the person's
+  own maths commands, for the formulas.
 
 ## One address shared with other pages
 

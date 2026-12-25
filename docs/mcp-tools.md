@@ -1,7 +1,7 @@
 # MCP tools
 
 These are the tools KastenFlow's MCP server offers to agents such as Claude Code, Codex and
-the in-app chat (see [Connect AI agents](guide.md#connect-ai-agents)). Every tool goes through
+the in-app chat (see [Connect AI agents](agents.md#connect-ai-agents)). Every tool goes through
 the same rules as the app: locked pages are read-only, large removals wait for your
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
@@ -355,7 +355,7 @@ A small program in a picture, for a page or a slide ([Animations](animations.md)
 Skills are pages you keep for your AI: how you want things done (a skill), how they should look and
 sound (a style) and what it should know about you (memory). They are pages tagged `#skill` with a
 Kind, what they are For, a Status and, if you like, a line **When to use**. You add them and switch
-them on and off on the [Skills page](guide.md#skills). An agent sees only the ones that are on: one
+them on and off on the [Skills page](agents.md#skills). An agent sees only the ones that are on: one
 that is switched off, or in the trash, is not listed and its text is not given.
 
 An agent is told to list them before it writes pages, slides or boards. It can get them in three ways:

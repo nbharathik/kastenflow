@@ -10,6 +10,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 
 import { inTauri } from "../../lib/api";
+import { base64Of } from "../../lib/base64";
 
 /** The event the app asks for a picture with. */
 export const DRAW_EVENT = "kasten://draw-png";
@@ -30,13 +31,6 @@ type Draw = (svg: string, scale: number, maxSide: number, background: string) =>
 /** How much smaller each try is drawn when the file came out too big, and how many tries. */
 const SHRINK = 0.7;
 const TRIES = 5;
-
-/** The bytes as base64 text, in pieces so a big picture does not overflow the stack. */
-export function base64Of(bytes: Uint8Array): string {
-  let binary = "";
-  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  return btoa(binary);
-}
 
 /** The PNG of the job's picture, drawn smaller each time until it fits. Throws why when it cannot. */
 export async function drawWithin(job: DrawJob, draw: Draw): Promise<Uint8Array> {

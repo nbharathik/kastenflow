@@ -181,7 +181,7 @@ describe("pasting from a spreadsheet", () => {
     paste(grid, "Done\tabc");
     await waitFor(() => expect(runBatch).toHaveBeenCalledTimes(1));
     expect(runBatch.mock.calls[0]![0]).toEqual([{ kind: "update_props", path: "library/flights.md", props: { status: "Done" } }]);
-    await waitFor(() => expect(toasts().at(-1)).toBe("Pasted 1 row. 1 value did not fit and was left empty: “abc” in points"));
+    await waitFor(() => expect(toasts().at(-1)).toBe("Pasted 1 row. 1 value did not fit and was left out: “abc” in points"));
   });
 
   it("changes nothing when nothing fits", async () => {
@@ -189,7 +189,7 @@ describe("pasting from a spreadsheet", () => {
     start(grid, 1);
     paste(grid, "abc");
     expect(runBatch).not.toHaveBeenCalled();
-    expect(toasts().at(-1)).toBe("Nothing was pasted. 1 value did not fit and was left empty: “abc” in points");
+    expect(toasts().at(-1)).toBe("Nothing was pasted. 1 value did not fit and was left out: “abc” in points");
   });
 
   it("skips a column that cannot take a paste and says so", async () => {

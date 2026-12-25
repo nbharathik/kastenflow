@@ -4,7 +4,7 @@
 // nothing; the screen asks for a note only when told to.
 
 import { addDays, dateOf, dayOf, isDay, isoDay, longDay, shortDay } from "../../lib/dates";
-import { todoName } from "../../lib/repeat";
+import { rowName } from "../../lib/repeat";
 import type { ProjectSummary } from "../../lib/vault/project-types";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import { queueOf } from "../inbox/queue";
@@ -94,7 +94,7 @@ function dueItems(notes: readonly NoteMeta[], tasks: readonly TaskRow[] | null):
   const items: DueItem[] = [];
   for (const row of tasks ?? []) {
     if (row.done || !row.due || row.path.startsWith("templates/")) continue;
-    items.push({ key: `todo:${row.path}:${row.line}`, kind: "todo", text: todoName(row.text), where: row.title, due: row.due, at: row.at, path: row.path });
+    items.push({ key: `todo:${row.path}:${row.line}`, kind: "todo", text: rowName(row), where: row.title, due: row.due, at: row.at, path: row.path });
   }
   for (const note of taskNotes(notes)) {
     const due = typeof note.props.due === "string" && isDay(note.props.due.trim()) ? note.props.due.trim() : null;
