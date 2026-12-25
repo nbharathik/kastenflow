@@ -11,6 +11,8 @@ import { $prose } from "@milkdown/kit/utils";
 import { iconElement } from "../../../../ui/icon-dom";
 import { firstDividerOf, toggleFold } from "../sections/api";
 import { START } from "../sections/model";
+import { besideRiders } from "../talk/riders";
+import { roomForMark } from "../talk/view";
 import { el } from "../ui/dom";
 import type { Popover } from "../ui/popover";
 import { pressBlock, unitAt } from "./block-drag";
@@ -142,7 +144,7 @@ class HandleView {
     const first = firstDividerOf(this.view.state);
     this.fold.hidden = !(first !== null && active.pos < first);
     const width = this.content.offsetWidth || 44;
-    const left = block.left - root.left - width - 2;
+    const left = block.left - root.left - width - 2 - roomForMark(this.root);
     const top = line.top - root.top + (Math.min(line.height, 40) - HANDLE) / 2;
     this.content.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
     this.content.dataset.show = "true";
@@ -213,7 +215,7 @@ class HandleView {
       startSlash(view, pos + 1);
     } else {
       // Inside a list the new paragraph gets wrapped in a list item; type where it lands.
-      const at = above ? pos : pos + node.nodeSize;
+      const at = besideRiders(state.doc, above ? pos : pos + node.nodeSize);
       const tr = state.tr.insert(at, state.schema.nodes.paragraph!.create());
       const target = Selection.findFrom(tr.doc.resolve(at), 1, true);
       if (!target) return;

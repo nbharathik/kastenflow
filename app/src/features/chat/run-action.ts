@@ -5,8 +5,8 @@
 // changes, so what a `propose` action changes waits as staged changes for the
 // person to review.
 
-import { useShell } from "../../lib/store";
 import { useWorkspace } from "../workspace/store";
+import { openChat } from "./frame";
 import { prefillMessage } from "./message-drafts";
 import { useChat } from "./store";
 import type { Chip } from "./thread";
@@ -33,7 +33,7 @@ export async function runInChat(slug: string, chips: Chip[], passage = ""): Prom
   }
   const words = passage.trim() ? `${action.instruction}\n\nThe passage I mean:\n\n${quoted(passage.trim())}` : action.instruction;
   const id = chat.start({ context: chips, open: true, follow: false });
-  useShell.getState().toggleChat(true);
+  openChat();
   if (useChat.getState().providers === null) await useChat.getState().loadProviders();
   if (!(await useChat.getState().send(id, words))) prefillMessage(id, words);
   return true;

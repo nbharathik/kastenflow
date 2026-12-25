@@ -22,8 +22,7 @@
 }
 
 .kasten-chat-question:hover .kasten-chat-edit,
-.kasten-chat-question:focus-within .kasten-chat-edit,
-.kasten-chat-log > .kasten-chat-question:nth-last-child(2) .kasten-chat-edit {
+.kasten-chat-question:focus-within .kasten-chat-edit {
   opacity: 1;
 }
 
@@ -41,8 +40,8 @@
 
   & textarea {
     width: 100%;
-    padding: 9px 14px;
-    border-radius: var(--radius-3xl);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-xl);
     background: var(--notion-hover);
     color: var(--notion-text);
     font-size: var(--text-14);
