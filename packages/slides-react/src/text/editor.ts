@@ -111,7 +111,7 @@ export function mountEditor(host: HTMLElement, options: EditorOptions): MountedE
       const handled = typed(v.state, from, to, text, prefs(), (tr) => {
         acted = true;
         v.dispatch(tr);
-      });
+      }, Object.keys(theme.textStyles));
       // What is typed next is a step of its own, so one undo takes back the correction and no more.
       if (acted) v.dispatch(closeHistory(v.state.tr));
       return handled;
