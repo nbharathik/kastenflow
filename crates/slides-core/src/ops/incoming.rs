@@ -164,7 +164,10 @@ impl Op for ReplaceDeck {
             slide.extra.remove(crate::marks::KEY);
         }
         cx.deck.sections = sections;
+        // The day of the talk is this deck's, as its id is: a new version of the slides does not call the talk off.
+        let own = cx.deck.present.talk_day.take();
         cx.deck.present = present;
+        cx.deck.present.talk_day = cx.deck.present.talk_day.take().or(own);
         // What was put aside is kept: the other deck's own archive comes in, and so does every slide now
         // archived that the other deck does not already have (no slide is lost, and no id is there twice).
         let incoming = archive;

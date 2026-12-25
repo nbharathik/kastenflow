@@ -1,19 +1,22 @@
-import { memo, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
+import type { Deck } from "@kasten-slides/wasm";
+import { memo, useMemo, useState, useSyncExternalStore, type DragEvent } from "react";
 
 import { relativeTime } from "../../lib/dates";
 import type { DeckInfo } from "../../lib/vault/types";
-import { IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Row, tipIfCut, useRowState } from "../../ui/Row";
 import { useRowList } from "../../ui/RowList";
 import { usePrefs } from "../workspace/prefs";
 import { useWorkspace } from "../workspace/store";
 import { deckAiSource } from "./ai-status";
-import { DeckThumb } from "./DeckThumb";
+import { CardActions } from "./cards/CardActions";
+import { CardPicture } from "./cards/CardPicture";
+import { useMarks } from "./cards/marks";
+import { useMinutes } from "./cards/minutes";
+import { useWaiting } from "./cards/waiting";
+import { WaitingLine } from "./cards/WaitingLine";
 import { DeckName } from "./DeckName";
-import { findDeckNotes, openDeckNotes } from "./deck-notes";
-import { useDeckPreview } from "./previews";
-import { useInView } from "./use-in-view";
+import { findDeckNotes } from "./deck-notes";
 
 export const slidesOf = (count: number): string => (count === 1 ? "1 slide" : `${count.toLocaleString()} slides`);
 
@@ -26,26 +29,13 @@ export interface DeckItemProps {
   project: string | null;
   /** It is open in a tab. */
   open: boolean;
+  /** The day its talk is given, in words: "talk given on 12 December". */
+  given?: string | undefined;
   /** Its name is being typed. */
   naming: boolean;
   onNamed(info: DeckInfo, title: string | null): void;
   onMenu(path: string, at: { x: number; y: number }): void;
   onDrag(path: string, event: DragEvent): void;
-}
-
-/** The picture of a deck's first slide, drawn only while it is near the window. */
-function CardThumb({ info }: { info: DeckInfo }) {
-  const box = useRef<HTMLSpanElement>(null);
-  const near = useInView(box);
-  // The file is read once the card has been near; the picture is drawn only while it is, so a long list holds few slides at a time.
-  const [seen, setSeen] = useState(false);
-  if (near && !seen) setSeen(true);
-  const deck = useDeckPreview(info, seen);
-  return (
-    <span ref={box} data-thumb={near ? "drawn" : "waiting"} className="sh-thumb">
-      {near ? <DeckThumb deck={deck} frame="fill" /> : null}
-    </span>
-  );
 }
 
 /** What the assistant is doing with the deck, in words; empty when nothing. */
@@ -58,10 +48,6 @@ function useAssistant(path: string): string {
 function useHasNotes({ path, title }: DeckInfo): boolean {
   const notes = useWorkspace((s) => s.notes);
   return useMemo(() => findDeckNotes(path, title, notes) !== null, [path, title, notes]);
-}
-
-function openNotes({ path, title }: DeckInfo): void {
-  void openDeckNotes(path, title).catch((error: unknown) => useWorkspace.getState().toast(error instanceof Error ? error.message : String(error), "failed"));
 }
 
 /** What stays in sight beside the name: that it is open, starred, has notes. */
@@ -83,41 +69,23 @@ function Marks({ open, starred, notes }: { open: boolean; starred: boolean; note
   );
 }
 
-function Actions({ info, starred, notes, onMenu }: { info: DeckInfo; starred: boolean; notes: boolean; onMenu: DeckItemProps["onMenu"] }): ReactNode {
-  return (
-    <>
-      <IconButton icon="notebook" size="sm" label={notes ? "Deck notes" : "Start deck notes"} onClick={() => openNotes(info)} />
-      <IconButton
-        icon="star"
-        size="sm"
-        label={starred ? "Remove from Favourites" : "Add to Favourites"}
-        iconClass={starred ? "size-[15px] fill-current text-favourite" : undefined}
-        onClick={() => usePrefs.getState().toggleFavourite(info.path)}
-      />
-      <IconButton
-        icon="more"
-        size="sm"
-        label={`More for ${info.title}`}
-        aria-haspopup="menu"
-        onClick={(event) => {
-          const box = event.currentTarget.getBoundingClientRect();
-          onMenu(info.path, { x: box.left, y: box.bottom + 4 });
-        }}
-      />
-    </>
-  );
-}
-
 const agoOf = (info: DeckInfo) => (typeof info.modified === "number" ? relativeTime(info.modified) : "");
 
-/** One deck as a card: its first slide, its name, and under it how many slides, its project and when it was edited last. */
-export const DeckCard = memo(function DeckCard({ info, project, open, naming, onNamed, onMenu, onDrag }: DeckItemProps) {
+/**
+ * One deck as a card: the slide it was left at, its name, and under it how many slides, how long, and when it was edited last. The line
+ * below that says what waits, its project, and whether it is on the web, changed by an agent or given as a talk.
+ */
+export const DeckCard = memo(function DeckCard({ info, project, open, given, naming, onNamed, onMenu, onDrag }: DeckItemProps) {
   const keys = useRowList()?.keys;
   const { current, picked } = useRowState(info.path);
   const starred = usePrefs((s) => s.favourites.includes(info.path));
   const notes = useHasNotes(info);
   const assistant = useAssistant(info.path);
-  const facts = info.problem ? "Cannot be read" : assistant || [slidesOf(info.slides), project].filter(Boolean).join(" · ");
+  const [deck, setDeck] = useState<Deck | null>(null);
+  const minutes = useMinutes(deck);
+  const waiting = useWaiting(info, deck);
+  const about = [project, ...useMarks(info.path, given)].filter(Boolean).join(" · ");
+  const facts = info.problem ? "Cannot be read" : assistant || [slidesOf(info.slides), minutes].filter(Boolean).join(" · ");
   return (
     <div
       id={keys?.domId(info.path)}
@@ -135,7 +103,7 @@ export const DeckCard = memo(function DeckCard({ info, project, open, naming, on
       className="sh-card"
     >
       <span role="gridcell" className="sh-picture">
-        <CardThumb info={info} />
+        <CardPicture info={info} leafs onDeck={setDeck} />
       </span>
       <span role="gridcell" className="sh-pick" data-pick="">
         <span role="checkbox" aria-checked={picked} aria-label={`Pick ${info.title}`} className="sh-check">
@@ -159,29 +127,41 @@ export const DeckCard = memo(function DeckCard({ info, project, open, naming, on
           </span>
           <span className="shrink-0">{agoOf(info)}</span>
         </span>
+        <span className="sh-line text-12 text-muted">
+          {waiting && <WaitingLine info={info} waiting={waiting} />}
+          {about && (
+            <span className="min-w-0 flex-1 truncate" data-cuts="">
+              {waiting ? `· ${about}` : about}
+            </span>
+          )}
+        </span>
       </span>
       <span role="gridcell" className="sh-actions">
-        <Actions info={info} starred={starred} notes={notes} onMenu={onMenu} />
+        <CardActions info={info} starred={starred} notes={notes} onMenu={onMenu} />
       </span>
     </div>
   );
 });
 
 /** The same deck as one line of a list. */
-export const DeckRow = memo(function DeckRow({ info, project, open, naming, onNamed, onMenu, onDrag }: DeckItemProps) {
+export const DeckRow = memo(function DeckRow({ info, project, open, given, naming, onNamed, onMenu, onDrag }: DeckItemProps) {
   const starred = usePrefs((s) => s.favourites.includes(info.path));
   const notes = useHasNotes(info);
   const assistant = useAssistant(info.path);
-  const facts = info.problem ? [<span key="problem" className="text-danger">Cannot be read</span>] : [assistant, project, slidesOf(info.slides)].filter(Boolean);
+  const [deck, setDeck] = useState<Deck | null>(null);
+  const minutes = useMinutes(deck);
+  const waiting = useWaiting(info, deck);
+  const marks = useMarks(info.path, given);
+  const facts = info.problem ? [<span key="problem" className="text-danger">Cannot be read</span>] : [waiting && <WaitingLine key="waits" info={info} waiting={waiting} />, assistant, ...marks, project, minutes, slidesOf(info.slides)].filter(Boolean);
   return (
     <Row
       id={info.path}
       title={info.title}
       draggable={!naming}
       onDragStart={(event) => onDrag(info.path, event)}
-      mark={<CardThumb info={info} />}
+      mark={<CardPicture info={info} onDeck={setDeck} />}
       facts={[...facts, <span key="ago">{agoOf(info)}</span>]}
-      actions={<Actions info={info} starred={starred} notes={notes} onMenu={onMenu} />}
+      actions={<CardActions info={info} starred={starred} notes={notes} onMenu={onMenu} />}
     >
       {naming ? (
         <DeckName info={info} onDone={onNamed} />

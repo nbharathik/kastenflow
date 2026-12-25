@@ -198,4 +198,14 @@ describe("the page footer's links", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /^Center peek/ }));
     expect(usePeek.getState().peek).toEqual({ path: "library/child.md", mode: "center" });
   });
+
+  it("puts a sub-page elsewhere in the list with Alt and an arrow", async () => {
+    const second = note("library/second.md", "Second", { parent: "Parent" });
+    const reorderChildren = vi.fn(async (_path: string, order: string[]) => ({ meta: { ...PARENT, childrenOrder: order } }));
+    await footer();
+    act(() => useWorkspace.setState({ client: { ...client, reorderChildren } as unknown as VaultClient, notes: [...NOTES, second] }));
+    fireEvent.keyDown(screen.getByRole("button", { name: /Second/ }), { key: "ArrowUp", altKey: true });
+    await expect.poll(() => reorderChildren.mock.calls[0]).toEqual([PARENT.path, ["Second", "Child"]]);
+    await expect.poll(() => [...document.querySelectorAll("[data-sub-page]")].map((row) => row.textContent?.trim())).toEqual(["Second", "Child"]);
+  });
 });

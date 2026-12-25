@@ -25,5 +25,5 @@ export class NotUndone extends NoLongerFits {
  * `watched`: it is an import, which says how far it is. */
 export async function takeBack(client: Pick<VaultClient, "undoCommit">, commit: string, watched = false): Promise<void> {
   const { conflict } = await (watched ? client.undoCommit(commit, true) : client.undoCommit(commit));
-  if (conflict) throw new NotUndone(conflict.path, conflict.detail.toLowerCase());
+  if (conflict) throw new NotUndone(conflict.path, conflict.detail.charAt(0).toLowerCase() + conflict.detail.slice(1));
 }

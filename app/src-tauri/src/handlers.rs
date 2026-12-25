@@ -587,6 +587,8 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::rescue::write_settings_again,
         commands::rescue::keep_copy,
         commands::rescue::vault_moved,
+        commands::desk::vault_id,
+        commands::desk::join_desk,
         commands::rescue::answer_vault_moved,
         // --- automations (1.2.6)
         automations::commands::automations,
