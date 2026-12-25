@@ -14,6 +14,8 @@ async function setup() {
   host.openPage = vi.fn();
   act(() => made.session.slides.setNotes("Say **hello** to all.", made.session.state.slideId));
   render(<NotesPane session={made.session} ui={made.ui} />);
+  // The notes are one line until they are opened.
+  if (!screen.queryByRole("textbox")) act(() => made.ui.toggleNotes());
   return { ...made, host, field: screen.getByRole("textbox") };
 }
 

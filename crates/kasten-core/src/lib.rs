@@ -170,8 +170,8 @@ pub use ops::{Kind, NewNote, Saved, create_note, save_body, set_meta, trash_note
 pub use rename::{Renamed, rename_note};
 pub use replace::{FindSpec, MatchSample};
 pub use search::{
-    Backlink, DayMention, DeckHits, Hit, SlideCopy, SlideHit, SlideQuery, SlidesFound,
-    Backlink, DayMention, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState, Passage, Span,
+    Backlink, DayMention, DeckHits, FindRequest, Found, FoundNotes, Hit, OldText, OldTextState,
+    Passage, SlideCopy, SlideHit, SlideQuery, SlidesFound, Span,
 };
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;

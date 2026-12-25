@@ -75,25 +75,20 @@ export async function pasteContents(context: CommandContext, contents: ClipConte
     return;
   }
   const at = (options.at === undefined ? pointerOf(ui).slidePoint() : options.at) ?? undefined;
+  // A lone web address is an embed below, wherever it was copied.
+  if (contents.blocks && !options.inPlace && singleLinkOf(contents.text.trim()) === null) {
+    await putBlocks(session, contents.blocks, at);
+    return;
+  }
   // A spreadsheet puts a picture of its cells on the clipboard beside them: the cells are what was copied.
   const table = options.inPlace ? null : tableOf(contents);
   if (table) {
     insertTable(session, table, { at: besideSlots(session, at) });
     return;
   }
-  // A lone web address is an embed below, wherever it was copied.
-  if (contents.blocks && !options.inPlace && singleLinkOf(contents.text.trim()) === null) {
-    await putBlocks(session, contents.blocks, pointerOf(ui).slidePoint() ?? undefined);
-    return;
-  }
   const pictures = contents.files.length > 0 ? contents.files : picturesOfHtml(contents.html);
   if (pictures.length > 0) {
     await insertImageFiles(context, pictures, { source: "pasted", ...(at ? { at } : {}) });
-    return;
-  }
-  const cells = options.inPlace ? null : newTableFrom(contents);
-  if (cells) {
-    insertTable(session, cells.length, cells[0]?.length ?? 0, { cells, at });
     return;
   }
   const words = contents.text.trim() || wordsOfHtml(contents.html);

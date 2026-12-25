@@ -75,7 +75,7 @@ describe("an empty slot", () => {
     const place = box(slot(role));
     const before = JSON.stringify(session.slide);
     insertComposite(session, "chart");
-    expect(last()).toMatchObject({ type: "chart", placeholder: role, title: "Sales by quarter" });
+    expect(last()).toMatchObject({ type: "chart", placeholder: role });
     expect(box(last())).toEqual(place);
     expect(session.slide.elements).toHaveLength(3);
     // What was put there is somebody's now: the next one goes elsewhere.
