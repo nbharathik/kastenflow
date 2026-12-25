@@ -37,26 +37,30 @@ function initials(t: string, q: string): boolean {
   return at === q.length;
 }
 
-/** Whether `a` becomes `b` with at most one letter changed, added, dropped
- * or two neighbours swapped. */
-function oneEdit(a: string, b: string): boolean {
-  if (Math.abs(a.length - b.length) > 1) return false;
+/** Whether the `len` letters of `t` from `at` become `q` with at most one
+ * letter changed, added, dropped or two neighbours swapped. It compares in
+ * place: every word of every title passes here on a key that finds little. */
+function oneEdit(t: string, at: number, len: number, q: string): boolean {
+  const shorter = Math.min(len, q.length);
   let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i++;
-  if (i === a.length || i === b.length) return true;
-  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
-  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+  while (i < shorter && t.charCodeAt(at + i) === q.charCodeAt(i)) i++;
+  if (i === shorter) return true;
+  let tail = 0;
+  while (tail < shorter - i && t.charCodeAt(at + len - 1 - tail) === q.charCodeAt(q.length - 1 - tail)) tail++;
+  const left = shorter - i - tail;
+  if (len !== q.length) return left <= 0;
+  return left === 1 || (left === 2 && t[at + i] === q[i + 1] && t[at + i + 1] === q[i]);
 }
 
 /** Whether a word of `t` starts with `q` give or take one typo. Short
  * queries match too much this way, so they are left out. */
 function nearWordStart(t: string, q: string): boolean {
   if (q.length < 4) return false;
-  for (let i = 0; i < t.length; i++) {
+  for (let i = 0; i <= t.length - q.length + 1; i++) {
     if (i > 0 && !WORD_BREAK.includes(t[i - 1]!)) continue;
-    for (const len of [q.length - 1, q.length, q.length + 1]) {
-      if (i + len <= t.length && oneEdit(t.slice(i, i + len), q)) return true;
-    }
+    // One typo leaves one of the first two letters where it was, or swaps them, or moves them by one.
+    if (t[i] !== q[0] && t[i + 1] !== q[1] && t[i] !== q[1] && t[i + 1] !== q[0]) continue;
+    for (let len = q.length - 1; len <= q.length + 1; len++) if (i + len <= t.length && oneEdit(t, i, len, q)) return true;
   }
   return false;
 }
@@ -95,10 +99,18 @@ export function byModified(notes: readonly NoteMeta[]): NoteMeta[] {
   return sorted;
 }
 
-/** The best `limit` notes for `query` by title, then by last change. */
-export function matchTitles(notes: readonly NoteMeta[], query: string, limit: number): NoteMeta[] {
+export interface Titled {
+  note: NoteMeta;
+  /** How well the title fits, as `score` counts. */
+  s: number;
+}
+
+/** The best `limit` notes for `query` by title with how well each fits:
+ * among equals those opened lately (`recent`, the last one first), then the
+ * last changed. */
+export function rankTitles(notes: readonly NoteMeta[], query: string, limit: number, recent: readonly string[] = []): Titled[] {
   const q = query.trim().toLowerCase();
-  const found: { note: NoteMeta; s: number }[] = [];
+  const found: Titled[] = [];
   const keys = searchKeys(notes);
   for (const key of keys) {
     const s = scoreLower(key.shown, q, false) || scoreLower(key.title, q, false);
@@ -110,10 +122,15 @@ export function matchTitles(notes: readonly NoteMeta[], query: string, limit: nu
     const plain = new Set(found.map((f) => f.note));
     for (const key of keys) {
       if (plain.has(key.note)) continue;
-      const s = scoreLower(key.shown, q) || scoreLower(key.title, q);
+      const s = scoreLower(key.shown, q) || (key.title === key.shown ? 0 : scoreLower(key.title, q));
       if (s > 0) found.push({ note: key.note, s });
     }
   }
-  found.sort((a, b) => b.s - a.s || b.note.modified - a.note.modified);
-  return found.slice(0, limit).map((f) => f.note);
+  const place = new Map(recent.map((path, i) => [path, i]));
+  const at = (note: NoteMeta) => place.get(note.path) ?? recent.length;
+  found.sort((a, b) => b.s - a.s || at(a.note) - at(b.note) || b.note.modified - a.note.modified);
+  return found.slice(0, limit);
 }
+
+/** The best `limit` notes for `query` by title, then by last change. */
+export const matchTitles = (notes: readonly NoteMeta[], query: string, limit: number): NoteMeta[] => rankTitles(notes, query, limit).map((f) => f.note);
