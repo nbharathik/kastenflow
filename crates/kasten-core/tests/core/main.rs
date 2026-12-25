@@ -156,6 +156,7 @@ mod huge_notes;
 mod import_heptabase;
 mod import_losses;
 mod import_notion;
+mod import_notion_losses;
 mod import_obsidian;
 mod import_round_trip;
 mod index;
