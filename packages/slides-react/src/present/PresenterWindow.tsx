@@ -5,7 +5,7 @@
 
 import { setMathCommands } from "@kasten-slides/animation/maths";
 import type { Deck } from "@kasten-slides/wasm";
-import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type JSX, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Boundary } from "../render/Boundary.tsx";
 import { useEngine } from "../render/engine.ts";
@@ -18,6 +18,8 @@ import { InkStore } from "./ink/store.ts";
 import { keptTalk } from "./kept-talk.ts";
 import { createMediaLink } from "./media.ts";
 import type { Mirror } from "./mirror.ts";
+import type { NotePageWord } from "./note-page.ts";
+import { NotePages } from "./notes.tsx";
 import { type Position, type RevealState, fromState, planOf, toState } from "./plan.ts";
 import type { Presenter as PresenterView } from "./Presenter.tsx";
 import { type RehearsalStore, localRehearsals } from "./rehearsal-store.ts";
@@ -39,6 +41,7 @@ export function presenterOf(search: string): string | null {
 /** How long the show may say nothing before the window says that it is not answering (it beats every 2 s). */
 export const SILENCE_MS = 5000;
 
+const NotePage = lazy(async () => ({ default: (await import("./NotePage.tsx")).NotePage }));
 // The view of a talk is fetched beside the window rather than before it: the window asks for the talk at once, and the view is there by the
 // time the engine is.
 let Presenter: typeof PresenterView | null = null;
@@ -159,6 +162,13 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   // What the show has to say about the deck, until it is read.
   const [note, setNote] = useState<string | null>(null);
   const read = useRef<string | null>(null);
+  // The page of the notes that is open beside the slide: asked of the show, and drawn when its words come.
+  const [page, setPage] = useState<NotePageWord | null>(null);
+  const openPage = useCallback((path: string, section: string | null) => {
+    setPage({ path, section });
+    link.current.post({ type: "page", page: { path, section } });
+  }, []);
+  const closePage = useCallback(() => setPage(null), []);
   const noteRead = useCallback(() => {
     read.current = note;
     setNote(null);
@@ -227,6 +237,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
           setZoomed(null);
           setMagnified(null);
           setNote(null);
+          setPage(null);
           read.current = null;
           // The ink of the talk before goes; what this one has comes right after its deck.
           if (held.current?.since !== message.since) ink.forget();
@@ -281,6 +292,10 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
         heard();
         // The show says it with every deck: one that was read is not put up again.
         if (read.current !== message.text) setNote(message.text);
+      } else if (message.type === "page") {
+        heard();
+        const came = message.page;
+        setPage((asked) => (asked && came.markdown !== undefined && asked.path === came.path && asked.section === came.section ? came : asked));
       } else if (message.type === "voice") {
         if (message.now) setVoice(message.now);
       } else if (message.type === "rehearse") {
@@ -380,7 +395,9 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   return (
     <>
       <Boundary on={[talk.deck, position.h, position.v, position.f]} fallback={(error, again) => <PresenterStopped error={error} again={again} plan={plan} position={position} paused={paused} white={white} onGo={go} onEnd={end} onClose={onClose} />}>
-        <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={position} paused={paused} white={white} silent={silent && !ended} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} magnified={magnified} onMagnify={magnify} onQuestion={question} asked={asked} last={state.ended === true} over={ended} rehearsal={rehearsal} voice={ended ? null : voice} onVoice={askVoice} {...(kept ? { kept } : {})} note={note} onNoteRead={noteRead} ink={ink} media={media.channel} animations={animations} {...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
+        <NotePages.Provider value={openPage}>
+          <Presenter key={talk.since} deck={talk.deck} imageUrl={imageUrl} position={position} paused={paused} white={white} silent={silent && !ended} since={talk.since} onGo={go} onEnd={end} onLook={look} mirror={mirror} zoomed={zoomed} onZoom={zoom} magnified={magnified} onMagnify={magnify} onQuestion={question} asked={asked} last={state.ended === true} over={ended} rehearsal={rehearsal} voice={ended ? null : voice} onVoice={askVoice} {...(kept ? { kept } : {})} page={page?.markdown === undefined ? null : <NotePage page={page} onClose={closePage} />} note={note} onNoteRead={noteRead} ink={ink} media={media.channel} animations={animations} {...(onClose ? { onClose } : {})} {...(swapScreens ? { onSwapScreens: swap } : {})} />
+        </NotePages.Provider>
       </Boundary>
       {ended ? (
         <p className="ks-pv-ended" role="status">

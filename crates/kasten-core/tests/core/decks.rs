@@ -3,7 +3,7 @@
 //! text, and never replaces a file it did not read: a save with a stale
 //! hash goes to a copy beside it.
 
-use crate::common;
+use crate::{common, deck_support};
 
 use std::fs;
 
@@ -603,5 +603,28 @@ fn verify_finds_unreadable_decks_and_missing_images() {
             .any(|(kind, path, detail)| *kind == "deck-image"
                 && *path == "library/tool-use.deck"
                 && detail.contains("assets/gone.png"))
+    );
+}
+
+#[test]
+fn the_deck_of_kept_slides_is_known_by_its_mark_and_not_by_its_name() {
+    let t = dev_vault();
+    let k = Kasten::open(t.vault.root()).unwrap();
+    let plain = deck_support::deck("Kept slides", &[("one", "First")]);
+    let marked = plain.replacen('{', "{\n  \"x-kept\": true,", 1);
+    let other = k
+        .create_deck(&Actor::Human, "Kept slides", None, &plain, NOW)
+        .unwrap();
+    let kept = k
+        .create_deck(&Actor::Human, "My pieces", None, &marked, NOW)
+        .unwrap();
+    let decks = k.decks().unwrap();
+    let of = |path: &str| decks.iter().find(|d| d.path == path).unwrap();
+    assert!(of(&kept).kept);
+    assert!(!of(&other).kept);
+    let sent = serde_json::to_value(of(&other)).unwrap();
+    assert!(
+        sent.get("kept").is_none(),
+        "a deck like any other says nothing of it"
     );
 }

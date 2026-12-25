@@ -52,6 +52,7 @@ import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
+import { SlideAsksHost } from "../features/slides/find/SlideAsksHost";
 import { ReplaceMount } from "../features/search/replace/ReplaceMount";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
 import { useOrganise } from "../features/organise/request";
@@ -361,6 +362,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {slidesDialog && (
         <SlidesOverlays />
       )}
+      <SlideAsksHost />
       {(addingPaper || comparing) && (
         <ResearchOverlays />
       )}
