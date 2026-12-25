@@ -1,6 +1,6 @@
 // The Tasks list: to-dos in their groups, ticked in place.
 
-import { useLayoutEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, type KeyboardEvent } from "react";
 
 import { isDay, shortDay } from "../../lib/dates";
 import { rowName } from "../../lib/repeat";
@@ -24,7 +24,8 @@ interface Props {
   filtered: boolean;
 }
 
-export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
+/** Drawn anew only when what it shows changes, not with every letter typed above it. */
+export const TaskGroups = memo(function TaskGroups({ rows, groups, by, today, filtered }: Props) {
   const { openPath } = useWorkspace.getState();
   const keys = useMemo(() => rowKeys(rows), [rows]);
   // Thousands of to-dos draw in steps, as the reader scrolls to them.
@@ -92,7 +93,7 @@ export function TaskGroups({ rows, groups, by, today, filtered }: Props) {
       {shown < total && <div ref={more} aria-hidden className="h-px" />}
     </div>
   );
-}
+});
 
 const boxesIn = (list: HTMLElement): HTMLInputElement[] => [...list.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
 

@@ -5,7 +5,7 @@
 import "../dashboard/dashboard.css";
 import "./tasks.css";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 
 import { formatCount } from "../../lib/format-count";
 import { DAY_WORD_LABELS } from "../../lib/day-words";
@@ -72,8 +72,11 @@ export function Tasks() {
   // everything, as its menu does; the saved choice comes back with it.
   const known = places.some((p) => p.value === saved.filter.where);
   const filter = useMemo(() => (known ? saved.filter : { ...saved.filter, where: "all" }), [known, saved.filter]);
-  const shown = useMemo(() => filterTasks(rows ?? [], filter, today, weekStart), [rows, filter, today, weekStart]);
-  const groups = useMemo(() => groupTasks(shown, by, today, (folder) => projectTitle(notes, folder)), [shown, by, today, notes]);
+  // The field and the buttons answer at once; with thousands of to-dos, the list follows a moment later.
+  const listed = useDeferredValue(filter);
+  const listedBy = useDeferredValue(by);
+  const shown = useMemo(() => filterTasks(rows ?? [], listed, today, weekStart), [rows, listed, today, weekStart]);
+  const groups = useMemo(() => groupTasks(shown, listedBy, today, (folder) => projectTitle(notes, folder)), [shown, listedBy, today, notes]);
   // A to-do added here goes to the project chosen, else today's journal.
   const project = projects(notes).find((p) => p.project && `project:${p.project}` === filter.where);
   const addTo = useMemo<AddTarget>(() => (project ? project.path : { key: "tasks:journal", find: () => useWorkspace.getState().ensureJournal() }), [project]);
@@ -137,7 +140,7 @@ export function Tasks() {
       )}
 
       {mode === "list" ? (
-        <TaskGroups rows={rows} groups={groups} by={by} today={today} filtered={filter.text !== "" || filter.due !== "any" || filter.where !== "all" || filter.status !== "open"} />
+        <TaskGroups rows={rows} groups={groups} by={listedBy} today={today} filtered={listed.text !== "" || listed.due !== "any" || listed.where !== "all" || listed.status !== "open"} />
       ) : (
         <div className="mt-6">
           <TaskBoard where={filter.where === "journal" ? "all" : filter.where} text={filter.text} />
