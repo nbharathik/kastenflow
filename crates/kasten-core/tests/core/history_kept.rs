@@ -72,7 +72,7 @@ fn check(t: &TempVault, history: &History) {
                 );
             }
         }
-        for path in path {
+        if let Some(path) = path {
             let made = history.first_change(path).unwrap().map(|made| made.id);
             assert_eq!(made, made_by(t, path), "who made {path}");
         }

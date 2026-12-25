@@ -49,7 +49,7 @@ describe("a diagram in a page", () => {
   it("is its picture, an ordinary image, named by the diagram's title", async () => {
     await setup(INSTALLED, true);
     const image = await screen.findByRole("img", { name: "Login flow" });
-    expect(image.getAttribute("src")).toMatch(/^blob:picture-/);
+    expect(image.getAttribute("src")).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(image.getAttribute("draggable")).toBe("false");
     expect(document.querySelector(".kasten-diagram-embed-view svg:not([aria-hidden])")).toBeNull();
   });
@@ -82,6 +82,8 @@ describe("a diagram in a page", () => {
     await setup(INSTALLED, true);
     const image = await screen.findByRole("img", { name: "Login flow" });
     const was = image.getAttribute("src");
+    const read = await vault.diagram(path);
+    await vault.saveDiagram(path, read.xml, SVG.replace("<svg", '<svg data-new="1"'), read.hash);
     await act(async () => diagramChanged(path));
     await waitFor(() => expect(screen.getByRole("img", { name: "Login flow" }).getAttribute("src")).not.toBe(was));
   });

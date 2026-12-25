@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 
-import { rowName } from "../../lib/repeat";
+import { rowName, withDay, withDayAndTime, withoutDay } from "../../lib/repeat";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 
@@ -23,6 +23,9 @@ interface TaskRowsState {
    * refused. With `still` the lists stand still for a moment, so that the next click meets the to-do it was meant for:
    * the ticked one stays where it is, and what else changed is read once the ticking pauses. */
   expect(row: TaskRow, still: boolean): () => void;
+  /** The same for several at once, which all get the day `day` (null takes it off) and
+   * the hour `at` where one is given, or without a day the other state of their box. */
+  expectAll(rows: readonly TaskRow[], day: string | null | undefined, still: boolean, at?: string | null): () => void;
 }
 
 /** Where the to-do `meant` stands now among `tasks` of its page: on its line, or, when lines above it came or went, on
@@ -48,16 +51,31 @@ export function rowKeys(rows: readonly ListedTask[] | null): ReadonlyMap<TaskRow
 
 /** Loads cross: the newest one's answer wins. */
 let latest = 0;
-/** The to-dos ticked or unticked here and not written yet, as they were, in that order. */
-let ticked: readonly TaskRow[] = [];
+/** A to-do changed here and not written yet, as it was: ticked or unticked, or with `day` given that day. */
+interface Expected {
+  row: TaskRow;
+  day?: string | null;
+  at?: string | null;
+}
+/** All of them, in the order they were changed. */
+let expected: readonly Expected[] = [];
 /** How long the lists stand still after a tick. */
 const STILL_MS = 900;
 let still: ReturnType<typeof setTimeout> | null = null;
 
-function asTicked(rows: ListedTask[], those: readonly TaskRow[], stays = false): ListedTask[] {
-  return those.reduce((list, was) => {
+/** The row with another day and hour, or without one. */
+function onDay(row: ListedTask, day: string | null, at?: string | null): ListedTask {
+  if (day === null) return { ...row, text: withoutDay(row.text), due: null, at: null };
+  if (at === undefined) return { ...row, text: withDay(row.text, day) ?? row.text, due: day };
+  return { ...row, text: withDayAndTime(row.text, day, at) ?? row.text, due: day, at };
+}
+
+function asExpected(rows: ListedTask[], those: readonly Expected[], stays = false): ListedTask[] {
+  return those.reduce((list, { row: was, day, at }) => {
     const now = placeOf(list.filter((r) => r.path === was.path), was);
-    return now ? list.map((r) => (r === now ? { ...r, done: !r.done, filed: stays ? listedDone(r) : undefined } : r)) : list;
+    if (!now) return list;
+    const next = day === undefined ? { ...now, done: !now.done, filed: stays ? listedDone(now) : undefined } : onDay(now, day, at);
+    return list.map((r) => (r === now ? next : r));
   }, rows);
 }
 
@@ -84,14 +102,16 @@ export const useTaskRows = create<TaskRowsState>()((set, get) => ({
     const mine = ++latest;
     try {
       const rows = await client.tasks();
-      if (mine === latest) set({ rows: asTicked(inPlace(rows), ticked) });
+      if (mine === latest) set({ rows: asExpected(inPlace(rows), expected) });
     } catch {
       // Keep what we had.
     }
   },
-  expect(row, stays) {
-    ticked = [...ticked, row];
-    set((s) => ({ rows: s.rows && asTicked(s.rows, [row], stays) }));
+  expect: (row, stays) => get().expectAll([row], undefined, stays),
+  expectAll(rows, day, stays, at) {
+    const mine: Expected[] = rows.map((row) => ({ row, day, at }));
+    expected = [...expected, ...mine];
+    set((s) => ({ rows: s.rows && asExpected(s.rows, mine, stays) }));
     if (stays) {
       // A read on its way says how things were before.
       latest++;
@@ -102,7 +122,7 @@ export const useTaskRows = create<TaskRowsState>()((set, get) => ({
       }, STILL_MS);
     }
     return () => {
-      ticked = ticked.filter((r) => r !== row);
+      expected = expected.filter((one) => !mine.includes(one));
     };
   },
 }));
@@ -113,7 +133,7 @@ useWorkspace.subscribe((state, before) => {
   latest++;
   if (still) clearTimeout(still);
   still = null;
-  ticked = [];
+  expected = [];
   useTaskRows.setState({ rows: null });
 });
 

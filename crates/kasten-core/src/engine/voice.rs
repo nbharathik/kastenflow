@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 use super::{Change, Kasten, MAX_ASSET_BYTES};
 use crate::atomic::{create_atomic, write_atomic};
 use crate::error::{Error, Result};
-use crate::history::Actor;
+use crate::history::{Actor, History};
 use crate::time::Instant;
 use crate::vault::Vault;
 
@@ -94,14 +94,28 @@ fn write_list(vault: &Vault, deck: &str, voice: &Voice) -> Result<String> {
     Ok(path)
 }
 
-/// The sound `take` names, taken off the disk; its bytes are in the history.
-fn drop_sound(vault: &Vault, deck: &str, take: &VoiceTake) -> Result<Option<String>> {
+/// The sound `take` names, taken off the disk when history holds these very
+/// bytes. One it does not hold stays beside the list, named by nothing.
+fn drop_sound(
+    vault: &Vault,
+    history: Option<&History>,
+    deck: &str,
+    take: &VoiceTake,
+) -> Result<Option<String>> {
     let path = format!("{FOLDER}/{deck}/{}", take.file);
     let ext = take.file.rsplit_once('.').map_or("", |(_, ext)| ext);
     if !KINDS.contains(&ext) {
         return Ok(None);
     }
-    match fs::remove_file(vault.file_of(&path, &[&format!(".{ext}")])?) {
+    let file = vault.file_of(&path, &[&format!(".{ext}")])?;
+    let held = match history {
+        Some(history) => history.blob_at("HEAD", &path)?,
+        None => None,
+    };
+    if held.is_none() || held != fs::read(&file).ok() {
+        return Ok(None);
+    }
+    match fs::remove_file(&file) {
         Ok(()) => Ok(Some(path)),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(err) => Err(err.into()),
@@ -167,7 +181,7 @@ impl Kasten {
             let path = format!("{FOLDER}/{deck}/{file}");
             let mut paths = vec![path.clone()];
             if let Some(before) = voice.slides.get(slide).filter(|t| t.file != file) {
-                paths.extend(drop_sound(vault, deck, before)?);
+                paths.extend(drop_sound(vault, self.history.get(), deck, before)?);
             }
             put(vault, &path, &format!(".{kind}"), bytes)?;
             let take = VoiceTake {
@@ -204,7 +218,8 @@ impl Kasten {
                     value: voice,
                 });
             };
-            let mut paths: Vec<String> = drop_sound(vault, deck, &take)?.into_iter().collect();
+            let gone = drop_sound(vault, self.history.get(), deck, &take)?;
+            let mut paths: Vec<String> = gone.into_iter().collect();
             paths.push(write_list(vault, deck, &voice)?);
             Ok(Change {
                 message: "voice: remove a slide's recording".to_owned(),

@@ -4,8 +4,9 @@
 // dot while a chat works and carries a count of those that finished or need
 // you while you were elsewhere.
 
-import { lazy, Suspense, useRef } from "react";
+import { useRef } from "react";
 
+import { lazyNow } from "../lib/lazy-now";
 import { usePanelPrefs } from "../features/chat/panel-prefs";
 import { useUnread } from "../features/chat/unread";
 import { useShell } from "../lib/store";
@@ -16,7 +17,7 @@ import { useChatBackground } from "./chat-background";
 import { useRunningChats } from "./running-chats";
 
 // The list of running chats loads when it first opens; the button only needs the counts the window already keeps.
-const RunningChats = lazy(() => import("./RunningChats"));
+const RunningChats = lazyNow(() => import("./RunningChats").then((m) => m.default));
 
 export function GlobalActions() {
   const stackOpen = useWorkspace((s) => s.stackOpen);
@@ -54,9 +55,7 @@ export function GlobalActions() {
       )}
       {!aiButton && <ChatButton />}
       {running && (
-        <Suspense fallback={null}>
-          <RunningChats anchor={busy > 0 ? runningButton : box} />
-        </Suspense>
+        <RunningChats anchor={busy > 0 ? runningButton : box} />
       )}
     </div>
   );

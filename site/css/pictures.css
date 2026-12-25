@@ -1,0 +1,120 @@
+/* Pictures of the app with a few words under each, two to a row, and short
+   points in a row under them. */
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(32px, 4vw, 56px) clamp(20px, 2.6vw, 36px);
+}
+
+.show-note + .pair {
+  margin-top: clamp(56px, 6vw, 88px);
+}
+
+.shot {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--panel);
+}
+
+.pair .shot {
+  aspect-ratio: 16 / 10;
+}
+
+.shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+}
+
+/* The presenter's window is wider than the frame, and always dark. */
+.shot.whole {
+  background: #0f1112;
+}
+
+.shot.whole img {
+  object-fit: contain;
+}
+
+.pair h3 {
+  margin: 20px 0 6px;
+  font-size: 21px;
+  letter-spacing: -0.025em;
+}
+
+.pair p {
+  max-width: 36em;
+  color: var(--muted);
+}
+
+.points {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px clamp(20px, 2.6vw, 36px);
+  margin: clamp(44px, 5vw, 72px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.points-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.points li,
+.rules li {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.points b,
+.rules b {
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.points span,
+.rules span {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* AI: the view of the agents beside the rules they work under. */
+
+.ai-look {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: start;
+}
+
+.rules {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 960px) {
+  .points-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ai-look {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .pair,
+  .points {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

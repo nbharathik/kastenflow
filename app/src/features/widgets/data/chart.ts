@@ -11,6 +11,8 @@ export const MOST_SERIES = 6;
 export interface Series {
   name: string;
   values: readonly (number | null)[];
+  /** Its colour's place in the palette; its place among the series when absent. */
+  slot?: number;
 }
 
 export interface Drawing {
@@ -46,6 +48,16 @@ export const drawingOfGroups = ({ groups, time, note }: Grouped, name: string): 
   time,
   note,
 });
+
+/** The colour of a series: its own, whatever else is drawn beside it. */
+export const slotOf = (series: Series, at: number): number => (series.slot ?? at) % MOST_SERIES;
+
+/** Whether the series can stand on one another: parts of a whole, none below nothing. */
+export const canStack = ({ series }: Drawing): boolean => series.length > 1 && series.every((s) => s.values.every((v) => (v ?? 0) >= 0));
+
+/** What the series come to at each place, one on another. */
+export const totalsOf = ({ labels, series }: Drawing): (number | null)[] =>
+  labels.map((_, i) => (series.every((s) => (s.values[i] ?? null) === null) ? null : Number(series.reduce((sum, s) => sum + (s.values[i] ?? 0), 0).toPrecision(12))));
 
 export interface Scale {
   min: number;

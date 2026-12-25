@@ -5,8 +5,8 @@
 import type { BoardNode, NoteMeta } from "../../../../lib/vault/types";
 import { parseKastenLink } from "../../../../lib/kasten-links";
 import { directoryOf, linkParts, type Place } from "../../../workspace/links";
-import { CARD, GAP, STICKY, overlaps, shownRect, type Rect } from "./geometry";
-import type { Point } from "./placement";
+import { CARD, GAP, STICKY, type Rect } from "./geometry";
+import { freeSpot, obstacles, type Point } from "./placement";
 
 /** What the clipboard holds that a board can use. */
 export interface Clip {
@@ -114,20 +114,5 @@ export function inRows(sizes: readonly { width: number; height: number }[], at: 
 
 /** The nearest corner to `box` where it covers nothing on the board; sections are ground, not things. */
 export function clearCorner(nodes: readonly BoardNode[], box: Rect): Point {
-  const there = nodes.filter((n) => n.kind !== "group").map(shownRect);
-  const air = 12;
-  const free = (at: Point) => !there.some((r) => overlaps({ x: at.x - air, y: at.y - air, width: box.width + 2 * air, height: box.height + 2 * air }, r));
-  const start = { x: Math.round(box.x), y: Math.round(box.y) };
-  if (free(start)) return start;
-  for (let ring = 1; ring <= 60; ring++) {
-    let best: Point | null = null;
-    for (let i = -ring; i <= ring; i++) {
-      for (const [dx, dy] of [[ring, i], [i, ring], [-ring, i], [i, -ring]] as const) {
-        const at = { x: start.x + dx * GAP, y: start.y + dy * GAP };
-        if (free(at) && (!best || Math.hypot(at.x - start.x, at.y - start.y) < Math.hypot(best.x - start.x, best.y - start.y))) best = at;
-      }
-    }
-    if (best) return best;
-  }
-  return start;
+  return freeSpot(obstacles(nodes), box);
 }

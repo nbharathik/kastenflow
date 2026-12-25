@@ -1,0 +1,8 @@
+name: Slow walk
+icon: 🗂️
+summary: 1 page and 1 tag database saved from one of your projects.
+home: pages/clean-the-lens.md
+pages:
+  - pages/clean-the-lens.md
+tags:
+  - task

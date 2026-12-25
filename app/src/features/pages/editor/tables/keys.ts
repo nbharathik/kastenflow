@@ -19,19 +19,29 @@ function goTo(state: EditorState, dispatch: Dispatch, step: "next" | "back" | "d
   if (!at) return false;
   const { rect, pos } = at;
   const { width, height } = rect.map;
-  const cell = rect.top * width + rect.left + (step === "next" ? 1 : step === "back" ? -1 : width);
+  // With several cells picked, on from the last of them, or back from the first.
+  const cell = step === "next" ? (rect.bottom - 1) * width + rect.right : rect.top * width + rect.left + (step === "back" ? -1 : width);
   if (step === "down" && cell >= width * height) return false;
   if (cell >= 0 && cell < width * height) dispatch(caretIn(state.tr, pos, Math.floor(cell / width), cell % width).scrollIntoView());
   return true;
 }
 
-/** What `key` does with the caret in a cell; false leaves it to the editor. */
+function intoPicked(state: EditorState, dispatch: Dispatch): boolean {
+  const at = tableAround(state);
+  if (at) dispatch(caretIn(state.tr, at.pos, at.row, at.col).scrollIntoView());
+  return at !== null;
+}
+
+/** What `key` does with the caret in a cell or cells picked; false leaves it to the editor. */
 export function tableKey(state: EditorState, dispatch: Dispatch, key: string, shift = false): boolean {
   const { selection } = state;
-  if (!(selection instanceof TextSelection)) return false;
+  const picked = selection instanceof CellSelection;
+  if (!picked && !(selection instanceof TextSelection)) return false;
   if (key === "Tab" && !shift && tabPastEnd(state, dispatch)) return true;
   if (key === "Tab") return goTo(state, dispatch, shift ? "back" : "next");
   if (shift) return false;
+  // Enter goes into the first of the picked cells, as it does into a picked block.
+  if (picked) return key === "Enter" && intoPicked(state, dispatch);
   if (key === "Enter") return goTo(state, dispatch, "down");
   if (!selection.empty || tableAround(state) === null) return false;
   const { $from } = selection;

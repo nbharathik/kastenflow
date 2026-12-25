@@ -7,6 +7,7 @@ import { CaptureScreen } from "./CaptureScreen";
 import { AppContext, type App } from "./context";
 import { Prefs } from "./prefs";
 import { Session } from "./session";
+import { Shared } from "./shared";
 
 vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
 
@@ -14,7 +15,8 @@ it("saves a thought once, however often Save is tapped", async () => {
   const session = new Session({ own: new MemoryStore(), pictures: new MemoryStore(), engine: () => ({}) as never, github: () => ({}) as never });
   let kept: () => void = () => undefined;
   const capture = vi.spyOn(session, "capture").mockImplementation(() => new Promise((resolve) => (kept = () => resolve("inbox/web/x.md"))));
-  const app = { session, prefs: new Prefs(new MemoryStore(), () => undefined), nav: {}, open: "" } as unknown as App;
+  const prefs = new Prefs(new MemoryStore(), () => undefined);
+  const app = { session, prefs, shared: new Shared(new MemoryStore(), prefs), nav: {}, open: "" } as unknown as App;
   render(
     <AppContext.Provider value={app}>
       <CaptureScreen shown />
@@ -39,4 +41,24 @@ it("saves a thought once, however often Save is tapped", async () => {
   fireEvent.change(field, { target: { value: "One thought" } });
   fireEvent.click(save);
   expect(capture).toHaveBeenCalledTimes(2);
+});
+
+it("puts a line written past midnight on the new day", async () => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 24, 23, 59, 50) });
+  try {
+    const session = new Session({ own: new MemoryStore(), pictures: new MemoryStore(), engine: () => ({}) as never, github: () => ({}) as never });
+    const capture = vi.spyOn(session, "capture").mockResolvedValue("inbox/web/x.md");
+    const prefs = new Prefs(new MemoryStore(), () => undefined);
+    prefs.setDraft({ ...prefs.getDraft(), text: "Still up", journal: true });
+    render(
+      <AppContext.Provider value={{ session, prefs, shared: new Shared(new MemoryStore(), prefs), nav: {}, open: "" } as unknown as App}>
+        <CaptureScreen shown />
+      </AppContext.Provider>,
+    );
+    vi.setSystemTime(new Date(2026, 11, 25, 0, 0, 5));
+    await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Save" }).at(-1)!));
+    expect(capture).toHaveBeenCalledWith("Still up", "2026-12-25");
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -170,7 +170,7 @@ fn written(path: &str, text: &str) -> String {
         return out;
     }
     // Logseq's own settings, which the import names.
-    if path.contains("/logseq/logseq/") {
+    if path.replace('\\', "/").contains("/logseq/logseq/") {
         return String::new();
     }
     if path.ends_with(".html") {

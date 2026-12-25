@@ -113,9 +113,68 @@ impl Canvas {
         }
     }
 
+    /// The node `id` with what `x-kasten` says of its look under its own
+    /// `x-kasten` key, as `swap` and `restore` take it.
+    pub(crate) fn node_with_extras(&self, id: &str) -> Option<Value> {
+        let mut node = self.node(id)?.clone();
+        let mut said = Map::new();
+        for key in [CARD_SIZE, SHAPE, DRAW] {
+            let of = self.doc.get(EXTRAS).and_then(|extras| extras.get(key));
+            if let Some(value) = of.and_then(|by_id| by_id.get(id)) {
+                said.insert(key.to_owned(), value.clone());
+            }
+        }
+        if !said.is_empty() {
+            node.as_object_mut()?
+                .insert(EXTRAS.to_owned(), Value::Object(said));
+        }
+        Some(node)
+    }
+
+    /// Puts each node in the place of the one with its id. What `x-kasten`
+    /// said about the old one's look goes with it; folds and locks stay.
+    pub(super) fn swap(&mut self, nodes: &[Value]) -> Result<()> {
+        for node in nodes {
+            let mut node = node.clone();
+            let said = node
+                .as_object_mut()
+                .and_then(|fields| fields.shift_remove(EXTRAS));
+            let id = field(&node, "id").unwrap_or_default().to_owned();
+            if field(&node, "type").is_none() || Rect::of(&node).is_none() {
+                return Err(Error::Invalid(format!("Not a board node: {node}")));
+            }
+            let place = self
+                .list_mut("nodes")
+                .iter_mut()
+                .find(|old| field(old, "id") == Some(&id))
+                .ok_or_else(|| no_node(&id))?;
+            *place = node;
+            if let Some(Value::Object(extras)) = self.doc.get_mut(EXTRAS) {
+                for key in [CARD_SIZE, SHAPE, DRAW] {
+                    if let Some(Value::Object(by_id)) = extras.get_mut(key) {
+                        by_id.shift_remove(&id);
+                    }
+                }
+            }
+            if let Some(said) = said {
+                if let Some(size) = said.get(CARD_SIZE).and_then(Value::as_str) {
+                    self.set_card_size(&id, Some(size))?;
+                }
+                self.restore_extras(&id, &said)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Puts back nodes and edges as they were, ids and all. Sections go to
-    /// the back so they stay behind their cards; other nodes go on top.
-    pub(super) fn restore(&mut self, nodes: &[Value], edges: &[Value]) -> Result<()> {
+    /// the back so they stay behind their cards; other nodes go on top, unless
+    /// `order` says where they lay (stacking.rs).
+    pub(super) fn restore(
+        &mut self,
+        nodes: &[Value],
+        edges: &[Value],
+        order: &[String],
+    ) -> Result<()> {
         let mut taken = self.taken();
         // What `x-kasten` said about each, put back once all are in place.
         let mut extras: Vec<(String, Value)> = Vec::new();
@@ -130,6 +189,19 @@ impl Canvas {
         };
         // Sections go to the back in the order given, so their stacking holds.
         let mut back = 0;
+        let mut nodes: Vec<&Value> = nodes.iter().collect();
+        if !order.is_empty() {
+            let place: std::collections::HashMap<&str, usize> = order
+                .iter()
+                .enumerate()
+                .map(|(at, id)| (id.as_str(), at))
+                .collect();
+            nodes.sort_by_key(|node| {
+                field(node, "id")
+                    .and_then(|id| place.get(id).copied())
+                    .unwrap_or(usize::MAX)
+            });
+        }
         for node in nodes {
             let node = &plain(node);
             let id = field(node, "id").filter(|id| !id.is_empty());
@@ -140,6 +212,9 @@ impl Canvas {
                 return Err(Error::Invalid(format!(
                     "Node {id} is already on this board"
                 )));
+            }
+            if self.put_in_order(node, order) {
+                continue;
             }
             if field(node, "type") == Some("group") {
                 self.list_mut("nodes").insert(back, node.clone());

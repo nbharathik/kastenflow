@@ -34,6 +34,8 @@ interface PickerProps {
   /** Clicks inside this (the bar the picker belongs to) leave it open. */
   within: RefObject<HTMLElement | null>;
   onClose(): void;
+  /** It opens under what it belongs to, where there is no room above. */
+  below?: boolean;
 }
 
 /** Puts the focus back where it was (the button that opened a popup) when
@@ -75,7 +77,7 @@ export function useStaysInside(box: RefObject<HTMLElement | null>): void {
 }
 
 /** A small list above the bulk bar, filtered as you type; ↑ ↓ and Enter pick. */
-export function Picker({ label, placeholder, options, onPick, create, empty = "Nothing matches", within, onClose }: PickerProps) {
+export function Picker({ label, placeholder, options, onPick, create, empty = "Nothing matches", within, onClose, below = false }: PickerProps) {
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const [asking, setAsking] = useState(false);
@@ -113,7 +115,7 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
   }
 
   function choose(index: number) {
-    // Nothing to choose, and nothing to make new, until it is known what there is.
+    // The list is not there yet: what is typed may well be in it.
     if (options === null) return;
     const option = shown[index];
     if (option) {
@@ -133,7 +135,7 @@ export function Picker({ label, placeholder, options, onPick, create, empty = "N
       ref={box}
       role="dialog"
       aria-label={label}
-      className="absolute bottom-full left-0 z-40 mb-2 flex w-72 flex-col overflow-hidden rounded-xl bg-(--notion-menu-bg) text-13 text-ink shadow-(--notion-shadow) starting:translate-y-1 starting:opacity-0 transition"
+      className={`absolute ${below ? "top-full mt-2" : "bottom-full mb-2"} left-0 z-40 flex w-72 flex-col overflow-hidden rounded-xl bg-(--notion-menu-bg) text-13 text-ink shadow-(--notion-shadow) starting:translate-y-1 starting:opacity-0 transition`}
     >
       <div className="flex items-center gap-2 border-b border-line px-3">
         <Icon name="search" className="size-4 text-muted" />

@@ -86,6 +86,11 @@ const RULES: &[Rule] = &[
         why: "nothing deletes content",
         allowed: &[
             (
+                "crates/kasten-mcp/src/smart_draw/browser.rs",
+                1,
+                "the folder in the temporary place that this one picture of a smart page was drawn in, which it made itself",
+            ),
+            (
                 "crates/kasten-core/src/engine/guard/copy.rs",
                 2,
                 "the copy of the vault Kasten made for an agent to work in, in a folder outside the vault: a half-made one, or one whose changes the person took over or let go; only a folder with the marker file Kasten put there",
@@ -123,6 +128,11 @@ const RULES: &[Rule] = &[
             (
                 "crates/kasten-core/benches/core.rs",
                 2,
+                "the benchmark's own generated vault under the system temp folder",
+            ),
+            (
+                "crates/kasten-core/benches/core/finding.rs",
+                1,
                 "the benchmark's own generated vault under the system temp folder",
             ),
             (
@@ -225,6 +235,11 @@ const RULES: &[Rule] = &[
                 "crates/kasten-core/src/engine/empty_trash.rs",
                 1,
                 "a trashed file whose bytes history holds at HEAD, when a person empties the trash",
+            ),
+            (
+                "crates/kasten-core/src/engine/voice.rs",
+                1,
+                "the sound of a slide the person recorded again or took away, only while history holds its very bytes at HEAD",
             ),
             (
                 "crates/kasten-core/src/engine/latest.rs",

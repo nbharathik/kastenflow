@@ -105,7 +105,7 @@ impl Instant {
     }
 
     /// The offset from UTC here at this moment, in whole minutes.
-    fn offset(self) -> Option<i32> {
+    pub(crate) fn offset(self) -> Option<i32> {
         zone().map(|zone| zone((self.millis / 1000) as i64).div_euclid(60))
     }
 

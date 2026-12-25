@@ -36,7 +36,7 @@ afterEach(() => menus().forEach((menu) => menu.remove()));
 describe("the Ask AI menu", () => {
   it("lists what is asked most, and no skills when there are none", () => {
     openAskMenu(editor.view);
-    expect(labels(menus()[0])).toEqual(["Make it shorter", "Make it clearer", "Translate to…", "Explain", "Find related notes", "Ask something else…"]);
+    expect(labels(menus()[0])).toEqual(["Make it shorter", "Make it clearer", "Fix spelling and grammar", "Turn into a list", "Translate to…", "Explain", "Find related notes", "Ask something else…"]);
   });
 
   it("asks what was picked, by mouse or keyboard", async () => {
@@ -65,6 +65,15 @@ describe("the Ask AI menu", () => {
     chat.skillChoices.mockResolvedValue([{ path: "library/tone.md", title: "Tone", hint: "" }]);
     openAskMenu(editor.view);
     await vi.waitFor(() => expect(labels(menus()[0])).toContain("Use a skill"));
+  });
+
+  it("offers the AI actions that work on a text", async () => {
+    openAskMenu(editor.view);
+    await vi.waitFor(() => expect(labels(menus()[0])).toContain("AI actions"));
+    item("action").click();
+    expect(labels(menus().at(-1))).toEqual(["Outline", "Extract action items", "Lay out this page", "Make a smart page from this"]);
+    item("outline").click();
+    await vi.waitFor(() => expect(chat.askSelection).toHaveBeenLastCalledWith(expect.anything(), { kind: "action", action: expect.objectContaining({ slug: "outline" }) }));
   });
 
   it("does not open with nothing selected", () => {

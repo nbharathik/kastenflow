@@ -44,6 +44,17 @@ export function besideRow(row: Box, menu: Size, view: Size): MenuSpot {
   return { ...atPoint({ x: left, y: row.top }, menu, view), left };
 }
 
+/** Where a pop-up drawn under its button starts, counted from the button's left
+ * edge, so that it stays inside the pane it is in: a pane cuts off what leaves
+ * it, and the sidebar lies over it. */
+export function inPane(buttonLeft: number, width: number, pane: Pick<DOMRect, "left" | "right"> | undefined, view: Size): { left: number; maxWidth: number } {
+  const known = pane !== undefined && pane.right > pane.left;
+  const from = Math.max(known ? pane.left : 0, 0) + EDGE;
+  const to = Math.min(known ? pane.right : view.width, view.width) - EDGE;
+  const room = Math.max(0, to - from);
+  return { left: Math.max(from, Math.min(buttonLeft, to - Math.min(width, room))) - buttonLeft, maxWidth: room };
+}
+
 export const windowSize = (): Size => ({ width: window.innerWidth, height: window.innerHeight });
 
 /** A menu's own size, without the limit it had before. As it is laid out, not

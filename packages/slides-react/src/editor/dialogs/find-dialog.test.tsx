@@ -1,11 +1,14 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { findAll } from "./find.ts";
 import { click, find, open, replaceField, shown, status, type } from "./find-kit.tsx";
 import { edit } from "./test-kit.tsx";
 
 afterEach(cleanup);
+
+// A search that shows the notes leaves them open for the next editor.
+beforeEach(() => localStorage.clear());
 
 describe("Find and replace", () => {
   it("is a card over the slide, not a window that shuts the slide out", async () => {
@@ -107,7 +110,6 @@ describe("Find and replace", () => {
 
   it("shows the notes if they are hidden when a match is in them", async () => {
     const kit = await open();
-    edit(() => kit.ui.toggleNotes());
     expect(kit.ui.state.notesOpen).toBe(false);
     type("story");
     fireEvent.keyDown(find(), { key: "Enter" });

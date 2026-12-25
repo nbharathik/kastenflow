@@ -13,6 +13,8 @@ pub struct Pending {
     /// Something happened the watcher could not name (an error, an overflow,
     /// a sleep): everything has to be looked at again.
     rescan: bool,
+    /// How many changes that will be reported were seen, repeated ones too.
+    seen: u64,
 }
 
 impl Pending {
@@ -28,10 +30,11 @@ impl Pending {
             }
             // A file already gone cannot be resolved: its own name is kept.
             let path = path.canonicalize().unwrap_or(path);
-            if let Some(rel) = relevant(root, &path)
-                && !self.paths.contains(&rel)
-            {
-                self.paths.push(rel);
+            if let Some(rel) = relevant(root, &path) {
+                self.seen += 1;
+                if !self.paths.contains(&rel) {
+                    self.paths.push(rel);
+                }
             }
         }
     }
@@ -45,6 +48,12 @@ impl Pending {
     /// look at everything again.
     pub fn need_rescan(&mut self) {
         self.rescan = true;
+        self.seen += 1;
+    }
+
+    /// Moves with every change that will be reported.
+    pub(super) fn seen(&self) -> u64 {
+        self.seen
     }
 
     /// The paths gathered so far and whether a rescan is due, leaving none.

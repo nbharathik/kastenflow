@@ -63,7 +63,7 @@
     opacity: 0.6;
   }
   .kasten-search-list:has(+ .kasten-search-reader) {
-    flex: 0 0 44%;
+    flex: 44 1 0;
   }
 
   /* A page and its sentences read as one: the line is between pages. */
@@ -125,9 +125,13 @@
   .kasten-search-reader {
     display: flex;
     min-width: 0;
-    flex: 1 1 0;
+    flex: 56 1 0;
     flex-direction: column;
     border-left: 1px solid var(--color-line);
+    background: var(--color-canvas);
+  }
+  .kasten-search-reader[data-state="closing"] {
+    animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
   }
   .kasten-search-reader-head {
     display: flex;

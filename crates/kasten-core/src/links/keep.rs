@@ -2,7 +2,6 @@
 //! projects, a link that went to one note is rewritten to go there still.
 
 use std::collections::{HashMap, HashSet};
-use std::fs;
 
 use super::{Directory, Place, Resolution, scan, title_key};
 use crate::error::Result;
@@ -127,7 +126,7 @@ pub(crate) fn keep_in_vault_with(
 }
 
 /// What keeping links did: the notes it rewrote, and the ones whose links
-/// needed it and could not be written (held open, read-only, gone).
+/// needed it and could not be read or written (held open, read-only).
 #[derive(Debug, Default)]
 pub(crate) struct Kept {
     pub written: Vec<String>,
@@ -162,7 +161,7 @@ pub(crate) fn keep_in_vault_report(
         let Some(now) = now_at.get(path.as_str()).copied() else {
             continue;
         };
-        if now.kind == "template" || crate::vault::in_templates(path) {
+        if crate::note::is_aside(&now.kind) || crate::vault::in_templates(path) {
             continue;
         }
         let was = was_at
@@ -174,8 +173,15 @@ pub(crate) fn keep_in_vault_report(
         let Ok(file) = vault.path_of(path) else {
             continue;
         };
-        let Ok(text) = fs::read_to_string(&file) else {
-            continue;
+        let (text, encoding) = match crate::note_text::read_with_encoding(&file) {
+            Ok(read) => read,
+            Err(err) => {
+                // Its links could not even be looked at: that is told too.
+                if err.kind() != std::io::ErrorKind::NotFound {
+                    kept.skipped.push(path.clone());
+                }
+                continue;
+            }
         };
         let parts = split(&text);
         let Some(body) = keep_links(
@@ -190,7 +196,12 @@ pub(crate) fn keep_in_vault_report(
         };
         let text_now = join(parts.prefix, &body, eol_of(&text));
         match done.write(&file, text_now.as_bytes(), Some(text.clone().into_bytes())) {
-            Ok(()) => kept.written.push(path.clone()),
+            Ok(()) => {
+                kept.written.push(path.clone());
+                if encoding.is_some() {
+                    vault.note_reencoded(path);
+                }
+            }
             Err(_) => kept.skipped.push(path.clone()),
         }
     }

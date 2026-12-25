@@ -8,6 +8,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 
 import { Button } from "./Button";
 import { ErrorState } from "./States";
+import { Words } from "./Words";
 
 interface Props {
   /** Where the view is; a new one starts afresh. */
@@ -72,7 +73,7 @@ export class ViewBoundary extends Component<Props, State> {
           <summary className="cursor-pointer text-center">Details</summary>
           {components.length > 0 && <p className="mt-2 break-words font-mono text-12">In {components.join(" ‹ ")}</p>}
           <button type="button" className="mt-2 rounded-md border border-line px-2.5 py-1 text-13 text-ink hover:bg-hover" onClick={() => this.copy(error)}>
-            {copied ? "Copied" : "Copy details"}
+            <Words room="Copy details">{copied ? "Copied" : "Copy details"}</Words>
           </button>
         </details>
       </div>

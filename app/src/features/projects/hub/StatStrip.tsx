@@ -16,7 +16,7 @@ export function StatStrip({ stats, focus, onFocus }: Props) {
   const all: { id: Focus; label: string; value: number; title: string }[] = [
     { id: "overdue", label: "overdue", value: stats.overdue, title: `Show the ${stats.projectsOverdue === 1 ? "project" : `${stats.projectsOverdue} projects`} with to-dos past their day` },
     { id: "review", label: stats.reviews === 1 ? "review due" : "reviews due", value: stats.reviews, title: "Show the projects whose review day has come" },
-    { id: "stale", label: "stale", value: stats.stale, title: `Show the active projects nobody touched for ${STALE_DAYS} days` },
+    { id: "stale", label: "quiet", value: stats.stale, title: `Show the active projects nobody touched for ${STALE_DAYS} days` },
   ];
   const shown = all.filter((s) => s.value > 0 || s.id === focus);
   if (shown.length === 0) return null;

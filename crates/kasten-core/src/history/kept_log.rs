@@ -10,6 +10,7 @@ use std::path::Path;
 
 use git2::{Commit, ObjectType, Oid, Repository};
 
+use super::log::entry_id;
 use super::log::{CommitInfo, info};
 use super::log_walk::is_about;
 use crate::error::Result;
@@ -65,8 +66,17 @@ fn since(
     path: Option<&str>,
 ) -> Result<Option<Vec<CommitInfo>>> {
     let mut out = Vec::new();
+    let deck = path.filter(|path| path.ends_with(".deck"));
     let whole = each_since(repo, head, old, &mut |commit| {
         if is_about(repo, commit, path)? {
+            // A deck that came to its place or left it may have been moved: what
+            // is kept is then not the history of the file that is there now.
+            if let Some(deck) = deck {
+                let now = entry_id(&commit.tree()?, deck).is_some();
+                if now != entry_id(&commit.parent(0)?.tree()?, deck).is_some() {
+                    return Ok(false);
+                }
+            }
             out.push(info(commit));
         }
         Ok(true)

@@ -272,7 +272,10 @@ impl Store for FolderStore {
         let made = export_with(
             deck,
             &Pictures(&self.folder),
-            &Options::default(),
+            &Options {
+                today: Some(crate::deckfile::today()),
+                ..Options::default()
+            },
             refs.as_ref(),
         )
         .map_err(|e| StoreError::Invalid(e.to_string()))?;
@@ -323,6 +326,8 @@ impl Store for FolderStore {
         let options = ImportOptions {
             seed: self.entropy(),
             title: title.map(str::to_owned).or(stem),
+            // As the editor reads them: a chart can be drawn and changed, an object kept as it was cannot.
+            native_charts: true,
             ..ImportOptions::default()
         };
         let made = import(&bytes, &options).map_err(|e| {

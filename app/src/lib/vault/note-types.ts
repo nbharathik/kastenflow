@@ -29,6 +29,8 @@ export interface NoteMeta {
   props: Record<string, unknown>;
   /** Read-only for agents. */
   locked: boolean;
+  /** Where the page opens, and what is in it (`opens` in its frontmatter), as written. */
+  opens?: string;
   /** For a page: the ids of its sub-pages in the order they show; those it
    * does not name come after, alphabetically. */
   childrenOrder?: string[];
@@ -85,6 +87,16 @@ export interface Hit {
   icon: string | null;
   snippet: string;
   score: number;
+}
+
+/** Something on a board or in a diagram whose words match a search. */
+export interface ThingHit {
+  path: string;
+  title: string;
+  kind: "board" | "diagram";
+  /** The id of the thing on it; none when the title itself matches. */
+  node?: string;
+  snippet: string;
 }
 
 /** A note that links a day (`[[2026-10-01]]`) outside a to-do. */
@@ -166,4 +178,4 @@ export interface TaskRow {
 }
 
 /** The frontmatter keys `setMeta` changes. */
-export type MetaField = "title" | "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout" | "slides-theme";
+export type MetaField = "title" | "icon" | "cover" | "font" | "width" | "text" | "locked" | "opens" | "layout" | "slides-theme" | "language";

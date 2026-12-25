@@ -1,126 +1,254 @@
-/* The Slides home: how its rows of cards lay out. Colours, type and the cards' own look are the app's tokens, set on the elements;
-   this file holds only the shapes that follow the room there is, so a narrow window gets one column and never scrolls sideways. */
+/* The Slides home and its New deck window: the shapes of the cards, the rows and the designs. Colours, type and motion are the app's tokens. */
+@layer theme, base, crepe, components, utilities;
 
-/* The decks as a grid of cards, or a list of rows. */
-.sh-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 236px), 1fr));
-  gap: 16px;
-}
-.sh-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.sh-card {
-  min-width: 0;
-}
-.sh-card .sh-name {
-  display: block;
-  width: calc(100% - 28px);
-  margin: 0 14px 12px;
-}
-
-/* A row: the first slide small at the left, the name and the facts beside it, the actions at the right. */
-.sh-card[data-view="list"] .sh-main {
-  display: grid;
-  grid-template-columns: 144px minmax(0, 1fr);
-  align-items: center;
-}
-.sh-card[data-view="list"] .sh-thumb {
-  padding: 8px 0 8px 8px;
-}
-.sh-card[data-view="list"] .sh-text {
-  padding: 8px 96px 8px 14px;
-}
-.sh-card[data-view="list"] .sh-actions {
-  top: 50%;
-  transform: translateY(-50%);
-}
-.sh-card[data-view="list"] .sh-name {
-  position: absolute;
-  left: 164px;
-  right: 96px;
-  top: 50%;
-  width: auto;
-  margin: 0;
-  transform: translateY(-50%);
-}
-.sh-card[data-view="grid"] .sh-thumb {
-  padding: 8px;
-  border-bottom: 1px solid var(--color-line);
-  border-radius: 12px 12px 0 0;
-}
-/* The name and the facts take a set height, so the actions can sit on the slide's bottom right corner just above them. */
-.sh-card[data-view="grid"] .sh-text {
-  box-sizing: border-box;
-  height: 58px;
-  padding-top: 9px;
-  padding-bottom: 10px;
-}
-/* The actions on a card: a small row of frosted glass on the slide's bottom right corner. */
-.sh-card .sh-actions {
-  border: 1px solid color-mix(in srgb, var(--color-canvas) 60%, transparent);
-  background: color-mix(in srgb, var(--color-canvas) 62%, transparent);
-  box-shadow: var(--shadow-card);
-  backdrop-filter: blur(10px) saturate(1.4);
-  -webkit-backdrop-filter: blur(10px) saturate(1.4);
-}
-.sh-card[data-view="grid"] .sh-actions {
-  top: auto;
-  right: 14px;
-  /* The text's height, the thumbnail's padding and the line between them, and a little room. */
-  bottom: calc(58px + 1px + 8px + 6px);
-}
-
-/* Continue: up to four decks across; two when the window is narrow. */
-.sh-continue {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
-  gap: 12px;
-}
-.sh-continue > :nth-child(n + 5) {
-  display: none;
-}
-
-/* The ways to start, and the templates under them. */
-.sh-ways {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-  gap: 12px;
-}
-.sh-way {
-  min-width: 0;
-}
-.sh-templates {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
-  gap: 12px;
-}
-
-/* The three first steps of the empty page. */
-.sh-steps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 20px;
-  list-style: none;
-  padding: 0;
-}
-
-/* A narrow window: one column of rows, and a quieter Continue. */
-@media (max-width: 560px) {
-  .sh-continue > :nth-child(n + 3) {
-    display: none;
+@layer components {
+  /* One line of cards. Its height and the picture's come from shelf.ts, which draws only the lines in view. */
+  .sh-cards {
+    display: grid;
+    align-items: start;
+    column-gap: 20px;
   }
-  .sh-card[data-view="list"] .sh-main {
-    grid-template-columns: 104px minmax(0, 1fr);
+  .sh-card {
+    position: relative;
+    min-width: 0;
+    border-radius: var(--radius-md);
+    scroll-margin: var(--space-4) 0 calc(var(--bar-pane) + var(--space-8));
+    cursor: default;
+    user-select: none;
+    -webkit-user-select: none;
   }
-  .sh-card[data-view="list"] .sh-text {
-    padding-right: 80px;
+  .sh-picture {
+    display: block;
+    height: var(--sh-picture);
   }
-  .sh-card[data-view="list"] .sh-name {
-    left: 124px;
-    right: 80px;
+  /* The hairline is drawn over the slide, so that a dark one and a light one end at the same edge. */
+  .sh-thumb {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--color-well);
+  }
+  .sh-thumb::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--shadow-ring);
+    pointer-events: none;
+    transition: box-shadow var(--motion-fast) var(--ease-standard);
+  }
+  .sh-decks:not([data-by-keys]) .sh-card:hover .sh-thumb::after {
+    box-shadow: var(--shadow-ring-strong);
+  }
+  .sh-card[data-picked] .sh-thumb::after {
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
+  .sh-decks[data-by-keys]:is(:focus-within, [data-led]) .sh-card[data-current] .sh-picture {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+    border-radius: var(--radius-sm);
+  }
+
+  .sh-text {
+    display: block;
+    height: 52px;
+    padding: var(--space-2) 2px 0;
+    line-height: 20px;
+  }
+  .sh-line {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+  }
+  .sh-title {
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    color: var(--color-ink);
+    font-size: var(--text-13);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sh-open {
+    flex-shrink: 0;
+    padding: 0 5px;
+    border-radius: var(--radius-sm);
+    background: var(--color-well);
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    font-weight: 400;
+    line-height: 18px;
+  }
+  .sh-name {
+    display: block;
+    width: 100%;
+    height: 20px;
+    padding: 0 3px;
+    margin-left: -4px;
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-size: var(--text-13);
+    font-weight: 500;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* The tick and the actions lie on the picture, so nothing moves when they show; hidden ones are out of the Tab order too. */
+  .sh-pick,
+  .sh-actions {
+    position: absolute;
+    top: 6px;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  .sh-pick {
+    left: 6px;
+    display: grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border-radius: var(--radius-sm);
+  }
+  .sh-actions {
+    right: 6px;
+    display: flex;
+    border-radius: var(--radius-sm);
+    background: var(--color-raised);
+    box-shadow: var(--shadow-pop);
+  }
+  .sh-check {
+    display: grid;
+    width: 16px;
+    height: 16px;
+    place-items: center;
+    border: 1.5px solid var(--color-muted);
+    border-radius: var(--radius-sm);
+    background: var(--color-canvas);
+    color: transparent;
+  }
+  .sh-check[aria-checked="false"] > svg {
+    visibility: hidden;
+  }
+  .sh-check[aria-checked="true"] {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .sh-decks:not([data-by-keys]) .sh-card:hover :is(.sh-pick, .sh-actions),
+  .sh-decks[data-by-keys]:is(:focus-within, [data-led]) .sh-card[data-current] :is(.sh-pick, .sh-actions),
+  .sh-decks[data-picking] .sh-pick,
+  .sh-card:focus-within .sh-actions {
+    visibility: visible;
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .sh-pick,
+    .sh-actions {
+      visibility: visible;
+      opacity: 1;
+    }
+  }
+
+  /* The list: the first slide small in front of the name. */
+  .sh-decks[data-view="list"] .ui-row {
+    --row-h: 40px;
+  }
+  .sh-decks[data-view="list"] .sh-thumb {
+    width: 48px;
+    height: 27px;
+    border-radius: 2px;
+  }
+
+  .sh-select {
+    height: var(--control);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-canvas);
+    box-shadow: var(--shadow-ring-strong);
+    color: var(--color-ink);
+    font-size: var(--text-13);
+  }
+  .sh-select:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* The New deck window: the head and the foot stay, what is between them scrolls. */
+  .nd-window {
+    width: min(100%, 960px);
+    height: 100%;
+    max-height: 800px;
+  }
+  .nd-head,
+  .nd-foot {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-4);
+  }
+  .nd-head {
+    min-height: 48px;
+  }
+  .nd-foot {
+    column-gap: var(--space-2);
+    border-top: 1px solid var(--color-line);
+    padding-block: var(--space-3);
+  }
+  .nd-body {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--space-1) var(--space-4) var(--space-5);
+  }
+  .nd-designs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(280px, 40%), 1fr));
+    gap: var(--space-5) var(--space-4);
+  }
+  /* A design: its title slide large, and beside it two of its slides, as high together. */
+  .nd-design {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    border-radius: var(--radius-md);
+    text-align: left;
+    outline: none;
+  }
+  .nd-slides {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 1px;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background: var(--color-line);
+    box-shadow: 0 0 0 1px var(--color-line);
+    transition: box-shadow var(--motion-fast) var(--ease-standard);
+  }
+  .nd-slides > :last-child {
+    display: grid;
+    align-content: start;
+    gap: 1px;
+  }
+  .nd-design:hover .nd-slides {
+    box-shadow: 0 0 0 1px var(--color-line-strong);
+  }
+  .nd-design[aria-checked="true"] .nd-slides {
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+  /* Round the name too, clear of the line that marks the picked one. */
+  .nd-design:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
   }
 }

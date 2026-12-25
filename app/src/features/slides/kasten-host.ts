@@ -18,6 +18,7 @@ import { contentHash } from "../workspace/preview/vault-text";
 import { AiTab } from "./AiTab";
 import { animationHost } from "./animation-host";
 import { deckAiSource } from "./ai-status";
+import { aloudHost } from "../aloud/slides-host";
 import { brandHost } from "./brand-host";
 import { chartSource } from "./chart-source";
 import { deckHistory } from "./deck-history";
@@ -43,7 +44,7 @@ export interface KastenHost extends SlidesHost {
 }
 
 /** A host for the deck at `path`, whose text was read with `hash`. */
-export function kastenHost(client: VaultClient, path: string, hash: string, notify: (message: string, how?: "failed") => void): KastenHost {
+export function kastenHost(client: VaultClient, path: string, hash: string, notify: NonNullable<SlidesHost["notify"]>): KastenHost {
   let base = hash;
   // The formulas of the deck take the person's own commands.
   void ensureMathCommands();
@@ -92,6 +93,8 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     ...editorAi(path),
     // What the person says on each slide, recorded in a rehearsal and kept in the vault.
     ...voiceHost(client),
+    // The speaker notes read aloud by a voice of this computer, to hear how a talk goes.
+    ...aloudHost(path),
     // Diagrams: Insert → Diagram… and Edit diagram, on the vault's diagrams; and, for a picture whose diagram changed since it was drawn,
     // the diagram's version now, a fresh picture without opening its editor, and hearing that a diagram changed.
     pickDiagram: () => pickDiagramPicture(client, path),

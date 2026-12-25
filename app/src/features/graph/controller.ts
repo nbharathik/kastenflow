@@ -106,6 +106,8 @@ export class GraphController {
       this.lit = null;
       this.treeFor = null;
       this.userMoved = this.userMoved && model.nodes.length > 0;
+      // Made again for a graph that is laid out already (its tab was hidden): no step of the layout will frame it.
+      if (!this.userMoved && this.usable()) this.cam = this.fitted();
     }
     this.settings = settings;
     this.invalidate();
@@ -190,10 +192,13 @@ export class GraphController {
     const ratio = window.devicePixelRatio || 1;
     if (box.width === this.width && box.height === this.height && ratio === this.ratio) return;
     const first = this.width === 0;
+    const [dx, dy] = [(box.width - this.width) / 2, (box.height - this.height) / 2];
     [this.width, this.height, this.ratio] = [box.width, box.height, ratio];
     this.canvas.width = Math.max(1, Math.round(box.width * ratio));
     this.canvas.height = Math.max(1, Math.round(box.height * ratio));
     if (first || !this.userMoved) this.cam = this.fitted();
+    // A page opened beside takes half the room: what was in the middle stays there.
+    else this.cam = panBy(this.cam, dx, dy);
     this.invalidate();
   }
 
@@ -311,8 +316,10 @@ export class GraphController {
     const [x, y] = this.point(e);
     if (drag.mode === "node") {
       if (!drag.moved) return this.clicked(drag.index, drag.keys);
-      // Dropped on empty space: a new page, linked from the node. Dropped on a node: nothing.
-      if (link && link.over < 0 && this.settings.editable) this.handlers.linkTo(drag.index, ...this.worldAt(x, y));
+      // Dropped on empty space: a new page, linked from the node. Dropped on another node: a link to it. Dropped where it began: nothing.
+      const over = this.nodeAt(x, y);
+      if (link && this.settings.editable && over < 0) this.handlers.linkTo(drag.index, ...this.worldAt(x, y));
+      else if (link && this.settings.editable && over !== drag.index) this.handlers.linkOnto(drag.index, over);
     } else if (!drag.moved) {
       this.handlers.select(-1);
     }

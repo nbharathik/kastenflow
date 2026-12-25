@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useFlip } from "../../lib/flip";
 import type { Collection } from "../../lib/vault/collection-types";
 import type { PropDef } from "../../lib/vault/types";
 import { Button } from "../../ui/Button";
@@ -14,6 +15,7 @@ import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Menu } from "../../shell/Menu";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { inTrash } from "../workspace/undo";
+import { usePlaceState } from "../workspace/place-state";
 import { PagesBar, type MoreAction } from "../pick/PagesBar";
 import { addToAiContext, peekNote } from "./actions";
 import { BoardDialog } from "./BoardDialog";
@@ -27,6 +29,7 @@ import { PreviewPane } from "./PreviewPane";
 import { openCollection } from "./requests";
 import { DEFAULT_COLUMNS, ResultGallery, ResultList, ResultTable, type RowsProps } from "./ResultRows";
 import { useCollectionRun } from "./use-run";
+import { Said } from "../../ui/Said";
 
 type Dialog = "edit" | "rename" | "trash" | "pin" | "board" | null;
 
@@ -42,15 +45,16 @@ export function CollectionPane({ collection }: { collection: Collection }) {
   const { run, error, schemas, loading } = useCollectionRun(collection);
   const start = useMemo(() => recallPosition(collection.path), [collection.path]);
   const [active, setActive] = useState<string | null>(start.active);
-  const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
+  const [checked, setChecked] = usePlaceState<ReadonlySet<string>>("checked", () => new Set());
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [preview, setPreview] = useState(true);
+  const [preview, setPreview] = usePlaceState("preview", true);
   const anchor = useRef<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
   const homePinned = usePins((s) => s.pins.home.includes(collection.path));
 
   const notes = useMemo(() => run?.notes ?? [], [run]);
+  useFlip(scroller, notes);
   const defs = useMemo(() => new Map<string, PropDef>(schemas.flatMap((s) => s.properties).map((p) => [p.key, p] as const).reverse()), [schemas]);
   const columns = collection.display?.columns ?? [...DEFAULT_COLUMNS];
   const kind = collection.display?.type ?? "table";
@@ -188,11 +192,11 @@ export function CollectionPane({ collection }: { collection: Collection }) {
             <p className="py-8 text-center text-14 text-muted">Looking…</p>
           ) : (
             <>
-              <p className="mb-2 text-13 text-muted" aria-live="polite">
+              <Said as="p" about="results" className="mb-2 text-13 text-muted">
                 {plural(run.total, "note")}
                 {run.total > run.notes.length ? `, the first ${run.notes.length.toLocaleString()} shown` : ""}
                 {run.capped ? ". The search stops at 5,000 notes" : ""}
-              </p>
+              </Said>
               {notes.length === 0 ? (
                 <p className="py-10 text-center text-14 text-muted">Nothing matches yet. Edit the collection to widen it, or add notes that fit.</p>
               ) : kind === "gallery" ? (

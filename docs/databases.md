@@ -16,6 +16,7 @@ the app](guide.md#a-tour-of-the-app).
 - [Turn a table in a page into a database](#turn-a-table-in-a-page-into-a-database)
 - [Several pages as a view](#several-pages-as-a-view)
 - [The calendar and the timeline](#the-calendar-and-the-timeline)
+- [Charts](#charts)
 - [Rename, retype and undo](#rename-retype-and-undo)
 - [A project's views in a page](#a-projects-views-in-a-page)
 - [Formula properties](#formula-properties)
@@ -82,8 +83,8 @@ sub-page), so the structure shows in the sidebar too.
 
 - **Group by:** **More** → *Group by* in the view bar (choose *No grouping* to undo
   it), or a column's menu → *Group by this column*. A table can be grouped by a select,
-  multi-select, checkbox, date or relation property. Rows without a value go in "No
-  value" at the end. A row with several values is grouped under its first.
+  multi-select, checkbox, date or relation property. Rows without a value come
+  last, under "No status" (or the name of that property). A row with several values is grouped under its first.
 - **Fold a group:** click its header, or Ctrl+Shift+Up for the group of the active row
   and Ctrl+Shift+Down to open all. Right-click a header for *Collapse all groups*.
   Sub-items stay in their parent's group.
@@ -124,7 +125,7 @@ sub-page), so the structure shows in the sidebar too.
 ## Select rows and change many at once
 
 - **Pick rows:** the checkbox in the title cell (it shows when you point at a row),
-  **Space** on the title cell, **Shift+click** for a run, **Shift+↑/↓** to extend with the
+  `X` on the title cell or `Ctrl+Space` on any, **Shift+click** for a run, **Shift+↑/↓** to extend with the
   keyboard, a group's checkbox for a whole group, **Pick all** on the bar, Escape to
   clear. With a filter on, a row the filter hides, or a greyed parent, is not picked
   by "Pick all".
@@ -168,8 +169,8 @@ click a cell in the table and press **Ctrl+V**. The pasted block lands from that
   value.
 - Rows past the end of the table become **new pages** with the tag, the values the
   view's filters imply, and the database's home. The first column is the title.
-- A value that does not fit is left empty and named in the notice ("3 values did not
-  fit…"). Formula, relation and built-in columns are skipped and named.
+- A value that does not fit is left out and named in the notice ("3 values did not
+  fit…"), and the cell keeps what it had. Formula, relation and built-in columns are skipped and named.
 - It is **one change** with **Undo**. A paste holds up to 1,000 rows, and at most 100
   changes at a time: if it does not fit, you are asked and **Paste the first 101** (or
   however many fit) does that part.
@@ -184,8 +185,9 @@ A plain table in a page can become a real database.
    heading above it.
 3. Press Enter. The table becomes a tag with one property for each column after the
    first, one page for each row (the first column is the title), and the table in the
-   page is replaced by the database view. Numbers, dates (`YYYY-MM-DD`) and
-   checkboxes are recognised from the cells; the rest are text.
+   page is replaced by the database view. Numbers, dates (`YYYY-MM-DD`),
+   checkboxes and web addresses are recognised from the cells; the rest are text, also
+   codes such as `007`. The address of a link stays with its words.
 
 A table can have up to 98 rows for this. It is one change in the vault, and **Undo** in
 the editor puts the table back. The same menu also adds, moves
@@ -242,7 +244,7 @@ to an end date.
 
 - It starts from the first two date properties the tag has; change them under **More**
   (*Starts at*, *Ends at*) and group rows into lanes with *Lanes by*. Choose a scale
-  (week, month or quarter); It opens where its pages are, and **Today** goes
+  (week, month or quarter). It opens where its pages are, and **Today** goes
   to now.
 - A note with only a start date is a marker. Notes without dates wait in a **No dates**
   list with a **Set dates** button.
@@ -251,6 +253,30 @@ to an end date.
   the end; the arrow keys move between bars and Enter opens the page. Each gesture is
   one change with **Undo**.
 - When the tag has no date property, **Add Start and Due** makes the two, with **Undo**.
+
+## Charts
+
+A chart (**+** beside the tabs → *Chart*) draws the pages of a view as columns, bars, a line, an
+area, a pie, a ring or one large number. The line over it says what it draws, and each part of
+that line is a menu:
+
+- **What is measured**: the number of pages, or the sum, average, smallest or largest of a
+  number property. Pages without a number are left out of an average and of a sum.
+- **By** any property, or by when a page was made or changed. A date is gathered by day, week,
+  month, quarter or year, with the empty ones between. A page with several choices counts in
+  each of them, and the chart says so.
+- **Colour** by a second property. Counts and sums then stand on one another; averages stand
+  side by side. A choice keeps its colour when filters take others away.
+
+The view's filters and Search count here as everywhere. Press a mark, or go to it with the arrow
+keys and press Enter, to list its pages; Esc closes the list. **More** has *Show the numbers* (a
+table under the chart), *Largest first* and *Hide empty groups*. A pie shows at most six parts and
+other charts thirty groups; what is more is one part, "Other". On paper the numbers go with the
+chart.
+
+KastenFlow 1.2.5 does not know this kind of view. It leaves the chart out of the tabs, shows the
+other views as before (a tag that has only charts shows its pages as a table), and keeps the
+chart in the file when you change another view there.
 
 ## A project's views in a page
 

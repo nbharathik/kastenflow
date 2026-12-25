@@ -26,6 +26,13 @@ fn warming_up_can_be_done_again_and_changes_nothing_that_is_drawn() {
     assert!(highlight::is_known("python"), "the definitions are loaded");
 }
 
+#[test]
+fn warming_up_in_steps_comes_to_an_end() {
+    let steps = (0..1000).take_while(|_| warm_up_step()).count();
+    assert!(steps < 100, "{steps} steps and still not done");
+    assert!(!warm_up_step(), "nothing is left to do");
+}
+
 fn parts_of(el: CodeEl) -> Vec<Element> {
     let theme = crate::themes::before_calm();
     expand(&theme, "blank", &Element::Code(el)).unwrap_or_default()

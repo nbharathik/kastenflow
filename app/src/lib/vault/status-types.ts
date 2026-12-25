@@ -32,6 +32,8 @@ export interface CommitInfo {
   merge?: boolean;
   /** The name a person or an agent gave a version: set on the entry that names it. */
   label?: string | null;
+  /** The entry whose version that name is for; none when it is for the file as it stood then. */
+  labelAt?: string | null;
 }
 
 /** `unconfirmed`: the vault names a remote no one confirmed on this
@@ -42,6 +44,8 @@ export type BackupState = "off" | "ok" | "stale" | "failing" | "unconfirmed";
 export interface LeftOut {
   path: string;
   why: string;
+  /** Somebody arranged it so: a Git submodule, or a link to a folder. */
+  chosen?: boolean;
 }
 
 export interface BackupStatus {

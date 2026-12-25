@@ -63,7 +63,7 @@ export async function brainstorm(board: BoardController, request: Omit<Brainstor
   } catch (err) {
     const why = message(err);
     useBrainstorms.setState((s) => ({ errors: { ...s.errors, [path]: why } }));
-    if (!useBrainstorms.getState().forms[path]) toast(`The brainstorm did not finish: ${why}`);
+    if (!useBrainstorms.getState().forms[path]) toast(`The brainstorm did not finish: ${why}`, "failed");
     return null;
   } finally {
     useBrainstorms.setState((s) => ({ running: without(s.running, path) }));

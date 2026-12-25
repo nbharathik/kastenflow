@@ -25,13 +25,13 @@ const names = () => screen.getAllByRole("button").map((b) => b.textContent);
 
 describe("the starts", () => {
   it("fit what the chat is about", () => {
-    const { rerender } = render(<Welcome thread={{ context: [{ kind: "note", label: "Plan", ref: ["plan.md"] }] }} onPick={() => {}} />);
+    const { rerender } = render(<Welcome thread={{ id: "t", context: [{ kind: "note", label: "Plan", ref: ["plan.md"] }] }} onPick={() => {}} />);
     expect(names()).toEqual(["Summarise this page", "Tighten the writing", "Find related notes", "Make a block"]);
-    rerender(<Welcome thread={{ context: [{ kind: "board", label: "Trip", ref: ["trip.canvas"] }] }} onPick={() => {}} />);
+    rerender(<Welcome thread={{ id: "t", context: [{ kind: "board", label: "Trip", ref: ["trip.canvas"] }] }} onPick={() => {}} />);
     expect(names()).toContain("Find the themes");
-    rerender(<Welcome thread={{ context: [{ kind: "deck", label: "Talk", ref: ["talk.deck"] }] }} onPick={() => {}} />);
+    rerender(<Welcome thread={{ id: "t", context: [{ kind: "deck", label: "Talk", ref: ["talk.deck"] }] }} onPick={() => {}} />);
     expect(names()).toContain("Check the story");
-    rerender(<Welcome thread={{ context: [] }} onPick={() => {}} />);
+    rerender(<Welcome thread={{ id: "t", context: [] }} onPick={() => {}} />);
     expect(names()).toContain("Look back on the week");
   });
 

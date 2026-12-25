@@ -62,7 +62,7 @@
       box-shadow var(--motion-fast);
 
     &:focus {
-      border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
+      border-color: var(--color-accent);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent);
     }
 
