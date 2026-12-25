@@ -8,6 +8,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 
+import { overlaps } from "../features/browser/bounds";
+import { useOcclusion } from "../features/browser/occlusion";
 import { usePresence } from "../lib/presence";
 
 /** A tooltip fades out in this long (the fast step). */
@@ -36,11 +38,12 @@ interface Tip {
   at: DOMRect;
 }
 
-/** Below the control, centred, or above it near the window's bottom. */
+/** Below the control, centred, or above it near the window's bottom and where a web page, which is drawn over everything here, would cover it. */
 function placeTip(at: DOMRect, size: DOMRect): CSSProperties {
   const left = Math.max(EDGE, Math.min(at.left + at.width / 2 - size.width / 2, window.innerWidth - EDGE - size.width));
   const below = at.bottom + GAP;
-  const top = below + size.height > window.innerHeight - EDGE ? at.top - GAP - size.height : below;
+  const under = Object.values(useOcclusion.getState().areas).some((page) => overlaps(page, { left, top: below, right: left + size.width, bottom: below + size.height }));
+  const top = under || below + size.height > window.innerHeight - EDGE ? at.top - GAP - size.height : below;
   return { left, top };
 }
 

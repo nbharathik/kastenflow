@@ -4,6 +4,9 @@
 // where going on would leave it behind. Its words are put away on this
 // computer either way.
 
+import { invoke } from "@tauri-apps/api/core";
+
+import { listenHere } from "../../../lib/listen-here";
 import { useWorkspace } from "../store";
 import { NotSavedError, type NotSaved } from "./not-saved";
 import { flushBeforeLeaving, keepNotSaved, unsavedNow } from "./open-page";
@@ -38,6 +41,26 @@ export async function writeWaiting(): Promise<Written> {
   const kept = writeUnsavedNow();
   const files = unsavedNow();
   return { files, busy: !done && files.length === 0, kept };
+}
+
+const answer = (id: number, files: readonly NotSaved[]): Promise<unknown> =>
+  // Unheard, it counts as no answer: an update waits, and a backup takes what is written.
+  invoke("pages_saved", { id, unsaved: files.map((file) => file.title.trim() || "Untitled") }).catch(() => {});
+
+/** What the desktop app asks each window before something that goes on without it, a sync, a backup or an update: to write everything
+ * open, or only whether something typed is not saved. Each window knows only what is typed in itself. Returns how to stop. */
+export function answerForWindow(): () => void {
+  const listening = [
+    listenHere<number>("kasten://write-first", async ({ payload }) => {
+      const { files, busy } = await writeWaiting();
+      // Without an answer the app knows that saving is not done.
+      if (!busy) await answer(payload, files);
+    }),
+    listenHere<number>("kasten://unsaved", ({ payload }) => void answer(payload, unsavedNow())),
+  ];
+  return () => {
+    for (const one of listening) void one.then((stop) => stop(), () => {});
+  };
 }
 
 async function commit(): Promise<void> {

@@ -62,7 +62,7 @@ export function startOfWeek(date: Date, weekStart: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - shift);
 }
 
-const utcDay = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+const utcDay = (day: string) => Date.parse(`${day.slice(0, 10)}T00:00:00Z`);
 
 /** Whole days from `from` to `to` (negative when `to` comes first), whatever
  * the clocks do in between. */

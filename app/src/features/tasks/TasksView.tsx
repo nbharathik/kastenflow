@@ -21,6 +21,7 @@ import { useListField, useListKeys } from "../../ui/useListKeys";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
 import { useTaskList } from "../dashboard/task-rows";
+import { openTodo } from "../dashboard/todo-actions";
 import { schemaOf } from "../panel/properties/schemas";
 import { useTags } from "../tags/store";
 import { useFlags } from "../workspace/flags";
@@ -164,7 +165,9 @@ export function Tasks() {
     pickable: true,
     onOpen: (id, event) => {
       const entry = byId.get(id);
-      if (entry) useWorkspace.getState().openPath(entry.path, howFromView(event as MouseEvent));
+      const how = howFromView(event as MouseEvent);
+      if (entry?.row) openTodo(entry.row, how);
+      else if (entry) useWorkspace.getState().openPath(entry.path, how);
     },
     onPeek: setPeek,
     peek,

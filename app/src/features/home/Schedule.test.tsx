@@ -262,10 +262,10 @@ describe("Home's Today section", () => {
 });
 
 describe("Home's sections", () => {
-  it("has Today among the usual ones, after the list and before the to-dos", () => {
+  it("has Today among the usual ones, between what needs you and what you were on", () => {
     expect(HOME_DEFAULT).toContain("schedule");
     const list = homeSections(null);
-    expect(list.indexOf("schedule")).toBeGreaterThan(list.indexOf("recent"));
-    expect(list.indexOf("schedule")).toBe(list.indexOf("todo") - 1);
+    expect(list.indexOf("schedule")).toBeGreaterThan(list.indexOf("needs"));
+    expect(list.indexOf("schedule")).toBe(list.indexOf("goon") - 1);
   });
 });

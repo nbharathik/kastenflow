@@ -55,7 +55,8 @@ export function build(notes: readonly NoteMeta[]): TreeIndex {
       projectList.push(n);
       if (n.project && !projectNote.has(n.project)) projectNote.set(n.project, n);
     }
-    if (n.kind === "journal") journal.push(n);
+    // A project keeps a journal of its own: its days are not the days of the vault's.
+    if (n.kind === "journal" && !n.path.startsWith("projects/")) journal.push(n);
     if (n.path.startsWith("inbox/")) inbox.push(n);
     // Top level: no parent, or one that is not in the vault or holds no pages.
     const top = !held;

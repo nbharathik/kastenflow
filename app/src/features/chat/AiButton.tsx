@@ -3,7 +3,7 @@
 // finished or need you, and for a moment what the answer that just came
 // begins with. It steps aside where it would be in the way: in a deck and in
 // front of the Chat view, which have the chat in them, beside a chat at the
-// side, while something is presented and in focus mode; and it moves up over
+// side, over a web page, while something is presented and in focus mode; and it moves up over
 // a bar that stands in its corner.
 
 import "../pages/editor/styles/tokens.css";
@@ -14,8 +14,6 @@ import { useEffect, useRef, useState } from "react";
 import { useShell } from "../../lib/store";
 import { useChatBackground } from "../../shell/chat-background";
 import { Icon } from "../../ui/Icon";
-import { boxOf } from "../browser/bounds";
-import { useOccludes } from "../browser/occlusion";
 import { useShowing } from "../browser/show";
 import { keyTitle } from "../shortcuts/store";
 import { useWorkspace } from "../workspace/store";
@@ -25,6 +23,7 @@ import { activePlace } from "./open-pages";
 import { usePanelPrefs } from "./panel-prefs";
 import { useButtonSpot } from "./button-spot";
 import { useUnread } from "./unread";
+import { useWebInView } from "../browser/web-in-view";
 
 /** How long the beginning of a new answer shows beside the button. */
 const GLANCE_MS = 8000;
@@ -65,8 +64,9 @@ function useReady(open: boolean): [Ready | null, () => void] {
 
 export function AiButton({ open, warm }: { open: boolean; warm: () => void }) {
   const on = usePanelPrefs((s) => s.button);
-  // With the button off, the one at the top right keeps the count.
-  return on ? <Shown open={open} warm={warm} /> : null;
+  const web = useWebInView();
+  // Without this button, the one at the top right keeps the count.
+  return on && !web ? <Shown open={open} warm={warm} /> : null;
 }
 
 function Shown({ open, warm }: { open: boolean; warm: () => void }) {
@@ -77,14 +77,12 @@ function Shown({ open, warm }: { open: boolean; warm: () => void }) {
   const deck = useWorkspace((s) => activePlace(s)?.view === "slides" && Boolean(activePlace(s)?.path));
   const { badge, describe } = useChatBackground();
   const [ready, seen] = useReady(open);
-  const holder = useRef<HTMLDivElement>(null);
   // An open pop-up has the button to fold it; a chat at the side has its own, where the button would stand on its box.
   const away = focusMode || presenting || view === "chat" || (open ? form === "side" : deck);
   const up = useButtonSpot(!away);
-  useOccludes(!away, () => (holder.current ? boxOf(holder.current.getBoundingClientRect()) : null));
   if (away) return null;
   return (
-    <div ref={holder} className="kasten-ai-corner" style={up ? { transform: `translateY(${-up}px)` } : undefined}>
+    <div className="kasten-ai-corner" style={up ? { transform: `translateY(${-up}px)` } : undefined}>
       {ready && (
         <button
           type="button"

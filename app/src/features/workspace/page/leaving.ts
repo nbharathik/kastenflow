@@ -30,6 +30,14 @@ export const useLeaving = create<{ asked: Leaving | null }>(() => ({ asked: null
 /** What the last write left, for the question, and where the keyboard was before it. */
 let last: { written: Written; place: Place } | null = null;
 
+/** Has the pages in windows of their own write and close, then writes what waits here: what could not be saved in any of them. */
+async function writeEverywhere(): Promise<Written> {
+  // Without an answer, they write as they are closed with the app.
+  const left = (await invoke<string[] | undefined>("close_page_windows").catch(() => [])) ?? [];
+  const here = await writeWaiting();
+  return { ...here, files: [...here.files, ...left.map((path) => ({ path, title: path.slice(path.lastIndexOf("/") + 1).replace(/\.[a-z]+$/, "") }))] };
+}
+
 /** Writes what waits before the window hides or the app goes, and says how that went. */
 export async function beforeClosing(then: Follows): Promise<void> {
   say("writing");
@@ -39,10 +47,7 @@ export async function beforeClosing(then: Follows): Promise<void> {
     place = placeOf(document.activeElement);
     document.activeElement.blur();
   }
-  // The pages in windows of their own write and close first, before the app goes.
-  const left = then === "hide" ? [] : ((await invoke<string[] | undefined>("close_page_windows").catch(() => [])) ?? []);
-  const here = await writeWaiting();
-  const written = { ...here, files: [...here.files, ...left.map((path) => ({ path, title: path.slice(path.lastIndexOf("/") + 1).replace(/\.[a-z]+$/, "") }))] };
+  const written = await (then === "hide" ? writeWaiting() : writeEverywhere());
   last = { written, place };
   // Something at work is asked about as well, in the window the app brings forward for it.
   const stop = !allWritten(written) || (then !== "hide" && (await somethingWorks()));
@@ -63,7 +68,7 @@ export async function tryAgain(): Promise<void> {
   if (!asked || asked.trying) return;
   const trying = { ...asked, trying: true };
   useLeaving.setState({ asked: trying });
-  const written = await writeWaiting();
+  const written = await writeEverywhere();
   // Answered another way meanwhile.
   if (useLeaving.getState().asked !== trying) return;
   if (allWritten(written)) leave("written");

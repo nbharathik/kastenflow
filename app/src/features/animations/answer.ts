@@ -7,7 +7,7 @@ import "./setup";
 import { type AnimationFile, type CheckResult, checkAnimation, drawnFrom, type Picture, pngOf, readAnimation, stillOf } from "@kasten-slides/animation";
 import { invoke } from "@tauri-apps/api/core";
 
-import { base64Of } from "../diagrams/draw-png";
+import { base64Of } from "../../lib/base64";
 import { pngOfSvg } from "../diagrams/picture";
 import { useWorkspace } from "../workspace/store";
 import { assetInputs, type InputReader } from "./use-animation";

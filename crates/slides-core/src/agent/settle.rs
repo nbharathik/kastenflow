@@ -5,10 +5,13 @@
 use std::collections::BTreeMap;
 
 use super::ToolError;
-use crate::arrange::{Pick, Piece, figure_title, halves, pick_after, quotation, repeats};
+use crate::arrange::{
+    Before, Pick, Piece, as_lead, few_points, figure_title, halves, over, pick_after, quotation,
+    repeats, spread, statement,
+};
 use crate::markdown::{self, escape_inline};
-use crate::model::{Deck, Paragraph, Theme};
-use crate::parts::PartKind;
+use crate::model::{Base, Deck, Element, Extra, GroupEl, Paragraph, Text, Theme};
+use crate::parts::{self, PartKind, Points};
 
 /// What a block of an outline is.
 pub(super) enum Block {
@@ -113,31 +116,80 @@ pub(super) fn blocks_of(
         .collect()
 }
 
-/// How many slides at the end of the deck are a title and words and nothing else.
-pub(super) fn alike(deck: &Deck) -> usize {
-    deck.slides
-        .iter()
-        .rev()
-        .take_while(|s| s.layout == "title-body")
-        .count()
+/// How the words of a slide are set when there is little of them.
+pub(super) enum Little {
+    /// In the slot of the body, large.
+    Words(Box<Text>),
+    /// As a group in place of the body.
+    Drawn(Box<Element>),
 }
 
-/// The layout for a slide that names none, from what is on it, and its blocks as that layout takes them. After `alike`
-/// slides of words a list may be shown another way. A theme without the layout (a deck's own, or an earlier one) has the
+/// How a slide is made: its layout and part, its blocks as that layout takes them, and how its words are set when
+/// there is little of them.
+pub(super) struct Laid {
+    pub(super) pick: Pick,
+    pub(super) blocks: Vec<Block>,
+    pub(super) little: Option<Little>,
+}
+
+/// The words of a slide set large, or a few points in the look whose turn it is. None for more words than that.
+fn little_of(deck: &Deck, words: &[Paragraph], turns: &[Points]) -> Option<Little> {
+    let theme = &deck.theme;
+    let body = theme.layout("title-body")?.placeholder("body")?;
+    let place = (body.w, body.h);
+    let in_slot = |text: Text| Little::Words(Box::new(text));
+    if let Some(text) = statement(theme, words, place) {
+        return Some(in_slot(text));
+    }
+    let Some((sentence, points)) = few_points(words) else {
+        return as_lead(theme, words).map(|p| in_slot(Text::from_paragraphs(p)));
+    };
+    for look in turns {
+        if *look == Points::List {
+            return spread(theme, words, place).map(in_slot);
+        }
+        let area = parts::room(theme, (deck.size.w, deck.size.h));
+        let (mut children, mut room) = (Vec::new(), area);
+        if let Some(sentence) = sentence {
+            let (line, left) = over(theme, sentence, area);
+            children.push(line);
+            room = left;
+        }
+        if let Some(drawn) = parts::points(theme, *look, points, room) {
+            children.extend(drawn);
+            let mut base = Base::new("").place(area.x, area.y, area.w, area.h);
+            base.name = Some("Points".to_owned());
+            return Some(Little::Drawn(Box::new(Element::Group(GroupEl {
+                base,
+                children,
+                extra: Extra::new(),
+            }))));
+        }
+    }
+    None
+}
+
+/// The layout for a slide that names none, from what is on it and from the slides before it, so that lists take turns
+/// with other looks. A theme without the layout (a deck's own, or an earlier one) has the
 /// words under a title.
 pub(super) fn layout_for(
-    theme: &Theme,
+    deck: &Deck,
     title: &str,
     blocks: Vec<Block>,
     from: &[&Vec<Paragraph>],
-    alike: usize,
-) -> (Pick, Vec<Block>) {
+) -> Laid {
+    let theme = &deck.theme;
     let only = |layout| Pick { layout, part: None };
+    let laid = |pick, blocks| Laid {
+        pick,
+        blocks,
+        little: None,
+    };
     if blocks.iter().any(|b| matches!(b, Block::Table(_))) {
-        return (only("table"), blocks);
+        return laid(only("table"), blocks);
     }
     if blocks.is_empty() && figure_title(title).is_some() && theme.layout("big-number").is_some() {
-        return (only("big-number"), blocks);
+        return laid(only("big-number"), blocks);
     }
     // Who said it stands under the words, and the title over them.
     if let ([Block::Quote(_)], [words]) = (blocks.as_slice(), from)
@@ -145,16 +197,17 @@ pub(super) fn layout_for(
     {
         let part = Some((PartKind::Quote, vec![quote]));
         let layout = "title-only";
-        return (Pick { layout, part }, blocks);
+        return laid(Pick { layout, part }, blocks);
     }
     let pieces: Vec<Piece> = blocks
         .iter()
         .zip(from)
         .map(|(block, paragraphs)| piece(block, paragraphs))
         .collect();
-    let picked = pick_after(title, &pieces, alike);
+    let before = Before::of(&deck.slides);
+    let picked = pick_after(title, &pieces, before.alike);
     if theme.layout(picked.layout).is_none() {
-        return (only("title-body"), blocks);
+        return laid(only("title-body"), blocks);
     }
     // One long list in two columns: its first half and its second.
     if picked.layout == "two-columns"
@@ -162,9 +215,23 @@ pub(super) fn layout_for(
         && let Some((first, second)) = halves(list)
     {
         let half = |points| Block::Text(markdown::to_markdown(points));
-        return (picked, vec![half(first), half(second)]);
+        return laid(picked, vec![half(first), half(second)]);
     }
-    (picked, blocks)
+    let only_words = blocks.iter().all(|b| matches!(b, Block::Text(_)));
+    if picked.layout == "title-body" && only_words {
+        let words: Vec<Paragraph> = from.iter().flat_map(|b| b.iter().cloned()).collect();
+        let little = little_of(deck, &words, &before.turns);
+        let layout = match little {
+            Some(Little::Drawn(_)) if theme.layout("title-only").is_some() => "title-only",
+            _ => "title-body",
+        };
+        return Laid {
+            pick: only(layout),
+            blocks,
+            little,
+        };
+    }
+    laid(picked, blocks)
 }
 
 /// Whether a title is the same words as a quotation.

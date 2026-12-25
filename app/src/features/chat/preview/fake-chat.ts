@@ -12,7 +12,7 @@ import type { NewNote, NoteFile, VaultClient } from "../../../lib/vault/types";
 import type { ChatClient } from "../client";
 import { MAX_IDEAS, type Brainstormed, type ChatEvent, type ChatProvider, type ChatRequest, type FoundHere, type Idea, type ToolResult, type Used } from "../types";
 import { animationAsk, animationReply } from "./animation-reply";
-import { BUILT_IN_ACTIONS, BUILT_IN_CATALOG } from "./actions";
+import { BUILT_IN_ACTIONS, previewCatalog } from "./actions";
 import { afterCard, cardBody, pieces, replyFor } from "./canned";
 import { type DeckVault, playDeck, slideAsk } from "./deck-reply";
 import { diagramAsk, playDiagram } from "./diagram-reply";
@@ -235,7 +235,7 @@ export function previewChat(vault: () => VaultClient | null, options: PreviewOpt
       if (!providers.some((p) => p.name === request.provider)) throw new Error(`No AI provider called “${request.provider}”`);
       return typed(request.id, cannedWriting(request), onText);
     },
-    aiActions: async () => BUILT_IN_CATALOG,
+    aiActions: () => previewCatalog(vault()),
     async runAction(run, onText) {
       if (!providers.some((p) => p.name === run.provider)) throw new Error(`No AI provider called “${run.provider}”`);
       const action = BUILT_IN_ACTIONS.find((a) => a.slug === run.action);

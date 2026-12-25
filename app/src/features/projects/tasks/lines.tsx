@@ -6,12 +6,11 @@ import "./lines.css";
 
 import { memo, useMemo, useState, type MouseEvent } from "react";
 
-import { withoutDay } from "../../../lib/repeat";
+import { rowName } from "../../../lib/repeat";
 import { TaskDay } from "../../dashboard/TaskDay";
 import { byUrgency, listedDone, rowKeys, useTaskList, type ListedTask } from "../../dashboard/task-rows";
-import { tickTask } from "../../dashboard/todo-actions";
-import { openAt } from "../../workspace/page/jump";
-import { howFromView, type OpenHow } from "../../workspace/store";
+import { openTodo, tickTask } from "../../dashboard/todo-actions";
+import { howFromView } from "../../workspace/store";
 import { inFolder } from "../project-data";
 
 export interface ProjectLines {
@@ -32,14 +31,7 @@ export function useProjectLines(folder: string): ProjectLines {
 }
 
 /** The words of a to-do without its day. */
-export const wordsOf = (row: ListedTask): string => (row.due ? withoutDay(row.text) : row.text);
-
-/** Opens the page a to-do stands on, with its words marked. */
-export function openLine(row: ListedTask, how?: OpenHow): void {
-  // The page draws its words without their marks: only the run before the first mark is sure to be found.
-  const plain = wordsOf(row).split(/[[\]*_`~<>|\\]/)[0]!.trim();
-  openAt(row.path, plain ? { find: [plain] } : {}, how);
-}
+export const wordsOf = (row: ListedTask): string => rowName(row);
 
 /** Cards drawn at first. */
 const SHOWN = 8;
@@ -52,7 +44,7 @@ const LineCard = memo(function LineCard({ row, today }: { row: ListedTask; today
         <span className="kasten-line-card-text">{wordsOf(row)}</span>
         <span className="kasten-line-card-facts">
           <TaskDay row={row} today={today} className="" />
-          <button type="button" className="kasten-line-card-page" title={`Open ${row.title}`} onClick={(event: MouseEvent) => openLine(row, howFromView(event))}>
+          <button type="button" className="kasten-line-card-page" title={`Open ${row.title}`} onClick={(event: MouseEvent) => openTodo(row, howFromView(event))}>
             {row.title}
           </button>
         </span>

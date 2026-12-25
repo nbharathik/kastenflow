@@ -90,6 +90,8 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
   const version = useRef(0);
   /** The tab is put away, and kept ready. */
   const hidden = useRef(false);
+  /** A page that could not be opened stands where the open one was, whose editor is gone. */
+  const failed = useRef(false);
 
   /** Writes a session's last edits; leaving the note also commits them. */
   const finish = useCallback(
@@ -318,6 +320,7 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
       setLoaded({ note, prefix, body: pending ?? body, version: ++version.current, keep });
       mark("open:loaded", note.meta.path);
       setError(null);
+      failed.current = false;
       if (restored) useWorkspace.getState().toast(typedNow ? "What you typed here was not saved yet, so it was put back" : "Typing that wasn't saved when KastenFlow last closed was put back");
       // What was read before the click is shown at once, and compared with the file after.
       if (ahead) check(false);
@@ -331,8 +334,8 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
   useLayoutEffect(() => {
     const mine = ++wanted.current;
     // A rename moved the open note, or its draft became it: the session
-    // already follows it.
-    if (session.current && nowAt(session.current.path) === nowAt(path)) return;
+    // already follows it. Back from a page that could not be opened, it is put up again.
+    if (!failed.current && session.current && nowAt(session.current.path) === nowAt(path)) return;
     setConflict(null);
     let cancelled = false;
     const stale = () => cancelled || wanted.current !== mine;
@@ -359,7 +362,11 @@ export function useNoteSession(client: VaultClient, path: string, tab: string | 
           if (soon) await soon.catch(() => {}); // The page's own editor tries again, and says what is wrong.
           if (!stale()) start(note, carriedView(path) ?? leftAt(tab, path));
         },
-        (err: unknown) => !stale() && setError(err instanceof Error ? err.message : String(err)),
+        (err: unknown) => {
+          if (stale()) return;
+          failed.current = true;
+          setError(err instanceof Error ? err.message : String(err));
+        },
       );
     };
     // The first page of a hook has no click before it to merge with: it opens at once.

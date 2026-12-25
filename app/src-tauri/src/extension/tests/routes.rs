@@ -455,3 +455,28 @@ fn a_note_that_cannot_be_kept_is_refused_whole() {
     }
     assert_eq!(door.commits(), commits);
 }
+
+#[test]
+fn a_page_changed_long_ago_is_found_by_words_of_its_title_or_its_path() {
+    let door = Door::new();
+    let token = door.pair();
+    let pages = |query: &str| {
+        let path = format!("/v1/targets{query}");
+        let reply = door.authed("GET", &path, &token).send();
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        reply.json()["pages"].as_array().unwrap().clone()
+    };
+    for query in [
+        "?page=ROADMAP%20photo".to_owned(),
+        "?page=roadmap+photo".to_owned(),
+        format!("?page={ROADMAP}"),
+    ] {
+        let found = pages(&query);
+        assert_eq!(found.len(), 1, "{query}: {found:?}");
+        assert_eq!(found[0]["path"], ROADMAP);
+        assert_eq!(found[0].as_object().unwrap().len(), 2, "a path and a title");
+    }
+    assert!(pages("?page=no%20such%20words").is_empty());
+    // Nothing asked for is the pages changed last, as ever.
+    assert_eq!(pages("?page="), pages(""));
+}

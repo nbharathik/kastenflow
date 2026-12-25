@@ -21,6 +21,7 @@ import { canBackUp } from "./api";
 import { tellNotDone } from "./not-done";
 import { pausedAsPublic } from "./popover-model";
 import { showBackup } from "./popover-state";
+import { butLeftOut, leftOut } from "./sync-state";
 import { useBackupStatus } from "./use-backup-status";
 
 /** Wait after opening, so the first look never slows the first screen. */
@@ -52,7 +53,7 @@ export function describeSync({ brought, copies, captured }: Synced): string | nu
 const HELD: Record<HeldWhy, string> = {
   noBackup: "Sync is not set up on this computer yet",
   manual: "Sync is set to by hand",
-  lostHistory: "The backup on GitHub is missing some of your history, so nothing was sent. Choose what to do first",
+  lostHistory: "The backup is missing some of your history, so nothing was sent. Choose what to do first",
   unfinished: "The last sync stopped part way. Try again",
   unsavedEdits: "A page is still being saved. Try again in a moment",
   waitingHere: "Something here is still being saved. Try again in a moment",
@@ -111,7 +112,10 @@ export async function runSync(): Promise<void> {
     const came = describeSync(answer);
     if (came) await refresh();
     if (came) tellCame(came, answer);
-    else toast(answer.sent > 0 ? `Synced: ${many(answer.sent, "change")} sent` : "Everything is up to date", undefined);
+    else {
+      const but = butLeftOut(leftOut(useVaultStatus.getState().status, useBackupStatus.getState().status));
+      toast(answer.sent > 0 ? `Synced: ${many(answer.sent, "change")} sent${but}` : `Everything is up to date${but}`, but ? { label: "Details", run: showBackup } : undefined);
+    }
   } catch (err) {
     tellNotDone(err, () => void runSync());
   } finally {
