@@ -2,7 +2,7 @@
 // in: beside the chat at the right, or above its box where there is no room
 // beside it. One that went wrong stays until it is closed, so it would keep
 // covering the text and the Send button. The round AI button is never covered
-// either: the notices stand above it.
+// either, nor the bar over a list's picked rows: the notices stand above them.
 
 import { useEffect, useState, type CSSProperties, type RefObject } from "react";
 
@@ -19,6 +19,8 @@ const COMPOSER = ".kasten-chat-composer";
 const AI_BUTTON = ".kasten-ai-button";
 /** What moves the button up over a bar (features/chat/AiButton.tsx). */
 const AI_CORNER = ".kasten-ai-corner";
+/** Not the copy of a bar that is fading out, and not the small one in the sidebar. */
+const PICK_BAR = ".ui-pickbar:not([data-ghost], .is-inline)";
 const COLUMN = "aside.kasten-chat-dock, aside.kasten-ai-panels";
 
 /** The top of the AI button where it comes to rest, though it may be gliding there now. */
@@ -39,7 +41,9 @@ export function noticeSpot(height: number, left: boolean): { right?: number; bot
     .filter(({ at }) => at.width > 0 && at.right > from && at.left < from + WIDEST && at.bottom > high - ABOVE_BAR - Math.max(height, 40));
   if (boxes.length === 0) {
     const button = left ? null : document.querySelector(AI_BUTTON);
-    return button?.getBoundingClientRect().width ? { bottom: Math.round(high - restingTop(button)) + 8 } : null;
+    const bars = [...document.querySelectorAll(PICK_BAR)].map((el) => el.getBoundingClientRect()).filter((at) => at.width > 0 && at.right > from && at.left < from + WIDEST && at.bottom > high - ABOVE_BAR - 40);
+    const tops = [...(button?.getBoundingClientRect().width ? [restingTop(button)] : []), ...bars.map((at) => at.top)];
+    return tops.length > 0 ? { bottom: Math.round(high - Math.min(...tops)) + 8 } : null;
   }
   const columns = boxes.map(({ el }) => el.closest(COLUMN)?.getBoundingClientRect().left ?? 0);
   const beside = Math.min(...columns);
@@ -69,6 +73,7 @@ export function useNoticeSpot(stack: RefObject<HTMLElement | null>, showing: boo
     const corner = document.querySelector(AI_CORNER);
     if (corner) moves?.observe(corner, { attributes: true, attributeFilter: ["style"] });
     window.addEventListener("resize", measure);
+    window.addEventListener("kasten:corner", measure);
     // A chat that was still loading takes the keyboard once it is there. A press on a notice focuses it too: it must not move away under the pointer, or the press is lost.
     const onFocus = (event: FocusEvent) => {
       if (!stack.current?.contains(event.target as Node)) measure();
@@ -78,6 +83,7 @@ export function useNoticeSpot(stack: RefObject<HTMLElement | null>, showing: boo
       sizes?.disconnect();
       moves?.disconnect();
       window.removeEventListener("resize", measure);
+      window.removeEventListener("kasten:corner", measure);
       document.removeEventListener("focusin", onFocus);
     };
   }, [showing, left, stack, toasts, layout, place]);

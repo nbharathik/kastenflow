@@ -41,8 +41,6 @@ interface PickBarProps {
   /** Something is running: nothing else can be started. */
   busy?: boolean;
   place?: "foot" | "over" | "inline";
-  /** Keeps the bar this far above the foot of the view, over what else is there (toasts), in pixels. */
-  lift?: number;
   /** The bar's element, for the panels its actions open. */
   bar?: RefObject<HTMLDivElement | null>;
   /** `PickAction`s, and `PickDivider`s between groups of them. */
@@ -85,7 +83,7 @@ export function PickBar(props: PickBarProps) {
   return props.count > 0 ? <Bar {...props} /> : null;
 }
 
-function Bar({ label, count, says, total, onPickAll, pickAllLabel, onAll, onClear, clearLabel = "Let go", busy = false, place = "foot", lift = 0, bar, children }: PickBarProps) {
+function Bar({ label, count, says, total, onPickAll, pickAllLabel, onAll, onClear, clearLabel = "Let go", busy = false, place = "foot", bar, children }: PickBarProps) {
   const own = useRef<HTMLDivElement>(null);
   const box = bar ?? own;
   useLeaveGhost(box, EXIT_MS, true);
@@ -122,7 +120,7 @@ function Bar({ label, count, says, total, onPickAll, pickAllLabel, onAll, onClea
   const words = says ?? `${count.toLocaleString()} picked`;
   const small = place === "inline";
   return (
-    <div className={`ui-pickbar-place is-${place}`} style={lift > 0 ? { bottom: lift } : undefined}>
+    <div className={`ui-pickbar-place is-${place}`}>
       <div
         ref={box}
         role="toolbar"

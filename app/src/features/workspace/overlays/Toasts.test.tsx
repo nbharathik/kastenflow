@@ -113,6 +113,16 @@ describe("where the notices go", () => {
     expect(noticeSpot(60, false)).toBeNull();
   });
 
+  it("is above the bar for picked rows, which stays at the foot", () => {
+    document.body.innerHTML = '<div class="ui-pickbar"></div>';
+    const bar = document.querySelector(".ui-pickbar")!;
+    place(bar, 600, 700, 1050, 740);
+    expect(noticeSpot(60, false)).toEqual({ bottom: 768 - 700 + 8 });
+    // One that does not reach under the notices is in nobody's way.
+    place(bar, 300, 700, 900, 740);
+    expect(noticeSpot(60, false)).toBeNull();
+  });
+
   it("does not move as a notice is pressed, so that the press on Undo arrives", async () => {
     document.body.innerHTML = '<button class="kasten-ai-button"></button><button id="page"></button>';
     const ai = document.querySelector(".kasten-ai-button")!;
