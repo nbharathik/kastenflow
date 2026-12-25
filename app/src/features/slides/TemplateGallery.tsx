@@ -1,5 +1,5 @@
 import { LayoutThumb } from "@kasten-slides/react";
-import { DeckEngine, builtInLayouts, builtInThemes, loadSlides, pageSizes, themeCards } from "@kasten-slides/wasm";
+import { DeckEngine, builtInLayouts, builtInThemes, loadSlides, pageSizes, slidesLoaded, themeCards } from "@kasten-slides/wasm";
 import type { Deck, ThemeCard } from "@kasten-slides/wasm";
 import { memo, useEffect, useMemo, useState } from "react";
 
@@ -7,14 +7,14 @@ import { fileUrl } from "../../lib/vault/file-url";
 import type { DeckInfo } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 import { DeckThumb } from "./DeckThumb";
+import { MINE } from "./make-deck";
 import { useDecks } from "./store";
-import { duplicateTemplate, readTemplate, renameTemplate } from "./templates";
+import { type TemplateFile, duplicateTemplate, readTemplate, renameTemplate } from "./templates";
 
 /** What the sample decks are called on their title slide: the card says what a title looks like in the template. */
 const SAMPLE_TITLE = "Your title";
 
-/** The `value` of a template of the person's own is this and its path. */
-export const MINE = "mine:";
+export { MINE };
 
 /** The shapes of slide the New deck form offers, as the engine names them, with how each is said to a person. */
 export interface Shape {
@@ -44,17 +44,19 @@ interface Templates {
   cards: ReadonlyMap<string, ThemeCard>;
 }
 
-/** The two example slides that say most about a design in a small picture: a large figure and a chart in its accent, else the next two. */
+/** The two slides that say most about a design in a small picture: a large figure, and a chart in its accent or a picture, else the next two. */
 function telling(deck: Deck | null): [number, number] {
-  const at = (layout: string, otherwise: number) => {
-    const found = deck?.slides.findIndex((slide) => slide.layout === layout) ?? -1;
+  const at = (layouts: string[], otherwise: number) => {
+    const found = deck?.slides.findIndex((slide) => layouts.includes(slide.layout)) ?? -1;
     return found < 0 ? otherwise : found;
   };
-  return [at("big-number", 2), at("chart", 3)];
+  // Only the example slides have a chart.
+  const chart = at(["chart"], -1);
+  return [at(["big-number"], 2), chart < 0 ? at(["title-image"], 3) : chart];
 }
 
-/** The built-in templates drawn small: each as the deck it would make at this size, with its example slides. */
-export function useTemplates(size: { w: number; h: number }): Templates {
+/** The built-in templates drawn small: each as the deck it would make at this size, with its example slides or those of a talk for `purpose`. */
+export function useTemplates(size: { w: number; h: number }, purpose?: string): Templates {
   const [state, setState] = useState<Templates>({ names: ["Light", "Dark", "Classic", "Warm Paper"], decks: new Map(), cards: new Map() });
   useEffect(() => {
     let live = true;
@@ -64,7 +66,7 @@ export function useTemplates(size: { w: number; h: number }): Templates {
       const decks = new Map<string, Deck>();
       for (const name of names) {
         try {
-          const engine = DeckEngine.create(SAMPLE_TITLE, name, 1, { size, examples: true });
+          const engine = DeckEngine.create(SAMPLE_TITLE, name, 1, { size, examples: true, ...(purpose ? { purpose } : {}) });
           decks.set(name, engine.deck);
           engine.dispose();
         } catch {
@@ -76,7 +78,7 @@ export function useTemplates(size: { w: number; h: number }): Templates {
     return () => {
       live = false;
     };
-  }, [size.w, size.h]);
+  }, [size.w, size.h, purpose]);
   return state;
 }
 
@@ -88,8 +90,8 @@ const ACTION = "rounded-md px-1.5 py-0.5 text-12 text-muted outline-none transit
  * The built-in templates to start a deck from, as cards with live thumbnails: the title slide large and two example slides beside
  * it, drawn by the same renderer as the editor, at the shape of slide chosen. One is picked at a time.
  */
-const BuiltInTemplates = memo(function BuiltInTemplates({ value, onPick, size }: { value: string; onPick(name: string): void; size: { w: number; h: number } }) {
-  const { names, decks, cards } = useTemplates(size);
+const BuiltInTemplates = memo(function BuiltInTemplates({ value, onPick, size, purpose }: { value: string; onPick(name: string): void; size: { w: number; h: number }; purpose?: string }) {
+  const { names, decks, cards } = useTemplates(size, purpose);
   const shown = useMemo(() => names.map((name) => ({ name, deck: decks.get(name) ?? null, card: cards.get(name) })), [names, decks, cards]);
   const [earlier, setEarlier] = useState(false);
   // The one picked is always in sight, folded away or not.
@@ -103,12 +105,12 @@ const BuiltInTemplates = memo(function BuiltInTemplates({ value, onPick, size }:
           <button key={name} type="button" role="radio" aria-checked={on} aria-label={`${name} template`} onClick={() => onPick(name)} className={`${CARD} ${on ? "border-accent ring-2 ring-accent/30" : "border-line"}`}>
             <div className="grid grid-cols-[3fr_2fr] items-start gap-1.5 rounded-md bg-panel/70 p-1.5">
               <div className="overflow-hidden rounded border border-line shadow-card">
-                <DeckThumb deck={deck} frame="deck" />
+                <DeckThumb deck={deck} frame="deck" hints={purpose !== undefined} />
               </div>
               <div className="grid gap-1.5">
                 {telling(deck).map((index) => (
                   <div key={index} className="overflow-hidden rounded border border-line">
-                    <DeckThumb deck={deck} index={index} frame="deck" />
+                    <DeckThumb deck={deck} index={index} frame="deck" hints={purpose !== undefined} />
                   </div>
                 ))}
               </div>
@@ -135,29 +137,44 @@ const BuiltInTemplates = memo(function BuiltInTemplates({ value, onPick, size }:
   );
 });
 
-/** A template of the person's own, read to draw it: the deck its file is, or null while it is read (or when it cannot be). */
-function useTemplateDeck(info: DeckInfo): Deck | null {
+/** The deck a template's text makes for a purpose, to draw it; null when it makes none. */
+function talkFrom(text: string, purpose: string): Deck | null {
+  if (!slidesLoaded()) return null;
+  try {
+    const engine = DeckEngine.fromTemplate(text, SAMPLE_TITLE, false, 1, purpose);
+    const { deck } = engine;
+    engine.dispose();
+    return deck;
+  } catch {
+    // The card shows the template's own slides instead.
+    return null;
+  }
+}
+
+/** A template of the person's own, read to draw it: the deck its file is, and the deck it makes for `purpose`; null while it is read (or when it cannot be). */
+function useTemplateDeck(info: DeckInfo, purpose?: string): { deck: Deck | null; talk: Deck | null } {
   const client = useWorkspace((s) => s.client);
-  const [deck, setDeck] = useState<Deck | null>(null);
+  const [file, setFile] = useState<TemplateFile | null>(null);
   useEffect(() => {
     let live = true;
     if (!client || info.problem) return;
     void readTemplate(client, info.path).then(
-      (file) => live && setDeck(file.deck),
-      () => live && setDeck(null),
+      (read) => live && setFile(read),
+      () => live && setFile(null),
     );
     return () => {
       live = false;
     };
   }, [client, info.path, info.modified, info.problem]);
-  return deck;
+  const talk = useMemo(() => (file && purpose ? talkFrom(file.text, purpose) : null), [file, purpose]);
+  return { deck: file?.deck ?? null, talk };
 }
 
 const imageUrl = (path: string) => fileUrl(path) ?? undefined;
 
 /** One template of the person's own: drawn with its first slide and the layouts it brings, picked with a click, and kept up with the actions under it. */
-function MyTemplate({ info, on, onPick, failed }: { info: DeckInfo; on: boolean; onPick(): void; failed(message: string): void }) {
-  const deck = useTemplateDeck(info);
+function MyTemplate({ info, purpose, on, onPick, failed }: { info: DeckInfo; purpose?: string; on: boolean; onPick(): void; failed(message: string): void }) {
+  const { deck, talk } = useTemplateDeck(info, purpose);
   const client = useWorkspace((s) => s.client);
   const [renaming, setRenaming] = useState<string | null>(null);
   // Beside the title slide: the layouts the person made, then the usual title and body, so a template says what it adds.
@@ -190,16 +207,22 @@ function MyTemplate({ info, on, onPick, failed }: { info: DeckInfo; on: boolean;
       <button type="button" role="radio" aria-checked={on} aria-label={`${info.title} template`} onClick={onPick} className="block w-full rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
         <div className="grid grid-cols-[3fr_2fr] items-start gap-1.5 rounded-md bg-panel/70 p-1.5">
           <div className="overflow-hidden rounded border border-line shadow-card">
-            <DeckThumb deck={deck} frame="deck" />
+            <DeckThumb deck={talk ?? deck} frame="deck" hints={talk !== null} />
           </div>
           <div className="grid gap-1.5">
-            {deck
-              ? small.map((layout) => (
-                  <div key={layout.name} className="overflow-hidden rounded border border-line">
-                    <LayoutThumb deck={deck} layout={layout} width={84} imageUrl={imageUrl} />
+            {talk
+              ? telling(talk).map((index) => (
+                  <div key={index} className="overflow-hidden rounded border border-line">
+                    <DeckThumb deck={talk} index={index} frame="deck" hints />
                   </div>
                 ))
-              : null}
+              : deck
+                ? small.map((layout) => (
+                    <div key={layout.name} className="overflow-hidden rounded border border-line">
+                      <LayoutThumb deck={deck} layout={layout} width={84} imageUrl={imageUrl} />
+                    </div>
+                  ))
+                : null}
           </div>
         </div>
         {renaming === null ? <div className="truncate px-1 pb-0.5 pt-2 text-13 font-medium">{info.title}</div> : null}
@@ -238,9 +261,10 @@ function MyTemplate({ info, on, onPick, failed }: { info: DeckInfo; on: boolean;
 
 /**
  * Where a deck starts from: the person's own templates (saved from a deck, plain files in the vault) and the built-in ones, as cards
- * with live thumbnails. One is picked at a time; `value` is a built-in theme's name, or `mine:` and a template's path.
+ * with live thumbnails. One is picked at a time; `value` is a built-in theme's name, or `mine:` and a template's path. With a `purpose`
+ * the cards show the slides of that talk in each look.
  */
-export const TemplateGallery = memo(function TemplateGallery({ value, onPick, size }: { value: string; onPick(value: string): void; size: { w: number; h: number } }) {
+export const TemplateGallery = memo(function TemplateGallery({ value, onPick, size, purpose }: { value: string; onPick(value: string): void; size: { w: number; h: number }; purpose?: string }) {
   const mine = useDecks((s) => s.templates);
   const [problem, setProblem] = useState<string | null>(null);
   return (
@@ -252,7 +276,7 @@ export const TemplateGallery = memo(function TemplateGallery({ value, onPick, si
         ) : (
           <div role="radiogroup" aria-label="My templates" className="grid w-full grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3">
             {mine.map((info) => (
-              <MyTemplate key={info.path} info={info} on={value === `${MINE}${info.path}`} onPick={() => onPick(`${MINE}${info.path}`)} failed={setProblem} />
+              <MyTemplate key={info.path} info={info} purpose={purpose} on={value === `${MINE}${info.path}`} onPick={() => onPick(`${MINE}${info.path}`)} failed={setProblem} />
             ))}
           </div>
         )}
@@ -264,7 +288,7 @@ export const TemplateGallery = memo(function TemplateGallery({ value, onPick, si
       </section>
       <section aria-label="Built-in templates" className="flex flex-col gap-2">
         <h3 className="text-12 font-medium text-muted">Built-in templates</h3>
-        <BuiltInTemplates value={value} onPick={onPick} size={size} />
+        <BuiltInTemplates value={value} onPick={onPick} size={size} purpose={purpose} />
       </section>
     </div>
   );

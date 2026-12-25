@@ -16,8 +16,8 @@ const imageUrl = (path: string) => fileUrl(path) ?? undefined;
  */
 export type ThumbFrame = "wide" | "fill" | "deck";
 
-/** A slide of a deck (the first unless `index` says another), drawn to fit its frame. */
-export const DeckThumb = memo(function DeckThumb({ deck, index = 0, frame = "wide" }: { deck: Deck | null; index?: number; frame?: ThumbFrame }) {
+/** A slide of a deck (the first unless `index` says another), drawn to fit its frame. With `hints` its empty slots say what goes there, as in the editor. */
+export const DeckThumb = memo(function DeckThumb({ deck, index = 0, frame = "wide", hints = false }: { deck: Deck | null; index?: number; frame?: ThumbFrame; hints?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
@@ -48,7 +48,7 @@ export const DeckThumb = memo(function DeckThumb({ deck, index = 0, frame = "wid
         <div className="grid size-full place-items-center text-12 text-muted">{deck ? "Empty deck" : ""}</div>
       ) : scale > 0 ? (
         <div style={{ width: deck.size.w, height: deck.size.h, transform: `translate(${left}px, ${top}px) scale(${scale})`, transformOrigin: "0 0" }}>
-          <SlideView deck={deck} slide={slide} number={deck.slides.indexOf(slide) + 1} count={deck.slides.length} mode="thumbnail" imageUrl={imageUrl} />
+          <SlideView deck={deck} slide={slide} number={deck.slides.indexOf(slide) + 1} count={deck.slides.length} mode={hints ? "edit" : "thumbnail"} imageUrl={imageUrl} />
         </div>
       ) : null}
     </div>

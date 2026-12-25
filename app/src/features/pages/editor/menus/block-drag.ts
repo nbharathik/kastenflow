@@ -12,6 +12,8 @@ import { nudge, scrollerOf, SLOP, swallowClick } from "../../../../ui/pointer-dr
 import { carryFolds } from "../blocks/folds";
 import { columnProbe } from "../columns/probe";
 import { el } from "../ui/dom";
+import { blocksGone, blocksOver, dropBlocks, type PageBlocks } from "../../../workspace/page-blocks";
+import { blocksOf } from "../clipboard/carry";
 import { blocksIn, type BlocksAt } from "./block-range";
 import { moveBlockTo } from "./move-block";
 import { moveBlocksTo } from "./move-blocks";
@@ -97,6 +99,9 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
   let level = 0;
   let scroller: HTMLElement | null = null;
   let target: number | null = null;
+  // The blocks as another place beside the page takes them (a slide), and whether the pointer is over one that would.
+  let blocks: PageBlocks | null = null;
+  let taken = false;
   let frame = 0;
   let done = false;
 
@@ -123,7 +128,8 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     if (!ghost || !line) return;
     const box = root.getBoundingClientRect();
     ghost.style.transform = `translate3d(${Math.round(x - grab.x - box.left)}px, ${Math.round(y - grab.y - box.top)}px, 0)`;
-    const gap = gapAt();
+    taken = blocks !== null && blocksOver(blocks, x, y);
+    const gap = taken ? null : gapAt();
     target = gap?.pos ?? null;
     line.dataset.show = String(gap !== null);
     if (!gap) return;
@@ -144,6 +150,7 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
     level = levelOf(view, source);
     scroller = scrollerOf(view.dom);
     const carried: BlockAt[] = several ? blocksIn(view.state.doc, several).map((node, i, all) => ({ node, pos: start + all.slice(0, i).reduce((sum, n) => sum + n.nodeSize, 0) })) : [source];
+    blocks = blocksOf(view, view.state.doc.slice(start, end));
     ghost = picture(
       carried.flatMap((block) => {
         const dom = view.nodeDOM(block.pos);
@@ -205,9 +212,11 @@ export function pressBlock({ view, root, source, range, event, onLift, onEnd }: 
       document.documentElement.classList.remove("kasten-dragging-block");
       swallowClick();
     }
+    if (ghost) blocksGone();
     if (ghost && !quiet) {
       onLift(null);
-      const tr = land && target !== null ? moveTo(view.state, target) : null;
+      const away = land && taken && blocks !== null && dropBlocks(blocks, x, y);
+      const tr = land && !away && target !== null ? moveTo(view.state, target) : null;
       if (tr) {
         // An open toggle stays open where it lands.
         carryFolds(view, start, end);
