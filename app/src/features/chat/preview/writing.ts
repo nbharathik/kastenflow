@@ -28,7 +28,7 @@ export function cannedAction(run: ActionRun): string {
   const said = sentences(text);
   switch (run.action) {
     case "explain":
-      return cannedWriting({ id: run.id, provider: run.provider, model: run.model, action: "explain", instruction: run.instruction ?? "", title: run.title ?? "", selection: text, before: run.before ?? "", after: run.after ?? "" });
+      return cannedWriting({ id: run.id, provider: run.provider, model: run.model, action: "explain", instruction: run.instruction ?? "", title: run.title ?? "", selection: text, before: run.before ?? "", after: run.after ?? "", from: run.from });
     case "outline":
       return said.length ? said.slice(0, 5).map((s) => `- ${ended(capital(s.length > 80 ? `${s.slice(0, 78).trimEnd()}…` : s))}`).join("\n") : "- Nothing to outline yet.";
     case "extract-action-items":

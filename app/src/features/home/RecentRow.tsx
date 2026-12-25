@@ -7,6 +7,8 @@ import { memo, useMemo } from "react";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Row } from "../../ui/Row";
 import { useDelayed } from "../../ui/useDelayed";
+import { HiddenMark } from "../hidden-from-ai/HiddenMark";
+import { useHiddenFromAi } from "../hidden-from-ai/store";
 import type { HomeItem, ItemType } from "./recent-items";
 import { ago, agoLong } from "./when";
 
@@ -15,6 +17,7 @@ const KIND: Record<ItemType, string> = { page: "Page", card: "Card", board: "Whi
 /** `two`: in the grid, what else there is to say stands under the title. */
 export const RecentRow = memo(function RecentRow({ item, project, two = false }: { item: HomeItem; project: string | null; two?: boolean }) {
   const kind = KIND[item.type];
+  const hidden = useHiddenFromAi(item.path);
   const time = (
     <time key="time" title={`Changed ${agoLong(item.modified)}`}>
       {ago(item.modified)}
@@ -37,6 +40,7 @@ export const RecentRow = memo(function RecentRow({ item, project, two = false }:
         mark={mark}
         detail={
           <>
+            <HiddenMark path={item.path} />
             {project && `${project}, `}
             {time}
           </>
@@ -44,7 +48,7 @@ export const RecentRow = memo(function RecentRow({ item, project, two = false }:
       />
     );
   }
-  return <Row id={item.path} title={item.title} mark={mark} facts={[...(project ? [<span key="project">{project}</span>] : []), time]} />;
+  return <Row id={item.path} title={item.title} mark={mark} facts={[...(hidden ? [<HiddenMark key="hidden" path={item.path} />] : []), ...(project ? [<span key="project">{project}</span>] : []), time]} />;
 });
 
 /** Rows that hold their places while the vault is read. They show only once that takes a moment (recent.css). */

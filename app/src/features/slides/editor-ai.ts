@@ -23,7 +23,7 @@ export function editorAi(path: string): { ai?: EditorAiHost } {
           if (typeof thread !== "string") return { status: "refused", message: "The chat of this deck could not be read. Retry or start a new one in the assistant." };
           // Which deck and slide it is about goes with the message; the tab, just opened, may not have said so yet.
           if (!currentSlideChip(path)) followSlide(thread, slideChip({ ...request, deckPath: path }), null);
-          const sent = await useChat.getState().send(thread, request.prompt);
+          const sent = await useChat.getState().send(thread, request.prompt, [], [path]);
           if (sent) return { status: "sent" };
           const none = hasNoProvider(useChat.getState().providers);
           return { status: none ? "unavailable" : "refused", message: "The assistant could not take that. Check that an AI is set up in Settings." };

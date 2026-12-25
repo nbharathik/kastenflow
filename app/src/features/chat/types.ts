@@ -84,6 +84,8 @@ export interface WriteRequest {
   after: string;
   /** For "explain"; left out means "nearby". */
   scope?: ExplainScope;
+  /** The page or files the text is from: nothing is sent when one is hidden from AI. An empty path says that the window does not know. */
+  from: string[];
   /** For "animate": the program to change, the inputs it is given, and what running it found. */
   program?: string;
   inputs?: string;
@@ -158,6 +160,8 @@ export interface ActionRun {
   project?: string | null;
   /** The person's day, YYYY-MM-DD. */
   date?: string | null;
+  /** The page or file the selection and the text around it are from, as in `WriteRequest`. */
+  from: string[];
 }
 
 /** The whole answer, once it ends. */
@@ -226,6 +230,8 @@ export interface ChatRequest {
   attachments?: AttachmentRef[];
   /** Whether the answer may hold live blocks; left out, when they help. */
   blocks?: LiveBlocks;
+  /** The pages and files `text` quotes, when the window put a passage in it, as in `WriteRequest`. */
+  from?: string[];
 }
 
 /** `preview` holds the chat's writes as staged changes for the person to review
@@ -303,6 +309,8 @@ export interface ToolResult {
   paths: string[];
   /** Held in the thread's staged changes, not written to the vault. */
   staged?: boolean;
+  /** The pages and files a tool that reads told the model about. */
+  seen?: string[];
 }
 
 /** What a thread's staged changes come to (the `changes` event). */
@@ -402,6 +410,8 @@ export interface ChatEvent {
   calls?: number;
   /** For a `notice`: what it is about, such as "retry". */
   code?: string;
+  /** For a `notice` with the code "hidden": what was attached and not sent, by path or file name. */
+  withheld?: string[];
   /** For `queued`: whether the turn has taken the message up (false while it waits). */
   delivered?: boolean;
   /** For `approval`: a coding agent's question and where it stands. */

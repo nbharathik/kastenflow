@@ -21,7 +21,7 @@ import type { MethodName } from "./with-drafts";
 
 /** About the one file their first argument names: what waits in it is saved first. */
 const PAGE = [
-  "append", "nameBlock", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "reorderChildren", "duplicate", "saveAsTemplate",
+  "append", "nameBlock", "setTask", "useAsSkill", "replaceSection", "applyTemplate", "updateProps", "setTags", "setProjectState", "setHiddenFromAi", "reorderChildren", "duplicate", "saveAsTemplate",
   "restoreVersion", "nameVersion", "acceptAgentMarks", "pageBlocks", "duplicateDiagram", "duplicateBoard", "createBoardFrom", "saveBoardTemplate",
   "addComment", "replyComment", "editComment", "resolveComment", "reanchorComment", "addTextHighlight", "editTextHighlight", "moveTextHighlight", "removeTextHighlight",
   "putBackTextHighlight", "textHighlightCard",
@@ -60,14 +60,14 @@ type Left = Names<
   | "history" | "version" | "namedVersions" | "missingTemplates" | "addStarterTemplates" | "kits" | "addKit" | "addTour" | "commitEdits" | "status" | "startHistory"
   | "pushNow" | "getConfig" | "verify" | "noteStats" | "tagSchemas" | "tagFormulas" | "checkFormula" | "boards" | "boardTemplates" | "board" | "boardsWith" | "decks" | "deck"
   | "searchSlides" | "references" | "deckTemplates" | "layoutLibrary" | "libraryLayout" | "brandKit" | "mathMacros" | "voice" | "voiceSound" | "diagrams" | "diagram" | "diagramPreview" | "diagramDraftSvg"
-  | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "happened" | "trustSession" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
+  | "importDiagram" | "proposals" | "sessions" | "activityDigest" | "happened" | "trustSession" | "trustedSessions" | "commitChanges" | "agentMarks" | "agentMarked" | "watch"
   | "importSource" | "readAsset" | "assetTables" | "assetTable" | "assets" | "asset" | "assetThumb" | "assetUsage" | "assetsUsage" | "saveDownload" | "readSource" | "sources"
   | "highlights" | "allHighlights" | "planImport" | "cancelImport" | "onImportProgress" | "findUnder" | "graph" | "setupSkills" | "projectSummaries" | "listSetups"
   | "previewSetup" | "applySetup" | "previewProjectSetup" | "collections" | "collection" | "capturedFrom" | "clipPage" | "comments" | "textHighlights" | "allTextHighlights" | "fetchSource"
   | "bibliography" | "checkReference" | "suggestKey" | "referenceUses" | "planKeyRename" | "planExport" | "vaultHealth" | "vaultActivity" | "rescanVault"
   | "projectBack" | "startHistoryAgain" | "historyFromBackup" | "writeSettingsAgain" | "vaultMoved" | "answerVaultMoved" | "vaultId" | "joinDesk"
   | "agentsNow" | "untrustSession" | "testAgentServer"
-  | "agentPolicy" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
+  | "agentPolicy" | "hiddenFromAi" | "checkpoints" | "newTagFile" | "projectJournalsOn" | "projectJournalDays" | "revision"
   | "planTagProperties" | "planTagRename"
   | "automations" | "automationSwitch" | "automationTry" | "automationStop" | "automationRuns" | "automationChanges" | "automationRecalc" | "automationDiscard"
   | "automationEngines" | "automationEstimate" | "onAutomationsChanged"

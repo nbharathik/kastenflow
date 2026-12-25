@@ -1,6 +1,7 @@
 // The rows for a whole whiteboard, the same in its tile's menu, on a
 // right-click of the tile, and under the title of the open board.
 
+import { hiddenItem } from "../hidden-from-ai/switch";
 import type { NoteMeta } from "../../lib/vault/types";
 import type { MenuEntry } from "../../shell/menu-types";
 import { Icon } from "../../ui/Icon";
@@ -35,6 +36,7 @@ export function boardItems(board: BoardAt, notes: readonly NoteMeta[], open = fa
     { label: "Rename…", icon: icon("edit"), onSelect: () => askBoardTitle(board.path, board.title) },
     { label: "Duplicate", icon: icon("copy"), onSelect: () => void duplicateBoard(board.path, open) },
     ...(places.length > 0 ? [{ label: "Move to project", icon: icon("move-to"), submenu: places }] : []),
+    hiddenItem(board.path, board.title),
     "divider",
     { label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => void useWorkspace.getState().trash(board.path) },
   ];

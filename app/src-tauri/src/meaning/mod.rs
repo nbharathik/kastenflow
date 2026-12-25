@@ -17,6 +17,7 @@ use crate::chat::commands::ChatState;
 use crate::chat::errors;
 use crate::chat::http::http_error;
 use crate::chat::providers;
+use crate::chat::veil::{self, Sendable};
 use crate::closing::MAIN;
 use crate::commands::notes::OpenVault;
 
@@ -103,7 +104,8 @@ impl Embedder {
     }
 
     /// One vector per text, in order.
-    pub async fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, String> {
+    pub async fn embed(&self, texts: &[Sendable]) -> Result<Vec<Vec<f32>>, String> {
+        let texts: Vec<&str> = texts.iter().map(Sendable::as_str).collect();
         let body = json!({ "model": self.model, "input": texts }).to_string();
         let mut pause = self.pause;
         for attempt in 0..=RETRIES {
@@ -196,15 +198,21 @@ async fn make(
         if stop.load(Ordering::SeqCst) {
             break;
         }
-        let todo = kasten.to_embed(&embedder.model, BATCH).map_err(told)?;
+        // As an AI sees the vault: a hidden page gets no vector, and one it had is forgotten.
+        let todo = kasten
+            .for_ai(|_| kasten.to_embed(&embedder.model, BATCH))
+            .map_err(told)?;
         if todo.is_empty() {
             break;
         }
         let texts: Vec<String> = todo.iter().map(|t| t.text.clone()).collect();
-        let vectors = embedder.embed(&texts).await?;
+        let vectors = embedder.embed(&veil::sendable(kasten, &texts)).await?;
+        // A page hidden while its text was on its way keeps no vector.
+        let now = kasten.veil();
         let made: Vec<Embedded> = todo
             .into_iter()
             .zip(vectors)
+            .filter(|(t, _)| !now.hides(&t.path))
             .map(|(t, vector)| Embedded {
                 path: t.path,
                 stamp: t.stamp,
@@ -213,21 +221,27 @@ async fn make(
             })
             .collect();
         kasten.keep_vectors(&embedder.model, &made).map_err(told)?;
-        progress(&kasten.embed_status(&embedder.model).map_err(told)?);
+        progress(&covered(kasten, &embedder.model)?);
     }
-    kasten.embed_status(&embedder.model).map_err(told)
+    covered(kasten, &embedder.model)
 }
 
-/// The notes nearest a question.
+/// How many of the notes an AI may see have a vector.
+fn covered(kasten: &Kasten, model: &str) -> Result<EmbedStatus, String> {
+    kasten.for_ai(|_| kasten.embed_status(model)).map_err(told)
+}
+
+/// The notes nearest a question. A hidden note has no vector to be found by.
 pub async fn search(
     kasten: &Kasten,
     embedder: &Embedder,
     query: &str,
     limit: usize,
 ) -> Result<Vec<Nearest>, String> {
-    let vector = embedder.embed(&[query.trim().to_owned()]).await?.remove(0);
+    let asked = veil::sendable(kasten, &[query.trim().to_owned()]);
+    let vector = embedder.embed(&asked).await?.remove(0);
     kasten
-        .nearest(&embedder.model, &vector, limit)
+        .for_ai(|_| kasten.nearest(&embedder.model, &vector, limit))
         .map_err(told)
 }
 
@@ -265,7 +279,7 @@ pub struct MeaningStatus {
 pub(crate) fn status_of(kasten: &Kasten, state: &MeaningState) -> Result<MeaningStatus, String> {
     let chosen = kasten.config().ai.embeddings;
     let model = chosen.as_ref().map(|e| e.model.clone()).unwrap_or_default();
-    let status = kasten.embed_status(&model).map_err(told)?;
+    let status = covered(kasten, &model)?;
     Ok(MeaningStatus {
         provider: chosen.as_ref().map(|e| e.provider.clone()),
         model: chosen.map(|e| e.model),

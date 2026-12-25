@@ -10,11 +10,13 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use kasten_core::Kasten;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
 use super::commands::ChatState;
 use super::model::{Call, Message, Model, Stop};
+use super::veil;
 use super::write_prompt::system;
 // What the tests of the prompt reach by this module's path.
 #[cfg(test)]
@@ -51,13 +53,22 @@ pub struct Written {
 /// pages written (`skills_for_pages`).
 pub async fn write(
     model: &impl Model,
+    kasten: &Arc<Kasten>,
     request: &WriteRequest,
     skills: &str,
     text: &(dyn Fn(&str) + Sync),
     cancel: &AtomicBool,
 ) -> Result<Written, String> {
+    let now = veil::look(kasten).await.map_err(|f| f.message)?;
+    veil::refuse_text(
+        &now,
+        &request.from,
+        &request.title,
+        &[&request.selection, &request.before, &request.after],
+    )?;
     write_with(
         model,
+        kasten,
         &format!("{}{skills}", system(request.action)),
         prompt(request)?,
         text,
@@ -71,6 +82,7 @@ pub async fn write(
 /// it comes. AI actions (actions/) ask this way too.
 pub async fn write_with(
     model: &impl Model,
+    kasten: &Arc<Kasten>,
     system: &str,
     message: String,
     text: &(dyn Fn(&str) + Sync),
@@ -82,8 +94,7 @@ pub async fn write_with(
         messages: &messages,
         tools: &[],
     };
-    let reply = model
-        .reply(&call, text, cancel)
+    let reply = veil::ask(model, kasten, &call, text, cancel)
         .await
         .map_err(|f| f.message)?;
     match reply.stop {
@@ -92,7 +103,7 @@ pub async fn write_with(
             Err("This is more than the model can read at once. Select less, then try again".into())
         }
         stop => Ok(Written {
-            text: reply.text,
+            text: veil::shown(&kasten.veil(), &reply.text),
             stopped: stop == Stop::Cancelled,
             note: (stop == Stop::Length)
                 .then(|| "The answer reached its length limit, so it may end early".to_owned()),
@@ -161,12 +172,15 @@ pub async fn ai_write(
     let model = state
         .model(&kasten, &request.provider, &request.model)
         .await?;
-    let skills = tauri::async_runtime::spawn_blocking(move || skills_for_pages(&kasten))
-        .await
-        .unwrap_or_default();
+    let skills = tauri::async_runtime::spawn_blocking({
+        let kasten = kasten.clone();
+        move || skills_for_pages(&kasten)
+    })
+    .await
+    .unwrap_or_default();
     let running = state.writes.start(&request.id)?;
     let send = to_window(&app, &request.id);
-    write(&model, &request, &skills, &send, running.flag()).await
+    write(&model, &kasten, &request, &skills, &send, running.flag()).await
 }
 
 /// How a piece of the answer for request `id` reaches the editor: as an

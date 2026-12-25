@@ -76,7 +76,32 @@ impl Index {
 
     /// The notes that fit what was asked, the best first, and the query put
     /// right when a word of it is in no note.
+    ///
+    /// An AI's search looks past what is hidden from it: it asks for more
+    /// matches until enough of them may be shown. It is not told how a word
+    /// was put right, as the right word may stand on a hidden page only.
     pub(crate) fn find(&self, asked: &Asked) -> Result<(Vec<Match>, Option<String>)> {
+        if crate::veil::scope::veil().is_none_or(|veil| veil.is_empty()) {
+            return self.find_all(asked);
+        }
+        let mut wanted = asked.limit.saturating_mul(2);
+        loop {
+            let (mut found, _) = self.find_all(&Asked {
+                limit: wanted,
+                ..*asked
+            })?;
+            let all = found.len() < wanted;
+            crate::veil::scope::sift(&mut found, |one| &one.found.path);
+            if all || found.len() >= asked.limit {
+                found.truncate(asked.limit);
+                return Ok((found, None));
+            }
+            wanted = wanted.saturating_mul(4);
+        }
+    }
+
+    /// `find` for a person, who sees everything.
+    fn find_all(&self, asked: &Asked) -> Result<(Vec<Match>, Option<String>)> {
         let (typed_words, filters) = read_query(asked.query);
         let mut words: Vec<Word> = typed_words
             .iter()

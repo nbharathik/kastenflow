@@ -35,6 +35,8 @@ export interface WriteOptions {
   words: string;
   /** What it is about: text of a page, which the model is told to read as data. */
   context?: string;
+  /** The files `context` and `current` are from: nothing is sent when one is hidden from AI. */
+  from?: string[];
   /** The animation to change. */
   current?: Program;
   /** A program a model has written already: it is tried and put right, and no first one is asked for. */
@@ -87,7 +89,7 @@ async function ask(o: WriteOptions, parts: { program?: string; inputs?: string; 
   const client = chat.ensure();
   const id = `animation-${Date.now().toString(36)}-${++asks}`;
   let text = "";
-  const writing = client.write({ id, ...model, action: "animate", instruction: o.words, title: "", selection: o.context ?? "", before: "", after: "", ...parts }, (piece) => {
+  const writing = client.write({ id, ...model, action: "animate", instruction: o.words, title: "", selection: o.context ?? "", from: o.from ?? (o.context ? [""] : []), before: "", after: "", ...parts }, (piece) => {
     text += piece;
     if (!o.signal?.aborted) o.onText?.(text);
   });

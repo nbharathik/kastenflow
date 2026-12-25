@@ -315,7 +315,10 @@ pub(crate) fn skills_for(k: &kasten_core::Kasten, group: &str) -> Option<String>
         for_: place.map(str::to_owned),
         ..Default::default()
     };
-    let found = k.skills(&filter).ok().filter(|found| !found.is_empty())?;
+    let found = k
+        .for_ai(|_| k.skills(&filter))
+        .ok()
+        .filter(|found| !found.is_empty())?;
     let names: Vec<String> = found
         .iter()
         .take(MOST)

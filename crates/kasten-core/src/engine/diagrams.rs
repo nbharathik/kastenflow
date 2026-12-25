@@ -243,11 +243,12 @@ impl Kasten {
             let (new_path, moves, relinked) = moved_and_relinked(vault, bare, |done| {
                 diagrams::rename_diagram_with(vault, path, title, done)
             })?;
-            let paths = if moves.is_empty() {
+            let mut paths = if moves.is_empty() {
                 vec![path.to_owned()]
             } else {
                 touched(&moves, &relinked)
             };
+            paths.extend(self.hidden_goes_along(path, &new_path)?);
             Ok(Change {
                 message: format!("rename: {old} → {}", title_of(&new_path)),
                 paths,
@@ -274,11 +275,12 @@ impl Kasten {
             let (new_path, moves, relinked) = moved_and_relinked(vault, bare, |done| {
                 diagrams::move_diagram_with(vault, path, project, done)
             })?;
-            let paths = if moves.is_empty() {
+            let mut paths = if moves.is_empty() {
                 vec![path.to_owned()]
             } else {
                 touched(&moves, &relinked)
             };
+            paths.extend(self.hidden_goes_along(path, &new_path)?);
             Ok(Change {
                 message: format!(
                     "move: {} to {}",
@@ -299,9 +301,11 @@ impl Kasten {
     pub fn duplicate_diagram(&self, actor: &Actor, path: &str, now: Instant) -> Result<String> {
         self.apply(actor, "duplicate_diagram", false, now.millis, |vault| {
             let copy = diagrams::duplicate_diagram(vault, path)?;
+            let mut paths = diagrams::files_of(vault, &copy);
+            paths.extend(self.hidden_goes_along(path, &copy)?);
             Ok(Change {
                 message: format!("duplicate: {}", title_of(path)),
-                paths: diagrams::files_of(vault, &copy),
+                paths,
                 value: copy,
             })
         })
@@ -316,10 +320,12 @@ impl Kasten {
             Instant::now().millis,
             |vault| {
                 let (path, moves) = crate::trash::restore_diagram(vault, trashed)?;
+                let mut paths = touched(&moves, &[]);
+                paths.extend(self.hidden_goes_along(trashed, &path)?);
                 Ok(Change {
                     // Named as it was trashed, not by the free name it came back under.
                     message: format!("restore: {}", title_of(trashed)),
-                    paths: touched(&moves, &[]),
+                    paths,
                     value: path,
                 })
             },

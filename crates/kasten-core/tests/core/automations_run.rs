@@ -633,6 +633,29 @@ fn a_run_whose_notes_are_gone_has_nothing_to_do() {
 }
 
 #[test]
+fn an_agent_is_told_nothing_of_a_note_that_is_hidden_from_ai() {
+    let d = desk();
+    let k = Kasten::open(d.root()).unwrap();
+    k.set_hidden_from_ai(&Actor::Human, CARD, Some(true), NOW)
+        .unwrap();
+    // With another note beside it, that one alone is told of.
+    let told = std::sync::Mutex::new(String::new());
+    let both = due(draft(vec![ask()]), &[CARD, WELCOME]);
+    d.run(
+        &both,
+        &Stand(|job: &Job<'_>| {
+            *told.lock().unwrap() = job.prompt.to_owned();
+            Answer::default()
+        }),
+    );
+    let told = told.into_inner().unwrap();
+    assert!(told.contains(WELCOME) && !told.contains(CARD), "{told}");
+    // Alone, there is nothing to ask.
+    let run = d.run(&due(draft(vec![ask()]), &[CARD]), &Nobody);
+    assert!(run.said.contains("hidden from AI"), "{}", run.said);
+}
+
+#[test]
 fn a_hundred_runs_are_kept_and_every_one_that_waits() {
     let d = desk();
     let waits = d.run(&due(draft(vec![tag("read")]), &[CARD]), &Nobody);

@@ -87,6 +87,7 @@ mod graph;
 mod guard;
 mod happened;
 mod health;
+mod hidden;
 mod highlight_cards;
 mod history_rescue;
 mod init;
@@ -264,6 +265,7 @@ pub use digest::{Digest, DigestSession};
 pub use empty_trash::Emptied;
 pub use happened::{Happened, HappenedAgent, HappenedPage, HappenedProject, HappenedTodo};
 pub use health::{Health, HealthCounts, HistoryHealth, IndexHealth, LastCheck, TrashHealth};
+pub use hidden::HiddenFromAi;
 pub use history_rescue::HistoryTrouble;
 pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
@@ -377,6 +379,10 @@ pub struct Kasten {
     file_cache: Mutex<FileCache>,
     /// The lists of files a walk of the vault found (engine/walk_memo.rs).
     walk_memo: walk_memo::WalkMemo,
+    /// The stand-ins given to AI for the names of hidden pages (`veil`).
+    veiled_names: std::sync::Arc<Mutex<crate::veil::Names>>,
+    /// The hidden pages in the trash, by trash folder (`trash::Veiled`).
+    veiled_trash: Mutex<crate::trash::Veiled>,
     /// What the engine's own writes looked like (engine/echoes.rs).
     echoes: echoes::Echoes,
     /// The notes and links of the last graph, while the index is as it was
@@ -474,6 +480,8 @@ impl Kasten {
             listener: OnceLock::new(),
             file_cache: Mutex::new(FileCache::default()),
             walk_memo: walk_memo::WalkMemo::default(),
+            veiled_names: std::sync::Arc::default(),
+            veiled_trash: Mutex::default(),
             echoes: echoes::Echoes::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
@@ -621,6 +629,20 @@ impl Kasten {
     /// `apply_with`, also giving the id of the commit the op made, taken
     /// under the same lock hold, so no other commit can be mistaken for it.
     pub(crate) fn apply_committing<T>(
+        &self,
+        actor: &Actor,
+        op: &str,
+        batch: bool,
+        now: u64,
+        trailers: &[(&str, String)],
+        run: impl FnOnce(&Vault) -> Result<Change<T>>,
+    ) -> Result<(T, Option<String>)> {
+        // A change sees every file, whoever asks for it: links in hidden pages
+        // stay right too. What an AI may change is weighed before (hidden.rs).
+        crate::veil::scope::lifted(|| self.apply_lifted(actor, op, batch, now, trailers, run))
+    }
+
+    fn apply_lifted<T>(
         &self,
         actor: &Actor,
         op: &str,

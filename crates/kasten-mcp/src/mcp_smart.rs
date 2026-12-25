@@ -124,7 +124,8 @@ impl KastenServer {
                 withdrawn.store(true, Ordering::SeqCst);
             })
         };
-        let work = move || tools::smart_render(&kasten, a, Some(&withdrawn));
+        // With the eyes of an AI, as every other tool (`server.rs`, `run`).
+        let work = move || kasten.for_ai(|_| tools::smart_render(&kasten, a, Some(&withdrawn)));
         let result = tokio::task::spawn_blocking(work).await;
         watch.abort();
         match result {
