@@ -9,8 +9,9 @@ pub struct Args {
 }
 
 /// Flags that take no value.
-const SWITCHES: [&str; 9] = [
+const SWITCHES: [&str; 10] = [
     "--json",
+    "--plain",
     "--vault-wide",
     "--diff",
     "--dry-run",

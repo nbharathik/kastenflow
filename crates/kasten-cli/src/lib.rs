@@ -25,7 +25,7 @@ const COMMANDS: &[(&str, &str)] = &[
     ),
     (
         "capture",
-        "add a card to the inbox: {cmd} capture TEXT [--tags a,b]",
+        "keep a thought, its day, #tags, >project and [] to-do read from the words: {cmd} capture TEXT [--tags a,b] [--plain: as typed]",
     ),
     ("search", "full-text search: {cmd} search QUERY [--limit N]"),
     (

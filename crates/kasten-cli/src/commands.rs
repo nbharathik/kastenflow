@@ -3,7 +3,9 @@
 
 use std::path::PathBuf;
 
+use kasten_core::dates::due_at;
 use kasten_core::history::Actor;
+use kasten_core::thought::{Meaning, Thought};
 use kasten_core::{Instant, Kasten};
 
 use crate::args::Args;
@@ -48,7 +50,7 @@ pub fn init(args: &Args) -> Outcome {
     Ok(0)
 }
 
-/// `kasten capture TEXT... [--tags a,b]`
+/// `kasten capture TEXT... [--tags a,b] [--plain]`
 pub fn capture(args: &Args) -> Outcome {
     let text = args.positional[1..].join(" ");
     let text = if text.trim().is_empty() || text.trim() == "-" {
@@ -69,15 +71,56 @@ pub fn capture(args: &Args) -> Outcome {
         })
         .unwrap_or_default();
     let kasten = open(args)?;
-    let note = kasten
-        .capture(&Actor::Human, &text, &tags, Instant::now())
-        .map_err(|e| e.to_string())?;
+    let now = Instant::now();
+    let (note, thought) = if args.has("--plain") {
+        let note = kasten.capture(&Actor::Human, &text, &tags, now);
+        (note.map_err(|e| e.to_string())?, None)
+    } else {
+        let kept = kasten
+            .keep_thought(&Actor::Human, &text, &tags, None, now)
+            .map_err(|e| e.to_string())?;
+        (kept.note, Some(kept.thought))
+    };
     if args.has("--json") {
         say!("{}", json_text(serde_json::json!(note.meta)));
+        return Ok(0);
+    }
+    if note.meta.kind == "project" {
+        say!(
+            "Added to the to-dos of “{}” in {}",
+            note.meta.title,
+            note.meta.path
+        );
     } else {
         say!("Captured “{}” in {}", note.meta.title, note.meta.path);
     }
+    if let Some(said) = thought.as_ref().and_then(understood) {
+        say!("{said}");
+    }
     Ok(0)
+}
+
+/// What was understood, in one line: `To-do for 2026-12-25 14:00, #work`.
+/// None when the words are only words.
+fn understood(thought: &Thought) -> Option<String> {
+    let mut said = if thought.todo { "To-do" } else { "Note" }.to_owned();
+    if thought.todo
+        && let Some((day, time)) = due_at(&thought.line)
+    {
+        said.push_str(&format!(" for {day}"));
+        if let Some(time) = time {
+            said.push_str(&format!(" {time}"));
+        }
+    }
+    for part in &thought.parts {
+        match &part.meaning {
+            Meaning::Repeat { rule } => said.push_str(&format!(", {rule}")),
+            Meaning::Project { title, .. } => said.push_str(&format!(", in {title}")),
+            Meaning::Tag { tag } => said.push_str(&format!(", #{tag}")),
+            Meaning::Todo | Meaning::When { .. } | Meaning::Link => {}
+        }
+    }
+    (said != "Note").then_some(said)
 }
 
 /// `kasten search QUERY [--limit N]`
