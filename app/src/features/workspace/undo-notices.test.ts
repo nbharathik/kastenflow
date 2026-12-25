@@ -27,6 +27,20 @@ beforeEach(async () => {
 });
 
 describe("Undo in notices", () => {
+  it("shows a page that was open again as it comes back from the trash, but not over where the person went since", async () => {
+    act(() => state().openPath("library/a.md"));
+    await act(() => state().trash("library/a.md"));
+    expect(state().place.path).not.toBe("library/a.md");
+    await act(async () => lastToast().action!.run());
+    expect(state().place.path).toBe("library/a.md");
+
+    await act(() => state().trash("library/a.md"));
+    const undo = lastToast().action!;
+    act(() => state().go({ view: "tasks" }));
+    await act(async () => undo.run());
+    expect(state().place.view).toBe("tasks");
+  });
+
   it("renames back", async () => {
     await act(() => state().rename("library/a.md", "Apex"));
     expect(lastToast().text).toBe("Renamed “Alpha” to “Apex”");

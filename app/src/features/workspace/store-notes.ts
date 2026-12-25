@@ -132,7 +132,9 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
         notes: s.notes.filter((n) => !gone.has(n.path)),
         recent: s.recent.filter((p) => !gone.has(p)),
       }));
-      apply(tabs.forgetPaths(get().layout, lost));
+      const before = get().layout;
+      apply(tabs.forgetPaths(before, lost));
+      const after = get().layout;
       for (const p of get().stack.filter(lost)) get().closeInStack(p);
       const peek = usePeek.getState();
       if (peek.peek && lost(peek.peek.path)) peek.close();
@@ -145,7 +147,12 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       if (!quiet)
         say(`Moved “${title}”${along} to the trash${stillOnTheWeb(going)}`, {
           label: "Undo",
-          run: (say) => get().restore(trashed, say),
+          run: async (say) => {
+            const back = await get().restore(trashed, say);
+            // It was open: it is again, in the same tab, unless the person went on elsewhere meanwhile.
+            if (back && get().layout === after && noteAt(get().notes, path)?.id === id) apply(before);
+            return back;
+          },
           fits: () => inTrash(trashed),
           again: (say) => get().trash(path, false, say),
           // The same page is back where it was, or for a board, deck or diagram, which have no id here, the op says when it is not.
