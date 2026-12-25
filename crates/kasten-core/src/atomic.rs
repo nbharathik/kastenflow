@@ -108,6 +108,8 @@ fn write_temp(target: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
 pub fn write_atomic(target: &Path, bytes: &[u8]) -> io::Result<()> {
     // A running batch keeps what the file held, to put it back if it fails.
     crate::preimage::note_before(target);
+    // An agent's change is noted on disk first, in case the program is ended.
+    crate::underway::writing(target, bytes)?;
     let temp = write_temp(target, bytes)?;
     if cfg!(unix)
         && let Ok(meta) = fs::metadata(target)
@@ -128,6 +130,7 @@ pub fn write_atomic(target: &Path, bytes: &[u8]) -> io::Result<()> {
 /// replacing one that is there.
 pub fn create_atomic(target: &Path, bytes: &[u8]) -> io::Result<()> {
     crate::preimage::note_before(target);
+    crate::underway::writing(target, bytes)?;
     let temp = write_temp(target, bytes)?;
     // A hard link fails if the target exists, unlike rename. Unsupported
     // filesystems fail safely: an existence check followed by rename can

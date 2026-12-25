@@ -7,10 +7,17 @@ use std::sync::{Mutex, MutexGuard};
 
 use kasten_core::agent::ChangeSet;
 use kasten_core::frontmatter::split;
+use kasten_core::pages::PageBlocks;
 use kasten_core::{Kasten, Result};
 
 /// The lookups a write tool needs to build its op.
 pub(crate) trait Lookup {
+    /// The vault behind it.
+    fn kasten(&self) -> &Kasten;
+    /// A note's whole text as it is now.
+    fn text_of(&self, path: &str) -> Result<String>;
+    /// A page's blocks as they are now, `limit` of them from number `from` (from 1).
+    fn blocks(&self, path: &str, from: usize, limit: usize) -> Result<PageBlocks>;
     /// A note's path from its path, id or title.
     fn resolve(&self, reference: &str) -> Result<String>;
     /// A board's path from its path or title.
@@ -18,7 +25,9 @@ pub(crate) trait Lookup {
     /// A diagram's path from its path or title.
     fn resolve_diagram(&self, reference: &str) -> Result<String>;
     /// A note's body as it is now.
-    fn body_of(&self, path: &str) -> Result<String>;
+    fn body_of(&self, path: &str) -> Result<String> {
+        Ok(split(&self.text_of(path)?).body.to_owned())
+    }
     /// A diagram's source as it is now.
     fn diagram_xml(&self, path: &str) -> Result<String>;
     /// A note's id, if it has one.
@@ -30,6 +39,18 @@ pub(crate) trait Lookup {
 }
 
 impl Lookup for Kasten {
+    fn kasten(&self) -> &Kasten {
+        self
+    }
+
+    fn text_of(&self, path: &str) -> Result<String> {
+        Ok(self.read(path)?.text)
+    }
+
+    fn blocks(&self, path: &str, from: usize, limit: usize) -> Result<PageBlocks> {
+        self.read_page_blocks(path, from, limit)
+    }
+
     fn resolve(&self, reference: &str) -> Result<String> {
         Kasten::resolve(self, reference)
     }
@@ -40,10 +61,6 @@ impl Lookup for Kasten {
 
     fn resolve_diagram(&self, reference: &str) -> Result<String> {
         Kasten::resolve_diagram(self, reference)
-    }
-
-    fn body_of(&self, path: &str) -> Result<String> {
-        Ok(split(&self.read(path)?.text).body.to_owned())
     }
 
     fn diagram_xml(&self, path: &str) -> Result<String> {
@@ -70,6 +87,18 @@ pub(crate) struct Staged<'a> {
 }
 
 impl Lookup for Staged<'_> {
+    fn kasten(&self) -> &Kasten {
+        self.kasten
+    }
+
+    fn text_of(&self, path: &str) -> Result<String> {
+        Ok(self.kasten.read_in(self.set, path)?.text)
+    }
+
+    fn blocks(&self, path: &str, from: usize, limit: usize) -> Result<PageBlocks> {
+        self.kasten.read_page_blocks_in(self.set, path, from, limit)
+    }
+
     fn resolve(&self, reference: &str) -> Result<String> {
         self.kasten.resolve_staged(self.set, reference)
     }
@@ -80,12 +109,6 @@ impl Lookup for Staged<'_> {
 
     fn resolve_diagram(&self, reference: &str) -> Result<String> {
         self.kasten.resolve_diagram_staged(self.set, reference)
-    }
-
-    fn body_of(&self, path: &str) -> Result<String> {
-        Ok(split(&self.kasten.read_in(self.set, path)?.text)
-            .body
-            .to_owned())
     }
 
     fn diagram_xml(&self, path: &str) -> Result<String> {

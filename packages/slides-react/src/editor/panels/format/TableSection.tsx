@@ -1,6 +1,8 @@
 import { textFormat } from "../../commands/index.ts";
 import { baseLookOf, shownFormat } from "../../menus/format-view.ts";
 import { rowsIn, colsIn } from "../../table/cells.ts";
+import { CommandButton } from "../../toolbar/ToolButton.tsx";
+import { useTextView } from "../../toolbar/useTextView.ts";
 import { IconButton, TextButton } from "../../ui/Button.tsx";
 import { NumberField } from "../../ui/Fields.tsx";
 import { Cluster, Row, TriToggle } from "./controls.tsx";
@@ -8,6 +10,7 @@ import { PanelSection } from "./PanelSection.tsx";
 import { addAtEnd, canShrink, removeAtEnd } from "./table-edit.ts";
 import type { SectionProps } from "./types.ts";
 import { agree, only } from "./values.ts";
+import { TextLook } from "./TextLook.tsx";
 import { TableStyleGallery } from "./TableStyleGallery.tsx";
 import { patchEach } from "./write.ts";
 
@@ -19,6 +22,7 @@ export function TableSection({ session, ui, elements }: SectionProps) {
   const tables = only(elements, "table");
   // The size of the words of the cells picked, else of every cell ("mixed" where they differ); typing one sets it on those cells.
   const ctx = { session, ui };
+  const view = useTextView(session, ui);
   const base = baseLookOf(session);
   const { size: shown } = shownFormat(ctx, base);
   // Cells that set no size are set in their text style's: that size is shown, as the toolbar's size box shows it.
@@ -68,6 +72,14 @@ export function TableSection({ session, ui, elements }: SectionProps) {
       <TriToggle label="Header row" on={header} onChange={(next) => patchEach(session, tables, (t) => (Boolean(t.headerRow) === next ? null : { headerRow: next }))} />
       <Row label="Text size">
         <NumberField label="Text size" unit="pt" min={1} max={400} decimals={1} width={56} value={size} disabled={tables.length === 0} onCommit={(points) => textFormat.setSize(ctx, points)} />
+      </Row>
+      <TextLook view={view} ui={ui} size={false} />
+      <Row label="Align text">
+        <div className="ks-sp-buttons">
+          {["left", "center", "right"].map((where) => (
+            <CommandButton key={where} id={`text.align-${where}`} ctx={ctx} on={view.format.align === where} />
+          ))}
+        </div>
       </Row>
       <TableStyleGallery session={session} tables={tables} picked={here ? here.cells : null} />
       {here ? (

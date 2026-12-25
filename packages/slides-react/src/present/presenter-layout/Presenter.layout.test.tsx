@@ -33,12 +33,10 @@ const items = () => [...host.querySelectorAll<HTMLElement>('[role="menu"] [role^
 const item = (label: string) => items().find((i) => i.textContent?.includes(label));
 const stored = () => JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "null") as Record<string, unknown> | null;
 async function openMenu() {
-  // The menu and the toolbar come up after the view does (lazy chunks): wait for both before looking for the button.
-  await act(async () => {
-    await import("./LayoutMenu.tsx");
-    await import("../PresenterToolbar.tsx");
-  });
-  await click([...host.querySelectorAll("button")].find((b) => b.textContent === "Layout"));
+  // The tools come up after the view does.
+  await act(async () => void (await import("../PresenterTools.tsx")));
+  await click(host.querySelector('button[aria-label="More"]'));
+  await click(item("Layout"));
 }
 
 describe("the layout of the presenter's view", () => {
@@ -55,7 +53,7 @@ describe("the layout of the presenter's view", () => {
   it("opens a Layout menu with the toggles, the presets and a reset, and closes it with Escape", async () => {
     await render(view());
     await openMenu();
-    expect(items().map((i) => i.textContent?.replace("✓", ""))).toEqual(["Current slide", "Next slide", "Notes", "Timer and clock", "Next two steps", "Slide gallery", "Balanced", "Big notes", "Big slides", "Notes only", "Swap sides", "Reset layout"]);
+    expect(items().map((i) => i.textContent?.replace("✓", ""))).toEqual(["Back", "Current slide", "Next slide", "Notes", "Time", "Filmstrip", "Next two clicks", "Balanced", "Big notes", "Big slides", "Notes only", "Swap sides", "Reset layout"]);
     expect(item("Notes")?.getAttribute("aria-checked")).toBe("true");
     await act(async () => void item("Notes")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     expect(has('[role="menu"]')).toBe(false);
@@ -65,7 +63,7 @@ describe("the layout of the presenter's view", () => {
     window.addEventListener("keydown", listen);
     await act(async () => void document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true })));
     window.removeEventListener("keydown", listen);
-    expect([document.activeElement?.textContent, heard]).toEqual(["Layout", ["PageDown"]]);
+    expect([document.activeElement?.getAttribute("aria-label"), heard]).toEqual(["More", ["PageDown"]]);
   });
 
   it("hides a panel, and the others take its room, down to one splitter and then none", async () => {
@@ -101,20 +99,20 @@ describe("the layout of the presenter's view", () => {
   it("hides the timer and clock row", async () => {
     await render(view());
     await openMenu();
-    await click(item("Timer and clock"));
+    await click(item("Time"));
     expect(has('[data-fact="timer"]')).toBe(false);
     expect(has('[data-fact="clock"]')).toBe(false);
   });
 
-  it("shows the next two slides under the next one when asked", async () => {
+  it("shows what the next two clicks bring under the next slide when asked", async () => {
     await render(view(0));
     await openMenu();
-    await click(item("Next two steps"));
+    await click(item("Next two clicks"));
     expect(host.querySelectorAll(".ks-pv-then .ks-show-scroll-frame").length).toBe(2);
     await render(view(3));
     expect(has(".ks-pv-then")).toBe(false);
     await render(view(2));
-    expect(host.querySelectorAll(".ks-pv-then .ks-show-scroll-frame").length).toBe(0);
+    expect(host.querySelectorAll(".ks-pv-then .ks-show-scroll-frame").length).toBe(1);
   });
 
   it("puts the side column first when the sides are swapped", async () => {
@@ -129,12 +127,12 @@ describe("the layout of the presenter's view", () => {
   it("moves a splitter with the keys, and goes back with a double-click", async () => {
     await render(view());
     const bar = host.querySelector<HTMLElement>('[role="separator"][aria-orientation="vertical"]')!;
-    expect(bar.getAttribute("aria-valuenow")).toBe("62");
+    expect(bar.getAttribute("aria-valuenow")).toBe("70");
     await act(async () => void bar.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", shiftKey: true, bubbles: true })));
-    expect(bar.getAttribute("aria-valuenow")).toBe("52");
-    expect(host.querySelector<HTMLElement>(".ks-pv-body")!.style.gridTemplateColumns).toContain("52.00fr");
+    expect(bar.getAttribute("aria-valuenow")).toBe("60");
+    expect(host.querySelector<HTMLElement>(".ks-pv-body")!.style.gridTemplateColumns).toContain("60.00fr");
     await act(async () => void bar.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
-    expect(bar.getAttribute("aria-valuenow")).toBe("62");
+    expect(bar.getAttribute("aria-valuenow")).toBe("70");
   });
 
   it("keeps the layout, brings it back, and forgets it on Reset layout", async () => {
@@ -148,7 +146,7 @@ describe("the layout of the presenter's view", () => {
     expect(host.querySelector('[role="separator"][aria-orientation="vertical"]')?.getAttribute("aria-valuenow")).toBe("78");
     await openMenu();
     await click(item("Reset layout"));
-    expect(stored()).toMatchObject({ preset: "balanced", split: 0.62 });
+    expect(stored()).toMatchObject({ preset: "balanced", split: 0.7 });
   });
 
   it("starts from the default when what was kept is bad", async () => {

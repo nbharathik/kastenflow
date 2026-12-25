@@ -31,7 +31,7 @@ describe("a deck with every slide hidden", () => {
     const { actions, exports, notify } = setup(slides);
     actions.present?.("start");
     actions.print?.();
-    actions.pdf?.({ steps: "final" });
+    actions.pdf?.({ steps: "final", notes: false });
     actions.png?.({ scope: "all", scale: 1, steps: "final" });
     actions.exportAs?.("html");
     await Promise.resolve();

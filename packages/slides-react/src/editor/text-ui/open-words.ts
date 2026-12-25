@@ -26,6 +26,8 @@ export interface OpenBox {
 
 const same = (a: Text | null, b: Text | null): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 
+const wordless = (text: Text): boolean => text.paragraphs.every((paragraph) => paragraph.runs.every((run) => run.t === "" && !run.field));
+
 export class OpenWords {
   /** Typed and not in the deck yet. */
   private typed: Text | null = null;
@@ -55,6 +57,24 @@ export class OpenWords {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => (this.box().composing() ? this.wait() : this.write()), WRITE_DELAY);
   }
+
+  /**
+   * The box was only the way to something else (a part picked from the "/" list) and holds no words: what this visit wrote goes, and the
+   * step that made the box or gave it its first letter with it. Where that is not the last step, the words are written as they are.
+   */
+  leave = (): void => {
+    const { held, fresh } = this.box();
+    const now = held();
+    const last = this.revision === this.session.state.revision;
+    if (!this.typed || !wordless(this.typed) || !now) return this.write();
+    const own = last ? this.before === null || wordless(this.before) : fresh?.() === true;
+    if (!own && !wordless(now)) return this.write();
+    clearTimeout(this.timer);
+    this.typed = null;
+    this.before = null;
+    this.revision = null;
+    if (own) this.session.takeBack();
+  };
 
   /** Writes the words typed, if there are any that the deck does not have. */
   write = (): void => {

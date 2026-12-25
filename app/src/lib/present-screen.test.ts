@@ -55,6 +55,21 @@ describe("Present on", () => {
     expect(presentScreens.chosen()).toBe("name:DELL U2720Q");
   });
 
+  it("is another for another set of displays, and is where a running show was moved to", async () => {
+    const attach = async (...names: string[]) => {
+      mocks.invoke.mockImplementation(async (command: string) => (command === "present_screens" ? names.map((label, i) => ({ label, primary: i === 0, current: i === names.length - 1 })) : command === "present_displays" ? names : undefined));
+      await presentScreens.displays();
+    };
+    await attach("Laptop", "Projector");
+    await presentScreens.swap?.();
+    await vi.waitFor(() => expect(readPresentOn()).toBe("name:Projector"));
+    await attach("Laptop", "Desk");
+    writePresentOn("here");
+    await attach("Projector", "Laptop");
+    expect(readPresentOn()).toBe("name:Projector");
+    await attach("Laptop");
+  });
+
   it("ignores a stored value that is not a choice", () => {
     localStorage.setItem(PRESENT_ON_KEY, "everywhere");
     expect(readPresentOn()).toBe("auto");
@@ -77,16 +92,17 @@ describe("Present on", () => {
 });
 
 describe("moving a running show", () => {
-  it("swaps, moves to a display by name, lists and identifies through the app, without touching the kept choice", async () => {
+  it("swaps, moves to a display by name, lists and identifies through the app", async () => {
     writePresentOn("here");
     await presentScreens.swap?.();
-    expect(mocks.invoke).toHaveBeenLastCalledWith("present_move", { target: "swap" });
+    expect(mocks.invoke).toHaveBeenCalledWith("present_move", { target: "swap" });
     await presentScreens.moveTo?.("Projector");
-    expect(mocks.invoke).toHaveBeenLastCalledWith("present_move", { target: "name:Projector" });
+    expect(mocks.invoke).toHaveBeenCalledWith("present_move", { target: "name:Projector" });
     mocks.invoke.mockResolvedValueOnce([{ label: "Built-in", primary: true, current: true }]);
     await expect(presentScreens.list?.()).resolves.toEqual([{ label: "Built-in", primary: true, current: true }]);
     await presentScreens.identify?.();
     expect(mocks.invoke).toHaveBeenLastCalledWith("present_identify");
+    // The app could not say where the show went, so the choice stays.
     expect(readPresentOn()).toBe("here");
   });
 
@@ -125,7 +141,7 @@ describe("filling the screen for a show", () => {
     const onLeft = vi.fn();
     const leave = await fillShowScreen(onLeft);
     expect(mocks.invoke).toHaveBeenCalledWith("present_enter", { choice: "name:Projector" });
-    expect(order).toEqual(["present_enter", "fill"]);
+    expect(order).toEqual(["present_displays", "present_enter", "fill"]);
     expect(mocks.plain).toHaveBeenCalledWith(onLeft);
     leave();
     expect(mocks.back).toHaveBeenCalledTimes(1);
