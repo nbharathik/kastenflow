@@ -14,6 +14,7 @@ import { PdfAddress, type ClipOutcome } from "./collection-types";
 import { tauriCollections } from "./collections-tauri";
 import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
+import type { Happened } from "./happened-types";
 import { tauriHealth } from "./health-tauri";
 import { tauriRescue } from "./rescue-tauri";
 import { tauriJournals } from "./journal-tauri";
@@ -37,6 +38,7 @@ import type {
   BoardApplied,
   BoardChange,
   BoardInfo,
+  BoardMoved,
   BoardView,
   ChangedFile,
   CommitInfo,
@@ -50,6 +52,9 @@ import type {
   LibraryLayout,
   BrandKitFile,
   BrandKitSaved,
+  DeckVoice,
+  MathMacros,
+  MathMacrosSaved,
   LibraryLayoutFile,
   LibraryLayoutSaved,
   NewNote,
@@ -197,6 +202,9 @@ export function tauriVault(label: string): VaultClient {
     append: (path, markdown, heading) => invoke<NoteFile>("append_note", { path, markdown, heading: heading ?? null }),
     boards: () => invoke<BoardInfo[]>("list_boards"),
     board: (path) => invoke<BoardView>("read_board", { path }),
+    renameBoard: (path, title) => invoke<BoardMoved>("rename_board", { path, title }),
+    moveBoard: (path, project) => invoke<BoardMoved>("move_board", { path, project }),
+    duplicateBoard: (path) => invoke<string>("duplicate_board", { path }),
     createBoard: (title, project) => invoke<string>("create_board", { title, project }),
     addToBoard: (board, notes, layout, positions) => invoke<BoardAdded>("add_to_board", { board, notes, layout, positions }),
     addSticky: (board, text, at) => invoke<string>("add_sticky", { board, text, at }),
@@ -218,12 +226,19 @@ export function tauriVault(label: string): VaultClient {
     removeLibraryLayout: (path) => invoke<string>("remove_library_layout", { path }),
     brandKit: (project) => invoke<BrandKitFile | null>("read_brand_kit", { project }),
     saveBrandKit: (project, text) => invoke<BrandKitSaved>("save_brand_kit", { project, text }),
+    voice: (deck) => invoke<DeckVoice>("voice", { deck }),
+    voiceSound: async (deck, slide) => new Uint8Array(await invoke<ArrayBuffer>("voice_sound", { deck, slide })),
+    saveVoice: (said, sound) => invoke<DeckVoice>("save_voice", sound, { headers: { "x-voice": encodeURIComponent(JSON.stringify(said)) } }),
+    removeVoice: (deck, slide) => invoke<DeckVoice>("remove_voice", { deck, slide }),
+    mathMacros: () => invoke<MathMacros>("math_macros"),
+    saveMathMacros: (baseHash, text) => invoke<MathMacrosSaved>("save_math_macros", { baseHash, text }),
     proposals: () => invoke<Proposal[]>("list_proposals"),
     acceptProposal: (id) => invoke<unknown>("accept_proposal", { id }),
     acceptProposalHunks: (id, body) => invoke<unknown>("accept_proposal_hunks", { id, body }),
     rejectProposal: (id) => invoke<void>("reject_proposal", { id }),
     sessions: (limit) => invoke<SessionInfo[]>("list_sessions", { limit }),
     activityDigest: (since) => invoke<Digest>("activity_digest", { since }),
+    happened: (ask) => invoke<Happened>("happened", { since: ask.since, to: ask.to ?? null, project: ask.project ?? null }),
     undoSession: (session) => invoke<Undone>("undo_session", { session }),
     planImport: (source, options) => invoke<ImportSummary>("plan_import", { source, options }),
     importNotes: (source, options) => invoke<Imported>("import_notes", { source, options }),

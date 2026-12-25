@@ -22,6 +22,7 @@ mod push;
 mod remote;
 mod renew;
 mod restage;
+mod span;
 mod start;
 mod trail;
 mod untrash;
@@ -55,6 +56,7 @@ pub use push::{BackupState, BackupStatus};
 pub use remote::check_remote;
 pub use renew::HistorySource;
 pub(crate) use renew::{fetch_whole, put_in_place, start_again};
+pub(crate) use span::{SpanChange, SpanCommit};
 pub(crate) use trail::{End, Want};
 pub(crate) use worktree::blob_id;
 

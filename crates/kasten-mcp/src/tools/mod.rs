@@ -14,6 +14,7 @@ mod extras;
 mod figure;
 mod finders;
 mod finding;
+mod happened;
 mod highlights;
 mod history_more;
 mod latex;
@@ -388,6 +389,18 @@ pub fn call_full(
         "board_edit" => {
             let a = parse(args)?;
             agent_in(k, s, writes, |l| board_edit(l, a))
+        }
+        "rename_board" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| rename_board(l, a))
+        }
+        "move_board" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| move_board(l, a))
+        }
+        "duplicate_board" => {
+            let a = parse(args)?;
+            agent_in(k, s, writes, |l| duplicate_board(l, a))
         }
         "rename_diagram" => {
             let a = parse(args)?;

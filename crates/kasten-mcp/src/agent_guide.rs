@@ -18,7 +18,7 @@ pub const GUIDE: &str = r#"## Changing things safely
 - **Read what comes back.** A change to a page answers with `changed_blocks` (new ids and hashes, ready for the next step) and `warnings`: a link that leads nowhere, a heading level left out, a very long paragraph, a heading with nothing under it. Mend what you caused; leave what the user wrote.
 - **Merge and split.** `merge_notes` puts pages into one, `split_page` makes sub-pages of a page's sections. Links go along in both, and one undo takes either back. `find_duplicates` finds what may be merged; ask the user before you merge.
 - **What the user is looking at.** `get_selection` gives the text the user has selected in KastenFlow (up to five pieces, each with its file, heading and place). Call it when they say "this" or "the selected part". It needs the app open and says plainly when nothing is selected. It is the user's own text, shared for two minutes after you ask.
-- **Routines.** A run nobody watches (Claude Code or Codex over stdio, with the app closed) is one session: keep it to one `batch`, so it is one change to take back. `activity_digest` says what agents did lately and what still waits for the user."#;
+- **Routines.** A run nobody watches (Claude Code or Codex over stdio, with the app closed) is one session: keep it to one `batch`, so it is one change to take back. `activity_digest` says what agents did lately and what still waits for the user; `get_journal`, asked what happened, says what the user did too."#;
 
 #[cfg(test)]
 mod tests {
@@ -175,7 +175,7 @@ mod tests {
         let missing: Vec<_> = real.difference(&listed).collect();
         assert!(nonexistent.is_empty(), "not tools: {nonexistent:?}");
         assert!(missing.is_empty(), "not in the skill: {missing:?}");
-        assert_eq!(real.len(), 110);
+        assert_eq!(real.len(), 113);
     }
 
     #[test]

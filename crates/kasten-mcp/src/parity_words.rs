@@ -12,7 +12,7 @@ pub struct Told {
 }
 
 /// The tools of this file.
-pub const TOOLS: [&str; 42] = [
+pub const TOOLS: &[&str] = &[
     "activity_digest",
     "set_parent",
     "reorder_children",
@@ -44,6 +44,9 @@ pub const TOOLS: [&str; 42] = [
     "list_highlights",
     "add_reference",
     "board_edit",
+    "rename_board",
+    "move_board",
+    "duplicate_board",
     "rename_diagram",
     "move_diagram",
     "duplicate_diagram",
@@ -100,6 +103,7 @@ pub fn action(name: &str, input: &Value) -> Option<String> {
     }
     let note = input_name(input, "note", "the note");
     let diagram = input_name(input, "diagram", "the diagram");
+    let board = input_name(input, "board", "the board");
     Some(match name {
         "set_parent" => match text(input, "parent") {
             "" => format!("take {note} out of its page"),
@@ -185,6 +189,15 @@ pub fn action(name: &str, input: &Value) -> Option<String> {
             input_name(input, "board", "the board"),
             count(len(&input["steps"]), "step")
         ),
+        "rename_board" => format!("rename the board {board} to “{}”", text(input, "title")),
+        "move_board" => format!(
+            "move the board {board} to {}",
+            match text(input, "project") {
+                "" => "the library".to_owned(),
+                project => format!("the project {project}"),
+            }
+        ),
+        "duplicate_board" => format!("copy the board {board}"),
         "rename_diagram" => format!("rename the diagram {diagram} to “{}”", text(input, "title")),
         "move_diagram" => format!(
             "move the diagram {diagram} to {}",
@@ -229,6 +242,7 @@ pub fn told(name: &str, input: &Value, value: &Value) -> Option<Told> {
     let done = &value["result"];
     let note = input_name(input, "note", "the note");
     let diagram = input_name(input, "diagram", "the diagram");
+    let board = input_name(input, "board", "the board");
     let title = || match text(done, "title") {
         "" => note.clone(),
         given => format!("“{given}”"),
@@ -432,6 +446,12 @@ pub fn told(name: &str, input: &Value, value: &Value) -> Option<Told> {
             ),
             vec![],
         ),
+        "rename_board" => (
+            format!("Renamed the board {board} to “{}”", text(input, "title")),
+            own(text(done, "path")),
+        ),
+        "move_board" => (format!("Moved the board {board}"), own(text(done, "path"))),
+        "duplicate_board" => (format!("Copied the board {board}"), own(text(done, "path"))),
         "rename_diagram" => (
             format!(
                 "Renamed the diagram {diagram} to “{}”",
@@ -525,7 +545,7 @@ mod tests {
 
     #[test]
     fn every_tool_of_the_list_has_words() {
-        for name in TOOLS {
+        for &name in TOOLS {
             assert!(action(name, &json!({})).is_some(), "{name}");
             assert!(told(name, &json!({}), &json!({})).is_some(), "{name}");
         }

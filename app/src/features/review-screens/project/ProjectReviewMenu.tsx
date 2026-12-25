@@ -10,18 +10,20 @@ import { Menu, type MenuItem } from "../../../shell/Menu";
 import { Icon, type IconName } from "../../../ui/Icon";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
+import { projectReviewPlace } from "../place";
 import { NextActionDialog } from "./NextActionDialog";
 import { clearReviewDay, markReviewed, newProjectUpdate, setNextAction } from "./pieces";
 import { refOfNote, type ProjectRef } from "./refs";
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 
-/** The items: pin the next task, mark reviewed, review again later, clear the review day, new update. `onNext` opens the dialog that lists the tasks. */
+/** The items: pin the next task, see what changed since the last review, mark reviewed, review again later, clear the review day, new update. `onNext` opens the dialog that lists the tasks. */
 export function reviewItems(project: ProjectRef, onNext: () => void): (MenuItem | "divider")[] {
   return [
     { label: "Next action…", icon: icon("arrow-up-right"), onSelect: onNext },
     ...(project.nextActionId ? [{ label: "Clear the next action", icon: icon("close"), onSelect: () => void setNextAction(project, null) }] : []),
     "divider",
+    { label: "Review what changed…", icon: icon("history"), onSelect: () => useWorkspace.getState().go(projectReviewPlace(project.folder)) },
     { label: "Mark reviewed today", icon: icon("calendar-check"), onSelect: () => void markReviewed(project) },
     { label: "Reviewed; review again in a week", icon: icon("clock"), onSelect: () => void markReviewed(project, "week") },
     { label: "Reviewed; review again in a month", icon: icon("clock"), onSelect: () => void markReviewed(project, "month") },

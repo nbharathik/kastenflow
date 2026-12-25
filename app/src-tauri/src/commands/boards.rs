@@ -1,6 +1,6 @@
 //! Whiteboards: listing, reading and the edits the app and brainstorms make.
 
-use kasten_core::board::{Added, BoardChange, BoardView, Layout};
+use kasten_core::board::{Added, BoardChange, BoardMoved, BoardView, Layout};
 use kasten_core::{BoardApplied, BoardInfo, Instant};
 use tauri::State;
 
@@ -23,6 +23,30 @@ pub fn create_board(
     project: Option<String>,
 ) -> Result<String, String> {
     state.run(|k| k.create_board(&HUMAN, &title, project.as_deref(), Instant::now()))
+}
+
+#[tauri::command(async)]
+pub fn rename_board(
+    state: State<'_, OpenVault>,
+    path: String,
+    title: String,
+) -> Result<BoardMoved, String> {
+    state.run(|k| k.rename_board(&HUMAN, &path, &title, Instant::now()))
+}
+
+/// Moves a board into `project`, or into the library without one.
+#[tauri::command(async)]
+pub fn move_board(
+    state: State<'_, OpenVault>,
+    path: String,
+    project: Option<String>,
+) -> Result<BoardMoved, String> {
+    state.run(|k| k.move_board(&HUMAN, &path, project.as_deref(), Instant::now()))
+}
+
+#[tauri::command(async)]
+pub fn duplicate_board(state: State<'_, OpenVault>, path: String) -> Result<String, String> {
+    state.run(|k| k.duplicate_board(&HUMAN, &path, Instant::now()))
 }
 
 /// `layout` is `grid` or `cluster_by_tag`; `positions` places each note instead.
