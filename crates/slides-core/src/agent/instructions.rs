@@ -76,7 +76,7 @@ fn batchable() -> String {
 pub(super) fn workflow() -> String {
     "HOW TO BUILD A DECK THAT READS WELL
 1. Outline: the deck as a list of slides, one idea each, with a title that says the point (at most 60 words a slide; the rest goes in speaker notes).
-2. Build: create_deck from a Markdown outline, or build_deck from one spec (a layout and slots for each slide, never raw positions). A chart is a `chart` element that set_chart_data fills from CSV text or rows. A draw.io diagram goes on a slide with place_diagram; boxes and arrows with add_diagram. Pictures: add_asset, then place_image (replace_asset swaps one everywhere). Notes: set_notes, or set_notes_bulk for many slides.
+2. Build: create_deck from a Markdown outline, or build_deck from one spec (a layout and slots for each slide, never raw positions). A chart is a `chart` element that set_chart_data fills from CSV text or rows. A draw.io diagram goes on a slide with place_diagram; boxes and arrows with add_diagram. Pictures: add_asset, then place_image (replace_asset swaps one everywhere). For something that changes, a process in steps or a quantity to play with: a living animation (place_animation), one or two in a talk. Notes: set_notes, or set_notes_bulk for many slides.
 3. Render: render_grid shows the whole deck, render_slide one slide (give it `elements` to preview before you write; render_diff shows before and after). Look at every slide you made. Where drawing is not available, lint_deck is your eyes.
 4. Lint: lint_deck after every batch of changes; errors come first, each with its fix.
 5. Fix: change what lint or your eyes found, then render and lint again. Finish with no errors and no warning you cannot defend.
@@ -103,7 +103,7 @@ pub fn instructions_for(facts: &Facts) -> String {
     let theme_names: Vec<String> = themes::all().into_iter().map(|t| t.name).collect();
     let mut out = String::new();
     out.push_str(
-        "KastenFlow Slides: you build and edit slide decks, which are .deck files. Every tool changes a deck with the same operations the editor uses, a change is saved at once (a person with the deck open sees it), and nothing is ever deleted: removed slides and decks go to the trash.\n\n",
+        "KastenFlow Slides: you build and edit slide decks, which are .deck files. Every tool changes a deck with the same operations the editor uses, a change is saved at once, and nothing is ever deleted: removed slides and decks go to the trash.\n\n",
     );
     out.push_str("THE DECK\n");
     out.push_str(&format!(
@@ -128,7 +128,8 @@ pub fn instructions_for(facts: &Facts) -> String {
     out.push_str("- One idea to a slide, in a layout that fits it. At most 60 words: cut, split the slide, or move detail into the speaker notes (set_notes).\n");
     out.push_str("- Type of 14 pt or more, and 24 units of margin. Never shrink text to make it fit; say less.\n");
     out.push_str("- One accent colour to a slide: accent1 for what matters, text1, text2 and bg2 for the rest.\n");
-    out.push_str("- Show a process or a system as a diagram (add_diagram lays out boxes and arrows) and not as bullets with arrows in them. Give every picture alt text, and every figure a citation.\n");
+    out.push_str("- Show a process or a system as a diagram (add_diagram lays out boxes and arrows) and not as bullets with arrows. Give every picture alt text, and every figure a citation.\n");
+    out.push_str("- For something that changes, or a quantity to play with: place_animation, one or two a talk; else a picture.\n");
     out.push_str("- Build up an idea with steps (set_steps); show a change with Morph (duplicate_slide, change the copy, set_morph).\n");
     out.push_str("- Point something out without changing it with add_deck_comment; read theirs with list_deck_comments and settle one with resolve_deck_comment. Decoration takes empty alt text (\"\").\n\n");
     out.push_str(
@@ -311,6 +312,6 @@ mod tests {
             assert!(text.contains(name), "{name} is in the words");
             assert!(tools.iter().any(|t| t == name), "{name} is a tool");
         }
-        assert!(text.len() < 2_500, "{} bytes", text.len());
+        assert!(text.len() < 2_650, "{} bytes", text.len());
     }
 }

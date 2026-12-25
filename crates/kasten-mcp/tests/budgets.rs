@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 /// The most the instructions may come to with every plugin on, in bytes.
 const INSTRUCTIONS_BUDGET: usize = 22_900;
 /// The most the whole `tools/list` answer (names, descriptions and schemas) may come to, in bytes.
-const TOOL_LIST_BUDGET: usize = 175_900;
+const TOOL_LIST_BUDGET: usize = 178_500;
 /// The most one note tool's schema may come to, in bytes.
 const TOOL_SCHEMA_BUDGET: usize = 9_000;
 /// The most all the note tools' schemas together may come to, in bytes.

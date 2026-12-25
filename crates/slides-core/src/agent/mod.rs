@@ -6,6 +6,9 @@
 //! vault. Every tool is a few operations of the deck engine (see [`crate::ops`]),
 //! so everything an agent does is one undoable step, and nothing is deleted.
 
+mod animation_facts;
+mod animation_use;
+mod animations;
 mod build;
 mod build_spec;
 mod bulk;
@@ -43,6 +46,7 @@ use std::fmt;
 
 use serde_json::Value;
 
+pub use animation_facts::{AnimationFacts, AnimationJob, AnimationRan, AnimationStep};
 pub use images::{Kind as ImageKind, base64_encode, dimensions, sniff};
 pub use instructions::{Facts, instructions, instructions_for};
 pub use memory::{MemoryStore, hash_of};

@@ -137,6 +137,10 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
         if slide.steps > 0 {
             notes.push(format!("{} steps", slide.steps));
         }
+        let animations = super::animation_facts::in_slide(slide).len();
+        if animations > 0 {
+            notes.push(format!("{animations} animation{}", if animations == 1 { "" } else { "s" }));
+        }
         if slide.hidden {
             notes.push("hidden".to_owned());
         }
@@ -162,6 +166,11 @@ pub fn get_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolR
             notes.join(", ")
         ));
         slides.push(json!({ "n": i + 1, "id": slide.id, "layout": slide.layout, "title": title, "elements": slide.elements.len(), "steps": slide.steps, "hidden": slide.hidden, "errors": e, "warnings": w, "info": n }));
+        if animations > 0
+            && let Some(row) = slides.last_mut()
+        {
+            row["animations"] = json!(animations);
+        }
     }
     // Slides put aside are not in the flow, so they have no number; the ids are what set_slide_flags takes to bring them back.
     let mut aside = Vec::new();
@@ -201,13 +210,19 @@ pub fn get_slide(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> Tool
         .ok_or_else(|| ToolError::new("That slide is not in the deck."))?;
     let report = counts(&deck, store);
     let issues: Vec<&lint::Issue> = report.of_slide(&id).collect();
-    Ok(ToolOutput::json(json!({
+    let mut out = json!({
         "deck": name,
         "hash": text.hash,
         "position": deck.index_of(&id).map_or(0, |i| i + 1),
         "slide": slide,
         "lint": issues,
-    })))
+    });
+    // A picture that is an animation is told for what it is, with its program.
+    let animations = super::animation_facts::told_of(store, slide);
+    if !animations.is_empty() {
+        out["animations"] = json!(animations);
+    }
+    Ok(ToolOutput::json(out))
 }
 
 pub fn get_outline(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolResult {

@@ -256,7 +256,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "build_deck",
             false,
-            "Makes a whole new deck from one spec, in one change (one undo): `title`, `theme` and `slides`, each slide {layout, slots (Markdown by role, as add_slide takes), image {src, alt}, elements (as add_elements takes them), notes, steps (clicks, or a recipe: reveal, walkthrough, spotlight), hidden, backup}. Give each slide a layout and its slots, not raw positions. Everything is checked first and every problem is told at once; if there is one, nothing is written. create_deck is for a Markdown outline.",
+            "Makes a whole new deck from one spec, in one change (one undo): `title`, `theme` and `slides`, each slide {layout, slots (Markdown by role, as add_slide takes), image {src, alt}, elements (as add_elements takes them), notes, steps (clicks, or a recipe: reveal, walkthrough, spotlight), hidden, backup}. Give each slide a layout and its slots, not raw positions. Everything is checked first and every problem is told at once; if there is one, nothing is written. Where something changes, a process has steps or the audience should play with a quantity, add a living animation afterwards (place_animation; one or two in a talk); a photo, one fact or a list needs none. create_deck is for a Markdown outline.",
             object(
                 json!({
                     "title": { "type": "string" },
