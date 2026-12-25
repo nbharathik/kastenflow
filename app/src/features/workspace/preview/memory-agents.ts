@@ -7,11 +7,12 @@
 // core does with git. Agents that connect over MCP need a vault on disk, so
 // the preview has no proposals but those put there (memory-proposals.ts).
 
-import type { AgentMark, AgentMode, AgentPolicy, AgentPolicyView, Checkpoint, DeckFile, Digest, NewNote, NoteFile, NoteMeta, Proposal, ProposalPart, Renamed, SessionInfo, SettledPart, Undone, VaultRestore } from "../../../lib/vault/types";
+import type { AgentAccess, AgentMark, AgentMode, AgentPolicy, AgentPolicyView, Checkpoint, DeckFile, Digest, NewNote, NoteFile, NoteMeta, Proposal, ProposalPart, Renamed, ServerTest, SessionInfo, SettledPart, Undone, UndonePage, VaultRestore } from "../../../lib/vault/types";
 import { ended, timeOf } from "../../agents/policy";
 import type { Happened, HappenedAsk } from "../../../lib/vault/happened-types";
 import type { Brainstormed, Idea } from "../../chat/types";
 import { blame } from "./agent-blame";
+import type { Held, StandIn } from "./agents-at-work";
 import { chatFile, digestIn, sessionEdits, sessionsIn, type Agent } from "./agent-sessions";
 import { happenedIn } from "./happened";
 import { deckHead } from "./memory-decks";
@@ -165,7 +166,7 @@ export class MemoryAgents extends MemoryDiagrams {
   }
 
   async sessions(limit = 50): Promise<SessionInfo[]> {
-    return sessionsIn(this.data.versions ?? {}, limit);
+    return sessionsIn(this.data.versions ?? {}, limit).map((s) => this.withTrust(s));
   }
 
   async activityDigest(since: number): Promise<Digest> {
@@ -179,8 +180,18 @@ export class MemoryAgents extends MemoryDiagrams {
   /** Reverts a session's versions newest first, each as a new version; a
    * note or board changed since stops it, as the core stops at a conflict. */
   async undoSession(session: string): Promise<Undone> {
+    return this.undoEdits(session);
+  }
+
+  /** The same for one page. A version here is of one page, so none has to be left for the others it changed. */
+  async undoSessionPage(session: string, path: string): Promise<UndonePage> {
+    return { ...(await this.undoEdits(session, path)), together: 0 };
+  }
+
+  private async undoEdits(session: string, only?: string): Promise<Undone> {
     const reverted: string[] = [];
     for (const { path, version, before } of sessionEdits(this.data.versions ?? {}, session)) {
+      if (only !== undefined && path !== only) continue;
       const stop = (detail: string): Undone => ({ reverted, conflict: { commit: version.id, summary: version.summary, path, detail } });
       const board = path.endsWith(".canvas");
       const deck = path.endsWith(".deck");
@@ -278,6 +289,11 @@ export class MemoryAgents extends MemoryDiagrams {
     return this.deck(path);
   }
 
+  /** Adds versions the samples come with, for pages that have none. */
+  addVersions(versions: Record<string, Version[]>): void {
+    this.data.versions = { ...versions, ...this.data.versions };
+  }
+
   /** Adds a version, keeping the latest MAX_VERSIONS and those with a name. */
   protected keepVersion(path: string, version: Version): void {
     const list = ((this.data.versions ??= {})[path] ??= []);
@@ -295,7 +311,37 @@ export class MemoryAgents extends MemoryDiagrams {
     return this.put(this.freePath("chats", stem), text);
   }
 
-  async trustSession(): Promise<void> {}
+  /** Who seems to be at work (agents-at-work.ts), set by whoever opens the preview. */
+  atWork: StandIn[] = [];
+  /** What the person set for them, kept while the page is open. */
+  protected readonly held: Held = { access: new Map(), own: new Set(), trusted: new Map() };
+
+  protected withTrust(session: SessionInfo): SessionInfo {
+    const until = this.held.trusted.get(session.id) ?? 0;
+    return until > this.now() ? { ...session, trustedUntil: until } : session;
+  }
+
+  async trustSession(session: string, minutes = 60): Promise<void> {
+    this.held.trusted.set(session, this.now() + minutes * 60_000);
+  }
+
+  async untrustSession(session: string): Promise<void> {
+    this.held.trusted.delete(session);
+  }
+
+  async setAgentAccess(client: string, access: AgentAccess): Promise<void> {
+    if (access === "on") this.held.access.delete(client);
+    else this.held.access.set(client, access);
+  }
+
+  async setAgentOwnMode(client: string, mode: "review" | null): Promise<void> {
+    if (mode) this.held.own.add(client);
+    else this.held.own.delete(client);
+  }
+
+  async testAgentServer(): Promise<ServerTest> {
+    return { ok: false, tools: 0, message: "Agents connect to the desktop app. The browser preview has no server for them." };
+  }
 
   /** How much agents may do, kept while the page is open: the preview's stand-in agents have no MCP to hold back. */
   private policy: AgentPolicy = { mode: "balanced", until: null, projects: {} };

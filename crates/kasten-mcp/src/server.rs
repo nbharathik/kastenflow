@@ -8,18 +8,21 @@ use std::sync::{Arc, Mutex, OnceLock};
 use kasten_core::agent::{AgentOp, Session};
 use kasten_core::{Instant, Kasten};
 use rmcp::handler::server::router::tool::ToolRouter;
+use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::model::{
-    CallToolResult, ContentBlock, ErrorData, GetPromptRequestParams, GetPromptResponse,
-    Implementation, ListPromptsResult, ListResourcesResult, ListToolsResult,
-    PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities,
-    ServerConfig, Tool,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData, Extensions,
+    GetPromptRequestParams, GetPromptResponse, Implementation, ListPromptsResult,
+    ListResourcesResult, ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams,
+    ReadResourceResponse, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::{NotificationContext, RequestContext, RoleServer};
 use rmcp::{ServerHandler, tool_handler};
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::groups::{CORE, Sent};
 use crate::plugins::{PluginTools, plugin_tools, routes_for};
+use crate::presence::{self, Connected};
 use crate::schema::slimmed;
 
 const LEAD: &str = "KastenFlow is the user's notes vault: Markdown cards, pages, journal days, projects, whiteboards and slide decks. \
@@ -114,12 +117,31 @@ pub(crate) fn instructions_of(kasten: &Kasten, sent: Sent) -> String {
 /// session lasts until it is idle this long.
 const IDLE_MS: u64 = 30 * 60 * 1000;
 
-pub type SharedSessions = Arc<Mutex<HashMap<String, (Session, u64)>>>;
+/// A client's session. It has its id from the start, so that what the client reads is known by it, and is told of (to the
+/// client too) from its first change on.
+#[derive(Clone)]
+pub struct Held {
+    session: Session,
+    last: u64,
+    begun: bool,
+}
+
+impl Held {
+    fn new(session: Session, now: Instant) -> Held {
+        Held {
+            session,
+            last: now.millis,
+            begun: false,
+        }
+    }
+}
+
+pub type SharedSessions = Arc<Mutex<HashMap<String, Held>>>;
 
 #[derive(Clone)]
 enum Sessions {
     /// stdio: one connection, one session.
-    Own(Arc<Mutex<Option<Session>>>),
+    Own(Arc<Mutex<Option<Held>>>),
     /// HTTP: one session per MCP session, or per client name for requests
     /// without one, until it goes idle.
     Shared(SharedSessions),
@@ -147,6 +169,7 @@ pub struct KastenServer {
     pub kasten: Arc<Kasten>,
     sessions: Sessions,
     watching: Arc<Watching>,
+    connected: Arc<Connected>,
     /// The tools every vault has; a plugin's are added while it is on.
     pub tool_router: ToolRouter<KastenServer>,
     plugins: Arc<Vec<PluginTools>>,
@@ -164,15 +187,17 @@ pub struct KastenServer {
 /// `clientInfo`), its title when it gave no name; the session cleans it
 /// (`Session::named`). A name inside a tool call is never read as one.
 fn client_name(context: &RequestContext<RoleServer>) -> String {
-    context
-        .client_info()
-        .and_then(|info| {
-            [Some(info.name), info.title]
-                .into_iter()
-                .flatten()
-                .find(|name| !name.trim().is_empty())
-        })
-        .unwrap_or_else(|| "agent".to_owned())
+    name_in(context.client_info())
+}
+
+fn name_in(info: Option<Implementation>) -> String {
+    info.and_then(|info| {
+        [Some(info.name), info.title]
+            .into_iter()
+            .flatten()
+            .find(|name| !name.trim().is_empty())
+    })
+    .unwrap_or_else(|| "agent".to_owned())
 }
 
 /// The key of an HTTP session: the MCP session the server gave the client, or, for a request that has none, the client's name
@@ -186,8 +211,8 @@ fn key_of(mcp_session: Option<&str>, connection: Option<Connection>, client: &st
 }
 
 /// Which HTTP session a request belongs to.
-fn session_key(context: &RequestContext<RoleServer>, client: &str) -> String {
-    let parts = context.extensions.get::<hyper::http::request::Parts>();
+fn session_key(extensions: &Extensions, client: &str) -> String {
+    let parts = extensions.get::<hyper::http::request::Parts>();
     let id = parts
         .and_then(|parts| parts.headers.get("mcp-session-id"))
         .and_then(|id| id.to_str().ok());
@@ -198,6 +223,7 @@ fn session_key(context: &RequestContext<RoleServer>, client: &str) -> String {
 impl KastenServer {
     pub fn new(kasten: Arc<Kasten>) -> KastenServer {
         KastenServer {
+            connected: Arc::new(Connected::new(Arc::clone(&kasten))),
             kasten,
             sessions: Sessions::Own(Arc::new(Mutex::new(None))),
             watching: Arc::default(),
@@ -330,27 +356,39 @@ impl KastenServer {
         }
     }
 
-    /// The session a write belongs to, started on the first write under the
+    /// The client's connection, for the task that says now and then that it is still here.
+    pub(crate) fn connected(&self) -> Arc<Connected> {
+        Arc::clone(&self.connected)
+    }
+
+    /// The session a write belongs to, begun with the first write under the
     /// client's name.
     pub fn session(&self, context: &RequestContext<RoleServer>) -> Session {
+        self.held(&context.extensions, &client_name(context), true)
+    }
+
+    /// The session `client` works in, or will with its first write (`begins`).
+    fn held(&self, extensions: &Extensions, client: &str, begins: bool) -> Session {
         let now = Instant::now();
-        let client = client_name(context);
+        let take = |held: &mut Held| {
+            held.last = now.millis;
+            held.begun |= begins;
+            held.session.clone()
+        };
         match &self.sessions {
             Sessions::Own(slot) => {
                 let mut slot = slot.lock().unwrap_or_else(|p| p.into_inner());
-                slot.get_or_insert_with(|| self.started(&client, now))
-                    .clone()
+                take(slot.get_or_insert_with(|| Held::new(self.started(client, now), now)))
             }
             Sessions::Shared(all) => {
-                let key = session_key(context, &client);
+                let key = session_key(extensions, client);
                 let mut all = all.lock().unwrap_or_else(|p| p.into_inner());
                 // Sessions idle this long are over; their records go.
-                all.retain(|_, (_, last)| now.millis.saturating_sub(*last) <= IDLE_MS);
-                let entry = all
-                    .entry(key)
-                    .or_insert_with(|| (Session::named(&client, now), now.millis));
-                entry.1 = now.millis;
-                entry.0.clone()
+                all.retain(|_, held| now.millis.saturating_sub(held.last) <= IDLE_MS);
+                take(
+                    all.entry(key)
+                        .or_insert_with(|| Held::new(Session::named(client, now), now)),
+                )
             }
         }
     }
@@ -364,16 +402,17 @@ impl KastenServer {
     }
 
     /// The client's session if it has made a change, and none otherwise:
-    /// looking starts no session.
+    /// looking begins no session.
     pub fn peek_session(&self, context: &RequestContext<RoleServer>) -> Option<Session> {
-        match &self.sessions {
+        let held = match &self.sessions {
             Sessions::Own(slot) => slot.lock().unwrap_or_else(|p| p.into_inner()).clone(),
             Sessions::Shared(all) => {
-                let key = session_key(context, &client_name(context));
+                let key = session_key(&context.extensions, &client_name(context));
                 let all = all.lock().unwrap_or_else(|p| p.into_inner());
-                all.get(&key).map(|(session, _)| session.clone())
+                all.get(&key).cloned()
             }
-        }
+        };
+        held.filter(|held| held.begun).map(|held| held.session)
     }
 
     /// Runs a core call off the async threads.
@@ -390,6 +429,19 @@ impl KastenServer {
         }
     }
 
+    /// Refuses a client a person turned off what it reads without a tool: a resource, or a skill as a prompt.
+    fn may_read(&self, context: &RequestContext<RoleServer>) -> Result<(), ErrorData> {
+        self.kasten
+            .agent_may_read(&client_name(context))
+            .map_err(|refused| ErrorData::invalid_request(refused.to_string(), None))
+    }
+
+    /// Notes something about the client off the async threads. It never fails the call it is about.
+    async fn note(&self, work: impl FnOnce(&Kasten) + Send + 'static) {
+        let kasten = Arc::clone(&self.kasten);
+        let _ = tokio::task::spawn_blocking(move || work(&kasten)).await;
+    }
+
     /// Builds an agent op and runs it through the guardrails in the
     /// client's session.
     pub async fn agent<F>(&self, context: &RequestContext<RoleServer>, build: F) -> CallToolResult
@@ -400,6 +452,17 @@ impl KastenServer {
         self.run(move |k| crate::tools::agent(k, &session, build))
             .await
     }
+}
+
+/// What a finished call answered, as JSON; none for an error, or when its first part is not text.
+fn page_in(answer: &CallToolResponse) -> Option<Value> {
+    let CallToolResponse::Complete(result) = answer else {
+        return None;
+    };
+    if result.is_error == Some(true) {
+        return None;
+    }
+    serde_json::from_str(&result.content.first()?.as_text()?.text).ok()
 }
 
 /// A tool's result as JSON text, without the spaces and line breaks nobody reads.
@@ -415,6 +478,38 @@ pub fn failed(message: impl std::fmt::Display) -> CallToolResult {
 
 #[tool_handler(router = self.answering())]
 impl ServerHandler for KastenServer {
+    /// Every tool is called through here: a client a person turned off gets nothing, and the vault is told what the others do.
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let session = self.held(&context.extensions, &client_name(&context), false);
+        if let Err(refused) = self.kasten.agent_may_read(&session.client) {
+            return Ok(failed(refused).into());
+        }
+        let (name, args) = presence::meant(
+            &request.name,
+            Value::Object(request.arguments.clone().unwrap_or_default()),
+        );
+        self.note({
+            let (session, name) = (session.clone(), name.clone());
+            let connected = self.connected();
+            move |k| {
+                connected.works_as(&session);
+                presence::begins(k, &session, &name, &args);
+            }
+        })
+        .await;
+        let call = ToolCallContext::new(self, request, context);
+        let answer = self.answering().call(call).await?;
+        if let Some(read) = page_in(&answer) {
+            self.note(move |k| presence::has_read(k, &session, &name, &read))
+                .await;
+        }
+        Ok(answer)
+    }
+
     async fn list_tools(
         &self,
         _request: Option<PaginatedRequestParams>,
@@ -438,8 +533,9 @@ impl ServerHandler for KastenServer {
     async fn read_resource(
         &self,
         request: ReadResourceRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
+        self.may_read(&context)?;
         crate::mcp_resources::read(
             &request.uri,
             self.kasten.smart_enabled_anywhere(),
@@ -451,16 +547,18 @@ impl ServerHandler for KastenServer {
     async fn list_prompts(
         &self,
         _request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ListPromptsResult, ErrorData> {
+        self.may_read(&context)?;
         crate::mcp_prompts::listed(&self.kasten)
     }
 
     async fn get_prompt(
         &self,
         request: GetPromptRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<GetPromptResponse, ErrorData> {
+        self.may_read(&context)?;
         Ok(crate::mcp_prompts::read(&request, &self.kasten)?.into())
     }
 
@@ -468,12 +566,22 @@ impl ServerHandler for KastenServer {
     /// watch for its one client): the task ends with this session's server.
     async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
         // Each new connection leaves the build it was offered, for the app to compare with its own.
-        let client = context
-            .peer
-            .peer_info()
-            .map(|info| info.client_info.name.clone())
-            .unwrap_or_default();
-        crate::build::record_connection(&self.kasten, &client);
+        let client = name_in(
+            context
+                .peer
+                .peer_info()
+                .map(|info| info.client_info.clone()),
+        );
+        // The app trying its own server is no agent, and what it was offered says nothing of what an agent runs.
+        if client != presence::TEST_CLIENT {
+            let session = self.held(&context.extensions, &client, false);
+            let connected = self.connected();
+            self.note(move |k| {
+                crate::build::record_connection(k, &client);
+                connected.arrives(&session);
+            })
+            .await;
+        }
         if !matches!(self.sessions, Sessions::Shared(_)) {
             return;
         }
@@ -481,6 +589,7 @@ impl ServerHandler for KastenServer {
             Arc::clone(&self.kasten),
             context.peer.clone(),
             self.sent(),
+            self.connected(),
         ));
         let mut slot = self.watching.0.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(old) = slot.replace(task) {

@@ -56,7 +56,7 @@ impl Kasten {
             Err(err) => return Ok(Decision::Refuse(err)),
         }
         projects.extend(self.floor_of(session));
-        let mode = self.mode_among(&projects, now);
+        let mode = self.mode_for(session, &projects, now);
         Ok(policy::decide(mode, batch::worst(classes)))
     }
 

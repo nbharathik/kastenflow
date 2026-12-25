@@ -5,6 +5,7 @@
 @import "tailwindcss";
 @import "./fonts.css";
 @import "./ui/ui.css";
+@import "./ui/seen.css";
 @import "./motion.css";
 @import "./easy-read.css";
 
@@ -34,6 +35,8 @@
   /* Borders: a whisper for dividers and cards, stronger for fields. */
   --color-line: rgb(0 0 0 / 0.085);
   --color-line-strong: rgb(0 0 0 / 0.16);
+  /* The edge of a field one can type in, at 3:1 on every surface. */
+  --color-edge: #8a8782;
   /* A card's edge under the pointer: firmer than a whisper, softer than a field. */
   --color-line-hover: rgb(0 0 0 / 0.14);
   /* Text: ink, secondary and faint (placeholders, hints). Each reads at
@@ -54,7 +57,7 @@
   /* Status: one red for destructive actions and errors, one green for
      done and healthy, one amber for waiting and warnings. Each reads at
      4.5:1 or more on the page and on panels. */
-  --color-danger: #c4403b;
+  --color-danger: #b93a35;
   --color-success: #1a7f52;
   --color-warning: #a15c07;
   /* A favourite's star. */
@@ -119,6 +122,7 @@
   /* A line around a part that adds nothing to its size. */
   --shadow-ring: inset 0 0 0 1px var(--color-line);
   --shadow-ring-strong: inset 0 0 0 1px var(--color-line-strong);
+  --shadow-field: inset 0 0 0 1px var(--color-edge);
 
   /* Spacing: a 4-point scale for gaps and padding written in CSS. */
   --space-1: 4px;
@@ -163,7 +167,7 @@
   --z-tooltip: 100;
 
   /* The focus ring, as the app draws it. */
-  --focus-ring: 2px solid color-mix(in srgb, var(--color-accent) 70%, transparent);
+  --focus-ring: 2px solid var(--color-accent);
   --focus-offset: 1px;
   --focus-inset: -2px;
   /* An accent button under the pointer: a touch lighter. */
@@ -200,6 +204,7 @@
   --color-chosen: #3d3d3c;
   --color-line: rgb(255 255 255 / 0.08);
   --color-line-strong: rgb(255 255 255 / 0.15);
+  --color-edge: #747370;
   --color-line-hover: rgb(255 255 255 / 0.14);
   --color-ink: #e8e7e4;
   --color-muted: #a3a29f;
@@ -269,6 +274,7 @@
 :root[data-contrast="more"] {
   --color-line: rgb(0 0 0 / 0.22);
   --color-line-strong: rgb(0 0 0 / 0.5);
+  --color-edge: #6b6863;
   --color-line-hover: rgb(0 0 0 / 0.42);
   --color-ink: #161513;
   --color-muted: #45423e;
@@ -281,6 +287,7 @@
 :root[data-theme="dark"][data-contrast="more"] {
   --color-line: rgb(255 255 255 / 0.24);
   --color-line-strong: rgb(255 255 255 / 0.5);
+  --color-edge: #a3a29f;
   --color-line-hover: rgb(255 255 255 / 0.42);
   --color-ink: #fbfaf8;
   --color-muted: #cccac6;

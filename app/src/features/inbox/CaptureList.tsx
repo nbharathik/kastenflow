@@ -13,6 +13,7 @@ import { howFrom, useWorkspace } from "../workspace/store";
 import { BoardAction, TagAction, TOOL } from "./CardActions";
 import { PickedBar } from "./PickedBar";
 import { deferredUntil } from "./queue";
+import { EmptyState } from "../../ui/States";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 
@@ -87,14 +88,7 @@ export function CaptureList({ cards }: { cards: NoteMeta[] }) {
   };
 
   if (cards.length === 0) {
-    return (
-      <div className="mt-8 rounded-xl border border-line bg-canvas px-4 py-12 text-center shadow-card">
-        <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-panel text-muted" aria-hidden="true">
-          <Icon name="sparkle" className="size-6" />
-        </span>
-        <p className="mt-2 text-14 text-muted">Nothing waiting. Enjoy the quiet.</p>
-      </div>
-    );
+    return <EmptyState icon="inbox" title="Nothing waiting. Enjoy the quiet." />;
   }
   const shown = cards.slice(0, limit);
   return (
@@ -160,7 +154,7 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
         {(long || card.tags.length > 0 || putOff) && (
           <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-12 text-muted">
             {putOff && (
-              <span className="inline-flex items-center gap-1" title="Put off: triage brings it back that day">
+              <span className="inline-flex items-center gap-1" title="Put off: it comes back to be sorted that day">
                 <Icon name="clock" className="size-3" />
                 Back on {shortDay(putOff)}
               </span>
@@ -172,7 +166,7 @@ function CaptureRow({ card, open, setOpen, picked, picking, onPick, carries }: R
               </span>
             )}
             {card.tags.map((tag) => (
-              <span key={tag} className="rounded bg-soft px-1.5 text-accent">
+              <span key={tag} className="rounded bg-soft px-1.5 text-ink">
                 #{tag}
               </span>
             ))}

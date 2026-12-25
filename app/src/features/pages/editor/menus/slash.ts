@@ -16,6 +16,7 @@ import { filesOf } from "../files";
 import { linksOf } from "../links";
 import { insertFiles, pickFiles } from "../paste-files";
 import { inColumn, insertColumns } from "../columns/ops";
+import { startPagesView } from "../pages-view/ops";
 import { smartPage } from "../sections/smart-page";
 import { onlySlash, templatePickerOf } from "../template-pick";
 import { askForBlock } from "../widgets/ask-place";
@@ -26,6 +27,7 @@ import { startCitePick } from "../cite/cite-pick";
 import { startDeckPick } from "./deck-pick";
 import { placeEmbed, startLink } from "./mention";
 import { whenLeft, withoutMark } from "./own-mark";
+import { startSmartPick } from "./smart-pick";
 import { isFixedText } from "./places";
 import { habit, recentChoices, rememberPick } from "./recents";
 import { turnInto } from "./transform";
@@ -111,6 +113,7 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
   }
   if (action.type === "smart") return smartPage(ctx);
   if (action.type === "columns") return insertColumns(action.count);
+  if (action.type === "pages-view") return (_state, _dispatch, view) => Boolean(view && startPagesView(view));
   if (action.type === "project-view") {
     return (state, _dispatch, view) => {
       if (view) placeEmbed(view, state.selection.from, action.value);
@@ -131,6 +134,12 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
   if (action.type === "deck") {
     return (state, _dispatch, view) => {
       if (view) startDeckPick(view, ctx, state.selection.from);
+      return Boolean(view);
+    };
+  }
+  if (action.type === "smart-block") {
+    return (state, _dispatch, view) => {
+      if (view) startSmartPick(view, ctx, state.selection.from);
       return Boolean(view);
     };
   }

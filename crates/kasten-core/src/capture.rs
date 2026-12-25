@@ -2,9 +2,12 @@
 //! title and its other lines the body, so nothing appears twice: a short
 //! thought is one clean card, a long one a page with a real title. A first
 //! line that would lose something as a title (a to-do's box, a link's
-//! address, code, math) stays in the body, and the title only names it.
+//! address, code, math) stays in the body, and the title only names it: a
+//! to-do by its words, without its day and tags.
 
 use crate::extract::readable;
+use crate::repeat::without_day;
+use crate::thought::{closed, tag_of, whole_box};
 
 /// The longest title a capture gets before it is cut.
 const TITLE_CHARS: usize = 80;
@@ -17,7 +20,7 @@ pub(crate) fn split(markdown: &str) -> (String, String) {
     };
     let first = lines[at].trim();
     let whole = body_of(&lines[at..]);
-    let shown = readable(first);
+    let shown = todo_name(first).unwrap_or_else(|| readable(first));
     if shown.is_empty() || !plain(first) {
         return (
             label(if shown.is_empty() {
@@ -47,6 +50,25 @@ pub(crate) fn split(markdown: &str) -> (String, String) {
         return (title, body);
     }
     (label(&shown), whole)
+}
+
+/// What a to-do's line says to do: its words without its day, the time after
+/// it and its `#tags`. None for any other line, and for a to-do of nothing else.
+fn todo_name(line: &str) -> Option<String> {
+    let text = without_day(&line[whole_box(line)?.len()..]);
+    let closed = closed(&text);
+    let words: Vec<&str> = text
+        .split_whitespace()
+        .filter(|word| {
+            let at = word.as_ptr() as usize - text.as_ptr() as usize;
+            tag_of(word).is_none() || closed.iter().any(|&(from, to)| (from..to).contains(&at))
+        })
+        .collect();
+    // What joined the day to the words goes with it.
+    let name = readable(&words.join(" "));
+    let name = name.trim_start_matches([',', ';', ':', ' ']);
+    name.contains(char::is_alphanumeric)
+        .then(|| name.to_owned())
 }
 
 /// A title without one closing full stop, as headlines go; "?", "!" and

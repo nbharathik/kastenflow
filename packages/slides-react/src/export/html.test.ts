@@ -40,6 +40,14 @@ describe("the deck as a web page", () => {
     expect(file.type).toBe("text/html");
   });
 
+  it("says nothing of what an empty slot asks for", async () => {
+    const hint = "What changed since last week";
+    const slots = [{ type: "text", id: "h1", placeholder: "title", hint, text: { paragraphs: [{ runs: [{ t: "" }] }] } }, { ...image("h2", ""), hint }] as unknown as Element[];
+    const { html } = await made(deckOf(slide("s1", slots, { layout: "title-only" }), slide("s2", [words("t1", "Hello")])));
+    expect(html).toContain("Hello");
+    expect(html).not.toContain(hint);
+  });
+
   it("takes the name it is given", async () => {
     expect((await made(deck, { name: "mine.html" })).file.name).toBe("mine.html");
   });

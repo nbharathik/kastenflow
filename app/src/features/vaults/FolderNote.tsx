@@ -82,14 +82,18 @@ export function FolderNote({ survey }: { survey: FolderState | null }) {
       </p>
     );
   }
-  const { obsidian, notes, more, folders } = survey.survey;
+  const { obsidian, logseq, notes, more, folders } = survey.survey;
   return (
     <p className="kasten-folder-note" role="status">
       <Icon name="folder" className="size-4 shrink-0" />
       <span>
-        {obsidian ? "An Obsidian vault" : "A folder of Markdown notes"}: {count(notes, more, "note")}
+        {obsidian ? "An Obsidian vault" : logseq ? "A Logseq graph" : "A folder of Markdown notes"}: {count(notes, more, "note")}
         {folders.length > 0 && ` in ${count(folders.length, false, "folder")}`}. It opens as it is: its folders stay folders, and KastenFlow keeps its index in a hidden
-        <code>.kasten</code> folder. To bring the notes into KastenFlow’s own format instead, use Import in your KastenFlow vault; the original stays as it is.
+        <code>.kasten</code> folder.{" "}
+        {logseq
+          ? "Its journal opens as pages; to have journal days instead, make a new folder and bring the graph in with Import."
+          : "To bring the notes into KastenFlow’s own format instead, use Import in your KastenFlow vault."}{" "}
+        The original stays as it is.
       </span>
     </p>
   );

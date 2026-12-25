@@ -94,7 +94,7 @@ describe("the daily review", () => {
   it("lists the open ends and what is due", async () => {
     await open(undefined);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Daily review");
-    expect(within(group("Inbox")).getByText("2 cards wait in the Inbox")).toBeTruthy();
+    expect(within(group("Inbox")).getByText("2 notes wait in the Inbox")).toBeTruthy();
     // To-dos and projects are read a moment later.
     await settled();
     expect(within(group("Past their day")).getByText("Fire the tile")).toBeTruthy();
@@ -290,7 +290,7 @@ describe("marking a review done, and saving it", () => {
     expect(calls.filter((c) => c === "create")).toHaveLength(1);
     const made = (await vault.list()).find((n) => n.title === `Weekly review ${TODAY}`)!;
     expect(made.kind).toBe("page");
-    expect((await vault.read(made.path)).text).toContain("- 2 cards wait in the Inbox");
+    expect((await vault.read(made.path)).text).toContain("- 2 notes wait in the Inbox");
     expect(currentReview().last.weekly).toBe(TODAY);
   });
 });

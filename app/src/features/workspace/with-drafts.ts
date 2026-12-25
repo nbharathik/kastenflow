@@ -7,6 +7,7 @@
 
 import { localStamp } from "../templates/template-vars";
 import { AGENT_MODE_RULES } from "../../lib/vault/agent-mode-types";
+import { AGENTS_NOW_RULES } from "../../lib/vault/agents-now-types";
 import { ANNOTATION_RULES } from "../../lib/vault/annotation-types";
 import { BATCH_RULES } from "../../lib/vault/batch-types";
 import { TAG_CHANGE_RULES } from "../../lib/vault/tag-change-types";
@@ -203,6 +204,7 @@ const RULES = {
   ...HEALTH_RULES,
   ...RESCUE_RULES,
   ...AGENT_MODE_RULES,
+  ...AGENTS_NOW_RULES,
   ...BATCH_RULES,
   ...TAG_CHANGE_RULES,
   ...JOURNAL_RULES,

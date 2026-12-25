@@ -15,7 +15,7 @@ import { useWorkspace } from "../store";
 import { noteAt } from "../tree";
 import { usePageJump, usePageJumps } from "./jump";
 import { leave } from "./left-at";
-import { setPageHistory, setPageShow, setPageView } from "./open-page";
+import { setPageHistory, setPageInsert, setPageShow, setPageView } from "./open-page";
 import type { PageSession } from "./page-session";
 import type { LoadedNote } from "./use-note-session";
 
@@ -146,6 +146,7 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
         const caret = last?.caret() ?? null;
         leave(session, tab, { ...spot.current, caret, focused: caret !== null });
         setPageHistory(session, null);
+        setPageInsert(session, null);
         setPageShow(session, null);
         setLiveEditor(session, null);
         return setPageView(session, null);
@@ -153,6 +154,7 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
       setEditorReady((n) => n + 1);
       setPageView(session, () => ({ ...spot.current, caret: handle.caret(), focused: handle.focused() }));
       setPageHistory(session, handle.history);
+      setPageInsert(session, handle.insertView);
       setPageShow(session, (next) => {
         if (!handle.show(next)) return false;
         goAlone(session);

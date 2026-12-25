@@ -6,7 +6,7 @@
 import { useMemo } from "react";
 
 import { made, type TextChange, type TextChanges } from "../../changes/text-changes";
-import { PageChange } from "../../review/PageChange";
+import { DrawnChange } from "../../review/DrawnChange";
 
 interface Props {
   path: string;
@@ -51,5 +51,5 @@ export function HunkList({ path, all, undone, disabled, label, onChoose }: Props
 /** One change, drawn as if it were the only one. */
 function One({ path, all, change, label }: { path: string; all: TextChanges; change: TextChange; label: string }) {
   const after = useMemo(() => made(all, change), [all, change]);
-  return <PageChange path={path} before={all.before} after={after} label={label} />;
+  return <DrawnChange path={path} before={all.before} after={after} label={label} />;
 }

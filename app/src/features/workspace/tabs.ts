@@ -3,8 +3,8 @@
 // as pure functions over the layout (`layout.ts`), so the store stays small
 // and this stays easy to test. Back and forward are in `history.ts`.
 
-import { closedTab, gone, handOn, openedFrom, pickedFrom, reachedFrom, reopened } from "./history";
-import { activeTab, currentTab, focusedPane, HOME, MAX_PANES, nextId, samePlace, withPane, withTab, type Layout, type Pane, type Place, type Tab } from "./layout";
+import { closedTab, gone, handOn, openedFrom, pickedFrom, reachedFrom, renamePath, reopened } from "./history";
+import { activeTab, currentTab, focusedPane, HOME, MAX_PANES, nextId, paneWith, samePlace, withPane, withTab, withTabs, type Layout, type Pane, type Place, type Tab } from "./layout";
 
 export { canGoBack, canGoForward, dropPlaces, forgetPath, forgetPaths, goBack, goForward, renamePath, trail } from "./history";
 export { activeTab, currentTab, focusedPane, HOME, MAX_PANES, samePlace } from "./layout";
@@ -25,6 +25,15 @@ export function setWebUrl(layout: Layout, tabId: string, url: string): Layout {
     }),
   }));
   return found ? { ...layout, panes } : layout;
+}
+
+/** Says what a tab shows once that is known better, with no step in its way back: a start screen that became what was
+ * started there. Steps that lead to it, in any tab, follow. */
+export function settlePlace(layout: Layout, tabId: string, place: Place): Layout {
+  const was = paneWith(layout, tabId)?.tabs.find((t) => t.id === tabId)?.place;
+  if (!was || samePlace(was, place)) return layout;
+  const followed = was.path && place.path ? renamePath(layout, was.path, place.path) : layout;
+  return withTabs(followed, (t) => (t.id === tabId ? { ...t, place } : t));
 }
 
 /** With pages opening in new tabs (Settings), whether going from `current`

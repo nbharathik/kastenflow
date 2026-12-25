@@ -105,9 +105,9 @@ const OLD_CONTROLS: [group: string, label: string][] = [
   ["Backup and sync", "State of the backup"],
   ["Backup and sync", "What is not in the backup"],
   ["Privacy and safety", "Check the vault"],
-  ["Capture and notifications", "Keep running when the window closes"],
-  ["Capture and notifications", "Quick capture"],
-  ["Capture and notifications", "Notifications"],
+  ["Quick note and notifications", "Keep running when the window closes"],
+  ["Quick note and notifications", "Quick note from any app"],
+  ["Quick note and notifications", "Notifications"],
   ["Keyboard shortcuts", "All shortcuts on one sheet"],
   ["Keyboard shortcuts", "Change a command's keys"],
   ["About", "Version"],
@@ -230,7 +230,7 @@ describe("searching Settings", () => {
 
   it("finds the keyboard group, and the keys of the keychain, for 'key'", () => {
     const found = searchSettings("key", false);
-    expect(found.byGroup.get("shortcuts")).toBe(3);
+    expect(found.byGroup.get("shortcuts")).toBe(4);
     expect(found.byGroup.get("ai")).toBeGreaterThan(0);
     expect(found.ids.has("shortcuts.editor")).toBe(true);
   });

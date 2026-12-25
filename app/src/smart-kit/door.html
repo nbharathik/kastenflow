@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Page</title>
+    <style nonce="{nonce}">
+      html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+      iframe { display: block; width: 100%; height: 100%; border: 0; color-scheme: normal; }
+      p { margin: 8px; padding: 8px 12px; border-radius: 8px; background: #f4f4f5; color: #27272a; font: 13px/1.5 system-ui, sans-serif; }
+    </style>
+  </head>
+  <body data-page="{page}">
+    <script nonce="{nonce}">
+      // The outer one of the two frames of a smart page or a Studio. A frame may always lead itself to another address, and an address
+      // can carry words with it. What a frame inside another one may open is up to the outer one's policy, and this page's policy names
+      // only the app's own scheme. So the page runs in the inner frame, and this one hands messages through, both ways and unchanged.
+      //
+      // It has one message of its own, `{ event: "door", loads }`, for each time the inner frame has loaded a document; `left: true` when
+      // the page tried to go to an address outside and was ended, `refused: true` when the web view did not let it in at all. The window
+      // hears only this page, never the inner one, and no message of the inner one that looks like that is handed on.
+      (() => {
+        "use strict";
+        const outside = window.parent;
+        // A page that leads itself to its own door gets nothing: behind a second one its loads would not be counted.
+        if (outside === window || outside !== window.top) return;
+        const address = document.body.dataset.page;
+        const inner = document.createElement("iframe");
+        let loads = 0;
+        let ended = false;
+        const tell = (more) => outside.postMessage({ event: "door", loads, ...more }, "*");
+        const end = (more, words) => {
+          ended = true;
+          inner.remove();
+          document.body.append(Object.assign(document.createElement("p"), { textContent: words }));
+          tell(more);
+        };
+
+        window.addEventListener("message", ({ source, data }) => {
+          if (ended) return;
+          if (source === outside) inner.contentWindow.postMessage(data, "*");
+          else if (source === inner.contentWindow && data?.event !== "door") outside.postMessage(data, "*");
+        });
+        document.addEventListener("securitypolicyviolation", ({ effectiveDirective, blockedURI }) => {
+          if (ended || effectiveDirective !== "frame-src") return;
+          if (blockedURI && address.startsWith(blockedURI)) end({ refused: true }, "This page could not be shown safely here, so it was not started.");
+          else end({ left: true }, "This page tried to go to an address outside KastenFlow, so it was ended.");
+        });
+        inner.addEventListener("load", () => {
+          if (ended) return;
+          loads++;
+          tell();
+        });
+        inner.setAttribute("sandbox", "allow-scripts");
+        inner.referrerPolicy = "no-referrer";
+        inner.title = "Page";
+        inner.src = address;
+        // In the page before it has loaded, so that this page's own load waits for the inner one's.
+        document.body.append(inner);
+      })();
+    </script>
+  </body>
+</html>

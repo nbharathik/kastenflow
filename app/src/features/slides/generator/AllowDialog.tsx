@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { Button } from "../../../ui/Button";
 import { Modal } from "../../../ui/Modal";
-import { allowGenerator, answerApp } from "./backend";
+import { allowAnimation, allowGenerator, answerApp } from "./backend";
 import { type AskRequest, useGeneratorAsk } from "./ask-state";
 
 /** What a person's choice does. */
@@ -15,7 +15,7 @@ export type Choice = "always" | "once" | "no";
 /** Carries out a choice: remembers the deck for "always", and tells the app. Never throws. */
 export async function decide(request: AskRequest, choice: Choice): Promise<string | null> {
   try {
-    if (choice === "always") await allowGenerator(request.deck, request.hash);
+    if (choice === "always") await (request.kind === "animation" ? allowAnimation(request.hash) : allowGenerator(request.deck, request.hash));
     await answerApp(request.id, { text: choice === "no" ? "deny" : "allow" });
     return null;
   } catch (err) {
@@ -35,12 +35,13 @@ function Question({ request }: { request: AskRequest }) {
     if (failed) setProblem(failed);
     else useGeneratorAsk.getState().next();
   };
+  const animation = request.kind === "animation";
   const cut = request.codeBytes > request.code.length;
   return (
     <Modal label="An agent wants to run code" onClose={() => void choose("no")} className="w-[min(640px,94vw)] p-5">
       <h2 className="text-16 font-semibold">An agent wants to run code</h2>
       <p className="mt-3 text-13">
-        <strong>{request.agent}</strong> wrote code that draws a picture in <strong>{request.deck || "a deck"}</strong>. It runs in a sandbox: no network, no
+        <strong>{request.agent}</strong> wrote {animation ? <>the animation <strong>{request.title}</strong> for</> : "code that draws a picture in"} <strong>{request.deck || "a deck"}</strong>. It runs in a sandbox: no network, no
         files, no access to your vault{request.inputs.length > 0 ? `, only what it was given (${request.inputs.join(", ")})` : ""}.
       </p>
       <pre aria-label="The code" className="mt-3 max-h-[min(300px,40vh)] overflow-auto rounded-lg border border-line p-3 text-12">
@@ -62,14 +63,16 @@ function Question({ request }: { request: AskRequest }) {
         <Button disabled={busy} onClick={() => void choose("once")}>
           Run once
         </Button>
-        {request.deck && (
+        {(request.deck || animation) && (
           <Button tone="primary" disabled={busy} onClick={() => void choose("always")}>
             Allow to run
           </Button>
         )}
       </div>
       <p className="mt-2 text-12 text-muted">
-        {request.deck
+        {animation
+          ? "Allow to run keeps the choice for this code, wherever the animation is shown. Code that is changed asks again."
+          : request.deck
           ? "Allow to run keeps the choice for this code in this deck. Code that is changed asks again."
           : "This picture is in no deck, so the choice cannot be kept: each time asks."}
       </p>

@@ -1,7 +1,9 @@
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 
-// First: an earlier preview's samples go before anything reads storage.
+// First of all: the example keeps what the window remembers in memory, apart from the person's own.
+import "./lib/example-storage";
+// Then: an earlier preview's samples go before anything reads storage.
 import "./features/workspace/preview/fresh-start";
 import { usePrefs } from "./features/workspace/prefs";
 import { keepWindow } from "./features/workspace/earlier";
@@ -64,6 +66,8 @@ const PresenterApp = lazy(() => import("./features/slides/PresenterApp"));
 if (import.meta.env.DEV && new URLSearchParams(location.search).has("design")) {
   // The design-system page (tokens and kit on one page): dev server only, so no production build holds it.
   if (new URLSearchParams(location.search).get("design") === "animations") void import("./dev/design/animations/AnimationsPage").then(({ AnimationsPage }) => createRoot(root).render(<AnimationsPage />));
+  else if (new URLSearchParams(location.search).get("design") === "smart") void import("./dev/design/smart/SmartDesignPage").then(({ SmartDesignPage }) => createRoot(root).render(<SmartDesignPage />));
+  else if (new URLSearchParams(location.search).get("design") === "gallery") void import("./dev/design/gallery/GalleryPage").then(({ GalleryPage }) => createRoot(root).render(<GalleryPage />));
   else void import("./dev/design/DesignPage").then(({ DesignPage }) => createRoot(root).render(<DesignPage />));
 } else {
   createRoot(root).render(

@@ -73,7 +73,7 @@ export function BoardsHome() {
       {creating && <NewBoard key={draftProject ?? ""} />}
 
       {loaded && list.length === 0 && !creating && (
-        <EmptyState icon="board" title="No whiteboards yet" text="A whiteboard is an open space for your cards: drag notes onto it, group them into sections and draw connections between ideas. One card can sit on many boards." action={{ label: "Make your first whiteboard", run: start }} />
+        <EmptyState icon="board" title="No whiteboards yet. A whiteboard is an open space to lay out notes and connect them." action={{ label: "Make your first whiteboard", run: start }} />
       )}
 
       {words && shown.length === 0 && <p className="mt-10 text-center text-14 text-muted">No whiteboard is called “{query.trim()}”.</p>}
@@ -113,7 +113,7 @@ const BoardTile = memo(function BoardTile({ info }: { info: BoardInfo }) {
       }}
       className="group relative overflow-hidden rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
     >
-      <button type="button" aria-label={`Open ${info.title}`} onClick={(e) => openPath(info.path, howFrom(e))} onAuxClick={(e) => e.button === 1 && openPath(info.path, "tab")} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
+      <button type="button" aria-label={`Open ${info.title}`} onClick={(e) => openPath(info.path, howFrom(e))} onAuxClick={(e) => e.button === 1 && openPath(info.path, "tab")} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <div className="h-[136px] border-b border-line bg-panel/70 p-3 [background-image:radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:14px_14px]">
           <BoardThumb board={board} />
         </div>

@@ -32,12 +32,17 @@ import { useSystemMenu } from "./native-menu";
 import { useWritesOnClose } from "../features/workspace/page/close-writes";
 import { useKeptWords, useKeptWordsAtStart } from "../features/workspace/page/kept-words";
 import { useLeaving } from "../features/workspace/page/leaving";
+import { useCloseQuestion } from "../features/workspace/before-close";
 import { useDrawForAgents } from "../features/diagrams/draw-png";
 import { useDrawSlidesForAgents } from "../features/slides/draw-slides";
 import { useAsking } from "../features/slides/generator/ask-state";
 import { useRunGeneratorsForAgents } from "../features/slides/generator/listener";
 import { useSelectionShare } from "../features/chat/selection/sharing";
 import { useShowWhenDrawn } from "./window-ready";
+import { useStartWatch } from "../features/start-here/model";
+import { useShown } from "../features/start-here/show-me";
+import { ExampleBar } from "../features/vaults/ExampleBar";
+import { KeyHints } from "../features/key-hints/KeyHints";
 import { useFirstPage } from "../features/vaults/first-page";
 import { useVaultSwitch } from "../features/vaults/switch";
 import { useSettingsJump } from "../features/workspace/views/settings/jump";
@@ -65,9 +70,12 @@ import { useSidebarShown } from "./sidebar/shown";
 import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
 import { preloadViews } from "./lazy-views";
+import { loadReader } from "../capture/reader";
+import { fetchPutOff, laterPart } from "../lib/later";
 import { Announcer } from "./Announcer";
 import { LeaveFocus } from "./focus-mode";
 import { Panes } from "./Panes";
+import { MovePicker } from "./move-picker";
 import { StatusLists, useNoStatusBar } from "./StatusAway";
 import { goToPage, watchParts } from "./parts";
 
@@ -99,16 +107,18 @@ const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
 const ProjectSide = lazy(() => import("../features/projects/panel/ProjectSide"));
 const LeaveQuestion = lazy(() => import("../features/workspace/page/LeaveQuestion").then((m) => ({ default: m.LeaveQuestion })));
 const KeptWords = lazy(() => import("../features/workspace/page/KeptWords").then((m) => ({ default: m.KeptWords })));
+// The question before a tab closes in which something still works.
+const CloseQuestion = lazy(() => import("../features/workspace/overlays/CloseQuestion").then((m) => ({ default: m.CloseQuestion })));
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
 const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
-// The template gallery (with the starter kits and its previews) and the "Move to" picker load when they are opened.
+// The template gallery (with the starter kits and its previews) loads when it is opened.
 const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery").then((m) => ({ default: m.TemplateGallery })));
-const MovePicker = lazy(() => import("../features/workspace/overlays/MovePicker").then((m) => ({ default: m.MovePicker })));
-// What is not on the first frame loads when it is first shown: the palette and the shortcuts list (warmed while the window is idle,
+// What is not on the first frame loads when it is first shown: the palette, the box for a quick note and the shortcuts list (warmed while the window is idle,
 // so the first press is not slow), the vault chooser, the side stack and a page peek.
-const loadPalette = () => import("../features/workspace/overlays/Palette").then((m) => ({ default: m.Palette }));
-const Palette = lazy(loadPalette);
+const Palette = laterPart(() => import("../features/workspace/overlays/Palette").then((m) => m.Palette));
+const QuickNote = laterPart(() => import("../features/workspace/views/QuickNote").then((m) => m.QuickNote));
 const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
+const ShowMe = lazy(() => import("../features/start-here/ShowMe"));
 const VaultChooser = lazy(() => import("../features/vaults/VaultChooser").then((m) => ({ default: m.VaultChooser })));
 const SwitchVault = lazy(() => import("../features/vaults/SwitchVault"));
 const RescueOverlays = lazy(() => import("../features/rescue/RescueOverlays").then((m) => ({ default: m.RescueOverlays })));
@@ -120,10 +130,11 @@ const PagePeek = lazy(() => import("./peek/PagePeek").then((m) => ({ default: m.
 function preloadEditor(): void {
   if (import.meta.env.MODE === "test") return;
   const load = () =>
-    void loadNotePage()
+    // What a press opens comes first: a quick note does not wait for the editor.
+    void Promise.all([fetchPutOff(), loadReader()])
+      .then(() => loadNotePage())
       .then(() => import("../features/pages/editor/warm"))
       .then((warm) => warm.warmEditor())
-      .then(() => loadPalette())
       // Warming ahead of need: the page loads the same code itself when it is opened.
       .catch(() => {});
   if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(load, { timeout: 2000 });
@@ -140,7 +151,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const focusMode = useShell((s) => s.focusMode);
   const paletteOpen = useShell((s) => s.paletteOpen);
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
+  const quickNote = useShell((s) => s.quickNote);
   const settingsOpen = useSettingsJump((s) => s.open);
+  const showing = useShown((s) => s.step !== null);
   const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
   const gallery = useShell((s) => s.gallery);
@@ -168,8 +181,10 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const settingUpBackup = useBackupWizard((s) => s.open);
   const lookingAtKept = useKeptWords((s) => s.open);
   const leaving = useLeaving((s) => s.asked !== null);
+  const closing = useCloseQuestion((s) => s.asked !== null);
   const noStatusBar = useNoStatusBar();
   const rescuing = useRescue((s) => s.asking !== null);
+  useStartWatch();
   useGlobalShortcuts();
   useActivityWatch();
   useBackupWatch();
@@ -244,6 +259,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           Go to the page
         </button>
       )}
+      <ExampleBar />
       <div className="flex min-h-0 flex-1">
         {!choosing && <SidebarDock open={sidebarShown && !focusMode} edge={!focusMode} />}
         <main className="flex min-w-0 flex-1 flex-col">
@@ -296,16 +312,13 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <SwitchVault />
         </Suspense>
       )}
+      {quickNote && <QuickNote />}
       {shortcutsOpen && (
         <Suspense fallback={null}>
           <ShortcutsHelp />
         </Suspense>
       )}
-      {moving && (
-        <Suspense fallback={null}>
-          <MovePicker path={moving} />
-        </Suspense>
-      )}
+      {moving && <MovePicker path={moving} />}
       {gallery && (
         <Suspense fallback={null}>
           <TemplateGallery />
@@ -392,6 +405,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <KeptWords />
         </Suspense>
       )}
+      {closing && (
+        <Suspense fallback={null}>
+          <CloseQuestion />
+        </Suspense>
+      )}
       {rescuing && (
         <Suspense fallback={null}>
           <RescueOverlays />
@@ -402,9 +420,15 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <LeaveQuestion />
         </Suspense>
       )}
+      {showing && (
+        <Suspense fallback={null}>
+          <ShowMe />
+        </Suspense>
+      )}
       <Toasts />
       <Announcer />
       <Tooltips />
+      <KeyHints />
     </div>
   );
 }

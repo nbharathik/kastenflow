@@ -56,6 +56,8 @@ export interface SessionInfo {
   last: number;
   commits: number;
   undone: boolean;
+  /** Until when it works without asking, in milliseconds since the Unix epoch; null or absent when it asks as the mode says. */
+  trustedUntil?: number | null;
 }
 
 /** One agent session's share of a day (the core's `activity_digest`). Only

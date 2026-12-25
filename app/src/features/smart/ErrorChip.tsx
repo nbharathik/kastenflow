@@ -11,10 +11,12 @@ interface Props {
   backend: SmartBackend;
   /** Changes when the page reported an error, so the list is read again. */
   version: number;
+  /** Asks the chat to fix them. */
+  onFix?(): void;
 }
 
 /** A small "2 errors" chip under a smart page, with the details one click away. Nothing at all while the page has none. */
-export function ErrorChip({ pagePath, backend, version }: Props) {
+export function ErrorChip({ pagePath, backend, version, onFix }: Props) {
   const [log, setLog] = useState<ErrorLog>({ records: [] });
   const [open, setOpen] = useState(false);
   const panel = useId();
@@ -64,9 +66,16 @@ export function ErrorChip({ pagePath, backend, version }: Props) {
               </li>
             ))}
           </ul>
-          <Button tone="quiet" size="sm" onClick={clear}>
-            Clear errors
-          </Button>
+          <div className="kasten-smart-state-actions">
+            {onFix && (
+              <Button size="sm" onClick={onFix}>
+                Fix with AI
+              </Button>
+            )}
+            <Button tone="quiet" size="sm" onClick={clear}>
+              Clear errors
+            </Button>
+          </div>
         </div>
       )}
     </div>

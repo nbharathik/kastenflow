@@ -2,20 +2,18 @@
 // (`AnimationUse` in crates/slides-core/src/model/animation.rs, which counts the slide's steps the same way). This reads the field and
 // says which step of the animation shows at which step of the slide. It loads nothing of what plays an animation.
 
-import type { AnimationUse, Element, Slide } from "@kasten-slides/wasm";
+import type { AnimationUse } from "@kasten-slides/wasm";
 
 import { stateAt } from "../render/steps.ts";
+import type { Picture } from "./find.ts";
 
-export type Picture = Extract<Element, { type: "image" }>;
+export * from "./click-steps.ts";
+export * from "./find.ts";
 
 /** The field of an image element that holds how its animation behaves. */
 export const ANIMATION_KEY = "animation";
 /** The most steps a slide has. */
 const MOST_STEPS = 50;
-
-export const isAnimationPath = (path: string): boolean => (path.toLowerCase().split(/[?#]/)[0] as string).endsWith(".animation.svg");
-
-export const isAnimation = (element: Element | undefined): element is Picture => element?.type === "image" && isAnimationPath(element.src);
 
 const whole = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
 
@@ -62,17 +60,3 @@ export function showingAt(element: Picture, slideStep: number): Showing {
   const place = Math.min(slideStep - from, steps.length - 1);
   return { kind: "step", step: steps[place] as number, last: place === steps.length - 1 };
 }
-
-/** The steps of a file that wait for a click in a show: the first, and each that the one before does not run into by itself. */
-export const clickSteps = (steps: readonly { auto?: boolean }[] | undefined): number[] => (steps ?? []).flatMap((_, i) => (i === 0 || !steps?.[i - 1]?.auto ? [i] : []));
-
-/** The animations among these elements, in groups too, with the group that holds each hidden or not left aside. */
-export function animationsIn(elements: readonly Element[] | undefined): Picture[] {
-  // A slide that is broken has no elements to look through; what draws it says so.
-  return (elements ?? []).flatMap((element) => (element.type === "group" ? animationsIn(element.children) : isAnimation(element) ? [element] : []));
-}
-
-export const hasAnimations = (slides: readonly Slide[]): boolean => slides.some((slide) => animationsIn(slide.elements).length > 0);
-
-/** The files of a deck's animations, each once. */
-export const animationFiles = (slides: readonly Slide[]): string[] => [...new Set(slides.flatMap((slide) => animationsIn(slide.elements).map((element) => element.src)))];

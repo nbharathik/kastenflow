@@ -135,8 +135,8 @@
   }
 }
 
-/* A change drawn as the page itself (PageChange.tsx): the page's look at the size of a card, with room for the signs beside the blocks. */
-.kr-page-change {
+/* A change drawn as the page itself (DrawnChange.tsx): the page's look at the size of a card, with room for the signs beside the blocks. */
+.kr-drawn {
   overflow: auto;
   max-height: 30rem;
   padding: 8px 14px 10px 34px;
@@ -151,6 +151,6 @@
   }
 }
 
-.kr-page-wait {
+.kr-drawn-wait {
   min-height: 3rem;
 }

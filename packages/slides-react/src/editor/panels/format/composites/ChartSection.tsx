@@ -1,4 +1,7 @@
+import { followsTable } from "../../../chart-sheet/source.ts";
+import { chosenChart, sheetOf } from "../../../chart-sheet/state.ts";
 import type { Patch } from "../../../session/elements.ts";
+import { TextButton } from "../../../ui/Button.tsx";
 import { Row, SelectField, TextField, TriToggle } from "../controls.tsx";
 import type { SectionProps } from "../types.ts";
 import { agree, json, only, same, shared } from "../values.ts";
@@ -35,6 +38,7 @@ export function ChartSection({ session, ui, elements }: SectionProps) {
   const write = (table: ChartTable) => patchEach(session, charts, (chart) => tablePatch(chart, table));
 
   const table = tables[0] ?? { categories: [], series: [] };
+  const chosen = chosenChart(session);
   const shown = shape === "scatter" ? withPlaces(table) : table;
 
   return (
@@ -70,6 +74,12 @@ export function ChartSection({ session, ui, elements }: SectionProps) {
                 </Row>
               ))
             : null}
+          {chosen ? (
+            <div className="ks-sp-inline">
+              <TextButton onClick={() => sheetOf(session).open(chosen.id)}>Edit beside the chart</TextButton>
+              {followsTable(chosen) ? <TextButton onClick={() => ui.openDialog("chart-changes")}>Update numbers…</TextButton> : null}
+            </div>
+          ) : null}
           <ChartGrid table={fit(shown)} points={shape === "scatter"} onChange={write} />
           {shape !== "mixed" && isRound(shape) ? <p className="ks-sp-hint">A {shape} shows the first column only.</p> : null}
           {shape === "scatter" ? <p className="ks-sp-hint">The first column is how far along each point is, the others how high.</p> : null}

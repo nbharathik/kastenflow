@@ -13,6 +13,7 @@ import type { EditorAiHost } from "./ai/ai-host.ts";
 import type { AnimationHost } from "./animation-host.ts";
 import type { BrandHost } from "./brand/brand-host.ts";
 import type { GeneratorLibraryHost, GeneratorRequest, GeneratorResult, GeneratorTrust } from "./code-picture/types.ts";
+import type { ChartTagsHost } from "./chart-sheet/source-host.ts";
 import type { DecksHost } from "./decks-host.ts";
 import type { DeckHistoryHost } from "./history/history-host.ts";
 import type { LayoutLibraryHost } from "./layouts/library-host.ts";
@@ -177,6 +178,22 @@ export interface AiPanelProps {
   acceptAll(): void;
 }
 
+/** Blocks of a page of the host, dragged or copied out of its page editor. */
+export interface PageBlocks {
+  /** The page they are from, by the path a deck keeps. */
+  page: string;
+  markdown: string;
+}
+
+/** The slide, as a place that blocks of a page are let go on. The pointer's place is in the window's coordinates. */
+export interface BlockTarget {
+  /** Whether they could be let go here; the slide shows where they would go. */
+  over(blocks: PageBlocks, x: number, y: number): boolean;
+  leave(): void;
+  /** They were let go; false when that was not over the slide. */
+  drop(blocks: PageBlocks, x: number, y: number): boolean;
+}
+
 export interface SlidesHost {
   /** Where the deck being edited is kept, as the host names decks (the gallery leaves it out of the other decks that use an image). */
   readonly deckPath?: string;
@@ -281,10 +298,20 @@ export interface SlidesHost {
   pageSections?(path: string): Promise<HostPageSection[]>;
   /** The pages the host holds, newest first: what a link to a page is checked against. Left out, links to pages are not checked. */
   listPages?(): Promise<HostPage[]>;
+  /**
+   * The pages that carry a tag, as a table: what a chart can take its numbers from besides a table in a page. Left out, a chart takes them
+   * from pages only (`pickPage` and `readPage`).
+   */
+  chartTags?: ChartTagsHost;
   /** Opens a page of the host (a link followed in the editor). `section` is a heading to go to. */
   openPage?(path: string, how?: OpenPageWay, section?: string | null): void;
   /** Calls `onChange` with the paths of pages that changed (edited here, or somewhere else); returns how to stop. */
   watchPages?(onChange: (paths: string[]) => void): () => void;
+  /**
+   * Tells `target` of the blocks that a page editor of the host drags by the pointer, which is no drag of the browser's; returns how to
+   * stop. What the browser drags or copies out of a page says so itself, under `PAGE_BLOCKS_TYPE` (`from-page/blocks.ts`).
+   */
+  takeBlocks?(target: BlockTarget): () => void;
   /**
    * A calm panel for a page, drawn by the host over the presentation: a link to a page opens it at the side, and Esc puts it away
    * and returns to the slide. Left out, a link to a page does nothing while presenting.

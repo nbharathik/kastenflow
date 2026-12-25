@@ -34,7 +34,7 @@ export function CapturesTab({ folder, projectTitle, notes }: Props) {
     return (
       <div className="kasten-overview-empty">
         <p className="text-14 font-medium text-ink">No captures yet</p>
-        <p className="mt-1 text-13">Notes tagged #{CAPTURE_TAG} are the things you caught on the way: quick notes, and the pages and selections the browser tab and the browser extension send. They show up here, ready to file in this project.</p>
+        <p className="mt-1 text-13">Notes tagged #{CAPTURE_TAG} are what you kept from the web: the pages and selections the browser tab and the browser extension send. They show up here, ready to file in this project.</p>
       </div>
     );
   }

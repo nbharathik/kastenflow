@@ -6,12 +6,15 @@ import {
   pageBlocks as blocksOf,
   pageBody as bodyOf,
   pageFingerprint as fingerprintOf,
+  pageFit as fitOf,
   pageLink as linkOf,
   pageMadeOf as madeOf,
+  pageParts as partsOf,
   pageSection as sectionOf,
   pageSections as sectionsOf,
 } from "../pkg/slides_wasm.js";
-import type { Block, Element, PageSection, StoryChunk, StoryEntry } from "./generated/index.ts";
+import { guard } from "./errors.ts";
+import type { Block, Element, ListKind, PageSection, StoryChunk, StoryEntry, Theme } from "./generated/index.ts";
 
 /** How many pages' blocks are kept, the ones asked for longest ago going first: a page drawn again is not read again. */
 const MOST_KEPT = 24;
@@ -72,3 +75,44 @@ export function draftStoryboard(page: StoryPage, options: { split?: number; chun
  * it was made with was changed by hand; moving it, renaming it or giving it steps does not change it.
  */
 export const pageMadeOf = (element: Element): string => madeOf(JSON.stringify(element));
+
+/** A block of a page as a person sees it: a list is one, and so is a quote. */
+export interface PagePart {
+  /** The lines of the page's body it is on: the first, and the one after the last. */
+  line: number;
+  end: number;
+  /** How many blocks (an item of a list is one) come before it. */
+  at: number;
+  blocks: Block[];
+}
+
+/** The blocks of a page's body (what `pageBody` gives), each with where it is. */
+export const pageParts = (body: string): PagePart[] => JSON.parse(partsOf(body)) as PagePart[];
+
+/** Some blocks of a page, and the place on a slide they are to go in. */
+export interface PageFitRequest {
+  theme: Theme;
+  markdown: string;
+  area: { x: number; y: number; w: number; h: number };
+  /** The text style of the slot the words go in (`body` when left out), and the list it makes of its paragraphs. */
+  style?: string | null;
+  list?: ListKind | null;
+  /** The size in pixels of each picture, by the path the page names it with. */
+  sizes?: Record<string, [number, number]>;
+  /** At least the first block goes there, however little room there is. */
+  force?: boolean;
+  /** All of it goes there, whether it fits or not. */
+  all?: boolean;
+}
+
+export interface PageFit {
+  /** The words in one box, if there are any, then each picture, table, block of code and formula: without ids, each with the Markdown it is of. */
+  made: { markdown: string; element: Element }[];
+  /** The Markdown of what did not fit at a size that can be read; empty when all of it did. */
+  rest: string;
+}
+
+/** What of some blocks of a page fits in a place on a slide. What fits and what is left are together all that was given. */
+export function pageFit({ area, ...request }: PageFitRequest): PageFit {
+  return JSON.parse(guard(() => fitOf(JSON.stringify({ ...request, area: [area.x, area.y, area.w, area.h] })))) as PageFit;
+}
