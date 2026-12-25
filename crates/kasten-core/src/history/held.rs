@@ -55,7 +55,7 @@ impl History {
     /// Those of the notes at `paths` that the ignore lists keep out of history,
     /// for the person to know that no version and no backup has them.
     pub(crate) fn notes_kept_out(&self, paths: HashSet<String>) -> Result<Vec<String>> {
-        if !self.has_own_rules() {
+        if !self.has_own_rules() && !self.has_rules_beside(&paths) {
             return Ok(Vec::new());
         }
         let repo = self.repo();
@@ -79,6 +79,19 @@ impl History {
                 })
             })
         })
+    }
+
+    /// Whether a folder with one of the notes at `paths` in it brings an ignore
+    /// list along, as a cloned project does.
+    fn has_rules_beside(&self, paths: &HashSet<String>) -> bool {
+        let folders: HashSet<&Path> = paths
+            .iter()
+            .flat_map(|path| Path::new(path).ancestors().skip(1))
+            .filter(|folder| !folder.as_os_str().is_empty())
+            .collect();
+        folders
+            .into_iter()
+            .any(|folder| self.root.join(folder).join(".gitignore").is_file())
     }
 
     /// Which of the files at `paths` the ignore lists leave out.
