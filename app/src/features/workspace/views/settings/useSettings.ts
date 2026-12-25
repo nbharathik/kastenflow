@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { inTauri } from "../../../../lib/api";
-import { scrollToTop } from "../../../../lib/scroll-column";
+import { scrollBack, scrollToTop } from "../../../../lib/scroll-column";
 import { commandOfRow, withCommands } from "./command-search";
 import { focusRow } from "./focus";
 import { entryById, groupOf, PARTS, rowDomId, searchSettings, sectionId, settingsTarget, type Found, type GroupId, type PartId, type SettingsTarget } from "./index";
@@ -124,7 +124,7 @@ export function useSettings(): SettingsState {
   // A group opens where it was left (the top when it was never scrolled); results scroll as they are.
   const searched = found !== null;
   useLayoutEffect(() => {
-    if (!searched && main.current) main.current.scrollTop = kept().scroll[group] ?? 0;
+    if (!searched && main.current) return scrollBack(main.current, kept().scroll[group] ?? 0);
   }, [group, searched]);
 
   const show = useCallback(
