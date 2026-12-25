@@ -2,9 +2,9 @@
 // and the slash menu: which there are, drawing one live in the page, and
 // opening one in its project.
 
-import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
+import { lazyNow } from "../../../lib/lazy-now";
 import type { NoteMeta } from "../../../lib/vault/types";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
 import type { LinkProvider, ProjectViewLink } from "../../pages/editor/links";
@@ -16,7 +16,7 @@ import { howFromName, useWorkspace } from "../store";
 import { noteAt } from "../tree";
 import { linkedNote, pageLinks } from "./page-links";
 
-const ViewInPage = lazy(() => import("../../projects/views/ViewInPage").then((m) => ({ default: m.ViewInPage })));
+const ViewInPage = lazyNow(() => import("../../projects/views/ViewInPage").then((m) => m.ViewInPage));
 
 const ICONS: Record<string, string> = { table: "icon:table", kanban: "icon:kanban", timeline: "icon:calendar-days", calendar: "icon:calendar", gallery: "icon:gallery", list: "icon:list" };
 
@@ -56,9 +56,7 @@ export function projectLinks(page: () => string): Required<Pick<LinkProvider, "p
       const root = createRoot(host);
       root.render(
         <ViewBoundary place={`${target}#${name}`}>
-          <Suspense fallback={null}>
-            <ViewInPage find={() => find(target)} name={name} />
-          </Suspense>
+          <ViewInPage find={() => find(target)} name={name} />
         </ViewBoundary>,
       );
       return () => root.unmount();

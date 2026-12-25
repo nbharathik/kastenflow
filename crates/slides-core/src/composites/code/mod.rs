@@ -222,11 +222,23 @@ const WARM_SNIPPET: &str = "from dataclasses import dataclass\n\n@dataclass\ncla
 /// the first slide with a code block does not wait for it. It keeps only what the next block would
 /// have loaded itself. It is done once for the process; asking again costs nothing.
 pub fn warm_up() {
-    static DONE: std::sync::Once = std::sync::Once::new();
-    DONE.call_once(|| {
-        let lines: Vec<&str> = WARM_SNIPPET.lines().collect();
-        let _ = highlight(WARM, &lines);
-    });
+    while warm_up_step() {}
+}
+
+/// A part of [`warm_up`], for a page that must be able to answer in between: the definitions are
+/// read first, then the grammar is built a line of the snippet at a time. Says whether there is more.
+pub fn warm_up_step() -> bool {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let lines: Vec<&str> = WARM_SNIPPET.lines().collect();
+    let next = NEXT.load(Ordering::Relaxed);
+    if next > lines.len() {
+        return false;
+    }
+    // Lines before are coloured again, since what a line means hangs on them; what they needed is built by now.
+    let _ = highlight(WARM, &lines[..next]);
+    NEXT.store(next + 1, Ordering::Relaxed);
+    next < lines.len()
 }
 
 #[cfg(test)]

@@ -46,6 +46,22 @@ describe("a new page's title", () => {
   });
 });
 
+describe("the words above the title", () => {
+  it("say what each does, and Customize layout opens at its button and says so", () => {
+    const props = { meta: { title: "Plans", icon: "", cover: "" }, onChange: () => {}, onEnterBody: () => {}, onAddProperty: () => {} };
+    render(<PageHeader {...props} customize={(_anchor, onClose) => <button onClick={onClose}>Done</button>} />);
+    const words = [...document.querySelectorAll(".kasten-page-controls button")].map((b) => b.textContent?.trim());
+    expect(words).toEqual(["Add icon", "Add cover", "Add property", "Customize layout"]);
+    const button = screen.getByRole("button", { name: "Customize layout" });
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    // The words stay while the popup is open, wherever the pointer is.
+    expect(document.querySelector(".kasten-page-controls")!.classList.contains("is-open")).toBe(true);
+    fireEvent.click(screen.getByText("Done"));
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
 describe("atQuery", () => {
   it("reads the @ being typed before the caret", () => {
     expect(atQuery("Plan @fri", 9)).toEqual({ from: 5, query: "fri" });

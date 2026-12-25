@@ -80,9 +80,12 @@ describe("an agent brainstorm", () => {
     const panel = screen.getByRole("tabpanel");
     const session = await within(panel).findByRole("button", { expanded: true, name: /kasten-brainstorm/ });
     expect(session.textContent).toContain("10 changes");
-    // The placing and the section, newest first, then each card.
-    const rows = [...panel.querySelectorAll("li li [data-change]")].map((summary) => summary.textContent);
-    expect(rows.slice(0, 4)).toEqual(["Hilltown Made the section Day trips", "Hilltown Added 4 cards", "A budget per day Edited", "A budget per day Created"]);
+    // Page by page: the board with the placing and the section, and each card.
+    const story = await within(panel).findByRole("region", { name: /changed$/ });
+    expect(story.querySelectorAll("[data-story-page]")).toHaveLength(5);
+    fireEvent.click(story.querySelector(`[data-story-page="${BOARD}"] button[aria-expanded="false"]`)!);
+    const onBoard = within(story).getAllByRole("article").map((change) => change.getAttribute("aria-label")!.replace(/, [^,]*$/, ""));
+    expect(onBoard.sort()).toEqual(["Added 4 cards", "Made the section Day trips"]);
 
     // Undo: every card and the section go, as one step.
     fireEvent.click(within(panel).getByRole("button", { name: "Undo session" }));

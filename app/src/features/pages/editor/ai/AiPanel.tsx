@@ -278,7 +278,7 @@ export function AiPanel({ view, open, title, parse, serialize, onClose }: Props)
       )}
       {phase === "setup" && (
         <div className="kasten-ai-quick items-center">
-          <span className="text-13 text-muted">Add an AI provider in Settings to write with AI.</span>
+          <span className="text-13 text-muted">Set up an AI in Settings to write with AI.</span>
           <Button size="sm" onClick={() => openProviders()}>
             Set up AI
           </Button>

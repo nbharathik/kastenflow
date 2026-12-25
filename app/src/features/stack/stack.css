@@ -10,6 +10,10 @@
   background: color-mix(in srgb, var(--color-panel) 70%, transparent);
 }
 
+.kasten-stack[data-state="closing"] {
+  animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
+}
+
 .kasten-stack-card {
   overflow: hidden;
   border: 1px solid var(--color-line);

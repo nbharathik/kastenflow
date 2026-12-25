@@ -9,6 +9,7 @@ import "./external/hours.css";
 
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { useFlip, useNow } from "../../lib/flip";
 import { dayFrom } from "../../lib/dates";
 import { useToday } from "../../lib/use-today";
 import { freeKey, inFocusedPane } from "../../lib/keys";
@@ -122,7 +123,7 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
   // A tag database's calendar begins where its pages are; from then on the period is the person's.
   const [opened, setOpened] = usePlaceState(`calendar opened ${scope?.tag ?? ""}`, false);
   const [adding, setAdding] = useState<Adding | null>(null);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = usePlaceState<string | null>(`calendar open ${scope?.tag ?? ""}`, null);
   const [pinned, setPinned] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const focusNext = useRef<string | null>(null);
@@ -230,6 +231,10 @@ export function CalendarView({ scope }: { scope?: CalendarScope }) {
     },
     turn: nav.turn,
   });
+
+  // A chip that gets another day slides there, and those around it make room; another period is simply there.
+  const drawn = useMemo(() => ({ itemsByDay, periodRanges }), [itemsByDay, periodRanges]);
+  useFlip(root, drawn, useNow(days) !== days);
 
   // A chip moved by keyboard lands in another cell: focus follows it there.
   useLayoutEffect(() => {

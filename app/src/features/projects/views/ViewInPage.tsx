@@ -3,24 +3,21 @@
 
 import "./in-page.css";
 
-import { lazy, Suspense } from "react";
-
+import { lazyNow } from "../../../lib/lazy-now";
 import type { NoteMeta, TagView } from "../../../lib/vault/types";
 import { useWorkspace } from "../../workspace/store";
 import { changeFixed, FIXED_TABS, replaceTable, viewNamed } from "../overview/overview";
 import { useSavedOverview } from "../overview/overview-actions";
 
-const ProjectView = lazy(() => import("./ProjectView").then((m) => ({ default: m.ProjectView })));
-const ProjectTasks = lazy(() => import("../tasks/ProjectTasks").then((m) => ({ default: m.ProjectTasks })));
+const ProjectView = lazyNow(() => import("./ProjectView").then((m) => m.ProjectView));
+const ProjectTasks = lazyNow(() => import("../tasks/ProjectTasks").then((m) => m.ProjectTasks));
 
 /** `find` looks up the project's page as the list of notes stands now. */
 export function ViewInPage({ find, name }: { find: () => NoteMeta | undefined; name: string }) {
   const project = useWorkspace(() => find());
   if (!project) return <p className="kasten-embed-note">This page is in no project, so there is no “{name}” to show.</p>;
   return (
-    <Suspense fallback={null}>
-      <Shown key={project.path} project={project} name={name} />
-    </Suspense>
+    <Shown key={project.path} project={project} name={name} />
   );
 }
 

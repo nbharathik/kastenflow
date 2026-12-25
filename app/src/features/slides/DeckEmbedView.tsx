@@ -14,6 +14,7 @@ import { useWorkspace } from "../workspace/store";
 import { presentFrom } from "./embed-present";
 import { kastenHost } from "./kasten-host";
 import { useDecks } from "./store";
+import { Said } from "../../ui/Said";
 
 const imageUrl = (path: string) => fileUrl(path) ?? undefined;
 
@@ -105,9 +106,9 @@ export function DeckEmbedView({ path }: { path: string }) {
       <Slide deck={deck} at={at} />
       <div className="flex h-8 items-center gap-1 border-t border-line px-2 text-13 text-muted">
         <IconButton icon="chevron-left" label="Previous slide" size="sm" disabled={at === 0} onClick={() => go(at - 1)} />
-        <span className="min-w-12 text-center tabular-nums" aria-live="polite">
+        <Said about="slide" className="min-w-12 text-center tabular-nums">
           {at + 1} / {count}
-        </span>
+        </Said>
         <IconButton icon="chevron" label="Next slide" size="sm" disabled={at === count - 1} onClick={() => go(at + 1)} />
         <span className="flex-1" />
         <IconButton icon="present" label="Present from this slide" size="sm" onClick={present} />

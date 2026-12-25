@@ -76,7 +76,7 @@ export function smartProjectItems(note: NoteMeta): MenuEntry[] {
   const chosen = projectChoice(folder);
   const pick = (setting: ProjectSmart) => () =>
     void setProjectSmart(folder, setting).then((done) => {
-      if (!done) useWorkspace.getState().toast("Smart pages could not be changed for this project. Try again.");
+      if (!done) useWorkspace.getState().toast("Smart pages could not be changed for this project. Try again.", "failed");
     });
   return [
     {

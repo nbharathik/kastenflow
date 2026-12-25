@@ -19,6 +19,25 @@ const event = (e: Partial<ChatEvent> & Pick<ChatEvent, "kind">): ChatEvent => ({
 const answer = (t: Thread) => t.messages.at(-1) as Answer;
 const fold = (t: Thread, ...events: ChatEvent[]) => events.reduce(applyEvent, t);
 
+describe("what a chat used, and why an answer failed", () => {
+  const used = { input: 900, output: 40, cached: 100, requests: 1 };
+
+  it("keeps what was used so far with the thread, whatever became of the answer", () => {
+    expect(fold(running(), event({ kind: "used", used })).used).toEqual(used);
+    const stopped = endTurn(running(), "stopped");
+    const after = fold(stopped, event({ kind: "used", used }), event({ kind: "used", used: { ...used, input: 2000, requests: 2 } }));
+    // The backend sends the sum: the newest stands.
+    expect(after.used).toEqual({ ...used, input: 2000, requests: 2 });
+    expect(after.messages).toEqual(stopped.messages);
+    expect(fold(after, event({ kind: "used", used: { input: "x" } as never })).used).toEqual(after.used);
+  });
+
+  it("keeps the technical text of a failure beside its words", () => {
+    expect(answer(fold(running(), event({ kind: "error", error: "No credit left", errorKind: "credit", errorDetail: " HTTP 402 " })))).toMatchObject({ status: "error", error: "No credit left", errorKind: "credit", errorDetail: "HTTP 402" });
+    expect("errorDetail" in answer(fold(running(), event({ kind: "error", error: "Failed" })))).toBe(false);
+  });
+});
+
 describe("reading the harness's events", () => {
   it("reads a plan from its items, in either shape", () => {
     const items = [

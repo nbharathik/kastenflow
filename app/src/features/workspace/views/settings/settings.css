@@ -158,6 +158,14 @@
   font-weight: 500;
 }
 
+/* Taller than the heading: it takes no room of its own, so nothing moves when it comes. */
+.kasten-set-sub-action {
+  display: flex;
+  height: 0;
+  align-items: center;
+  margin-left: auto;
+}
+
 .kasten-set-group:not(:has(.kasten-set-sub)) {
   margin-top: 16px;
 }

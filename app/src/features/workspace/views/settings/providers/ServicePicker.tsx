@@ -1,18 +1,40 @@
-// The services a provider starts from, as a row of chips that are radio
-// buttons underneath: the arrows move between them, as between any radios.
+// The services a provider starts from, in groups: those that need a key,
+// those on this computer, and any other server. They are radio buttons
+// underneath, one tab stop for all, and the arrows move between them.
 
-import { PRESETS, type PresetId } from "./presets";
+import { useId } from "react";
 
-export function ServicePicker({ value, onChange }: { value: PresetId; onChange(id: PresetId): void }) {
+import { GROUPS, PRESETS, type PresetId } from "./presets";
+
+export function ServicePicker({ value, onChange, autoFocus = false }: { value: PresetId; onChange(id: PresetId): void; autoFocus?: boolean }) {
+  const name = useId();
   return (
-    <div role="radiogroup" aria-label="Service" className="flex flex-wrap gap-1.5">
-      {PRESETS.map((preset) => (
-        <label key={preset.id} className="relative cursor-pointer">
-          <input type="radio" name="provider-service" value={preset.id} checked={value === preset.id} onChange={() => onChange(preset.id)} className="peer sr-only" />
-          <span className="flex h-7 items-center rounded-md border border-line px-2.5 text-13 text-muted hover:bg-hover hover:text-ink peer-checked:border-accent/60 peer-checked:bg-accent/10 peer-checked:text-ink peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
-            {preset.label}
+    <div role="radiogroup" aria-label="Service" className="flex flex-col gap-2 @md:flex-row @md:flex-wrap @md:gap-x-5">
+      {GROUPS.map((group) => (
+        <div key={group.id} className="flex min-w-0 flex-col gap-1">
+          <span id={`${name}-${group.id}`} className="text-12 text-muted">
+            {group.label}
           </span>
-        </label>
+          <div className="flex flex-wrap gap-1.5">
+            {PRESETS.filter((p) => p.group === group.id).map((preset) => (
+              <label key={preset.id} className="relative min-w-0 cursor-pointer">
+                <input
+                  type="radio"
+                  name={name}
+                  value={preset.id}
+                  checked={value === preset.id}
+                  autoFocus={autoFocus && value === preset.id}
+                  aria-describedby={`${name}-${group.id}`}
+                  onChange={() => onChange(preset.id)}
+                  className="peer sr-only"
+                />
+                <span className="flex h-8 items-center rounded-md border border-line-strong px-2.5 text-13 text-ink hover:bg-hover peer-checked:border-accent peer-checked:ring-1 peer-checked:ring-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
+                  {preset.title ?? preset.label}
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );

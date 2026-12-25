@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { loadPalette } from "../../features/workspace/overlays/palette/PaletteHost";
 import { loadNotePage } from "../../features/workspace/page/LazyNotePage";
 
 import { usePrefs } from "../../features/workspace/prefs";
@@ -10,7 +11,7 @@ import { choose, row } from "./test-tree";
 
 let vault: MemoryVault;
 
-beforeAll(async () => { await loadNotePage(); }, 60_000);
+beforeAll(async () => { await loadNotePage(); await loadPalette(); }, 60_000);
 
 beforeEach(() => {
   freshWindow();
@@ -53,8 +54,8 @@ describe("an archived project beyond the sidebar", () => {
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     // The palette's code loads on first use.
-    fireEvent.change(await screen.findByRole("textbox", { name: "Search" }, { timeout: 20_000 }), { target: { value: "gamma" } });
-    const found = screen.getByRole("listbox", { name: "Results" }).querySelector('[aria-selected="true"]');
+    fireEvent.change(await screen.findByRole("combobox", { name: "Search" }, { timeout: 20_000 }), { target: { value: "gamma" } });
+    const found = (await screen.findByRole("listbox", { name: "Results" })).querySelector('[aria-selected="true"]');
     expect(found?.textContent).toContain("Gamma");
     expect(found?.textContent).toContain("Archived project");
   });

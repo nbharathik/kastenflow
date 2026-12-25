@@ -1,10 +1,10 @@
-// The small parts of the Slides home: arrow-key moves, what is remembered in the window, and the project filter.
+// The small parts of the Slides home: how the cards lie, what is remembered in the window, and the project filter.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DeckInfo } from "../../lib/vault/types";
-import { columnsOf, moveOf, nextIndex } from "./grid-keys";
 import { HOME_SORTS, inProject, projectKeys, readHomeSort, readView, writeView } from "./home-prefs";
+import { linesOf, shelfOf } from "./shelf";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -13,36 +13,25 @@ afterEach(() => {
 
 const deck = (path: string, project: string | null): DeckInfo => ({ path, title: path, project, slides: 1, modified: 1, size: 1, problem: null });
 
-describe("moving between cards", () => {
-  it("names the keys that move", () => {
-    expect(moveOf("ArrowDown")).toBe("down");
-    expect(moveOf("Home")).toBe("first");
-    expect(moveOf("a")).toBeNull();
+describe("the shelf", () => {
+  it("fits as many cards in a line as there is room for, and at least one", () => {
+    expect(shelfOf(1120).columns).toBe(4);
+    expect(shelfOf(700).columns).toBe(3);
+    expect(shelfOf(459).columns).toBe(1);
+    expect(shelfOf(120).columns).toBe(1);
+    expect(shelfOf(0).columns).toBe(1);
   });
 
-  it("goes by one across a row and by a whole row up and down", () => {
-    expect(nextIndex("right", 0, 7, 3)).toBe(1);
-    expect(nextIndex("left", 2, 7, 3)).toBe(1);
-    expect(nextIndex("down", 1, 7, 3)).toBe(4);
-    expect(nextIndex("up", 4, 7, 3)).toBe(1);
+  it("knows a line's height from the width alone: the picture is 16:9", () => {
+    const { columns, picture, line } = shelfOf(1120);
+    const card = (1120 - 20 * (columns - 1)) / columns;
+    expect(picture).toBe(Math.round((card * 9) / 16));
+    expect(line).toBeGreaterThan(picture + 40);
   });
 
-  it("stays at an edge, and reaches the ends", () => {
-    expect(nextIndex("left", 0, 7, 3)).toBe(0);
-    expect(nextIndex("up", 1, 7, 3)).toBe(1);
-    expect(nextIndex("right", 6, 7, 3)).toBe(6);
-    // The last row is short: down from the second column of the row above has no card under it.
-    expect(nextIndex("down", 4, 7, 3)).toBe(4);
-    expect(nextIndex("first", 5, 7, 3)).toBe(0);
-    expect(nextIndex("last", 0, 7, 3)).toBe(6);
-    expect(nextIndex("down", 0, 0, 3)).toBe(-1);
-  });
-
-  it("counts a row as the cards that share the first one's top edge", () => {
-    const at = (top: number) => ({ getBoundingClientRect: () => ({ top }) }) as unknown as Element;
-    expect(columnsOf([at(10), at(10), at(10), at(200), at(200)])).toBe(3);
-    expect(columnsOf([at(10), at(60), at(110)])).toBe(1);
-    expect(columnsOf([])).toBe(1);
+  it("puts the decks in lines, the last one as long as it is", () => {
+    expect(linesOf([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(linesOf([], 3)).toEqual([]);
   });
 });
 

@@ -171,6 +171,29 @@ fn two_runs_of_one_agent_under_one_id_are_one_session_and_one_undo() {
 }
 
 #[test]
+fn a_second_agent_in_a_chat_keeps_one_session_and_the_chats_undo_takes_back_both() {
+    let v = vault();
+    let run = |client: &str, text: &str| {
+        let mut c = Client::start_with(&v.0, client, &["--session", ULID]);
+        let made = c.call("capture", json!({"markdown": text})).unwrap();
+        made["session"].as_str().unwrap().to_owned()
+    };
+    // The chat began with another model, and the agent is started anew for every message.
+    assert_eq!(run("some-model", "Zero of the chat"), ULID);
+    let own = run("claude-code", "One of the chat");
+    assert_ne!(own, ULID);
+    assert_eq!(run("claude-code", "Two of the chat"), own);
+    assert_eq!(run("some-model", "Three of the chat"), ULID);
+    let k = Kasten::open(&v.0).unwrap();
+    let sessions = k.sessions(9).unwrap();
+    let beside = sessions.iter().find(|s| s.id == own).unwrap();
+    assert_eq!((beside.commits, beside.chat.as_deref()), (2, Some(ULID)));
+    let undone = k.undo_chat(ULID, kasten_core::Instant::now()).unwrap();
+    assert_eq!(undone.reverted.len(), 4, "{undone:?}");
+    assert!(k.search("\"of the chat\"", 9).unwrap().is_empty());
+}
+
+#[test]
 fn the_users_writing_skills_are_named_first_and_once_more_with_the_first_writing() {
     let v = vault();
     let skill = "---\ntitle: Plain words\ntype: page\ntags: [skill]\nprops:\n  Kind: skill\n  For: [pages]\n  Status: active\n---\nShort sentences.\n";

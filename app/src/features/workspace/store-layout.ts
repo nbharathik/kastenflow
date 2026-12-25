@@ -19,19 +19,20 @@ import type { Layout, Place } from "./tabs";
 import { names, type Saved } from "./saved";
 import { keep } from "./vault-window";
 
-/** How to open something: in the current tab, a new tab, a new pane
+/** How to open something: in the current tab (`here`: a plain click, which
+ * follows the page's own "Opens in"; `full`: asked for), a new tab, a new pane
  * (`split`), the pane to the right of this one (`right`), the side stack
  * (Heptabase's card column), or a peek over the view: `peek` as Settings
  * chooses, `peek-side` and `peek-center` as asked (Notion's peeks). */
-export type OpenHow = "here" | "tab" | "split" | "right" | "stack" | "peek" | "peek-side" | "peek-center";
+export type OpenHow = "here" | "full" | "tab" | "split" | "right" | "stack" | "peek" | "peek-side" | "peek-center";
 
-const HOWS: readonly OpenHow[] = ["here", "tab", "split", "right", "stack", "peek", "peek-side", "peek-center"];
+const HOWS: readonly OpenHow[] = ["here", "full", "tab", "split", "right", "stack", "peek", "peek-side", "peek-center"];
 
 /** `how` when it is a way to open, else `here`: for the editor's own link
  * kinds (`LinkHow`) and the `opens` key of a page, which share these names. */
 export const howFromName = (how: string | null | undefined): OpenHow => (HOWS.includes(how as OpenHow) ? (how as OpenHow) : "here");
 
-type ClickKeys = { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number };
+type ClickKeys = { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number; key?: string };
 
 /** The way a click asks to open: Ctrl or Cmd for a tab, Ctrl or Cmd with Alt
  * for the pane to the right, Shift for the stack, Alt for a split pane; the
@@ -46,10 +47,13 @@ export function howFrom(event: ClickKeys): OpenHow {
 }
 
 /** As `howFrom`, for a page picked in a view of many (a calendar, a
- * table, a board of cards): a plain click peeks at it, as in Notion. */
+ * table, a board of cards): a plain click opens it as Settings say for views,
+ * and beside the view while a page is open there. Enter then opens in full:
+ * the arrows and Space have shown the page beside already. */
 export function howFromView(event: ClickKeys): OpenHow {
   const how = howFrom(event);
-  return how === "here" ? "peek" : how;
+  if (how !== "here") return how;
+  return event.key === "Enter" && usePeek.getState().peek ? "full" : "peek";
 }
 
 export interface LayoutState {
@@ -88,6 +92,8 @@ export interface LayoutState {
   splitTab(paneId: string, tabId: string, beside: string): void;
   /** A browser tab went to an address: its place keeps it, with no step in its way back. */
   setWebUrl(tabId: string, url: string): void;
+  /** A search tab looks for something else: its place keeps it, with no step in its way back. */
+  setSearchQuery(tabId: string, query: string): void;
   /** A tab's place is known better now (a terminal that was started in it), with no step in its way back. */
   settlePlace(tabId: string, place: Place): void;
   openInStack(path: string): void;
@@ -226,6 +232,10 @@ export function layoutSlice(set: Set, get: Get) {
         const next = tabs.setWebUrl(get().layout, tabId, url);
         if (next !== get().layout) apply(next);
       },
+      setSearchQuery(tabId: string, query: string) {
+        const next = tabs.setSearchQuery(get().layout, tabId, query);
+        if (next !== get().layout) apply(next);
+      },
       settlePlace(tabId: string, place: Place) {
         const next = tabs.settlePlace(get().layout, tabId, place);
         if (next !== get().layout) apply(next);
@@ -278,9 +288,7 @@ export function layoutSlice(set: Set, get: Get) {
         followTyped(moves);
         const stack = get().stack.map((p) => moves.get(p) ?? p);
         if (stack.some((p, i) => p !== get().stack[i])) stackChange(stack, get().stackOpen);
-        const peek = usePeek.getState().peek;
-        const moved = peek && moves.get(peek.path);
-        if (moved) usePeek.getState().open(moved, peek.mode);
+        usePeek.getState().follow(moves);
         // Chats tied to a moved page, deck or diagram follow it (loaded on demand).
         void import("../chat/binding/moves").then((m) => m.rebindChats(moves), () => {});
       },

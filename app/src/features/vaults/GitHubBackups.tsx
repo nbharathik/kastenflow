@@ -9,6 +9,7 @@ import { Wait } from "../../ui/Wait";
 import { relativeTime } from "../../lib/dates";
 import type { RepoRow } from "../../lib/vault/backup-types";
 import { call, sentence } from "../backup/wizard/api";
+import { Words } from "../../ui/Words";
 
 const SEARCH_AFTER_MS = 300;
 
@@ -100,7 +101,7 @@ export function GitHubBackups({ chosen, onChoose }: { chosen: string | null; onC
       )}
       {load.state === "ready" && load.hasMore && (
         <button type="button" disabled={more} onClick={() => void showMore()} className="h-8 self-start rounded-lg px-3 text-13 ring-1 ring-line hover:bg-hover disabled:opacity-60">
-          {more ? "Loading…" : "Show more"}
+          <Words room="Show more">{more ? "Loading…" : "Show more"}</Words>
         </button>
       )}
     </div>

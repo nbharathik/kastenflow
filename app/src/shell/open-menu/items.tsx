@@ -4,6 +4,7 @@
 
 import { editorKeys } from "../../features/shortcuts/editor-keys";
 import { linkFor } from "../../features/workspace/links";
+import { OPENS_LABEL } from "../../features/workspace/opens";
 import { useWorkspace } from "../../features/workspace/store";
 import { noteAt } from "../../features/workspace/tree";
 import { Icon, type IconName } from "../../ui/Icon";
@@ -36,24 +37,31 @@ export function copyLink(target: OpenTarget): void {
   useWorkspace.getState().toast("Link copied");
 }
 
-/** The Open menu's items for `target`: Open, in a new tab, to the right, in
- * a side or center peek, in the side stack, and Copy link. A deck has no
- * peek, and a place that is no page has no link. */
-export function openItems(target: OpenTarget): (MenuItem | "divider")[] {
+/** The ways to open `target`, in the order and the words of Settings: full
+ * page, side peek, center peek, to the right, new tab. A deck has no peek. */
+export function waysToOpen(target: OpenTarget): MenuItem[] {
   const path = pathOf(target);
   const peeks = Boolean(path) && !isDeckTarget(target) && !path!.startsWith("#");
   return [
-    { label: "Open", icon: icon("open"), onSelect: () => openAs(target, "here") },
-    { label: "Open in new tab", icon: icon("external"), hint: editorKeys("Ctrl+click"), onSelect: () => openAs(target, "tab") },
-    { label: "Open to the right", icon: icon("split"), hint: editorKeys("Ctrl+Alt+click"), onSelect: () => openAs(target, "right") },
+    { label: OPENS_LABEL.here, icon: icon("expand"), onSelect: () => openAs(target, "full") },
     ...(peeks
       ? [
-          { label: "Open in side peek", icon: icon("peek-side"), onSelect: () => openAs(target, "peek-side") },
-          { label: "Open in center peek", icon: icon("peek-center"), onSelect: () => openAs(target, "peek-center") },
+          { label: OPENS_LABEL["peek-side"], icon: icon("peek-side"), onSelect: () => openAs(target, "peek-side") },
+          { label: OPENS_LABEL["peek-center"], icon: icon("peek-center"), onSelect: () => openAs(target, "peek-center") },
         ]
       : []),
+    { label: OPENS_LABEL.right, icon: icon("split"), hint: "Ctrl+Alt+click", onSelect: () => openAs(target, "right") },
+    { label: OPENS_LABEL.tab, icon: icon("external"), hint: "Ctrl+click", onSelect: () => openAs(target, "tab") },
+  ];
+}
+
+/** The Open menu's items for `target`: the ways to open it, the side stack,
+ * and Copy link. A place that is no page has no link. */
+export function openItems(target: OpenTarget): (MenuItem | "divider")[] {
+  return [
+    ...waysToOpen(target),
     // The stack holds pages: a view has none to put there.
-    ...(path ? [{ label: "Open in side stack", icon: icon("stack"), hint: editorKeys("Shift+click"), onSelect: () => openAs(target, "stack") }] : []),
+    ...(pathOf(target) ? [{ label: OPENS_LABEL.stack, icon: icon("stack"), hint: editorKeys("Shift+click"), onSelect: () => openAs(target, "stack") }] : []),
     ...(linkText(target) !== null ? ["divider" as const, { label: "Copy link", icon: icon("link"), onSelect: () => copyLink(target) }] : []),
   ];
 }

@@ -8,6 +8,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import { useKeyLabel, withKey } from "../features/shortcuts/store";
+import { motionKind, slide } from "../lib/flip";
 import { useShell } from "../lib/store";
 
 /** What scrolls the page in a pane. */
@@ -30,6 +31,13 @@ function held(pane: HTMLElement): Held | null {
   const { left, right } = pane.getBoundingClientRect();
   const scroller = scrollerOf(pane);
   return { left, right, top: scroller?.getBoundingClientRect().top ?? 0, scrolled: scroller?.scrollTop ?? 0 };
+}
+
+/** At its top the page takes the room of the bars that go, or gives it back: it glides there. Down from under the bars it is what is in the
+ * scroller that moves, so that nothing is seen over them. */
+function comeUpOrDown(scroller: HTMLElement, from: number): void {
+  if (Math.abs(from) < 1) return;
+  for (const el of from > 0 ? [scroller] : ([...scroller.children] as HTMLElement[]).slice(0, 40)) slide(el, [{ translate: `0 ${from}px` }, { translate: "0 0" }], "slide");
 }
 
 /** Keeps the text of `pane` where it is as focus mode comes and goes (`bare`). */
@@ -57,6 +65,7 @@ export function useHeldPlace(pane: RefObject<HTMLElement | null>, bare: boolean)
       }
       const scroller = scrollerOf(el);
       if (scroller && before.scrolled > 0) scroller.scrollTop = before.scrolled + scroller.getBoundingClientRect().top - before.top;
+      else if (scroller && motionKind() === "slide") comeUpOrDown(scroller, before.top - scroller.getBoundingClientRect().top);
     }
     if (!bare) return;
     // Another size of window is another place: the text takes the middle of it.

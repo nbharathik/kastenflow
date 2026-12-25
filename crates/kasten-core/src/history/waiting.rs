@@ -9,7 +9,8 @@ use std::path::Path;
 
 use git2::{Index, ObjectType, Oid, Repository, StatusOptions};
 
-use super::adding::GITLINK;
+use super::adding::{GITLINK, SUBMODULE};
+use super::locks::Writing;
 use super::{History, local_only};
 use crate::error::Result;
 
@@ -75,13 +76,19 @@ fn chosen_ones(repo: &Repository, root: &Path) -> Vec<String> {
     )
 }
 
-/// What git itself finds changed; a folder's path ends in a slash.
-fn told_by_git(repo: &Repository) -> std::result::Result<(Vec<String>, Vec<String>), git2::Error> {
+/// What git itself finds changed; a folder's path ends in a slash. With
+/// `remember`, git's list takes in the times of the files it had to read and
+/// found the same.
+fn told_by_git(
+    repo: &Repository,
+    remember: bool,
+) -> std::result::Result<(Vec<String>, Vec<String>), git2::Error> {
     let mut options = StatusOptions::new();
     options
         .include_untracked(true)
         .recurse_untracked_dirs(true)
-        .include_ignored(false);
+        .include_ignored(false)
+        .update_index(remember);
     let (mut paths, mut unnamed) = (Vec::new(), Vec::new());
     for entry in repo.statuses(Some(&mut options))?.iter() {
         match entry.path() {
@@ -123,12 +130,40 @@ fn by_hand(repo: &Repository, root: &Path, index: &Index) -> Vec<String> {
 impl History {
     /// Paths that differ from the last commit, ignored files aside.
     pub fn dirty(&self) -> Result<Vec<String>> {
+        self.differing(false)
+    }
+
+    /// `dirty` for the holder of the vault's write lock. In a vault that was
+    /// copied or put back from a backup, every file has another time than
+    /// git's list says, and git reads the whole vault at each look until that
+    /// list is written with the new ones.
+    pub(crate) fn dirty_and_remember(&self) -> Result<Vec<String>> {
+        self.clear_stale_locks();
+        let _writing = Writing::start(&self.root);
+        self.differing(true)
+    }
+
+    fn differing(&self, remember: bool) -> Result<Vec<String>> {
         let repo = self.repo();
         let index = Self::fresh_index(&repo)?;
         let mut out = BTreeSet::new();
-        let (told, unnamed) = match told_by_git(&repo) {
+        // Another program can hold the list: then it is only read.
+        let told = super::heal::folders_read(&repo).and_then(|()| {
+            let told = told_by_git(&repo, remember).or_else(|err| {
+                if remember {
+                    told_by_git(&repo, false)
+                } else {
+                    Err(err)
+                }
+            });
+            Ok(told?)
+        });
+        let (told, unnamed) = match told {
             Ok(told) => told,
-            Err(_) => (by_hand(&repo, &self.root, &index), Vec::new()),
+            Err(_) => {
+                self.note_unread_folders(&repo);
+                (by_hand(&repo, &self.root, &index), Vec::new())
+            }
         };
         for path in unnamed {
             self.note_left_out(&path, Some("its name is not Unicode text".to_owned()));
@@ -150,10 +185,7 @@ impl History {
         }
         for folder in pointers {
             if chosen.contains(&folder) {
-                self.note_left_out(
-                    &folder,
-                    Some("it is a Git submodule, with a history of its own".to_owned()),
-                );
+                self.note_left_out(&folder, Some(SUBMODULE.to_owned()));
             } else {
                 files_below(&repo, &self.root, &folder, &mut out);
             }

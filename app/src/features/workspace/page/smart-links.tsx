@@ -6,9 +6,9 @@
 // are, making one beside this page, and the gallery. All of that loads when
 // the menu is first opened.
 
-import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
+import { lazyNow } from "../../../lib/lazy-now";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
 import { Wait } from "../../../ui/Wait";
 import type { LinkProvider, SmartPageLink, SmartStarter } from "../../pages/editor/links";
@@ -45,7 +45,7 @@ function reading<T>(read: () => Promise<T[]>): (then: () => void) => readonly T[
 }
 
 /** The block's code loads when the first smart page is shown. */
-const LazySmartBlock = lazy(() => import("../../smart/SmartBlock").then((m) => ({ default: m.SmartBlock })));
+const LazySmartBlock = lazyNow(() => import("../../smart/SmartBlock").then((m) => m.SmartBlock));
 
 /** `page` gives the path of the page the editor is showing. */
 export function smartLinks(page: () => string): SmartLinks {
@@ -61,9 +61,7 @@ export function smartLinks(page: () => string): SmartLinks {
       const root = createRoot(host);
       root.render(
         <ViewBoundary place={spec.path}>
-          <Suspense fallback={<Wait className="py-6 text-center" label="Opening the smart page" />}>
-            <LazySmartBlock pagePath={spec.path} pageId={spec.id} title={spec.title} view={spec.view} scope={page()} />
-          </Suspense>
+          <LazySmartBlock waiting={<Wait className="py-6 text-center" label="Opening the smart page" />} pagePath={spec.path} pageId={spec.id} title={spec.title} view={spec.view} scope={page()} />
         </ViewBoundary>,
       );
       return () => root.unmount();

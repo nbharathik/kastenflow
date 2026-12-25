@@ -27,6 +27,8 @@ pub(super) struct Job {
     pub(super) session: String,
     pub(super) cancel: Arc<AtomicBool>,
     pub(super) text: String,
+    /// The chat only looks: the agent gets no tool that writes.
+    pub(super) look: bool,
     pub(super) blocks: Blocks,
 }
 
@@ -34,8 +36,10 @@ pub(super) fn failed(message: String) -> Outcome {
     Outcome {
         text: String::new(),
         session: None,
+        used: None,
         ending: Ending::Error {
             message,
+            detail: None,
             kind: crate::chat::errors::FailKind::Other,
         },
     }
@@ -71,20 +75,29 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
         session: chats_own,
         cancel,
         text,
+        look,
         blocks,
     } = job;
     let agent = setup.agent;
     let root = kasten.root().to_path_buf();
-    let server = mcp::server_for(&setup.exe, &root, chats_own);
+    let mut server = mcp::server_for(&setup.exe, &root, chats_own);
+    if *look {
+        server = mcp::looking(server);
+    }
     let (args, start, extra) = match agent {
         Agent::ClaudeCode => {
             let config = match mcp::write_claude_config(&setup.cache, &root, chat, &server) {
                 Ok(path) => path,
                 Err(err) => return failed(err),
             };
+            let args = args::claude_args(&mcp::plain(&config), session);
             (
                 args::told_too(
-                    args::claude_args(&mcp::plain(&config), session),
+                    if *look {
+                        args::claude_looks(args)
+                    } else {
+                        args
+                    },
                     blocks.line(),
                 ),
                 vec![claude::initialize_line(), claude::user_line(text)],
@@ -99,7 +112,11 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
                 text.replace("\r\n", "\n"),
                 blocks.line()
             )],
-            args::opencode_env(&server),
+            if *look {
+                args::opencode_looks(&server)
+            } else {
+                args::opencode_env(&server)
+            },
         ),
     };
     let spec = Spec {

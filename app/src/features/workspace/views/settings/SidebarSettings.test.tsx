@@ -14,11 +14,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("where links open", () => {
-  const select = () => screen.getByRole("combobox", { name: "Open links and sub-pages in" }) as HTMLSelectElement;
+  const select = () => screen.getByRole("combobox", { name: "Links and sub-pages" }) as HTMLSelectElement;
 
-  it("offers the six places, the same tab to begin with, and keeps the choice", () => {
+  it("offers the five places, the full page to begin with, and keeps the choice", () => {
     render(<PageSettings />);
-    expect([...select().options].map((o) => o.textContent)).toEqual(["The same tab", "A new tab", "To the right", "A side peek", "A center peek", "The side stack"]);
+    expect([...select().options].map((o) => o.textContent)).toEqual(["Full page", "Side peek", "Center peek", "To the right", "New tab"]);
     expect(select().value).toBe("here");
     fireEvent.change(select(), { target: { value: "right" } });
     expect(usePrefs.getState().pageLinksOpen).toBe("right");

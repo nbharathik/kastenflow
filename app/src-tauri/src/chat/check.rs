@@ -4,19 +4,21 @@
 //! will work, and one that fails fails where a chat would. For a ChatGPT
 //! sign-in the stages before the request are tried too, and the one that
 //! failed is named. It says what came back and how long it took, or why it
-//! failed in the HTTP layer's own words (status, the provider's message
-//! and what to check).
+//! failed in the HTTP layer's own words, with the technical text apart.
 
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use super::chatgpt::{Account, models};
+use super::chatgpt::{Account, models, words};
 use super::diagnostics::Stage;
+use super::errors::{FailKind, Told, outside_a_chat};
 use super::http::{HttpModel, Kind};
 use super::model::{Call, Message, Model};
-use super::offer;
+use super::threads::Profile;
+use super::toolbox::{Limits, ToolBox};
+use super::toolless;
 
 /// How long a test waits for the whole answer.
 const LIMIT: Duration = Duration::from_secs(60);
@@ -33,6 +35,9 @@ pub struct ProviderCheck {
     pub reply: String,
     /// One sentence for the person: that it works, or why not.
     pub message: String,
+    /// The technical text behind a failure (the status, the provider's own
+    /// words), shown folded.
+    pub detail: Option<String>,
     /// Where it failed, for a test that did: `signIn`, `renewal`,
     /// `modelList`, `request` or `stream`.
     pub stage: Option<Stage>,
@@ -44,13 +49,14 @@ fn millis_since(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
-fn failed(model: &str, started: Instant, stage: Stage, message: String) -> ProviderCheck {
+fn failed(model: &str, started: Instant, stage: Stage, told: Told) -> ProviderCheck {
     ProviderCheck {
         ok: false,
         model: model.to_owned(),
         millis: millis_since(started),
         reply: String::new(),
-        message,
+        message: outside_a_chat(&told.message),
+        detail: told.detail,
         stage: Some(stage),
         attempts: 0,
     }
@@ -65,29 +71,29 @@ async fn before_the_request(
     started: Instant,
 ) -> Option<ProviderCheck> {
     let http = model.client();
+    let sign_in = |why: String| Told::new(FailKind::Permission, why, "");
     let status = account.status().await;
     if let Some(why) = status.keychain_error {
-        return Some(failed(name, started, Stage::SignIn, why));
+        return Some(failed(name, started, Stage::SignIn, sign_in(why)));
     }
     if status.reauth {
-        let message = super::chatgpt::SIGN_IN_AGAIN.to_owned();
-        return Some(failed(name, started, Stage::SignIn, message));
+        let told = sign_in(super::chatgpt::SIGN_IN_AGAIN.to_owned());
+        return Some(failed(name, started, Stage::SignIn, told));
     }
     if !status.signed_in {
-        let message = super::chatgpt::SIGN_IN_FIRST.to_owned();
-        return Some(failed(name, started, Stage::SignIn, message));
+        let told = sign_in(super::chatgpt::SIGN_IN_FIRST.to_owned());
+        return Some(failed(name, started, Stage::SignIn, told));
     }
     if let Err(denied) = account.token(&http).await {
-        let message = format!("Renewing the ChatGPT sign-in failed: {}", denied.message);
-        return Some(failed(name, started, denied.stage, message));
+        return Some(failed(name, started, denied.stage, words::denied(&denied)));
     }
     // The models are listed where the requests go (api.openai.com/v1).
     let listed = format!("{}/models", model.url().trim_end_matches("/responses"));
     match models::list(account, &http, &listed).await {
         Ok(_) => None,
         Err(why) => {
-            let message = format!("Listing the models failed: {why}");
-            Some(failed(name, started, Stage::ModelList, message))
+            let told = why.and("While listing the models");
+            Some(failed(name, started, Stage::ModelList, told))
         }
     }
 }
@@ -104,30 +110,47 @@ pub async fn check(model: &HttpModel, name: &str) -> ProviderCheck {
     }
     let messages = [Message::User("Reply with the one word OK.".to_owned())];
     // The very list a chat sends: a server that refuses it would refuse every chat.
-    let tools = offer::tools(&messages);
+    model.try_tools_again();
+    let caps = super::capabilities::of(model);
+    let profile = Profile::of(&caps);
+    let limits = Limits {
+        count: profile.most_tools,
+        window: profile.window,
+    };
+    let tools = ToolBox::new(&messages, limits, false);
     let call = Call {
         system: "You are answering a connection test. Reply with one word and call no tool.",
         messages: &messages,
-        tools: &tools,
+        tools: tools.sent(),
     };
+    let bare = Call { tools: &[], ..call };
     let cancel = AtomicBool::new(false);
-    let answer = tokio::time::timeout(LIMIT, model.reply(&call, &|_| {}, &cancel)).await;
+    let ask = async {
+        match model.reply(&call, &|_| {}, &cancel).await {
+            // It answers, only without tools: as a chat would, asked again so.
+            Err(_) if !model.takes_tools() => model.reply(&bare, &|_| {}, &cancel).await,
+            answer => answer,
+        }
+    };
+    let answer = tokio::time::timeout(LIMIT, ask).await;
     let millis = millis_since(started);
     let outcome = model.last_outcome();
     let attempts = outcome.as_ref().map_or(1, |o| o.attempts);
-    let (ok, reply, message, stage) = match answer {
+    let (ok, reply, message, detail, stage) = match answer {
         Err(_) => (
             false,
             String::new(),
             format!(
-                "No answer from {name} within a minute. The server may be busy, or the model still loading"
+                "“{name}” did not answer within a minute. It may still be loading: try again in a moment."
             ),
+            None,
             Some(Stage::Stream),
         ),
         Ok(Err(failure)) => (
             false,
             String::new(),
-            failure.message,
+            outside_a_chat(&failure.message),
+            failure.detail,
             Some(outcome.map_or(Stage::Request, |o| o.stage)),
         ),
         Ok(Ok(reply)) => {
@@ -141,7 +164,15 @@ pub async fn check(model: &HttpModel, name: &str) -> ProviderCheck {
             (
                 true,
                 text,
-                format!("{name} answered in {seconds:.1} s{tries}"),
+                if model.takes_tools() {
+                    format!("{name} answered in {seconds:.1} s{tries}")
+                } else {
+                    format!(
+                        "{name} answered in {seconds:.1} s{tries}. {}",
+                        toolless::NOTICE
+                    )
+                },
+                None,
                 None,
             )
         }
@@ -152,6 +183,7 @@ pub async fn check(model: &HttpModel, name: &str) -> ProviderCheck {
         millis,
         reply,
         message,
+        detail,
         stage,
         attempts,
     }

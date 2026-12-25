@@ -1,9 +1,10 @@
 // The edge of a panel that sets its width, as a window splitter: drag it,
 // or focus it and use the arrow keys (with Shift for bigger steps, Home and
 // End for the limits). A double-click goes back to the usual width. The
-// width follows the pointer while dragging and is kept when it lets go.
+// width follows the pointer while dragging and is kept when it lets go;
+// Escape puts it back.
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 interface Props {
   label: string;
@@ -32,14 +33,20 @@ export function ResizeHandle({ label, edge, width, min, max, initial, onChange, 
     onChange(next);
     onCommit(next);
   };
+  /** What stops listening for Escape. */
+  const quiet = useRef(() => {});
   const end = (el: HTMLElement) => {
     const done = drag.current;
     if (!done) return;
     drag.current = null;
+    quiet.current();
     el.classList.remove("is-dragging");
     document.body.classList.remove("kasten-resizing");
     onCommit(done.last);
   };
+
+  // The panel may go away under the pointer.
+  useEffect(() => () => quiet.current(), []);
 
   return (
     <div
@@ -58,7 +65,20 @@ export function ResizeHandle({ label, edge, width, min, max, initial, onChange, 
         e.currentTarget.setPointerCapture?.(e.pointerId);
         e.currentTarget.classList.add("is-dragging");
         document.body.classList.add("kasten-resizing");
-        drag.current = { x: e.clientX, width, last: width };
+        const start = { x: e.clientX, width, last: width };
+        drag.current = start;
+        const el = e.currentTarget;
+        const onKey = (key: KeyboardEvent) => {
+          if (key.key !== "Escape") return;
+          key.preventDefault();
+          key.stopPropagation();
+          start.last = start.width;
+          onChange(start.width);
+          end(el);
+        };
+        quiet.current();
+        window.addEventListener("keydown", onKey, true);
+        quiet.current = () => window.removeEventListener("keydown", onKey, true);
       }}
       onPointerMove={(e) => {
         const start = drag.current;

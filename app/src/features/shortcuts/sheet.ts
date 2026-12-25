@@ -58,6 +58,7 @@ const LISTS: KeyLine[] = [
   ["Ctrl+A", "Pick all in sight"],
   ["Esc", "Let go of what is picked, then the page beside"],
   ["Del", "Move to the trash"],
+  ["F3", "In Search: the next hit, and with Shift the one before"],
 ];
 const LIST_LETTERS: KeyLine[] = [
   ["J K", "Move"],
@@ -105,7 +106,7 @@ export function spotOf(place: Place, focus: Element | null = null): Spot | null 
   if (place.view === "boards") return place.path ? "board" : "list";
   if (place.view === "slides") return place.path ? "deck" : "list";
   if (place.view === "chat") return "chat";
-  return ["inbox", "library", "tasks", "trash", "tags", "overview", "highlights", "collections", "projects", "references", "reviews", "published", "skills", "agents"].includes(place.view) ? "list" : null;
+  return ["inbox", "library", "tasks", "trash", "tags", "overview", "highlights", "collections", "projects", "references", "reviews", "published", "skills", "agents", "search"].includes(place.view) ? "list" : null;
 }
 
 // Not Cmd on a Mac, whose Cmd+Space is the system's.

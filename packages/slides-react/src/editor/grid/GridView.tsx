@@ -1,20 +1,23 @@
 import { type CSSProperties, type JSX, type KeyboardEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 
 import { dispatchKey } from "../commands/index.ts";
+import { keptLists } from "../filmstrip/kept-lists.ts";
 import { DragBadge } from "../filmstrip/DragBadge.tsx";
 import { collapseSelection, jumpShown, selectEvery, stepShown } from "../filmstrip/keys.ts";
 import { openSlideMenu, pickSlide } from "../filmstrip/picking.ts";
-import { type Spot, planMove, useReorder } from "../filmstrip/reorder.ts";
+import { type Drop, type Spot, useReorder } from "../filmstrip/reorder.ts";
 import { useImageUrl, useThumbDeck } from "../filmstrip/SlideThumb.tsx";
 import { nearWindow, useScrollWindow } from "../filmstrip/useScrollWindow.ts";
+import { useLeaveView } from "../filmstrip/leave-view.ts";
 import type { EditorSession } from "../session/session.ts";
 import type { EditorUi } from "../ui-state.ts";
 import { useEditorValue } from "../useEditor.ts";
 import { useElementSize } from "../useElementSize.ts";
 import { useNews } from "../../use-kept.ts";
 import "./grid.css";
-import { GAP_X, GAP_Y, OUTER_W, PAD, geometryOf, lineAt, spotAt, tileAt } from "./layout.ts";
+import { GAP_X, GAP_Y, OUTER_W, PAD, geometryOf, gridShifts, spotAt, tileAt } from "./layout.ts";
 import { Tile, type TileHandlers } from "./Tile.tsx";
+import { useTileMotion } from "./tile-motion.ts";
 
 /** Thumbnails are drawn this far (in pixels) beyond the window on either side, so scrolling meets them ready. */
 const AHEAD = 500;
@@ -30,6 +33,7 @@ export function GridView({ session, ui }: { session: EditorSession; ui: EditorUi
   const selection = useEditorValue(session, (state) => state.slideSelection);
   const scroller = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
+  useLeaveView(scroller);
   const width = useElementSize(scroller).w;
   const viewport = useScrollWindow(scroller);
   const prefix = useId();
@@ -54,8 +58,27 @@ export function GridView({ session, ui }: { session: EditorSession; ui: EditorUi
   );
   // The slides in the hand are copies of their thumbnails, held under the pointer as in the filmstrip.
   const frameOf = useCallback((id: string) => grid.current?.querySelector<HTMLElement>(`[data-slide="${id}"] .ks-gv-frame`) ?? null, []);
-  const reorder = useReorder({ session, locate, scroller, frameOf });
+  const landing = useRef<Drop | null>(null);
+  const onDrop = useCallback((drop: Drop) => {
+    landing.current = drop;
+  }, []);
+  const reorder = useReorder({ session, locate, scroller, frameOf, onDrop });
   const { drag } = reorder;
+  // With slides in the hand over the grid the others make room, as the rows of the filmstrip do.
+  const shifts = useMemo(() => (drag?.spot ? gridShifts(order, drag.ids, drag.spot.gap, geometry, drag.copy) : null), [order, geometry, drag]);
+  useTileMotion(grid, order, geometry, shifts, landing, drag !== null);
+
+  // ---- the place in the grid, kept for when it is shown again
+
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const lists = keptLists(ui);
+    if (lists.gridScroll > 0) element.scrollTop = lists.gridScroll;
+    const onScroll = () => void (lists.gridScroll = element.scrollTop);
+    element.addEventListener("scroll", onScroll, { passive: true });
+    return () => element.removeEventListener("scroll", onScroll);
+  }, [ui]);
 
   // ---- following the shown slide
 
@@ -75,7 +98,9 @@ export function GridView({ session, ui }: { session: EditorSession; ui: EditorUi
     const to = from + geometry.tileHeight;
     if (from < element.scrollTop + PAD / 2) element.scrollTop = Math.max(0, from - PAD);
     else if (to > element.scrollTop + room - PAD / 2) element.scrollTop = to - room + PAD;
-  }, [shown, order, geometry]);
+    // Kept at once: an effect that runs again before the scroll is told of would put the grid back where it was.
+    keptLists(ui).gridScroll = element.scrollTop;
+  }, [shown, order, geometry, ui]);
 
   // Select all, from the Edit menu or a right click, takes every slide of the grid.
   useEffect(() => ui.areas.register("slides", () => selectEvery(session, latest.current.order)), [ui, session]);
@@ -126,7 +151,9 @@ export function GridView({ session, ui }: { session: EditorSession; ui: EditorUi
       stop();
       handlers.open(session.state.slideId);
     } else if (event.key === "Escape") {
-      if (collapseSelection(session)) stop();
+      // Several slides picked go back to one first; the next Escape goes back to the slide.
+      stop();
+      if (!collapseSelection(session)) ui.setView("edit");
     } else if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (event.key.toLowerCase() === "a" || event.code === "KeyA")) {
       stop();
       selectEvery(session, order);
@@ -154,8 +181,7 @@ export function GridView({ session, ui }: { session: EditorSession; ui: EditorUi
     "--gv-frame": `${geometry.frameHeight}px`,
   } as CSSProperties;
   const chosen = new Set(selection);
-  const moving = drag ? new Set(drag.ids) : null;
-  const line = drag?.spot && planMove(order, drag.ids, drag.spot.gap).changed ? lineAt(drag.spot, order.length, geometry) : null;
+  const moving = drag && !drag.copy ? new Set(drag.ids) : null;
 
   return (
     <div
@@ -177,7 +203,7 @@ export function GridView({ session, ui }: { session: EditorSession; ui: EditorUi
     >
       <div
         ref={grid}
-        className={`ks-gv-grid${drag ? " is-dragging" : ""}`}
+        className={`ks-gv-grid${drag ? " is-dragging" : ""}${drag?.spot ? " is-shifted" : ""}`}
         style={sizes}
       >
         {deck.slides.map((slide, index) => (
@@ -197,7 +223,6 @@ export function GridView({ session, ui }: { session: EditorSession; ui: EditorUi
             handlers={handlers}
           />
         ))}
-        {line ? <div className="ks-gv-drop" style={{ left: line.left, top: line.top, height: geometry.frameHeight }} aria-hidden="true" /> : null}
       </div>
       <DragBadge drag={drag} badge={reorder.badge} />
     </div>
