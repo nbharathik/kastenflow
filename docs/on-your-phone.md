@@ -15,12 +15,13 @@ and once your notes are on the phone they open without a connection too.
 - [Sign out](#sign-out)
 - [When something does not work](#when-something-does-not-work)
 
-To see it first, open the page and choose **Look around with sample notes**. That needs no
-account.
+The page is at [nbharathik.github.io/kastenflow/app](https://nbharathik.github.io/kastenflow/app/).
+To see it first, choose **Look around with sample notes** there. That needs no account.
 
 ## What you need
 
-On your computer, turn on GitHub sync in KastenFlow's Settings. It keeps a copy of your notes
+On your computer, turn on GitHub sync in KastenFlow under Settings → Backup and sync
+([how](backup.md#set-it-up)). It keeps a copy of your notes
 in a private repository of your own and brings in what you write on your phone.
 
 A repository is a folder on GitHub. A private one is seen only by you and by people you invite.

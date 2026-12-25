@@ -52,7 +52,7 @@ export class BoardWords {
 
   /** `changed` is told when what is not in the file is another. */
   constructor(
-    private readonly path: string,
+    private path: string,
     private readonly title: () => string,
     private readonly changed: () => void = () => {},
   ) {}
@@ -162,6 +162,14 @@ export class BoardWords {
     if (body.trim() !== "") keepWords(this.path, { body, base: "", id: null, title: this.title(), words: true, at: Date.now() });
     else if (this.stored) keepUnsaved(this.path, null);
     this.stored = body.trim() !== "";
+  }
+
+  /** The board has another path: what is kept for it on this computer goes there. */
+  moveTo(path: string): void {
+    if (this.stored) keepUnsaved(this.path, null);
+    this.stored = false;
+    this.path = path;
+    if (this.any) this.store();
   }
 
   private key(change: BoardChange): string {

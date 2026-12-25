@@ -86,6 +86,17 @@ guides; they are never shown when presenting or exported. All of these are
 optional and left out when empty, so a deck written before them opens unchanged.
 `set_header_footer` and `set_guides` change them.
 
+`present.talkDay` is the day the deck is given as a talk: `day` (`YYYY-MM-DD`), and, each
+only when it is known, `time` (`HH:MM` on 24 hours), `minutes` (how long there is, 1 to
+600), `place` and `audience`. `first` is there in a talk that is given again: the id of
+the deck it was given from first, so that the decks of one talk can be shown together.
+`handIn` is a file somebody asked for: its name (`file`, with the ending), the last day
+(`by`), and once it was made when that was (`at`) and what the deck was then (`mark`, in
+the host's own words, to tell whether it changed since). `set_present` with a `talkDay`
+replaces it, keeping the fields a build does not know; one with an empty `day` takes it
+away. It is this deck's alone: a duplicate, a deck made from a template and a template
+made of the deck start without it, and replacing a deck's content keeps it.
+
 A picture's `style` may hold `adjust` (`brightness`, `contrast`, `saturation`
 from -1 to 1, `greyscale`, `blur`) and `maskShape` (a preset shape name). A table
 may hold `tableStyle` (`preset`, `bandedRows`, `firstColumn`, `lastRow`) and a
@@ -972,5 +983,7 @@ operation can be undone exactly.
   a picture, and keeps both fields and writes them back.
 - **talk** (added without a new version): the page a slide was made from. An older build keeps the
   field it does not know and writes it back.
+- **talkDay** (added without a new version): the day the deck is given as a talk, in `present`. An
+  older build keeps the field it does not know and writes it back.
 - **x-script** (added without a new version): the mark on a slide that a saved script made. An
   older build keeps the field it does not know and writes it back.

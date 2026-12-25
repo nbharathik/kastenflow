@@ -6,7 +6,7 @@ use std::fs;
 use std::sync::Arc;
 
 use super::fetch::{self, Answer, Validators};
-use super::refresh::wanted;
+use super::refresh::{finish_with, wanted};
 use super::service::*;
 use super::store::{Entry, Meta, Store};
 use super::test_server::{Reply, client, ok, run, serve};
@@ -471,4 +471,26 @@ fn asking_for_events_covers_several_calendars_in_order() {
     assert!(events(&store, &cal, "2026-10-12", "2026-10-11", None).is_err());
     let json = serde_json::to_value(&found.events[0]).unwrap();
     assert!(json["calendar"].is_string() && json["title"] == "Theirs" && json["allDay"] == false);
+}
+
+#[test]
+fn an_attempt_is_noted_before_the_feed_is_read() {
+    let (store, cal) = fresh("noted");
+    let (base, server) = feed_server(1);
+    let url = format!("{base}/{SECRET}/basic.ics");
+    let made = subscribe(&store, &cal, "Work", &url, 1_000).unwrap();
+    server.join().unwrap();
+    let answer = Ok(Answer::Fresh {
+        text: GOOGLE.into(),
+        validators: Validators::default(),
+    });
+    // What is on the disk while the feed is read is all a start after a crash would find.
+    let read = |_: &str| {
+        let meta = store.meta(&made.id);
+        assert_eq!((meta.checked, meta.updated), (Some(9_000), Some(1_000)));
+        let entry = store.entry(&made.id).unwrap();
+        assert!(!wanted(&entry, &meta, 9_060, Refresh::Due));
+        Err("it could not be read".to_owned())
+    };
+    assert!(finish_with(&store, &cal, &made.id, answer, 9_000, &read).unwrap());
 }
