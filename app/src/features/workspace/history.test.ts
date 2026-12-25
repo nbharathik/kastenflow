@@ -191,6 +191,14 @@ describe("What Back keeps", () => {
     expect(reopenTab(l)).toBe(l);
   });
 
+  it("pins the tab a pinned one comes back to, when its page is open there already", () => {
+    let l = openTab(split(initialLayout(), page("a.md")), page("b.md"));
+    const pane = focusedPane(l);
+    l = closePane(togglePin(l, pane.id, pane.active), pane.id);
+    l = reopenTab(openTab(l, page("b.md")));
+    expect(focusedPane(l).tabs.map((t) => [t.place.path ?? t.place.view, t.pinned])).toEqual([["b.md", true], ["home", false]]);
+  });
+
   it("reads a layout saved by an earlier version: steps in one tab, closed tabs as places", () => {
     const saved = JSON.parse(
       JSON.stringify({

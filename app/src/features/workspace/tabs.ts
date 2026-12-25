@@ -166,7 +166,7 @@ export function takenFrom(pane: Pane, tabId: string): Pane {
   return { ...pane, tabs, active: pane.active === tabId ? tabs[Math.min(index, tabs.length - 1)]!.id : pane.active };
 }
 
-/** Reopens the last closed tab in the focused pane, with its way back and forward, or selects a tab there that shows its place. */
+/** Reopens the last closed tab in the focused pane, with its way back and forward, or selects a tab there that shows its place, which is pinned then if the closed one was. */
 export function reopenTab(layout: Layout): Layout {
   const last = layout.closed.at(-1);
   if (!last) return layout;
@@ -174,7 +174,8 @@ export function reopenTab(layout: Layout): Layout {
   const from = activeTab(pane);
   const tab = reopened(last, from);
   const closed = layout.closed.slice(0, -1);
-  if (pane.tabs.some((t) => samePlace(t.place, tab.place))) return { ...openTab(layout, tab.place), closed };
+  const twin = pane.tabs.find((t) => samePlace(t.place, tab.place));
+  if (twin) return { ...openTab(tab.pinned && !twin.pinned ? togglePin(layout, pane.id, twin.id) : layout, tab.place), closed };
   return { ...withPane(layout, pane.id, (p) => ({ ...p, tabs: after(p, from.id, tab), active: tab.id })), closed };
 }
 
