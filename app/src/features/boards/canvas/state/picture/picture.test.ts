@@ -9,6 +9,7 @@ import { drawBoard } from "./draw";
 import { DARK, LIGHT, mix } from "./look";
 import { sceneOf } from "./part";
 import { pdfOf } from "./pdf";
+import { wordsOf } from "./pdf-words";
 import { fitting, markdownLines, measurer, wrap } from "./words";
 
 const node = (patch: Partial<BoardNode> & { id: string }): BoardNode => ({ kind: "text", x: 0, y: 0, width: 200, height: 100, ...patch });
@@ -69,12 +70,26 @@ describe("the PDF", () => {
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
     const page = { jpeg, pixels: { width: 20, height: 10 }, points: { width: 7.5, height: 3.75 } };
     const text = new TextDecoder("latin1").decode(pdfOf("Plän", [page, page]));
-    expect(text).toContain("/Count 2 /Kids [4 0 R 7 0 R]");
+    expect(text).toContain("/Count 2 /Kids [8 0 R 11 0 R]");
     expect(text).toContain("<FEFF0050006c00e4006e>");
     const table = Number(/startxref\n(\d+)/.exec(text)![1]);
     expect(text.slice(table, table + 4)).toBe("xref");
     const starts = [...text.slice(table).matchAll(/^(\d{10}) 00000 n /gm)].map((m) => Number(m[1]));
-    expect(starts).toHaveLength(9);
+    expect(starts).toHaveLength(13);
     starts.forEach((at, i) => expect(text.slice(at).startsWith(`${i + 1} 0 obj`)).toBe(true));
+  });
+
+  it("has the words of the picture where they are drawn, in any language", () => {
+    const svg = draw({ of: "all" });
+    const words = wordsOf(svg, 0.5, measure);
+    expect(words.map((w) => w.text)).toContain('Buy <clay> & "glaze"');
+    const later = words.find((w) => w.text === "Later")!;
+    // The middle of the shape, half as large as on the board.
+    const { frame } = sceneOf(doc, { of: "all" })!;
+    expect(later.x + later.width / 2).toBeCloseTo((1000 - frame.x) * 0.5, 0);
+    expect(later.y).toBeGreaterThan(0);
+    const text = new TextDecoder("latin1").decode(pdfOf("Plan", [{ jpeg: new Uint8Array(1), pixels: { width: 1, height: 1 }, points: { width: 9, height: 9 }, words: [{ ...later, text: "日本" }] }]));
+    expect(text).toContain("<65e5672c> Tj");
+    expect(text).toContain("3 Tr");
   });
 });

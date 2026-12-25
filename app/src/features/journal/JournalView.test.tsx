@@ -90,6 +90,16 @@ describe("journal", () => {
     await expect.poll(async () => (await vault.read(journalPath(today))).text).toContain("First thought, and the next");
   });
 
+  it("says where the journal begins only under its first day", async () => {
+    const days = await openJournal();
+    // The list goes back further than the first page, two days ago.
+    expect(within(days).queryByText("The first day of this journal")).toBeNull();
+    cleanup();
+    const first = dayFrom(-25);
+    vault = new MemoryVault({ ...SEED, [journalPath(first)]: `---\ntitle: "${first}"\ntype: journal\n---\nBegun.\n` });
+    expect(within(await openJournal()).getByText("The first day of this journal")).toBeTruthy();
+  });
+
   it("puts the cursor below what today's template wrote, not among its words", async () => {
     vault = new MemoryVault({ ...SEED, "templates/journal.md": '---\ntitle: "{{date}}"\ntype: journal\n---\n# Morning\n\n## Evening\n' });
     await openJournal();
