@@ -38,6 +38,7 @@ mod settle;
 mod specs;
 mod steps;
 mod store;
+mod talk_pages;
 mod template;
 #[cfg(test)]
 mod tests;
@@ -55,7 +56,7 @@ pub use scripts::{DESIGN_FILE, RESUME_FILE, is_script_name};
 pub use session::Agent;
 pub use specs::{ToolSpec, tools};
 pub use store::{
-    AssetInfo, Compare, DeckInfo, DeckText, DiagramPicture, Draw, Drawn, GeneratorDrawn,
+    AgentPage, AssetInfo, Compare, DeckInfo, DeckText, DiagramPicture, Draw, Drawn, GeneratorDrawn,
     GeneratorJob, Imported, Saved, ScriptJob, ScriptRan, Store, StoreError, StoreResult,
     StoredScript, Written,
 };

@@ -212,7 +212,7 @@ have selected in the app right now.
 | `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. |
 | `project_outline` | no | A whole project in one call: its state and its pages as a tree, with their headings and open to-dos. |
 | `create_project` | yes | Starts a new project, empty or from a setup. |
-| `save_project_setup` | yes | Saves a project as a setup new projects can start from; waits for your review. |
+| `save_project_setup` | yes | Saves a project as a setup new projects can start from: its pages, and the whiteboards, decks and diagrams the agent names; waits for your review. |
 | `set_project_state` | yes | Sets a project's status, health, next action and review days, checked first. |
 | `update_tag_schema` | yes | Proposes a tag's schema: colour, properties (including formula properties) and views; always waits for review. |
 | `rename_tag` | yes | Gives a tag another name in every note and place that has it, or merges it into another tag. Always waits for review. |
@@ -343,8 +343,9 @@ server offers them; each has its own description in the server's list.
   `search_assets`, `lint_deck`
 - **Make:** `create_deck` (from a Markdown outline), `build_deck` (a whole deck from one checked
   spec: slots, a ready-made design, a table, a chart or a picture, and notes for each slide, written
-  as one change), `deck_from_note` (a deck from one of your notes), `import_pptx`, and
-  `slides_help` (the order of work). `create_deck` and `build_deck` answer with a small picture of
+  as one change), `deck_from_note` (a deck from one of your notes, or from up to 20 of them with
+  `notes`: a section slide opens each, and an agent that may not read one of them gets no deck),
+  `import_pptx`, and `slides_help` (the order of work). `create_deck` and `build_deck` answer with a small picture of
   every slide when something can draw it (`picture: false` turns it off) and with what the check
   found. The designs are agenda, steps, timeline, comparison, two-by-two, team, quote and key-number
 - **Slides:** `add_slide`, `duplicate_slide`, `delete_slides`, `reorder_slides`, `move_slides`,
@@ -362,6 +363,11 @@ server offers them; each has its own description in the server's list.
   `transform_elements`, `delete_elements`, `reorder_elements`, `group_elements`,
   `ungroup_element`, `duplicate_elements`, `align_elements`, `distribute_elements`,
   `expand_composite`, `replace_all`, `set_logo`
+- **Decks made from a page:** `get_deck` says which slides are older than the page they were made
+  from, and which of its sections have no slide yet. The assistant brings the untouched ones up to date
+  and adds the new ones with one step of `update_elements`, `update_talk_slides`, which reads the page
+  itself. It cannot replace a slide you changed or take one out: you decide about those in the editor.
+  Of a page that cannot be read it is told only that it has changed or cannot be read
 - **Steps and motion:** `set_steps`, `set_slide_steps`, `set_transition`, `set_morph`
 - **Files:** `add_asset`, `export` (PowerPoint, or a PNG picture of each slide drawn by the app;
   PDF and HTML are File, Export in the editor), `trash_deck` (always waits for review)

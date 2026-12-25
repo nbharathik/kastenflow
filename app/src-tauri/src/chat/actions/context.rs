@@ -11,7 +11,7 @@ use serde::Deserialize;
 use super::parse::{Action, Need, Place, Writes};
 use crate::chat::ContextChip;
 use crate::chat::context::{Excerpt, Part, assemble, attr, chip_parts, cut, fence_tags, quoted};
-use crate::chat::write_prompt::{AROUND, MOST, head, tail};
+use crate::chat::write_prompt::{AROUND, MOST, head, skills_for_pages, tail};
 
 /// The tags the pieces are sent in; their own text never closes one.
 const FRAMES: [&str; 14] = [
@@ -85,6 +85,14 @@ pub fn system(action: &Action) -> &'static str {
         Writes::None => ANSWER_SYSTEM,
         Writes::Insert if action.places.contains(&Place::Latex) => LATEX_INSERT_SYSTEM,
         Writes::Insert | Writes::Propose => INSERT_SYSTEM,
+    }
+}
+
+/// The user's own skills, for an action that writes in a page.
+pub fn skills(kasten: &Kasten, action: &Action) -> String {
+    match system(action) {
+        INSERT_SYSTEM => skills_for_pages(kasten),
+        _ => String::new(),
     }
 }
 

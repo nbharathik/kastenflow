@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use super::store::{
-    AssetInfo, Compare, DeckInfo, DeckText, DiagramPicture, Draw, Drawn, GeneratorDrawn,
+    AgentPage, AssetInfo, Compare, DeckInfo, DeckText, DiagramPicture, Draw, Drawn, GeneratorDrawn,
     GeneratorJob, Saved, ScriptJob, ScriptRan, Store, StoreError, StoreResult, StoredScript,
     Written,
 };
@@ -30,6 +30,8 @@ pub struct MemoryStore {
     pub assets: BTreeMap<String, Vec<u8>>,
     pub files: BTreeMap<String, Vec<u8>>,
     pub exports: BTreeMap<String, Vec<u8>>,
+    /// The pages `page` answers with, by path.
+    pub pages: BTreeMap<String, AgentPage>,
     pub trashed: Vec<(String, String)>,
     /// The picture `draw` answers with; without one, drawing is not available.
     pub picture: Option<Drawn>,
@@ -120,6 +122,10 @@ impl Store for MemoryStore {
                 }
             })
             .collect())
+    }
+
+    fn page(&mut self, path: &str, _id: Option<&str>) -> Option<AgentPage> {
+        self.pages.get(path).cloned()
     }
 
     fn read(&mut self, name: &str) -> StoreResult<DeckText> {

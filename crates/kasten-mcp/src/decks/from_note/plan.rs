@@ -310,28 +310,71 @@ pub(super) fn of_deck(source: &Source, path: &str, linked: bool) -> Result<Plan,
             }
             seen.push(target.clone());
             let other = of_note(source, &target, LINKED_SLIDES)?;
-            let lines = if other.lead.is_empty() {
-                Vec::new()
-            } else {
-                vec![format!("- {}", first_sentence(&other.lead, 150))]
-            };
-            plan.slides.push(Planned {
-                title: other.title.clone(),
-                lines,
-                notes: other.lead.clone(),
-                layout: Some("section"),
-                ..Planned::default()
-            });
+            plan.slides.push(opening(&other));
             plan.slides.extend(other.slides);
             plan.warnings.extend(other.warnings);
             plan.from.push(target);
         }
     }
+    cut_to_size(&mut plan);
+    Ok(plan)
+}
+
+/// The slide that opens a note's part of a deck: its title, and the first sentence of what it says before its first heading.
+fn opening(note: &NotePlan) -> Planned {
+    let lines = if note.lead.is_empty() {
+        Vec::new()
+    } else {
+        vec![format!("- {}", first_sentence(&note.lead, 150))]
+    };
+    Planned {
+        title: note.title.clone(),
+        lines,
+        notes: note.lead.clone(),
+        layout: Some("section"),
+        ..Planned::default()
+    }
+}
+
+/// Keeps what a deck has room for, and says so when that is not all.
+fn cut_to_size(plan: &mut Plan) {
     if plan.slides.len() > MOST_SLIDES - 1 {
         plan.warnings.push(format!(
             "The deck has room for {MOST_SLIDES} slides; the rest of the note was left out."
         ));
         plan.slides.truncate(MOST_SLIDES - 1);
     }
+}
+
+/// What a deck of these notes is called: the note's own title for one, their project's for several of one project, else the first one's.
+pub(super) fn name_of(source: &Source, paths: &[String]) -> Result<String, String> {
+    let mut metas = Vec::with_capacity(paths.len());
+    for path in paths {
+        metas.push(source.read(path).map_err(|e| e.to_string())?.meta);
+    }
+    let first = metas.first().ok_or("There is no note to name it after.")?;
+    let shared = first.project.as_ref().filter(|project| {
+        metas.len() > 1 && metas.iter().all(|m| m.project.as_ref() == Some(project))
+    });
+    // A project whose page cannot be read gives no name.
+    let project = shared.and_then(|p| source.read(&format!("projects/{p}/_project.md")).ok());
+    let title = project.as_ref().map_or(&first.title, |p| &p.meta.title);
+    Ok(title.trim().to_owned())
+}
+
+/// The deck for several notes: each opens with a slide that names it.
+pub(super) fn of_several(source: &Source, paths: &[String]) -> Result<Plan, String> {
+    let mut plan = Plan {
+        title: name_of(source, paths)?,
+        from: paths.to_vec(),
+        ..Plan::default()
+    };
+    for path in paths {
+        let note = of_note(source, path, MOST_SLIDES - 1)?;
+        plan.slides.push(opening(&note));
+        plan.slides.extend(note.slides);
+        plan.warnings.extend(note.warnings);
+    }
+    cut_to_size(&mut plan);
     Ok(plan)
 }

@@ -1,7 +1,7 @@
 // A project as a card in the gallery. A button under the text (so the keyboard
-// and screen readers have something to land on) opens the overview, and so does
+// and screen readers have something to land on) opens the project, and so does
 // a click anywhere on the card that is not a button of its own; the next
-// action, "Project page" and "…" sit over it. Only the card that has the list's
+// action, "Overview" and "…" sit over it. Only the card that has the list's
 // tab stop puts its buttons in the tab order: the arrow keys move between
 // cards, so Tab does not have to walk through every one.
 
@@ -26,18 +26,18 @@ export interface ItemProps {
   actions: CardActions;
 }
 
-/** The invisible button under a card or row. */
+/** The invisible button under a card. */
 export function hitProps(s: ProjectSummary, tab: boolean) {
   return {
     "data-card": s.folder,
     tabIndex: tab ? 0 : -1,
     "aria-label": `Open ${s.title}`,
-    title: "Open the overview",
+    title: "Open the project",
     onClick: (event: MouseEvent) => openFrom(s, event),
   };
 }
 
-/** What a click, a middle click and a right-click on the card or row (not on a button in it) do. */
+/** What a click, a middle click and a right-click on the card (not on a button in it) do. */
 export function itemProps(s: ProjectSummary, actions: CardActions) {
   const onButton = (event: MouseEvent) => (event.target as HTMLElement).closest("button") !== null;
   return {
@@ -47,7 +47,7 @@ export function itemProps(s: ProjectSummary, actions: CardActions) {
     onAuxClick: (event: MouseEvent) => {
       if (event.button !== 1 || onButton(event)) return;
       event.preventDefault();
-      openOverviewOf(s, "tab");
+      openPageOf(s, "tab");
     },
     onContextMenu: (event: MouseEvent) => {
       event.preventDefault();
@@ -87,8 +87,8 @@ export const ProjectCard = memo(function ProjectCard({ s, now, pinned, tab, acti
             <span>{activityText(s.latest, now)}</span>
             <span>{contentsText(s)}</span>
           </span>
-          <button type="button" className="ui-btn is-quiet is-sm kasten-hub-page-link" tabIndex={tab ? 0 : -1} aria-label={`Project page of ${s.title}`} onClick={(event: MouseEvent) => openPageOf(s, howFrom(event))}>
-            Project page
+          <button type="button" className="ui-btn is-quiet is-sm kasten-hub-page-link" tabIndex={tab ? 0 : -1} aria-label={`Overview of ${s.title}`} onClick={(event: MouseEvent) => openOverviewOf(s, howFrom(event))}>
+            Overview
           </button>
         </div>
       </div>

@@ -5,21 +5,28 @@ import type { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
 import { Selection } from "@milkdown/kit/prose/state";
-import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { Arrivals } from "../markdown/arrivals";
 import { rebaseSnapshot, saveMarkdown, type Loaded } from "../markdown/lossless";
 import { loadedBlocks, type LoadedBlock } from "../markdown/marked-blocks";
+import { SaveMemory } from "../markdown/memory";
 import { loadFolds } from "./blocks/folds";
+import { rememberText } from "./columns/known-text";
+import { rememberColumns } from "./columns/write";
 import { giveUndo, keepUndo, takeUndo } from "./kept-undo";
 import { milkdownCodec, topLevel } from "./milkdown-codec";
 import { parsed } from "./parsed";
+import { wholePage } from "./paste-big";
+import { hearsPastes } from "./paste-note";
+import { quickWords } from "./quick-words";
 import { LOAD_META, TAKE_META } from "./sections/key";
 import { shownBlocks, takeIn } from "./take-in";
 
 export interface OpenNote {
   /** The body as it should be written to disk now. */
   save(): string;
+  /** The body as it reads now, to draw something from while it is typed: quick, and never written anywhere. */
+  words(): string;
   /** The top-level blocks as loaded: the lines of the body each spans, and
    * the editor's nodes for it. Agent marks come by line. Worked out when asked for. */
   readonly blocks: readonly LoadedBlock<Node>[];
@@ -30,10 +37,6 @@ export interface OpenNote {
   leave(key: string | undefined, body: string): void;
 }
 
-/** The note open in each editor, for a large paste to tell what it brings. */
-const arrivals = new WeakMap<EditorView, Arrivals<Node>>();
-export const arrivalsIn = (view: EditorView): Arrivals<Node> | undefined => arrivals.get(view);
-
 /** Replaces the editor's document with `body`. Loading is not undoable. An editor of the window's pool (`pooled`) keeps what it read for the
  * next time, and gives a page left with this very text (`key`) its undo back. */
 export function openNote(crepe: Crepe, body: string, pooled?: { key: string | undefined }): OpenNote {
@@ -43,15 +46,25 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
   const view = ctx.get(editorViewCtx);
   const read = (text: string) => parsed(codec, text, pooled !== undefined);
   let pasted: Arrivals<Node>;
+  let memory: SaveMemory<Node>;
   /** The text the page is as it was loaded with, and the nodes that show it. */
   let base: { text: string; shown: readonly Node[] };
   let blocks: readonly LoadedBlock<Node>[] | null = null;
+  const quick = quickWords(codec);
   /** The page is as `text` says: its blocks are written back as they stand there. */
   const from = (text: string, shown: readonly Node[], made: Arrivals<Node>) => {
     pasted = made;
-    arrivals.set(view, made);
+    memory = new SaveMemory();
+    // A large paste tells it what it brings.
+    hearsPastes(view, made);
     base = { text, shown };
     blocks = null;
+    // A block that goes into a column, or comes out of one, is written with the bytes it has now.
+    for (const { nodes, src } of made.snapshot.units) {
+      if (nodes.length !== 1) continue;
+      if (nodes[0]!.type.name === "columns") rememberColumns(ctx, nodes[0]!);
+      else rememberText(nodes[0]!, src);
+    }
   };
   const fill = (content: Fragment) => {
     const { state } = view;
@@ -70,7 +83,8 @@ export function openNote(crepe: Crepe, body: string, pooled?: { key: string | un
   if (left && giveUndo(view, left)) from(body, topLevel(view.state.doc), left.arrivals);
   else load(body, read(body));
   return {
-    save: () => saveMarkdown(codec, pasted.snapshot, topLevel(view.state.doc)),
+    save: () => saveMarkdown(codec, pasted.snapshot, topLevel(wholePage(view)), memory),
+    words: () => quick(pasted.snapshot, topLevel(view.state.doc)),
     get blocks() {
       return (blocks ??= loadedBlocks(rebaseSnapshot(codec, read(base.text).snapshot, base.shown)));
     },

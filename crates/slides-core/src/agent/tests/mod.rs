@@ -14,6 +14,7 @@ mod render;
 mod scripts;
 mod skill;
 mod slide_tools;
+mod talk_pages;
 
 use serde_json::{Value, json};
 

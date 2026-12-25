@@ -79,6 +79,9 @@ fn prepare(deck: &Deck, op: &str, input: &mut Value) -> Result<(), ToolError> {
         let id = slide_id(deck, &input["slide"])?;
         input["slide"] = Value::String(id);
     }
+    if op == super::talk_pages::OP {
+        super::talk_pages::pick(deck, input)?;
+    }
     if op == "add_elements"
         && let Some(elements) = input.get_mut("elements")
     {
@@ -109,7 +112,6 @@ pub(super) const EDITOR_ONLY: &[&str] = &[
     "update_page_contents",
     "add_page_slides",
     "add_storyboard_slides",
-    "update_talk_slides",
     "acknowledge_source",
     "set_dictionary",
     "set_deck_fonts",
@@ -127,6 +129,7 @@ const ALIASES: &[(&str, &str)] = &[("apply_layout", "set_layout")];
 fn removes(op: &str) -> Option<&'static str> {
     match op {
         "delete_slides" => Some("before delete_slides"),
+        super::talk_pages::OP => Some("before update_talk_slides"),
         _ => None,
     }
 }
@@ -241,6 +244,12 @@ pub fn update_elements(agent: &mut Agent, store: &mut dyn Store, args: &Value) -
             op.to_owned(),
             item.get("input").cloned().unwrap_or_else(|| json!({})),
         ));
+    }
+    if operations.iter().any(|(op, _)| op == super::talk_pages::OP) {
+        let now = store.read(&name)?;
+        let deck =
+            crate::canonical::parse(&now.text).map_err(|e| super::newer::unreadable(&name, &e))?;
+        super::talk_pages::fill(store, &deck, &mut operations)?;
     }
     let keep = operations.iter().find_map(|(op, _)| removes(op));
     let count = operations.len();

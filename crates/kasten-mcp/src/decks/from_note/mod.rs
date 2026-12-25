@@ -1,5 +1,7 @@
 //! `deck_from_note`, the one deck tool only Kasten has: a deck from a note in
-//! the vault, and from the notes it links to when asked.
+//! the vault, and from the notes it links to when asked; or from several notes,
+//! each a section of the deck. Every note named is found and read before
+//! anything is made: one that may not be read refuses the whole call.
 //!
 //! The note's headings become slides, with the note's list on the slide and
 //! its prose in the speaker notes; its pictures become picture slides placed
@@ -33,7 +35,11 @@ use plan::{Plan, Source};
 /// The arguments of the tool.
 #[derive(Debug, Deserialize)]
 struct Options {
+    #[serde(default)]
     note: String,
+    /// Several notes, in the order of the talk, in place of `note`.
+    #[serde(default)]
+    notes: Option<Vec<String>>,
     #[serde(default)]
     include_linked: bool,
     #[serde(default)]
@@ -58,6 +64,55 @@ fn yes() -> bool {
     true
 }
 
+/// The most notes one deck is made from.
+const MOST_NOTES: usize = 20;
+
+impl Options {
+    /// The notes asked for, as the caller named them.
+    fn named(&self) -> Result<Vec<&str>, ToolError> {
+        let missing = || {
+            ToolError::new(
+                "`note` names the note to make the deck from: its title, its path (such as projects/talk/pages/plan.md) or its id. For several, give them as `notes`.",
+            )
+        };
+        let Some(notes) = &self.notes else {
+            return match self.note.trim() {
+                "" => Err(missing()),
+                _ => Ok(vec![&self.note]),
+            };
+        };
+        if !self.note.trim().is_empty() {
+            return Err(ToolError::new(
+                "Give one note as `note` or several as `notes`, not both.",
+            ));
+        }
+        if notes.is_empty() || notes.iter().any(|n| n.trim().is_empty()) {
+            return Err(missing());
+        }
+        if notes.len() > MOST_NOTES {
+            return Err(ToolError::new(format!(
+                "A deck is made from at most {MOST_NOTES} notes at a time."
+            )));
+        }
+        Ok(notes.iter().map(String::as_str).collect())
+    }
+}
+
+/// Finds every note named and makes sure each can be read, before a word of any is used. The first that cannot be is the
+/// answer to the whole call, in the words it has for one note. A note named twice is used once.
+fn paths_of(source: &Source, named: &[&str]) -> Result<Vec<String>, ToolError> {
+    let mut paths: Vec<String> = Vec::with_capacity(named.len());
+    for name in named {
+        let refused = |e: kasten_core::Error| ToolError::new(e.to_string());
+        let path = source.resolve(name).map_err(refused)?;
+        source.read(&path).map_err(refused)?;
+        if !paths.contains(&path) {
+            paths.push(path);
+        }
+    }
+    Ok(paths)
+}
+
 /// The most problems the answer lists.
 const MOST_PROBLEMS: usize = 8;
 
@@ -65,13 +120,14 @@ const MOST_PROBLEMS: usize = 8;
 pub(super) fn spec() -> ToolSpec {
     ToolSpec {
         name: "deck_from_note".to_owned(),
-        description: "Makes a new deck from a note: each heading becomes a slide with its list, the prose becomes speaker notes, pictures become picture slides, and known citation keys become footers and a references slide. Returns the deck's path and lint. Never replaces a deck; same limits and review as create_deck. To plan first, call with `draft: true` (makes nothing, answers a storyboard), change the entries and call again with them as `storyboard`.".to_owned(),
+        description: "Makes a new deck from a note, or from several (`notes`, a section for each): each heading becomes a slide with its list, the prose becomes speaker notes, pictures become picture slides, and known citation keys become footers and a references slide. Returns the deck's path and lint. Never replaces a deck; same limits and review as create_deck. To plan first, call with `draft: true` (makes nothing, answers a storyboard), change the entries and call again with them as `storyboard`.".to_owned(),
         input_schema: json!({
             "type": "object",
             "properties": {
                 "note": { "type": "string", "description": "The note's id, title or vault path." },
+                "notes": { "type": "array", "items": { "type": "string" }, "maxItems": MOST_NOTES, "description": "Several notes in the order of the talk, instead of `note`." },
                 "include_linked": { "type": "boolean", "description": "Also make sections of the notes it links to (the first six)." },
-                "title": { "type": "string", "description": "The deck's title, if not the note's." },
+                "title": { "type": "string", "description": "The deck's title, if not the note's (for several, their project's)." },
                 "theme": { "type": "string", "description": "A built-in theme; Light by default." },
                 "project": { "type": "string", "description": "Folder under projects/; left out means the library." },
                 "picture": { "type": "boolean", "description": "false: no picture comes back." },
@@ -94,7 +150,6 @@ pub(super) fn spec() -> ToolSpec {
                     }
                 }
             },
-            "required": ["note"],
             "additionalProperties": false
         }),
         read_only: false,
@@ -158,11 +213,7 @@ fn citing(plan: &Plan, ids: &[String]) -> Vec<Value> {
 pub(super) fn run(kasten: &Kasten, store: &mut KastenStore<'_>, args: &Value) -> ToolResult {
     let options: Options = serde_json::from_value(args.clone())
         .map_err(|e| ToolError::new(format!("failed to read the arguments: {e}")))?;
-    if options.note.trim().is_empty() {
-        return Err(ToolError::new(
-            "`note` names the note to make the deck from: its title, its path (such as projects/talk/pages/plan.md) or its id.",
-        ));
-    }
+    let named = options.named()?;
     // A chat that previews its changes makes the deck from the notes as they will be saved.
     let staged = store.stage.map(|set| locked(set).clone());
     let refs = store.references();
@@ -171,25 +222,32 @@ pub(super) fn run(kasten: &Kasten, store: &mut KastenStore<'_>, args: &Value) ->
         refs: refs.as_ref(),
         staged: staged.as_ref(),
     };
-    let path = source
-        .resolve(&options.note)
-        .map_err(|e| ToolError::new(e.to_string()))?;
+    let paths = paths_of(&source, &named)?;
+    if paths.len() > 1 && options.include_linked {
+        return Err(ToolError::new(
+            "`include_linked` is for one note. Name the notes it links to in `notes` instead.",
+        ));
+    }
     // A storyboard first (`draft`), or a deck made from one (`storyboard`).
     if options.draft {
-        return storyboard::draft(&source, &path, options.split);
+        return storyboard::draft(&source, &paths, options.split);
     }
     if let Some(entries) = options.storyboard {
         return storyboard::build(
             &source,
             store,
-            &path,
+            &paths,
             options.title.as_deref(),
             options.theme.as_deref(),
             entries,
             options.picture,
         );
     }
-    let mut plan = plan::of_deck(&source, &path, options.include_linked).map_err(ToolError::new)?;
+    let mut plan = match paths.as_slice() {
+        [one] => plan::of_deck(&source, one, options.include_linked),
+        several => plan::of_several(&source, several),
+    }
+    .map_err(ToolError::new)?;
     if let Some(title) = options.title.as_deref().filter(|t| !t.trim().is_empty()) {
         plan.title = title.trim().to_owned();
     }

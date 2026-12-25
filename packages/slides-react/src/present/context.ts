@@ -5,6 +5,7 @@
 import { createContext } from "react";
 
 import type { PageAccess } from "../embed/usePageText.ts";
+import type { AnimationChannel } from "./animation/channel.ts";
 import type { InkStore } from "./ink/store.ts";
 import type { MediaChannel } from "./media.ts";
 
@@ -14,6 +15,8 @@ export interface PresentContextValue {
   onLink?: ((href: string) => void) | undefined;
   /** Where the videos of the show are remembered, and how they keep in step with the presenter's window. */
   media?: MediaChannel | undefined;
+  /** What the living animations of the show talk through. */
+  animations?: AnimationChannel | undefined;
   /** The ink on the slide on the screen. */
   ink?: InkStore | undefined;
 }

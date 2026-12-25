@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use super::ToolError;
-use crate::arrange::{Pick, Piece, figure_title, halves, pick_after, quotation};
+use crate::arrange::{Pick, Piece, figure_title, halves, pick_after, quotation, repeats};
 use crate::markdown::{self, escape_inline};
 use crate::model::{Deck, Paragraph, Theme};
 use crate::parts::PartKind;
@@ -141,7 +141,7 @@ pub(super) fn layout_for(
     }
     // Who said it stands under the words, and the title over them.
     if let ([Block::Quote(_)], [words]) = (blocks.as_slice(), from)
-        && let Some(quote) = quotation(words).filter(|q| q.text.is_some())
+        && let Some(quote) = quotation(words).filter(|q| q.text.is_some() && !same(title, &q.title))
     {
         let part = Some((PartKind::Quote, vec![quote]));
         let layout = "title-only";
@@ -165,6 +165,11 @@ pub(super) fn layout_for(
         return (picked, vec![half(first), half(second)]);
     }
     (picked, blocks)
+}
+
+/// Whether a title is the same words as a quotation.
+fn same(title: &str, quoted: &str) -> bool {
+    repeats(title, &markdown::parse(&escape_inline(quoted, false)))
 }
 
 /// A slide as a layout's slots take it: the words for each slot by role, a picture, and what had no slot to go in.
@@ -260,6 +265,15 @@ pub(super) fn fill(layout: &str, title: &str, blocks: &[Block]) -> Result<Filled
         "big-number" => {
             put("number", title);
             put("label", join(&texts));
+        }
+        // The title is the quotation itself: it stands once, over who said it.
+        "quote"
+            if let [only] = texts.as_slice()
+                && let Some(quote) = quotation(&markdown::parse(words(only)))
+                && let Some(by) = quote.text.filter(|_| same(plain, &quote.title)) =>
+        {
+            put("quote", escape_inline(&quote.title, false));
+            put("caption", escape_inline(&by, false));
         }
         "quote" => {
             put(

@@ -197,13 +197,18 @@ fn words_that_only_say_the_title_again_are_left_out_and_a_few_points_are_set_lar
 fn a_figure_in_a_title_a_quotation_with_its_source_and_a_second_cover_are_seen_for_what_they_are() {
     let mut kit = Kit::new();
     let name = kit.make(
-        "# Bicycles\n\n## Bicycles\nBicycles.\n\n## 27% of all trips are made by bicycle\n\n## A word\n> Keep moving. -- Albert Einstein\n\n## 5 reasons to ride\n",
+        "# Bicycles\n\n## Bicycles\nBicycles.\n\n## 27% of all trips are made by bicycle\n\n## A word\n> Keep moving. -- Albert Einstein\n\n## 5 reasons to ride\n\n## Less is more\n> Less is more. -- Mies\n",
     );
     let deck = kit.deck(&name);
     let layouts: Vec<&str> = deck.slides.iter().map(|s| s.layout.as_str()).collect();
-    assert_eq!(layouts, ["title", "big-number", "title-only", "section"]);
+    assert_eq!(
+        layouts,
+        ["title", "big-number", "title-only", "section", "quote"]
+    );
     let figure = words(&deck.slides[1]);
     assert!(figure.contains("\"27%\"") && figure.contains("of all trips are made by bicycle"));
     let quote = words(&deck.slides[2]);
     assert!(quote.contains("A word") && quote.contains("Albert Einstein") && !quote.contains("--"));
+    let once = words(&deck.slides[4]);
+    assert!(once.matches("Less is more").count() == 1 && once.contains("\"Mies\""));
 }

@@ -16,14 +16,14 @@ use kasten_core::{Error, Instant, Kasten};
 use serde_json::Value;
 use slides_core::Deck;
 use slides_core::agent::{
-    AssetInfo, Compare, DeckInfo, DeckText, DiagramPicture, Draw, Drawn, GeneratorDrawn,
+    AgentPage, AssetInfo, Compare, DeckInfo, DeckText, DiagramPicture, Draw, Drawn, GeneratorDrawn,
     GeneratorJob, Imported, Saved, ScriptJob, ScriptRan, Store, StoreError, StoreResult,
     StoredScript, Written,
 };
 use slides_core::lint::{Measures, Refs};
 
 use super::render::{self, Ask};
-use super::{marks, pptx, store_files, store_library};
+use super::{marks, pptx, store_files, store_library, store_page};
 
 /// A write that waits for a person to decide.
 #[derive(Debug, Clone, PartialEq)]
@@ -277,6 +277,10 @@ impl Store for KastenStore<'_> {
             return Ok(bytes);
         }
         store_files::read_asset(self.kasten, path)
+    }
+
+    fn page(&mut self, path: &str, id: Option<&str>) -> Option<AgentPage> {
+        store_page::read(self.kasten, self.stage, path, id)
     }
 
     fn entropy(&mut self) -> u64 {
