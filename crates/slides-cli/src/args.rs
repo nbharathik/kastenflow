@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 /// Flags that take no value.
 const SWITCHES: &[&str] = &[
-    "json", "help", "version", "dry-run", "previews", "grid", "notes", "estimate",
+    "json", "help", "version", "dry-run", "previews", "grid", "notes", "estimate", "hidden",
 ];
 
 /// Flags that take a value.

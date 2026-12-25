@@ -280,7 +280,10 @@ fn what_was_kept_raw_is_written_back_whole() {
                 .map(|m| (m.path.clone(), m.bytes.clone()))
                 .collect(),
         ),
-        &Options::default(),
+        &Options {
+            include_hidden: true,
+            ..Options::default()
+        },
     )
     .unwrap_or_else(|e| panic!("{e}"));
     let package = inspect::open(&exported.bytes);
