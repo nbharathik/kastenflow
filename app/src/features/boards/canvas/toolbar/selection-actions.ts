@@ -3,11 +3,12 @@
 // palette: the bar stays small.
 
 import type { BoardNode } from "../../../../lib/vault/types";
+import { isPagePath } from "../../../../lib/vault/note-name";
 
 export type BarAction = "colour" | "size" | "open" | "fold" | "ungroup" | "align" | "group" | "remove" | "more";
 
 /** A card for a note that can be opened and sized. */
-export const isNoteCard = (node: BoardNode): boolean => node.kind === "file" && Boolean(node.file?.endsWith(".md")) && !node.missing;
+export const isNoteCard = (node: BoardNode): boolean => node.kind === "file" && isPagePath(node.file ?? "") && !node.missing;
 
 export function barActions(nodes: readonly BoardNode[]): BarAction[] {
   if (nodes.length === 0) return [];

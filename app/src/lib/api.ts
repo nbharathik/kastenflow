@@ -156,8 +156,10 @@ export async function vaultReady(): Promise<void> {
 }
 
 export interface VaultChoices {
-  /** The vault open now, if any. */
+  /** The vault the app is set to open, if any. */
   current: string | null;
+  /** Whether that one is open now. */
+  open: boolean;
   /** Vaults opened lately, newest first. */
   recent: string[];
   /** Where a new vault would go. */

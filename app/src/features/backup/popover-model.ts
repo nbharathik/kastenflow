@@ -9,6 +9,8 @@ import { describeBackup, type Said } from "../workspace/status";
 export interface Skipped {
   path: string;
   text: string;
+  /** What can be done about it. */
+  advice: string;
 }
 
 export interface PopoverView {
@@ -55,10 +57,10 @@ export function popoverView(vault: VaultStatus | null, backup: BackupStatus | nu
   const last = vault?.backup.lastPush ?? (backup?.lastBackupAt ? Date.parse(backup.lastBackupAt) : null);
   const waiting = backup && backup.unpushed > 0 ? `${changes(backup.unpushed)} waiting` : null;
   const verified = backup?.verifiedAt ? `Verified ${relativeTime(Date.parse(backup.verifiedAt), now)}` : null;
-  const skipped = (backup?.skipped ?? []).map((f) => ({
-    path: f.path,
-    text: `Not backed up: ${f.path} is ${mb(f.size)}, over GitHub's 100 MB limit`,
-  }));
+  const skipped: Skipped[] = [
+    ...(backup?.skipped ?? []).map((f) => ({ path: f.path, text: `Not backed up: ${f.path} is ${mb(f.size)}, over GitHub's 100 MB limit`, advice: "Move it out of the vault, or shrink it." })),
+    ...(vault?.backup.leftOut ?? []).map((f) => ({ path: f.path, text: `Not backed up: ${f.path}, because ${f.why}`, advice: "It is tried again every ten minutes." })),
+  ];
   return {
     off,
     headline: off ? "Backup is off" : last ? `Backed up ${relativeTime(last, now)}` : "Not backed up yet",

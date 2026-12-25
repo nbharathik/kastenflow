@@ -3,7 +3,7 @@
 // ends picking.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryVault } from "../../features/workspace/preview/memory-vault";
 import { useWorkspace } from "../../features/workspace/store";
@@ -13,6 +13,10 @@ import { useShell } from "../../lib/store";
 import { AppShell } from "../AppShell";
 import { choose, click, key, row, unfold } from "./test-tree";
 import { forgetTree } from "./tree-state";
+import { fetchPutOff } from "../../lib/later";
+
+// Fetched while the window rests; here at once, so that a press shows what it opens.
+beforeAll(fetchPutOff);
 
 const SEED = {
   "library/alpha.md": "---\nid: 01K5Y2WE1C0MEPAGE00000000A\ntitle: Alpha\n---\nA.\n",

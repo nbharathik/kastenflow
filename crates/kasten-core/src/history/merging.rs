@@ -81,6 +81,10 @@ fn with_updated(text: &str, when: &str) -> String {
 /// Merges text line by line, or None when both sides changed the same
 /// lines or the result would not read as its kind of file.
 fn merge_text(path: &str, base: Option<&[u8]>, ours: &[u8], theirs: &[u8]) -> Option<Vec<u8>> {
+    // Joined item by item, so neither computer loses sight of what is on the web.
+    if path == crate::publish::RECORD_PATH {
+        return crate::publish::record::merged(base.unwrap_or_default(), ours, theirs);
+    }
     let base = std::str::from_utf8(base.unwrap_or_default()).ok()?;
     let (mut ours, mut theirs) = (
         std::str::from_utf8(ours).ok()?.to_owned(),

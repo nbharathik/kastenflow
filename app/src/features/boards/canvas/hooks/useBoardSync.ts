@@ -9,6 +9,7 @@ import { useWorkspace } from "../../../workspace/store";
 import { noteAt } from "../../../workspace/tree";
 import { onBoardFiles } from "../../events";
 import type { BoardController } from "../state/controller";
+import { isPagePath } from "../../../../lib/vault/note-name";
 
 export function useBoardSync(board: BoardController): void {
   useEffect(() => {
@@ -17,7 +18,7 @@ export function useBoardSync(board: BoardController): void {
 
   const notes = useWorkspace((s) => s.notes);
   useEffect(() => {
-    const gone = board.doc.nodes.some((n) => n.kind === "file" && n.file?.endsWith(".md") && !n.missing && !noteAt(notes, n.file));
+    const gone = board.doc.nodes.some((n) => n.kind === "file" && n.file !== undefined && isPagePath(n.file) && !n.missing && !noteAt(notes, n.file));
     if (!gone) return;
     const timer = setTimeout(() => void board.refresh(), 250);
     return () => clearTimeout(timer);

@@ -8,6 +8,7 @@ mod contents;
 mod follow;
 mod merge;
 mod moving_in;
+mod naming;
 mod project;
 mod restore;
 mod source;

@@ -9,6 +9,7 @@ import { localStamp } from "../templates/template-vars";
 import { AGENT_MODE_RULES } from "../../lib/vault/agent-mode-types";
 import { ANNOTATION_RULES } from "../../lib/vault/annotation-types";
 import { BATCH_RULES } from "../../lib/vault/batch-types";
+import { TAG_CHANGE_RULES } from "../../lib/vault/tag-change-types";
 import { BUNDLE_RULES } from "../../lib/vault/bundle-types";
 import { COLLECTION_RULES } from "../../lib/vault/collection-types";
 import type { DraftRule as Rule } from "../../lib/vault/draft-rule";
@@ -16,6 +17,7 @@ import { HEALTH_RULES } from "../../lib/vault/health-types";
 import { JOURNAL_RULES } from "../../lib/vault/journal-types";
 import { PROJECT_RULES } from "../../lib/vault/project-types";
 import { REFERENCE_RULES } from "../../lib/vault/reference-types";
+import { RESCUE_RULES } from "../../lib/vault/rescue-types";
 import { REVISION_RULES } from "../../lib/vault/revision-types";
 import type { NewNote, NoteFile, Placed, VaultClient } from "../../lib/vault/types";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
@@ -188,8 +190,10 @@ const RULES = {
   ...REFERENCE_RULES,
   ...BUNDLE_RULES,
   ...HEALTH_RULES,
+  ...RESCUE_RULES,
   ...AGENT_MODE_RULES,
   ...BATCH_RULES,
+  ...TAG_CHANGE_RULES,
   ...JOURNAL_RULES,
   ...REVISION_RULES,
 } satisfies Record<MethodName, Rule>;

@@ -90,18 +90,59 @@ describe("the health page's sections", () => {
     expect(noHistory.level).toBe("info");
     expect(noHistory.summary).toContain("History is off");
     // Each of them leads to the settings that fix it.
-    expect(section(sectionsOf(input({ health: report({ backup: { state: "failing", lastPush: 1, failures: 4, lastError: "x" } }) })), "backup").issues[0]?.go).toEqual({ settings: "history" });
+    expect(section(sectionsOf(input({ health: report({ backup: { state: "failing", lastPush: 1, failures: 4, lastError: "x" } }) })), "backup").issues[0]?.go).toEqual({ settings: "backup" });
   });
 
-  it("lists each copy kept after a change outside, with the page it came from and a repair that trashes only the copy", () => {
-    const copy = "library/Plan (conflict 2026-10-11 09-30).md";
-    const sections = sectionsOf(input({ health: report({ conflicts: [copy, "library/Gone (conflict 2026-10-11 09-31).md"] }), notes: [note("library/Plan.md"), note(copy)] }));
+  it("lists each second version with what left it: compare it with its original, or, without one, trash only the copy", () => {
+    const copy = { path: "library/Plan-LAPTOP-7QK2M9XA.md", original: "library/Plan.md", by: "OneDrive" };
+    const gone = { path: "library/Gone (conflict 2026-10-11 09-31).md", original: null, by: "KastenFlow" };
+    const sections = sectionsOf(input({ health: report({ conflicts: [copy.path, gone.path], copies: [copy, gone] }) }));
     const external = section(sections, "external");
     expect(external.level).toBe("warn");
     expect(external.issues).toHaveLength(2);
-    expect(external.issues[0]).toMatchObject({ go: { path: copy }, repair: { kind: "trash-copy", copy, original: "library/Plan.md" } });
+    expect(external.issues[0]).toMatchObject({ text: copy.path, compare: copy });
+    expect(external.issues[0]!.detail).toContain("OneDrive");
+    expect(external.issues[0]!.repair).toBeUndefined();
     // The original is gone or was renamed: the repair says so (original null).
     expect(external.issues[1]!.repair).toMatchObject({ kind: "trash-copy", original: null });
+  });
+
+  it("says when changes from outside are only looked for now and then", () => {
+    const external = section(sectionsOf(input({ health: report({ watching: false }) })), "external");
+    expect(external.level).toBe("info");
+    expect(external.summary).toContain("every few minutes");
+  });
+
+  it("says why the history is off and lists the ways back, the backup only when there is one", () => {
+    const off = { on: false, pending: 0, lastCommit: null, busy: false, trouble: { what: "its files are damaged" } };
+    const repairs = (inBackup: boolean) => section(sectionsOf(input({ health: report({ history: { ...off, inBackup } }) })), "backup").issues.map((i) => i.repair?.kind);
+    expect(repairs(true)).toEqual(["history-from-backup", "history-from-file", "start-history"]);
+    expect(repairs(false)).toEqual(["history-from-file", "start-history"]);
+    const backup = section(sectionsOf(input({ health: report({ history: off }) })), "backup");
+    expect(backup.level).toBe("warn");
+    expect(backup.summary).toContain("History is off: its files are damaged.");
+    expect(backup.summary).toContain("Your pages open and save as always");
+  });
+
+  it("names what is in no backup, even when the backup is fine", () => {
+    const backup = section(sectionsOf(input({ health: report({ backup: { state: "ok", lastPush: NOW, failures: 0, lastError: null, leftOut: [{ path: "a/b.md", why: "another program holds it" }] } }) })), "backup");
+    expect(backup.level).toBe("warn");
+    expect(backup.issues.at(-1)).toMatchObject({ text: "Not in the history or the backup: a/b.md", go: { path: "a/b.md" } });
+    expect(backup.issues.at(-1)!.detail).toContain("Another program holds it.");
+  });
+
+  it("names the pages and folders that are in no list, and has no such part when there are none", () => {
+    expect(section(sectionsOf(input()), "unlisted")).toBeUndefined();
+    const left = section(sectionsOf(input({ health: report({ unread: ["private"], unlisted: [{ path: "big.md", why: "it is over 16 MB" }] }) })), "unlisted");
+    expect(left.level).toBe("warn");
+    expect(left.summary).toContain("1 folder and 1 page");
+    expect(left.issues.map((i) => i.text)).toEqual(["private", "big.md"]);
+    expect(left.issues[1]!.detail).toBe("It is over 16 MB.");
+  });
+
+  it("offers to write a damaged settings file again", () => {
+    const saving = section(sectionsOf(input({ health: report({ configProblem: "bad" }) })), "saving");
+    expect(saving.issues.map((i) => i.repair?.kind)).toEqual(["write-settings"]);
   });
 
   it("counts proposals and leads to Review", () => {
@@ -150,7 +191,7 @@ describe("the health page's sections", () => {
     expect(byId("deck-image")[0]).toMatchObject({ go: { path: "decks/talk.deck" }, text: expect.stringContaining("Image is missing") });
     expect(byId("diagram-picture")[0]!.repair).toMatchObject({ kind: "redraw-picture", diagram: "library/flow.drawio" });
     expect(byId("frontmatter")).toHaveLength(1);
-    expect(byId("remote")[0]!.go).toEqual({ settings: "history" });
+    expect(byId("remote")[0]!.go).toEqual({ settings: "history", row: "history.check" });
   });
 
   it("lists the diagram pictures that are out of date or missing, and those that cannot be read", () => {

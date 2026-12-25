@@ -5,6 +5,8 @@
 
 import { lazy } from "react";
 
+import { fetchPutOff } from "../lib/later";
+
 const inbox = () => import("../features/inbox/Inbox");
 const journal = () => import("../features/journal/JournalView");
 const calendar = () => import("../features/calendar/CalendarView");
@@ -65,8 +67,8 @@ export const ReferencesView = lazy(() => references().then((m) => ({ default: m.
 /** The daily and weekly review: what waits, read from the vault, changing nothing by being open. */
 export const ReviewScreens = lazy(() => reviewScreens().then((m) => ({ default: m.ReviewScreens })));
 
-/** The views preloaded, most used first. */
-const PRELOADED = [projectHome, inbox, journal, library, tasks, calendar, boardsHome, tagsHome, tagDatabase, chat, highlights, settings, history, review, trash];
+/** What is preloaded: first what a press in the window itself opens (its menus and small panels), then the views, most used first. */
+const PRELOADED = [fetchPutOff, projectHome, inbox, journal, library, tasks, calendar, boardsHome, tagsHome, tagDatabase, chat, highlights, settings, history, review, trash];
 
 /** Fetches the lazy views' code in idle time, one view per idle spell.
  * Development builds skip it: Vite compiles each file when it is asked

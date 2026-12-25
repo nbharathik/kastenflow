@@ -84,6 +84,7 @@ mod latex_send_agent;
 mod latex_source;
 mod latex_tools;
 mod layout_library;
+mod left_modes;
 mod link_checks;
 mod links;
 mod live_config;
@@ -98,6 +99,7 @@ mod placing;
 mod plugin_state;
 mod project_summaries;
 mod projects;
+mod publish;
 mod push;
 mod reads;
 mod references;
@@ -157,6 +159,7 @@ mod trashing;
 mod undo;
 mod undo_projects;
 mod undo_refusals;
+mod undo_steps;
 mod unlisted;
 mod unnamed;
 mod vault_id;
@@ -323,7 +326,7 @@ impl Kasten {
         // links, which some drives (exFAT, FAT) do not have.
         crate::hard_links::require_hard_links(vault.root())?;
         crate::atomic::sweep_stale(vault.root());
-        let settings = live_config::read(vault.root(), Config::load);
+        let settings = Config::load(vault.root());
         // Before anything is written: a newer format is left as it is, also
         // when its settings do not read here.
         let format = match &settings {
@@ -344,10 +347,7 @@ impl Kasten {
         let unfinished = take_back_import(&vault, &lock, history.get());
         let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
         // Settings that do not read keep nobody from their notes.
-        let (config, watch) = match settings {
-            Ok(config) => (config, live_config::ConfigWatch::new(vault.root())),
-            Err(why) => live_config::without_the_file(vault.root(), history.get(), &why),
-        };
+        let (config, watch) = live_config::at_opening(vault.root(), history.get(), settings);
         let vectors = vault.root().join(crate::vectors::VECTORS_PATH);
         let kasten = Kasten {
             lock,
@@ -550,7 +550,10 @@ impl Kasten {
                     self.commit_external_held(history)?;
                 }
             }
-            let change = run(&self.vault)?;
+            // A mode set for a project that is gone is not one for a new
+            // project of its name (engine/left_modes.rs).
+            let left = self.modes_left_behind(op);
+            let mut change = run(&self.vault)?;
             self.refresh_or_later(&change.paths);
             // The files changed, whatever happens to the commit: counted now,
             // told to the listener when the lock is let go.
@@ -568,8 +571,13 @@ impl Kasten {
                     .count();
                 self.count(actor, &Did::Trashed(gone), now);
             }
+            let dropped = self.drop_left_modes(&left);
+            if matches!(dropped, Ok(true)) {
+                change.paths.push(crate::config::CONFIG_PATH.to_owned());
+            }
             if in_batch {
                 self.joins_batch(&change.paths);
+                dropped?;
                 return Ok((change.value, None));
             }
             let mut commit = None;
@@ -617,6 +625,8 @@ impl Kasten {
                     }
                 }
             }
+            // The project is there and in history; only its settings are not.
+            dropped?;
             Ok((change.value, commit))
         });
         // The listener hears of a batch once, when it is done.

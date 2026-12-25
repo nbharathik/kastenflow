@@ -66,6 +66,7 @@ pub mod pages;
 pub mod policy;
 mod preimage;
 pub mod props;
+pub mod publish;
 mod readable;
 mod rename;
 pub mod repeat;
