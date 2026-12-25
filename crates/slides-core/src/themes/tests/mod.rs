@@ -5,6 +5,7 @@ mod designs;
 mod geometry;
 mod lecture;
 mod looks;
+mod purposes;
 
 use crate::model::{Layout, PlaceholderDef, Theme};
 use crate::themes::{all, cards};

@@ -12,11 +12,29 @@ use crate::markdown::{fence_closes, fence_open};
 /// The blocks of a page, in order. Frontmatter is left off; what is not understood is a paragraph of its words.
 pub fn blocks(markdown: &str) -> Vec<Block> {
     let body = strip_frontmatter(markdown);
-    let lines: Vec<&str> = body.lines().collect();
-    let mut out = Vec::new();
+    spans(&body.lines().collect::<Vec<_>>())
+        .into_iter()
+        .map(|span| span.block)
+        .collect()
+}
+
+/// A block and the lines it was read from: the first, and the one after the last. The paragraphs of one quote share theirs.
+pub(super) struct Span {
+    pub block: Block,
+    pub line: usize,
+    pub end: usize,
+}
+
+/// The blocks that some lines hold, each with where it is.
+pub(super) fn spans(lines: &[&str]) -> Vec<Span> {
+    let mut places: Vec<(usize, usize)> = Vec::new();
+    let mut out: Vec<Block> = Vec::new();
     let mut indents = Indents::default();
     let mut i = 0;
+    let mut begun = 0;
     while i < lines.len() {
+        places.resize(out.len(), (begun, i));
+        begun = i;
         let line = lines[i];
         let trimmed = line.trim();
         if trimmed.is_empty() {
@@ -50,7 +68,7 @@ pub fn blocks(markdown: &str) -> Vec<Block> {
 
         if trimmed.starts_with("$$") {
             out.push(Block::Math {
-                latex: formula(&lines, &mut i),
+                latex: formula(lines, &mut i),
             });
             continue;
         }
@@ -94,7 +112,7 @@ pub fn blocks(markdown: &str) -> Vec<Block> {
             continue;
         }
 
-        if starts_table(&lines, i) {
+        if starts_table(lines, i) {
             let header = cells_of(lines[i]);
             let mut rows = vec![header.iter().map(|c| runs(c)).collect::<Vec<_>>()];
             i += 2;
@@ -134,7 +152,7 @@ pub fn blocks(markdown: &str) -> Vec<Block> {
             let mut text = first.trim_end().to_owned();
             i += 1;
             // A line that is not another block carries the item on, as a soft break does.
-            while i < lines.len() && !begins_block(&lines, i) {
+            while i < lines.len() && !begins_block(lines, i) {
                 text.push(' ');
                 text.push_str(lines[i].trim());
                 i += 1;
@@ -160,14 +178,18 @@ pub fn blocks(markdown: &str) -> Vec<Block> {
             let words = lines[i].trim().trim_end_matches('\\').trim_end();
             text.push_str(words);
             i += 1;
-            if i >= lines.len() || begins_block(&lines, i) {
+            if i >= lines.len() || begins_block(lines, i) {
                 break;
             }
             text.push(if hard { '\n' } else { ' ' });
         }
         out.push(Block::Paragraph { runs: runs(&text) });
     }
-    out
+    places.resize(out.len(), (begun, i.min(lines.len())));
+    out.into_iter()
+        .zip(places)
+        .map(|(block, (line, end))| Span { block, line, end })
+        .collect()
 }
 
 /// A formula on lines of its own, in `$$`: the LaTeX between them, or on the line with them. `i` is left after it.

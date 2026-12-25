@@ -48,6 +48,11 @@ describe("a commit in words", () => {
     expect(describeChange("undo: edit: Trip plan")).toMatchObject({ action: "Undid a change", icon: "undo", subject: "Trip plan", detail: "(edited)" });
   });
 
+  it("says what an agent changed past the tools, and what the app put back", () => {
+    expect(describeChange("outside: Trip plan")).toMatchObject({ action: "Changed past the tools", icon: "external", subject: "Trip plan" });
+    expect(describeChange("put back: 1 file after Claude Code (outside: Trip plan)")).toEqual({ action: "Put back", icon: "restore", subject: "Trip plan", detail: "after Claude Code" });
+  });
+
   it("keeps a summary it does not know as it is", () => {
     expect(describeChange("Merged from the laptop")).toEqual({ action: null, icon: "history", subject: "Merged from the laptop", detail: null });
     expect(describeChange("tidy: Trip plan")).toMatchObject({ action: "Tidy", subject: "Trip plan" });

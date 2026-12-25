@@ -870,6 +870,10 @@ kasten-mcp --vault ~/Notes --check               # says how it is doing; exits 1
 
 **An agent in a terminal** needs no connection: it uses the same tools through the `kastenflow` command, under the same rules. See [MCP tools](mcp-tools.md#from-a-terminal).
 
+### Claude Code and Codex in KastenFlow
+
+Claude Code and Codex can also run inside KastenFlow, in a terminal on your vault. The first time, KastenFlow shows what an agent can do and which files it adds, and starts nothing until you say so. A bar over the terminal counts what the agent changed: **Show changes** lists it, with **Restore** and **Keep** for each change made past KastenFlow's tools, and **Undo all** takes the session back. See [Claude Code and Codex in KastenFlow](agents.md#claude-code-and-codex-in-kastenflow) for the details, and for what KastenFlow cannot protect.
+
 ### Working with an outside AI
 
 An AI in Claude Desktop, Claude Code or Codex works in your vault only through KastenFlow's tools, under the agent mode you chose, and one visit is one session that **Undo** takes back. It can write a whole LaTeX paper (files, figures, citations from your References), make a diagram into a figure, put a picture on a slide, and, when you have switched smart pages on, make those too. It runs no program: a chart is a PNG it makes itself and sends. A few things need the KastenFlow app open: building a paper and keeping its PDF, drawing a diagram as a picture, and reading what you have selected. With the app closed the AI is told so in a sentence and nothing is changed. The selection is shared only after a client asks, for two minutes at a time, with "Shared with a connected client" shown in the chat panel, and never leaves your computer except to that client. [MCP tools](mcp-tools.md#working-with-an-outside-ai) has the details and a worked visit.
