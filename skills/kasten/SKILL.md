@@ -103,7 +103,7 @@ they go together, or with tools' names for their arguments. Then call them with
 ## Every tool, by area
 
 - Find and use the tools you were not sent: `find_tools`, `use_tool`
-- Look and read: `search`, `read_note`, `list_notes`, `find_duplicates`, `query_tag`, `get_journal`, `get_history`, `list_tags`, `list_templates`, `list_trash`, `list_tasks`, `list_projects`, `list_comments`, `list_collections`, `list_references`, `list_sessions`, `activity_digest`, `server_status`, `get_selection`
+- Look and read: `search`, `read_note`, `list_notes`, `find_duplicates`, `query_tag`, `get_journal`, `get_history`, `list_tags`, `list_templates`, `list_trash`, `list_tasks`, `list_projects`, `list_comments`, `list_collections`, `list_references`, `list_highlights`, `list_sessions`, `activity_digest`, `server_status`, `get_selection`
 - Write notes: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `journal_day`, `duplicate_note`, `restore_note`, `set_note_meta`, `apply_template`, `merge_notes`, `trash_note`, `propose_edit`, `set_task`
 - Many changes at once: `batch`
 - Pages by blocks: `read_page_blocks`, `edit_page`
@@ -124,9 +124,9 @@ Slide decks have their own tools (see "Slide decks" below).
 
 ## Skills, styles and memory
 
-The user can keep notes for you: pages tagged `#skill` in a project called Skills. Each has a Kind (skill: how to work; style: how things should look; memory: what to remember about them), what it is For (pages, slides, boards, diagrams or any) and a Status (active or draft). The user makes the project with "Set up Skills" (the command palette, or the Projects view), which adds three starter pages to edit.
+The user can keep notes for you: pages tagged `#skill`. Each has a Kind (skill: how to work; style: how things should look and sound; memory: what to remember about them), what it is For (pages, slides, boards, diagrams or any) and, often, a line that says when to use it. The user adds them and switches them on and off on the Skills page.
 
-Before you write pages, slides or boards, call `skills` with kind `list` (give `skill_kind` or `for` to narrow it, and `active_only` to leave out drafts), then `read` the ones that fit and follow them. The resource `kasten://skills` has every active one's text in one read. Draft ones are not yours to follow. With kind `save` you add a skill or change the one with that title: a new skill and any change to a skill page (its text, its fields, or a change by another tool) wait for the user unless they let agents work on their own; a kind or place you leave out keeps the skill's own. If skills are not set up, `list` says so; do not make the project or the tag yourself.
+Before you write pages, slides or boards, call `skills` with kind `list` (give `skill_kind` or `for` to narrow it), then `read` the ones that fit and follow them. The resource `kasten://skills` has every one's text in one read, and each is an MCP prompt too. You see only the skills the user has switched on. With kind `save` you propose a skill or a change to the one with that title: whatever changes a skill page (its text, its fields, a tag, or another tool) waits for the user in every mode, so say that it waits. A kind or place you leave out keeps the skill's own. If there are no skills yet, `list` says so; do not make the project or the tag yourself.
 
 ## Setups, the digest and routines
 

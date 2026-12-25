@@ -68,6 +68,7 @@ describe("the page menu's structure", () => {
       "  Print or save as PDF",
       "-",
       "Ask AI about this page",
+      "Use as an AI skill",
       "= Move to Trash",
     ]);
   });

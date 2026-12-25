@@ -83,6 +83,9 @@ const NONE: readonly Issue[] = Object.freeze([]);
 /** Stop working when less than this many milliseconds of idle time remain. */
 const LEAST_LEFT_MS = 3;
 
+/** The rules that look at the slides around a slide: what they found there may be mended by a change to another one. */
+const OF_THE_DECK: ReadonlySet<string> = new Set(["same-layout", "only-bullets"]);
+
 const clock = (): number => (typeof performance === "undefined" ? Date.now() : performance.now());
 const same = (a: readonly Issue[], b: readonly Issue[]): boolean => a.length === b.length && a.every((issue, i) => issue.rule === b[i]?.rule && issue.element === b[i]?.element && issue.severity === b[i]?.severity && issue.message === b[i]?.message);
 
@@ -156,7 +159,7 @@ export class LintService {
     const alive = new Set<string>();
     for (const slide of deck.slides) {
       alive.add(slide.id);
-      if (everything || this.known.get(slide.id) !== slide) this.dirty.add(slide.id);
+      if (everything || this.known.get(slide.id) !== slide || this.issuesOf(slide.id).some((issue) => OF_THE_DECK.has(issue.rule))) this.dirty.add(slide.id);
       this.known.set(slide.id, slide);
     }
     let gone = false;

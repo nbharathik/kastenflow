@@ -61,6 +61,23 @@ pub(crate) fn trash_assets(
     move_in(vault, (rels, &[]), now, &[""], before, done)
 }
 
+/// Moves a PDF of `sources/` and its highlights file (which is not listed
+/// apart) into one new trash folder, which it returns. `before` and `done` are
+/// those of `trash_with_folders`: the caller puts the moves back on an error.
+pub(crate) fn trash_pdf(
+    vault: &Vault,
+    rels: &[String],
+    now: Instant,
+    before: &dyn Fn(&str, &mut Rollback) -> Result<()>,
+    done: &mut Rollback,
+) -> Result<String> {
+    let ext = rels
+        .first()
+        .map_or("", |pdf| &pdf[pdf.len() - ".pdf".len()..]);
+    let kinds = [ext, crate::companions::HIGHLIGHTS];
+    move_in(vault, (rels, &[]), now, &kinds, before, done)
+}
+
 fn trash_kinds(
     vault: &Vault,
     rels: &[String],

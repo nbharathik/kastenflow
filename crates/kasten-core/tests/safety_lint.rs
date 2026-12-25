@@ -157,6 +157,11 @@ const RULES: &[Rule] = &[
                 "the file a download is written to until it is whole, under a name of its own in the Downloads folder, and the empty file that kept the real name free for it (made there with create_new a moment before); never a file that was there",
             ),
             (
+                "app/src-tauri/src/downloads/folder.rs",
+                1,
+                "the files an export of a folder made itself (with create_new) in a folder of its own in Downloads, when it is stopped before it is whole; what anything else put there stays",
+            ),
+            (
                 "crates/slides-cli/src/drawn.rs",
                 1,
                 "the temporary file `slides` was writing when it could not finish",

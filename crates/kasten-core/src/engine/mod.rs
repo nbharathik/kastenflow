@@ -16,7 +16,7 @@ mod agent_review;
 mod ai_actions;
 mod animations;
 mod annotations;
-mod asset_add;
+pub(crate) mod asset_add;
 mod asset_files;
 mod asset_in_use;
 mod asset_meta;
@@ -70,6 +70,7 @@ mod history_rescue;
 mod init;
 mod journals;
 mod keep_one;
+mod keep_pictures;
 mod kits;
 mod latest;
 mod latest_apply;
@@ -127,6 +128,7 @@ mod setup_skeleton;
 mod setup_things;
 mod setups;
 mod skill_review;
+mod skills_add;
 mod smart;
 mod smart_agent;
 mod smart_author;
@@ -139,6 +141,11 @@ mod smart_template;
 pub use smart_author::{MadeSmart, NewSmartPage};
 pub use smart_switch::{PROJECT_KEY as SMART_PROJECT_KEY, ProjectSmart, SMART_PLUGIN};
 pub use smart_template::{SavedSmartTemplate, SmartTemplate, SmartTemplateInfo};
+mod source_files;
+pub use source_files::SourceRenamed;
+mod source_links;
+mod source_marks;
+mod source_notes;
 mod sources;
 mod stage;
 mod studio;
@@ -222,6 +229,8 @@ pub use setup_manage::SetupGone;
 pub use setup_save::{SavedSetup, SetupPage, SetupSource};
 pub use setup_things::SetupThing;
 pub use setups::{AppliedSetup, SetupInfo, SetupPlan, SetupTarget, setups};
+pub use skills_add::SkillChoice;
+pub use source_notes::{SourceChapter, SourceNotes};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
@@ -554,6 +563,8 @@ impl Kasten {
                 // for a person's batch as for an agent's.
                 if actor.is_agent() || op == "batch" {
                     self.commit_external_held(history)?;
+                } else {
+                    self.outside_goes_first(history);
                 }
             }
             // A mode set for a project that is gone is not one for a new

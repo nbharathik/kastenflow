@@ -8,18 +8,23 @@
 //! rules come across; scripts, styles and buttons do not.
 
 mod address;
+mod area;
 mod capture;
 mod capture_schema;
 mod dedupe;
 mod escape;
 mod html;
+mod pictures;
 mod writer;
 
 pub(crate) use address::note_url_key;
 pub use address::{front_url, site_of, url_key};
+pub use area::AreaPicture;
 pub use capture::{MAX_INPUT, Preview, TAG, Target, WebCapture};
 pub use dedupe::{CapturePreview, Existing};
 pub(crate) use html::{Element, Node, decode, parse};
+pub(crate) use pictures::with_addresses;
+pub use pictures::{WebPicture, picture_of, web_pictures, worth_keeping};
 pub(crate) use writer::Writer;
 
 use crate::agent::is_invisible;

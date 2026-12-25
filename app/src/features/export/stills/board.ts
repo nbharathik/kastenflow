@@ -117,7 +117,7 @@ const noteTitle = (path: string, ctx: Pick<StillContext, "notes">): string | und
 export function outlineBlocks(board: Pick<BoardView, "nodes">, ctx: Pick<StillContext, "notes">): Block[] {
   const nodes = board.nodes.map((node) => (node.kind === "text" && !node.draw ? { ...node, text: flat(node.text ?? "") } : node));
   // Its title is the figure's caption already.
-  const text = boardOutline("", nodes, (file, title) => `[[${file}|${noteTitle(file, ctx) ?? title ?? fileNameOf(file)}]]`).replace(/^#\s*\n/, "");
+  const text = boardOutline("", nodes, (file, title) => `[[${file}|${noteTitle(file, ctx) ?? title ?? fileNameOf(file)}]]`).text.replace(/^#\s*\n/, "");
   const resolver: Resolver = {
     wiki(target) {
       const note = noteAt(ctx.notes, target);

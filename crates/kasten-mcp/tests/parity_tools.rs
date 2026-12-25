@@ -63,13 +63,14 @@ const WRITES: [&str; 15] = [
     "move_diagram",
     "duplicate_diagram",
 ];
-const READS: [&str; 7] = [
+const READS: [&str; 8] = [
     "list_trash",
     "list_tasks",
     "list_projects",
     "list_comments",
     "list_collections",
     "list_references",
+    "list_highlights",
     "list_sessions",
 ];
 

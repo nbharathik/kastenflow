@@ -43,7 +43,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "list_layouts",
             true,
-            "The layouts the deck's theme offers, each with its slots (role, kind, box, text style, prompt). add_slide fills slots by role. A layout the deck's owner made is marked `custom` (it may draw `decoration` or have a background); prefer it to a built-in one when it fits. Layouts the person keeps for every deck follow under `library`; they are not in the deck until the person uses one.",
+            "The layouts the deck's theme offers, each with its slots (role, kind, box, text style, prompt). add_slide fills slots by role. A layout the deck's owner made is marked `custom` (it may draw `decoration` or have a background); prefer it to a built-in one when it fits. `library` has the person's own for every deck, not in this one until they use one.",
             object(deck(), &[]),
         ),
         tool(
@@ -79,13 +79,14 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "create_deck",
             false,
-            "Makes a new deck from a Markdown outline. `# Title` names the deck and each `## Slide title` starts a slide; under it, blocks separated by blank lines get a layout chosen for what is there (one block: title and body; two lists: two columns; a numbered list of three to five short points: steps; a list of dates: a timeline; a title that is a figure, such as `73%`: the figure large; a picture `![alt](assets/x.png)`: title and image; a fenced block: code; a `>` quote: quote; nothing: a section slide). `<!-- layout: name -->` after a title picks a layout; `Notes:` starts speaker notes. A deck is not replaced if it exists.",
+            "Makes a new deck from a Markdown outline. `# Title` names the deck and each `## Slide title` starts a slide; the blocks under it, separated by blank lines, choose its layout (a list of dates: a timeline; a numbered list of short points: steps; a table; a `>` quote; a title that is a figure, such as `73%`; a picture `![alt](assets/x.png)`; a fenced block: code; two lists: two columns; nothing: a section). `<!-- layout: name -->` after a title names a layout or a design (see build_deck); `Notes:` starts speaker notes. Answers with a picture of every slide. A deck is never replaced.",
             object(
                 json!({
                     "outline": { "type": "string", "description": "The deck as Markdown." },
                     "title": { "type": "string", "description": "The deck's title, if not the `#` line's." },
-                    "theme": { "type": "string", "description": "Light (default), Dark, Classic, Warm Paper, Academic, Lecture, Modern, Minimal, Bold or Report; from Classic to Bold there is a dark form too, such as Classic Dark." },
-                    "subtitle": { "type": "string", "description": "For the cover slide." }
+                    "theme": { "type": "string", "description": "A built-in theme, such as Report or Classic Dark; Light when left out." },
+                    "subtitle": { "type": "string", "description": "For the cover slide." },
+                    "picture": { "type": "boolean", "description": "false: no picture comes back." }
                 }),
                 &["outline"],
             ),
@@ -93,7 +94,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "update_elements",
             false,
-            "Applies several operations to a deck together: all take effect, or none does. Each is {\"op\": name, \"input\": {...}} with any operation's name (add_slide, add_part, rearrange_slide, add_elements, patch_elements, set_text, add_diagram, delete_elements, set_transition ...) and the input its own tool takes, without `deck`. A later one may use what an earlier one returned: \"$1.slide\" is the `slide` operation 1 returned, \"$1.elements.body\" the id of its body slot. Use it to build a slide in one call.",
+            "Applies several operations to a deck together: all take effect, or none does. Each is {\"op\": name, \"input\": {...}} with any operation's name (add_slide, add_part, rearrange_slide, add_elements, patch_elements, set_text, add_diagram, delete_elements, set_transition ...) and the input its own tool takes, without `deck`. A later one may use what an earlier one returned: \"$1.slide\" is the `slide` operation 1 returned, \"$1.elements.body\" the id of its body slot.",
             object(
                 json!({
                     "deck": deck_property(),
@@ -219,7 +220,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "render_slide",
             true,
-            "Draws one slide as a picture for you to look at. Look at what you build after each batch of changes: lint cannot tell you a slide is dull, crowded or unbalanced. `step` draws it at a click (from 0; the end state when left out); `scale` is pixels to each unit (0.25 to 4; 1 by default). To see a change before you write it, give `elements` (as add_elements takes them) or `operations` (as update_elements takes them): nothing is written. Needs a browser on this machine or the open KastenFlow app; without either, lint_deck is what is left.",
+            "Draws one slide as a picture for you to look at. Look after each batch of changes. `step` draws it at a click (from 0; the end state when left out); `scale` is pixels to each unit (0.25 to 4; 1 by default). To see a change before you write it, give `elements` (as add_elements takes them) or `operations` (as update_elements takes them): nothing is written. Needs a browser on this machine or the open KastenFlow app.",
             object(
                 json!({
                     "deck": deck_property(), "slide": slide_property(),
@@ -256,19 +257,24 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "build_deck",
             false,
-            "Makes a whole new deck from one spec, in one change (one undo): `title`, `theme` and `slides`, each slide {layout, slots (Markdown by role, as add_slide takes), image {src, alt}, elements (as add_elements takes them), notes, steps (clicks, or a recipe: reveal, walkthrough, spotlight), hidden, backup}. Give each slide a layout and its slots, not raw positions. Everything is checked first and every problem is told at once; if there is one, nothing is written. create_deck is for a Markdown outline.",
+            "Makes a whole new deck from one spec, as one change: each slide says what is on it, never where. `design` with `items` is a ready-made one: agenda, steps, timeline, comparison, two-by-two, team, quote or key-number. `table` and `chart`: figures, whose title says what they show. Leave `layout` out and it is chosen from the content. Every problem is told at once, and then nothing is written. Answers with a picture of every slide and what lint found, to mend.",
             object(
                 json!({
                     "title": { "type": "string" },
-                    "theme": { "type": "string", "description": "Light (default), Dark, Classic, Warm Paper, Academic, Lecture, Modern, Minimal, Bold or Report; from Classic to Bold there is a dark form too, such as Classic Dark." },
+                    "theme": { "type": "string", "description": "As create_deck takes it." },
+                    "picture": { "type": "boolean", "description": "false: no picture comes back." },
                     "slides": { "type": "array", "items": {
                         "type": "object",
                         "properties": {
-                            "layout": { "type": "string", "description": "A layout of the theme (list_layouts); title-body when left out." },
-                            "slots": { "type": "object", "description": "The words for each slot of the layout, by role, in Markdown." },
-                            "image": { "type": "object", "description": "{src, alt?}: the picture of the layout's image slot." },
-                            "elements": { "type": "array", "items": { "type": "object" } },
-                            "notes": { "type": "string" },
+                            "layout": { "type": "string", "description": "A layout of the theme (list_layouts)." },
+                            "slots": { "type": "object", "description": "Markdown by slot: title, body, subtitle, caption ..." },
+                            "design": { "type": "string" },
+                            "items": { "type": "array", "description": "The design's entries: {title, text?}. A step, a date, a person, the figure, the quotation." },
+                            "table": { "type": "array", "description": "Rows of cells, the header first." },
+                            "chart": { "type": "object", "description": "{kind, csv, ...} as set_chart_data takes it." },
+                            "image": { "type": "object", "description": "{src, alt}" },
+                            "elements": { "type": "array", "description": "As add_elements takes them, for what no design shows.", "items": { "type": "object" } },
+                            "notes": { "type": "string", "description": "What the speaker says." },
                             "steps": { "description": "A number of clicks, a recipe (reveal, walkthrough, spotlight), or {recipe, ids?}." },
                             "hidden": { "type": "boolean" },
                             "backup": { "type": "boolean" }
@@ -281,7 +287,7 @@ pub(super) fn custom() -> Vec<ToolSpec> {
         tool(
             "set_chart_data",
             false,
-            "Fills a chart (an element of type `chart`, made with add_elements) with numbers and sets how it looks, in one change. Give the table once: `csv` (a header row, then for each category its name and a number for each series; for a scatter chart the first column is the horizontal number), `rows` (the same as lists), or `categories` with `series`. `kind` is column, stackedColumn, line, area, stackedArea, pie, doughnut, scatter or combo (`lines` names the series a combo draws as lines). `xTitle`, `yTitle`, `format` (such as `#,##0` or `0.0%`, on the axis and the marks), `labels`, `legend` and `legendPosition` set the rest. What you leave out stays. A mistake names the field and changes nothing.",
+            "Fills a chart (an element of type `chart`, made with add_elements) with numbers and sets how it looks, in one change. Give the table once: `csv` (a header row, then for each category its name and a number for each series; for a scatter chart the first column is the horizontal number), `rows` (the same as lists), or `categories` with `series`. `kind` is column, stackedColumn, line, area, stackedArea, pie, doughnut, scatter or combo (`lines` names the series a combo draws as lines). `xTitle`, `yTitle`, `format` (such as `#,##0` or `0.0%`, on the axis and the marks), `labels`, `legend` and `legendPosition` set the rest. What you leave out stays.",
             object(
                 json!({
                     "deck": deck_property(), "slide": slide_property(),

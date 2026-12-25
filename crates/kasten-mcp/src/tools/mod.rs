@@ -14,6 +14,7 @@ mod extras;
 mod figure;
 mod finders;
 mod finding;
+mod highlights;
 mod history_more;
 mod latex;
 mod latex_app;
@@ -67,6 +68,7 @@ pub use finding::unwrapped;
 pub(crate) use finding::{
     arguments_words, asked_for, find_tools, is_misread, misread, no_such, with_arguments_of,
 };
+pub(crate) use highlights::list_highlights;
 pub(crate) use history_more::*;
 pub(crate) use latex::{latex_build, latex_edit, latex_list, latex_read};
 pub(crate) use latex_app::latex_export_pdf;
@@ -421,6 +423,7 @@ pub fn call_full(
         "list_comments" => list_comments(k, parse(args)?),
         "list_collections" => list_collections(k),
         "list_references" => list_references(k, parse(args)?),
+        "list_highlights" => list_highlights(k, parse(args)?),
         "list_sessions" => list_sessions(k, parse(args)?),
         "activity_digest" => activity_digest(k, parse(args)?),
         "trash_note" => {

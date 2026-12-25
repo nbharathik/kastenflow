@@ -1532,6 +1532,13 @@
                 "null"
               ]
             },
+            "form": {
+              "description": "The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "diagram": {
               "description": "The diagram (a draw.io file of the host, by its path) a picture was drawn from. `page` names the same file, and `hash`\nis the diagram's fingerprint when the picture was drawn, so the host can offer \"Update from diagram\" when it has changed.",
               "type": [
@@ -7587,6 +7594,13 @@
             },
             "made": {
               "description": "How the element came to be made from the page. A storyboard writes what the element said then: 16 hex digits of FNV-1a over its content (its words, pictures and looks; not where it stands, its name, its steps or its link). An element whose content no longer gives this was changed by hand, and an update with `keepEdits` leaves it alone; moving an element is not a change. Any other text is the host's own word for it, and the deck keeps it without reading it. (Deck format 2.)",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "form": {
+              "description": "The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.",
               "type": [
                 "string",
                 "null"
@@ -13892,6 +13906,13 @@
             },
             "made": {
               "description": "How the element came to be made from the page. A storyboard writes what the element said then: 16 hex digits of FNV-1a over its content (its words, pictures and looks; not where it stands, its name, its steps or its link). An element whose content no longer gives this was changed by hand, and an update with `keepEdits` leaves it alone; moving an element is not a change. Any other text is the host's own word for it, and the deck keeps it without reading it. (Deck format 2.)",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "form": {
+              "description": "The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.",
               "type": [
                 "string",
                 "null"
@@ -20673,6 +20694,13 @@
                 "null"
               ]
             },
+            "form": {
+              "description": "The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "diagram": {
               "description": "The diagram (a draw.io file of the host, by its path) a picture was drawn from. `page` names the same file, and `hash`\nis the diagram's fingerprint when the picture was drawn, so the host can offer \"Update from diagram\" when it has changed.",
               "type": [
@@ -26435,6 +26463,13 @@
             },
             "made": {
               "description": "How the element came to be made from the page. A storyboard writes what the element said then: 16 hex digits of FNV-1a over its content (its words, pictures and looks; not where it stands, its name, its steps or its link). An element whose content no longer gives this was changed by hand, and an update with `keepEdits` leaves it alone; moving an element is not a change. Any other text is the host's own word for it, and the deck keeps it without reading it. (Deck format 2.)",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "form": {
+              "description": "The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.",
               "type": [
                 "string",
                 "null"
@@ -32411,6 +32446,13 @@
                 "null"
               ]
             },
+            "form": {
+              "description": "The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "diagram": {
               "description": "The diagram (a draw.io file of the host, by its path) a picture was drawn from. `page` names the same file, and `hash`\nis the diagram's fingerprint when the picture was drawn, so the host can offer \"Update from diagram\" when it has changed.",
               "type": [
@@ -37902,6 +37944,13 @@
                 "null"
               ]
             },
+            "form": {
+              "description": "The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "diagram": {
               "description": "The diagram (a draw.io file of the host, by its path) a picture was drawn from. `page` names the same file, and `hash`\nis the diagram's fingerprint when the picture was drawn, so the host can offer \"Update from diagram\" when it has changed.",
               "type": [
@@ -42701,7 +42750,7 @@
   },
   {
     "name": "add_diagram",
-    "about": "Draw a diagram: a box for each of `nodes` and an arrow attached to the boxes for each of `edges`, laid out in layers, left to right (the default) or top down, inside `box` (default: the free area under the slide's title). Boxes never overlap, arrows stay attached when boxes move, the type is 14 pt or more, and a diagram that cannot fit is refused with advice. Use it instead of placing boxes and connectors by hand. Node `id`s are short names the edges use; `emphasis` fills one box in the accent colour; `color` sets a fill; `shape` picks a preset (roundRect, rect, ellipse, diamond ...). Returns the element ids of the boxes and arrows.",
+    "about": "Draw a diagram: a box for each of `nodes` and an arrow attached to the boxes for each of `edges`, laid out in layers, left to right (the default) or top down, inside `box` (default: the free area under the title). Use it instead of placing boxes and connectors by hand: nothing overlaps, the type is 14 pt or more, and one that cannot fit is refused with advice. Node `id`s are short names the edges use; `emphasis` fills a box in the accent colour; `color` sets a fill; `shape` picks a preset (roundRect, rect, ellipse, diamond ...). Returns the element ids.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "AddDiagram",
@@ -43267,6 +43316,13 @@
                 "null"
               ]
             },
+            "form": {
+              "description": "The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "diagram": {
               "description": "The diagram (a draw.io file of the host, by its path) a picture was drawn from. `page` names the same file, and `hash`\nis the diagram's fingerprint when the picture was drawn, so the host can offer \"Update from diagram\" when it has changed.",
               "type": [
@@ -43451,7 +43507,7 @@
           "type": "string"
         },
         "layout": {
-          "description": "The layout of the new slides; `title-body` when absent.",
+          "description": "The layout of the new slides; for each the one that suits its content when absent.",
           "type": [
             "string",
             "null"
@@ -43518,7 +43574,7 @@
   },
   {
     "name": "add_storyboard_slides",
-    "about": "Make slides from a storyboard drafted from a page of the host: for each entry a slide titled with the entry's title, the point and evidence as its words (one element, with its pictures, tables and code beside them), and the notes as the speaker notes. The words remember the section of the page they came from, so they can be brought up to date when the page changes. Pictures that are not in the host's store are left out and listed.",
+    "about": "Make slides from a storyboard drafted from a page of the host: for each entry a slide titled with the entry's title, the point and evidence set out as suits them (one element: large words, steps, a table, a picture beside), and the notes as the speaker notes. The words remember the section of the page they came from, so they can be brought up to date when the page changes. Pictures that are not in the host's store are left out and listed.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "AddStoryboardSlides",
@@ -43579,7 +43635,7 @@
               ]
             },
             "evidence": {
-              "description": "What backs the point up, one Markdown block each in the order of the page: a list item (nested ones indented by two spaces), a picture, a table, code or a formula.",
+              "description": "What backs the point up, one Markdown block each in the order of the page: a list item (nested ones indented by two spaces), a picture, a table, code or a formula, and a quotation that is all the section says.",
               "type": "array",
               "items": {
                 "type": "string"
@@ -43594,7 +43650,7 @@
               ]
             },
             "layout": {
-              "description": "The layout of the slide; `title-body`, or `section` for a slide with no words, when absent.",
+              "description": "The layout of the slide; the one that suits its content when absent.",
               "type": [
                 "string",
                 "null"
@@ -44172,7 +44228,7 @@
   },
   {
     "name": "expand_composite",
-    "about": "Ungroup to shapes: replace a composite (code, chat, token-probs, card-grid, citation, step-label, embed or video) by a group of the text boxes, shapes, lines and pictures it is drawn with, at the same place in the stacking order. The group keeps the composite's id, name, alt text, steps and link. What made it a composite (the code and its language, the messages, the cards ...) is gone from the deck, so use it when the shapes need editing one by one; undo brings the composite back. Refused for anything that is not a composite, and for math: a formula is drawn as a picture, so there are no shapes to make.",
+    "about": "Ungroup to shapes: replaces a composite (code, chat, token-probs, card-grid, citation, step-label, embed or video) by a group of the text boxes, shapes, lines and pictures it is drawn with, in the same place, with its id, name, alt text, steps and link. Its source (the code, the messages, the cards ...) is gone from the deck until an undo, so use it only to edit the shapes one by one. Refused for anything else, and for math, which is drawn as a picture.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "ExpandComposite",
@@ -45155,6 +45211,13 @@
             },
             "made": {
               "description": "How the element came to be made from the page. A storyboard writes what the element said then: 16 hex digits of FNV-1a over its content (its words, pictures and looks; not where it stands, its name, its steps or its link). An element whose content no longer gives this was changed by hand, and an update with `keepEdits` leaves it alone; moving an element is not a change. Any other text is the host's own word for it, and the deck keeps it without reading it. (Deck format 2.)",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "form": {
+              "description": "The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.",
               "type": [
                 "string",
                 "null"

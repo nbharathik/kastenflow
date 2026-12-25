@@ -34,6 +34,9 @@ describe("reading addresses", () => {
       { kind: "note", id: ID },
       { kind: "note", id: ID, heading: "Risks & mitigations" },
       { kind: "note", id: ID, heading: "Notes", nth: 3 },
+      { kind: "note", id: ID, highlight: "h-01J8Z3K6Q2" },
+      // A heading that reads like a highlight's address is still a heading.
+      { kind: "note", id: ID, heading: "highlight=yellow" },
       { kind: "pdf", path: "sources/a b.pdf", page: 12, highlight: "abc-1" },
       { kind: "pdf", path: "sources/a.pdf", page: 1 },
       { kind: "board", path: "boards/m.canvas", node: "node_9" },

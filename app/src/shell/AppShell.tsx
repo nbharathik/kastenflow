@@ -41,6 +41,7 @@ import { useShowWhenDrawn } from "./window-ready";
 import { useFirstPage } from "../features/vaults/first-page";
 import { useVaultSwitch } from "../features/vaults/switch";
 import { useSettingsJump } from "../features/workspace/views/settings/jump";
+import { SettingsWindow } from "../features/workspace/views/settings/SettingsWindow";
 import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
@@ -61,7 +62,7 @@ import { useUpdatesAtStart } from "../features/updates/start";
 import { useSidebarShown } from "./sidebar/shown";
 import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
-import { preloadViews, SettingsWindow } from "./lazy-views";
+import { preloadViews } from "./lazy-views";
 import { Announcer } from "./Announcer";
 import { LeaveFocus } from "./focus-mode";
 import { Panes } from "./Panes";
@@ -281,9 +282,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       )}
       {/* Only over an open vault: the first-run screen has nothing to set yet. */}
       {settingsOpen && ready && !choosing && !problem && (
-        <Suspense fallback={null}>
-          <SettingsWindow />
-        </Suspense>
+        <SettingsWindow />
       )}
       {switching && (
         <Suspense fallback={null}>

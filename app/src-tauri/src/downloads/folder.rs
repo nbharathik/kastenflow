@@ -3,6 +3,7 @@
 //! whole. The folder is filled under a name of its own and gets its real one
 //! when everything is in it; one that is not finished is taken away.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -60,7 +61,8 @@ pub(super) struct Folder {
     name: String,
     id: String,
     bytes: u64,
-    files: usize,
+    /// The files made here, which are all that goes when the export stops.
+    made: Vec<PathBuf>,
 }
 
 impl Folder {
@@ -80,7 +82,7 @@ impl Folder {
             name,
             id,
             bytes: 0,
-            files: 0,
+            made: Vec::new(),
         })
     }
 
@@ -93,8 +95,7 @@ impl Folder {
     pub(super) fn piece(&mut self, rel: &str, first: bool, bytes: &[u8]) -> Result<(), String> {
         let rel = clean_rel(rel).ok_or_else(|| format!("“{rel}” is no name for a file to save"))?;
         self.bytes += bytes.len() as u64;
-        self.files += usize::from(first);
-        if self.files > MOST_FILES || self.bytes > MOST_BYTES {
+        if self.made.len() + usize::from(first) > MOST_FILES || self.bytes > MOST_BYTES {
             return Err("That is too much for one export. Export it in smaller parts.".into());
         }
         let path = self.part.join(rel);
@@ -107,14 +108,17 @@ impl Folder {
         } else {
             options.append(true);
         }
-        let mut file = options.open(path).map_err(failed)?;
+        let mut file = options.open(&path).map_err(failed)?;
+        if first {
+            self.made.push(path);
+        }
         file.write_all(bytes).map_err(failed)
     }
 
     /// Moves the folder to its name, or to the first of `name (2)`,
     /// `name (3)` … that is free. Returns where it went.
     pub(super) fn finish(self) -> Result<PathBuf, String> {
-        if self.files == 0 {
+        if self.made.is_empty() {
             return Err("There was nothing to save".into());
         }
         for n in 1u32.. {
@@ -144,8 +148,26 @@ impl Folder {
 
 impl Drop for Folder {
     /// A folder that was finished has moved away; what is left is half of one.
+    /// Only the files made here go, then the folders that are empty: whatever
+    /// else came into it stays.
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.part);
+        if !self.part.is_dir() {
+            return;
+        }
+        let mut folders = BTreeSet::from([self.part.clone()]);
+        for file in &self.made {
+            let _ = fs::remove_file(file);
+            let above = file.ancestors().skip(1);
+            folders.extend(
+                above
+                    .take_while(|dir| *dir != self.part)
+                    .map(Path::to_path_buf),
+            );
+        }
+        // The deepest first: a folder sorts before what lies in it.
+        for folder in folders.iter().rev() {
+            let _ = fs::remove_dir(folder);
+        }
     }
 }
 
@@ -244,6 +266,14 @@ mod tests {
         assert_eq!(names(&dir).len(), 1);
         drop(folder);
         assert_eq!(names(&dir), Vec::<String>::new());
+        // A file that somebody else put there is not taken along.
+        let mut folder = Folder::start(&dir, "Trip").unwrap();
+        folder.piece("a/b/c.md", true, b"half").unwrap();
+        let part = folder.part.clone();
+        fs::write(part.join("a/theirs.txt"), b"theirs").unwrap();
+        drop(folder);
+        assert_eq!(names(&part.join("a")), ["theirs.txt"]);
+        fs::remove_dir_all(&part).unwrap();
         assert!(Folder::start(&dir, "Empty").unwrap().finish().is_err());
         assert_eq!(names(&dir), Vec::<String>::new());
     }

@@ -12,7 +12,7 @@ pub struct Told {
 }
 
 /// The tools of this file.
-pub const TOOLS: [&str; 41] = [
+pub const TOOLS: [&str; 42] = [
     "activity_digest",
     "set_parent",
     "reorder_children",
@@ -41,6 +41,7 @@ pub const TOOLS: [&str; 41] = [
     "create_collection",
     "update_collection",
     "list_references",
+    "list_highlights",
     "add_reference",
     "board_edit",
     "rename_diagram",
@@ -177,6 +178,7 @@ pub fn action(name: &str, input: &Value) -> Option<String> {
             input_name(input, "collection", "the saved search")
         ),
         "list_references" => "list the references".to_owned(),
+        "list_highlights" => "read your highlights".to_owned(),
         "add_reference" => format!("add the reference {}", text(input, "key")),
         "board_edit" => format!(
             "change the board {} in {}",
@@ -410,6 +412,10 @@ pub fn told(name: &str, input: &Value, value: &Value) -> Option<Told> {
         ),
         "list_references" => (
             format!("Listed {}", count(len(&value["references"]), "reference")),
+            vec![],
+        ),
+        "list_highlights" => (
+            format!("Read {}", count(len(&value["highlights"]), "highlight")),
             vec![],
         ),
         "add_reference" => (

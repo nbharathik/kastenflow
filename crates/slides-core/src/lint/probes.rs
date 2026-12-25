@@ -57,10 +57,10 @@ fn probe_of(scene: &Scene, leaf: &Leaf) -> Option<Probe> {
     let (area_width, area_height) = area_of(leaf.el, rect.w, rect.h);
     let parts: Vec<ProbePart> = parts(scene, leaf)
         .into_iter()
-        .filter(|p| !is_blank(p.text))
+        .filter(|p| !is_blank(&p.text))
         .map(|p| ProbePart {
-            narrow: with_breaks(&scene.deck.theme, &p.base, p.text),
-            text: p.text.clone(),
+            narrow: with_breaks(&scene.deck.theme, &p.base, &p.text),
+            text: p.text.clone().into_owned(),
             base: p.base,
             area_width: p.width,
         })
