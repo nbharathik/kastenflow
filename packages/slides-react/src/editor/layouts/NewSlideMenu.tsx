@@ -50,7 +50,9 @@ export function NewSlideMenu({ session, ui, anchor, keyboard, onClose }: NewSlid
   }, []);
   const open = (dialog: "layout-save" | "layouts-manage" | "reuse-slides") => {
     onClose();
-    ui.openDialog(dialog);
+    // An app that can search the slides of all its decks has its own window for it.
+    if (dialog === "reuse-slides" && session.host.insertSlides) session.host.insertSlides(session.state.slideId);
+    else ui.openDialog(dialog);
   };
   return (
     // Its keys are its own: Delete here is not for the slides beside it.
@@ -98,9 +100,9 @@ export function NewSlideMenu({ session, ui, anchor, keyboard, onClose }: NewSlid
           </div>
           {newSlides === "mine" ? <p className="ks-lp-note">{marked ? `My default is “${deck.theme.layouts.find((layout) => layout.name === marked)?.label ?? marked}”.` : "No layout is marked as the default yet, so new slides start blank. Mark one in Manage layouts."}</p> : null}
           <div className="ks-lp-links">
-            {session.host.decks ? (
+            {session.host.decks || session.host.insertSlides ? (
               <button type="button" className="ks-btn ks-lp-link" onMouseDown={(event) => event.preventDefault()} onClick={() => open("reuse-slides")}>
-                Slide from another deck…
+                Slides from another deck…
               </button>
             ) : null}
             <button type="button" className="ks-btn ks-lp-link" onMouseDown={(event) => event.preventDefault()} onClick={() => open("layout-save")}>
