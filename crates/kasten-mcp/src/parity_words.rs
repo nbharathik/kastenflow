@@ -12,7 +12,7 @@ pub struct Told {
 }
 
 /// The tools of this file.
-pub const TOOLS: [&str; 42] = [
+pub const TOOLS: &[&str] = &[
     "activity_digest",
     "set_parent",
     "reorder_children",
@@ -545,7 +545,7 @@ mod tests {
 
     #[test]
     fn every_tool_of_the_list_has_words() {
-        for name in TOOLS {
+        for &name in TOOLS {
             assert!(action(name, &json!({})).is_some(), "{name}");
             assert!(told(name, &json!({}), &json!({})).is_some(), "{name}");
         }

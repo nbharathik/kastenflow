@@ -9,8 +9,8 @@ use tauri::ipc::Invoke;
 use crate::{
     backup, brainstorm, browser, calendars, capture, chat, clip, closing, commands, desktop_prefs,
     diagrams, downloads, drops, extension, framing, git_host, guard, main_window, mcp_setup,
-    meaning, poster, presenter, presenter_move, presenter_screen, publish, rehearsals, reveal,
-    shortcut, startup, update_install, updates, web,
+    meaning, page_window, poster, presenter, presenter_move, presenter_screen, publish, rehearsals,
+    reveal, shortcut, startup, update_install, updates, web,
 };
 
 /// Every command of the app, wrapped by the guard.
@@ -308,6 +308,8 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         crate::plugins::latex::vault_commands::latex_create,
         crate::plugins::latex::vault_commands::latex_set_engine,
         crate::plugins::latex::vault_commands::latex_export_pdf,
+        crate::plugins::latex::pack::latex_pack_check,
+        crate::plugins::latex::pack::latex_pack_save,
         crate::plugins::latex::send::latex_send,
         // --- the agents' bridge (1.2.2): the window's answers to what an agent asks of the app go here only
         crate::bridge::window::diagram_png_answer,
@@ -345,6 +347,10 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         publish::publish_live,
         // --- smart (1.2.2): Smart pages go here only
         // --- slides
+        page_window::open_page_window,
+        page_window::page_window_close,
+        page_window::close_page_windows,
+        page_window::tell_windows,
         presenter::open_presenter,
         presenter::presenter_post,
         presenter::presenter_close,
@@ -373,6 +379,12 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         commands::decks::remove_library_layout,
         commands::brand::read_brand_kit,
         commands::brand::save_brand_kit,
+        commands::maths::math_macros,
+        commands::maths::save_math_macros,
+        commands::voice::voice,
+        commands::voice::voice_sound,
+        commands::voice::save_voice,
+        commands::voice::remove_voice,
         // --- browser
         browser::browser_open,
         browser::browser_bounds,
