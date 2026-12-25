@@ -5,8 +5,7 @@
 
 import { type JSX, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
-import { type Plan, type Position, positionOf } from "./plan.ts";
-import { slideNumbered } from "./presenter-keys.ts";
+import { type Plan, type Position, positionOf, slideNumbered } from "./plan.ts";
 import type { ShowLook } from "./show-look.ts";
 import type { Stopwatch } from "./stopwatch.ts";
 import "./presenter-toolbar.css";
@@ -60,9 +59,10 @@ function Group({ name, label, open, setOpen, children, menu = true }: GroupProps
     return () => document.removeEventListener("pointerdown", away);
   }, [shown, setOpen]);
 
-  // Keys inside the list are the list's: space and the arrows must not also move the talk on.
+  // Keys inside the list are the list's: space and the arrows must not also move the talk on. With the list closed they are the talk's
+  // again, though the button that opened it still has the focus.
   const keys = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.ctrlKey || event.metaKey) return;
+    if (!shown || event.ctrlKey || event.metaKey) return;
     event.stopPropagation();
     if (event.key === "Escape") {
       event.preventDefault();

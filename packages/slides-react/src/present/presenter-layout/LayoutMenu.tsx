@@ -30,8 +30,9 @@ export function LayoutMenu({ controls }: { controls: LayoutControls }): JSX.Elem
   }, [open]);
 
   const keys = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.ctrlKey || event.metaKey) return;
-    // Keys inside the menu are the menu's: space and the arrows must not also move the talk on.
+    // Keys inside the menu are the menu's: space and the arrows must not also move the talk on. With the menu closed they are the talk's
+    // again, though its button still has the focus.
+    if (!open || event.ctrlKey || event.metaKey) return;
     event.stopPropagation();
     if (event.key === "Escape") {
       event.preventDefault();

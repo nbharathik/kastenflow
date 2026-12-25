@@ -297,12 +297,12 @@ describe("the keys of the presenter's window drive the show", () => {
     await flush();
     expect(show.at()).toBe(9);
     expect(fact("slide")).toBe("Slide 10 / 12");
-    // A number that is no slide goes nowhere.
+    // A number there is no slide of goes to the nearest one, as it does in the show.
     await press("9");
     await press("9");
     await press("Enter");
     await flush();
-    expect(show.at()).toBe(9);
+    expect(show.at()).toBe(11);
   });
 
   it("puts the black screen up and down with B", async () => {

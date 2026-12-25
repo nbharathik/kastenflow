@@ -156,6 +156,41 @@ describe("the presenter's view", () => {
     expect(onGo.mock.calls).toEqual([[{ h: 1, v: 0, f: -1 }, false]]);
   });
 
+  it("moves the choice in the grid and never the talk with the arrows, Space and a clicker's keys, and in the list of keys nothing", async () => {
+    const onGo = vi.fn();
+    const at = { h: 0, v: 0, f: -1 };
+    const there = async (selector: string) =>
+      vi.waitFor(async () => {
+        await act(async () => {});
+        expect(host.querySelector(selector)).not.toBeNull();
+      });
+    const chosen = () => document.activeElement?.getAttribute("aria-label");
+    await render(view(at, { onGo }));
+    await press("g");
+    await there(".ks-pv-overview-grid .ks-pv-pick");
+    expect(chosen()).toBe("Slide 1, on the screen");
+    await press("ArrowRight");
+    await press("PageDown");
+    expect(chosen()).toBe("Slide 3");
+    await press("ArrowLeft");
+    expect(chosen()).toBe("Slide 2");
+    // Space is left to the browser, which presses the button that has the focus.
+    const space = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    document.activeElement?.dispatchEvent(space);
+    expect(space.defaultPrevented).toBe(false);
+    expect(onGo).not.toHaveBeenCalled();
+    // A number typed here goes there, and the grid has done its work.
+    await press("3");
+    await press("Enter");
+    expect(onGo.mock.calls).toEqual([[{ h: 2, v: 0, f: -1 }, false]]);
+    expect(host.querySelector(".ks-pv-overview-grid")).toBeNull();
+    onGo.mockClear();
+    await press("?");
+    await there(".ks-pv-keys");
+    for (const key of ["ArrowRight", " ", "PageDown"]) await press(key);
+    expect(onGo).not.toHaveBeenCalled();
+  });
+
   it("knows the show's keys: a clicker's full stop, W and the comma, F, O and the list of the keys", async () => {
     const onGo = vi.fn();
     const onLook = vi.fn();

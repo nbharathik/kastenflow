@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { type Direction, type Plan, type Position, firstPosition, hasBackups, lastPosition, move, positionOf } from "./plan.ts";
+import { type Direction, type Plan, type Position, firstPosition, hasBackups, lastPosition, move, slideNearest } from "./plan.ts";
 import { typingIn } from "./runtime/dom.js";
 import { type Figure, type KeyAction, type KeyPress, type MoveAction, actionOf, isMove, showsAgain } from "./runtime/keys.js";
 
@@ -21,12 +21,6 @@ export function target(plan: Plan, from: Position, key: Direction | "first" | "l
   if (key === "last") return lastPosition(plan);
   // Up and down are for backup slides; in a deck without any they step like right and left.
   return move(plan, from, key);
-}
-
-/** The position of the slide that is number `number` among the slides shown, as it appears; null when there is none. */
-export function slideNumbered(plan: Plan, number: number): Position | null {
-  for (const [id, place] of plan.numbers) if (place === number) return positionOf(plan, id);
-  return null;
 }
 
 export interface PresenterKeys {
@@ -52,7 +46,10 @@ export interface PresenterKeys {
   onResetTimer(): void;
   /** Escape, before it arms the end of the show: returns true when it put something away (a pen that was in hand). */
   onEscape?: (() => boolean) | undefined;
-  /** Something is open over the view (every slide in a grid, the list of keys): Escape and Enter are its own, also under a black screen. */
+  /**
+   * Something is open over the view (every slide in a grid, the list of keys): Escape, Enter, Space and the arrows are its own, also under
+   * a black screen, so that nothing moves in front of the audience while the presenter looks for a slide.
+   */
   open?: boolean;
   /** O or G: every slide in a grid, to pick one. */
   onOverview?: (() => void) | undefined;
@@ -154,9 +151,11 @@ export function usePresenterKeys(asked: PresenterKeys): { typed: string; endArme
         case "go": {
           if (typedNow.current === "") return false;
           // A slide asked for by its number is shown, also from under a black or a white screen.
-          const at = slideNumbered(plan, Number(typedNow.current));
+          const at = slideNearest(plan, Number(typedNow.current));
           latest.current("");
           if (at) ask.onGo(at, false);
+          // The slide is chosen, so what was open to choose one is put away.
+          if (ask.open) ask.onEscape?.();
           return true;
         }
         default:
@@ -180,6 +179,7 @@ export function usePresenterKeys(asked: PresenterKeys): { typed: string; endArme
       // A key that loads the page again would lose the talk's place here for a moment, and is never meant.
       if (action === "reload") return event.preventDefault();
       if (action === null || (action !== "leave" && typingIn(event.target))) return;
+      if (open && isMove(action)) return;
       const place = event.code || event.key;
       if (event.repeat && place === woke) return event.preventDefault();
       woke = "";
