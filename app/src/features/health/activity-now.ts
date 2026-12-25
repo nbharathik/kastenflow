@@ -31,14 +31,21 @@ export function openActivity({ target }: Activity): void {
 }
 
 /** Saving is said only when it does not work, and once more when it does again: never each "Saving…" on the way. */
-function useSaidWhenNotSaved({ state, detail }: Activity): void {
-  const failed = state === "failed";
+function useSaidWhenNotSaved(): void {
+  const commitError = useVaultStatus((s) => s.error);
+  const health = useHealth((s) => s.activity);
+  // Only what is wrong, or nothing: the window draws again when that changes, and not at each step of every save.
+  const wrong = useShell((s) => {
+    const { state, detail } = activityOf({ saves: s.saveStates, commitError, health });
+    return state === "failed" ? detail : null;
+  });
+  const failed = wrong !== null;
   const was = useRef(false);
   useEffect(() => {
-    if (failed) say(detail, { now: true, about: "saving" });
+    if (wrong !== null) say(wrong, { now: true, about: "saving" });
     else if (was.current) say("Working again: your changes are being saved.", { about: "saving" });
     was.current = failed;
-  }, [failed, detail]);
+  }, [failed, wrong]);
 }
 
 /** Keeps the state fresh for as long as the window is open, whether or not it is shown. */
@@ -54,5 +61,5 @@ export function useActivityWatch(): void {
     return () => clearTimeout(timer);
   }, [client, stamp, status, commitError]);
   useInterval(() => void useHealth.getState().refreshActivity(), POLL_MS, Boolean(client));
-  useSaidWhenNotSaved(useActivity());
+  useSaidWhenNotSaved();
 }
