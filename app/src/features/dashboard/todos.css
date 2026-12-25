@@ -1,6 +1,7 @@
 /* A dashboard's to-dos and its quick-note field. */
 
 .kasten-todos {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
 }
@@ -93,6 +94,20 @@
   line-height: 19px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* In half a dashboard's width the words get the row, and where they are written and their day stand under them. */
+@container (max-width: 420px) {
+  .kasten-todo.is-placed {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .is-placed > .kasten-todo-text {
+    flex-basis: calc(100% - 23px);
+  }
+  .is-placed > .kasten-todo-page {
+    max-width: calc(100% - 143px);
+    margin-left: 23px;
+  }
 }
 /* Outside a project there is only the way to the page, while the row is in use. */
 .kasten-todo-page.is-quiet {

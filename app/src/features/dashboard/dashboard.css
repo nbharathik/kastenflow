@@ -115,6 +115,7 @@
 }
 .kasten-dash-action {
   display: inline-flex;
+  min-width: 0;
   height: 24px;
   align-items: center;
   gap: 4px;
