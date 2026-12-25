@@ -9,7 +9,7 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { MemoryProjectTrash } from "./memory-project-trash";
 
 /** Text to compare: lower case, without accents, each letter still where it was. */
-export const fold = (text: string): string => text.replace(/[^\u0000-\u007f]/g, (c) => c.normalize("NFD")[0]!).toLowerCase();
+export const fold = (text: string): string => text.replace(/[\u0080-\uffff]/g, (c) => c.normalize("NFD")[0]!).toLowerCase();
 
 interface Asked {
   words: string[];
