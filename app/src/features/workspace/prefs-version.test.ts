@@ -51,7 +51,7 @@ describe("saved settings and new defaults", () => {
     expect(opens(prefs)).toEqual(["full", false]);
     // Only the version is saved: there was nothing to move.
     expect(saved()).toBeNull();
-    expect(localStorage.getItem(VERSION)).toBe("2");
+    expect(localStorage.getItem(VERSION)).toBe("3");
     prefs.getState().set({ peekMode: "center", rightReplaces: true });
     expect(opens(await start())).toEqual(["center", true]);
   });
@@ -74,6 +74,17 @@ describe("saved settings and new defaults", () => {
     localStorage.clear();
     localStorage.setItem(VERSION, "1");
     expect((await start()).getState().propsFold).toBe("auto");
+  });
+
+  it("adds Slides once to the usual views of then, and leaves arranged ones alone", async () => {
+    const views = async () => (await start()).getState().navPinned;
+    localStorage.setItem(KEY, JSON.stringify({ ...FROM_125, navPinned: ["inbox", "journal", "tasks", "calendar"] }));
+    expect(await views()).toEqual(["inbox", "journal", "tasks", "calendar", "slides"]);
+    (await start()).getState().set({ navPinned: ["inbox", "journal", "tasks", "calendar"] });
+    expect(await views()).toHaveLength(4);
+    localStorage.clear();
+    localStorage.setItem(KEY, JSON.stringify({ ...FROM_125, navPinned: ["inbox", "tasks"] }));
+    expect(await views()).toEqual(["inbox", "tasks"]);
   });
 
   it("starts from the defaults when the saved settings are broken, and leaves a newer version's number alone", async () => {

@@ -205,7 +205,7 @@ describe("Card Library", () => {
     fireEvent.keyDown(card("Extra 1"), { key: "a", ctrlKey: true });
     const bar = () => screen.getByRole("toolbar", { name: "Selected cards" });
     fireEvent.click(within(bar()).getByRole("button", { name: "Trash" }));
-    const ask = screen.getByRole("alertdialog", { name: "Move 8 cards to the trash?" });
+    const ask = screen.getByRole("alertdialog", { name: "Move 1 project and 7 cards to the trash?" });
     fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     expect(await vault.listTrash()).toEqual([]);
     expect(bar().textContent).toContain("8 selected");
@@ -213,7 +213,7 @@ describe("Card Library", () => {
     fireEvent.click(within(bar()).getByRole("button", { name: "Trash" }));
     await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Move to trash" })));
     // The project goes whole: the two cards picked inside it went with it, not apart from it.
-    expect(await screen.findByText("Moved 6 cards, with everything in 1 project, to the trash")).toBeTruthy();
+    expect(await screen.findByText("Moved 1 project and 5 cards, with everything in the project, to the trash")).toBeTruthy();
     const gone = await vault.listTrash();
     expect(gone).toHaveLength(6);
     expect(gone.find((t) => t.original === "projects/demo/_project.md")?.project?.pages).toBe(2);

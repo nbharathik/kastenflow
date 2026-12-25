@@ -3,7 +3,7 @@
 // Enter open it, its pin keeps it in the sidebar, and it can be dragged there.
 // The Trash is the last one and stays in view, however low the window.
 
-import { useMemo, useRef, useState, type DragEvent, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type RefObject } from "react";
 
 import { useBrowserOn } from "../../features/browser/prefs";
 import { Popup } from "../../features/pages/page/Popup";
@@ -16,7 +16,7 @@ import { Row } from "../../ui/Row";
 import { RowList } from "../../ui/RowList";
 import { SearchField } from "../../ui/SearchField";
 import { useListField, useListKeys } from "../../ui/useListKeys";
-import { availableNav, groupedNav, type NavItem } from "../nav";
+import { availableNav, bestNav, groupedNav, type NavItem } from "../nav";
 import { useNavPins, type NavPins } from "../nav-pins";
 import { openView, useActive, useNavMenu } from "../NavRow";
 import { countWords, useViewCounts } from "./view-counts";
@@ -81,11 +81,12 @@ export function AllViews({ anchor, onClose }: { anchor: RefObject<HTMLElement | 
     },
   });
   const field = useListField(keys, "grid");
-  // Enter opens the first one found.
-  const find = (text: string) => {
-    setQuery(text);
-    keys.adopt({ current: null, place: 0 });
-  };
+  // The one that fits best shows as the one Enter opens.
+  const best = query.trim() ? (bestNav(items, query)?.id ?? null) : null;
+  useLayoutEffect(() => {
+    keys.adopt({ current: best, place: keys.shape.at.get(best ?? "") ?? 0, run: null });
+    keys.reveal();
+  }, [keys, query, best]);
 
   return (
     <Popup label="All views" anchor={anchor} onClose={onClose} className={`side-all${dragging ? " is-dragging" : ""}`} style={NO_FIT}>
@@ -98,7 +99,7 @@ export function AllViews({ anchor, onClose }: { anchor: RefObject<HTMLElement | 
       >
         <SearchField
           value={query}
-          onChange={find}
+          onChange={setQuery}
           placeholder="Find a view"
           input={{
             ...field,

@@ -183,11 +183,11 @@
   .side-row[data-open]:not([data-picked]) .side-icon svg {
     color: var(--color-ink);
   }
-  /* It stays at the top while its rows scroll under it. */
+  /* It stays at the top while its rows, and their checkboxes, scroll under it. */
   .side .side-tree.is-nav .side-head {
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: 2;
     background: var(--color-panel);
     gap: var(--space-1);
     padding-right: 2px;
@@ -419,6 +419,17 @@
   .side-picked {
     flex-shrink: 0;
     padding-top: var(--space-1);
+  }
+  /* What is picked, or how far it has come, has a line of its own: in a narrow sidebar the words would be cut. */
+  .side .side-picked .ui-pickbar {
+    flex-wrap: wrap;
+  }
+  .side .side-picked .is-inline > .ui-pickbar-count {
+    flex: 1 0 100%;
+    padding-top: 2px;
+  }
+  .side .side-picked .ui-pickbar-x {
+    margin-left: auto;
   }
 
   .side-customize {

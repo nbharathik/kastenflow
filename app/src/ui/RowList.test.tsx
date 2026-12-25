@@ -144,25 +144,27 @@ describe("a key that is held", () => {
     expect(onNew).toHaveBeenCalledTimes(1);
   });
 
-  it("Space held for a moment is a glance, and a short press leaves the page open", () => {
-    vi.useFakeTimers();
-    try {
-      const onPeek = vi.fn();
-      render(<List onPeek={onPeek} />);
-      enter();
-      key(" ");
-      vi.advanceTimersByTime(100);
-      fireEvent.keyUp(grid(), { key: " " });
-      expect(onPeek.mock.calls).toEqual([["Ant"]]);
-      key(" ");
-      key(" ");
-      vi.advanceTimersByTime(400);
-      key(" ", { repeat: true });
-      fireEvent.keyUp(grid(), { key: " " });
-      expect(onPeek.mock.lastCall).toEqual([null]);
-    } finally {
-      vi.useRealTimers();
-    }
+  it("Space held for a moment is a glance, and a short press leaves the page open, however late they are heard", () => {
+    const onPeek = vi.fn();
+    render(<List onPeek={onPeek} />);
+    enter();
+    /** A press of Space from one moment to another, as the keyboard counted them: here all are heard at once. */
+    const space = (from: number, to: number) => {
+      for (const [type, timeStamp] of [["keydown", from], ["keyup", to]] as const) {
+        const event = new KeyboardEvent(type, { key: " ", bubbles: true, cancelable: true });
+        Object.defineProperty(event, "timeStamp", { value: timeStamp });
+        fireEvent(grid(), event);
+        // Drawing the page beside takes a slow computer its time.
+        const until = performance.now() + (type === "keydown" ? 300 : 0);
+        while (performance.now() < until);
+      }
+    };
+    space(1000, 1080);
+    expect(onPeek.mock.calls).toEqual([["Ant"]]);
+    space(2000, 2080);
+    expect(onPeek.mock.lastCall).toEqual([null]);
+    space(3000, 3400);
+    expect(onPeek.mock.calls.slice(2)).toEqual([["Ant"], [null]]);
   });
 });
 

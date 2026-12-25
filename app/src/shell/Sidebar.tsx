@@ -15,6 +15,7 @@ import { IconButton } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Kbd } from "../ui/Kbd";
 import { ArrangeSidebar, ResetSidebar } from "./sidebar/ArrangeSidebar";
+import { useShowPart } from "./sidebar/show-part";
 import { SideFoot } from "./sidebar/SideFoot";
 import { SideTree } from "./sidebar/SideTree";
 import { ViewList } from "./sidebar/ViewList";
@@ -24,6 +25,7 @@ export function Sidebar() {
   const nav = useRef<HTMLElement>(null);
   const [arranging, setArranging] = useState(false);
   const line = useRef<HTMLButtonElement>(null);
+  useShowPart(nav);
   // The arrows go on from the views into the tree, and back.
   const enter = useRef<() => void>(null);
   const below = useCallback(() => enter.current?.(), []);

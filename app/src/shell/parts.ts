@@ -101,6 +101,12 @@ export function goToPage(): void {
   if (inUse) goTo(inUse);
 }
 
+/** The sidebar takes the focus, where the keyboard last was in it. */
+export function goToSidebar(): void {
+  const sidebar = shownParts().find((p) => p.part === SIDEBAR);
+  if (sidebar) goTo(sidebar);
+}
+
 /** Remembers the keyboard's place in each part, and takes F6 on from a deck. Returns how to stop. */
 export function watchParts(): () => void {
   const onFocus = (event: FocusEvent) => {

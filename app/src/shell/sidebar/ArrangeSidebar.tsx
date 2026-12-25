@@ -19,6 +19,7 @@ import type { IconName } from "../../ui/icons";
 import { availableNav, pin, pinnedIds, unpin } from "../nav";
 import { arrangedSections, isOff, moveSection, switchSection, type SectionId } from "./sections";
 import { startReorder } from "./reorder";
+import { showPart } from "./show-part";
 
 interface Entry {
   id: string;
@@ -131,8 +132,14 @@ function Views() {
     <OrderList
       label="Views in the sidebar"
       entries={entries}
-      onSwitch={(id, on) => set({ navPinned: on ? pin(pinned, id) : unpin(pinned, id) })}
-      onMove={(id, to) => set({ navPinned: putAt(pinned, id, to) })}
+      onSwitch={(id, on) => {
+        set({ navPinned: on ? pin(pinned, id) : unpin(pinned, id) });
+        if (on) showPart(id);
+      }}
+      onMove={(id, to) => {
+        set({ navPinned: putAt(pinned, id, to) });
+        showPart(id);
+      }}
       onHold={() => () => set({ navPinned: saved })}
     />
   );
@@ -149,8 +156,14 @@ function Sections() {
       label="Sections in the sidebar"
       // The browser preview has no Studios.
       entries={all.filter((s) => s.id !== "Studios" || inTauri()).map(({ id, icon, hint }) => ({ id, label: id, icon, hint, on: !isOff(off, id), moves: true }))}
-      onSwitch={(id, on) => set({ sidebarOff: switchSection(off, id as SectionId, on) })}
-      onMove={(id, to) => set({ sidebarSections: moveSection(saved, ids.indexOf(id as SectionId), ids.indexOf(to as SectionId)) })}
+      onSwitch={(id, on) => {
+        set({ sidebarOff: switchSection(off, id as SectionId, on) });
+        if (on) showPart(id);
+      }}
+      onMove={(id, to) => {
+        set({ sidebarSections: moveSection(saved, ids.indexOf(id as SectionId), ids.indexOf(to as SectionId)) });
+        showPart(id);
+      }}
       onHold={() => () => set({ sidebarSections: saved })}
     />
   );

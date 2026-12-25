@@ -66,6 +66,20 @@ describe("picking pages in the sidebar", () => {
     expect((await vault.read("library/alpha.md")).text).toBe(SEED["library/alpha.md"]);
   });
 
+  it("calls a project a project, in the bar, the question and the notice", async () => {
+    await open();
+    await choose("Demo project", "Select");
+    expect(bar().textContent).toContain("1 project");
+    await click("Alpha");
+    expect(bar().textContent).toContain("1 project and 1 page");
+    await press(/^Move to Trash/);
+    const ask = screen.getByRole("alertdialog", { name: "Move 1 project and 1 page to the trash?" });
+    await act(async () => void fireEvent.click(within(ask).getByRole("button", { name: "Move to trash" })));
+    expect(await screen.findByText("Moved 1 project and 1 page, with everything in the project, to the trash")).toBeTruthy();
+    await undo();
+    await waitFor(async () => expect((await paths()).sort()).toEqual(Object.keys(SEED).sort()));
+  });
+
   it("puts picked pages inside another page", async () => {
     await open();
     await choose("Alpha", "Select");
