@@ -5,17 +5,21 @@
 
 import { create } from "zustand";
 
-import type { PropDef, TagSchema, TagView } from "../../lib/vault/types";
+import type { PropDef, PropertyChange, PropertyReport, TagSchema, TagView } from "../../lib/vault/types";
 import { forgetSchemas, schemaOf } from "../panel/properties/schemas";
+import { reloadOpenPage } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 
 interface TagsState {
   /** Every schema, or null until they load. */
   schemas: TagSchema[] | null;
   load(): Promise<void>;
-  saveViews(tag: string, views: TagView[]): Promise<void>;
+  /** Whether the core took them. */
+  saveViews(tag: string, views: readonly TagView[]): Promise<boolean>;
   /** Whether the core took them. */
   saveProperties(tag: string, properties: PropDef[]): Promise<boolean>;
+  /** Changes the properties, following new names and types into every note; null when it was refused. */
+  changeProperties(tag: string, change: PropertyChange): Promise<PropertyReport | null>;
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -45,13 +49,15 @@ export const useTags = create<TagsState>()((set, get) => {
     },
     async saveViews(tag, views) {
       const client = useWorkspace.getState().client;
-      if (!client) return;
+      if (!client) return false;
       const current = schemaOf(get().schemas, tag);
-      if (current) replace({ ...current, views });
+      if (current) replace({ ...current, views: [...views] });
       try {
-        replace(await client.setTagViews(tag, views));
+        replace(await client.setTagViews(tag, [...views]));
+        return true;
       } catch (err) {
         await refused(err);
+        return false;
       }
     },
     async saveProperties(tag, properties) {
@@ -63,6 +69,23 @@ export const useTags = create<TagsState>()((set, get) => {
       } catch (err) {
         await refused(err);
         return false;
+      }
+    },
+    async changeProperties(tag, change) {
+      const client = useWorkspace.getState().client;
+      if (!client) return null;
+      try {
+        const report = await client.changeTagProperties(tag, change);
+        replace(report.schema);
+        // The notes were written too: their lists and the open pages follow.
+        if (report.notes > 0) {
+          await useWorkspace.getState().refresh();
+          reloadOpenPage();
+        }
+        return report;
+      } catch (err) {
+        await refused(err);
+        return null;
       }
     },
   };

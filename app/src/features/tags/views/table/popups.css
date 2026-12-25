@@ -237,6 +237,11 @@
   min-height: 0;
 }
 
+/* As wide wherever it opens, so it can be put wholly inside a narrow window. */
+.kasten-table-options-edit {
+  width: min(320px, calc(100vw - 32px));
+}
+
 .kasten-table-option-rows {
   display: flex;
   flex-direction: column;

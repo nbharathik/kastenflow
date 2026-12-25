@@ -11,6 +11,7 @@ import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
 import { homeItem, templateItems } from "../../projects/home-menu";
 import { currentProject } from "../../projects/overview/open";
+import { askToPublish } from "../../publish/request";
 import { movePageToTrash } from "../../projects/trash/request";
 import { saveAsTemplate } from "../../templates/kits";
 import { titleOf } from "../names";
@@ -60,6 +61,16 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note) movePageToTrash(note);
+    },
+  },
+  {
+    id: "publish",
+    label: "Publish this page to the web…",
+    words: "share public link website online site blog",
+    needs: "page",
+    run: () => {
+      const note = openNote();
+      if (note) askToPublish(note);
     },
   },
   { id: "rename-page", label: "Rename this page", words: "title name", needs: "page", run: renameOpenPage },

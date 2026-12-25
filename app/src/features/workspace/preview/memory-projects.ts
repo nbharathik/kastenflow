@@ -12,7 +12,7 @@ import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { setFrontmatterKey } from "../../pages/page/page-meta";
 import { MemoryAnimations } from "./memory-animations";
 import { parseSchema, propsBlock } from "./memory-extras";
-import { isConflictCopy, previewHealth } from "./memory-health";
+import { isConflictCopy, originalOf, previewHealth } from "./memory-health";
 import { eolOf } from "./memory-notes";
 import { Revisions, sign, type Signs } from "./memory-revision";
 import { checkName, idOf, infoOf, SAVED_PREFIX, saveSetup, sourceOf, type Saved, type SourceHost } from "./memory-saved-setups";
@@ -21,6 +21,8 @@ import { checkProps } from "./props-check";
 import { findTask, stateProps } from "./project-state";
 import { summarise } from "./project-summaries";
 import { stamps } from "./vault-text";
+
+const DESKTOP_ONLY = "Putting a vault right needs the desktop app";
 
 export class MemoryProjects extends MemoryAnimations {
   /** Made when first asked for or first written to (see `persist`). */
@@ -192,6 +194,7 @@ export class MemoryProjects extends MemoryAnimations {
       trash: trash.length,
       conflicts: notes.map((n) => n.path).filter(isConflictCopy),
       indexed: notes.length,
+      held: new Set(notes.map((n) => n.path)),
     });
   }
 
@@ -202,4 +205,32 @@ export class MemoryProjects extends MemoryAnimations {
 
   /** The preview keeps no index and no watcher: nothing to read again. */
   async rescanVault(): Promise<void> {}
+
+  async keepCopy(copy: string, original: string): Promise<string | null> {
+    if (!isConflictCopy(copy) || originalOf(copy) !== original) throw new Error(`${copy} is no copy of ${original}`);
+    const { body } = splitFrontmatter(this.get(copy).text);
+    const page = this.get(original);
+    await this.saveBody(original, body, page.hash);
+    await this.trash(copy);
+    return null;
+  }
+
+  // The preview keeps no history, settings file or backup that could need this.
+  async startHistoryAgain(): Promise<string | null> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  async historyFromBackup(): Promise<string | null> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  async writeSettingsAgain(): Promise<void> {
+    throw new Error(DESKTOP_ONLY);
+  }
+
+  async vaultMoved(): Promise<null> {
+    return null;
+  }
+
+  async answerVaultMoved(): Promise<void> {}
 }

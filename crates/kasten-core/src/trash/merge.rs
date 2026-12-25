@@ -154,19 +154,31 @@ fn is_real_folder(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
 }
 
+/// What is done before a file or a folder moves, given its vault path at both
+/// ends; it notes what it does in the rollback.
+pub(crate) type BeforeMove<'a> = &'a dyn Fn(&str, &str, &mut Rollback) -> Result<()>;
+
 /// Moves what is in the folder `from` into the folder `to`, both vault paths,
 /// and returns each file's path at both ends. Every move is noted in `done`,
-/// so the caller can put them back when a later step fails, or this one does.
+/// so the caller can put them back when a later step fails, or this one does;
+/// `before` is asked before each.
 pub(crate) fn merge_into(
     vault: &Vault,
-    from: &str,
-    to: &str,
+    (from, to): (&str, &str),
     taken: Taken,
+    before: BeforeMove,
     done: &mut Rollback,
 ) -> Result<Vec<(String, String)>> {
     let mut out = Vec::new();
     let (source, target) = (vault.tracked_file(from)?, vault.tracked_file(to)?);
-    level(vault, (&source, from), (&target, to), taken, done, &mut out)?;
+    level(
+        vault,
+        (&source, from),
+        (&target, to),
+        (taken, before),
+        done,
+        &mut out,
+    )?;
     Ok(out)
 }
 
@@ -175,7 +187,7 @@ fn level(
     vault: &Vault,
     from: (&Path, &str),
     to: (&Path, &str),
-    taken: Taken,
+    (taken, before): (Taken, BeforeMove),
     done: &mut Rollback,
     out: &mut Vec<(String, String)>,
 ) -> Result<()> {
@@ -206,7 +218,7 @@ fn level(
                 vault,
                 (&from.0.join(&only.name), &shown(from.1, &only.name)),
                 (&to.0.join(&only.name), &shown(to.1, &only.name)),
-                taken,
+                (taken, before),
                 done,
                 out,
             )?;
@@ -221,6 +233,7 @@ fn level(
             let name = part.numbered(number);
             let (was, now) = (shown(from.1, &part.name), shown(to.1, &name));
             let source = from.0.join(&part.name);
+            before(&was, &now, done)?;
             let files = if part.is_dir {
                 companions::pairs(vault, &was, &now)
             } else if fs::symlink_metadata(&source).is_ok_and(|meta| meta.is_file()) {
@@ -294,7 +307,12 @@ mod tests {
         fn merge(&self, taken: Taken) -> Vec<(String, String)> {
             let vault = Vault::open(&self.0).unwrap();
             let mut done = Rollback::default();
-            merge_into(&vault, "in", "out", taken, &mut done).unwrap()
+            // What must be in place before a file moves is asked for in time.
+            let before = |from: &str, to: &str, _: &mut Rollback| {
+                assert!(self.0.join(from).exists() && !self.0.join(to).exists());
+                Ok(())
+            };
+            merge_into(&vault, ("in", "out"), taken, &before, &mut done).unwrap()
         }
     }
 

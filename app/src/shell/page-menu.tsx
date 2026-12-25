@@ -12,6 +12,7 @@ import { homeItem, saveSetupItem, smartProjectItems, talkItem, templateItems } f
 import { movePageToTrash } from "../features/projects/trash/request";
 import { canBeTalk, toggleTalk } from "../features/talk/state";
 import { smartAvailable } from "../features/smart/availability";
+import { publishItem } from "../features/publish/request";
 import { keyHint } from "../features/shortcuts/store";
 import { saveAsTemplate } from "../features/templates/kits";
 import { linkFor } from "../features/workspace/links";
@@ -57,6 +58,8 @@ export const PALETTE_IDS: Record<string, string> = {
   "Split view": "split",
   "Side peek": "peek-page",
   "Open links from this page in…": "page-opens",
+  "Publish to the web…": "publish",
+  "Published on the web…": "publish",
   Duplicate: "duplicate",
   "Move to…": "move",
   "Save as template": "save-template",
@@ -218,6 +221,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
   return [
     { label: "Copy link", icon: icon("link"), hint: "[[ ]]", onSelect: () => void navigator.clipboard?.writeText(linkFor(note, ws().notes)).then(() => ws().toast("Copied the link"), said("Could not copy the link")) },
     { label: "Open in", icon: icon("open"), submenu: opens },
+    publishItem(note, icon("globe")),
     "divider",
     { id: "style", custom: <PageStyle path={note.path} /> },
     ...pageRows,

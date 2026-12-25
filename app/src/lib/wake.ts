@@ -5,12 +5,13 @@
 //
 // This is the one beat that does not rest while the window is hidden: it is
 // what finds out that time passed. It does no work of its own and costs a
-// comparison every few seconds.
+// comparison a minute. So that nobody waits for the next beat, the clock is also
+// looked at when the person comes back: with the focus, a press or a key.
 
 export const WAKE_EVENT = "kasten:wake";
 
-/** How often the beat runs. */
-export const BEAT_MS = 10_000;
+/** How often the beat runs. A browser slows the timers of a hidden window to one a minute; a quicker beat would take that for a sleep. */
+export const BEAT_MS = 60_000;
 /** How far from a beat's due time counts as "the computer was away". */
 export const GAP_MS = 30_000;
 
@@ -26,14 +27,32 @@ export function onWake(run: () => void): () => void {
   return () => window.removeEventListener(WAKE_EVENT, run);
 }
 
+/** What a person does first when they are back at the computer. */
+const BACK = ["focus", "pointerdown", "keydown"] as const;
+
 /** Starts the beat; returns how to stop. Call once, for the window. */
 export function watchWake(beat = BEAT_MS, gap = GAP_MS): () => void {
   let last = Date.now();
-  const timer = setInterval(() => {
+  const run = () => {
     const now = Date.now();
     const away = now - last - beat;
     last = now;
     if (away > gap || away < -gap) announceWake();
-  }, beat);
-  return () => clearInterval(timer);
+  };
+  let timer = setInterval(run, beat);
+  // Between two beats: only a beat that is overdue, or a clock set back before the last one, says something.
+  const look = () => {
+    const now = Date.now();
+    if (now - last <= beat + gap && now - last >= -gap) return;
+    last = now;
+    // The next beat is a full one away again, or it would look like a clock set back.
+    clearInterval(timer);
+    timer = setInterval(run, beat);
+    announceWake();
+  };
+  for (const name of BACK) window.addEventListener(name, look, { capture: true, passive: true });
+  return () => {
+    clearInterval(timer);
+    for (const name of BACK) window.removeEventListener(name, look, { capture: true });
+  };
 }
