@@ -9,8 +9,8 @@ use tauri::ipc::Invoke;
 use crate::{
     backup, brainstorm, browser, calendars, capture, chat, clip, closing, commands, desktop_prefs,
     diagrams, downloads, drops, extension, framing, git_host, guard, main_window, mcp_setup,
-    meaning, poster, presenter, presenter_move, presenter_screen, publish, rehearsals, reveal,
-    shortcut, startup, update_install, updates, web,
+    meaning, poster, presenter, presenter_move, presenter_screen, publish, rehearsals, reminders,
+    reveal, shortcut, startup, update_install, updates, web,
 };
 
 /// Every command of the app, wrapped by the guard.
@@ -135,6 +135,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         shortcut::set_capture_shortcut,
         desktop_prefs::desktop_prefs,
         desktop_prefs::set_desktop_prefs,
+        reminders::reminders_waiting,
         commands::meta::tag_schemas,
         commands::meta::set_tag_views,
         commands::meta::set_tag_properties,

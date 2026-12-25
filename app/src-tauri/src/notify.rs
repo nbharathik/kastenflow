@@ -2,8 +2,9 @@
 //! when the person hasn't switched them off in Settings: the backup has
 //! started failing, the backup file has, the backup is paused because its
 //! repository is public, a backup asked for from the tray is done, a new
-//! version is ready, and, once, that closing the window left Kasten running.
-//! The words never carry a note's title or text.
+//! version is ready, a to-do is due, and, once, that closing the window left
+//! Kasten running. The words never carry a note's title or text, but for one:
+//! a reminder names its to-do when the person allowed that in Settings.
 
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
@@ -31,6 +32,12 @@ pub enum Notice {
     ChatNeedsYou,
     /// A chat could not finish.
     ChatFailed,
+    /// To-dos with an hour are due; `words` say how many, or that one is. The
+    /// only notice that may carry a to-do's own words, and only when allowed
+    /// (`reminders/plan.rs`).
+    TodoDue {
+        words: String,
+    },
 }
 
 impl Notice {
@@ -71,7 +78,21 @@ impl Notice {
                 "KastenFlow could not finish a chat",
                 "Open KastenFlow to see why.".into(),
             ),
+            Notice::TodoDue { words } => ("KastenFlow reminder", shown(words)),
         }
+    }
+}
+
+/// `words` as the notice shows them: a Linux desktop reads a notice's body as
+/// markup, where a to-do's own `<` or `&` would break it.
+fn shown(words: &str) -> String {
+    if cfg!(target_os = "linux") {
+        words
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    } else {
+        words.to_owned()
     }
 }
 
@@ -149,6 +170,10 @@ mod tests {
             Notice::ChatAnswered,
             Notice::ChatNeedsYou,
             Notice::ChatFailed,
+            // Unless the person allowed it: `reminders/tests.rs` has both.
+            Notice::TodoDue {
+                words: "A to-do is due at 14:00".into(),
+            },
         ] {
             let (title, body) = notice.words();
             assert!(title.starts_with("KastenFlow "), "{title}");

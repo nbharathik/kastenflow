@@ -301,6 +301,9 @@ export const ENTRIES: SettingEntry[] = [
     ["keepRunning", "Keep running when the window closes", "KastenFlow stays in the tray, so quick capture and backups carry on. Quit from the tray icon.", "tray background close", { only: "desktop" }],
     ["capture", "Quick capture", "A small box over any app: type, Tab to choose where it goes, Enter to save.", "shortcut global key hotkey capture", { only: "desktop" }],
     ["notifications", "Notifications", "Only while KastenFlow is in the background: when a backup starts failing, a new version is ready, or a chat finished, paused or failed. Never a note's or an answer's words.", "alerts", { only: "desktop" }],
+    ["reminders", "Remind me of to-dos with an hour", "A quiet notice when a to-do such as “Call Anna @2026-12-28 14:00” is due, also with the window closed to the tray. What came due while the computer slept is said once.", "reminder alarm due time task", { only: "desktop" }],
+    ["remindBefore", "When to remind me", "At the to-do's time, or some minutes before it.", "reminder minutes before early lead", { only: "desktop" }],
+    ["remindNames", "Show the to-do's name", "Off, a reminder only says that a to-do is due. On, its words show in the system's notices, where others may see them.", "reminder privacy text words", { only: "desktop" }],
     ["about", "Quick capture and the tray", "Capture from any app with a shortcut, keep KastenFlow in the tray and hear when a backup fails: these come with the desktop app.", "tray capture", { only: "preview" }],
   ]),
   ...make("shortcuts", [

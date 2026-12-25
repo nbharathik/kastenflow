@@ -41,6 +41,7 @@ mod presenter_screen;
 mod programs;
 mod publish;
 mod rehearsals;
+mod reminders;
 mod reveal;
 mod runtime;
 mod secrets;
@@ -149,6 +150,7 @@ pub fn run() {
         .manage(smart::Runtime::default())
         .manage(commands::imports::ImportStop::default())
         .manage(drops::Drops::default())
+        .manage(reminders::Reminders::default())
         // The vault's own files, to the windows that show them. Left to Tauri, every web view would
         // be answered, a page in the browser tab among them.
         .register_asynchronous_uri_scheme_protocol(vault_files::SCHEME, vault_files::handler)
@@ -226,6 +228,8 @@ pub fn run() {
                 show_files(&handle, kasten.root());
                 // Agents on MCP can ask the app to build a LaTeX document or keep its PDF.
                 bridge::start_for_app(&handle, kasten);
+                // To-dos with an hour are said when they are due, once the person asked for it.
+                reminders::start(&handle, kasten);
                 let watcher = runtime::start(&handle, std::sync::Arc::clone(kasten));
                 // Keep the watcher for the life of the app.
                 handle.manage(std::sync::Mutex::new(watcher));
