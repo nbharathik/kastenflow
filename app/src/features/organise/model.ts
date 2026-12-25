@@ -183,7 +183,7 @@ export function pagesOf(change: PlanWhat): string[] {
   }
 }
 
-/** The pages in the trash once the ticked changes are made. A page's sub-pages go with it; those of a merged page stay. */
+/** The pages in the trash once the ticked changes are made. The core makes both trash and merge wait for a page's sub-pages to have a place. */
 export function trashOf(view: PlanView, on: readonly string[], notes: readonly NoteMeta[]): string[] {
   const out = new Set<string>();
   const parts = on.map((id) => view.byId.get(id));

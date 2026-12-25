@@ -128,7 +128,7 @@ export function treesOf(view: PlanView, on: readonly string[], notes: readonly N
     for (const path of change.from) {
       touch(path, change.id);
       marks.set(path, ["trash", `into ${view.nameOf(change.into)}`]);
-      // Its own sub-pages stay, without a page above them.
+      // A merge needs a change for each sub-page, so none is left here; one that is would stand without a page above it.
       for (const node of nodes.values()) if (node.parent === path) node.parent = null;
       nodes.delete(path);
     }
