@@ -10,6 +10,7 @@ import { Fragment, memo, useMemo, useRef, type MouseEvent, type ReactNode } from
 
 import { howFrom, type OpenHow } from "../../workspace/store";
 import type { Block, SourcedBlock } from "./blocks";
+import { AnimationBlock } from "./AnimationBlock";
 import { CodeBlock } from "./CodeBlock";
 import { parseInline, unsaidDestination, type Inline } from "./inline";
 import { MathView } from "./Math";
@@ -67,7 +68,7 @@ function BlockView({ block, open }: { block: Block; open: OpenTitle }): ReactNod
       return <Tag className={`kasten-md-h${Math.min(block.level, 4)}`}>{inlines(parseInline(block.text), open)}</Tag>;
     }
     case "code":
-      return <CodeBlock lang={block.lang} text={block.text} />;
+      return block.lang.toLowerCase() === "animation" ? <AnimationBlock text={block.text} src={"src" in block ? (block as SourcedBlock).src : undefined} /> : <CodeBlock lang={block.lang} text={block.text} />;
     case "math":
       return <MathView tex={block.text} display block />;
     case "rule":

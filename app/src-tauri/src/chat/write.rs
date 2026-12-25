@@ -56,7 +56,7 @@ pub async fn write(
 ) -> Result<Written, String> {
     write_with(
         model,
-        system(request.action),
+        &system(request.action),
         prompt(request)?,
         text,
         cancel,

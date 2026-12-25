@@ -80,6 +80,9 @@ fn action(name: &str, input: &Value) -> String {
     if let Some(words) = kasten_mcp::studio_words::action(name, input) {
         return words;
     }
+    if let Some(words) = kasten_mcp::animation_words::action(name, input) {
+        return words;
+    }
     // The structure, page-block and parity tools.
     if let Some(words) = kasten_mcp::parity_words::action(name, input) {
         return words;
@@ -237,6 +240,14 @@ fn described(
     }
     // And the Studio tool.
     if let Some(told) = kasten_mcp::studio_words::told(name, input, value) {
+        return Described {
+            ok: true,
+            summary: told.summary,
+            paths: told.paths,
+            staged: false,
+        };
+    }
+    if let Some(told) = kasten_mcp::animation_words::told(name, input, value) {
         return Described {
             ok: true,
             summary: told.summary,

@@ -6,7 +6,7 @@
 import "../message-edit.css";
 import "../harness.css";
 
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 
 import { Working } from "../../../ui/BrandMark";
 import { Icon } from "../../../ui/Icon";
@@ -14,6 +14,7 @@ import { Icon } from "../../../ui/Icon";
 import { ApprovalCard } from "../agents/ApprovalCard";
 import { copyToClipboard } from "../copy";
 import { EDIT_QUESTION, type EditRequest } from "../edit-request";
+import { AnswerPlaceContext } from "../markdown/answer-place";
 import { Markdown } from "../markdown/Markdown";
 import { useChat } from "../store";
 import { isEmptyAnswer, type Answer, type Message, type Part, type UserMessage } from "../thread";
@@ -184,13 +185,16 @@ function AnswerView({ answer, thread, enters }: { answer: Answer; thread: string
   const streaming = answer.status === "streaming";
   // The step the model is on, said quietly while it works.
   const step = useChat((s) => (streaming ? s.threads[thread]?.round : undefined));
+  const place = useMemo(() => ({ thread, answer: answer.id, live: streaming }), [thread, answer.id, streaming]);
   return (
     <article className={enters ? "kasten-chat-answer is-entering" : "kasten-chat-answer"} aria-label="Answer" aria-busy={streaming}>
       {grouped(answer.parts).map((item) =>
         "run" in item ? (
           <ToolRun key={`run-${item.at}`} parts={item.run} live={streaming} />
         ) : item.part.kind === "text" ? (
-          <Markdown key={item.at} text={item.part.text} onOpenTitle={links.openTitle} />
+          <AnswerPlaceContext key={item.at} value={place}>
+            <Markdown text={item.part.text} onOpenTitle={links.openTitle} />
+          </AnswerPlaceContext>
         ) : item.part.kind === "approval" ? (
           // A coding agent's question, with Allow and Deny.
           <ApprovalCard key={item.part.ask.id} thread={thread} ask={item.part.ask} />

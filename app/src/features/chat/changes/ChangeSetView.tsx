@@ -19,6 +19,8 @@ import type { Thread } from "../thread";
 import type { ChangesView, FileChange, Recalculated } from "../types";
 import { KIND_WORDS, loadChanges, ordered, recalcChanges, staleOf } from "./changes";
 
+/** An animation is shown as its picture, which loads with the first one too. */
+const AnimationStill = lazy(() => import("../../animations/review/Still"));
 /** A deck is drawn as slides; the slides code is large, so it loads with the first one shown. */
 const DeckVersions = lazy(() => import("../../review/deck/DeckChange").then((m) => ({ default: m.DeckVersions })));
 
@@ -153,6 +155,11 @@ function File({ file }: { file: FileChange }) {
           <DiagramBeforeAfter file={file} lines={lines} />
         ) : lines ? (
           <div className="kasten-changes-diff">
+            {file.kind === "animation" && file.afterSvg && (
+              <Suspense fallback={null}>
+                <AnimationStill file={file.afterSvg} title={file.title} />
+              </Suspense>
+            )}
             <DiffView lines={lines} mode="unified" label={`Changes to ${file.title}`} />
           </div>
         ) : (

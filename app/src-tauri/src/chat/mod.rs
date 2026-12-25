@@ -15,6 +15,7 @@
 
 pub mod actions;
 pub mod address;
+pub mod animation;
 pub mod anthropic;
 pub mod archive;
 pub mod attach;

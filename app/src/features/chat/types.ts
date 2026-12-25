@@ -58,6 +58,9 @@ export type WriteAction = "ask" | "continue" | "summarize" | "explain";
 /** How much of the page "explain" is given around the selection. */
 export type ExplainScope = "nearby" | "page";
 
+/** What `write` is asked: one of those, or the program of an animation, which the window runs before anyone sees it. */
+export type WriteAsk = WriteAction | "animate";
+
 /** One request from the page editor: no tools, the page as data. */
 export interface WriteRequest {
   /** Made by the editor, to stop the answer by. */
@@ -65,7 +68,7 @@ export interface WriteRequest {
   provider: string;
   /** Empty means the provider's own model. */
   model: string;
-  action: WriteAction;
+  action: WriteAsk;
   /** What the person asked, for "ask". */
   instruction: string;
   title: string;
@@ -77,6 +80,10 @@ export interface WriteRequest {
   after: string;
   /** For "explain"; left out means "nearby". */
   scope?: ExplainScope;
+  /** For "animate": the program to change, the inputs it is given, and what running it found. */
+  program?: string;
+  inputs?: string;
+  check?: string;
 }
 
 /** What an AI action works from (the frontmatter's `needs` and `optional`). */
@@ -273,7 +280,7 @@ export interface ChangesInfo {
 }
 
 /** What a staged file is. */
-export type StagedKind = "note" | "deck" | "diagram" | "board";
+export type StagedKind = "note" | "deck" | "diagram" | "board" | "animation";
 
 /** One file of the staged changes, before and after. */
 export interface FileChange {
