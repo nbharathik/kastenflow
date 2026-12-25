@@ -69,7 +69,7 @@ describe("the Inbox and its triage", () => {
     const view = await start();
     await press("Escape");
     await waitFor(() => expect(screen.queryByRole("region", { name: "Sort the Inbox" })).toBeNull());
-    expect(screen.getByRole("button", { name: /^Sort 3$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Sort the inbox \(3\)$/ })).toBeTruthy();
     // Back to triage from the Inbox, then away again by the place alone.
     view.rerender(<Inbox triage={false} />);
     view.rerender(<Inbox triage />);

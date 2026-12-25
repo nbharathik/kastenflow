@@ -4,6 +4,7 @@ use git2::{Commit, Oid, Repository, Sort, Tree};
 
 use super::log::{CommitInfo, info, names_version_of};
 use super::moved::Follow;
+use super::walk::entries;
 use crate::error::Result;
 
 /// Where a path leads in one version of the vault: the folders on the way,
@@ -124,6 +125,34 @@ pub(super) fn walk_log(
         if is_next(repo, &commit, &mut file)? {
             out.push(info(&commit));
         }
+    }
+    Ok(out)
+}
+
+/// `log` of a history with a part lost: every entry that can still be
+/// reached. For a page, one whose lists of files cannot be read is left out.
+pub(super) fn walk_around(
+    repo: &Repository,
+    path: Option<&str>,
+    limit: usize,
+) -> Result<Vec<CommitInfo>> {
+    let most = if path.is_some() { usize::MAX } else { limit };
+    let mut out = Vec::new();
+    let mut file = path.map(Follow::new);
+    for id in entries(repo, Sort::TOPOLOGICAL | Sort::TIME, most)? {
+        if out.len() >= limit {
+            break;
+        }
+        let commit = repo.find_commit(id)?;
+        let here = file.as_ref().map(|file| file.path.as_str());
+        if !is_about(repo, &commit, here).unwrap_or(false) {
+            continue;
+        }
+        if let Some(file) = &mut file {
+            // Where a list is lost, the file is looked for where it was last known.
+            let _ = file.step(&commit);
+        }
+        out.push(info(&commit));
     }
     Ok(out)
 }

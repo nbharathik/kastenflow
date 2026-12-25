@@ -86,6 +86,11 @@ const RULES: &[Rule] = &[
         why: "nothing deletes content",
         allowed: &[
             (
+                "crates/kasten-mcp/src/smart_draw/browser.rs",
+                1,
+                "the folder in the temporary place that this one picture of a smart page was drawn in, which it made itself",
+            ),
+            (
                 "crates/kasten-core/src/engine/guard/copy.rs",
                 2,
                 "the copy of the vault Kasten made for an agent to work in, in a folder outside the vault: a half-made one, or one whose changes the person took over or let go; only a folder with the marker file Kasten put there",

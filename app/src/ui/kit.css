@@ -9,6 +9,18 @@
 @layer theme, base, crepe, components, utilities;
 
 @layer components {
+  /* Words.tsx: the longest words of a button take their room out of sight. */
+  .ui-words {
+    display: inline-grid;
+    justify-items: center;
+  }
+  .ui-words::after {
+    height: 0;
+    overflow: hidden;
+    content: attr(data-room);
+    visibility: hidden;
+  }
+
   .ui-chip {
     display: inline-flex;
     height: var(--control-sm);

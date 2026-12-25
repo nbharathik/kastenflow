@@ -4,7 +4,7 @@
 import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { el } from "../ui/dom";
-import { sectionsKey } from "./key";
+import { toggleFold } from "./api";
 import { START } from "./model";
 
 /** "1 block", "3 blocks". */
@@ -20,7 +20,7 @@ export function summaryRow(view: EditorView, getPos: () => number | undefined, f
     // Where the row is now, since the page may have grown above it.
     const at = getPos();
     if (at === undefined) return;
-    view.dispatch(view.state.tr.setMeta(sectionsKey, { set: [first ? START : at - 1], folded: false }));
+    toggleFold(view, first ? START : at - 1);
   };
   // Pressing it must not move the caret or start a text selection.
   row.addEventListener("mousedown", (event) => event.preventDefault());

@@ -141,9 +141,8 @@ const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 function SlidesPane({ session, note, title, theme, body, editor, ready, engine, place, side, pane, room, narrow }: PaneProps) {
   const { talk, problem, sync } = useTalkSlides({ maker: engine.maker, body, title, editor, place, ready });
   const kept = usePrefs((s) => s.talkWidth);
-  const [dragged, setDragged] = useState<number | null>(null);
   const most = narrow ? Math.max(TALK_WIDTH.min, room - 40) : Math.min(TALK_WIDTH.max, room - PAGE_MIN);
-  const width = Math.min(most, dragged ?? kept);
+  const width = Math.min(most, kept);
   const [choosing, setChoosing] = useState(false);
   const [trial, setTrial] = useState<{ key: number; slide: Slide } | null>(null);
   const looksButton = useRef<HTMLButtonElement>(null);
@@ -185,7 +184,7 @@ function SlidesPane({ session, note, title, theme, body, editor, ready, engine, 
   const why = engine.problem ?? problem;
   return (
     <aside ref={side} className={`kasten-talk${narrow ? " is-over" : ""}`} style={{ width }} aria-label="Slides of this page">
-      <ResizeHandle label="Width of the slides" edge="left" width={width} min={TALK_WIDTH.min} max={most} initial={TALK_WIDTH.initial} onChange={setDragged} onCommit={(next) => (setDragged(null), usePrefs.getState().set({ talkWidth: next }))} />
+      <ResizeHandle label="Width of the slides" edge="left" width={width} min={TALK_WIDTH.min} max={most} initial={TALK_WIDTH.initial} onChange={(next) => side.current?.style.setProperty("width", `${next}px`)} onCommit={(talkWidth) => usePrefs.getState().set({ talkWidth })} />
       <header className="kasten-talk-bar">
         <ThemeButton session={session} theme={engine.theme?.name ?? theme ?? USUAL_THEME} ready={engine.theme !== null} />
         <Button ref={looksButton} tone="quiet" aria-haspopup="dialog" aria-expanded={choosing} disabled={!current || !engine.maker || current.plan.kind !== "slide"} onClick={() => setChoosing((on) => !on)}>

@@ -12,6 +12,7 @@ import { errorText, type PanelPage } from "../page-edit";
 import { diffCounts, lineDiff } from "./line-diff";
 import { ReadableText } from "./ReadableText";
 import { authorOf, versionTime } from "./versions";
+import { Words } from "../../../ui/Words";
 
 interface VersionViewProps {
   version: CommitInfo;
@@ -119,7 +120,7 @@ export function VersionView({ version, path, current, texts, showChanges, onShow
           <p>Put the page back to this version? Its current text stays in the history.</p>
           <div>
             <button type="button" className="kasten-panel-button is-primary" disabled={busy} onClick={() => void restore()}>
-              {busy ? "Restoring…" : "Restore"}
+              <Words room="Restoring…">{busy ? "Restoring…" : "Restore"}</Words>
             </button>
             <button type="button" className="kasten-panel-button" disabled={busy} onClick={() => setConfirming(false)}>
               Cancel

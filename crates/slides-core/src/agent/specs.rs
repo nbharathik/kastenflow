@@ -59,6 +59,7 @@ const HIDDEN: &[&str] = &[
     // The spelling check's word list and the deck's font files are the editor's own dialogs.
     "set_dictionary",
     "set_deck_fonts",
+    "set_deck_language",
     // A Mermaid chart is written in the editor's Insert dialog; an assistant draws a flow with `add_diagram`.
     "add_mermaid",
     "update_mermaid",

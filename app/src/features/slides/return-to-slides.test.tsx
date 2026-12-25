@@ -1,5 +1,5 @@
-// Coming back to Slides: "Go to Slides" and the sidebar's Slides bring an open deck forward instead of replacing it, and the Slides
-// home says which decks are open and goes back to them.
+// Coming back to Slides: "Go to Slides" and the sidebar's Slides open the page of all decks and leave an open deck in its tab, and the
+// page says which decks are open and goes back to them.
 
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ import { resetChat, scriptedChat } from "../chat/test-kit";
 import { newThread } from "../chat/thread";
 import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
-import { initialLayout, openTab, split, type Layout } from "../workspace/tabs";
+import { initialLayout, openTab, type Layout } from "../workspace/tabs";
 import { continueDeck, deckTabs, goToSlides } from "./return-to-slides";
 import { SlidesHome } from "./SlidesHome";
 import { useDecks } from "./store";
@@ -28,21 +28,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Go to Slides", () => {
-  it("brings the open deck's tab forward, and does not turn any tab into the Slides home", () => {
+  it("opens the page of all decks, also while a deck is open in a tab", () => {
     show(openTab(openTab(initialLayout({ view: "page", path: "a.md" }), { view: "slides", path: A }), { view: "page", path: "b.md" }));
-    expect(state().place.path).toBe("b.md");
     goToSlides();
-    expect(state().place).toEqual({ view: "slides", path: A });
-    expect(tabsOf()).toEqual(["a.md", A, "b.md"]);
+    expect(state().place).toEqual({ view: "slides" });
+    expect(tabsOf()).toContain(A);
   });
 
-  it("finds a deck open in the other pane and focuses that pane", () => {
-    const two = split(initialLayout({ view: "slides", path: A }), { view: "page", path: "a.md" });
-    show(two);
-    expect(state().layout.focus).toBe(two.panes[1]!.id);
+  it("goes back from a deck to the page that is open already, without a second one", () => {
+    show(openTab(initialLayout({ view: "slides" }), { view: "slides", path: A }));
     goToSlides();
-    expect(state().layout.focus).toBe(two.panes[0]!.id);
-    expect(state().place.path).toBe(A);
+    expect(state().place).toEqual({ view: "slides" });
+    expect(tabsOf()).toEqual(["slides", A]);
   });
 
   it("opens the Slides home when no deck is open", () => {
