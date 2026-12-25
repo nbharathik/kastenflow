@@ -56,7 +56,7 @@ much for one slide it becomes two, marked **1 of 2**.
 | Present from the slide you are on | **Shift+F5** (or **Ctrl+Enter**) |
 | Present with the presenter view open | **Alt+F5** (or **Ctrl+Alt+Enter**) |
 
-Or use the **Slideshow** button at the top right: its arrow, **Slideshow options**,
+Or use the **Present** button at the top right: its arrow
 lists the other ways to start. The keys work from anywhere in the editor, including
 while you are typing in a text box. A deck shown in a page has a **Present** button
 of its own, which starts the show at the slide you see there, without the presenter
@@ -65,7 +65,7 @@ view.
 - **A show starts at once.** If a picture is missing, or a page that a slide links to
   is gone, a line at the top of the presenter view says so, where the audience does
   not see it. To look before the talk, choose **Tools → Check before presenting…**.
-- **Some of the slides:** **Custom show** in the Slideshow options presents a list of
+- **Some of the slides:** **Custom show** in the same menu presents a list of
   slides that you choose.
 - **By itself:** **Move on by itself** goes on after some seconds and **Loop until
   Esc** starts again after the last slide, for a screen at a stand. A key stops the
@@ -82,7 +82,7 @@ elsewhere in KastenFlow never shows through.
 - **Leave** with **Esc**. Close an open layer first (such as the list of keys); one
   more press leaves the show. **F** switches full screen on and off without ending
   the show.
-- **Two displays.** Open the **Slideshow** arrow → **Present on**. It lists
+- **Two displays.** Open the arrow beside **Present** → **Present on**. It lists
   **Automatic**, **This screen** and each display by name, and appears only when you
   have two or more. *Automatic* puts the show on the other display and the presenter
   view on the one you are working on. Your choice is remembered on this computer.
@@ -95,7 +95,7 @@ elsewhere in KastenFlow never shows through.
   window fills the display it is on.
 
 A slide whose shape differs from the screen's is shown whole, centred in black bars
-(or the theme's colour; **Slideshow options** sets it).
+(or the theme's colour; the menu beside **Present** sets it).
 
 ## Keys during the show
 
@@ -136,7 +136,7 @@ presenter view: both windows show the same ink. A small bar offers six colours,
 dot that the audience sees.
 
 The ink goes when the slide changes. With **Keep pen ink on its slide** in the
-Slideshow options (or **Keep ink** in the bar) each slide keeps its ink until the
+menu beside **Present** (or **Keep ink** in the bar) each slide keeps its ink until the
 show ends. It is never written into the deck.
 
 ## Links and web pages
@@ -187,7 +187,7 @@ a timer. Open it with **Alt+F5**, or press **S** during the show.
   and says "The show is not answering". It goes on as soon as the show answers, and joins
   the next show by itself. When the show ends it says "Waiting for the show…"; a rehearsal
   keeps its view then, so a timed run is not lost.
-- **Rehearse** (Slideshow → Rehearse) times each slide; see
+- **Rehearse** (the arrow beside Present) times each slide; see
   [Slides](guide.md#slides).
 
 ## If something goes wrong
