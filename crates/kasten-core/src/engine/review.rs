@@ -224,6 +224,7 @@ impl Kasten {
             | AgentOp::ReorderChildren { .. }
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
+            | AgentOp::ProjectStanding { .. }
             | AgentOp::SetTagViews { .. }
             | AgentOp::RenameTag { .. } => (None, None, self.structure_words(op, &title)),
             AgentOp::SetViewOrder { .. } => (None, None, self.view_order_words(op)),

@@ -1,19 +1,15 @@
 // The Projects hub: the card's menu, the keyboard, and a long list.
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fetchPutOff } from "../../../lib/later";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { useExportRequest } from "../export/request";
 import { useTrashRequest } from "../trash/request";
-import { cardOf, filterBy, mountHub, rowOf, rowTitles, setup, theList, titles } from "./hub-test-kit";
+import { cardOf, customize, filterField, mountHub, rowOf, rowTitles, setup, show, theList, titles } from "./hub-test-kit";
 import { at, garden, HOUR, NOW, photos, summary, trip } from "./test-support";
-
-// As once the window has rested a moment.
-beforeAll(fetchPutOff);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -25,7 +21,7 @@ afterEach(() => {
 });
 
 describe("the card's menu", () => {
-  const open = (title: string) => fireEvent.click(screen.getByRole("button", { name: `More for ${title}` }));
+  const open = (title: string) => fireEvent.click(within(cardOf(title)).getByRole("button", { name: `More for ${title}` }));
 
   it("opens from the … button, a right-click and the menu key, with the project's name", async () => {
     setup([photos, trip]);
@@ -159,7 +155,7 @@ describe("the card's menu", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /^Move earlier/ }));
     expect(titles()).toEqual(["Photo organiser", "Garden", "Trip"]);
     expect(usePrefs.getState().projectOrder.indexOf("photos")).toBeLessThan(usePrefs.getState().projectOrder.indexOf("garden"));
-    filterBy("Status", "Paused 1");
+    show(/^Paused/);
     open("Trip");
     expect(screen.queryByRole("menuitem", { name: /^Move earlier/ })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /^Move later/ })).toBeNull();
@@ -193,7 +189,7 @@ describe("the keyboard", () => {
   it("goes down by a row when the cards sit in rows", async () => {
     setup([garden, photos, trip]);
     await mountHub();
-    const grid = screen.getByRole("list", { name: "Project gallery" });
+    const grid = document.querySelector(".kasten-pcards-grid")!;
     // Two cards to a row: 17rem cards and 16px between them in 600px.
     Object.defineProperty(grid, "clientWidth", { configurable: true, value: 600 });
     card("Garden").focus();
@@ -251,11 +247,13 @@ describe("the keyboard", () => {
     expect(titles()).toEqual(["Garden", "Photo organiser", "Trip"]);
   });
 
-  it("goes from the search field to the first card on Arrow Down", async () => {
+  it("goes from the filter to the first card it found on Arrow Down", async () => {
     setup([garden, photos]);
     await mountHub();
-    const field = screen.getByRole("textbox", { name: "Search projects" });
+    const field = filterField();
     field.focus();
+    fireEvent.change(field, { target: { value: "gar" } });
+    await waitFor(() => expect(titles()).toEqual(["Garden"]));
     fireEvent.keyDown(field, { key: "ArrowDown" });
     expect(document.activeElement).toBe(card("Garden"));
   });
@@ -268,7 +266,7 @@ describe("a long list", () => {
     setup(many(200));
     await mountHub();
     expect(titles()).toHaveLength(200);
-    fireEvent.change(screen.getByRole("textbox", { name: "Search projects" }), { target: { value: "project 150" } });
+    fireEvent.change(filterField(), { target: { value: "project 150" } });
     await waitFor(() => expect(titles()).toEqual(["Project 150"]));
   });
 
@@ -291,8 +289,7 @@ describe("a long list", () => {
   it("sorts 200 projects by recent activity without drawing them twice", async () => {
     setup(many(200));
     await mountHub();
-    fireEvent.click(screen.getByRole("button", { name: /^Sort:/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "Recently active" }));
+    await customize("Sort by", "Recently active");
     expect(titles()[0]).toBe("Project 001");
     expect(titles()[199]).toBe("Project 200");
   });

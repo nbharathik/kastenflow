@@ -90,6 +90,7 @@ mod slug;
 pub mod smart;
 pub mod sources;
 mod sqlite_file;
+mod standing;
 pub mod structure;
 pub mod studio;
 mod survey;
@@ -151,7 +152,7 @@ pub use engine::{
 };
 pub use engine::{
     LastUpdate, LatestActivity, NextAction, PROJECT_HEALTHS, PROJECT_STATUSES, ProjectState,
-    ProjectSummary, TaskCounts,
+    ProjectSummary, StandingSaved, TaskCounts,
 };
 pub use engine::{MAX_TAGGED, TagAdded, TagRename};
 pub use engine::{MadeNote, Turned};
@@ -182,6 +183,7 @@ pub use search::{
 };
 pub use skills_setup::SkillsSetup;
 pub use slug::slugify;
+pub use standing::{MAX_SENTENCE, STATES as STANDING_STATES, Standing, StandingInput};
 pub use survey::{Survey, SurveyedVault, is_logseq, survey};
 pub use synced::{home_folder, synced_by, synced_warning};
 pub use templated::{apply_template, journal_day};

@@ -171,7 +171,7 @@ have selected in the app right now.
 | `list_templates` | no | The vault's templates: name, type, icon, tags and a glimpse of each. |
 | `list_trash` | no | Notes in the trash that can come back, newest first; a project is one entry, with counts of what it holds. |
 | `list_tasks` | no | The to-dos of the whole vault as the Tasks view lists them, by day too (`overdue`, `today`, `next-7-days`…), with the line and hash `set_task` needs. |
-| `list_projects` | no | Every project at a glance: status, health, next action, review date, open to-dos and counts. |
+| `list_projects` | no | Every project at a glance: status, health, the newest line under **Updates** on its page (`standing`), next action, review date, open to-dos and counts. |
 | `list_setups` | no | The ways a new project can start: built-in setups and the ones you saved. |
 | `list_comments` | no | The comments on a page with their ids, authors and whether they are resolved. |
 | `list_collections` | no | The saved searches, with the hash `update_collection` needs. |
@@ -222,11 +222,11 @@ have selected in the app right now.
 | `set_parent` | yes | Puts a page inside another page as a sub-page, or takes it out. |
 | `reorder_children` | yes | Sets the order a page's sub-pages are shown in. |
 | `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. Footnotes and link definitions go to the page that uses them. |
-| `project_outline` | no | A whole project in one call: its state, its pages as a tree with their headings, and its boards, decks and diagrams. A long project comes in parts (`from`), or one page with those below it (`page`). |
+| `project_outline` | no | A whole project in one call: its state, how it stands, its pages as a tree with their headings, and its boards, decks and diagrams. A long project comes in parts (`from`), or one page with those below it (`page`). |
 | `organise_project` | yes | Puts a whole project in order by one plan: merge, move, rename, nest, tag, split, link and more. It always waits, and you tick what you want. Without changes it says what simple rules found. |
 | `create_project` | yes | Starts a new project, empty or from a setup. |
 | `save_project_setup` | yes | Saves a project as a setup new projects can start from: its pages, and the whiteboards, decks and diagrams the agent names; waits for your review. |
-| `set_project_state` | yes | Sets a project's status, health, next action and review days, checked first. |
+| `set_project_state` | yes | Sets a project's status, health, next action and review days, checked first; a Paused one can have a day it comes back and a reason. `standing` alone proposes how the project stands (On track, At risk or Stuck) with one sentence: a line under **Updates** on its page, which always waits for your review and sets the health too. |
 | `update_tag_schema` | yes | Proposes a tag's schema: colour, properties (including formula properties) and views; always waits for review. |
 | `rename_tag` | yes | Gives a tag another name in every note and place that has it, or merges it into another tag. Always waits for review. |
 | `set_tag_views` | yes | Sets the views a tag's database shows (table, kanban, list, calendar, gallery, timeline). |

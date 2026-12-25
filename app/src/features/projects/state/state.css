@@ -26,7 +26,7 @@
   color: var(--color-success);
 }
 
-.kasten-health {
+.kasten-pstate-health {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -36,19 +36,19 @@
   line-height: 1;
   white-space: nowrap;
 }
-.kasten-health-dot {
+.kasten-pstate-health-dot {
   width: 8px;
   height: 8px;
   border-radius: 9999px;
   background: var(--color-faint);
 }
-.kasten-health[data-health="On track"] .kasten-health-dot {
+.kasten-pstate-health[data-health="On track"] .kasten-pstate-health-dot {
   background: var(--color-success);
 }
-.kasten-health[data-health="At risk"] .kasten-health-dot {
+.kasten-pstate-health[data-health="At risk"] .kasten-pstate-health-dot {
   background: var(--color-warning);
 }
-.kasten-health[data-health="Blocked"] .kasten-health-dot {
+.kasten-pstate-health[data-health="Blocked"] .kasten-pstate-health-dot {
   background: var(--color-danger);
 }
 

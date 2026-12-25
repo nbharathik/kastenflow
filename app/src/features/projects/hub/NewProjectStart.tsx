@@ -1,7 +1,7 @@
-// A quiet line in the page of a project with nothing in it yet: what it could
-// start from. Writing in the page, or making anything in the project, takes the
-// line away; a setup chosen here is one change that Undo takes back. All of
-// them, with what each would make, are behind "More setups…".
+// The one quiet line on a project's empty page: write below, which needs no
+// choice, or start from something. The setups, the layouts and the project's
+// home are all behind that one word. Writing takes the line away; what is
+// chosen here is one change that Undo takes back.
 
 import "./new-project.css";
 
@@ -10,84 +10,78 @@ import { useEffect, useState } from "react";
 import { lazyNow } from "../../../lib/lazy-now";
 import type { SetupInfo } from "../../../lib/vault/project-types";
 import type { NoteMeta } from "../../../lib/vault/types";
-import { focusPageSoon } from "../../../shell/sidebar/focus-page";
+import { Menu } from "../../../shell/Menu";
+import type { MenuEntry } from "../../../shell/menu-types";
+import { Icon } from "../../../ui/Icon";
+import { projectHome } from "../home";
+import { foldHome, useBareProject, useHomeFolded } from "../home-fold";
+import { applyLayout } from "../layouts/apply";
+import { LAYOUTS } from "../layouts/layouts";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
-import { noteAt } from "../../workspace/tree";
 import { addSetup } from "./create-project";
 
 const SetupDialog = lazyNow(() => import("./SetupDialog").then((m) => m.SetupDialog));
 
-/** Saved setups named in the line; the rest are in the dialog. */
+/** Saved setups named in the menu; the rest are in the dialog. */
 const MOST_SAVED = 3;
 
-export function NewProjectStart({ project }: { project: Pick<NoteMeta, "path" | "title" | "project" | "kind"> }) {
+export function NewProjectStart({ project }: { project: NoteMeta }) {
   const folder = project.project;
   const client = useWorkspace((s) => s.client);
-  const bare = useWorkspace((s) => {
-    const page = noteAt(s.notes, project.path);
-    return folder !== null && page !== undefined && page.words === 0 && !page.locked && !s.notes.some((n) => n.project === folder && n.path !== project.path);
-  });
-  const [blank, setBlank] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const bare = useBareProject(project);
+  const folded = useHomeFolded(folder ?? "");
   const [more, setMore] = useState(false);
   const [setups, setSetups] = useState<SetupInfo[]>([]);
-  const wanted = bare && !blank;
 
   useEffect(() => {
     // The dialog can rename and delete them: read again once it closes.
-    if (!wanted || more || !client) return;
+    if (!bare || more || !client) return;
     let live = true;
     client.listSetups().then(
       (list) => live && setSetups(list),
       () => {
-        // Without setups there is nothing to offer, and the page is as good without the line.
+        // Without setups there are still the layouts.
       },
     );
     return () => {
       live = false;
     };
-  }, [client, wanted, more]);
+  }, [client, bare, more]);
 
-  if (folder === null) return null;
+  if (!folder || project.locked) return null;
   const home = { folder, title: titleOf(project) };
-  const add = async (setup: SetupInfo) => {
-    setBusy(true);
-    await addSetup(home, setup);
-    setBusy(false);
-  };
+  const setupItem = (setup: SetupInfo): MenuEntry => ({
+    label: setup.name,
+    icon: <span aria-hidden="true">{setup.icon}</span>,
+    onSelect: () => void addSetup(home, setup),
+  });
   const own = setups.filter((s) => s.saved);
-  const choice = (setup: SetupInfo) => (
-    <button key={setup.id} type="button" className="kasten-start-choice" title={setup.summary} disabled={busy} onClick={() => void add(setup)}>
-      <span aria-hidden="true">{setup.icon}</span>
-      {setup.name}
-    </button>
-  );
+  // A project with pages in it is past its setup, and one without any has none to link.
+  const layouts = LAYOUTS.filter((l) => !bare || l.id !== "sub-pages");
+  const items: MenuEntry[] = [
+    ...(bare && setups.length > 0
+      ? [
+          { heading: "Pages to begin with" },
+          ...setups.filter((s) => !s.saved).map(setupItem),
+          ...own.slice(0, MOST_SAVED).map(setupItem),
+          { label: "See what each one makes…", icon: <Icon name="eye" className="size-4" />, onSelect: () => setMore(true) },
+        ]
+      : []),
+    { heading: "Layout of this page" },
+    ...layouts.map((l): MenuEntry => ({ label: l.name, icon: <Icon name="layout" className="size-4" />, onSelect: () => void applyLayout(project, l.id) })),
+    ...(folded && projectHome(project.props).shown
+      ? (["divider", { label: "Show the project home", icon: <Icon name="dashboard" className="size-4" />, onSelect: () => foldHome(folder, false) }] satisfies MenuEntry[])
+      : []),
+  ];
   return (
     <>
-      {wanted && setups.length > 0 && (
-        <div role="group" aria-label="Start from" className="kasten-start">
-          <span className="kasten-start-word">Start from</span>
-          <button
-            type="button"
-            className="kasten-start-choice"
-            title="Leave the page empty"
-            disabled={busy}
-            onClick={() => {
-              setBlank(true);
-              focusPageSoon(project.title);
-            }}
-          >
-            Blank
-          </button>
-          {setups.filter((s) => !s.saved).map(choice)}
-          {own.length > 0 && <span className="kasten-start-word">Your setups</span>}
-          {own.slice(0, MOST_SAVED).map(choice)}
-          <button type="button" className="kasten-start-choice" title="See what each one makes" disabled={busy} onClick={() => setMore(true)}>
-            More setups…
-          </button>
-        </div>
-      )}
+      <div role="group" aria-label="Start from" className="kasten-start">
+        <span>Write below, or </span>
+        <Menu label="Start from…" align="left" items={items} buttonClass="kasten-start-choice">
+          start from…
+        </Menu>
+      </div>
       {more && (
         <SetupDialog project={home} onClose={() => setMore(false)} />
       )}

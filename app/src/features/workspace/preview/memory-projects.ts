@@ -4,8 +4,9 @@
 // (engine/projects.rs, setups.rs, revision.rs and health.rs).
 
 import { dayFrom, isoDay } from "../../../lib/dates";
+import { isRealDay } from "../../../lib/due";
 import type { ActivityFacts, Health } from "../../../lib/vault/health-types";
-import type { AppliedSetup, ProjectStateChange, ProjectSummary, SavedSetup, SetupGone, SetupInfo, SetupPlan, SetupSource, SetupTarget } from "../../../lib/vault/project-types";
+import type { AppliedSetup, ProjectStateChange, ProjectSummary, SavedSetup, SetupGone, SetupInfo, SetupPlan, SetupSource, SetupTarget, StandingInput, StandingSaved } from "../../../lib/vault/project-types";
 import type { Revision } from "../../../lib/vault/revision-types";
 import type { NoteFile, VaultEvents } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
@@ -18,7 +19,8 @@ import { Revisions, sign, type Signs } from "./memory-revision";
 import { checkName, idOf, infoOf, SAVED_PREFIX, saveSetup, sourceOf, type Saved, type SourceHost } from "./memory-saved-setups";
 import { appliedFrom, planSetup, setupInfos, type Planned } from "./memory-setups";
 import { checkProps } from "./props-check";
-import { findTask, stateProps } from "./project-state";
+import { findTask, settlePause, stateProps } from "./project-state";
+import { addStanding, checkStanding, healthFor, newestStanding } from "./project-standing";
 import { summarise } from "./project-summaries";
 import { stamps } from "./vault-text";
 
@@ -56,13 +58,32 @@ export class MemoryProjects extends MemoryAnimations {
 
   async projectSummaries(today: string = dayFrom()): Promise<ProjectSummary[]> {
     const notes = await this.list();
-    return summarise({ notes, textOf: (path) => this.data.files[path]?.text ?? "", boards: await this.boards(), decks: await this.decks(), diagrams: await this.diagrams(), today });
+    return summarise({ notes, textOf: (path) => this.data.files[path]?.text ?? "", ownAt: (path, modified) => this.ownAt(path, modified), boards: await this.boards(), decks: await this.decks(), diagrams: await this.diagrams(), today });
   }
 
-  async setProjectState(path: string, change: ProjectStateChange): Promise<NoteFile> {
+  /** When the person last changed the file at `path`; null when only agents did. A file with no versions is the person's. */
+  private ownAt(path: string, modified: number): number | null {
+    const versions = this.data.versions?.[path] ?? [];
+    if (!versions.at(-1)?.session) return modified;
+    return versions.findLast((v) => !v.session)?.time ?? null;
+  }
+
+  async projectStanding(path: string, input: StandingInput, today: string = dayFrom()): Promise<StandingSaved> {
+    if (!isRealDay(today)) throw new Error(`Today is a day written YYYY-MM-DD, not “${today}”`);
+    const said = checkStanding(input);
+    const changes = this.checkedState(path, { health: healthFor(said.state) });
+    const { text } = this.get(path);
+    const { body } = splitFrontmatter(text);
+    const newest = newestStanding(body);
+    const known = newest?.day === today && newest.state === said.state && newest.text === said.text;
+    return { note: this.writeProps(path, changes, known ? body : addStanding(body, said, today, eolOf(text))), commit: null };
+  }
+
+  /** The properties `change` gives the project page at `path`, checked as the core checks them (the next action apart). */
+  private checkedState(path: string, change: ProjectStateChange): Record<string, unknown> {
     if (!/^projects\/[^/]+\/_project\.md$/.test(path)) throw new Error("Only a project page has a status, a health and a next action");
     const current = this.get(path);
-    const changes: Record<string, unknown> = stateProps(change);
+    const changes = settlePause(stateProps(change), current.meta.props, dayFrom());
     // The page's own tags may define these properties: their rules hold too.
     const schemas = Object.entries(this.data.tags ?? {}).map(([p, yaml]) => parseSchema(p, yaml));
     try {
@@ -71,25 +92,30 @@ export class MemoryProjects extends MemoryAnimations {
       const owner = schemas.find((s) => current.meta.tags.some((t) => t.toLowerCase() === s.name.toLowerCase()) && s.properties.some((p) => p.key in changes));
       throw new Error(`${err instanceof Error ? err.message : String(err)}${owner ? ` (the tag #${owner.name} defines it)` : ""}`, { cause: err });
     }
+    return changes;
+  }
+
+  async setProjectState(path: string, change: ProjectStateChange): Promise<NoteFile> {
+    const changes = this.checkedState(path, change);
     if (change.nextAction !== undefined) changes.next_action = change.nextAction === null ? null : this.parentId(findTask(await this.list(), change.nextAction).path);
     // Read after: the next action's task may be this very page.
     return this.writeProps(path, changes);
   }
 
-  /** The page's `props:` with `changes` merged in (null removes a key); nothing is written when nothing changes. */
-  private writeProps(path: string, changes: Record<string, unknown>): NoteFile {
+  /** The page's `props:` with `changes` merged in (null removes a key), and its text when `text` gives another; nothing is written when nothing changes. */
+  private writeProps(path: string, changes: Record<string, unknown>, text?: string): NoteFile {
     const current = this.get(path);
     const merged: Record<string, unknown> = { ...current.meta.props };
     for (const [key, value] of Object.entries(changes)) {
       if (value === null) delete merged[key];
       else merged[key] = value;
     }
-    if (JSON.stringify(merged) === JSON.stringify(current.meta.props)) return current;
-    const eol = eolOf(current.text);
     const { prefix, body } = splitFrontmatter(current.text);
+    if (JSON.stringify(merged) === JSON.stringify(current.meta.props) && (text ?? body) === body) return current;
+    const eol = eolOf(current.text);
     const block = propsBlock(merged, eol);
     const withProps = setFrontmatterKey(prefix, "props", block === null ? null : "\u0000", eol, true).replace("props: \u0000", `props:${block}`);
-    return this.put(path, setFrontmatterKey(withProps, "updated", stamps(this.now()).stamp, eol) + body);
+    return this.put(path, setFrontmatterKey(withProps, "updated", stamps(this.now()).stamp, eol) + (text ?? body));
   }
 
   /** The setups saved from projects, for the session (inside the app they are files in the vault). */

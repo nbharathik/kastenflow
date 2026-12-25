@@ -16,6 +16,7 @@ describe("opWords for the structure and parity ops", () => {
       [op("create_project", { title: "Trip", setup: "research" }), "Create the project “Trip” from the “research” setup"],
       [op("save_project_setup", { project: "trip", title: "Trip kit" }), "Save the project as the setup “Trip kit”"],
       [op("set_project_state", { path: "p", state: { status: "Paused", nextAction: null } }), "Set the project's status and next action"],
+      [op("project_standing", { path: "p", standing: { state: "At risk", text: "Late" }, day: "2026-10-08" }), "Say how the project stands: At risk"],
       [op("rename_tag", { tag: "#paper", to: "papers" }), "Rename #paper to #papers everywhere"],
       [op("set_tag_views", { tag: "#paper", views: [] }), "Change the views of #paper"],
       [op("set_view_order", { tag: "#paper", view: "Table", ids: ["a", "b"] }), "Put the rows of #paper in order"],

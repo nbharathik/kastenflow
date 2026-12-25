@@ -79,9 +79,15 @@ const INBOX: KeyLine[] = [
   ["U", "Undo"],
 ];
 
-/** What the list of projects has besides. */
+/** What the page of all projects has besides. */
 const PROJECT_KEYS: KeyLine[] = [
-  ["C or N", "Name a new project"],
+  ["C", "Make a project"],
+  ["T", "Tick the next step"],
+  ["A", "Add a to-do"],
+  ["N", "Write a page in it"],
+  ["O", "What was worked on last"],
+  ["S", "Status and health"],
+  ["D", "Deadline"],
   ["P", "Pin or unpin"],
 ];
 

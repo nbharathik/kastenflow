@@ -46,6 +46,8 @@ export interface PaneAction {
   onSelect: () => void;
   /** Written out as a button with its key: for the view's main action, such as "New". */
   text?: boolean;
+  /** Written out in the accent: the one main action of the view. */
+  primary?: boolean;
   /** A switch that is on. */
   active?: boolean;
   disabled?: boolean;
@@ -160,7 +162,7 @@ export const PaneBar = forwardRef<HTMLElement, PaneBarProps>(function PaneBar({ 
   const inRow = actions.slice(0, shown);
   const button = (action: PaneAction) =>
     action.text ? (
-      <Button key={action.id} data-action={action.id} icon={action.icon} disabled={action.disabled} aria-pressed={action.active} onClick={action.onSelect}>
+      <Button key={action.id} data-action={action.id} tone={action.primary ? "primary" : "secondary"} icon={action.icon} disabled={action.disabled} aria-pressed={action.active} onClick={action.onSelect}>
         {action.label}
         {action.keys && <Kbd keys={action.keys} />}
       </Button>

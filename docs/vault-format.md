@@ -422,15 +422,30 @@ props:
   next_action: 01K5Y2N0...  # the id of a note tagged #task
   last_review: 2026-10-01   # a day, YYYY-MM-DD
   review_after: 2026-10-15  # the day the next review is due
+  paused_until: 2026-11-20  # with Paused: the day it comes back by itself
+  paused_for: under review  # with Paused: why, in a few words
 ```
 
-KastenFlow writes `status`, `health`, `next_action`, `last_review` and `review_after` in one change that checks them first: the status and health are from their lists, the days are real days, the next action is a task note (the note is given an id if it has none, in the same change) and a tag on the page may not define `status` or `health` with other options. A status written by hand that is not one of the three reads as "Other" and is left as it is. A project's tasks are its notes tagged `task`, counted by their `status` (Done or not) and their `due` day; its to-dos are the `- [ ]` lines in its notes.
+KastenFlow writes `status`, `health`, `next_action`, `last_review`, `review_after`, `paused_until` and `paused_for` in one change that checks them first: the status and health are from their lists, the days are real days, the next action is a task note (the note is given an id if it has none, in the same change) and a tag on the page may not define `status` or `health` with other options. A status written by hand that is not one of the three reads as "Other" and is left as it is. A project's tasks are its notes tagged `task`, counted by their `status` (Done or not) and their `due` day; its to-dos are the `- [ ]` lines in its notes.
+
+A **paused project** with a `paused_until` reads as Active from that day on, without anything being written: the page still says Paused until its status is changed. Changing the status to Active or Done takes `paused_until` and `paused_for` away in the same change; without the status Paused they mean nothing. KastenFlow 1.2.5 and earlier do not know the two properties, keep them, and show such a project as Paused until someone changes it.
+
+**How a project stands** is a line under the heading **Updates** on its page, newest first:
+
+```markdown
+## Updates
+
+- 2026-10-08 At risk: The venue is late, the speakers are booked
+- 2026-10-01 On track: All booked
+```
+
+A line is a day, then On track, At risk or Stuck, a colon and one sentence. KastenFlow adds the newest above the others and sets `health` to match in the same change (Stuck is kept as `Blocked`); it makes the heading at the end of the page when there is none, and leaves everything else on the page as it is. The line with the latest day is the one the app shows. A line written by hand counts as well, with or without a state or a day; to-dos, lines inside another line and code blocks do not.
 
 A **project update** is an ordinary page tagged `project-update` with a `date` property, made from the `project-update` template (Progress, Decisions, Blockers, Next action). The newest one, by its `date`, is the project's last update.
 
 **The Inbox and reviews** use ordinary properties and pages. A note put off in the Inbox carries `review_after: 2026-10-15` in its `props:` (the same name a project uses for its review day): it is left out of the Inbox's list until that day and is otherwise untouched. A web capture that was dealt with has `status: Filed` and may carry `reading: Unread`, `Reading` or `Finished` (the `capture` tag's own properties). A review saved as a note is an ordinary page tagged `review` with `props: {review: weekly, date: 2026-10-11}`; which days a review was marked done is not kept in the vault.
 
-A **project setup** (Research, Writing or Presentation) adds a few pages, a whiteboard and sometimes a deck to a project as one change. Its files go under the project's folder (`pages/`, `boards/`, `decks/`); a tag schema it brings (`tags/reading.yaml`) goes in `tags/`. A file that is there already is never replaced, and an existing project page only gains the properties it lacks.
+A **project setup** (Research, Paper, Talk, Course, Experiment or Trip) adds a few pages, and sometimes a whiteboard or a deck, to a project as one change. Its files go under the project's folder (`pages/`, `boards/`, `decks/`); a tag schema it brings (`tags/reading.yaml`) goes in `tags/`. A file that is there already is never replaced, and an existing project page only gains the properties it lacks.
 
 ### Project bundles
 

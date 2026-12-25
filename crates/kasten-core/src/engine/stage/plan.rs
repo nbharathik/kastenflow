@@ -38,6 +38,7 @@ fn not_previewed(op: &AgentOp) -> String {
         AgentOp::ReorderChildren { .. } => "Putting sub-pages in order",
         AgentOp::CreateProject { .. } => "A new project",
         AgentOp::SetProjectState { .. } => "A change to a project's state",
+        AgentOp::ProjectStanding { .. } => "How a project stands",
         AgentOp::SetTagViews { .. } => "A change to a tag's views",
         AgentOp::RenameTag { .. } => "Giving a tag another name",
         AgentOp::SetViewOrder { .. } => "A change to the order of a table's rows",

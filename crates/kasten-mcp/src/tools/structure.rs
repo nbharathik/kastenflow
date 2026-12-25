@@ -3,7 +3,7 @@
 //! one agent op for the core to refuse, run or keep for review.
 
 use kasten_core::agent::AgentOp;
-use kasten_core::{Error, ProjectState, Result, slugify};
+use kasten_core::{Error, ProjectState, Result, StandingInput, slugify, today};
 use serde_json::{Map, Value};
 
 use super::lookup::Lookup;
@@ -106,9 +106,35 @@ pub(crate) fn save_project_setup(k: &dyn Lookup, a: SaveProjectSetupArgs) -> Res
 }
 
 pub(crate) fn set_project_state(k: &dyn Lookup, a: SetProjectStateArgs) -> Result<AgentOp> {
+    if let Some(standing) = standing_of(&a.change)? {
+        return Ok(AgentOp::ProjectStanding {
+            path: project_page(k, &a.project)?,
+            standing,
+            day: today(),
+        });
+    }
     Ok(AgentOp::SetProjectState {
         path: project_page(k, &a.project)?,
         state: state_of(a.change)?,
+    })
+}
+
+/// The sentence in `standing`, when the change is one. It waits for the
+/// person's yes, so it comes alone: the other keys are written at once.
+fn standing_of(change: &Value) -> Result<Option<StandingInput>> {
+    let Some(given) = change.get("standing") else {
+        return Ok(None);
+    };
+    if change.as_object().is_some_and(|keys| keys.len() > 1) {
+        return Err(Error::Invalid(
+            "standing goes alone: it waits for the person's yes and sets the health itself. Change the rest in another call".to_owned(),
+        ));
+    }
+    serde_json::from_value(given.clone()).map(Some).map_err(|_| {
+        Error::Invalid(
+            "standing is an object such as {\"state\": \"At risk\", \"text\": \"The venue is late\"}"
+                .to_owned(),
+        )
     })
 }
 
@@ -129,9 +155,11 @@ fn state_of(change: Value) -> Result<ProjectState> {
             "nextAction" | "next_action" => "nextAction",
             "reviewed" | "lastReview" | "last_review" => "reviewed",
             "reviewAfter" | "review_after" => "reviewAfter",
+            "pausedUntil" | "paused_until" => "pausedUntil",
+            "pausedFor" | "paused_for" => "pausedFor",
             other => {
                 return Err(Error::Invalid(format!(
-                    "“{other}” is not part of a project's state. The keys are status, health, nextAction, reviewed and reviewAfter"
+                    "“{other}” is not part of a project's state. The keys are status, health, nextAction, reviewed, reviewAfter, pausedUntil, pausedFor and standing"
                 )));
             }
         };

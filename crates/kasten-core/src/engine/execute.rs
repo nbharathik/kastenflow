@@ -188,6 +188,7 @@ impl Kasten {
             | AgentOp::ReorderChildren { .. }
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
+            | AgentOp::ProjectStanding { .. }
             | AgentOp::SetTagViews { .. }
             | AgentOp::RenameTag { .. } => self.structure_execute(actor, op, now)?,
             AgentOp::SetViewOrder { .. } => self.view_order_execute(actor, op, now)?,

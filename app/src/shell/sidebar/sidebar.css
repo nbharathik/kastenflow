@@ -198,19 +198,29 @@
   .side .side-tree.is-nav:not([data-by-keys]) .side-head:hover {
     background: linear-gradient(var(--color-hover), var(--color-hover)), var(--color-panel);
   }
-  .side-head .side-chevron {
-    opacity: 0;
+  /* The arrow has the gutter before the name, and a little more to hit than it shows. */
+  .side-head-fold {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: grid;
+    width: calc(var(--side-gutter) + 1px);
+    place-items: center;
+    border-radius: var(--radius-sm);
+    color: var(--color-faint);
   }
-  .side-head:is(:hover, [data-folded]) .side-chevron,
-  .side-tree[data-by-keys]:focus-within .side-head[data-current] .side-chevron {
-    opacity: 1;
+  .side-head-fold:hover {
+    background: var(--color-selected);
+    color: var(--color-ink);
+  }
+  .side-head[aria-current] .side-head-name {
+    color: var(--color-ink);
   }
   .side-chevron {
     transition:
       opacity var(--motion-fast) var(--ease-standard),
       rotate var(--motion-base) var(--ease-standard);
   }
-  [aria-expanded="true"] > .side-chevron,
+  .side-head[aria-expanded="true"] .side-chevron,
   .side-row[aria-expanded="true"] .side-fold > .side-chevron {
     rotate: 90deg;
   }
@@ -718,8 +728,7 @@
       opacity: 1;
     }
     .side-order-grip,
-    .side-head .side-add.is-quiet,
-    .side-head .side-chevron {
+    .side-head .side-add.is-quiet {
       opacity: 1;
     }
     .side-row:has(.side-actions) .side-marks {

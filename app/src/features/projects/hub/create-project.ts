@@ -51,3 +51,21 @@ export async function addSetup(project: SetupHome, setup: Pick<SetupInfo, "id" |
     return false;
   }
 }
+
+/** Makes a project with what a setup brings in it, as one change with one Undo, and opens it; false when the core refused. */
+export async function createFromSetup(title: string, setup: Pick<SetupInfo, "id" | "name">): Promise<boolean> {
+  const name = title.trim();
+  const { client, toast } = useWorkspace.getState();
+  if (!name || !client) return false;
+  try {
+    await flushOpenPage();
+    const applied = await client.applySetup(setup.id, { kind: "new", title: name });
+    await reloadLists();
+    useWorkspace.getState().openPath(applied.projectPath);
+    toast(`Created “${name}” from ${setup.name}`, undoCommitted(applied.commit, { said: `Took back “${name}”`, then: reloadLists }));
+    return true;
+  } catch (err) {
+    toast(message(err), "failed");
+    return false;
+  }
+}

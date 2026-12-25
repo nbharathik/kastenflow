@@ -107,7 +107,7 @@ export type { BoardAdded, BoardApplied, BoardChange, BoardDrawing, BoardEdge, Bo
 // Projects, saved collections, annotations, references, bundles, the health
 // report and the vault's revision: see project-, collection-, annotation-,
 // reference-, bundle-, health- and revision-types.ts.
-export type { AppliedSetup, NextAction, ProjectHealth, ProjectOps, ProjectStateChange, ProjectStatus, ProjectSummary, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget, TaskCounts } from "./project-types";
+export type { AppliedSetup, NextAction, ProjectHealth, ProjectOps, ProjectStateChange, ProjectStatus, ProjectSummary, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget, StandingInput, StandingSaved, TaskCounts } from "./project-types";
 export type { CollectionOps } from "./collection-types";
 export type { AnnotationOps, CommentAnchor, CommentResolved, NewComment, NewTextHighlight, PageComment, PageHighlights, TextAnchor, TextHighlight, TextHighlightColor, TextHighlightEdit } from "./annotation-types";
 export type { Adopted, BibEntry, BibFile, Bibliography, CitingDeck, CitingPage, Duplicate, EntryRef, KeyHints, KeyRenamePlan, KeyRenamed, KeyUses, MatchKind, NewReference, PlannedDeck, PlannedPage, ReferenceMatch, ReferenceOps, ReferenceSaved, SkippedKey } from "./reference-types";

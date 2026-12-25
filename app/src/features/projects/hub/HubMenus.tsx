@@ -1,24 +1,24 @@
-// The small menus behind the list's keys and its bar: the status and health of
-// what is picked, and the day it is to be looked at again.
+// The small menus behind the keys and the bar of the page of all projects:
+// the status and health of what is picked, and its deadline.
 
 import { useId } from "react";
 
-import { dayFrom, nearDay } from "../../../lib/dates";
+import { addDays, dayFrom, dayOf, nearDay } from "../../../lib/dates";
 import { PROJECT_HEALTHS, PROJECT_STATUSES, type ProjectSummary } from "../../../lib/vault/project-types";
 import type { MenuEntry } from "../../../shell/Menu";
 import { PointMenu } from "../../../shell/PointMenu";
 import { Button } from "../../../ui/Button";
 import { DateField } from "../../../ui/DateField";
 import { Modal } from "../../../ui/Modal";
-import { laterDay } from "../../inbox/queue";
 import { changeProjects } from "../state/many";
 import { changeProjectState } from "../state/state-actions";
 import { stateItems } from "../state/StateChips";
 import { healthOfProps, statusOfProps } from "../state/status";
 import { pageOf } from "./hub-actions";
+import { dueKeyOf, setDeadlines } from "./page/step-actions";
 
 export interface Asked {
-  /** "day": a day is being picked for the review. */
+  /** "day": a day is being picked for the deadline. */
   kind: "status" | "date" | "day";
   projects: ProjectSummary[];
   x: number;
@@ -39,45 +39,42 @@ function statusItems(projects: readonly ProjectSummary[]): MenuEntry[] {
   ];
 }
 
-const setReview = (projects: readonly ProjectSummary[], day: string | null) =>
-  void changeProjects(projects.map(pageOf), { reviewAfter: day }, (what, many) => (day ? `${what} ${many ? "are" : "is"} up for review ${nearDay(day, dayFrom()).replace(/^(Today|Tomorrow)$/, (word) => word.toLowerCase())}` : `${what} ${many ? "have" : "has"} no review day now`));
+const dayWords = (day: string) => nearDay(day, dayFrom()).replace(/^(Today|Tomorrow)$/, (word) => word.toLowerCase());
+const put = (projects: readonly ProjectSummary[], day: string | null) => void setDeadlines(projects.map(pageOf), day, day ? dayWords(day) : "");
+const deadlineOf = (s: ProjectSummary) => {
+  const { props } = pageOf(s);
+  return dayOf(props[dueKeyOf(props)]);
+};
 
 export function HubMenus({ asked, onAsk, onClose }: { asked: Asked; onAsk(asked: Asked): void; onClose(): void }) {
   const { projects } = asked;
-  if (asked.kind === "day") return <ReviewDay projects={projects} onClose={onClose} />;
+  if (asked.kind === "day") return <PickDay projects={projects} onClose={onClose} />;
   const today = dayFrom();
-  const day = (label: string, on: string): MenuEntry => ({ label, hint: nearDay(on, today), onSelect: () => setReview(projects, on) });
+  const day = (label: string, on: string): MenuEntry => ({ label, hint: nearDay(on, today) === label ? undefined : nearDay(on, today), onSelect: () => put(projects, on) });
   const items: MenuEntry[] =
     asked.kind === "status"
       ? statusItems(projects)
       : [
-          { heading: "Review" },
-          day("Tomorrow", laterDay("tomorrow", today)),
-          day("In a week", laterDay("week", today)),
-          day("In a month", laterDay("month", today)),
+          { heading: "Deadline" },
+          day("Tomorrow", addDays(today, 1)),
+          day("In a week", addDays(today, 7)),
+          day("In two weeks", addDays(today, 14)),
+          day("In four weeks", addDays(today, 28)),
           { label: "Pick a day…", onSelect: () => onAsk({ ...asked, kind: "day" }) },
-          ...(projects.some((s) => s.reviewAfter) ? (["divider", { label: "Clear the review day", onSelect: () => setReview(projects, null) }] as MenuEntry[]) : []),
+          ...(projects.some((s) => deadlineOf(s) !== null) ? (["divider", { label: "No deadline", onSelect: () => put(projects, null) }] as MenuEntry[]) : []),
         ];
-  return (
-    <PointMenu
-      x={asked.x}
-      y={asked.y}
-      label={`${asked.kind === "status" ? "Status" : "Review day"} of ${namesOf(projects)}`}
-      items={items}
-      onClose={onClose}
-    />
-  );
+  return <PointMenu x={asked.x} y={asked.y} label={`${asked.kind === "status" ? "Status" : "Deadline"} of ${namesOf(projects)}`} items={items} onClose={onClose} />;
 }
 
-function ReviewDay({ projects, onClose }: { projects: readonly ProjectSummary[]; onClose(): void }) {
+function PickDay({ projects, onClose }: { projects: readonly ProjectSummary[]; onClose(): void }) {
   const title = useId();
-  const was = projects.length === 1 ? (projects[0]!.reviewAfter ?? "") : "";
+  const was = projects.length === 1 ? (deadlineOf(projects[0]!) ?? "") : "";
   return (
     <Modal labelledBy={title} onClose={onClose} className="ui-dialog">
       <h2 id={title} className="kasten-hub-new-title">
-        Review {namesOf(projects)} on
+        Deadline of {namesOf(projects)}
       </h2>
-      <DateField label="Review day" value={was} autoFocus onChange={(day) => (setReview(projects, day), onClose())} />
+      <DateField label="Deadline" value={was} autoFocus onChange={(day) => (put(projects, day), onClose())} />
       <div className="ui-dialog-foot">
         <Button onClick={onClose}>Cancel</Button>
       </div>
