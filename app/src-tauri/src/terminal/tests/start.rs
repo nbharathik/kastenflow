@@ -2,7 +2,8 @@ use kasten_core::Kasten;
 use kasten_core::guard::{GuardFile, GuardFileState};
 
 use super::scratch;
-use crate::terminal::commands::{may_start, protect_url, standing};
+use crate::terminal::commands::{check_is_on, may_start, protect_url, standing};
+use crate::terminal::programs::Kind;
 
 fn file(state: GuardFileState) -> GuardFile {
     GuardFile {
@@ -74,4 +75,12 @@ fn each_vault_has_its_history_held_in_a_folder_of_its_own() {
     assert!(one.starts_with("data/held-history"));
     assert_eq!(one, held_history(data, "/notes/a"));
     assert_ne!(one, held_history(data, "/notes/b"));
+}
+
+#[test]
+fn claude_code_does_not_start_while_its_check_is_switched_off() {
+    let off = Some(".claude/settings.local.json");
+    assert!(check_is_on(Kind::ClaudeCode, off).is_err());
+    assert!(check_is_on(Kind::Codex, off).is_ok());
+    assert!(check_is_on(Kind::ClaudeCode, None).is_ok());
 }

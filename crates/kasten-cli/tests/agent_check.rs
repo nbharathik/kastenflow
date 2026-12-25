@@ -124,3 +124,22 @@ fn the_check_answers_with_its_exit_code() {
     let help = kasten(&dir.0, &[], &["--help"], "");
     assert!(!String::from_utf8_lossy(&help.stdout).contains("agent-check"));
 }
+
+#[test]
+fn an_agent_of_the_apps_terminal_names_no_other_vault() {
+    let (own, other) = (vault("own"), vault("other"));
+    let vars = [CODEX[0], ("KASTEN_SESSION", "s-1")];
+    let named = other.0.to_str().unwrap();
+    let run = |vars: &[(&str, &str)], more: &[&str]| {
+        let args = [&["tool", "list_notes"], more].concat();
+        kasten(&own.0, vars, &args, "")
+    };
+    let refused = run(&vars, &["--vault", named]);
+    assert!(
+        !refused.status.success() && errors(&refused).contains("another one"),
+        "{}",
+        errors(&refused)
+    );
+    assert!(!errors(&run(&vars, &[])).contains("another one"));
+    assert!(!errors(&run(&CODEX, &["--vault", named])).contains("another one"));
+}

@@ -25,6 +25,17 @@ export interface TerminalInfo {
   leftOut: number;
   /** The page at GitHub where the backup's branch is protected, when the backup is there. */
   protectUrl: string | null;
+  /** What the vault itself starts or sets for agents, beside KastenFlow's part. */
+  starts: ForeignSetting[];
+  /** Stands for all of that; the yes is given for it. */
+  mark: string;
+}
+
+export interface ForeignSetting {
+  path: string;
+  /** Where it stands in the file, such as `hooks.PreToolUse`. */
+  setting: string;
+  text: string;
 }
 
 export type GuardFileState = "missing" | "outdated" | "ready" | "unreadable";

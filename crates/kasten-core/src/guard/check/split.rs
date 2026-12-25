@@ -44,8 +44,10 @@ pub(super) struct Split {
 enum Next {
     Word,
     Output,
-    /// A file that is only read, or text.
+    /// A file that is only read.
     Input,
+    /// Text the command is given (`<<<`).
+    Text,
     /// The line that ends a here-document; the tabs before it do not count.
     End,
 }
@@ -392,6 +394,7 @@ impl Reader<'_> {
         }
         if self.is(0, '<') && self.is(1, '<') {
             self.at += 2;
+            self.next = Next::Text;
         } else if self.is(0, '<') {
             self.at += 1 + usize::from(self.is(1, '-'));
             self.next = Next::End;
@@ -412,6 +415,7 @@ impl Reader<'_> {
             Next::Word => self.now.words.push(word),
             Next::Output => self.now.writes.push(word),
             Next::Input => {}
+            Next::Text => self.now.fed = Some(word.text),
             Next::End => self.waiting.push((self.out.commands.len(), word.text)),
         }
         self.next = Next::Word;

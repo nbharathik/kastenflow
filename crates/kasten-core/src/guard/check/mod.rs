@@ -33,7 +33,7 @@ pub enum Verdict {
 /// Nothing against it, or the reason to refuse it.
 type Held = Result<(), String>;
 
-fn shown(what: &str) -> String {
+pub(super) fn shown(what: &str) -> String {
     const MOST: usize = 120;
     if what.chars().count() <= MOST {
         return what.to_owned();
@@ -71,18 +71,30 @@ pub fn check_call(root: &Path, call: &str) -> Verdict {
 /// agent works in: its files are the agent's to change, its history is not.
 pub fn check_call_in(root: &Path, call: &str, copy: bool) -> Verdict {
     let place = Place::new(root, cfg!(any(windows, target_os = "macos")));
-    weigh(&place, call, copy)
+    weigh(&place, root, call, copy)
 }
 
-fn weigh(place: &Place, call: &str, copy: bool) -> Verdict {
+/// `check_call_in` for a copy at `root` of the vault at `original`, which its whole path still reaches.
+pub fn check_call_in_copy(root: &Path, original: &Path, call: &str) -> Verdict {
+    match check_call_in(root, call, true) {
+        Verdict::Pass => {
+            let place = Place::new(original, cfg!(any(windows, target_os = "macos")));
+            weigh(&place, root, call, false)
+        }
+        deny => deny,
+    }
+}
+
+/// `home` is the folder the agent was started in.
+fn weigh(place: &Place, home: &Path, call: &str, copy: bool) -> Verdict {
     let Ok(call) = serde_json::from_str::<Value>(call) else {
         return Verdict::Pass;
     };
     let cwd = match call["cwd"].as_str() {
-        Some(cwd) if !cwd.is_empty() => place.join(place.root(), cwd),
-        _ => place.root().to_owned(),
+        Some(cwd) if !cwd.is_empty() => place.join(home, cwd),
+        _ => home.to_owned(),
     };
-    match (Checker { place, copy }).tool(&call, &cwd) {
+    match (Checker { place, home, copy }).tool(&call, &cwd) {
         Ok(()) => Verdict::Pass,
         Err(why) => Verdict::Deny(why),
     }

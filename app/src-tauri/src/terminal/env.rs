@@ -9,6 +9,8 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
+use kasten_core::guard::COPY_OF_ENV;
+
 use crate::chat::cli::env::scrubbed;
 use crate::plugins::latex::proc::sensitive;
 
@@ -20,8 +22,8 @@ const ALSO: [&str; 3] = ["CODEX_HOME", "DISPLAY", "WAYLAND_DISPLAY"];
 pub struct Worker<'a> {
     pub client: &'a str,
     pub session: &'a str,
-    /// It works in a copy of the vault.
-    pub safe: bool,
+    /// The vault, when it works in a copy of it.
+    pub copy_of: Option<&'a Path>,
 }
 
 /// The environment for a program in `vault` (the copy, in safe mode), from the
@@ -63,8 +65,9 @@ pub fn build(
     if let Some(worker) = worker {
         put("KASTEN_AGENT", worker.client);
         put("KASTEN_SESSION", worker.session);
-        if worker.safe {
+        if let Some(original) = worker.copy_of {
             put("KASTEN_SAFE", "1");
+            put(COPY_OF_ENV, &original.to_string_lossy());
         }
         // Windows would look for a program in the vault before the search path.
         if cfg!(windows) {

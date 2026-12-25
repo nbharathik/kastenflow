@@ -7,8 +7,8 @@ use super::super::Kasten;
 use crate::atomic::write_atomic;
 use crate::engine::Change;
 use crate::error::{Error, Result};
-use crate::guard::files::{FILES, SETTINGS, taken_back, weigh};
-use crate::guard::{GuardFile, GuardFileState};
+use crate::guard::files::{FILES, PLACES, SETTINGS, foreign, taken_back, weigh};
+use crate::guard::{ForeignSettings, GuardFile, GuardFileState};
 use crate::history::Actor;
 use crate::rollback::Rollback;
 use crate::time::Instant;
@@ -86,6 +86,19 @@ impl Kasten {
     /// The files as they are and as they would be, for the person to read before the first write.
     pub fn guard_files(&self) -> Result<Vec<GuardFile>> {
         Ok(look_at_all(&self.vault))
+    }
+
+    /// What the vault itself starts or sets for an agent's program, for the person to know before one starts.
+    pub fn guard_foreign(&self) -> ForeignSettings {
+        let found: Vec<(&str, String)> = PLACES
+            .iter()
+            .filter_map(|path| {
+                // Read as the agent's program would, through a link too.
+                let bytes = fs::read(self.vault.root().join(path)).ok()?;
+                Some((*path, String::from_utf8_lossy(&bytes).into_owned()))
+            })
+            .collect();
+        foreign(&found)
     }
 
     /// Writes KastenFlow's part into each file that lacks it, as one commit of the person's.
