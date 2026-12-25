@@ -144,7 +144,7 @@ pub(crate) fn settle(
 /// `tree` without the files of a `.git` folder below the vault's own, which
 /// another program can have sent and git takes into no list of files. Folder
 /// by folder, as reading such a tree into a list is refused as well.
-fn without_git_folders<'r>(repo: &'r Repository, tree: Tree<'r>) -> Result<Tree<'r>> {
+pub(super) fn without_git_folders<'r>(repo: &'r Repository, tree: Tree<'r>) -> Result<Tree<'r>> {
     let mut changed = None;
     for entry in &tree {
         let instead = if in_git_folder(&String::from_utf8_lossy(entry.name_bytes())) {

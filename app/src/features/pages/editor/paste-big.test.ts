@@ -154,6 +154,17 @@ describe("a long text", () => {
     expect(editor.save().replace(/\r\n/g, "")).not.toMatch(/[\r\n]/);
   });
 
+  it("has the page's line ends also between the blocks after a long list", async () => {
+    // The part with the end of the list has the blocks after it too.
+    const list = Array.from({ length: 900 }, (_, i) => `- Item ${i} of a list that goes on`).join("\n");
+    const after = Array.from({ length: 120 }, (_, i) => `Paragraph ${i}. ${"Words to fill the line. ".repeat(8).trim()}`).join("\n\n");
+    const text = `Before\n\n${list}\n\n${after}\n`.replace(/\n/g, "\r\n");
+    editor.open("One.\r\n\r\nTwo.\r\n").caret("One.", true);
+    paste({ "text/plain": text });
+    await settled();
+    expect(editor.save()).toBe(`One.${text}\r\nTwo.\r\n`);
+  });
+
   it("goes in in one go when it is short, comes with files, or goes into code", () => {
     editor.open("Start.\n\n```js\nsource\n```\n").caret("Start.", true);
     paste({ "text/plain": "short" });

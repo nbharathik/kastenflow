@@ -53,6 +53,16 @@ pub(crate) fn cannot_be_here(path: &str) -> bool {
         && (path.contains(['\\', ':']) || path.split('/').any(crate::vault::aliases_on_windows))
 }
 
+/// Whether a folder on the way to `path`, or `path` itself, is a link in the
+/// vault at `root`: what is behind it is another place, never written.
+pub(crate) fn behind_link(root: &Path, path: &str) -> bool {
+    let mut at = root.to_owned();
+    path.split('/').any(|part| {
+        at.push(part);
+        std::fs::symlink_metadata(&at).is_ok_and(|meta| meta.is_symlink())
+    })
+}
+
 /// Whether the vault has a `.git` of its own. It must be a plain folder: a
 /// link, or a file naming a repository elsewhere, would take Kasten's
 /// commits, and its clean-up of stale locks, into that repository.

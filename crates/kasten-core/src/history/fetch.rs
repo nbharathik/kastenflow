@@ -6,7 +6,6 @@
 use std::fs;
 use std::path::Path;
 
-use git2::build::CheckoutBuilder;
 use git2::{AutotagOption, Direction, FetchOptions, Oid, RemoteCallbacks, Repository};
 
 use super::auth::{GitToken, credentials};
@@ -272,7 +271,7 @@ pub fn clone_backup(url: &str, token: Option<&GitToken>, target: &Path) -> Resul
         repo.config()?.set_bool("core.symlinks", false)?;
         let header = fill_from_remote(&repo, url, token)?;
         // The folder is new and empty: nothing there to keep.
-        repo.checkout_head(Some(CheckoutBuilder::new().force()))?;
+        super::writing_out::write_out(&repo, &work)?;
         Ok(header)
     })();
     let placed = built.and_then(|header| {
