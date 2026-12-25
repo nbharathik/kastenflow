@@ -121,6 +121,8 @@ describe("Composer", () => {
     expect(useChat.getState().threads[id]!.messages).toHaveLength(2);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Stop" })));
     expect(chat.stops).toEqual([id]);
+    // The button goes with the answer, so the cursor is in the box already.
+    expect(document.activeElement).toBe(box);
     expect(screen.getByRole("button", { name: "Stopping…" })).toHaveProperty("disabled", true);
     // Nothing is sent while Stop is waited for.
     type(box, "Never mind");

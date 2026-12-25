@@ -127,6 +127,17 @@ describe("AI in a page", () => {
     expect(editor.save()).toBe(BODY);
   });
 
+  it("takes the keyboard when the pressed button is gone, so Escape closes it", async () => {
+    select("Check the poles.");
+    editor.view.dom.blur();
+    const panel = await opened("explain", "Explain");
+    await within(panel).findByRole("button", { name: "Copy" });
+    expect(document.activeElement).toBe(panel);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(editor.save()).toBe(BODY);
+  });
+
   it("continues from the caret, and Escape or Discard leave the page as it was", async () => {
     editor.caret("The tent goes last.", true);
     let panel = await opened("continue", "Continue writing");

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { clampWidth, DOCK_WIDTH, dockLayout, loadWidth, PANE_MIN, WIDTH_KEY, keepWidth } from "./dock";
+import { clampWidth, DOCK_WIDTH, dockLayout, loadWidth, PANE_MIN, roomForPanels, WIDTH_KEY, keepWidth } from "./dock";
 
 beforeEach(() => localStorage.clear());
 
@@ -21,6 +21,13 @@ describe("the dock's width", () => {
     expect(clampWidth(400, 1000)).toBe(400);
     // Too narrow to keep both: the narrowest dock, which the layout then expands.
     expect(clampWidth(500, 600)).toBe(320);
+  });
+
+  it("says when the pages' AI panels fit beside the chat and the page", () => {
+    // A window of 1366 with the sidebar open, then one with room for all three.
+    expect(roomForPanels(1126)).toBe(false);
+    expect(roomForPanels(PANE_MIN + DOCK_WIDTH.min + 359)).toBe(false);
+    expect(roomForPanels(PANE_MIN + DOCK_WIDTH.min + 360)).toBe(true);
   });
 
   it("is remembered, and a stored value is checked", () => {
