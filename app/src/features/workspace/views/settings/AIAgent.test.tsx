@@ -128,6 +128,7 @@ describe("Connection report", () => {
     expect(chat.clearedOutcomes).toBe(1);
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByText(/No requests yet/)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Refresh" }));
     expect((screen.getByRole("button", { name: "Copy report" }) as HTMLButtonElement).disabled).toBe(true);
   });
 

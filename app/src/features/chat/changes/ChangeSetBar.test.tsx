@@ -100,7 +100,19 @@ describe("the staged changes bar", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Apply" })));
     expect(await screen.findByText(/nothing was written/)).toBeTruthy();
     expect(await screen.findByText(/in a way that cannot be put together with it: Welcome/)).toBeTruthy();
+    chat.view = VIEW;
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Recalculate" })));
     expect(chat.recalcs).toHaveLength(1);
+    // The set keeps its id and its count: what was said of it as it was goes all the same.
+    expect(screen.queryByText(/nothing was written/)).toBeNull();
+    expect(screen.queryByText(/cannot be put together/)).toBeNull();
+  });
+
+  it("shows a second change to a file that is being looked at", async () => {
+    const id = await show(2);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Review" })));
+    chat.view = { ...VIEW, files: [{ ...VIEW.files[1]!, title: "Trip plan, longer" }] };
+    await act(async () => useChat.setState((s) => ({ threads: { ...s.threads, [id]: { ...s.threads[id]!, changes: { id: "set-1", count: 2, paths: [] } } } })));
+    expect(await screen.findByRole("article", { name: "New note Trip plan, longer" })).toBeTruthy();
   });
 });

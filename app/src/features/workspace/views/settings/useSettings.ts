@@ -180,7 +180,10 @@ export function useSettings(): SettingsState {
     const frame = requestAnimationFrame(() => {
       const row = document.getElementById(entryById(flash) || commandOfRow(flash) ? rowDomId(flash) : sectionId(flash));
       if (!row || !main.current) return;
-      scrollToTop(row, main.current, (main.current.querySelector(".kasten-set-head")?.clientHeight ?? 0) + 12);
+      // The first row of a card comes with the card's heading, which would be cut off just above it.
+      const card = row.closest(".kasten-set-group");
+      const from = card?.querySelector("[data-setting]") === row ? card : row;
+      scrollToTop(from, main.current, (main.current.querySelector(".kasten-set-head")?.clientHeight ?? 0) + 12);
       // The keyboard goes on from here: at the row's own control.
       focusRow(row);
     });

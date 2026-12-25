@@ -212,7 +212,9 @@ fn adapt(mut spec: ToolSpec) -> ToolSpec {
         }
         "trash_deck" => spec.description.push_str(TRASH_DECK_NOTE),
         "export" => {
-            spec.description = spec.description.replace(" or `markdown` (the outline)", "");
+            spec.description = spec
+                .description
+                .replace(", `markdown` (the outline) or `png`", " or `png`");
             spec.description.push_str(EXPORT_NOTE);
             if let Some(format) = spec.input_schema.pointer_mut("/properties/format") {
                 format["enum"] = json!(["pptx", "png"]);
@@ -340,7 +342,7 @@ mod tests {
             export.description
         );
         assert!(
-            !export.description.contains("or `markdown`"),
+            !export.description.contains("`markdown` (the outline)"),
             "{}",
             export.description
         );

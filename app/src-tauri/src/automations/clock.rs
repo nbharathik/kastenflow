@@ -13,7 +13,7 @@ use std::time::Duration;
 use kasten_core::automation::due::{Due, claim};
 use kasten_core::automation::ledger::Ledger;
 use kasten_core::automation::run::{begin, carry_on};
-use kasten_core::automation::{Asker, Run, RunState, Why};
+use kasten_core::automation::{Asker, Run, RunState, Why, twice};
 use kasten_core::{Instant, Kasten};
 
 use crate::crash;
@@ -103,6 +103,9 @@ impl Clock {
         if !self.kasten.has_history() || self.work().closing {
             return Ok(0);
         }
+        self.ledger
+            .follow(&self.kasten)
+            .map_err(|e| e.to_string())?;
         let due = claim(&self.kasten, &self.ledger, now).map_err(|e| e.to_string())?;
         let count = due.len();
         let mut problem = None;
@@ -196,7 +199,7 @@ impl Clock {
             .map_err(|e| e.to_string())
         });
         let state = match ended {
-            Ok(run) => run.state,
+            Ok(run) => self.settled(run).state,
             Err(problem) => {
                 self.fail(&id, problem);
                 RunState::Failed
@@ -209,6 +212,19 @@ impl Clock {
             RunState::Failed => News::Failed,
             _ => News::Changed,
         });
+    }
+
+    /// The run as it is once a result that is there already is let go.
+    fn settled(&self, run: Run) -> Run {
+        if run.state != RunState::Waiting {
+            return run;
+        }
+        let runs = self.ledger.runs(Some(&run.path), usize::MAX);
+        // What cannot be compared now waits, and is compared when it is shown.
+        match runs.and_then(|runs| twice::settle(&self.kasten, &self.ledger, &runs)) {
+            Ok(true) => self.ledger.load_run(&run.id).unwrap_or(run),
+            _ => run,
+        }
     }
 
     /// Closes a run that never got to work.
