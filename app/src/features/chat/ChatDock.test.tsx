@@ -15,6 +15,8 @@ import { askAboutPage } from "./ask-page";
 import { reloadPanelPrefs, usePanelPrefs } from "./panel-prefs";
 import { openAiPanel, usePanels } from "./panels/state";
 import { useChat } from "./store";
+// The shell loads the dock on first use; here it is loaded before the clock of a test runs.
+import "./ChatDock";
 import { chatButton, resetChat, scriptedChat } from "./test-kit";
 
 const SEED = {
@@ -60,7 +62,6 @@ async function openTwoPages() {
 
 async function openDock() {
   await act(async () => fireEvent.click(await screen.findByRole("button", { name: chatButton }, { timeout: 20_000 })));
-  // The dock's code loads on first use, slowly when the whole suite runs.
   const dock = await screen.findByRole("complementary", { name: "Chat dock" }, { timeout: 20_000 });
   const context = await within(dock).findByRole("group", { name: "Context" });
   return { dock, context };

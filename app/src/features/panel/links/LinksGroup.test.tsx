@@ -113,8 +113,8 @@ describe("the panel's links", () => {
     const { panel } = await openWithPanel(vault, "library/welcome.md", "details");
     const links = await linksOf(panel);
     pick(links, "To this page");
+    await expect.poll(() => titles(links)).toEqual(["Linked", "Linked"]);
     const lines = links.getAllByRole("row").map((row) => row.querySelector(".ui-row-detail")!.textContent);
-    expect(titles(links)).toEqual(["Linked", "Linked"]);
     expect(lines).toContainEqual(expect.stringMatching(/^Trip · /));
     expect(lines).toContainEqual(expect.stringMatching(/^Pages · /));
   });
