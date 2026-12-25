@@ -13,6 +13,7 @@ use crate::chat::cli::drive::{Drive, Outcome, drive};
 use crate::chat::cli::process::{Process, Spec};
 use crate::chat::cli::{Agent, args, claude, env, mcp, prefs, resume};
 use crate::chat::event::{ChatEvent, EventKind, Events};
+use crate::chat::prompt::Blocks;
 use crate::chat::summary;
 use crate::chat::turn::Ending;
 
@@ -26,6 +27,7 @@ pub(super) struct Job {
     pub(super) session: String,
     pub(super) cancel: Arc<AtomicBool>,
     pub(super) text: String,
+    pub(super) blocks: Blocks,
 }
 
 pub(super) fn failed(message: String) -> Outcome {
@@ -69,6 +71,7 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
         session: chats_own,
         cancel,
         text,
+        blocks,
     } = job;
     let agent = setup.agent;
     let root = kasten.root().to_path_buf();
@@ -80,14 +83,22 @@ fn run_once(job: &Job, session: Option<&str>) -> Outcome {
                 Err(err) => return failed(err),
             };
             (
-                args::claude_args(&mcp::plain(&config), session),
+                args::told_too(
+                    args::claude_args(&mcp::plain(&config), session),
+                    blocks.line(),
+                ),
                 vec![claude::initialize_line(), claude::user_line(text)],
                 Vec::new(),
             )
         }
         Agent::OpenCode => (
             args::opencode_args(session),
-            vec![text.replace("\r\n", "\n")],
+            // It has no option for instructions: they go with the message.
+            vec![format!(
+                "{}\n\n(KastenFlow says: {})",
+                text.replace("\r\n", "\n"),
+                blocks.line()
+            )],
             args::opencode_env(&server),
         ),
     };

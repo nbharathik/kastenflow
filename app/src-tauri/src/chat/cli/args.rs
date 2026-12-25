@@ -74,6 +74,16 @@ pub fn claude_args(config: &str, session: Option<&str>) -> Vec<String> {
     args
 }
 
+/// `args` with `line` said after what the CLI is told besides its own prompt.
+pub fn told_too(mut args: Vec<String>, line: &str) -> Vec<String> {
+    let note = args.iter().position(|a| a == "--append-system-prompt");
+    if let Some(told) = note.and_then(|at| args.get_mut(at + 1)) {
+        told.push(' ');
+        told.push_str(line);
+    }
+    args
+}
+
 /// OpenCode's arguments for one turn; the message comes on its input.
 pub fn opencode_args(session: Option<&str>) -> Vec<String> {
     let mut args: Vec<String> = ["run", "--format", "json"]

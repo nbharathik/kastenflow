@@ -510,3 +510,24 @@ fn the_names_a_thread_picks_an_agent_by_are_reserved_and_round_trip() {
             && !Agent::ClaudeCode.is_kasten_tool("Bash")
     );
 }
+
+#[test]
+fn what_is_said_of_live_blocks_goes_on_the_same_plain_line() {
+    use crate::chat::cli::args::told_too;
+    use crate::chat::prompt::Blocks;
+    let plain = claude_args("c.json", None);
+    for blocks in [Blocks::Automatic, Blocks::Fewer, Blocks::Off] {
+        let args = told_too(plain.clone(), blocks.line());
+        let at = args
+            .iter()
+            .position(|a| a == "--append-system-prompt")
+            .unwrap();
+        assert_eq!(args.len(), plain.len());
+        assert_eq!(args[at + 1], format!("{} {}", plain[at + 1], blocks.line()));
+        assert!(
+            !args[at + 1].contains(['\n', '"', '%', '&', '|', '<', '>', '^']),
+            "{}",
+            args[at + 1]
+        );
+    }
+}

@@ -56,7 +56,11 @@ fn reading(from: usize, to: usize) -> Vec<Step> {
 /// What the system prompt and the tools weigh before anyone says a word, in tokens.
 fn fixed() -> usize {
     let tools = offer::tools(&[]);
-    compact::State::new(&tools).tools + compact::estimate(&prompt::words(None, "2026-09-24"), &[])
+    compact::State::new(&tools).tools
+        + compact::estimate(
+            &prompt::words(None, "2026-09-24", prompt::Blocks::default()),
+            &[],
+        )
 }
 
 fn user_texts(thread: &[Message]) -> Vec<String> {

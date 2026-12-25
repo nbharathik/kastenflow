@@ -23,6 +23,9 @@ function tagWords(add: string[], remove: string[]): string {
   return "Change tags";
 }
 
+/** Markdown that is one widget and nothing else. */
+const isWidgetText = (text: unknown) => /^\s*(`{3,}|~{3,})\s*widget\b[\s\S]*\1\s*$/.test(String(text ?? ""));
+
 /** "replace_section" as "Replace section". */
 const sentence = (name: string) => {
   const words = name.replace(/_/g, " ").trim();
@@ -45,6 +48,7 @@ export function opWords(op: AgentOp): string {
     case "update_template":
       return `${op.base || op.kind === "update_template" ? "Change" : "Create"} the template ${quote(op.name)}`;
     case "append":
+      if (isWidgetText(op.markdown)) return "Add a widget at the end";
       return op.heading ? `Add to section ${quote(op.heading)}` : "Add to the end";
     case "replace_section":
       return `Replace section ${quote(op.heading)}`;
@@ -117,7 +121,10 @@ export function opWords(op: AgentOp): string {
     case "set_view_order":
       return strings(op.ids).length ? `Put the rows of #${String(op.tag ?? "").replace(/^#/, "")} in order` : `Take the hand-made row order off #${String(op.tag ?? "").replace(/^#/, "")}`;
     case "edit_page": {
-      const n = Array.isArray(op.steps) ? op.steps.length : 0;
+      const steps = (Array.isArray(op.steps) ? op.steps : []) as Record<string, unknown>[];
+      const n = steps.length;
+      if (n && steps.every((s) => s?.op === "widget")) return "Change a widget on the page";
+      if (n === 1 && isWidgetText(steps[0]?.markdown)) return steps[0]?.op === "replace" ? "Write a widget again" : "Add a widget to the page";
       return n ? `Edit the page in ${count(n, "step")}` : "Edit the page";
     }
     case "merge_notes":
