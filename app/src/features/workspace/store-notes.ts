@@ -2,6 +2,7 @@
 // renaming, moving and converting them. Each goes through the vault client
 // and then takes the result into the note list, the tabs and the notices.
 
+import { stillOnTheWeb } from "../publish/request";
 import { isoDay } from "../../lib/dates";
 import { localStamp } from "../templates/template-vars";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
@@ -15,6 +16,7 @@ import { draftSpec, dropDraft, isDraft, madeOf, newDraft, nowAt } from "./drafts
 import { titleOf } from "./names";
 import { putBack, spotOf } from "./placing";
 import { saveRecent } from "./recent";
+import { putMarksBack, setAside } from "./set-aside";
 import { dropStats } from "./note-stats";
 import { flushAllFor, flushOpenPage, reloadOpenPage } from "./page/open-page";
 import { usePrefs } from "./prefs";
@@ -124,7 +126,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       const lost = (at: string) => gone.has(nowAt(at)) || (folder !== null && (nowAt(at).startsWith(folder) || folder === `projects/${draftSpec(at)?.project}/`));
       // Counts still waiting for a gone page must not bring it back into the list.
       going.forEach((p) => dropStats(p));
-      going.forEach((p) => usePrefs.getState().moveFavourite(p, null));
+      setAside(trashed, going, folder);
       edited();
       set((s) => ({
         notes: s.notes.filter((n) => !gone.has(n.path)),
@@ -141,7 +143,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       loadFiles({ board, deck, diagram, folder: folder !== null });
       const along = folder ? ", with everything in it," : going.length === 2 ? " and its sub-page" : going.length > 2 ? ` and ${going.length - 1} sub-pages` : "";
       if (!quiet)
-        say(`Moved “${title}”${along} to the trash`, {
+        say(`Moved “${title}”${along} to the trash${stillOnTheWeb(going)}`, {
           label: "Undo",
           run: (say) => get().restore(trashed, say),
           fits: () => inTrash(trashed),
@@ -157,6 +159,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       if (trashed.endsWith(".deck")) {
         const path = await attempted((c) => c.restoreDeck(trashed));
         if (!path) return false;
+        putMarksBack(trashed, path);
         await useDecks.getState().load();
         say(`Restored “${deckTitle(useDecks.getState().list, path)}”`, { label: "Open", run: () => get().openPath(path) });
         return true;
@@ -164,6 +167,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       if (trashed.endsWith(".drawio") || trashed.endsWith(".drawio.svg")) {
         const path = await attempted((c) => c.restoreDiagram(trashed));
         if (!path) return false;
+        putMarksBack(trashed, path);
         await useDiagrams.getState().load();
         say(`Restored “${titleOfPath(path)}”`, { label: "Open", run: () => get().openPath(path) });
         return true;
@@ -176,6 +180,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       if (trashed.endsWith(".canvas")) {
         const path = await attempted((c) => c.restoreBoard(trashed));
         if (!path) return false;
+        putMarksBack(trashed, path);
         await useBoards.getState().load();
         say(`Restored “${boardTitle(useBoards.getState().list, path)}”`, { label: "Open", run: () => get().openPath(path) });
         return true;
@@ -190,12 +195,13 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       const note = await attempted((c) => c.restore(trashed));
       if (!note) return false;
       upsert(note.meta);
+      putMarksBack(trashed, note.meta.path);
       // Sub-pages that went with it came back too, and all that was in a project.
       await get().refresh();
       const folder = projectFolder(note.meta.path);
       if (folder) loadFiles({ folder: true });
       // Another project may have taken its folder meanwhile: it is beside that one now.
-      const beside = folder && !trashed.endsWith(`/${note.meta.path}`) ? `, in the folder ${folder.slice("projects/".length, -1)}, as another project has its old one` : "";
+      const beside = folder && !trashed.endsWith(`/${note.meta.path}`) ? `, in the folder ${folder.slice("projects/".length, -1)}, as another project has its old one. Links to it follow` : "";
       say(`Restored “${note.meta.title}”${beside}`, { label: "Open", run: () => get().openPath(note.meta.path) });
       return true;
     },

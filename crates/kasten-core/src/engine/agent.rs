@@ -56,10 +56,11 @@ impl Kasten {
             Some(inner) => crate::links::parts(inner).target,
             None => r,
         };
-        if r.ends_with(".md") && self.vault.exists(r) {
+        if crate::note_name::is_note(r) && self.vault.exists(r) {
             return Ok(r.to_owned());
         }
-        if r.contains('/') && !r.ends_with(".md") && self.vault.exists(&format!("{r}.md")) {
+        if r.contains('/') && !crate::note_name::is_note(r) && self.vault.exists(&format!("{r}.md"))
+        {
             return Ok(format!("{r}.md"));
         }
         if let Some(path) = self.path_of_id(r)? {

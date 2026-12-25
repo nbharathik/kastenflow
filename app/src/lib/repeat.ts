@@ -70,7 +70,12 @@ function ruleOf(all: readonly string[]): Repeat | null {
     const on = rest.length === 3 ? monthDay(rest[2]!) : null;
     return on === null ? null : { unit: "months", every, on };
   }
-  if (alone && (unit === "year" || unit === "years")) return { unit: "months", every: every * 12, on: null };
+  if (unit === "year" || unit === "years") {
+    if (alone) return { unit: "months", every: every * 12, on: null };
+    // "every year on the 29th": in the month it is in.
+    const on = rest.length === 3 && rest[0] === "on" && rest[1] === "the" ? monthDay(rest[2]!) : null;
+    return on === null ? null : { unit: "months", every: every * 12, on };
+  }
   // "every 3 monday" is no English; "every other monday" is.
   const on = digits ? null : weekdaysOf(words);
   return on && { unit: "weekdays", every, on };
@@ -170,10 +175,59 @@ export function withoutDay(text: string): string {
   return text;
 }
 
-/** The to-do `text` as it comes back when it is ticked on `today`; null for one that does not repeat. */
-export function nextText(text: string, today: string): string | null {
+const TH = ["th", "st", "nd", "rd"];
+
+/** From a rule's "every" to its last word, for the rules that go by the month. The rule is the last one in a text. */
+export const EVERY_MONTHS = /^.*(?<!\S)every\s(?:\S+\s+)?(?:month|year)s?(?=[\s,]|$)/isu;
+
+/** What is written after "every month" or "every year" in the words of a
+ * to-do that is on its own day `own`, when it comes back on `day` in a month
+ * too short for that: the 31st is not the 28th for ever after a February.
+ * Null when nothing is; `at` is where in `text`. */
+export function ownDayWords(text: string, day: string, own: number | null): { at: number; words: string } | null {
+  if (own === null || Number(day.slice(8, 10)) >= own) return null;
   const repeat = repeatOf(text);
-  return repeat && withDay(text, nextDay(repeat, dueAt(text)?.day ?? null, today));
+  if (repeat?.unit !== "months" || repeat.on !== null) return null;
+  const found = EVERY_MONTHS.exec(text);
+  return found && { at: found[0].length, words: ` on the ${own}${(own < 20 || own > 23) && own !== 31 ? "th" : TH[own % 10]}` };
+}
+
+/** The to-do `text` as it comes back on `day`, with its own day of the month written out where that month is too short. */
+function moved(text: string, day: string, own: number | null): string | null {
+  const said = ownDayWords(text, day, own);
+  return withDay(said ? text.slice(0, said.at) + said.words + text.slice(said.at) : text, day);
+}
+
+/** The day of the month a to-do says it is on, where a month can be too short for it. */
+function dayItSays(text: string): number | null {
+  const repeat = repeatOf(text);
+  return repeat?.unit === "months" && repeat.on !== null && repeat.on > 28 ? repeat.on : null;
+}
+
+/** Whether two to-dos are the same but for their day, and the day of the month one of them says. */
+function alike(a: string, b: string): boolean {
+  // Any day will do that is too early in its month to be on time.
+  const [day, ofA, ofB] = ["2000-01-01", dayItSays(a), dayItSays(b)];
+  return moved(a, day, ofB) === moved(b, day, ofA);
+}
+
+/** The day of the month a to-do due on `due`, or else ticked on `today`, is on by itself. */
+export const ownDay = (due: string | null, today: string) => Number((due ?? today).slice(8, 10));
+
+/** The same for a next one that stands there: from what it says, where a short month made it do so. */
+export const ownDayOf = (due: string | null, next: string): number | null => (dayItSays(next) === null ? null : due === null ? dayItSays(next) : ownDay(due, due));
+
+/** Whether the to-do `text`, coming back on `day`, goes on already in the
+ * to-dos `under` it, in their order: one like it is open, or stands on `day`
+ * or later. Ticking an old one again starts no second row. */
+export function goesOn(text: string, day: string, under: Iterable<{ text: string; done: boolean }>): boolean {
+  const due = dueAt(text)?.day ?? "";
+  for (const other of under) {
+    const its = dueAt(other.text)?.day;
+    if (its === undefined || !alike(text, other.text)) return false;
+    if ((its > due && !other.done) || its >= day) return true;
+  }
+  return false;
 }
 
 /** The to-do that comes after one that was ticked. */
@@ -239,11 +293,11 @@ interface TaskLine {
 /** The item on lines `at..end` as it comes back on `day`: open, with
  * everything nested in it open too. A nested to-do that already wrote its own
  * next one is left behind. */
-function copyFor(lines: readonly string[], tasks: readonly TaskLine[], at: number, end: number, day: string): string[] {
+function copyFor(lines: readonly string[], tasks: readonly TaskLine[], at: number, end: number, day: string, own: number | null): string[] {
   const line = lines[at]!;
   const text = textAt(line);
   const head = withBox(bare(line), false).slice(0, bare(line).length - text.length);
-  const out = [head + withDay(text, day)! + line.slice(bare(line).length)];
+  const out = [head + moved(text, day, own)! + line.slice(bare(line).length)];
   for (let i = at + 1; i < end; i++) {
     const nested = lines[i]!;
     if (!tasks.some((t) => t.line === i && t.done)) out.push(nested);
@@ -251,6 +305,15 @@ function copyFor(lines: readonly string[], tasks: readonly TaskLine[], at: numbe
     else i = Math.min(endOf(lines, i), end) - 1;
   }
   return out;
+}
+
+/** The to-dos under the one on `line`, one after the other, as deep in the list as it is. */
+function* tasksUnder(lines: readonly string[], tasks: readonly TaskLine[], line: number, end: number): Generator<{ text: string; done: boolean }> {
+  for (let at = end; ; at = endOf(lines, at)) {
+    const task = tasks.find((t) => t.line === at);
+    if (!task || indentOf(lines[at]!) !== indentOf(lines[line]!)) return;
+    yield { text: textAt(lines[at]!), done: task.done };
+  }
 }
 
 /** `body` with the to-do on `line` (from 0) ticked or unticked, and the next
@@ -267,7 +330,8 @@ export function tickBody(body: string, tasks: readonly TaskLine[], line: number,
   const due = dueAt(text);
   if (done) {
     const day = nextDay(repeat, due?.day ?? null, today);
-    const own = copyFor(lines, tasks, line, end, day);
+    if (goesOn(text, day, tasksUnder(lines, tasks, line, end))) return { body: join([], end), next: null, takenBack: false };
+    const own = copyFor(lines, tasks, line, end, day, ownDay(due?.day ?? null, today));
     // A list that ends the file without a line end keeps ending so.
     if (!lines[end - 1]!.endsWith("\n")) own[0] = (body.includes("\r\n") ? "\r\n" : "\n") + own[0];
     return { body: join(own, end), next: { line: end, due: day, ...(due?.at ? { at: due.at } : {}) }, takenBack: false };
@@ -276,7 +340,7 @@ export function tickBody(body: string, tasks: readonly TaskLine[], line: number,
   const there = tasks.find((t) => t.line === end && !t.done);
   const day = there && dueAt(textAt(lines[end]!))?.day;
   if (day && (!due || day > due.day)) {
-    const own = copyFor(lines, tasks, line, end, day);
+    const own = copyFor(lines, tasks, line, end, day, ownDayOf(due?.day ?? null, textAt(lines[end]!)));
     const to = endOf(lines, end);
     if (own.length === to - end && own.every((l, i) => bare(l) === bare(lines[end + i]!))) {
       const back = join([], to);

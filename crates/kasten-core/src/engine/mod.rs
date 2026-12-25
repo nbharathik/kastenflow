@@ -11,6 +11,7 @@ mod agent_checkpoints;
 mod agent_counts;
 mod agent_policy;
 mod agent_refusals;
+mod agent_removed;
 mod agent_review;
 mod ai_actions;
 mod animations;
@@ -21,6 +22,7 @@ mod asset_meta;
 mod asset_thumbs;
 mod asset_usage;
 mod assets;
+mod away;
 mod backup_check;
 mod backup_extra;
 mod backup_file;
@@ -51,17 +53,21 @@ mod diagram_edit;
 mod diagram_picture;
 mod diagrams;
 mod digest;
+mod duplicates;
 mod edit;
 mod empty_trash;
 mod execute;
 mod file_cache;
+mod file_edits;
 mod formula_rows;
 mod generator_library;
 mod graph;
 mod health;
 mod highlight_cards;
+mod history_rescue;
 mod init;
 mod journals;
+mod keep_one;
 mod kits;
 mod latest;
 mod latest_apply;
@@ -78,11 +84,13 @@ mod latex_send_agent;
 mod latex_source;
 mod latex_tools;
 mod layout_library;
+mod left_modes;
 mod link_checks;
 mod links;
 mod live_config;
 mod marks;
 mod ops;
+mod packing;
 mod page_edit;
 mod parity;
 mod parity_refusals;
@@ -91,16 +99,21 @@ mod placing;
 mod plugin_state;
 mod project_summaries;
 mod projects;
+mod publish;
 mod push;
 mod reads;
 mod references;
 mod rename_note;
 mod replace;
 mod rescan;
+mod reshape;
+mod reshape_agent;
 mod restore;
 mod review;
 mod review_hunks;
 mod revision;
+mod saved_searches;
+mod schema_cache;
 mod setup_agent;
 mod setup_manage;
 mod setup_plan;
@@ -133,12 +146,19 @@ mod structure;
 mod structure_agent;
 mod tag_lists;
 mod tag_many;
+pub mod tag_props;
+mod tag_rename;
+pub use tag_rename::TagRename;
 mod trash_agent;
 mod trashing;
+mod underway;
 mod undo;
 mod undo_projects;
 mod undo_refusals;
+mod undo_steps;
+mod unlisted;
 mod unnamed;
+mod vault_id;
 mod verify;
 mod verify_names;
 mod versions;
@@ -164,6 +184,7 @@ use crate::vault::Vault;
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use assets::MAX_ASSET_BYTES;
+pub use away::WhileAway;
 pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
@@ -177,11 +198,12 @@ pub use diagram_picture::DiagramPicture;
 pub use digest::{Digest, DigestSession};
 pub use empty_trash::Emptied;
 pub use health::{Health, HealthCounts, HistoryHealth, IndexHealth, LastCheck, TrashHealth};
+pub use history_rescue::HistoryTrouble;
 pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
-pub use parity::TaskSet;
+pub use parity::{NoteTasks, TaskSet};
 pub use placing::Placed;
 pub use project_summaries::{LastUpdate, LatestActivity, NextAction, ProjectSummary, TaskCounts};
 pub use projects::{HEALTHS as PROJECT_HEALTHS, ProjectState, STATUSES as PROJECT_STATUSES};
@@ -198,6 +220,8 @@ pub use setups::{AppliedSetup, SetupInfo, SetupPlan, SetupTarget, setups};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
+pub use unlisted::Unlisted;
+pub use vault_id::vault_id_at;
 pub use verify::{Problem, Report};
 
 pub const INDEX_PATH: &str = ".kasten/cache/index.sqlite";
@@ -223,6 +247,9 @@ pub struct Kasten {
     config_watch: Mutex<live_config::ConfigWatch>,
     lock: WriteLock,
     history: OnceLock<History>,
+    /// Why there is none though the vault has one, or what was put right in
+    /// it (engine/history_rescue.rs).
+    history_news: Mutex<history_rescue::HistoryNews>,
     index: Mutex<Index>,
     state: Mutex<State>,
     /// Held while an agent op is weighed against the soft limits and run,
@@ -306,18 +333,20 @@ impl Kasten {
                 "This vault was made by a newer version of KastenFlow (format {format}; this one reads up to {FORMAT}). Update KastenFlow to open it."
             )));
         }
-        let history = OnceLock::new();
-        if let Some(found) = History::open(vault.root())? {
-            let _ = history.set(found);
-        }
         let lock = WriteLock::new(vault.root());
+        // A change that was cut short is put back before the index reads the
+        // files. What is being made this moment, another program finishes; and
+        // what cannot be put back now is, with the next change.
+        let _ = lock.mend_if_free();
+        // A damaged history keeps nobody from their notes.
+        let (found, history_news) =
+            history_rescue::opened(crate::history::find(vault.root(), &lock));
+        let history = found.map_or_else(OnceLock::new, OnceLock::from);
+        // Before the files are read into the index.
         let unfinished = take_back_import(&vault, &lock, history.get());
         let index = Index::for_vault(&vault, &vault.root().join(INDEX_PATH))?;
         // Settings that do not read keep nobody from their notes.
-        let (config, watch) = match settings {
-            Ok(config) => (config, live_config::ConfigWatch::new(vault.root())),
-            Err(why) => live_config::without_the_file(vault.root(), history.get(), &why),
-        };
+        let (config, watch) = live_config::at_opening(vault.root(), history.get(), settings);
         let vectors = vault.root().join(crate::vectors::VECTORS_PATH);
         let kasten = Kasten {
             lock,
@@ -326,6 +355,7 @@ impl Kasten {
             config: RwLock::new(config),
             config_watch: Mutex::new(watch),
             history,
+            history_news: Mutex::new(history_news),
             index: Mutex::new(index),
             state: Mutex::new(State {
                 import_taken_back: unfinished.told,
@@ -399,6 +429,9 @@ impl Kasten {
         if self.has_history() {
             return Ok(());
         }
+        if let Some(trouble) = self.history_trouble() {
+            return Err(Error::Invalid(format!("History is off: {}", trouble.what)));
+        }
         let name = self.config().name;
         let history = self.lock.hold(|| History::init(self.vault.root(), &name))?;
         let _ = self.history.set(history);
@@ -425,14 +458,18 @@ impl Kasten {
     }
 
     /// What to tell the person that went wrong with a file of the vault's own
-    /// and was put right, or waits for them: about the settings, and about the
-    /// search index. Nothing when all is as it should be.
+    /// and was put right, or waits for them: about its history,
+    /// the settings and the search index. Nothing when all is as it should be.
     pub fn notices(&self) -> Vec<String> {
         // Each lock is taken and let go on its own line.
+        let history = self.history_notice();
         let settings = self.config_notice();
         let index = self.index().notice();
         let import = self.state().import_taken_back.clone();
-        settings.into_iter().chain(index).chain(import).collect()
+        [history, settings, index, import]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 
     /// Takes back an import that was cut short in this vault since it was
@@ -492,6 +529,8 @@ impl Kasten {
         // holds the lock and makes the one commit.
         let in_batch = self.in_batch();
         let done = self.lock.hold(|| {
+            // A change cut short before this one was put back.
+            counted = self.follow_put_back();
             let batched = batch && !actor.is_agent();
             if let Some(history) = self.history.get().filter(|_| !batched && !in_batch) {
                 // A git command run by hand is at work: the op waits, with
@@ -512,7 +551,15 @@ impl Kasten {
                     self.commit_external_held(history)?;
                 }
             }
-            let change = run(&self.vault)?;
+            // A mode set for a project that is gone is not one for a new
+            // project of its name (engine/left_modes.rs).
+            let left = self.modes_left_behind(op);
+            // From here to the commit an agent's change, or a batch, is noted on
+            // disk: a program ended meanwhile leaves nothing half made, and
+            // nothing uncounted or without its name.
+            let mut underway = self.note_change(actor, op);
+            let mut change =
+                run(&self.vault).inspect_err(|_| self.change_failed(underway.take()))?;
             self.refresh_or_later(&change.paths);
             // The files changed, whatever happens to the commit: counted now,
             // told to the listener when the lock is let go.
@@ -520,7 +567,7 @@ impl Kasten {
                 counted = Some(self.bump(&change.paths));
             }
             self.count(actor, &Did::Changed(&change.paths), now);
-            if op == "trash_note" {
+            if op == "trash_note" || op == "merge_notes" {
                 // Every note that went, sub-pages too; not the comments and
                 // highlights files that went with them.
                 let gone = change
@@ -530,8 +577,13 @@ impl Kasten {
                     .count();
                 self.count(actor, &Did::Trashed(gone), now);
             }
+            let dropped = self.drop_left_modes(&left);
+            if matches!(dropped, Ok(true)) {
+                change.paths.push(crate::config::CONFIG_PATH.to_owned());
+            }
             if in_batch {
                 self.joins_batch(&change.paths);
+                dropped?;
                 return Ok((change.value, None));
             }
             let mut commit = None;
@@ -545,6 +597,8 @@ impl Kasten {
                     }
                     state.last_edit = Some(now);
                     state.typed = Some(now);
+                    drop(state);
+                    self.keep_pending();
                 } else {
                     commit = match history.commit_with(
                         &change.paths,
@@ -554,6 +608,11 @@ impl Kasten {
                         &trailers,
                     ) {
                         Ok(commit) => commit,
+                        Err(err) if op == "batch" => {
+                            // All or nothing (engine/batch_apply.rs).
+                            self.change_failed(underway.take());
+                            return Err(err);
+                        }
                         Err(err) => {
                             // The files are already written and the index
                             // follows them. History only grows, so they are
@@ -577,6 +636,8 @@ impl Kasten {
                     }
                 }
             }
+            // The project is there and in history; only its settings are not.
+            dropped?;
             Ok((change.value, commit))
         });
         // The listener hears of a batch once, when it is done.

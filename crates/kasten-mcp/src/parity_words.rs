@@ -12,7 +12,7 @@ pub struct Told {
 }
 
 /// The tools of this file.
-pub const TOOLS: [&str; 34] = [
+pub const TOOLS: [&str; 41] = [
     "activity_digest",
     "set_parent",
     "reorder_children",
@@ -21,6 +21,7 @@ pub const TOOLS: [&str; 34] = [
     "list_setups",
     "set_project_state",
     "set_tag_views",
+    "rename_tag",
     "set_view_order",
     "read_page_blocks",
     "edit_page",
@@ -47,6 +48,12 @@ pub const TOOLS: [&str; 34] = [
     "duplicate_diagram",
     "list_sessions",
     "undo_session",
+    "merge_notes",
+    "split_page",
+    "find_duplicates",
+    "project_outline",
+    "find_tools",
+    "use_tool",
 ];
 
 pub fn is_tool(name: &str) -> bool {
@@ -112,6 +119,11 @@ pub fn action(name: &str, input: &Value) -> Option<String> {
         "set_tag_views" => format!(
             "change the views of #{}",
             text(input, "tag").trim_start_matches('#')
+        ),
+        "rename_tag" => format!(
+            "rename #{} to #{}",
+            text(input, "tag").trim_start_matches('#'),
+            text(input, "to").trim_start_matches('#')
         ),
         "set_view_order" => format!(
             "put the rows of the view “{}” of #{} in order",
@@ -183,6 +195,25 @@ pub fn action(name: &str, input: &Value) -> Option<String> {
         "list_sessions" => "list the sessions of agents".to_owned(),
         "activity_digest" => "see what agents have done lately".to_owned(),
         "undo_session" => "take back a session's changes".to_owned(),
+        "merge_notes" => format!(
+            "merge {} into {}",
+            count(len(&input["from"]), "note"),
+            input_name(input, "into", "a note")
+        ),
+        "split_page" => format!("split {note} into sub-pages"),
+        "find_duplicates" => "look for notes that say the same".to_owned(),
+        "project_outline" => format!(
+            "read the outline of {}",
+            input_name(input, "project", "the project")
+        ),
+        "find_tools" => match text(input, "query") {
+            "" => "look for a tool".to_owned(),
+            query => format!("look for a tool: {query}"),
+        },
+        "use_tool" => match text(input, "tool") {
+            "" => "use a tool".to_owned(),
+            tool => format!("use {}", tool.replace('_', " ")),
+        },
         _ => return None,
     })
 }
@@ -254,6 +285,24 @@ pub fn told(name: &str, input: &Value, value: &Value) -> Option<Told> {
                 text(input, "tag").trim_start_matches('#')
             ),
             own(text(done, "path")),
+        ),
+        "rename_tag" => (
+            format!(
+                "{} #{} {} #{}",
+                if done["merging"] == true {
+                    "Merged"
+                } else {
+                    "Renamed"
+                },
+                text(done, "from"),
+                if done["merging"] == true {
+                    "into"
+                } else {
+                    "to"
+                },
+                text(done, "to")
+            ),
+            own(text(done, "database")),
         ),
         "set_view_order" => (
             format!(
@@ -403,6 +452,51 @@ pub fn told(name: &str, input: &Value, value: &Value) -> Option<Told> {
             ),
             vec![],
         ),
+        "merge_notes" => (
+            format!(
+                "Merged {} into {}",
+                count(len(&input["from"]), "note"),
+                match text(&done["note"], "title") {
+                    "" => input_name(input, "into", "a note"),
+                    given => format!("“{given}”"),
+                }
+            ),
+            own(text(&done["note"], "path")),
+        ),
+        "split_page" => {
+            let mut paths = own(text(&done["note"], "path"));
+            let made = done["pages"].as_array().into_iter().flatten();
+            paths.extend(made.map(|p| text(p, "path").to_owned()));
+            (
+                format!(
+                    "Split {note} into {}",
+                    count(len(&done["pages"]), "sub-page")
+                ),
+                paths,
+            )
+        }
+        "find_duplicates" => (
+            format!(
+                "Looked for notes that say the same: {}",
+                count(len(&value["pairs"]), "pair")
+            ),
+            vec![],
+        ),
+        "project_outline" => (
+            format!(
+                "Read the outline of {}",
+                input_name(input, "project", "the project")
+            ),
+            vec![],
+        ),
+        "find_tools" => (
+            match text(input, "query") {
+                "" => "Looked for a tool".to_owned(),
+                query => format!("Looked for a tool: {query}"),
+            },
+            vec![],
+        ),
+        "use_tool" => ("Used a tool".to_owned(), vec![]),
         "undo_session" => {
             let took = format!("Took back {}", count(len(&done["reverted"]), "change"));
             // The undo stops at a note the person edited since, and says which.

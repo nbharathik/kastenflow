@@ -53,6 +53,7 @@ impl AgentOp {
             AgentOp::CreateProject { .. } => "create_project",
             AgentOp::SetProjectState { .. } => "set_project_state",
             AgentOp::SetTagViews { .. } => "set_tag_views",
+            AgentOp::RenameTag { .. } => "rename_tag",
             AgentOp::SetViewOrder { .. } => "set_view_order",
             AgentOp::DuplicateNote { .. } => "duplicate_note",
             AgentOp::RestoreNote { .. } => "restore_note",
@@ -70,6 +71,8 @@ impl AgentOp {
             AgentOp::DuplicateDiagram { .. } => "duplicate_diagram",
             AgentOp::UndoSession { .. } => "undo_session",
             AgentOp::SaveProjectSetup { .. } => "save_project_setup",
+            AgentOp::MergeNotes { .. } => "merge_notes",
+            AgentOp::SplitPage { .. } => "split_page",
         }
     }
 
@@ -99,6 +102,8 @@ impl AgentOp {
             | AgentOp::RenameDiagram { path, .. }
             | AgentOp::MoveDiagram { path, .. }
             | AgentOp::DuplicateDiagram { path }
+            | AgentOp::SplitPage { path, .. }
+            | AgentOp::MergeNotes { into: path, .. }
             | AgentOp::EditDeck { path, .. } => Some(path),
             // The deck the saved file belongs to.
             AgentOp::DeckScript { deck, .. } => Some(deck),
@@ -220,6 +225,7 @@ impl AgentOp {
             AgentOp::SetTagViews { tag, views } => {
                 tag.len() + serde_json::to_string(views).map_or(0, |v| v.len())
             }
+            AgentOp::RenameTag { tag, to } => tag.len() + to.len(),
             AgentOp::SetViewOrder { tag, view, ids } => tag.len() + view.len() + sum(ids),
             AgentOp::DuplicateNote { .. }
             | AgentOp::RestoreNote { .. }
@@ -246,6 +252,8 @@ impl AgentOp {
                 key.len() + fields.iter().map(|(k, v)| k.len() + v.len()).sum::<usize>()
             }
             AgentOp::RenameDiagram { title, .. } => title.len(),
+            AgentOp::MergeNotes { from, .. } => sum(from),
+            AgentOp::SplitPage { headings, .. } => sum(headings),
             AgentOp::SaveProjectSetup {
                 project,
                 slug,

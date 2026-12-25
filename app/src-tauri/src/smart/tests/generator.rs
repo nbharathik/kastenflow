@@ -76,7 +76,11 @@ fn every_script_of_a_runner_page_has_a_word_of_its_own_answer() {
             let word = rest.split_once('\'').unwrap().0.to_owned();
             assert!(!page.contains(generator::NONCE), "{file}");
             // Whole in one answer, the runner's page inside the one that lets it go nowhere.
-            assert!(!page.contains("src=\"") && !page.contains("src=\\\""));
+            for asked in ["src=\"", "src=\\\""] {
+                let at = page.find(asked);
+                let near: Option<String> = at.map(|at| page[at..].chars().take(80).collect());
+                assert_eq!(near, None, "{file}");
+            }
             assert!(page.contains("id=\"page\"") && page.contains("__seal"));
             assert!(
                 page.contains(&format!("<script nonce=\"{word}\"")),

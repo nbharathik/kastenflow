@@ -1,4 +1,4 @@
-// Settings → AI providers → Agent limits: how much the chat's assistant may do
+// Settings → AI → Limits of one answer: how much the chat's assistant may do
 // in one go (steps, tool calls, minutes) before it pauses and waits for
 // Continue. A pause is not a failure: it keeps everything it has done.
 
@@ -40,12 +40,14 @@ export function AgentLimits() {
 
   const save = async (key: Key, typed: number) => {
     if (!budgets || !Number.isFinite(typed)) return;
+    const chat = useChat.getState().ensure();
     const { min, max } = BUDGET_LIMITS[key];
     const value = Math.min(max, Math.max(min, Math.round(typed)));
     if (value === budgets[key]) return;
     try {
-      const next = { ...budgets, [key]: value };
-      await useChat.getState().ensure().setBudgets(next);
+      // As they are now: another one may have changed since this was drawn.
+      const next = { ...(await chat.budgets()), [key]: value };
+      await chat.setBudgets(next);
       setBudgets(next);
       toast("Saved the new limit");
     } catch (err) {
@@ -54,11 +56,11 @@ export function AgentLimits() {
   };
 
   return (
-    <Group title="Agent limits" sub help="How much the assistant may do in one go before it pauses. A pause keeps everything it has done: press Continue to let it go on with a fresh allowance.">
+    <Group title="Limits of one answer" sub help="How much the assistant may do in one go before it pauses. A pause keeps everything it has done: press Continue to let it go on with a fresh allowance.">
       {ROWS.map(({ key, id, unit }) => {
         const shown = budgets?.[key] ?? DEFAULT_BUDGETS[key];
         return (
-          <Row key={key} id={id} {...(budgets ? resetOf(shown, DEFAULT_BUDGETS[key], (usual) => void save(key, usual)) : {})}>
+          <Row key={key} id={id} {...(budgets ? resetOf(shown, DEFAULT_BUDGETS[key], (usual) => save(key, usual)) : {})}>
             <label className="flex items-center gap-1.5 text-13 text-muted">
               <input
                 // Drawn again once the saved value is read, or after a reset.

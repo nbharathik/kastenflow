@@ -20,7 +20,7 @@
 
 mod day;
 mod eval;
-mod lexer;
+pub(super) mod lexer;
 mod parser;
 
 #[cfg(test)]

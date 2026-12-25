@@ -6,6 +6,7 @@
 use std::fs;
 use std::path::Path;
 
+use super::merge::BeforeMove;
 use super::{Together, in_stamp, notes_of, project};
 use crate::error::{Error, Result};
 use crate::note::NoteFile;
@@ -46,11 +47,17 @@ pub(crate) struct Back {
 /// and highlights files, which follow the page to its new name; a project's
 /// page brings the whole project (`project::bring_back`). Every step is noted
 /// in `done`: the caller puts them back when this fails or a later step of
-/// its op does, and calls `tidy` when all is well.
-pub(crate) fn bring_back(vault: &Vault, trashed: &str, done: &mut Rollback) -> Result<Back> {
+/// its op does, and calls `tidy` when all is well. `before` is asked before
+/// anything of a project moves.
+pub(crate) fn bring_back(
+    vault: &Vault,
+    trashed: &str,
+    before: BeforeMove,
+    done: &mut Rollback,
+) -> Result<Back> {
     let (when, original) = parts(vault, trashed, ".md")?;
     if let Some(name) = folder_of_page(original) {
-        return project::bring_back(vault, when, name, done);
+        return project::bring_back(vault, when, name, before, done);
     }
     let notes = notes_of(vault, when)?;
     let top = notes
@@ -93,7 +100,7 @@ pub fn restore_note_with_sub_pages(
     trashed: &str,
 ) -> Result<(NoteFile, Vec<(String, String)>)> {
     whole(vault, trashed, |done| {
-        let back = bring_back(vault, trashed, done)?;
+        let back = bring_back(vault, trashed, &|_, _, _| Ok(()), done)?;
         Ok((vault.read(&back.note)?, back.moves))
     })
 }
@@ -274,11 +281,12 @@ fn place_back(vault: &Vault, trashed: &str, ext: &str, done: &mut Rollback) -> R
         || (ext == ".md" && crate::companions::name_taken(vault, original))
         || (ext == ".deck" && crate::deck::scripts_dir_taken(vault, original));
     let target = if taken {
-        let stem = original
-            .rsplit('/')
-            .next()
-            .unwrap_or(original)
-            .trim_end_matches(ext);
+        let stem = original.rsplit('/').next().unwrap_or(original);
+        let stem = if ext == crate::note_name::NOTE_EXT {
+            crate::note_name::note_stem(stem).unwrap_or(stem)
+        } else {
+            stem.trim_end_matches(ext)
+        };
         free_file(vault, folder_of(original), stem, ext)
     } else {
         original.to_owned()

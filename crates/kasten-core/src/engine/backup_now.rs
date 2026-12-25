@@ -29,9 +29,7 @@ impl Kasten {
         let Some(history) = self.history.get() else {
             return not(NotBackedUp::NoHistory);
         };
-        // A failure here shows up again below if it matters.
-        let _ = self.commit_edits();
-        let _ = self.commit_external();
+        let committed = self.commit_edits().and_then(|_| self.commit_external());
         if self.config().git.remote.is_none() {
             return not(NotBackedUp::NoBackup);
         }
@@ -40,11 +38,19 @@ impl Kasten {
         };
         let lost = self.state().backup.lost_for(&url);
         let sent = self.unpushed_for(history, &url);
+        // What history holds goes even when the newest changes could not be
+        // taken in, but the answer is never that all is well then.
+        let unsaid = committed.err().map(|err| NotBackedUp::Failed {
+            message: format!(
+                "The newest changes could not go into history, so they are not in the backup: {}",
+                words(&err)
+            ),
+        });
         if sent == 0 && !lost {
-            return BackUpNow::NothingToDo;
+            return unsaid.map_or(BackUpNow::NothingToDo, not);
         }
         match self.push(now) {
-            Ok(()) => BackUpNow::Done { sent },
+            Ok(()) => unsaid.map_or(BackUpNow::Done { sent }, not),
             Err(err) => not(reason_for(&err)),
         }
     }

@@ -1,7 +1,7 @@
 // The chat's history in the window: the Archived section (listed, searchable,
 // reopened, brought back, deleted after one confirmation), a chat that cannot
 // be reopened (Retry or Start a new one), a chat waiting for a place, and the
-// tie to a page in the header.
+// tie to a page in the header's menu.
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,6 +41,9 @@ beforeEach(async () => {
 });
 afterEach(cleanup);
 
+/** A chat's row in the list. */
+const row = (list: HTMLElement, name: string) => within(list).getByText(name, { selector: ".ui-row-title" }).closest("[data-row]") as HTMLElement;
+
 async function listWith(threads: ThreadSummary[]) {
   chat.threadList = threads;
   for (const t of threads) chat.loads[t.id] = saved(t.title);
@@ -53,7 +56,7 @@ async function listWith(threads: ThreadSummary[]) {
 describe("the Archived section", () => {
   it("lists archived chats apart from the others, with their count, and deletes nothing", async () => {
     const list = await listWith([summary("a", "Recent one"), summary("b", "Old trip", { archived: true }), summary("c", "Old budget", { archived: true })]);
-    expect(within(list).getByRole("button", { name: "Recent one" })).toBeTruthy();
+    expect(row(list, "Recent one")).toBeTruthy();
     const archived = list.querySelector("details.kasten-chat-archived") as HTMLElement;
     expect(archived.querySelector("summary")!.textContent).toContain("Archived (2)");
     expect(within(archived).getAllByRole("button", { name: /^Old / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Old trip", "Old budget"]);
@@ -97,25 +100,35 @@ describe("the Archived section", () => {
   });
 });
 
-describe("Archive chat", () => {
-  it("moves a chat kept from an earlier run to Archived from its menu, deleting nothing", async () => {
-    const list = await listWith([summary("a", "Recent one")]);
+describe("Delete on a chat", () => {
+  it("moves a chat kept from an earlier run to Archived from its menu, and Undo brings it back with its tie", async () => {
+    const toast = vi.fn();
+    useWorkspace.setState({ toast });
+    const tie = { kind: "page" as const, path: "library/plan.md" };
+    chat.ties["a"] = tie;
+    const list = await listWith([summary("a", "Recent one", { bound: tie })]);
     await act(async () => fireEvent.click(within(list).getByRole("button", { name: "More for Recent one" })));
-    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: "Archive chat" })));
+    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" })));
     expect(chat.archives).toEqual(["a"]);
     expect(chat.deleted).toEqual([]);
     expect(store().saved["a"]!.archived).toBe(true);
     expect((list.querySelector("details.kasten-chat-archived summary") as HTMLElement).textContent).toContain("Archived (1)");
+    expect(toast).toHaveBeenCalledWith("“Recent one” is in Archived", expect.objectContaining({ label: "Undo" }));
+    await act(async () => expect(await toast.mock.calls[0]![1].run()).toBe(true));
+    expect(store().saved["a"]!.archived).toBe(false);
+    expect(chat.ties["a"]).toMatchObject(tie);
+    expect(row(list, "Recent one")).toBeTruthy();
   });
 
-  it("archives the open chat from its header, and it can be opened again from Archived", async () => {
+  it("moves the open chat there from its header, and it can be opened again from Archived", async () => {
     chat.loads["a"] = saved("Plan the trip");
     chat.threadList = [summary("a", "Plan the trip")];
     await store().loadSaved();
     store().open("a");
     await waitFor(() => expect(store().active).toBe("a"));
     render(<Conversation id="a" variant="full" page={null} />);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Archive chat" })));
+    fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" })));
     expect(chat.archives).toEqual(["a"]);
     expect(store().threads["a"]).toBeUndefined();
     expect(store().saved["a"]!.archived).toBe(true);
@@ -160,7 +173,7 @@ describe("Delete archived chats", () => {
     expect(chat.archivedDeletes).toEqual([["b", "c"]]);
     expect(Object.keys(store().saved).sort()).toEqual(["a"]);
     expect(list.querySelector("details.kasten-chat-archived")).toBeNull();
-    expect(within(list).getByRole("button", { name: "Recent" })).toBeTruthy();
+    expect(row(list, "Recent")).toBeTruthy();
   });
 
   it("says which chats were kept and why", async () => {
@@ -302,7 +315,7 @@ describe("a chat in line for a place", () => {
 
   it("is named in the list", async () => {
     const list = await listWith([summary("w", "Queued work", { status: "waiting" })]);
-    expect(within(list).getByRole("button", { name: "Queued work" }).closest("li")!.textContent).toContain("Waiting");
+    expect(row(list, "Queued work").textContent).toContain("Waiting");
   });
 });
 
@@ -316,18 +329,18 @@ describe("the tie in the header", () => {
 
   it("offers to tie the chat to the page in front, and ties it", async () => {
     const id = show("library/plan.md");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Tie this chat to a page" })));
-    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: "Bind to this page" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Chat options" })));
+    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: "Tie to this page" })));
     expect(chat.ties[id]).toEqual({ kind: "page", path: "library/plan.md", id: "n1" });
     expect(store().threads[id]!.bound).toEqual({ kind: "page", path: "library/plan.md", id: "n1" });
-    expect(await screen.findByRole("button", { name: "Tied to Plan" })).toBeTruthy();
+    expect((screen.getByRole("heading", { level: 1 }).firstElementChild as HTMLElement).title).toContain("Tied to Plan");
   });
 
   it("unties it from the same menu", async () => {
     const id = show("library/plan.md");
     await store().bind(id, { kind: "page", path: "library/plan.md", id: "n1" });
-    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Tied to Plan" })));
-    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: "Unbind from Plan" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Chat options" })));
+    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: "Untie from Plan" })));
     expect(chat.unbinds).toEqual([id]);
     expect(store().threads[id]!.bound).toBeNull();
   });
@@ -341,11 +354,13 @@ describe("the tie in the header", () => {
     expect(store().threads[second]!.bound).toMatchObject({ path: "library/plan.md" });
   });
 
-  it("shows nothing when there is nothing to tie it to", () => {
+  it("offers no tie when there is nothing to tie it to", () => {
     useWorkspace.setState({ ...derive(initialLayout({ view: "trash" })) });
     const id = store().start({ open: true });
     render(<Conversation id={id} variant="full" page={null} />);
-    expect(screen.queryByRole("button", { name: "Tie this chat to a page" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /^Tie to/ })).toBeNull();
   });
 
   it("New chat hands the tie on and leaves the old chat in the list", async () => {

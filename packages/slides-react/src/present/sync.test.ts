@@ -2,7 +2,8 @@ import type { Deck } from "@kasten-slides/wasm";
 import { describe, expect, it } from "vitest";
 
 import { plainDeck } from "../render/testing/decks.ts";
-import { type PresentMessage, broadcastSync, memorySyncPair, readMessage } from "./sync.ts";
+import { type PresentMessage, memorySyncPair, readMessage } from "./sync.ts";
+import { broadcastSync } from "./wire.ts";
 
 const deck = (): Deck => plainDeck([]).deck;
 
@@ -102,6 +103,23 @@ describe("windows of one address", () => {
     expect(heard).toEqual(["hello"]);
     expect(strangers).toEqual([]);
     for (const end of [one, two, other]) end.close();
+  });
+
+  it("end on the same slide when both move in the same instant", async () => {
+    const ends = [broadcastSync("clash"), broadcastSync("clash")];
+    const at = [0, 0];
+    ends.forEach((end, i) => end.subscribe((m) => m.type === "state" && (at[i] = m.state.indexh)));
+    const go = (i: number, indexh: number) => {
+      at[i] = indexh;
+      ends[i]?.post({ type: "state", state: { indexh, indexv: 0 } });
+    };
+    for (let round = 0; round < 5; round++) {
+      go(0, 1 + round);
+      go(1, 20 - round);
+      await new Promise((done) => setTimeout(done, 20));
+      expect(at[0], `round ${round}`).toBe(at[1]);
+    }
+    for (const end of ends) end.close();
   });
 
   it("drops what is said after it was closed: a window says goodbye as it goes", () => {

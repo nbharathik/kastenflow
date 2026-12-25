@@ -17,4 +17,7 @@ it("shortens a path from its middle, keeps the first and the last, and at worst 
   expect(fitPath(path, 250, 30)).toEqual([1, 4]);
   expect(fitPath(path, 200, 30)).toEqual([0, 4]);
   expect(fitPath([300], 100, 30)).toEqual([0, 0]);
+  // The last is not in sight: the first stays, however little room there is.
+  expect(fitPath([100, 80, 0], 90, 30)).toEqual([1, 2]);
+  expect(fitPath([100, 0], 90, 30)).toEqual([0, 0]);
 });

@@ -38,7 +38,6 @@ const PATHS: Record<Exclude<CoreViewId, "web">, (string | undefined)[]> = {
   library: [undefined],
   tasks: [undefined],
   trash: [undefined],
-  settings: [undefined],
   boards: [undefined, "projects/photo-organiser/boards/brainstorm.canvas"],
   slides: [undefined, "library/tool-use-in-language-models.deck"],
   tags: [undefined, "#project"],
@@ -53,6 +52,7 @@ const PATHS: Record<Exclude<CoreViewId, "web">, (string | undefined)[]> = {
   projects: [undefined],
   references: [undefined],
   reviews: [undefined, "weekly"],
+  published: [undefined],
 };
 const PLACES: Place[] = [...Object.entries(PATHS).flatMap(([view, paths]) => paths.map((path): Place => ({ view: view as CoreViewId, path }))), { view: "plugin:diagrams" }];
 

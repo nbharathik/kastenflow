@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
+use super::agent_counts::Did;
 use super::{Change, Kasten};
 use crate::board::{self, Added, BoardChange, BoardView, Canvas, FileItem, Layout, Taken};
 use crate::error::{Error, Result};
@@ -159,7 +160,7 @@ impl Kasten {
         let titles = self.titles()?;
         Ok(move |file: &str| match titles.get(file) {
             Some(title) => Some(title.clone()),
-            None if file.ends_with(".md") => None,
+            None if crate::note_name::is_note(file) => None,
             None => board::file_title(&self.vault, file),
         })
     }
@@ -199,6 +200,10 @@ impl Kasten {
             // been locked since it was sent.
             let made = canvas.apply_with(changes, now, &title_of, actor.is_agent())?;
             board::write_board(vault, path, &canvas)?;
+            // Before the commit: an agent that ends its program right after it
+            // is counted all the same.
+            let gone = Did::TookOffCards(board::removed_by(changes));
+            self.count(actor, &gone, now.millis);
             let board = BoardView::with_titles(path, &canvas, title_of);
             let taken = before
                 .map(|before| Taken::between(&before, &canvas))

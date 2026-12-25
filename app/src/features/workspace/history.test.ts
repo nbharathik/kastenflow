@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { closePane, closeTab, currentTab, focusedPane, forgetPath, goBack, goForward, HOME, initialLayout, navigate, openRight, openTab, openTabs, renamePath, reopenTab, selectTab, split, togglePin, type Layout, type Place } from "./tabs";
+import { closePane, closeTab, currentTab, dropPlaces, focusedPane, forgetPath, goBack, goForward, HOME, initialLayout, navigate, openRight, openTab, openTabs, renamePath, reopenTab, selectTab, split, togglePin, type Layout, type Place } from "./tabs";
 
 const page = (path: string): Place => ({ view: "page", path });
 const shown = (layout: Layout) => currentTab(layout).place.path ?? currentTab(layout).place.view;
@@ -206,5 +206,39 @@ describe("What Back keeps", () => {
     expect(shown(goForward(saved))).toBe("c.md");
     expect(shown(goBack(reopenTab(saved)))).toBe("b.md");
     expect(shown(goBack(selectTab(saved, "p1", "t1")))).toBe("home");
+  });
+});
+
+describe("a layout saved while Settings was a view", () => {
+  const settings = { view: "settings" } as unknown as Place;
+  const drop = (layout: Layout) => dropPlaces(layout, (place) => (place.view as string) === "settings");
+  const places = (layout: Layout) => layout.panes.map((p) => p.tabs.map((t) => t.place));
+
+  it("goes back to the page Settings was opened over, with no step left to it", () => {
+    const l = drop(navigate(navigate(navigate(initialLayout(), page("a.md")), settings), page("b.md")));
+    expect(currentTab(goBack(l)).place).toEqual(page("a.md"));
+    const over = drop(navigate(navigate(initialLayout(), page("a.md")), settings));
+    expect(places(over)).toEqual([[page("a.md")]]);
+  });
+
+  it("loses a tab, or a pane, that held only Settings, and keeps the others", () => {
+    const tab = drop(openTab(navigate(initialLayout(), page("a.md")), settings));
+    expect(places(tab)).toEqual([[page("a.md")]]);
+    expect(currentTab(tab).place).toEqual(page("a.md"));
+    const pane = drop(split(navigate(initialLayout(), page("a.md")), settings));
+    expect(places(pane)).toEqual([[page("a.md")]]);
+    expect(focusedPane(pane).id).toBe(pane.focus);
+  });
+
+  it("shows Home when Settings was all there was, and is left alone without it", () => {
+    expect(places(drop(initialLayout(settings)))).toEqual([[HOME]]);
+    const plain = navigate(initialLayout(), page("a.md"));
+    expect(drop(plain)).toBe(plain);
+  });
+
+  it("forgets Settings among the closed tabs", () => {
+    const l = openTab(navigate(initialLayout(), page("a.md")), settings);
+    const closed = drop(closeTab(l, l.focus, currentTab(l).id));
+    expect(closed.closed).toEqual([]);
   });
 });

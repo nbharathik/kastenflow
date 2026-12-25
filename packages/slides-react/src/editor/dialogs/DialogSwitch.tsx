@@ -16,11 +16,13 @@ import { EmojiDialog } from "./EmojiDialog.tsx";
 import { FindDialog } from "./FindDialog.tsx";
 import { LayoutsDialog } from "./LayoutsDialog.tsx";
 import { LinkDialog } from "./LinkDialog.tsx";
-import { ExportDialog } from "./ExportDialog.tsx";
+import { KeepInkDialog } from "../keep-ink/KeepInkDialog.tsx";
+import { ExportDialog } from "../export-dialog/ExportDialog.tsx";
 import { ImportDialog } from "./ImportDialog.tsx";
 import { ImportLayoutsDialog } from "./ImportLayoutsDialog.tsx";
 import { InsertDialog } from "./InsertDialog.tsx";
 import { MarkdownImportDialog } from "./MarkdownImportDialog.tsx";
+import { HoldKeys } from "./hold-keys.tsx";
 import { GuidesDialog } from "./GuidesDialog.tsx";
 import { HeaderFooterDialog } from "./HeaderFooterDialog.tsx";
 import { MasterDialog } from "./MasterDialog.tsx";
@@ -28,8 +30,6 @@ import { AboutDialog } from "./Notices.tsx";
 import { PageDialog } from "./PageDialog.tsx";
 import { PageSetupDialog } from "./PageSetupDialog.tsx";
 import { PresentingDialog } from "./PresentingDialog.tsx";
-import { PngDialog } from "./PngDialog.tsx";
-import { WebDialog } from "./WebDialog.tsx";
 import { RehearsalsDialog } from "./RehearsalsDialog.tsx";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { TableDialog } from "./TableDialog.tsx";
@@ -99,10 +99,8 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <SpellingDialog {...props} />;
     case "export":
       return <ExportDialog {...props} />;
-    case "png":
-      return <PngDialog {...props} />;
-    case "web":
-      return <WebDialog {...props} />;
+    case "keep-ink":
+      return <KeepInkDialog {...props} />;
     case "import":
       return <ImportDialog {...props} />;
     case "import-markdown":
@@ -115,7 +113,7 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <DeckHistoryDialog {...props} />;
     case "deck-scripts":
       return (
-        <Suspense fallback={null}>
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
           <ScriptsDialog {...props} />
         </Suspense>
       );
@@ -145,7 +143,7 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return <ReviewSourcesDialog {...props} />;
     case "layout-design":
       return (
-        <Suspense fallback={null}>
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
           <LayoutDesigner {...props} />
         </Suspense>
       );

@@ -15,6 +15,7 @@ import { sourceFilesChanged } from "../sources/events";
 import { useBoards } from "../boards/store";
 import { forgetSchemas } from "../panel/properties/schemas";
 import { useTags } from "../tags/store";
+import { forgetAhead } from "./page/ahead";
 import { checkOpenPages, filesChanged } from "./page/open-page";
 import { startInterval } from "../../lib/use-interval";
 import { onWake } from "../../lib/wake";
@@ -68,7 +69,7 @@ function describeRemote(status: VaultStatus, now: number): Said {
       return {
         tone: "stale",
         label: "Backup waiting for you",
-        detail: `This vault's settings name ${status.remote ?? "a remote"}. Nothing is sent there from this computer until you choose Back up there in Settings, Backup.`,
+        detail: `This vault's settings name ${status.remote ?? "a remote"}. Nothing is sent there from this computer until you choose Back up there in Settings, Backup and sync.`,
       };
   }
 }
@@ -93,7 +94,7 @@ function describeFile(file: NonNullable<VaultStatus["backupFile"]>, now: number)
 export function describeBackup(status: VaultStatus, now = Date.now()): Said {
   if (!status.history) return { tone: "off", label: "No history", detail: "Turn on history in Settings to keep every version" };
   if (status.backup.behind) {
-    return { tone: "stale", label: "Newer changes in the backup", detail: "Another computer backed up changes this one doesn't have. Get latest in Settings → Backup." };
+    return { tone: "stale", label: "Newer changes in the backup", detail: "Another computer backed up changes this one doesn't have. Get latest in Settings, Backup and sync." };
   }
   const remote = describeRemote(status, now);
   if (!status.backupFile) return remote;
@@ -111,12 +112,14 @@ export function startLive(client: VaultClient): () => void {
   let waiting = new Set<string>();
   // The lists the window holds, read again, and the open pages looked at again.
   const readAgain = () => {
+    forgetAhead();
     void reloadLists();
     checkOpenPages();
   };
   const stop = client.watch?.({
     rescanned: readAgain,
     changed(paths) {
+      forgetAhead(paths);
       filesChanged(paths);
       boardFilesChanged(paths);
       deckFilesChanged(paths);

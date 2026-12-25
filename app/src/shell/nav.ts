@@ -8,6 +8,7 @@
 // Everything else is one click away in "All views".
 
 import { useBrowserPrefs } from "../features/browser/prefs";
+import { usePublish } from "../features/publish/request";
 import { useReview } from "../features/review/store";
 import type { Place, ViewId } from "../features/workspace/store";
 import { sidebarRows, viewById } from "../plugins/contributions";
@@ -53,15 +54,14 @@ export const NAV: readonly NavItem[] = [
   { id: "chat", label: "Chat", icon: "chat", group: "tools" },
   // Only once the browser is turned on in Settings.
   { id: "browser", label: "Browser", icon: "globe", group: "tools", available: () => useBrowserPrefs.getState().enabled },
+  // Only once something is on the web.
+  { id: "published", label: "Published", icon: "globe", group: "tools", available: () => (usePublish.getState().published?.items.length ?? 0) > 0 },
   { id: "import", label: "Import", icon: "import", group: "tools" },
   { id: "history", label: "History", icon: "history", group: "tools" },
   { id: "trash", label: "Trash", icon: "trash", group: "tools" },
   // Only while agent proposals wait.
   { id: "review", label: "Review", icon: "review", group: "tools", available: () => useReview.getState().proposals.length > 0 },
 ];
-
-/** Settings is in the menu of the vault's name, at the foot of the sidebar. */
-export const SETTINGS_NAV: NavItem = { id: "settings", label: "Settings", icon: "settings", group: "tools" };
 
 /** The tab a view's row opens: the Browser's row opens a browser tab, at its start page. */
 export const placeOfNav = (id: string): Place => (id === "browser" ? { view: "web" } : { view: id as ViewId });
@@ -85,7 +85,7 @@ export function availableNav(): NavItem[] {
 
 /** A view's entry, whether or not it is there to open: for its title. */
 export function findNav(id: ViewId): NavItem | undefined {
-  const own = NAV.find((n) => n.id === id) ?? (id === SETTINGS_NAV.id ? SETTINGS_NAV : undefined);
+  const own = NAV.find((n) => n.id === id);
   if (own || !id.startsWith("plugin:")) return own;
   const row = sidebarRows().find((r) => r.id === id);
   if (row) return row;
@@ -121,6 +121,13 @@ export function sidebarNav(pinned: readonly string[], keep: { open?: string; cou
 export function groupedNav(items: readonly NavItem[], query = ""): { id: NavGroup; label: string; items: NavItem[] }[] {
   const text = query.trim().toLowerCase();
   return NAV_GROUPS.map((group) => ({ ...group, items: items.filter((i) => i.group === group.id && (!text || i.label.toLowerCase().includes(text))) })).filter((group) => group.items.length > 0);
+}
+
+/** The one of `items` that Enter opens for what was typed: the first whose name begins with it, else one with a word that does, else any that has it. */
+export function bestNav(items: readonly NavItem[], query: string): NavItem | undefined {
+  const text = query.trim().toLowerCase();
+  const name = (item: NavItem) => item.label.toLowerCase();
+  return items.find((i) => name(i).startsWith(text)) ?? items.find((i) => name(i).includes(` ${text}`)) ?? items.find((i) => name(i).includes(text));
 }
 
 /** The pinned list with `id` added at its end, or unchanged when it is there. */

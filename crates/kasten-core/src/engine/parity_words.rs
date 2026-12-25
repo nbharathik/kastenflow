@@ -36,7 +36,7 @@ impl Kasten {
                 self.vault.read(path).map_or_else(
                     |_| {
                         let file = path.rsplit('/').next().unwrap_or(path);
-                        file.trim_end_matches(".md").to_owned()
+                        crate::note_name::note_stem(file).unwrap_or(file).to_owned()
                     },
                     |note| note.meta.title,
                 )

@@ -102,7 +102,7 @@ describe("the presenter's window and the show it is joined to", () => {
     expect(fact("slide")).toBe("Slide 2 / 3");
   });
 
-  it("goes back to waiting after 5 s without a beat from the show, and keeps going while the beats come", async () => {
+  it("keeps the slide and the notes when the show is silent for 5 s, says so, and goes on when it is heard again", async () => {
     vi.useFakeTimers();
     const bus = echoBus();
     const link = bus.end("show");
@@ -117,20 +117,23 @@ describe("the presenter's window and the show it is joined to", () => {
       await flush();
     }
     expect(fact("slide")).toBe("Slide 1 / 3");
-    // Then the show goes quiet (its window was reloaded, say).
+    // Then the show goes quiet (its page is busy, say).
     show.gone = true;
     await advance(4900);
-    expect(fact("slide")).toBe("Slide 1 / 3");
+    expect(fact("silent")).toBeUndefined();
     await advance(200);
-    expect(text(".ks-presenter")).toContain("Waiting for the show…");
-    // It asks again, and takes up with the show when that answers.
-    show.heard.length = 0;
-    await advance(1600);
-    expect(show.heard.some((m) => m.type === "hello")).toBe(true);
-    show.gone = false;
-    show.deck();
-    await flush();
+    expect(fact("silent")).toBe("The show is not answering");
     expect(fact("slide")).toBe("Slide 1 / 3");
+    // A page that is busy is not asked over and over for its whole deck. Heard again, it is asked once, for it may be another show.
+    show.heard.length = 0;
+    await advance(20_000);
+    expect(show.heard).toEqual([]);
+    show.gone = false;
+    show.press(1);
+    await flush();
+    expect(fact("silent")).toBeUndefined();
+    expect(fact("slide")).toBe("Slide 2 / 3");
+    expect(show.heard.map((m) => m.type)).toEqual(["hello"]);
   });
 
   it("counts a move of the show as a sign of life too", async () => {
@@ -294,12 +297,12 @@ describe("the keys of the presenter's window drive the show", () => {
     await flush();
     expect(show.at()).toBe(9);
     expect(fact("slide")).toBe("Slide 10 / 12");
-    // A number that is no slide goes nowhere.
+    // A number there is no slide of goes to the nearest one, as it does in the show.
     await press("9");
     await press("9");
     await press("Enter");
     await flush();
-    expect(show.at()).toBe(9);
+    expect(show.at()).toBe(11);
   });
 
   it("puts the black screen up and down with B", async () => {

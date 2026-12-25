@@ -9,9 +9,17 @@ import { pinnedIds, placeNav } from "../nav";
 /** The data type a view's id travels as. */
 export const VIEW_DRAG = "application/x-kasten-view";
 
-export function dragView(event: DragEvent, id: string): void {
+export function dragView(event: DragEvent<HTMLElement>, id: string): void {
   event.dataTransfer.setData(VIEW_DRAG, id);
   event.dataTransfer.effectAllowed = "move";
+  const row = event.currentTarget;
+  let over = false;
+  // On the row itself, so that it is heard of wherever the view was let go.
+  row.addEventListener("dragend", () => ((over = true), row.removeAttribute("data-dragging")), { once: true });
+  // A frame later, or the picture the browser takes would be faint as well.
+  requestAnimationFrame(() => {
+    if (!over) row.dataset.dragging = "";
+  });
 }
 
 /** Which of the pinned views, as drawn in `list`, a view let go at `y` would stand before; their number for the end. */

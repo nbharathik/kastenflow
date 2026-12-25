@@ -28,8 +28,8 @@ interface TreeState {
   archived: ReadonlySet<string>;
   /** The row whose title is being typed. */
   renaming: string | null;
-  /** A page just made, whose row is to come into view as soon as it is there. */
-  arriving: string | null;
+  /** A page just made, whose row is to come into view as soon as it is there, and until when. */
+  arriving: { path: string; until: number } | null;
   /** The filter's text; null while its field is not open. */
   filter: string | null;
 }
@@ -87,8 +87,11 @@ export function setArchivedOpen(section: string, open: boolean): void {
 
 export const rename = (row: string | null): void => useTreeState.setState({ renaming: row });
 
-/** Brings the row of the page at `path` into view, once it is listed. */
-export const showRow = (path: string | null): void => useTreeState.setState({ arriving: path });
+/** A row that is not listed by then (its section is turned off, or a filter is typed) no longer comes: later it would only take the keys away. */
+const ARRIVES_MS = 3000;
+
+/** Brings the row of the page at `path` into view, if it is listed soon. */
+export const showRow = (path: string | null): void => useTreeState.setState({ arriving: path === null ? null : { path, until: performance.now() + ARRIVES_MS } });
 
 /** Opens the filter's field, or closes it (null). */
 export const setFilter = (filter: string | null): void => useTreeState.setState({ filter });

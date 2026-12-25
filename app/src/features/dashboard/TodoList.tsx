@@ -10,7 +10,7 @@ import type { TaskRow } from "../../lib/vault/types";
 import { howFromView, useWorkspace } from "../workspace/store";
 import { DashEmpty, MoreToggle } from "./DashCard";
 import { TaskDay } from "./TaskDay";
-import { byUrgency, useTaskList } from "./task-rows";
+import { byUrgency, listedDone, rowKeys, useTaskList } from "./task-rows";
 import { addTodo, tickTask } from "./todo-actions";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { lineIcon } from "../../ui/glyph";
@@ -34,9 +34,10 @@ export function TodoList({ filter, addTo = null, home, limit = 7, empty, onMore 
   const [showDone, setShowDone] = useState(false);
   const [all, setAll] = useState(false);
   const today = useToday();
+  const keys = useMemo(() => rowKeys(rows), [rows]);
   const mine = useMemo(() => (rows ?? []).filter(filter).sort(byUrgency), [rows, filter]);
-  const open = mine.filter((r) => !r.done);
-  const done = mine.filter((r) => r.done);
+  const open = mine.filter((r) => !listedDone(r));
+  const done = mine.filter(listedDone);
   const short = onMore !== undefined;
   const list = showDone && !short ? [...open, ...done] : open;
   const shown = all && !short ? list : list.slice(0, limit);
@@ -54,7 +55,7 @@ export function TodoList({ filter, addTo = null, home, limit = 7, empty, onMore 
       ) : (
         <ul className="kasten-todo-list">
           {shown.map((row) => (
-            <TodoRow key={`${row.path}:${row.line}`} row={row} today={today} showPage={row.path !== home} />
+            <TodoRow key={keys.get(row)} row={row} today={today} showPage={row.path !== home} />
           ))}
         </ul>
       )}

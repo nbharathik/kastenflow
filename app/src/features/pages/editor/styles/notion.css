@@ -29,7 +29,9 @@
 
 .kasten-page-editor .milkdown .ProseMirror {
   padding: 0 0 8px;
-  line-height: 1.55;
+  line-height: var(--page-lines, 1.55);
+  letter-spacing: var(--page-letters, normal);
+  word-spacing: var(--page-words, normal);
   caret-color: var(--notion-text);
 
   & *::selection {
@@ -49,8 +51,8 @@
 
   & p {
     padding: var(--block-y, 3px) 2px;
-    line-height: 1.55;
-    min-height: 1.55em;
+    line-height: var(--page-lines, 1.55);
+    min-height: calc(var(--page-lines, 1.55) * 1em);
   }
 
   & h1,
@@ -69,14 +71,14 @@
     /* 24, 20 and 17px at 15px text. */
     font-size: 1.6em;
     line-height: 1.3;
-    letter-spacing: -0.01em;
+    letter-spacing: var(--page-letters, -0.01em);
     margin-top: 1.4em;
   }
 
   & h2 {
     font-size: 1.3333em;
     line-height: 1.3;
-    letter-spacing: -0.01em;
+    letter-spacing: var(--page-letters, -0.01em);
     margin-top: 1.1em;
   }
 

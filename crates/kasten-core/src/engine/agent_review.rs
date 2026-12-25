@@ -5,6 +5,7 @@
 use super::Kasten;
 use super::agent::WINDOW_MS;
 use super::agent_counts::Whose;
+use super::agent_removed::page_share;
 use crate::agent::{AgentOp, Session};
 use crate::diff::removed_fraction;
 use crate::error::Result;
@@ -14,10 +15,6 @@ use crate::time::Instant;
 
 /// How long a note sent to the trash is held against the agent that sent it.
 const HOUR_MS: u64 = 60 * 60 * 1000;
-
-fn percent(fraction: f64) -> String {
-    format!("{:.0}%", fraction * 100.0)
-}
 
 impl Kasten {
     /// Paths the op would change that exist now, and how many new files it makes.
@@ -71,6 +68,7 @@ impl Kasten {
             AgentOp::SetParent { .. } | AgentOp::CreateProject { .. } => {
                 self.structure_touches(op)?
             }
+            AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => self.reshape_touches(op)?,
             AgentOp::DuplicateNote { .. }
             | AgentOp::RestoreNote { .. }
             | AgentOp::JournalDay { .. }
@@ -194,19 +192,28 @@ impl Kasten {
         } = op
         {
             let note = self.vault.read(path)?;
-            let body = split(&note.text).body;
-            let new = crate::sections::replace_section(body, heading, markdown)?;
-            let removed = removed_fraction(body, &new);
-            if removed > limits.max_removed_fraction {
-                return Ok(Some(format!(
-                    "Removes {} of the note's text (the limit is {})",
-                    percent(removed),
-                    percent(limits.max_removed_fraction)
-                )));
+            let parts = split(&note.text);
+            let new = crate::sections::replace_section(parts.body, heading, markdown)?;
+            let alone = removed_fraction(parts.body, &new);
+            let after = format!("{}{new}", parts.prefix);
+            let texts = (note.text.as_str(), after.as_str());
+            if let Some(over) =
+                self.removes_too_much(session, path, texts, alone, page_share, now)?
+            {
+                return Ok(Some(over.told("the note's text")));
             }
         }
-        if let AgentOp::Trash { path, .. } = op {
-            let going = self.trash_touches(path)?.len();
+        let going = match op {
+            AgentOp::Trash { path, .. } => self.trash_touches(path)?.len(),
+            // What is merged goes to the trash.
+            AgentOp::MergeNotes { from, .. } => from.len(),
+            _ => 0,
+        };
+        if going > 0 {
+            let doing = match op {
+                AgentOp::Trash { .. } => "With its sub-pages this moves",
+                _ => "This moves",
+            };
             // A session counts all it ever sent there; an agent that comes and
             // goes, what its sessions sent in the last hour.
             let over = self.over(
@@ -229,7 +236,7 @@ impl Kasten {
                 };
                 return Ok(Some(if going > 1 {
                     format!(
-                        "With its sub-pages this moves {going} notes to the trash, after {earlier} already{lately}{} (the limit is {max})",
+                        "{doing} {going} notes to the trash, after {earlier} already{lately}{} (the limit is {max})",
                         over.whose.by()
                     )
                 } else {

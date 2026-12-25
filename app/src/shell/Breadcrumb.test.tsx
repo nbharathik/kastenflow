@@ -74,8 +74,11 @@ describe("the breadcrumb", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 120, left: 0, right: 120, top: 0, bottom: 28 } as DOMRect);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(460);
     const crumbs = bar();
-    const names = [...crumbs.querySelectorAll("button:not([tabindex])")].map((b) => b.textContent?.trim());
-    expect(names).toEqual(["Demo", "…", "Three", "Four"]);
+    const names = () => [...crumbs.querySelectorAll("button:not([tabindex])")].map((b) => b.textContent?.trim());
+    // The page's own name waits while its title is in sight, and its room goes to the way there.
+    expect(names()).toEqual(["Demo", "…", "Two", "Three", "Four"]);
+    act(() => usePaneBars.getState().setTitleAway(state().layout.panes[0]!.active, true));
+    expect(names()).toEqual(["Demo", "…", "Three", "Four"]);
     expect(crumbs.textContent).toContain("Four");
     // The dots are a button that names what it holds, and opens a menu of the parents left out.
     fireEvent.click(within(crumbs).getByRole("button", { name: "Show the parents left out" }));
@@ -125,6 +128,10 @@ describe("the breadcrumb", () => {
     const list = await screen.findByRole("dialog", { name: "Beside One" });
     expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(expect.arrayContaining(["One", "Tides", "Tents"]));
     const field = within(list).getByRole("combobox");
+    // What is typed goes into the field, letter after letter.
+    expect(document.activeElement).toBe(field);
+    fireEvent.change(field, { target: { value: "t" } });
+    expect(document.activeElement).toBe(field);
     fireEvent.change(field, { target: { value: "tid" } });
     expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["Tides"]);
     fireEvent.keyDown(field, { key: "Enter" });

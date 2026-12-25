@@ -6,6 +6,7 @@ import type { Deck } from "@kasten-slides/wasm";
 import type { ComponentType } from "react";
 
 import type { RehearsalStore } from "../present/rehearsal-store.ts";
+import type { ShowReport } from "../present/show-log.ts";
 import type { PresentSync } from "../present/sync.ts";
 import type { EditorAiHost } from "./ai/ai-host.ts";
 import type { BrandHost } from "./brand/brand-host.ts";
@@ -346,6 +347,11 @@ export interface SlidesHost {
    */
   toggleFullScreen?(): Promise<void>;
   /**
+   * A presentation is over and people asked questions in it: what they asked, at which slide, and how long each slide was up. The host
+   * writes it where the person finds it again. Left out, the questions wait in this browser.
+   */
+  showEnded?(report: ShowReport): Promise<void>;
+  /**
    * Which display a presentation fills, where the host has more than one to choose from. The slideshow options offer the choice
    * ("Present on"); the host keeps it for this computer and uses it in `fillScreen`. Left out, the menu has no such row.
    */
@@ -411,6 +417,8 @@ export interface SlidesHost {
    * the page's IndexedDB is used where there is one; a page without one keeps nothing and offers no recovery.
    */
   recovery?: RecoveryJournal;
+  /** Names the place `deckPath` is a path in (in Kasten, the folder of the vault), so that the unsaved edits of two decks with the same path in two places are kept apart. */
+  recoveryName?: string;
 }
 
 /**

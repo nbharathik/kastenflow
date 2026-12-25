@@ -7,6 +7,7 @@
 // typed on it is saved with everything else that is open.
 
 import { registerWriter } from "../../../workspace/page/open-page";
+import { saveStates } from "../../../workspace/page/save-state";
 import type { BoardController } from "./controller";
 
 /** How long a board with no users keeps its controller, in milliseconds. */
@@ -19,6 +20,8 @@ interface Entry {
   owner: object;
   /** Takes it from what is saved with everything open. */
   forget: () => void;
+  /** Whether something on it is not in its file: then it is held on to, so that the board shows it when it is opened again. */
+  unsaved: () => boolean;
 }
 
 const entries = new Map<string, Entry>();
@@ -46,11 +49,19 @@ export function leaseBoard(path: string, load: () => Promise<BoardController>, o
     entry = undefined;
   }
   if (!entry) {
-    const made: Entry = { board: load(), users: 0, timer: null, owner, forget: () => {} };
+    const made: Entry = { board: load(), users: 0, timer: null, owner, forget: () => {}, unsaved: () => false };
     made.board.then(
       (board) => {
         if (entries.get(path) !== made) return;
-        made.forget = registerWriter({ file: () => ({ path, title: board.title }), flush: () => board.flush(), unsaved: () => board.unsaved, words: () => board.words.text() || null });
+        const writer = registerWriter({ file: () => ({ path, title: board.title }), flush: () => board.flush(), unsaved: () => board.unsaved, words: () => board.words.text() || null });
+        const states = saveStates(() => path);
+        board.onSaving = () => states.say(board.saving);
+        made.unsaved = () => board.unsaved;
+        made.forget = () => {
+          writer();
+          board.onSaving = () => {};
+          states.end();
+        };
       },
       () => {
         if (entries.get(path) === made) entries.delete(path);
@@ -71,9 +82,12 @@ export function leaseBoard(path: string, load: () => Promise<BoardController>, o
       done = true;
       held.users--;
       if (held.users > 0 || held.timer) return;
-      held.timer = setTimeout(() => {
-        if (entries.get(path) === held && held.users === 0) drop(path, held);
-      }, GRACE_MS);
+      const letGo = () => {
+        if (entries.get(path) !== held || held.users > 0) return;
+        if (held.unsaved()) held.timer = setTimeout(letGo, GRACE_MS);
+        else drop(path, held);
+      };
+      held.timer = setTimeout(letGo, GRACE_MS);
     },
   };
 }

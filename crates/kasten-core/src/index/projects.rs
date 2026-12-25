@@ -2,7 +2,7 @@
 //! notes, task notes, to-dos, newest note and newest update, each taken for
 //! all projects at once in one grouped query (never one query per project).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use rusqlite::params;
 use serde_json::Value;
@@ -103,12 +103,24 @@ impl Index {
         )?)
     }
 
-    /// Paths of notes whose file name looks like a conflict copy, by path.
-    pub fn conflict_candidates(&self) -> Result<Vec<String>> {
-        let mut stmt = self.conn.prepare_cached(
-            "SELECT path FROM notes WHERE path LIKE '%(conflict %' ORDER BY path",
-        )?;
+    /// The path of every note the index holds.
+    pub fn paths(&self) -> Result<HashSet<String>> {
+        let mut stmt = self.conn.prepare_cached("SELECT path FROM notes")?;
         let rows = stmt.query_map([], |r| r.get(0))?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Paths of notes whose file name may be a second copy's (copies.rs says
+    /// whether it is); `computer` is this computer's name.
+    pub fn copy_candidates(&self, computer: &str) -> Result<Vec<String>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT path FROM notes WHERE path LIKE '%conflict%' OR path LIKE '%konflikt%'
+                OR path LIKE '%conflit%' OR path LIKE '%(from other computer %'
+                OR path LIKE '%-DESKTOP-%' OR path LIKE '%-LAPTOP-%' OR path LIKE '%-WIN-%'
+                OR (?1 != '' AND instr(lower(path), '-' || lower(?1)) > 0)
+             ORDER BY path",
+        )?;
+        let rows = stmt.query_map([computer], |r| r.get(0))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 

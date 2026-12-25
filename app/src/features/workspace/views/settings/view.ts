@@ -5,7 +5,7 @@
 
 import { createContext, useContext } from "react";
 
-import { cardIds, entryById, groupById, type GroupId, type SettingEntry } from "./index";
+import { cardIds, entryById, type GroupId, type SettingEntry } from "./index";
 
 export interface SettingsView {
   /** The group being drawn; null when a group is drawn on its own. */
@@ -18,9 +18,17 @@ export interface SettingsView {
   flash: string | null;
   /** Opens a setting's own group, at its row. */
   open(id: string): void;
+  /** Notes how a row goes back to the usual, for the group's own way back (reset.ts); null once it is as it comes. */
+  way(id: string, reset: Reset | null): void;
 }
 
-export const IDLE: SettingsView = { group: null, words: [], matching: null, flash: null, open: () => {} };
+/** How a setting goes back to the usual. */
+export interface Reset {
+  label: string;
+  run(): unknown;
+}
+
+export const IDLE: SettingsView = { group: null, words: [], matching: null, flash: null, open: () => {}, way: () => {} };
 
 export const SettingsViewContext = createContext<SettingsView>(IDLE);
 
@@ -45,9 +53,6 @@ export function cardDrawn(view: SettingsView, card: string): boolean {
   // A card the index does not know has no rows of its own to find.
   return known.some((id) => view.matching!.has(id));
 }
-
-/** The group's own card is named for the group. */
-export const ownCard = (group: GroupId | null): string | null => (group ? groupById(group).title : null);
 
 /** An entry, if `id` names one. */
 export const entryOf = (id: string | undefined): SettingEntry | undefined => (id ? entryById(id) : undefined);

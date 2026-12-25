@@ -15,6 +15,10 @@ import { AppShell } from "./AppShell";
 import { choose, click, noRow, row, titles, unfold } from "./sidebar/test-tree";
 import { forgetTree } from "./sidebar/tree-state";
 import { availableNav, defaultPinned, findNav } from "./nav";
+import { fetchPutOff } from "../lib/later";
+
+// Fetched while the window rests; here at once, so that a press shows what it opens.
+beforeAll(fetchPutOff);
 
 const SEED = {
   "library/welcome.md": "---\nid: 01K5Y2WE1C0MEPAGE000000001\ntitle: Welcome\nicon: 👋\n---\nHello [[Roadmap]].\n",
@@ -145,8 +149,8 @@ describe("AppShell", () => {
     expect(results.textContent).toContain("Go to Trash");
     fireEvent.keyDown(search, { key: "Enter" });
     expect(screen.queryByRole("dialog", { name: "Search and commands" })).toBeNull();
-    // The Trash view loads its code when first opened.
-    expect((await screen.findByRole("heading", { level: 1 }, { timeout: 20_000 })).textContent).toContain("Trash");
+    // The Trash view loads its code when first opened; the view before it stays until then.
+    expect(await screen.findByRole("heading", { level: 1, name: /Trash/ }, { timeout: 20_000 })).toBeTruthy();
   }, 60_000);
 
   it("captures a quick note into the Inbox", async () => {
@@ -297,7 +301,25 @@ describe("AppShell", () => {
     expect(screen.queryByRole("navigation", { name: "Sidebar" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show sidebar" }));
     expect(screen.getByRole("navigation", { name: "Sidebar" })).toBeTruthy();
-    expect(screen.getByRole("navigation", { name: "Sidebar" }).textContent).toMatch(/Browser preview/);
+    fireEvent.click(screen.getByRole("button", { name: "Preview: vault, backup and settings" }));
+    expect(screen.getByText(/^Your notes are kept (in this browser|until you reload)\.$/)).toBeTruthy();
+  });
+
+  it("takes the keys to the page as the sidebar goes, and back into it as it comes again", async () => {
+    await renderShell();
+    const tree = screen.getByRole("tree");
+    const toggle = () => act(async () => void fireEvent.keyDown(document.activeElement!, { key: "\\", ctrlKey: true }));
+    act(() => tree.focus());
+    await toggle();
+    expect(screen.queryByRole("navigation", { name: "Sidebar" })).toBeNull();
+    expect(document.activeElement?.closest("[data-scroll-root]")).toBeTruthy();
+    await toggle();
+    expect(document.activeElement).toBe(tree);
+    // Whoever went on in the page stays there.
+    await toggle();
+    fireEvent.pointerDown(document.activeElement!);
+    await toggle();
+    expect(tree.contains(document.activeElement)).toBe(false);
   });
 
   it("resizes the sidebar from its edge, and remembers the width", async () => {

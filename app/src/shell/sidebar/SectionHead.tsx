@@ -36,6 +36,7 @@ export const SectionHead = memo(function SectionHead({ id, head, folded, first }
       aria-expanded={!folded}
       data-row={head}
       data-flip={head}
+      data-sticky=""
       data-current={current ? "" : undefined}
       data-folded={folded ? "" : undefined}
       className="ui-row side-row side-head"

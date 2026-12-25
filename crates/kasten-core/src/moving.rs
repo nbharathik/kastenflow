@@ -200,7 +200,12 @@ fn file_into(
             continue;
         }
         let name = item.path.rsplit('/').next().unwrap_or(&item.path);
-        let target = free_path_besides(vault, &dir, name.trim_end_matches(".md"), &planned);
+        let target = free_path_besides(
+            vault,
+            &dir,
+            crate::note_name::note_stem(name).unwrap_or(name),
+            &planned,
+        );
         let files = (vault.path_of(&item.path)?, vault.path_of(&target)?);
         planned.insert(target.clone());
         plan.push((item.path.clone(), target, files));
@@ -208,9 +213,8 @@ fn file_into(
     // Then the moves: one that fails puts back those made before it.
     for (done, (_, _, (from, to))) in plan.iter().enumerate() {
         crate::preimage::note_move(from, to);
-        let moved = to
-            .parent()
-            .map_or(Ok(()), fs::create_dir_all)
+        let moved = crate::underway::moving(from, to)
+            .and_then(|()| to.parent().map_or(Ok(()), fs::create_dir_all))
             .and_then(|()| in_use::rename(from, to));
         if let Err(err) = moved {
             let mut patience = Patience::for_many();
@@ -252,7 +256,7 @@ fn leave_parent(vault: &Vault, rel: &str) -> Result<()> {
 /// stays.
 fn set_parent(vault: &Vault, rel: &str, id: Option<&str>) -> Result<()> {
     let path = vault.path_of(rel)?;
-    let text = fs::read_to_string(&path)?;
+    let text = crate::note_text::read(&path)?;
     let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let parts = split(&text);
     let prefix = set_key(parts.prefix, "parent", id, eol);

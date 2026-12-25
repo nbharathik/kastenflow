@@ -44,8 +44,13 @@ impl Kasten {
             }
         }
         // Each change was weighed alone; together they may be more than a
-        // session is let change in ten minutes.
+        // session is let change in ten minutes, or take out of one page.
         match self.batch_notes_limit(session, ops, now) {
+            Ok(Some(why)) => classes.push(OpClass::Soft(why)),
+            Ok(None) => {}
+            Err(err) => return Ok(Decision::Refuse(err)),
+        }
+        match self.batch_removes(session, ops, now) {
             Ok(Some(why)) => classes.push(OpClass::Soft(why)),
             Ok(None) => {}
             Err(err) => return Ok(Decision::Refuse(err)),

@@ -5,7 +5,7 @@ import { LazyDeck } from "../features/slides/LazyDeck";
 import { LazyNotePage } from "../features/workspace/page/LazyNotePage";
 import { Home } from "../features/home/Home";
 import { howFromView, useWorkspace, type Place } from "../features/workspace/store";
-import { BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, ReferencesView, Review, ReviewScreens, Settings, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
+import { BoardsHome, BrowserView, CalendarView, ChatView, CollectionsView, GraphView, HighlightsHome, History, ImportView, Inbox, JournalView, LibraryView, PdfReader, ProjectOverview, ProjectsHub, PublishedView, ReferencesView, Review, ReviewScreens, SlidesHome, TagDatabase, TagsHome, Tasks, Trash } from "./lazy-views";
 import { viewById } from "../plugins/contributions";
 import { PluginOffView } from "../plugins/OffView";
 import { usePlugins, usePluginsVersion } from "../plugins/registry";
@@ -115,8 +115,6 @@ function View({ place }: { place: Place }) {
       return <ChatView />;
     case "trash":
       return <Trash />;
-    case "settings":
-      return <Settings />;
     case "import":
       return <ImportView />;
     case "review":
@@ -138,6 +136,8 @@ function View({ place }: { place: Place }) {
       return <CollectionsView path={place.path} />;
     case "references":
       return <ReferencesView />;
+    case "published":
+      return <PublishedView />;
     case "reviews":
       // The path is the kind of review: "daily" (the default) or "weekly".
       return <ReviewScreens path={place.path} />;

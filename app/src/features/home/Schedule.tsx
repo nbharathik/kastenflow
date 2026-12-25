@@ -10,10 +10,10 @@ import "../calendar/external/external.css";
 
 import { useMemo, useState } from "react";
 
-import { minutesSinceMidnight, useNow, useToday } from "../../lib/use-today";
+import { minutesSinceMidnight, useClock, useToday } from "../../lib/use-today";
 import { DashCard, DashEmpty } from "../dashboard/DashCard";
 import { SeeAll } from "../dashboard/Minis";
-import { useTaskList } from "../dashboard/task-rows";
+import { rowKeys, useTaskList } from "../dashboard/task-rows";
 import { TodoRow } from "../dashboard/TodoList";
 import { canSubscribe } from "../calendar/external/api";
 import { partsByDay } from "../calendar/external/external";
@@ -28,11 +28,12 @@ export { dueOn } from "./today-model";
 
 export function Schedule() {
   const today = useToday();
-  const now = minutesSinceMidnight(useNow());
+  const now = useClock(minutesSinceMidnight);
   const { events, failed, retry } = useExternalFeed(today, today, canSubscribe());
   const calendars = useFeeds((s) => s.list);
   const parts = useMemo(() => partsByDay(events, today, today).get(today) ?? [], [events, today]);
   const rows = useTaskList();
+  const keys = useMemo(() => rowKeys(rows), [rows]);
   const day = useMemo(() => buildToday(parts, rows, today, now), [parts, rows, today, now]);
   const [earlierOpen, setEarlierOpen] = useState(false);
   const [meetingsOpen, setMeetingsOpen] = useState(false);
@@ -45,7 +46,7 @@ export function Schedule() {
       const caption = here ? "Now" : day.next?.meeting === m ? `Next up · ${inWords(day.next.minutes)}` : null;
       return <EventRow key={m.part.key} meeting={m} past={past} caption={caption} />;
     });
-  const todoRow = (t: (typeof day.due)[number]) => <TodoRow key={`${t.row.path}:${t.row.line}`} row={t.row} today={today} showPage={false} timed />;
+  const todoRow = (t: (typeof day.due)[number]) => <TodoRow key={keys.get(t.row)} row={t.row} today={today} showPage={false} timed />;
 
   const upcomingNow = day.upcoming.slice(0, GROUP_LIMIT);
   const upcomingRest = day.upcoming.slice(GROUP_LIMIT);

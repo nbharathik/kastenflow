@@ -29,7 +29,7 @@ describe("Settings → AI agents, an older server", () => {
   it("says so in one line and offers the setup line to copy", async () => {
     warning.text = "Claude Code is using an older KastenFlow server (90 tools). Copy the setup line.";
     render(<AgentSettings />);
-    const section = await screen.findByRole("region", { name: "AI agents" });
+    const section = await screen.findByRole("region", { name: "Connect by hand" });
     expect(await within(section).findByText(/older KastenFlow server \(90 tools\)/)).toBeTruthy();
     await act(async () => fireEvent.click(within(section).getByRole("button", { name: "Copy the setup line" })));
     expect(writeText).toHaveBeenLastCalledWith('claude mcp add --scope user kasten -- kasten-mcp --vault "~/Notes"');
@@ -38,7 +38,7 @@ describe("Settings → AI agents, an older server", () => {
   it("says nothing when the builds match", async () => {
     warning.text = null;
     render(<AgentSettings />);
-    const section = await screen.findByRole("region", { name: "AI agents" });
+    const section = await screen.findByRole("region", { name: "Connect by hand" });
     expect(section.textContent).not.toContain("older KastenFlow server");
     expect(within(section).queryByRole("button", { name: "Copy the setup line" })).toBeNull();
   });

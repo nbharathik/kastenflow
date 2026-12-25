@@ -23,13 +23,13 @@ afterEach(cleanup);
 describe("Settings → AI agents", () => {
   it("offers Claude Code, MCP apps and clients that connect by URL", async () => {
     render(<AgentSettings />);
-    const section = await screen.findByRole("region", { name: "AI agents" });
+    const section = await screen.findByRole("region", { name: "Connect by hand" });
     await act(async () => fireEvent.click(within(section).getByTitle(/^Copy: claude mcp add --scope user kasten -- /)));
     expect(writeText).toHaveBeenLastCalledWith('claude mcp add --scope user kasten -- kasten-mcp --vault "~/Notes"');
 
     // How to connect by URL is behind the row's ?.
     expect(section.textContent).not.toContain("with the token as a bearer");
-    fireEvent.click(within(section).getByRole("button", { name: "About Clients that connect by URL" }));
+    fireEvent.click(within(section).getByRole("button", { name: "About Apps that connect by address" }));
     expect(section.textContent).toContain("connect to http://127.0.0.1:7433/mcp with the token as a bearer");
     expect(section.textContent).toContain("~/Notes/.kasten/cache/mcp-token");
     await act(async () => fireEvent.click(within(section).getByRole("button", { name: "Copy the URL config" })));
@@ -40,7 +40,7 @@ describe("Settings → AI agents", () => {
 
   it("says the browser preview has no token rather than copying one", async () => {
     render(<AgentSettings />);
-    const section = await screen.findByRole("region", { name: "AI agents" });
+    const section = await screen.findByRole("region", { name: "Connect by hand" });
     writeText.mockClear();
     await act(async () => fireEvent.click(within(section).getByRole("button", { name: "Copy the token" })));
     expect(writeText).not.toHaveBeenCalled();

@@ -22,8 +22,6 @@ export interface BarMenu {
   items(): MenuItem[];
 }
 
-const EXPORTS = ["pptx", "pdf", "png", "markdown", "html"];
-
 function fileItems(ctx: CommandContext): MenuItem[] {
   const { exportAs, print, home } = ctx.ui.actions;
   return groups(
@@ -35,8 +33,7 @@ function fileItems(ctx: CommandContext): MenuItem[] {
     [commandItem("deck.save-template", ctx), commandItem("deck.apply-template", ctx)],
     // The saved versions of the deck (needs a host that keeps them).
     [commandItem("deck.history", ctx), commandItem("deck.scripts", ctx)],
-    [submenu("download", "Download", EXPORTS.map((format) => commandItem(`file.export-${format}`, ctx, { disabledIf: !exportAs })), "download")],
-    [commandItem("file.print", ctx, { disabledIf: !print })],
+    [commandItem("file.export", ctx, { disabledIf: !exportAs }), commandItem("file.print", ctx, { disabledIf: !print })],
   );
 }
 
@@ -76,7 +73,7 @@ function viewItems(ctx: CommandContext): MenuItem[] {
       ...["view.rulers", "view.grid-lines", "view.guides"].map((id) => commandItem(id, ctx)),
       commandItem("view.density", ctx, { checked: chromeOf(ctx.ui).state.density === "compact" }),
     ],
-    ["view.format-panel", "view.themes-panel", "view.motion-panel", "view.steps-panel", "view.comments-panel", "view.access-panel", "view.ideas-panel", "view.history-panel", "view.ai-panel"].map((id) => commandItem(id, ctx)),
+    ["view.format-panel", "view.themes-panel", "view.motion-panel", "view.steps-panel", "view.comments-panel", "view.access-panel", "view.ideas-panel", "view.history-panel", "view.ai-panel", ...(ctx.session.host.notesPanel ? ["view.deck-notes"] : [])].map((id) => commandItem(id, ctx)),
     [commandItem("view.full-screen", ctx)],
     [commandItem("view.present", ctx, { disabledIf: !present }), commandItem("view.present-start", ctx, { disabledIf: !present })],
     [commandItem("view.presenter", ctx, { disabledIf: !present }), commandItem("view.rehearse", ctx, { disabledIf: !present }), commandItem("view.present-scroll", ctx, { disabledIf: !present })],

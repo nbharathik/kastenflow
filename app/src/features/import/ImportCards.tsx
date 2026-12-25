@@ -1,8 +1,6 @@
 // What an import would bring, before it does, and what it brought, after:
 // counts, where it goes, what reads differently, and what cannot come over.
 
-import { useEffect, useRef } from "react";
-
 import { formatCount } from "../../lib/format-count";
 import { stampDay } from "../../lib/dates";
 import type { ImportKind, ImportSummary, Imported } from "../../lib/vault/types";
@@ -22,15 +20,6 @@ const LABELS: Record<ImportKind, string> = {
   heptabase: "a Heptabase backup",
   bundle: "a KastenFlow project",
 };
-
-/** A card that comes takes the keys: what was pressed to bring it is gone or switched off. */
-function useArrival() {
-  const card = useRef<HTMLElement>(null);
-  useEffect(() => {
-    card.current?.focus({ preventScroll: true });
-  }, []);
-  return card;
-}
 
 const openPath = (path: string) => useWorkspace.getState().openPath(path);
 
@@ -93,10 +82,9 @@ function BeforeWords({ plan }: { plan: ImportSummary }) {
 }
 
 export function PlanCard({ plan, busy, onImport }: { plan: ImportSummary; busy: boolean; onImport(): void }) {
-  const card = useArrival();
   const nothing = total(plan) === 0;
   return (
-    <section ref={card} tabIndex={-1} className="kasten-import-card" aria-label="What will come in">
+    <section data-import-now tabIndex={-1} className="kasten-import-card" aria-label="What will come in">
       {plan.before ? (
         <BeforeWords plan={plan} />
       ) : (
@@ -136,10 +124,9 @@ interface ResultProps {
 
 export function ResultCard({ done, undoing, onUndo, onAgain }: ResultProps) {
   const { summary, commit } = done;
-  const card = useArrival();
   const report = summary.reportPath;
   return (
-    <section ref={card} tabIndex={-1} className="kasten-import-card" aria-label="Imported">
+    <section data-import-now tabIndex={-1} className="kasten-import-card" aria-label="Imported">
       <p className="kasten-import-found">
         <Icon name="circle-check" className="mr-1 inline size-4 align-[-3px] text-success" /> Imported {counts(summary)} into <strong>“{summary.project}”</strong>.
       </p>

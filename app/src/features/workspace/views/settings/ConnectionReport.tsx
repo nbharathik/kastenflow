@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { Button } from "../../../../ui/Button";
 import type { RequestOutcome } from "../../../chat/agent-types";
 import { useChat } from "../../../chat/store";
-import { Block, Group } from "./parts";
+import { Block } from "./parts";
 import { clockOf, reportText, resultOf, speedOf, stageOf, triesOf } from "./report";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -55,12 +55,7 @@ export function ConnectionReport() {
   };
 
   return (
-    <Group
-      title="Connection report"
-      sub
-      help="The last requests to your AI providers: how far each got, how it ended, the tries it took and how long. It holds no keys, tokens, prompts or answers, so you can copy it into a message when a chat or a sign-in does not work."
-    >
-      <Block id="ai.report">
+      <Block id="ai.report" titled>
         {problem && (
           <p role="alert" className="kasten-set-report-note is-danger">
             {problem}
@@ -110,6 +105,5 @@ export function ConnectionReport() {
           </Button>
         </div>
       </Block>
-    </Group>
   );
 }

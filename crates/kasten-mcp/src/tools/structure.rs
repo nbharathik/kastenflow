@@ -42,7 +42,7 @@ pub(crate) fn create_project(_: &dyn Lookup, a: CreateProjectArgs) -> Result<Age
 }
 
 /// A project's page from the project's title, folder name or page path.
-fn project_page(k: &dyn Lookup, reference: &str) -> Result<String> {
+pub(super) fn project_page(k: &dyn Lookup, reference: &str) -> Result<String> {
     k.resolve(reference).or_else(|first| {
         k.resolve(&format!("projects/{}/_project.md", reference.trim()))
             .map_err(|_| first)
@@ -133,6 +133,13 @@ pub(crate) fn set_view_order(k: &dyn Lookup, a: SetViewOrderArgs) -> Result<Agen
         tag: a.tag,
         view: a.view,
         ids,
+    })
+}
+
+pub(crate) fn rename_tag(_: &dyn Lookup, a: RenameTagArgs) -> Result<AgentOp> {
+    Ok(AgentOp::RenameTag {
+        tag: a.tag,
+        to: a.to,
     })
 }
 

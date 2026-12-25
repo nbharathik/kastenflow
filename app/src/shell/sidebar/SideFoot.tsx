@@ -6,10 +6,12 @@ import { useRef, useState } from "react";
 import { showBackup } from "../../features/backup/popover-state";
 import { openNews } from "../../features/updates/news";
 import { useUpdates } from "../../features/updates/store";
+import { askToSwitchVault } from "../../features/vaults/switch";
 import { useWorkspace } from "../../features/workspace/store";
 import { openSettingsAt } from "../../features/workspace/views/settings/jump";
 import { keyTitle } from "../../features/shortcuts/store";
 import { appInfo, inTauri } from "../../lib/api";
+import { laterPart } from "../../lib/later";
 import { said } from "../../lib/said";
 import { useShell } from "../../lib/store";
 import { BrandMark } from "../../ui/BrandMark";
@@ -17,8 +19,9 @@ import { IconButton } from "../../ui/Button";
 import { Icon, type IconName } from "../../ui/Icon";
 import { BackupState, useBackupSaid } from "../BackupState";
 import { Menu, type MenuEntry } from "../Menu";
-import { openView } from "../NavRow";
-import { AllViews } from "./AllViews";
+import { toggleSidebar } from "./shown";
+
+const AllViews = laterPart(() => import("./AllViews").then((m) => m.AllViews));
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
 
@@ -30,9 +33,9 @@ function VaultMenu() {
   const name = preview ? "Preview" : (client?.label ?? "KastenFlow");
   const items: MenuEntry[] = [
     ...(backup ? [{ label: backup.label, title: backup.detail || backup.label, icon: icon(backup.tone === "ok" ? "circle-check" : backup.tone === "off" ? "upload" : "alert"), onSelect: showBackup }, "divider" as const] : []),
-    ...(inTauri() ? [{ label: "Switch vault…", icon: icon("folder"), onSelect: () => openSettingsAt({ group: "vault", row: "vault.switch" }) }] : []),
-    { label: "Hide sidebar", icon: icon("sidebar"), command: "sidebar", onSelect: useShell.getState().toggleSidebar },
-    { label: "Settings", icon: icon("settings"), command: "settings", onSelect: () => openView("settings") },
+    ...(inTauri() ? [{ label: "Switch vault…", icon: icon("folder"), onSelect: askToSwitchVault }] : []),
+    { label: "Hide sidebar", icon: icon("sidebar"), command: "sidebar", onSelect: toggleSidebar },
+    { label: "Settings", icon: icon("settings"), command: "settings", onSelect: () => openSettingsAt() },
   ];
   return (
     <Menu
@@ -78,7 +81,7 @@ export function SideFoot() {
   return (
     <div className="side-foot">
       <VaultMenu />
-      <IconButton icon="sidebar" label="Hide sidebar" title={keyTitle("Hide sidebar", "sidebar")} className="side-hide" onClick={useShell.getState().toggleSidebar} />
+      <IconButton icon="sidebar" label="Hide sidebar" title={keyTitle("Hide sidebar", "sidebar")} className="side-hide" onClick={toggleSidebar} />
       <HelpMenu />
       <IconButton ref={button} icon="dashboard" label="All views" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} />
       {open && <AllViews anchor={button} onClose={() => setOpen(false)} />}

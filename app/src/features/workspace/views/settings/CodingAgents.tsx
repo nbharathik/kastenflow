@@ -1,4 +1,4 @@
-// Settings → Agents → Coding agents in the chat: Claude Code and OpenCode, the
+// Settings → AI agents → Coding agents in the chat: Claude Code and OpenCode, the
 // programs the person already installed and signed in to. KastenFlow starts
 // them for a chat; it holds no key for them and signs in to nothing. A missing
 // one gets the commands that install it, and "Test" asks the program itself

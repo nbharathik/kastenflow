@@ -6,10 +6,10 @@
 import type { ActivityFacts } from "../../lib/vault/health-types";
 import type { SaveState } from "../workspace/page/page-session";
 
-export type ActivityState = "saved" | "saving" | "indexing" | "external" | "proposed" | "stale" | "failed";
+export type ActivityState = "saved" | "saving" | "indexing" | "external" | "proposed" | "stale" | "off" | "failed";
 
 /** Most urgent first. */
-export const ACTIVITY_ORDER = ["failed", "external", "proposed", "saving", "indexing", "stale"] as const satisfies readonly ActivityState[];
+export const ACTIVITY_ORDER = ["failed", "off", "external", "proposed", "saving", "indexing", "stale"] as const satisfies readonly ActivityState[];
 
 export const ACTIVITY_LABELS: Record<ActivityState, string> = {
   saved: "Saved",
@@ -18,10 +18,11 @@ export const ACTIVITY_LABELS: Record<ActivityState, string> = {
   external: "External changes",
   proposed: "Proposed",
   stale: "Stale",
+  off: "History is off",
   failed: "Failed",
 };
 
-/** Where a click on the state goes: Settings → History and backup (where the health page is), or Review. */
+/** Where a click on the state goes: Settings → Privacy and safety (where the health page is), or Review. */
 export type ActivityTarget = "history" | "review";
 
 export interface ActivityInput {
@@ -53,6 +54,7 @@ const TARGETS: Record<ActivityState, ActivityTarget | null> = {
   external: "history",
   proposed: "review",
   stale: "history",
+  off: "history",
   saving: null,
   indexing: null,
   saved: null,
@@ -71,8 +73,9 @@ function conditionsOf({ saves, commitError, health }: ActivityInput): Condition[
   if (health?.backup.state === "failing") failures.push(`Backup is failing: ${health.backup.lastError ?? "pushing to the remote failed"}`);
   if (health?.backupFile?.state === "failing") failures.push(`Backup file is failing: ${health.backupFile.lastError ?? "writing it failed"}`);
   if (failures.length > 0) found.push({ state: "failed", detail: failures.join(" ") });
+  if (health?.historyTrouble) found.push({ state: "off", detail: `History is off: ${health.historyTrouble.what}. Your pages open and save as always, but no version of them is kept. Click to put it right.` });
   if (health && health.conflicts.length > 0) {
-    found.push({ state: "external", detail: `${many(health.conflicts.length, "copy was", "copies were")} kept after a file changed outside KastenFlow.` });
+    found.push({ state: "external", detail: `${many(health.conflicts.length, "page has", "pages have")} a second version. Compare them and keep one.` });
   }
   if (health && health.proposals > 0) found.push({ state: "proposed", detail: `${many(health.proposals, "change is", "changes are")} waiting for your review.` });
   if (states.some((s) => s === "edited" || s === "saving")) found.push({ state: "saving", detail: "Your latest edits are being written." });

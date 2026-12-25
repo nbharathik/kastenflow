@@ -100,18 +100,18 @@ describe("the presenter's window loaded again in the middle of a talk", () => {
   it("goes on with a run-through, and does not start it again though the show says it is one", async () => {
     const bus = echoBus();
     const { pass } = talk(bus, Date.now(), () => [{ type: "rehearse" }]);
-    const time = () => text("[role=timer][aria-label='Rehearsal time']");
+    const time = () => text('[data-fact="timer"]');
     await load(bus);
     await vi.waitFor(() => expect(button("Pause")).toBeDefined());
     await pass(10_000);
     await press("ArrowRight");
     await pass(4_000);
     await loadAgain(bus);
-    await vi.waitFor(() => expect(time()).toBe("0:14"));
+    await vi.waitFor(() => expect(time()).toBe("00:14"));
     await click("Pause");
     await loadAgain(bus);
     await pass(30_000);
-    await vi.waitFor(() => expect(time()).toBe("0:14"));
+    await vi.waitFor(() => expect(time()).toBe("00:14"));
     expect(text("[role=status].ks-pv-rehearsal-state")).toBe("Rehearsal paused");
     // What each slide took is all there at the end of it, and stays there when the window is loaded once more.
     await click("Resume");

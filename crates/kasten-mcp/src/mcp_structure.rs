@@ -80,7 +80,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Sets the views a tag's database shows (table, kanban, list, calendar, gallery, timeline: start and optional end date properties, optional group_by, scale week, month or quarter), keeping the tag's colour and properties as they are. A view can sort and filter by a formula property (like days_left). Views are checked first. Leaving out an existing view waits for review; for a tag with no schema use update_tag_schema."
+        description = "Sets the views a tag's database shows (table, kanban, list, calendar, gallery, or timeline with its start and optional end date, group_by and scale week, month or quarter); its colour and properties stay. Views can sort and filter by a formula property. Leaving out an existing view waits for review; for a tag with no schema use update_tag_schema."
     )]
     async fn set_tag_views(
         &self,
@@ -89,6 +89,17 @@ impl KastenServer {
     ) -> CallToolResult {
         self.agent(&context, move |k| tools::set_tag_views(k, a))
             .await
+    }
+
+    #[tool(
+        description = "Gives a tag another name everywhere, or merges it into a tag there is: in notes, its database and views, collections, project tables, smart pages and links, as one change with one undo. Use it instead of adding and removing tags note by note. Always waits for review. Refused for the app's own tags (task, skill, capture) and when a locked note has the tag."
+    )]
+    async fn rename_tag(
+        &self,
+        context: RequestContext<RoleServer>,
+        Parameters(a): Parameters<RenameTagArgs>,
+    ) -> CallToolResult {
+        self.agent(&context, move |k| tools::rename_tag(k, a)).await
     }
 
     #[tool(

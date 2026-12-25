@@ -4,7 +4,7 @@
 // and a button all do the same thing.
 
 import type { Room } from "./chrome/room.ts";
-import type { TransitionKind } from "@kasten-slides/wasm";
+import type { ExportOptions, TransitionKind } from "@kasten-slides/wasm";
 
 import type { PngOptions } from "../export/png.ts";
 import type { PrintOptions } from "../export/print.tsx";
@@ -40,10 +40,10 @@ export type DialogName =
   | "video"
   | "table"
   | "link"
+  // File → Export… and Print…: every kind of file, with a preview (editor/export-dialog opens it at a kind).
   | "export"
-  | "png"
-  // File → Download → Web page: whether the speaker notes go in the file.
-  | "web"
+  // After a talk in which something was drawn: whether to keep it on the slides.
+  | "keep-ink"
   | "about"
   | "import"
   | "lint"
@@ -208,13 +208,16 @@ export interface ZoomIntent {
 /** What the host application gives the editor to call: present, export, and leaving. */
 export interface EditorActions {
   /** Presents the deck from its first slide or the one shown; `view: "scroll"` is the whole deck as a page with its notes, `presenter` also opens the presenter's window. */
-  present?(from: "start" | "current", options?: { view?: "slides" | "scroll"; presenter?: boolean; rehearse?: boolean; show?: string }): void;
-  /** `notes` is for the web page: whether the speaker notes go in the file (they do not, unless asked). */
-  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean }): void;
+  present?(from: "start" | "current", options?: { view?: "slides" | "scroll"; presenter?: boolean; rehearse?: boolean; windowed?: boolean; show?: string }): void;
+  /**
+   * `notes`: whether the speaker notes go in the file; a web page has them only when asked, a PowerPoint file unless told not to.
+   * `steps` is what a slide with steps becomes in PowerPoint.
+   */
+  exportAs?(format: "pptx" | "pdf" | "png" | "markdown" | "html", options?: { notes?: boolean; steps?: ExportOptions["steps"] }): void;
   /** Prints the deck (the browser's print dialog, where "Save as PDF" is a destination). */
   print?(options?: PrintOptions): void;
-  /** Saves the deck as a PDF file: one slide to a page, edge to edge. */
-  pdf?(options: { steps: PrintOptions["steps"] }): void;
+  /** Saves the deck as a PDF file: one slide to a page, edge to edge, or as handouts. */
+  pdf?(options: PrintOptions): void;
   /** Saves slides as PNG pictures: one file, or a zip file of them. */
   png?(options: PngOptions): void;
   close?(): void;

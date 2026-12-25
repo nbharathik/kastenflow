@@ -36,17 +36,29 @@ fn seen<T>(read: impl FnOnce(&mut Seen) -> T) -> T {
     read(slot.get_or_insert_with(Seen::default))
 }
 
-/// `owner/name` of a GitHub address (https or ssh), lower-cased; None for
-/// any other host.
+/// `owner/name` of a GitHub address, lower-cased; None for any other host. It
+/// reads every spelling that a backup can be sent to (`check_remote` in the
+/// core): one it missed would be a repository nobody looks at.
 pub fn repo_of(url: &str) -> Option<String> {
-    let url = url.trim();
-    let path = url
-        .strip_prefix("https://github.com/")
-        .or_else(|| url.strip_prefix("git@github.com:"))
-        .or_else(|| url.strip_prefix("ssh://git@github.com/"))?;
-    let path = path.trim_end_matches('/');
+    let url = url.trim().to_ascii_lowercase();
+    let web = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("ssh://"));
+    // SSH's short form has a colon where an address has its first slash.
+    let (server, path) = match web {
+        Some(rest) => rest.split_once('/')?,
+        None => url.split_once(':')?,
+    };
+    let host = server.rsplit_once('@').map_or(server, |(_, host)| host);
+    let host = host.split_once(':').map_or(host, |(host, _port)| host);
+    let host = host.strip_suffix('.').unwrap_or(host);
+    // The last one is where GitHub takes SSH on the port of the web.
+    if !matches!(host, "github.com" | "www.github.com" | "ssh.github.com") {
+        return None;
+    }
+    let path = path.trim_matches('/');
     let path = path.strip_suffix(".git").unwrap_or(path);
-    super::api::valid_full_name(path).then(|| path.to_lowercase())
+    super::api::valid_full_name(path).then(|| path.to_owned())
 }
 
 /// Whether pushing waits: the repository is public and nobody said they want
@@ -206,7 +218,7 @@ pub(super) fn is_paused(app: &AppHandle, kasten: &Kasten) -> bool {
 /// The sentence for a backup repository that is public and nobody wants public.
 fn public_sentence(full: &str) -> String {
     format!(
-        "{full} is public, so anyone can read it, and the backup is paused. Make it private, or say you want a public backup, in Settings, Backup"
+        "{full} is public, so anyone can read it, and the backup is paused. Make it private, or say you want a public backup, in Settings, Backup and sync"
     )
 }
 
@@ -271,7 +283,21 @@ mod tests {
             "git@github.com:ada/notes.git",
             "ssh://git@github.com/ada/notes.git",
             "https://github.com/ada/notes/",
+            "https://GitHub.com/ada/notes.git",
+            "HTTPS://github.com/ada/notes.GIT",
+            "https://www.github.com/ada/notes",
+            "https://github.com:443/ada/notes.git",
+            "https://github.com./ada/notes.git",
+            "github.com:ada/notes.git",
+            "git@GitHub.com:/ada/notes.git",
+            "ssh://github.com/ada/notes.git",
+            "ssh://git@github.com:22/ada/notes.git",
+            "ssh://git@ssh.github.com:443/ada/notes.git",
         ] {
+            assert!(
+                kasten_core::history::check_remote(url).is_ok(),
+                "{url} is one to push to"
+            );
             assert_eq!(repo_of(url).as_deref(), Some("ada/notes"), "{url}");
         }
         for url in [
@@ -279,6 +305,10 @@ mod tests {
             "https://github.com.evil.example/ada/notes.git",
             "https://github.com/ada",
             "https://github.com/ada/notes/extra",
+            "https://github.com@evil.example/ada/notes.git",
+            "git@evil.example:github.com/ada/notes.git",
+            "https://notgithub.com/ada/notes.git",
+            "c:/github.com/ada/notes.git",
             "/local/path.git",
             "",
         ] {

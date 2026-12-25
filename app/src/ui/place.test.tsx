@@ -35,6 +35,40 @@ describe("the keyboard's place", () => {
     expect(document.activeElement?.textContent).toBe("one");
   });
 
+  it("goes to the list itself when its rows take no focus and their buttons hide", () => {
+    render(
+      <div role="tree" tabIndex={0} aria-label="Pages">
+        <div role="presentation">
+          <div role="treeitem">
+            <button>More</button>
+          </div>
+        </div>
+      </div>,
+    );
+    const more = screen.getByRole("button", { name: "More" });
+    const place = placeOf(more);
+    more.setAttribute("disabled", "");
+    expect(returnTo(place)).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole("tree"));
+  });
+
+  it("puts the caret back where it was in a text", () => {
+    render(<div data-testid="text" tabIndex={0} />);
+    const text = screen.getByTestId("text");
+    text.textContent = "Some words";
+    // jsdom has no contentEditable of its own.
+    Object.defineProperty(text, "isContentEditable", { value: true });
+    text.focus();
+    getSelection()!.collapse(text.firstChild, 5);
+    const place = placeOf(text);
+    // What a browser does as the text is left and given the focus again.
+    text.blur();
+    getSelection()!.collapse(text.firstChild, 0);
+    returnTo(place);
+    expect(document.activeElement).toBe(text);
+    expect(getSelection()!.anchorOffset).toBe(5);
+  });
+
   it("is kept as a list loses the row that has it", async () => {
     const stop = keepPlaceInLists();
     const { rerender } = render(<Rows rows={["one", "two", "three"]} />);

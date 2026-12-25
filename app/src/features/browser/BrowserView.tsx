@@ -180,7 +180,7 @@ export function BrowserView({ place }: { place: Place }) {
   ) : known && !on ? (
     <Note heading="The browser is off">
       It opens web pages in a view of its own, with its own cookies and history, kept apart from KastenFlow's. Turn it on in Settings.
-      <Button tone="primary" onClick={() => openSettingsAt("Browser", "tab")}>
+      <Button tone="primary" onClick={() => openSettingsAt({ group: "browser", row: "browser.enabled" })}>
         Open Browser settings
       </Button>
     </Note>

@@ -159,29 +159,28 @@ describe("Shift+Enter in a cell", () => {
 });
 
 describe("Escape in a cell", () => {
-  it("puts what was typed away, closes the cell, and keeps it picked", async () => {
+  it("keeps what was typed, closes the cell, and leaves it picked", async () => {
     const { session, id, words, press, type, openCell } = await open();
     openCell(1, 1);
-    type("never");
+    type("kept");
     press("Escape", { keyCode: 27 });
     expect(session.state.editing).toBeNull();
     expect(session.state.cells).toEqual(selectionAt(id, { row: 1, col: 1 }));
-    expect(words()[1]).toEqual(["", "", ""]);
-    expect(session.state.undoLabel).not.toBe("set_cells");
+    expect(words()[1]).toEqual(["", "kept", ""]);
   });
 
-  it("puts it away also when a pause had already written it, with no step of undo left", async () => {
+  it("makes one step of undo of it, however often it was written while typing", async () => {
     const { session, words, press, type, openCell } = await open();
     vi.useFakeTimers();
     const label = session.state.undoLabel;
     openCell(1, 1);
-    type("never");
+    type("once");
     act(() => void vi.advanceTimersByTime(WRITE_DELAY));
-    expect(words()[1]).toEqual(["", "never", ""]);
-    type(" ever");
+    type(" more");
     press("Escape", { keyCode: 27 });
+    expect(words()[1]).toEqual(["", "once more", ""]);
+    act(() => session.undo());
     expect(words()[1]).toEqual(["", "", ""]);
-    expect(session.state.editing).toBeNull();
     expect(session.state.undoLabel).toBe(label);
   });
 });

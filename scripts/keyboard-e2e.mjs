@@ -29,9 +29,9 @@ const RUNS = {
   narrow: { theme: "light", size: { width: 760, height: 480 } },
 };
 /** The screens whose menus are walked, by their palette command; the page comes first. */
-const SCREENS = ["Go to Home", "Go to Inbox", "Journal", "Go to Tasks", "Go to Calendar", "Go to Projects", "Open project overview", "Go to Card Library", "Go to Tag Database", "Go to Collections", "Go to Whiteboards", "Go to Slides", "Go to Highlights", "Go to References", "Open graph", "Go to Chat", "Go to Trash", "Go to History", "Go to Review", "Settings", "New whiteboard", "New deck", "New page", "Show or hide the right panel"];
+const SCREENS = ["Go to Home", "Go to Inbox", "Journal", "Go to Tasks", "Go to Calendar", "Go to Projects", "Open project overview", "Go to Card Library", "Go to Tag Database", "Go to Collections", "Go to Whiteboards", "Go to Slides", "Go to Highlights", "Go to References", "Open graph", "Go to Chat", "Go to Trash", "Go to History", "Go to Review", "New whiteboard", "New deck", "New page", "Show or hide the right panel"];
 /** Palette commands that open a dialog. */
-const DIALOGS = ["Move this page to…", "New page from a template…", "Add a starter kit…", "Add a paper…", "New collection…", "Keyboard shortcuts", "Turn off slide numbers in every deck…", "Export a project…", "Compare papers…", "Set up backup"];
+const DIALOGS = ["Move this page to…", "New page from a template…", "Add a starter kit…", "Add a paper…", "New collection…", "Keyboard shortcuts", "Settings", "Turn off slide numbers in every deck…", "Export a project…", "Compare papers…", "Set up backup", "Rename or merge a tag…"];
 
 const playwright = await loadPlaywright();
 if (!playwright) {
@@ -177,12 +177,22 @@ async function noticesAndUndo(page, run) {
   await choose(page, "d");
   await page.waitForFunction(() => /\(copy/.test(document.title) || /\(copy/.test(document.querySelector(".kasten-topbar, header")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(1500);
-  await intoText(page);
-  await page.keyboard.type("Written after it was made. ");
-  await page.waitForTimeout(2500);
-  // Out of the text, which has an undo of its own, and not onto a notice, which would hold them all.
-  await toStart(page);
+  const writeAndLeave = async () => {
+    await intoText(page);
+    await page.keyboard.type("Written after it was made. ");
+    await page.waitForTimeout(2500);
+    // Out of the text, which has an undo of its own, and not onto a notice, which would hold them all.
+    await toStart(page);
+  };
+  const written = async () => (await page.locator(".ProseMirror").first().innerText()).length;
+  await writeAndLeave();
+  const wrote = await written();
   await press(page, "Control+z");
+  await page.waitForTimeout(500);
+  check("Ctrl+Z out of the text takes back what was written last", (await written()) < wrote && !/changed since/.test((await notices(page)).join()), (await notices(page)).join(" | "));
+  // The step itself, by its name.
+  await writeAndLeave();
+  await command(page, "Undo: Made");
   await page.waitForSelector(".kasten-toast.is-failed", { timeout: 8000 }).catch(() => {});
   await page.screenshot({ path: join(shots, `${run}-not-undone.png`) });
   await page.waitForTimeout(13_000);

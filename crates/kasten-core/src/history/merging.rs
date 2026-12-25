@@ -81,12 +81,16 @@ fn with_updated(text: &str, when: &str) -> String {
 /// Merges text line by line, or None when both sides changed the same
 /// lines or the result would not read as its kind of file.
 fn merge_text(path: &str, base: Option<&[u8]>, ours: &[u8], theirs: &[u8]) -> Option<Vec<u8>> {
+    // Joined item by item, so neither computer loses sight of what is on the web.
+    if path == crate::publish::RECORD_PATH {
+        return crate::publish::record::merged(base.unwrap_or_default(), ours, theirs);
+    }
     let base = std::str::from_utf8(base.unwrap_or_default()).ok()?;
     let (mut ours, mut theirs) = (
         std::str::from_utf8(ours).ok()?.to_owned(),
         std::str::from_utf8(theirs).ok()?.to_owned(),
     );
-    if path.ends_with(".md")
+    if crate::note_name::is_note(path)
         && let (Some(a), Some(b)) = (updated(&ours), updated(&theirs))
         && a != b
     {
@@ -102,7 +106,7 @@ fn merge_text(path: &str, base: Option<&[u8]>, ours: &[u8], theirs: &[u8]) -> Op
         theirs = with_updated(&theirs, &later);
     }
     let merged = merge3(base, &ours, &theirs)?;
-    let reads = if path.ends_with(".md") {
+    let reads = if crate::note_name::is_note(path) {
         yaml_ok(split(&merged).prefix)
     } else if path.ends_with(".canvas") || path.ends_with(".deck") || path.ends_with(".json") {
         serde_json::from_str::<serde_json::Value>(&merged).is_ok()
@@ -184,7 +188,7 @@ pub(crate) fn settle(
             theirs: theirs.to_vec(),
         };
     }
-    let theirs = if path.ends_with(".md") {
+    let theirs = if crate::note_name::is_note(path) {
         relabel_note(theirs, label, &new_id())
     } else {
         theirs.to_vec()

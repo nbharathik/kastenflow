@@ -3,6 +3,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { inTauri } from "../../lib/api";
 import type { VaultClient } from "../../lib/vault/types";
+import { goSteps } from "../workspace/step";
+import { useWorkspace } from "../workspace/store";
+import { canGoBack, currentTab } from "../workspace/tabs";
 import { flushPath } from "../workspace/page/open-page";
 import { goToSlides } from "./return-to-slides";
 import { useSlideNumbers } from "./slide-numbers-state";
@@ -51,13 +54,21 @@ export async function duplicateDeck(client: VaultClient, path: string, title: st
   }
 }
 
+/** Back from a deck: to the page the person came from, or to the list of decks in this tab. */
+function back(): void {
+  const { layout, go } = useWorkspace.getState();
+  if (canGoBack(layout, currentTab(layout))) goSteps("back");
+  else go({ view: "slides" });
+}
+
 /**
- * What the editor calls on the app: Home goes to the Slides home, which opens in a tab of its own so this deck stays open (its tab
+ * What the editor calls on the app: Back goes where the person came from. Home goes to the Slides home, which opens in a tab of its own so this deck stays open (its tab
  * brings it back). Slide numbers opens the app's dialog for the numbers of every deck, which the editor's Master dialog links to (a
  * deck holds no setting for them). Full screen takes the desktop window full screen too. One object, so the editor is not given the
  * actions again on every draw.
  */
 export const DECK_ACTIONS = {
+  close: () => back(),
   home: () => goToSlides(),
   slideNumbers: () => useSlideNumbers.getState().show(),
   fullScreen: (on: boolean) => setWindowFullScreen(on),

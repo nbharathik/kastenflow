@@ -80,6 +80,9 @@ describe("relativeTime", () => {
     const now = new Date(2026, 8, 24, 12).getTime();
     expect(relativeTime(now - 10_000, now)).toBe("just now");
     expect(relativeTime(now - 26 * 3_600_000, now)).toBe("yesterday");
+    const late = new Date(2026, 8, 24, 0, 40).getTime();
+    expect(relativeTime(late - 3_600_000, late)).toBe("1 hour ago");
+    expect(relativeTime(late - 6 * 3_600_000, late)).toBe("yesterday");
   });
 });
 

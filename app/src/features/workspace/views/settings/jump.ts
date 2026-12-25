@@ -1,13 +1,15 @@
-// Opening Settings at a group, a row in it, or a search, as the palette, a
-// link from another view and a toast's button do. The target waits here until
-// the Settings window is drawn (or, when it already is, is taken at once).
-// Names it understands: a group's title or id ("History and backup",
-// "history"), a path ("settings/ai", "kasten:settings/appearance/appearance.zoom")
+// Opening and closing the Settings window. Every way in comes through here:
+// the menu, the palette, a link in another view, a toast's button. It can name
+// a group, a row in it or words to search for; the window shows that once it
+// is drawn, or at once when it is open already. Names it understands: a group's
+// title or id ("Backup and sync", "backup"), what a group had a page of its own
+// for ("History"), a path ("settings/ai", "kasten:settings/appearance/appearance.zoom")
 // or a setting's entry id.
 
 import { create } from "zustand";
 
-import { useWorkspace, type OpenHow } from "../../store";
+import { useWorkspace } from "../../store";
+import type { Place } from "../../tabs";
 import type { SettingsTarget } from "./index";
 
 /** A name stays text here and is understood where Settings is drawn
@@ -15,14 +17,26 @@ import type { SettingsTarget } from "./index";
  * the whole list of settings is not, so it must not import it. */
 export type JumpTarget = SettingsTarget | string;
 
-export const useSettingsJump = create<{ target: JumpTarget | null }>(() => ({ target: null }));
+interface SettingsJump {
+  /** Whether the window is open. */
+  open: boolean;
+  /** Where it should go next. */
+  target: JumpTarget | null;
+}
 
-/** Opens Settings where `where` says. A name it does not know opens Settings as it is. */
-export function openSettingsAt(where: JumpTarget, how: OpenHow = "here"): void {
-  useSettingsJump.setState({ target: where });
-  const { place, go } = useWorkspace.getState();
-  if (place.view === "settings" && how === "here") return;
-  go({ view: "settings" }, how);
+export const useSettingsJump = create<SettingsJump>(() => ({ open: false, target: null }));
+
+/** Opens Settings where `where` says: at the group used last when it says nothing, or a name nobody knows. The pages, tabs
+ * and the way back stay as they are. */
+export const openSettingsAt = (where: JumpTarget = {}): void => useSettingsJump.setState({ open: true, target: where });
+
+/** Closes the window, as it is. What asks about a half-filled form first is `leave` (drafts.ts). */
+export const closeSettings = (): void => useSettingsJump.setState({ open: false, target: null });
+
+/** From a row in Settings to a view: the window closes, and the view opens where the page is. */
+export function goFromSettings(place: Place): void {
+  closeSettings();
+  useWorkspace.getState().go(place);
 }
 
 /** The target Settings should show first, once. */

@@ -12,7 +12,8 @@ use crate::time::Instant;
 impl Kasten {
     /// Whether a change here is waiting for its commit: typing not yet in
     /// history, or a file changed outside and not yet committed. A file left
-    /// out of history for its size is not a waiting change.
+    /// out of history (for its size, or since it cannot be read) is not a waiting
+    /// change.
     pub(super) fn waiting_here(&self, history: &History) -> bool {
         if !self.state().edits.is_empty() {
             return true;
@@ -22,7 +23,9 @@ impl Kasten {
             .map(|file| file.path)
             .collect();
         match history.dirty() {
-            Ok(dirty) => dirty.iter().any(|path| !left_out.contains(path)),
+            Ok(dirty) => dirty
+                .iter()
+                .any(|path| !left_out.contains(path) && !history.is_left_out(path)),
             Err(_) => true,
         }
     }

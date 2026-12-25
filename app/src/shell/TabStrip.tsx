@@ -11,15 +11,19 @@ import { keyTitle } from "../features/shortcuts/store";
 import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { stepOf } from "../features/workspace/tab-moves";
-import type { Pane, Tab } from "../features/workspace/tabs";
+import { activeTab, type Pane, type Tab } from "../features/workspace/tabs";
 import { useFlip } from "../lib/flip";
 import { Icon } from "../ui/Icon";
 import { IconOrEmoji } from "../ui/IconOrEmoji";
 import { usePress } from "../ui/press";
+import { AutonomousMark } from "./AutonomousMark";
 import { GlobalActions } from "./GlobalActions";
 import type { MenuEntry } from "./menu-types";
 import { NewTabButton } from "./NewTab";
 import { PointMenu } from "./PointMenu";
+import { ShowSidebar } from "./ShowSidebar";
+import { isDeckPlace } from "./sidebar/shown";
+import { Trouble } from "./StatusAway";
 import { useScrollEdges } from "./scroll-edges";
 import { moveTabBy, sendTabAcross } from "./tab-actions";
 import { isSettling, pressTab } from "./tab-drag";
@@ -38,7 +42,9 @@ export const useTabsHidden = (): boolean => {
   return usePrefs((s) => s.hideOneTab) && single;
 };
 
-export function TabStrip({ pane, actions = false }: { pane: Pane; actions?: boolean }) {
+/** `first`: the pane at the left, whose row holds what the window has to say while a deck leaves no other row for it. */
+export function TabStrip({ pane, first = false, actions = false }: { pane: Pane; first?: boolean; actions?: boolean }) {
+  const alone = first && isDeckPlace(activeTab(pane).place);
   const inUse = useWorkspace((s) => s.layout.focus === pane.id);
   const faceOf = useTabFace();
   const [menu, setMenu] = useState<MenuAt | null>(null);
@@ -94,6 +100,7 @@ export function TabStrip({ pane, actions = false }: { pane: Pane; actions?: bool
   return (
     // A press on a tab leaves a text box that is open on a slide as it is, for when its tab comes back.
     <div ref={row} className="kasten-tabs" data-pane={pane.id} data-ks-keep-focus="">
+      {alone && <ShowSidebar />}
       <div
         ref={list}
         role="tablist"
@@ -113,6 +120,7 @@ export function TabStrip({ pane, actions = false }: { pane: Pane; actions?: bool
               role="presentation"
               data-flip={tab.id}
               data-tab={tab.id}
+              data-ahead={tab.place.path}
               data-pinned={tab.pinned ? "" : undefined}
               className={`kasten-tab${active ? " is-active" : ""}${inUse ? " is-in-use" : ""}${tab.pinned ? " is-pinned" : ""}`}
               // The focus stays where it was, and goes into the page that is shown.
@@ -157,6 +165,8 @@ export function TabStrip({ pane, actions = false }: { pane: Pane; actions?: bool
         <NewTabButton />
       </div>
       <div aria-hidden="true" className="min-w-2 flex-1 self-stretch" onDoubleClick={() => ws.openTab({ view: "home" })} />
+      {alone && <AutonomousMark />}
+      {alone && <Trouble />}
       <TabSets pane={pane} />
       {actions && <GlobalActions />}
       {menu && <TabMenu pane={pane} at={menu} onClose={() => setMenu(null)} />}

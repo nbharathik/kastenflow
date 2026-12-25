@@ -42,7 +42,11 @@ impl Kasten {
             | AgentOp::SetNoteMeta { path, .. }
             | AgentOp::SetTask { path, .. }
             | AgentOp::ApplyTemplate { path, .. }
-            | AgentOp::Rename { path, .. } => self.is_skill_page(path),
+            | AgentOp::Rename { path, .. }
+            | AgentOp::SplitPage { path, .. } => self.is_skill_page(path),
+            AgentOp::MergeNotes { into, from } => {
+                self.is_skill_page(into) || from.iter().any(|path| self.is_skill_page(path))
+            }
             _ => false,
         };
         if waits {

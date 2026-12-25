@@ -12,7 +12,7 @@ import { AgentModeSettings } from "./AgentModeSettings";
 import { CodingAgents } from "./CodingAgents";
 import { ConnectApps } from "./ConnectApps";
 import { entryById } from "./index";
-import { Group, Row } from "./parts";
+import { Group, resetOf, Row } from "./parts";
 
 interface Limit {
   key: string;
@@ -20,21 +20,23 @@ interface Limit {
   /** From the stored value to the one shown, and back. */
   show: (value: number) => number;
   store: (value: number) => number;
+  /** What a new vault has (kasten-core's config.rs). */
+  usual: number;
 }
 
 const same = (v: number) => v;
 
 /** The labels and explanations of these are in the index, by `agents.limit.<key>`. */
 const LIMITS: Limit[] = [
-  { key: "max_removed_fraction", unit: "%", show: (v) => Math.round(v * 100), store: (v) => v / 100 },
-  { key: "max_notes_per_session_10min", unit: "notes", show: same, store: same },
-  { key: "max_trash_per_session", unit: "notes", show: same, store: same },
-  { key: "max_board_nodes_removed", unit: "cards", show: same, store: same },
-  { key: "max_slides_removed", unit: "slides", show: same, store: same },
-  { key: "max_write_bytes", unit: "KB", show: (v) => Math.round(v / 1024), store: (v) => v * 1024 },
-  { key: "max_asset_bytes", unit: "MB", show: (v) => Math.round(v / 1048576), store: (v) => v * 1048576 },
-  { key: "max_assets_per_session_10min", unit: "pictures", show: same, store: same },
-  { key: "max_asset_bytes_per_session_10min", unit: "MB", show: (v) => Math.round(v / 1048576), store: (v) => v * 1048576 },
+  { key: "max_removed_fraction", unit: "%", show: (v) => Math.round(v * 100), store: (v) => v / 100, usual: 0.4 },
+  { key: "max_notes_per_session_10min", unit: "notes", show: same, store: same, usual: 25 },
+  { key: "max_trash_per_session", unit: "notes", show: same, store: same, usual: 5 },
+  { key: "max_board_nodes_removed", unit: "cards", show: same, store: same, usual: 10 },
+  { key: "max_slides_removed", unit: "slides", show: same, store: same, usual: 3 },
+  { key: "max_write_bytes", unit: "KB", show: (v) => Math.round(v / 1024), store: (v) => v * 1024, usual: 204_800 },
+  { key: "max_asset_bytes", unit: "MB", show: (v) => Math.round(v / 1048576), store: (v) => v * 1048576, usual: 10 * 1048576 },
+  { key: "max_assets_per_session_10min", unit: "pictures", show: same, store: same, usual: 30 },
+  { key: "max_asset_bytes_per_session_10min", unit: "MB", show: (v) => Math.round(v / 1048576), store: (v) => v * 1048576, usual: 50 * 1048576 },
 ];
 
 export function AgentSettings() {
@@ -72,7 +74,6 @@ export function AgentSettings() {
   };
 
   const vault = client?.kind === "preview" ? "~/Notes" : (client?.label ?? "~/Notes");
-  const { go } = useWorkspace.getState();
   const limits = config ? LIMITS.filter((limit) => config.guardrails[limit.key] !== undefined) : [];
 
   return (
@@ -89,7 +90,7 @@ export function AgentSettings() {
           <ConnectApps />
         </Group>
       )}
-      <Group title="AI agents" sub>
+      <Group title="Connect by hand" sub help="For an app that is not listed above, or one you would rather set up yourself.">
         {stale && (
           // A node, not a string: a long string goes behind the ?, and this should be read where it is.
           <Row label="KastenFlow server" detail={<span>{stale}</span>}>
@@ -112,23 +113,15 @@ export function AgentSettings() {
             <TokenButton />
           </div>
         </Row>
-        <Row id="agents.review">
-          <div className="flex gap-1.5">
-            <Button size="sm" icon="review" onClick={() => go({ view: "review" })}>
-              Review
-            </Button>
-            <Button size="sm" icon="history" onClick={() => go({ view: "history" })}>
-              History
-            </Button>
-          </div>
-        </Row>
       </Group>
       {limits.length > 0 && (
         <Group title="Review limits" sub help="Past these, an agent's changes wait for your review, or are refused outright.">
           {limits.map((limit) => (
-            <Row key={limit.key} id={`agents.limit.${limit.key}`}>
+            <Row key={limit.key} id={`agents.limit.${limit.key}`} {...resetOf(config!.guardrails[limit.key]!, limit.usual, (usual) => save(limit.key, usual))}>
               <label className="flex items-center gap-1.5 text-13 text-muted">
                 <input
+                  // Drawn again after a reset.
+                  key={config!.guardrails[limit.key]}
                   type="number"
                   min={0}
                   aria-label={limitLabel(limit.key)}

@@ -42,12 +42,13 @@ impl Kasten {
     /// The note at `path` as the set leaves it; none when the set does not
     /// hold it (it is as the vault has it).
     pub fn staged_note(&self, set: &ChangeSet, path: &str) -> Option<NoteFile> {
-        if !path.ends_with(".md") {
+        if !crate::note_name::is_note(path) {
             return None;
         }
         let text = set.text_of(path)?;
         Some(NoteFile {
             meta: meta_for(path, text, set.created),
+            encoding: None,
             hash: content_hash(text),
             text: text.to_owned(),
         })
@@ -70,7 +71,7 @@ impl Kasten {
             .and_then(|x| x.strip_suffix("]]"))
             .map(|inner| crate::links::parts(inner).target)
             .unwrap_or(wanted);
-        let as_path = if inner.ends_with(".md") {
+        let as_path = if crate::note_name::is_note(inner) {
             inner.to_owned()
         } else {
             format!("{inner}.md")

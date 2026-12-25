@@ -87,6 +87,17 @@ const put = (session: PageSession, layout: PageLayout | null) =>
 /** Keeps the layout a page opened with, or forgets it with null. */
 export const keepLayout = put;
 
+/** Takes in the layout that the page's file says now, but for the keys that are being written here. */
+export function takeLayout(session: PageSession, layout: PageLayout): void {
+  const own: Record<string, string | undefined> = usePageLayouts.getState().of.get(session) ?? {};
+  const next: Record<string, string> = { ...layout };
+  for (const key of (Object.keys(LAYOUT_VALUES) as LayoutKey[]).filter((key) => session.holds(key))) {
+    if (own[key] === undefined) delete next[key];
+    else next[key] = own[key];
+  }
+  put(session, next as PageLayout);
+}
+
 /** Sets or clears one key of a page's own layout, and writes it. */
 export function setLayout(session: PageSession, key: LayoutKey, value: string | null): void {
   const own: Record<string, string> = { ...usePageLayouts.getState().of.get(session) };

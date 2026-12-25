@@ -2,10 +2,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { ImportOptions, ImportProgress, ImportSummary, Imported, Undone } from "../../lib/vault/types";
+import { StatusBar } from "../../shell/StatusBar";
+import { Trouble } from "../../shell/StatusAway";
+import { usePrefs } from "../workspace/prefs";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
-import { useImportRequest } from "./drop";
 import { ImportView } from "./ImportView";
+import { lookAt } from "./job";
 
 const PLAN: ImportSummary = {
   kind: "obsidian",
@@ -144,8 +147,11 @@ describe("the Import view", () => {
     fireEvent.change(folder(), { target: { value: "/notes" } });
     await act(async () => fireEvent.click(look()));
     act(() => vault.heard({ stage: "reading", done: 1200, total: 5000 }));
-    // A quick look never shows it, so it comes after a moment.
-    const work = await screen.findByRole("region", { name: "Looking at your notes" });
+    // A quick look never shows it, so it comes after a moment; the keys wait there.
+    const work = screen.getByRole("region", { name: "Looking at your notes" });
+    expect(document.activeElement).toBe(work);
+    expect(work.textContent).toBe("");
+    await within(work).findByRole("button", { name: "Cancel" });
     expect(work.textContent).toContain("Reading the notes…1,200 of 5,000");
     fireEvent.click(within(work).getByRole("button", { name: "Cancel" }));
     expect(vault.stops).toBe(1);
@@ -153,6 +159,36 @@ describe("the Import view", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("status").textContent).toBe("Stopped. Nothing was changed.");
     expect((folder() as HTMLInputElement).value).toBe("/notes");
+    expect(document.activeElement).toBe(folder());
+  });
+
+  it.each([true, false])("goes on while another view is open, which shows it, and is still there afterwards (status bar: %s)", async (statusBar) => {
+    await open();
+    fireEvent.change(folder(), { target: { value: "/notes" } });
+    await act(async () => fireEvent.click(look()));
+    const bring = vault.importNotes.bind(vault);
+    let write: () => void = () => {};
+    vault.importNotes = async (source, options) => {
+      await new Promise<void>((go) => (write = go));
+      return bring(source, options);
+    };
+    await act(async () => fireEvent.click(await screen.findByRole("button", { name: /^Import 8 pages/ })));
+    cleanup();
+    useWorkspace.getState().go({ view: "tasks" });
+    act(() => usePrefs.getState().set({ statusBar }));
+    render(statusBar ? <StatusBar /> : <Trouble />);
+    act(() => vault.heard({ stage: "writing", done: 2100, total: 5000 }));
+    expect(screen.getByRole("group", { name: "Import" }).textContent).toBe("Writing to your vault42%Cancel");
+    fireEvent.click(screen.getByRole("button", { name: /Open Import/ }));
+    expect(useWorkspace.getState().place.view).toBe("import");
+    expect(screen.queryByRole("group", { name: "Import" })).toBeNull();
+
+    render(<ImportView />);
+    expect(screen.getByRole("region", { name: "Importing your notes" })).toBeTruthy();
+    expect(folder()).toHaveProperty("value", "/notes");
+    await act(async () => write());
+    expect(await screen.findByRole("region", { name: "Imported" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Read the import report" })).toBeTruthy();
   });
 
   it("says when all of a folder is here already", async () => {
@@ -240,11 +276,17 @@ describe("the Import view", () => {
 
   it("looks at a dropped folder as soon as it is ready", async () => {
     await open();
-    await act(async () => useImportRequest.setState({ source: "/cache/drops/1/Trip" }));
+    const steps: boolean[] = [];
+    await act(() =>
+      lookAt("Trip", async (step) => {
+        steps.push(step(1, 2));
+        return "/cache/drops/1/Trip";
+      }),
+    );
+    expect(steps).toEqual([true]);
     expect(vault.asked.at(-1)?.source).toBe("/cache/drops/1/Trip");
     expect(folder()).toHaveProperty("value", "/cache/drops/1/Trip");
     expect(await screen.findByRole("region", { name: "What will come in" })).toBeTruthy();
-    expect(useImportRequest.getState().source).toBeNull();
   });
 
   it("offers Browse only in the desktop app", async () => {

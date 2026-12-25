@@ -7,6 +7,7 @@ import { useRef } from "react";
 import { useWorkspace } from "../../features/workspace/store";
 import { useShell } from "../../lib/store";
 import { focusPageSoon } from "./focus-page";
+import { foldSection } from "./open-row";
 import { showRow } from "./tree-state";
 
 export function NamingField() {
@@ -14,6 +15,8 @@ export function NamingField() {
   const finish = (name: string, byKey: boolean) => {
     if (done.current) return;
     done.current = true;
+    // It stands where it was typed: a folded section, which opened for the name, stays open.
+    if (name.trim()) foldSection("Projects", false);
     useShell.getState().nameProject(false);
     if (!name.trim()) return;
     const { create, openPath, toast } = useWorkspace.getState();

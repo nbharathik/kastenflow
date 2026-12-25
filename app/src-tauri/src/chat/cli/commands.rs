@@ -46,7 +46,7 @@ pub fn setup(app: &AppHandle, state: &ChatState, agent: Agent) -> Result<CliSetu
             )
         } else {
             format!(
-                "There is no file at {}, where Settings says {} is. Fix the path in Settings, Agents, or clear it.",
+                "There is no file at {}, where Settings says {} is. Fix the path in Settings, AI agents, or clear it.",
                 prefs.command.trim(),
                 agent.label()
             )
@@ -57,7 +57,7 @@ pub fn setup(app: &AppHandle, state: &ChatState, agent: Agent) -> Result<CliSetu
         .checked(&|p: &std::path::Path| p.is_file())
         .map_err(|why| {
             format!(
-                "The settings for {} cannot be used: {why} Fix them in Settings, Agents.",
+                "The settings for {} cannot be used: {why} Fix them in Settings, AI agents.",
                 agent.label()
             )
         })?;

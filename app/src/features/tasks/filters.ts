@@ -5,6 +5,7 @@ import { isDay, longDay } from "../../lib/dates";
 import { daySpan, dayWordOf, inSpan, type DayWord } from "../../lib/day-words";
 import type { TaskRow } from "../../lib/vault/types";
 import { lineIcon } from "../../ui/glyph";
+import { listedDone, type ListedTask } from "../dashboard/task-rows";
 
 export type StatusFilter = "open" | "done" | "all";
 /** Any day, none, or one of the days' words. */
@@ -34,17 +35,18 @@ export function whereOf(path: string): string {
   return path.startsWith("journal/") ? "journal" : "other";
 }
 
-export function filterTasks(rows: readonly TaskRow[], filter: TaskFilter, today: string, weekStart = 1): TaskRow[] {
+export function filterTasks(rows: readonly ListedTask[], filter: TaskFilter, today: string, weekStart = 1): TaskRow[] {
   const words = filter.text.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const span = filter.due === "any" || filter.due === "none" ? null : daySpan(filter.due, today, weekStart);
   return rows.filter((row) => {
-    if (filter.status === "open" && row.done) return false;
-    if (filter.status === "done" && !row.done) return false;
+    const done = listedDone(row);
+    if (filter.status === "open" && done) return false;
+    if (filter.status === "done" && !done) return false;
     if (filter.where !== "all" && whereOf(row.path) !== filter.where) return false;
     if (filter.due === "none" && row.due) return false;
     if (span && (!row.due || !inSpan(row.due, span))) return false;
     // What is done is not overdue.
-    if (filter.due === "overdue" && row.done) return false;
+    if (filter.due === "overdue" && done) return false;
     const hay = `${row.text} ${row.title}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
@@ -63,7 +65,7 @@ export interface TaskGroup {
 
 /** Groups by page (as listed), by day (overdue, today, each day, then no
  * day) or by project (projects by name, then the journal and other pages). */
-export function groupTasks(rows: readonly TaskRow[], by: Grouping, today: string, projectTitle: (folder: string) => string): TaskGroup[] {
+export function groupTasks(rows: readonly ListedTask[], by: Grouping, today: string, projectTitle: (folder: string) => string): TaskGroup[] {
   const groups = new Map<string, TaskGroup>();
   const add = (key: string, make: () => Omit<TaskGroup, "rows">, row: TaskRow) => {
     const found = groups.get(key) ?? { ...make(), rows: [] };
@@ -83,7 +85,7 @@ export function groupTasks(rows: readonly TaskRow[], by: Grouping, today: string
       const order = where.startsWith("project:") ? `0${label.toLowerCase()}` : where === "journal" ? "1" : "2";
       add(order, () => ({ key: order, label, icon }), row);
     } else if (!row.due) add("~none", () => ({ key: "~none", label: "No day" }), row);
-    else if (row.due < today && !row.done) add("!late", () => ({ key: "!late", label: "Overdue", tone: "late" }), row);
+    else if (row.due < today && !listedDone(row)) add("!late", () => ({ key: "!late", label: "Overdue", tone: "late" }), row);
     else if (row.due === today) add(row.due, () => ({ key: row.due!, label: "Today", tone: "today" }), row);
     else add(row.due, () => ({ key: row.due!, label: longDay(row.due!) }), row);
   }

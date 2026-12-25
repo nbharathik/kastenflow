@@ -29,6 +29,8 @@ function look() {
     kind: el.className?.toString().split(" ")[0] ?? "",
     opens: el.getAttribute("aria-haspopup"),
     expanded: el.getAttribute("aria-expanded"),
+    // Enter goes to the page a crumb names; the down arrow opens what is beside it.
+    byArrow: /down arrow/.test(el.getAttribute("aria-description") ?? ""),
     submenu: el.getAttribute("role") === "menuitem" && el.getAttribute("aria-haspopup") === "menu",
     popup: popup && { role: popup.getAttribute("role"), name: popup.getAttribute("aria-label") ?? "", inside: inside(frame.getBoundingClientRect()), box: boxOf(frame), opacity: getComputedStyle(frame).opacity },
     inside: inside(el.getBoundingClientRect()),
@@ -89,9 +91,9 @@ async function throughMenu(page, deep = true) {
   return wrong;
 }
 
-/** Opens what the keyboard is on with Enter, goes through it and closes it with Escape. Returns what is wrong. */
+/** Opens what the keyboard is on with Enter (or the down arrow, where that does it), goes through it and closes it with Escape. Returns what is wrong. */
 export async function openAndClose(page, opener) {
-  await press(page, "Enter");
+  await press(page, opener.byArrow ? "ArrowDown" : "Enter");
   const now = await until(page, (n) => n.popup !== null && n.id !== opener.id && n.popup.opacity === "1", 5000);
   if (now.lost) return ["the focus is nowhere after opening it"];
   if (now.id === opener.id || !now.popup) {

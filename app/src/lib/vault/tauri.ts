@@ -8,12 +8,14 @@ import { tauriAgentModes } from "./agent-mode-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
 import type { AddedAsset, AssetInfo, AssetUsage } from "./asset-types";
 import { tauriBatch } from "./batch-tauri";
+import { tauriTagChanges } from "./tag-change-tauri";
 import { tauriBundles } from "./bundles-tauri";
 import type { ClipOutcome } from "./collection-types";
 import { tauriCollections } from "./collections-tauri";
 import { tauriAnimations } from "./animations-tauri";
 import { tauriDiagrams } from "./diagrams-tauri";
 import { tauriHealth } from "./health-tauri";
+import { tauriRescue } from "./rescue-tauri";
 import { tauriJournals } from "./journal-tauri";
 import { tauriProjects } from "./projects-tauri";
 import { tauriReferences } from "./references-tauri";
@@ -133,6 +135,7 @@ export function tauriVault(label: string): VaultClient {
     dayMentions: (from, to) => invoke<DayMention[]>("day_mentions", { from, to }),
     related: (path, limit) => invoke<RelatedNote[]>("related_notes", { path, limit }),
     tasks: () => invoke<TaskRow[]>("list_tasks"),
+    noteTasks: (path) => invoke<{ note: NoteFile; tasks: TaskRow[] }>("note_tasks", { path }),
     history: (path, limit) => invoke<CommitInfo[]>("note_history", { path, limit }),
     version: (rev, path) => invoke<string | null>("note_version", { rev, path }),
     restoreVersion: (path, rev) => invoke<NoteFile>("restore_version", { path, rev }),
@@ -240,8 +243,10 @@ export function tauriVault(label: string): VaultClient {
     ...tauriReferences,
     ...tauriBundles,
     ...tauriHealth,
+    ...tauriRescue,
     ...tauriAgentModes,
     ...tauriBatch,
+    ...tauriTagChanges,
     ...tauriJournals,
     ...tauriRevisions,
     watch: watchVault,

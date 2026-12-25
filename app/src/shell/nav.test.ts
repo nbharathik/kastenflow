@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { availableNav, defaultPinned, findNav, groupedNav, moveNav, NAV, NAV_GROUPS, pin, pinnedIds, placeNav, placeOfNav, showsNav, sidebarNav, unpin, type NavItem } from "./nav";
+import { availableNav, bestNav, defaultPinned, findNav, groupedNav, moveNav, NAV, NAV_GROUPS, pin, pinnedIds, placeNav, placeOfNav, showsNav, sidebarNav, unpin, type NavItem } from "./nav";
 
 const ids = (items: readonly NavItem[]) => items.map((i) => i.id as string);
 
@@ -17,7 +17,7 @@ describe("the registry of views", () => {
       ["Capture", ["inbox", "journal"]],
       ["Think", ["boards", "slides", "graph"]],
       ["Organise", ["projects", "library", "tags", "collections", "tasks", "calendar", "reviews", "highlights", "references"]],
-      ["Tools", ["chat", "browser", "import", "history", "trash", "review"]],
+      ["Tools", ["chat", "browser", "published", "import", "history", "trash", "review"]],
     ]);
   });
 
@@ -68,7 +68,6 @@ describe("the registry of views", () => {
   it("names every view for a tab, there or not", () => {
     expect(findNav("trash")?.label).toBe("Trash");
     expect(findNav("review")?.label).toBe("Review");
-    expect(findNav("settings")?.label).toBe("Settings");
     expect(findNav("home")).toBeUndefined();
   });
 });
@@ -140,5 +139,14 @@ describe("what the sidebar shows", () => {
     expect(groupedNav(items, "TA").map((g) => [g.label, ids(g.items)])).toEqual([["Organise", ["tags", "tasks"]]]);
     expect(groupedNav(items, "  ")).toEqual(groupedNav(items));
     expect(groupedNav(items, "zzz")).toEqual([]);
+  });
+
+  it("opens the view that begins with what was typed, before one that only has it", () => {
+    const diagrams: NavItem = { id: "plugin:diagrams", label: "Diagrams", icon: "diagram", group: "think" };
+    const best = (query: string) => bestNav([diagrams, ...NAV], query)?.id;
+    expect(best("gra")).toBe("graph");
+    expect(best("data")).toBe("tags");
+    expect(best("AGR")).toBe("plugin:diagrams");
+    expect(best("zzz")).toBeUndefined();
   });
 });

@@ -483,6 +483,11 @@ pub enum AgentOp {
         tag: String,
         views: Vec<Value>,
     },
+    /// A tag given another name everywhere, or merged into one there is.
+    RenameTag {
+        tag: String,
+        to: String,
+    },
     /// The order a tag's database shows the rows of one of its views in, by
     /// note id, first to last. Stored as `order` in the view; used only when
     /// the view has no sort. No ids takes the order away.
@@ -595,6 +600,21 @@ pub enum AgentOp {
         title: String,
         #[serde(default)]
         pages: Option<Vec<String>>,
+    },
+    /// The text of the notes at `from` put at the end of `into`, each under a
+    /// heading with its title; those notes go to the trash, links go along.
+    MergeNotes {
+        into: String,
+        from: Vec<String>,
+    },
+    /// A page's sections made its sub-pages: those under `headings`, or every
+    /// one at `level`, or, with neither, at its highest level.
+    SplitPage {
+        path: String,
+        #[serde(default)]
+        headings: Vec<String>,
+        #[serde(default)]
+        level: Option<u8>,
     },
 }
 

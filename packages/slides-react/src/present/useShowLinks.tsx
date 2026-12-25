@@ -12,14 +12,16 @@ import type { PageAccess } from "../embed/usePageText.ts";
 import { type LinkWays, followLink, kindOfLink, linkAt, openInWindow } from "../pages/follow.ts";
 import { type LinkChoice, LinkMenu, copyLink, isWebPage } from "./link-menu.tsx";
 import { PagePanel } from "./PagePanel.tsx";
-import type { Plan } from "./plan.ts";
+import { type Plan, slideNearest } from "./plan.ts";
 import { readPreviewMode, writePreviewMode } from "./preview-mode.ts";
 import { WebPreviewPanel } from "./WebPreviewPanel.tsx";
 
 /** The place of a slide by its number among the slides shown; the nearest one for a number there is none of. */
 export function locator(plan: Plan): (number: number) => [number, number] | null {
-  const bySlide = new Map(plan.columns.flatMap((column, h) => column.slides.map((slide, v) => [plan.numbers.get(slide.id) ?? 0, [h, v] as [number, number]] as const)));
-  return (number) => bySlide.get(Math.min(Math.max(Math.trunc(number) || 1, 1), plan.count)) ?? null;
+  return (number) => {
+    const at = slideNearest(plan, number);
+    return at && [at.h, at.v];
+  };
 }
 
 export interface ShowLinks {

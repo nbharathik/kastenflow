@@ -5,14 +5,17 @@
 // page when the pointer rests at the window's left edge, and goes back once
 // the pointer has left it.
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 
 import { boxOf } from "../../features/browser/bounds";
 import { holdWhile, useOccludes } from "../../features/browser/occlusion";
 import { SIDEBAR_WIDTH, usePrefs } from "../../features/workspace/prefs";
 import { modalOpen, typingIn } from "../../lib/keys";
 import { useShell } from "../../lib/store";
+import { byKeyboard } from "../../ui/last-input";
+import { focusIsLost } from "../../ui/place";
 import { ResizeHandle } from "../../ui/ResizeHandle";
+import { goToPage, goToSidebar } from "../parts";
 import { Sidebar } from "../Sidebar";
 
 /** The pointer rests at the edge this long before the sidebar comes out, so that one that only passes does not bring it. */
@@ -64,12 +67,38 @@ function useOverPage(open: boolean, edge: boolean) {
   return { over, slide, come: () => wait(() => setOver(true), REST_MS), stay, leave };
 }
 
+/** The keyboard does not go out of sight with the sidebar: it goes on in the page, and comes back with the sidebar, unless the person has gone on in the page since. */
+function useKeysAlong(slide: RefObject<HTMLElement | null>, open: boolean, shown: boolean): void {
+  /** What got the focus when the sidebar went, while nothing was done with it. */
+  const lent = useRef<Element | null>(null);
+  const was = useRef(shown);
+  useEffect(() => {
+    const keep = () => void (lent.current = null);
+    const kinds = ["pointerdown", "beforeinput"] as const;
+    for (const kind of kinds) window.addEventListener(kind, keep, true);
+    return () => {
+      for (const kind of kinds) window.removeEventListener(kind, keep, true);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (was.current === shown) return;
+    was.current = shown;
+    const now = document.activeElement;
+    if (!shown) {
+      if (!slide.current?.contains(now) && !(focusIsLost() && byKeyboard())) return;
+      goToPage();
+      lent.current = document.activeElement;
+    } else if (open && byKeyboard() && (focusIsLost() || now === lent.current)) goToSidebar();
+  }, [slide, open, shown]);
+}
+
 /** `edge`: whether the hidden sidebar comes out at the window's edge (not in focus mode, which leaves only the page). */
 export function SidebarDock({ open, edge }: { open: boolean; edge: boolean }) {
   const width = usePrefs((s) => s.sidebarWidth);
   const dock = useRef<HTMLDivElement>(null);
   const { over, slide, come, stay, leave } = useOverPage(open, edge);
   const shown = open || over;
+  useKeysAlong(slide, open, shown);
   // A browser tab's page, which is drawn over everything, steps aside for it.
   useOccludes(over, () => (slide.current ? boxOf(slide.current.getBoundingClientRect()) : null));
   // A new project's name is typed in it.

@@ -15,6 +15,8 @@ export const JOURNAL_DELAY = 400;
 export interface Offer {
   entry: JournalEntry;
   fileChanged: boolean;
+  /** Where in the journal it is. */
+  key: string;
 }
 
 /** The journal a host uses: its own, else the page's IndexedDB, else none. */
@@ -22,17 +24,50 @@ export function journalOf(host: Pick<SlidesHost, "recovery">): RecoveryJournal |
   return host.recovery ?? indexedDbJournal();
 }
 
-/** What names this deck in the journal: where the host keeps it, else its id. */
+/**
+ * What names this deck in the journal: where the host keeps it, else its id. Two vaults may both have a `slides/talk.deck`, and the journal is
+ * the computer's, not the vault's: the host's own name for itself goes in front.
+ */
 export function keyOf(session: EditorSession): string {
-  return session.host.deckPath ?? session.deck.id;
+  const { recoveryName } = session.host;
+  return recoveryName ? `${recoveryName}\n${plainKey(session)}` : plainKey(session);
+}
+
+/** The name without the vault, as older versions wrote it. */
+const plainKey = (session: EditorSession): string => session.host.deckPath ?? session.deck.id;
+
+/** Where edits wait that were answered with "Not now": out of the way of the new ones, and offered again. */
+const laterKey = (session: EditorSession): string => `${keyOf(session)}\nlater`;
+
+/** An entry that an older version kept without the name of the vault moves under it, if it is this very deck and not one of the same path in another vault. */
+async function adoptOld(session: EditorSession, journal: RecoveryJournal): Promise<void> {
+  const [key, old] = [keyOf(session), plainKey(session)];
+  if (key === old || (await journal.read(key))) return;
+  const entry = await journal.read(old);
+  if (!entry) return;
+  let id: string;
+  try {
+    id = readDeck(entry.text).id;
+  } catch {
+    return;
+  }
+  if (session.ended || id !== session.deck.id) return;
+  await journal.write(key, entry);
+  await journal.clear(old);
 }
 
 /**
  * Looks in the journal for edits that were never saved. What it holds is newer than the file by construction: the journal is emptied when a
- * save succeeds, so an entry that is left is a change the file never got. An entry equal to the deck as opened, or one that cannot be read, is not offered.
+ * save succeeds, so an entry that is left is a change the file never got. An entry equal to the deck as opened, or one that cannot be read, is
+ * not offered. The newest edits come first, and those put off before are asked about again when there are none newer.
  */
 export async function detect(session: EditorSession, journal: RecoveryJournal): Promise<Offer | null> {
-  const key = keyOf(session);
+  await adoptOld(session, journal).catch(() => undefined);
+  if (session.ended) return null;
+  return (await detectAt(session, journal, keyOf(session))) ?? (session.ended ? null : detectAt(session, journal, laterKey(session)));
+}
+
+async function detectAt(session: EditorSession, journal: RecoveryJournal, key: string): Promise<Offer | null> {
   const entry = await journal.read(key).catch(() => null);
   // The deck may have been closed while the journal was read: there is nothing left to compare with, and the entry waits for the next opening.
   if (!entry || session.ended) return null;
@@ -47,7 +82,26 @@ export async function detect(session: EditorSession, journal: RecoveryJournal): 
     await journal.keepAside(key).catch(() => undefined);
     return null;
   }
-  return { entry, fileChanged: entry.base !== hashText(current) };
+  return { entry, fileChanged: entry.base !== hashText(current), key };
+}
+
+/**
+ * "Not now": the edits on offer move aside, to be offered the next time, so that what is done from here on can be kept as well. Answers whether they
+ * are safe there; if not, nothing may be written in their place.
+ */
+export async function postpone(session: EditorSession, journal: RecoveryJournal, offer: Offer): Promise<boolean> {
+  const later = laterKey(session);
+  if (offer.key === later) return true;
+  try {
+    // What was put off before is not lost for it: it goes where turned-down edits are kept.
+    if (await journal.read(later)) await journal.keepAside(later);
+    await journal.write(later, offer.entry);
+    if ((await journal.read(later))?.text !== offer.entry.text) return false;
+    await journal.clear(offer.key);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Writes the deck to the journal while it has unsaved edits, and empties the journal when it is saved. Answers how to stop: what is still waiting to be written is written then. */
@@ -113,7 +167,7 @@ export function followToTheEnd(session: EditorSession, journal: RecoveryJournal)
 }
 
 /** Brings the journal's edits back as the deck, as one step of undo that is saved like any change. Answers whether it worked. */
-export function recover(session: EditorSession, offer: Offer): boolean {
+export function recover(session: EditorSession, offer: Offer, journal: RecoveryJournal): boolean {
   let deck: Deck;
   try {
     deck = readDeck(offer.entry.text);
@@ -122,11 +176,14 @@ export function recover(session: EditorSession, offer: Offer): boolean {
   }
   const done = session.run(() => session.core.apply("replace_deck", { deck }));
   if (!done) return false;
-  void session.flush();
+  // What was left for later is let go once it is in the file.
+  void session.flush().then(() => {
+    if (offer.key !== keyOf(session) && !session.unsaved) void journal.clear(offer.key).catch(() => undefined);
+  });
   return true;
 }
 
 /** Turns the recovery down. The edits are kept aside in the journal's own store (the last ones only), never in the vault, and are not offered again. */
-export async function discard(session: EditorSession, journal: RecoveryJournal): Promise<void> {
-  await journal.keepAside(keyOf(session)).catch(() => undefined);
+export async function discard(session: EditorSession, journal: RecoveryJournal, offer?: Offer): Promise<void> {
+  await journal.keepAside(offer?.key ?? keyOf(session)).catch(() => undefined);
 }

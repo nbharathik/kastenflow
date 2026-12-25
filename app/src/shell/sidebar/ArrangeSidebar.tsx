@@ -4,9 +4,10 @@
 
 import "./sidebar.css";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
 import { useBrowserOn } from "../../features/browser/prefs";
+import { Popup } from "../../features/pages/page/Popup";
 import { useReview } from "../../features/review/store";
 import { usePrefs } from "../../features/workspace/prefs";
 import { moved } from "../../features/workspace/project-order";
@@ -19,6 +20,7 @@ import type { IconName } from "../../ui/icons";
 import { availableNav, pin, pinnedIds, unpin } from "../nav";
 import { arrangedSections, isOff, moveSection, switchSection, type SectionId } from "./sections";
 import { startReorder } from "./reorder";
+import { showPart } from "./show-part";
 
 interface Entry {
   id: string;
@@ -131,8 +133,14 @@ function Views() {
     <OrderList
       label="Views in the sidebar"
       entries={entries}
-      onSwitch={(id, on) => set({ navPinned: on ? pin(pinned, id) : unpin(pinned, id) })}
-      onMove={(id, to) => set({ navPinned: putAt(pinned, id, to) })}
+      onSwitch={(id, on) => {
+        set({ navPinned: on ? pin(pinned, id) : unpin(pinned, id) });
+        if (on) showPart(id);
+      }}
+      onMove={(id, to) => {
+        set({ navPinned: putAt(pinned, id, to) });
+        showPart(id);
+      }}
       onHold={() => () => set({ navPinned: saved })}
     />
   );
@@ -149,8 +157,14 @@ function Sections() {
       label="Sections in the sidebar"
       // The browser preview has no Studios.
       entries={all.filter((s) => s.id !== "Studios" || inTauri()).map(({ id, icon, hint }) => ({ id, label: id, icon, hint, on: !isOff(off, id), moves: true }))}
-      onSwitch={(id, on) => set({ sidebarOff: switchSection(off, id as SectionId, on) })}
-      onMove={(id, to) => set({ sidebarSections: moveSection(saved, ids.indexOf(id as SectionId), ids.indexOf(to as SectionId)) })}
+      onSwitch={(id, on) => {
+        set({ sidebarOff: switchSection(off, id as SectionId, on) });
+        if (on) showPart(id);
+      }}
+      onMove={(id, to) => {
+        set({ sidebarSections: moveSection(saved, ids.indexOf(id as SectionId), ids.indexOf(to as SectionId)) });
+        showPart(id);
+      }}
       onHold={() => () => set({ sidebarSections: saved })}
     />
   );
@@ -161,10 +175,12 @@ export function useUsualSidebar(): boolean {
   return usePrefs((s) => s.navPinned === null && s.sidebarSections === null && s.sidebarOff === null);
 }
 
+export const resetSidebar = (): void => usePrefs.getState().set({ navPinned: null, sidebarSections: null, sidebarOff: null });
+
 export function ResetSidebar() {
   const usual = useUsualSidebar();
   return (
-    <Button size="sm" icon="undo" disabled={usual} onClick={() => usePrefs.getState().set({ navPinned: null, sidebarSections: null, sidebarOff: null })}>
+    <Button size="sm" icon="undo" disabled={usual} onClick={resetSidebar}>
       Reset to the usual
     </Button>
   );
@@ -179,5 +195,17 @@ export function ArrangeSidebar() {
       <h3 className="side-arrange-head">Views</h3>
       <Views />
     </div>
+  );
+}
+
+/** "Customize sidebar", over the line under the pages that opens it. */
+export function CustomizePanel({ anchor, onClose }: { anchor: RefObject<HTMLElement | null>; onClose(): void }) {
+  return (
+    <Popup label="Customize sidebar" anchor={anchor} onClose={onClose} className="side-customize-panel">
+      <ArrangeSidebar />
+      <div className="side-arrange-foot">
+        <ResetSidebar />
+      </div>
+    </Popup>
   );
 }

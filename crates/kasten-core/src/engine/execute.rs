@@ -4,7 +4,6 @@
 
 use serde_json::{Value, json};
 
-use super::agent_counts::Did;
 use super::{Change, Kasten, NoteRef};
 use crate::agent::AgentOp;
 use crate::atomic::{create_atomic, write_atomic};
@@ -154,8 +153,6 @@ impl Kasten {
             } => json!({ "section": self.group_on_board(actor, board, nodes, label, now)? }),
             AgentOp::BoardChanges { board, changes, .. } => {
                 let applied = self.board_apply(actor, board, changes, now)?;
-                let gone = Did::TookOffCards(crate::board::removed_by(changes));
-                self.count(actor, &gone, now.millis);
                 json!({ "made": applied.made, "nodes": applied.board.nodes.len() })
             }
             AgentOp::EditDeck { .. } | AgentOp::CreateDeck { .. } => {
@@ -187,7 +184,8 @@ impl Kasten {
             | AgentOp::ReorderChildren { .. }
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
-            | AgentOp::SetTagViews { .. } => self.structure_execute(actor, op, now)?,
+            | AgentOp::SetTagViews { .. }
+            | AgentOp::RenameTag { .. } => self.structure_execute(actor, op, now)?,
             AgentOp::SetViewOrder { .. } => self.view_order_execute(actor, op, now)?,
             AgentOp::DuplicateNote { .. }
             | AgentOp::RestoreNote { .. }
@@ -204,6 +202,9 @@ impl Kasten {
             | AgentOp::MoveDiagram { .. }
             | AgentOp::DuplicateDiagram { .. }
             | AgentOp::UndoSession { .. } => self.parity_execute(actor, op, now)?,
+            AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => {
+                self.reshape_execute(actor, op, now)?
+            }
             AgentOp::SaveProjectSetup { .. } => self.setup_save_execute(actor, op, now)?,
         })
     }

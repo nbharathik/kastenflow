@@ -117,11 +117,11 @@
     padding-bottom: 4px;
   }
 
-  /* Text in the field that is no day: said in the panel, and seen after it closed. */
+  /* Text left in the field that is no day, and so was not saved: over the look its place gives it, which may hide a border. */
   input.is-unread {
-    color: var(--color-danger);
-    text-decoration: underline wavy;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 3px;
+    color: var(--color-danger) !important;
+  }
+  input.is-unread:not(:focus) {
+    box-shadow: inset 0 0 0 1px var(--color-danger) !important;
   }
 }

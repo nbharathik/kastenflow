@@ -39,6 +39,7 @@ mod presenter_choice;
 mod presenter_move;
 mod presenter_screen;
 mod programs;
+mod publish;
 mod rehearsals;
 mod reveal;
 mod runtime;
@@ -147,6 +148,7 @@ pub fn run() {
         .manage(plugins::Payloads::default())
         .manage(smart::Runtime::default())
         .manage(commands::imports::ImportStop::default())
+        .manage(drops::Drops::default())
         // The vault's own files, to the windows that show them. Left to Tauri, every web view would
         // be answered, a page in the browser tab among them.
         .register_asynchronous_uri_scheme_protocol(vault_files::SCHEME, vault_files::handler)

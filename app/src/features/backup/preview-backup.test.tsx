@@ -18,7 +18,7 @@ describe("backup in the browser preview", () => {
   it("shows the ways the desktop app backs up", () => {
     render(<PreviewBackup Row={Row} />);
     expect(screen.getByRole("region", { name: "Back up to GitHub" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Backup remote" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Back up to another git host" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Backup files" }).textContent).toContain("Not encrypted");
   });
 

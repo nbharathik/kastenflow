@@ -6,9 +6,14 @@ import { INK_KEYS, type KeyRow, LEAVE_KEY, SHOW_KEYS, TIMER_KEYS } from "./runti
 import "./slide-picker.css";
 
 /** The size of the notes is the presenter's own. */
-const NOTES_KEYS: readonly KeyRow[] = [["Ctrl +  Ctrl −", "Larger and smaller notes"]];
+const NOTES_KEYS: readonly KeyRow[] = [
+  ["+  −", "Larger and smaller notes"],
+  ["D", "Notes scroll by themselves"],
+];
 /** What the show itself has to do. */
 const OF_THE_SHOW = new Set(["White screen", "Full screen"]);
+/** The notes are in this window already. */
+const NOT_HERE = new Set(["Your notes on this screen"]);
 
 export interface KeyListProps {
   /** The view can draw on the slide. */
@@ -21,10 +26,10 @@ export interface KeyListProps {
 export function KeyList({ ink, show, onClose }: KeyListProps): JSX.Element {
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => close.current?.focus({ preventScroll: true }), []);
-  const rows = [...SHOW_KEYS.filter(([, what]) => show || !OF_THE_SHOW.has(what)), ...(ink ? INK_KEYS : []), ...TIMER_KEYS, ...NOTES_KEYS, LEAVE_KEY];
+  const rows = [...SHOW_KEYS.filter(([, what]) => show || !OF_THE_SHOW.has(what)), ...(ink ? INK_KEYS.filter(([, what]) => !NOT_HERE.has(what)) : []), ...TIMER_KEYS, ...NOTES_KEYS, LEAVE_KEY];
   return (
-    <div className="ks-pv-overview" role="dialog" aria-label="Keyboard shortcuts">
-      <div className="ks-pv-overview-head">
+    <div className="ks-pv-dark ks-pv-over" role="dialog" aria-label="Keyboard shortcuts">
+      <div className="ks-pv-over-head">
         <h2 className="ks-pv-heading">Keys</h2>
         <button ref={close} type="button" className="ks-pv-button is-small" onClick={onClose}>
           Close

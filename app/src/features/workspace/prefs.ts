@@ -8,6 +8,7 @@ import { create } from "zustand";
 import { applyMotion, MOTION_PREFS, type MotionPref } from "../../lib/motion";
 import { clampKeep, KEEP_DEFAULT } from "../../shell/keep-alive";
 import { applyAgentTint } from "./agent-tint";
+import { applyEasyRead, EASY_READ, readEasyRead, type EasyRead } from "./easy-read";
 import { isOpens, type Opens } from "./opens";
 import { upToDate } from "./prefs-version";
 import { names } from "./saved";
@@ -28,7 +29,7 @@ export const TEXT_SIZES: readonly TextSize[] = ["small", "normal", "large", "xl"
 export type Density = "comfortable" | "compact";
 export const DENSITIES: readonly Density[] = ["comfortable", "compact"];
 
-interface Stored extends VaultLists {
+interface Stored extends VaultLists, EasyRead {
   font: PageFont;
   /** The size of page text, for every page that does not set its own. */
   textSize: TextSize;
@@ -90,6 +91,8 @@ interface Stored extends VaultLists {
   statusBar: boolean;
   /** The row of tabs is left out while there is one tab in one pane. */
   hideOneTab: boolean;
+  /** The sidebar is out of sight while a deck fills the window. */
+  hideSidebarInDecks: boolean;
   /** How close together the sidebar's rows stand, and those of lists, tables and pages. */
   sidebarDensity: Density;
   contentDensity: Density;
@@ -159,6 +162,7 @@ const KEY = "kasten.prefs";
 /** What a window starts with. Changing one of these reaches people who already use the app only with a move in `prefs-version.ts`. */
 const DEFAULTS: Stored = {
   ...NO_LISTS,
+  ...EASY_READ,
   font: "default",
   textSize: "normal",
   pageWidth: "normal",
@@ -191,6 +195,7 @@ const DEFAULTS: Stored = {
   singleKeys: true,
   statusBar: false,
   hideOneTab: false,
+  hideSidebarInDecks: true,
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
 };
@@ -218,6 +223,7 @@ function load(): Stored {
       ...saved,
       // The open vault brings its own.
       ...NO_LISTS,
+      ...readEasyRead(saved),
       accent,
       textSize,
       pageWidth,
@@ -248,6 +254,7 @@ function load(): Stored {
       singleKeys: saved.singleKeys !== false,
       statusBar: saved.statusBar === true,
       hideOneTab: saved.hideOneTab === true,
+      hideSidebarInDecks: saved.hideSidebarInDecks !== false,
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
     };
@@ -276,6 +283,7 @@ export const usePrefs = create<PrefsState>()((set, get) => {
     if (patch.keepTabs !== undefined) set({ keepTabs: clampKeep(patch.keepTabs) });
     if (patch.agentTint !== undefined) applyAgentTint(patch.agentTint);
     if (patch.sidebarDensity || patch.contentDensity) applyDensity(get());
+    if (Object.keys(patch).some((key) => key in EASY_READ)) applyEasyRead(get());
     const lists = listsIn(patch);
     if (Object.keys(lists).length > 0) keep(lists);
     save(get());
@@ -283,6 +291,7 @@ export const usePrefs = create<PrefsState>()((set, get) => {
   const stored = load();
   applyAgentTint(stored.agentTint);
   applyDensity(stored);
+  applyEasyRead(stored);
   return {
     ...stored,
     theme: loadTheme(),

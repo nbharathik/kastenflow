@@ -11,11 +11,11 @@ beforeAll(() => void vi.stubGlobal("ClipboardEvent", class extends Event {}));
 afterAll(() => vi.unstubAllGlobals());
 afterEach(cleanup);
 
-async function open(body: string) {
+async function open(body: string, pageKey?: string) {
   const onChange = vi.fn<(body: string) => void>();
   let ready = false;
   const onArriving = vi.fn<(arriving: boolean) => void>();
-  const page = render(<PageEditor body={body} onChange={onChange} onArriving={onArriving} onReady={(handle) => (ready = handle !== null)} />);
+  const page = render(<PageEditor body={body} pageKey={pageKey} onChange={onChange} onArriving={onArriving} onReady={(handle) => (ready = handle !== null)} />);
   await vi.waitFor(() => expect(ready).toBe(true));
   const paste = (data: Record<string, string>) => {
     const editor = page.container.querySelector(".ProseMirror")!;
@@ -56,6 +56,16 @@ describe("a page left while a large paste goes in", () => {
     paste({ "text/plain": lines.join("\n\n") });
     page.unmount();
     expect(onArriving.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("has all of it when the page comes back", async () => {
+    const { page, onChange, paste } = await open("Before.\n", "a-page");
+    paste({ "text/plain": lines.join("\n\n") });
+    page.unmount();
+    const left = onChange.mock.lastCall![0];
+    const again = await open(left, "a-page");
+    const shown = again.page.container.querySelector(".ProseMirror")!.textContent;
+    expect(lines.filter((line) => !shown.includes(line))).toEqual([]);
   });
 
   it("hands over all of a formatted text when the page is loaded again", async () => {

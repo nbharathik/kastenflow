@@ -1,4 +1,4 @@
-// Settings → Search by meaning: which OpenAI-compatible provider and model
+// Settings → AI → Search by meaning: which OpenAI-compatible provider and model
 // make notes' vectors (kept in the vault's config, ai.embeddings), and
 // making them, with how far it got. The vectors stay on this computer in
 // .kasten/cache; each note's text goes to the provider chosen to make one.
@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 
 import { Button } from "../../ui/Button";
 import { useChat } from "../chat/store";
+import { useGone } from "../../lib/use-gone";
+import { useDraft } from "../workspace/views/settings/drafts";
 import { Group, Note, Row } from "../workspace/views/settings/parts";
 import { useWorkspace } from "../workspace/store";
 import { meaningApi, type MeaningApi, type MeaningStatus } from "./client";
@@ -25,6 +27,8 @@ export function MeaningSettings({ api = meaningApi }: { api?: MeaningApi }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const available = api.available();
+  const gone = useGone();
+  useDraft(status !== null && (provider !== (status.provider ?? "") || (provider !== "" && model !== (status.model ?? DEFAULT_MODEL))));
 
   useEffect(() => {
     if (!available) return;
@@ -49,7 +53,7 @@ export function MeaningSettings({ api = meaningApi }: { api?: MeaningApi }) {
   }
 
   const makers = (providers ?? []).filter((p) => p.kind === "openai");
-  const save = async () => {
+  const save = async (provider: string) => {
     if (!client) return;
     setProblem(null);
     try {
@@ -65,8 +69,11 @@ export function MeaningSettings({ api = meaningApi }: { api?: MeaningApi }) {
     setProblem(null);
     setStatus((s) => (s ? { ...s, running: true } : s));
     try {
-      setStatus(await api.make());
+      const made = await api.make();
+      setStatus(made);
+      if (gone()) useWorkspace.getState().toast(`Search by meaning is ready: ${made.done} of ${made.total} notes have a vector`);
     } catch (err) {
+      if (gone()) useWorkspace.getState().toast(message(err), "failed");
       setProblem(message(err));
       setStatus(await api.status().catch(() => null));
     } finally {
@@ -78,7 +85,14 @@ export function MeaningSettings({ api = meaningApi }: { api?: MeaningApi }) {
   const shown = progress ?? status;
   return (
     <Group title="Search by meaning">
-      <Row id="search.provider" detail={makers.length ? undefined : "Add an OpenAI-compatible provider under AI providers first"}>
+      <Row
+        id="search.provider"
+        modified={Boolean(status?.provider)}
+        onReset={() => {
+          setProvider("");
+          return save("");
+        }}
+        detail={makers.length ? undefined : "Add an OpenAI-compatible provider under AI providers first"}>
         <select aria-label="Provider for search by meaning" className="ui-field kasten-set-select" value={provider} onChange={(e) => setProvider(e.target.value)}>
           <option value="">None</option>
           {makers.map((p) => (
@@ -91,7 +105,7 @@ export function MeaningSettings({ api = meaningApi }: { api?: MeaningApi }) {
       <Row id="search.model">
         <div className="flex gap-2">
           <input aria-label="Embedding model" className="ui-field w-56" value={model} onChange={(e) => setModel(e.target.value)} spellCheck={false} />
-          <Button size="sm" icon="check" onClick={() => void save()}>
+          <Button size="sm" icon="check" onClick={() => void save(provider)}>
             Save
           </Button>
         </div>

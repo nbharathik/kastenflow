@@ -139,21 +139,30 @@ impl Index {
         let key = path_key(path);
         let mut stmt = self.conn.prepare_cached(
             "SELECT n.path, n.title, n.icon, l.context, l.target, n.project FROM links l JOIN notes n ON n.num = l.num
-             WHERE l.target IN (?1, ?2, ?3) AND n.kind NOT IN ('template', 'ai-action') AND n.path != ?4
+             WHERE l.target IN (?1, ?2, ?3, ?5) AND n.kind NOT IN ('template', 'ai-action') AND n.path != ?4
              ORDER BY n.modified DESC, l.line",
         )?;
-        let rows = stmt.query_map(params![title, key, format!("{key}.md"), path], |r| {
-            Ok((
-                Backlink {
-                    path: r.get(0)?,
-                    title: r.get(1)?,
-                    icon: r.get(2)?,
-                    snippet: r.get(3)?,
-                },
-                r.get::<_, String>(4)?,
-                r.get::<_, Option<String>>(5)?,
-            ))
-        })?;
+        let rows = stmt.query_map(
+            params![
+                title,
+                key,
+                format!("{key}.md"),
+                path,
+                format!("{key}.markdown")
+            ],
+            |r| {
+                Ok((
+                    Backlink {
+                        path: r.get(0)?,
+                        title: r.get(1)?,
+                        icon: r.get(2)?,
+                        snippet: r.get(3)?,
+                    },
+                    r.get::<_, String>(4)?,
+                    r.get::<_, Option<String>>(5)?,
+                ))
+            },
+        )?;
         let rows: Vec<(Backlink, String, Option<String>)> =
             rows.collect::<std::result::Result<_, _>>()?;
         // Only a shared title needs working out which note a link means.

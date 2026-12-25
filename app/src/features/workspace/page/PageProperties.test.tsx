@@ -39,6 +39,7 @@ describe("properties under the title", () => {
   it("shows tags, the tag's typed properties and the others, and saves an edit", async () => {
     await open("library/draft.md");
     const props = screen.getByRole("region", { name: "Properties" });
+    fireEvent.click(within(props).getByRole("button", { name: "Unfold properties" }));
     expect(within(props).getByRole("button", { name: "Remove tag paper" })).toBeTruthy();
     const status = (await within(props).findByRole("combobox", { name: "status" })) as HTMLSelectElement;
     expect(status.value).toBe("Idea");

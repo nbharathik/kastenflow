@@ -51,7 +51,7 @@ describe("saved settings and new defaults", () => {
     expect(opens(prefs)).toEqual(["full", false]);
     // Only the version is saved: there was nothing to move.
     expect(saved()).toBeNull();
-    expect(localStorage.getItem(VERSION)).toBe("2");
+    expect(localStorage.getItem(VERSION)).toBe("3");
     prefs.getState().set({ peekMode: "center", rightReplaces: true });
     expect(opens(await start())).toEqual(["center", true]);
   });
@@ -69,11 +69,31 @@ describe("saved settings and new defaults", () => {
     expect((await start()).getState().statusBar).toBe(true);
   });
 
+  it("knows a window 1.2.5 was used in, though it saved no settings and no version", async () => {
+    // What 1.2.5 leaves behind when nothing was ever changed in Settings.
+    localStorage.setItem("kasten.layout", JSON.stringify({ layout: null, stack: [], stackOpen: false }));
+    localStorage.setItem("kasten.theme", "dark");
+    const { statusBar, propsFold } = (await start()).getState();
+    expect([statusBar, propsFold]).toEqual([true, "auto"]);
+    expect(opens(await start())).toEqual(["full", false]);
+  });
+
   it("folds the properties of a new installation, and leaves them as they were for whoever used the app before", async () => {
     expect((await start()).getState().propsFold).toBe("folded");
     localStorage.clear();
     localStorage.setItem(VERSION, "1");
     expect((await start()).getState().propsFold).toBe("auto");
+  });
+
+  it("adds Slides once to the usual views of then, and leaves arranged ones alone", async () => {
+    const views = async () => (await start()).getState().navPinned;
+    localStorage.setItem(KEY, JSON.stringify({ ...FROM_125, navPinned: ["inbox", "journal", "tasks", "calendar"] }));
+    expect(await views()).toEqual(["inbox", "journal", "tasks", "calendar", "slides"]);
+    (await start()).getState().set({ navPinned: ["inbox", "journal", "tasks", "calendar"] });
+    expect(await views()).toHaveLength(4);
+    localStorage.clear();
+    localStorage.setItem(KEY, JSON.stringify({ ...FROM_125, navPinned: ["inbox", "tasks"] }));
+    expect(await views()).toEqual(["inbox", "tasks"]);
   });
 
   it("starts from the defaults when the saved settings are broken, and leaves a newer version's number alone", async () => {

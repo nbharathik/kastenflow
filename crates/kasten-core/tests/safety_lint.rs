@@ -91,6 +91,16 @@ const RULES: &[Rule] = &[
                 "a half-built restore in the hidden folder Kasten made for it",
             ),
             (
+                "crates/kasten-core/src/history/renew.rs",
+                1,
+                "the folder in the local cache a history from the backup was fetched into, once it took its place or could not",
+            ),
+            (
+                "crates/kasten-core/src/history/packing.rs",
+                2,
+                "the folder in the local cache a pack of the history was made in: this run's, or one a stopped run left",
+            ),
+            (
                 "crates/kasten-core/src/engine/stage/mod.rs",
                 1,
                 "a chat's staged changes in the local cache, never vault content",
@@ -192,7 +202,7 @@ const RULES: &[Rule] = &[
                 "a file the backup's history removed, only while it holds what this vault's last commit does, so history keeps it",
             ),
             (
-                "crates/kasten-core/src/engine/undo.rs",
+                "crates/kasten-core/src/engine/undo_steps.rs",
                 1,
                 "a file the undone commit made and nothing changed since; its text stays in that commit",
             ),
@@ -207,6 +217,16 @@ const RULES: &[Rule] = &[
                 "lock files Kasten made",
             ),
             (
+                "crates/kasten-core/src/history/packing.rs",
+                2,
+                "git's small file of one version, once a pack in .git holds the same version and was read back whole (the second is the retry for a read-only file on Windows): no version goes",
+            ),
+            (
+                "crates/kasten-core/src/engine/away.rs",
+                1,
+                "Kasten's note in the cache of the pages whose entry is not made yet, once none is left",
+            ),
+            (
                 "crates/kasten-core/src/in_use.rs",
                 4,
                 "the retry for a file another program has open: it deletes nothing by itself, and each of its callers is in this list",
@@ -215,6 +235,16 @@ const RULES: &[Rule] = &[
                 "crates/kasten-core/src/rollback.rs",
                 1,
                 "a file the failed op itself made",
+            ),
+            (
+                "crates/kasten-mcp/src/setup_files.rs",
+                1,
+                "the copy written beside an AI app's settings file, when putting it in place failed",
+            ),
+            (
+                "crates/kasten-core/src/underway.rs",
+                3,
+                "the notes of a change under way in Kasten's own cache, once it is done; and a file an agent's change or a batch had just made when its program was ended, in no commit and only while it still holds exactly what that change wrote",
             ),
             (
                 "app/src-tauri/src/plugins/clean.rs",

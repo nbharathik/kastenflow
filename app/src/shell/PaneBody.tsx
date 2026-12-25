@@ -94,7 +94,7 @@ export function PaneBody({ tab, fadeOnMount }: PaneBodyProps) {
   useViewEnter(scroller, tab.place.view === "journal" ? placeIn(tab.id, { view: "journal" }) : place, fadeOnMount);
   usePauseWhenHidden(scroller);
   const remember = useFocusMemory(scroller);
-  useFocusOnOpen(scroller, place, tab.place.view === "page", fadeOnMount);
+  useFocusOnOpen(scroller, place, tab.place.view === "page" || tab.place.view === "journal", fadeOnMount);
   return (
     <div
       ref={scroller}

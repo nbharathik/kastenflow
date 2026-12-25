@@ -87,7 +87,7 @@ impl Kasten {
         }
         let note = op
             .path()
-            .filter(|p| p.ends_with(".md"))
+            .filter(|p| crate::note_name::is_note(p))
             .map(|p| self.vault.read(p))
             .transpose()?;
         let target = match (&note, op.path()) {
@@ -220,7 +220,8 @@ impl Kasten {
             | AgentOp::ReorderChildren { .. }
             | AgentOp::CreateProject { .. }
             | AgentOp::SetProjectState { .. }
-            | AgentOp::SetTagViews { .. } => (None, None, self.structure_words(op, &title)),
+            | AgentOp::SetTagViews { .. }
+            | AgentOp::RenameTag { .. } => (None, None, self.structure_words(op, &title)),
             AgentOp::SetViewOrder { .. } => (None, None, self.view_order_words(op)),
             AgentOp::DuplicateNote { .. }
             | AgentOp::RestoreNote { .. }
@@ -237,6 +238,9 @@ impl Kasten {
             | AgentOp::MoveDiagram { .. }
             | AgentOp::DuplicateDiagram { .. }
             | AgentOp::UndoSession { .. } => (None, None, self.parity_words(op, &title)),
+            AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => {
+                (None, None, self.reshape_words(op, &title))
+            }
             AgentOp::SaveProjectSetup { .. } => (None, None, self.setup_save_words(op)),
             AgentOp::CreateBoard { title, .. } => {
                 (None, None, format!("Create the board “{title}”"))

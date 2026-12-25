@@ -130,7 +130,7 @@ fn board_title(path: &str, canvas: Option<&Canvas>) -> String {
 /// What the file a card shows is called: a note's title, a nested board's or
 /// a deck's title, or another file's name. None when the file is not in the vault.
 pub fn file_title(vault: &Vault, file: &str) -> Option<String> {
-    if file.ends_with(".md") {
+    if crate::note_name::is_note(file) {
         return vault.read(file).ok().map(|note| note.meta.title);
     }
     if !plain(file) || !vault.root().join(file).is_file() {

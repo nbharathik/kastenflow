@@ -17,7 +17,15 @@ const MOVES: readonly ((saved: Saved) => Saved)[] = [
   // The status bar is a setting, off to begin with. Whoever had it keeps it.
   // Properties begin folded to one line: whoever never chose keeps "auto".
   (saved) => ({ propsFold: "auto", ...saved, statusBar: true }),
+  // Slides stands among the sidebar's views. A list that is the usual one of
+  // then gets it once; one that somebody arranged stays as it is.
+  (saved) => (String(saved.navPinned) === "inbox,journal,tasks,calendar" ? { ...saved, navPinned: ["inbox", "journal", "tasks", "calendar", "slides"] } : saved),
 ];
+
+/** What every version has kept of a window that was used: its tabs, and the
+ * pages opened last. Versions before the first move saved no number. */
+const USED = ["kasten.layout", "kasten.recent"];
+const usedBefore = (): boolean => USED.some((key) => localStorage.getItem(key) !== null);
 
 /** The settings saved under `key`, brought up to date: the moves they have
  * not had yet are made and saved. A window of the first start has nothing to
@@ -28,7 +36,7 @@ export function upToDate(key: string): Saved {
   const own = readSaved(key);
   const made = Number(localStorage.getItem(KEY)) || 0;
   if (made >= MOVES.length) return own ?? {};
-  const saved = own ?? (made > 0 ? {} : null);
+  const saved = own ?? (made > 0 || usedBefore() ? {} : null);
   const moved = saved && MOVES.slice(made).reduce((settings, move) => move(settings), saved);
   try {
     // The settings first: if they cannot be saved, the moves are made again next time.

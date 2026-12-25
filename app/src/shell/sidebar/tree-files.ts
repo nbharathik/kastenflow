@@ -27,7 +27,7 @@ export function useTreeFiles(): readonly FileList[] {
   const plugins = usePluginsVersion();
   const off = usePluginOff("diagrams");
   const [heard, hear] = useReducer((n: number) => n + 1, 0);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the registry is read again when what is on changes
+  // `plugins` and `off`: the registry is read again when what is on changes
   const trees = useMemo(pluginTrees, [plugins, off]);
   useEffect(() => {
     const stops = trees.map((tree) => tree.subscribe(hear));
@@ -39,7 +39,7 @@ export function useTreeFiles(): readonly FileList[] {
       { kind: "decks", icon: "present", noun: "deck", files: decks },
       ...trees.map(({ kind, icon, noun, files }) => ({ kind, icon, noun, files: files() })),
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a plugin's files are read again when it says that they changed
+    // `heard`: a plugin's files are read again when it says that they changed
     [boards, decks, trees, heard],
   );
 }

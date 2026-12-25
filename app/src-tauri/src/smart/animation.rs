@@ -102,10 +102,10 @@ mod tests {
             assert!(page.contains("script-src 'nonce-{nonce}'"));
             assert!(!page.contains("script-src 'unsafe-inline'"));
         }
-        assert_eq!(
-            inner.matches("<script").count(),
-            inner.matches("<script nonce=\"{nonce}\">").count()
-        );
+        // Counted in the page as written: the code of a script may speak of one.
+        let scripts = FRAME.matches("<script").count();
+        assert_eq!(FRAME.matches("<script nonce=\"{nonce}\"").count(), scripts);
+        assert_eq!(inner.matches("<script nonce=\"{nonce}\">").count(), scripts);
         for (name, code) in SCRIPTS {
             assert!(!code.contains("{nonce}"), "{name}");
         }

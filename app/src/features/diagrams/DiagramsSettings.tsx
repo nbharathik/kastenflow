@@ -6,7 +6,7 @@ import { Button } from "../../ui/Button";
 import { Group, Note, Row } from "../workspace/views/settings/parts";
 import { EDITOR_CREDIT, megabytes, useDiagramEditor } from "./editor";
 
-/** Settings → Diagrams: the optional diagram editor, installed on request, with the credit it is owed. Diagrams already in the vault
+/** Settings → Plugins → Diagrams: the optional diagram editor, installed on request, with the credit it is owed. Diagrams already in the vault
  * show as pictures without it. */
 export function DiagramsSettings() {
   const info = useDiagramEditor((s) => s.info);

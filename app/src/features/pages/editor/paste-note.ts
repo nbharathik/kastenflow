@@ -24,7 +24,7 @@ export const untold = (feed: Feed): Told => ({ feed, arrival: null, waiting: [],
 
 const notes = new WeakMap<EditorView, Arrivals<Node>>();
 /** The note that is open in `view`, which hears of the pastes into it. */
-export const openIn = (view: EditorView, note: Arrivals<Node>): void => void notes.set(view, note);
+export const hearsPastes = (view: EditorView, note: Arrivals<Node>): void => void notes.set(view, note);
 
 /** Tells the note of the blocks that just went in between `from` and `to`, and how to write what is still to come while `coming`. */
 export function tellNote(view: EditorView, told: Told, place: { from: number; seam: number; to: number }, coming: () => boolean): void {
