@@ -113,10 +113,9 @@ pub use engine::NewProject;
 pub use engine::PersonBatch;
 pub use engine::SkillChoice;
 pub use engine::SourceRenamed;
-pub use engine::tag_props;
 pub use engine::UndonePage;
+pub use engine::tag_props;
 pub use engine::{Activity, ActivityIndex};
-pub use engine::{AgentNow, AgentState, AgentsNow, Together};
 pub use engine::{
     AddedKit, BACKUP_FILES_KEPT, BackupFile, BackupFileRecord, BackupFileStatus, BackupRecord,
     BoardApplied, BoardInfo, Brainstormed, ChangedFile, DeckInfo, Emptied, Idea, Kasten, KitInfo,
@@ -124,6 +123,7 @@ pub use engine::{
     Placed, Problem, QUIET_MS, Report, SessionInfo, Tick, UndoConflict, Undone, VaultRestore,
     computer_name, kits,
 };
+pub use engine::{AgentNow, AgentState, AgentsNow, Together};
 pub use engine::{
     AppliedSetup, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget,
     SetupThing, setups,

@@ -290,7 +290,7 @@ export function LibraryView({ onOpen }: LibraryViewProps) {
         )}
       </section>
 
-      {chosen.length > 0 && <BulkBar rows={chosen} shown={shown.length} tags={tags} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />}
+      <BulkBar rows={chosen} shown={shown.length} tagColors={tagColors} onSelectAll={selectAll} onClear={clear} onDone={done} />
       {saving && <SaveCollectionDialog saved={savedSearch(typed, filters)} onClose={() => setSaving(false)} />}
     </ViewFrame>
   );

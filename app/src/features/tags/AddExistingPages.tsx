@@ -7,7 +7,7 @@ import "../workspace/overlays/palette/field.css";
 import "../workspace/overlays/palette/picker.css";
 import "./tag-drop.css";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
@@ -28,11 +28,29 @@ export function candidates(notes: readonly NoteMeta[], tag: string, query: strin
 }
 
 export function AddExistingPages({ tag, onAdd, onClose }: { tag: string; onAdd(paths: string[]): void; onClose(): void }) {
+  const offer = useCallback((notes: readonly NoteMeta[], query: string) => candidates(notes, tag, query), [tag]);
+  return <PickPages label={`Add existing pages to #${tag}`} find={`Find pages to add to #${tag}`} none={`Every page is in #${tag} already`} offer={offer} onAdd={onAdd} onClose={onClose} />;
+}
+
+interface PickPagesProps {
+  label: string;
+  /** What the box asks for. */
+  find: string;
+  /** Said when there is no page to offer. */
+  none: string;
+  /** The pages for what is typed. */
+  offer(notes: readonly NoteMeta[], query: string): NoteMeta[];
+  onAdd(paths: string[]): void;
+  onClose(): void;
+}
+
+/** The list itself, for anything pages are added to. */
+export function PickPages({ label, find, none, offer, onAdd, onClose }: PickPagesProps) {
   const notes = useWorkspace((s) => s.notes);
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
   const [ticked, setTicked] = useState<readonly string[]>([]);
-  const rows = useMemo(() => candidates(notes, tag, query), [notes, tag, query]);
+  const rows = useMemo(() => offer(notes, query), [offer, notes, query]);
   const current = Math.min(at, Math.max(0, rows.length - 1));
 
   const toggle = (path: string) => setTicked((was) => (was.includes(path) ? was.filter((p) => p !== path) : [...was, path]));
@@ -44,12 +62,12 @@ export function AddExistingPages({ tag, onAdd, onClose }: { tag: string; onAdd(p
   };
 
   return (
-    <Modal plain label={`Add existing pages to #${tag}`} onClose={onClose} className="kasten-palette">
+    <Modal plain label={label} onClose={onClose} className="kasten-palette">
       <input
         autoFocus
         className="kasten-palette-input"
-        placeholder={`Find pages to add to #${tag}…`}
-        aria-label={`Find pages to add to #${tag}`}
+        placeholder={`${find}…`}
+        aria-label={find}
         aria-controls="kasten-add-pages"
         aria-activedescendant={rows.length > 0 ? `kasten-add-page-${current}` : undefined}
         value={query}
@@ -68,7 +86,7 @@ export function AddExistingPages({ tag, onAdd, onClose }: { tag: string; onAdd(p
         }}
       />
       <div id="kasten-add-pages" className="kasten-palette-list" role="listbox" aria-label="Pages" aria-multiselectable="true">
-        {rows.length === 0 && <p className="kasten-palette-empty">{query.trim() ? "No page matches" : "Every page is in #" + tag + " already"}</p>}
+        {rows.length === 0 && <p className="kasten-palette-empty">{query.trim() ? "No page matches" : none}</p>}
         {rows.map((note, i) => (
           <button
             key={note.path}

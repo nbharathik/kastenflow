@@ -1,6 +1,6 @@
 // What a view can filter by: for each kind of property the conditions that
 // make sense and what the value beside them is (a day, a choice, a note, a
-// number). Pure, unit tested; FilterForm draws it.
+// number). Pure, unit tested; bar/FilterPanel.tsx draws it.
 
 import { isDay } from "../../../lib/dates";
 import { dayWordOf } from "../../../lib/day-words";

@@ -11,7 +11,7 @@ use common::{NOW, dev_vault};
 use kasten_core::agent::{AgentOp, Session};
 use kasten_core::config_keys::{AgentMode, AgentsConfig};
 use kasten_core::history::Actor;
-use kasten_core::pages::{Block, BlockRef, PageStep};
+use kasten_core::pages::{Block, BlockRef, Kind, PageStep};
 use kasten_core::{Error, Kasten, Outcome};
 use serde_json::Value;
 
@@ -395,4 +395,55 @@ fn the_op_is_stored_in_proposals_as_json() {
     assert_eq!(serde_json::from_value::<AgentOp>(json).unwrap(), op);
     assert_eq!(op.name(), "edit_page");
     assert_eq!(op.path(), Some(PAGE));
+}
+
+/// A view of pages is a list of links between two comments: three blocks here,
+/// so an agent adds a page by changing the list, and the comments stay.
+#[test]
+fn a_view_of_pages_is_inserted_read_and_kept() {
+    let (t, k, s) = open_with("", "# Plan\n\nIntro.\n");
+    let view = "<!-- view gallery {\"name\":\"Reading\"} -->\n\n- [[One]]\n\n<!-- /view -->";
+    let intro = blocks(&k)[1].clone();
+    let step = PageStep::Insert {
+        after: Some(r(&intro)),
+        before: None,
+        at_end_of_heading: None,
+        markdown: view.into(),
+    };
+    done(k.agent_run(&s, &edit(vec![step]), NOW).unwrap());
+    assert!(text(&t).ends_with(&format!("---\n# Plan\n\nIntro.\n\n{view}\n")));
+
+    let now = blocks(&k);
+    let kinds: Vec<Kind> = now.iter().map(|b| b.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            Kind::Heading,
+            Kind::Paragraph,
+            Kind::Html,
+            Kind::List,
+            Kind::Html
+        ]
+    );
+    let more = replace(&now[3], "- [[One]]\n- [[Two]]");
+    done(k.agent_run(&s, &edit(vec![more]), NOW).unwrap());
+    let wanted = view.replace("[[One]]\n", "[[One]]\n- [[Two]]\n");
+    assert!(text(&t).ends_with(&format!("---\n# Plan\n\nIntro.\n\n{wanted}\n")));
+}
+
+/// The links in it are links as any other: a rename rewrites them, and the
+/// comments and the words beside them stay as they are.
+#[test]
+fn a_rename_follows_into_a_view_of_pages() {
+    let body = "<!--  view table {\"name\":\"Now\", \"x\":1.0} -->\n* [[Old name]] first\n* [[Other]]\n<!-- /view -->\n";
+    let (t, k, _s) = open_with("", body);
+    let old = "library/old-name.md";
+    fs::write(
+        t.vault.root().join(old),
+        "---\nid: OLDNAME\ntitle: Old name\ntype: page\n---\nWords\n",
+    )
+    .unwrap();
+    k.reindex().unwrap();
+    k.rename(&Actor::Human, old, "New name", NOW).unwrap();
+    assert!(text(&t).ends_with(&body.replace("Old name", "New name")));
 }
