@@ -9,7 +9,7 @@ export type ProjectSection = "summary" | "capture" | "todo" | "kanban" | "recent
 
 export const PROJECT_SECTIONS: readonly SectionDef<ProjectSection>[] = [
   { id: "summary", label: "Summary", icon: "gauge", hint: "What the project is, and how far along", wide: true },
-  { id: "capture", label: "Quick note", icon: "zap", hint: "Catch a thought as a card in this project", wide: true },
+  { id: "capture", label: "Quick note", icon: "zap", hint: "Write a short note in this project", wide: true },
   { id: "pages", label: "Pages", icon: "page", hint: "Every page in the project" },
   { id: "boards", label: "Whiteboards", icon: "board", hint: "The project's whiteboards" },
   { id: "decks", label: "Decks", icon: "present", hint: "The project's slide decks, with their first slide" },

@@ -73,7 +73,7 @@ describe("the daily review", () => {
   it("counts what waits: captures, what is overdue and due, projects to review, decisions", async () => {
     await open(undefined);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Daily review");
-    const captures = card_("Captures to triage");
+    const captures = card_("Notes to sort");
     expect(within(captures).getByText("2")).toBeTruthy();
     expect(within(captures).getByText("Kiln notes")).toBeTruthy();
     // To-dos and projects are read a moment later.
@@ -107,7 +107,7 @@ describe("the daily review", () => {
 
   it("gives a section its own words when it has nothing", async () => {
     await open(undefined, Object.fromEntries(Object.entries(SEED).filter(([path]) => !path.startsWith("inbox/"))));
-    expect(within(card_("Captures to triage")).getByText("Nothing is waiting in the Inbox or among the captures.")).toBeTruthy();
+    expect(within(card_("Notes to sort")).getByText("Nothing is waiting in the Inbox or from the web.")).toBeTruthy();
   });
 
   it("marks a project reviewed from its row, and Undo puts the day back", async () => {
@@ -177,7 +177,7 @@ describe("marking a review done, and saving it", () => {
     expect(calls.filter((c) => c === "create")).toHaveLength(1);
     const made = (await vault.list()).find((n) => n.title === `Weekly review ${TODAY}`)!;
     expect(made.kind).toBe("page");
-    expect((await vault.read(made.path)).text).toContain("## Captures to triage (2)");
+    expect((await vault.read(made.path)).text).toContain("## Notes to sort (2)");
     expect(currentReview().last.weekly).toBe(TODAY);
   });
 });

@@ -5,7 +5,7 @@
 
 import type { ReactNode } from "react";
 
-import { relativeTime } from "../../lib/dates";
+import { dueWords, relativeTime } from "../../lib/dates";
 import type { ProjectSummary } from "../../lib/vault/project-types";
 import type { NoteMeta } from "../../lib/vault/types";
 import { openMenuHandlers } from "../../shell/open-menu";
@@ -25,9 +25,9 @@ const goTriage = () => useWorkspace.getState().go({ view: "inbox", path: "triage
 export function CapturesCard({ review }: { review: Review }) {
   const { count, items } = review.captures;
   return (
-    <DashCard title="Captures to triage" icon="inbox" count={count} actions={count > 0 ? <SeeAll label="Triage" run={goTriage} /> : undefined}>
+    <DashCard title="Notes to sort" icon="inbox" count={count} actions={count > 0 ? <SeeAll label="Sort" run={goTriage} /> : undefined}>
       {count === 0 ? (
-        <DashEmpty>Nothing is waiting in the Inbox or among the captures.</DashEmpty>
+        <DashEmpty>Nothing is waiting in the Inbox or from the web.</DashEmpty>
       ) : (
         <div className="kasten-dash-rows">
           {items.map((note) => (
@@ -49,7 +49,7 @@ function DueRow({ item, today }: { item: DueItem; today: string }) {
       </span>
       <span className="kasten-dash-row-title">{item.text}</span>
       <span className={`kasten-dash-row-detail${late ? " is-late" : ""}`}>
-        {dayWords(item.due, today)}
+        {dueWords(item.due, today, item.at)}
         {item.where ? ` · ${item.where}` : ""}
       </span>
     </button>

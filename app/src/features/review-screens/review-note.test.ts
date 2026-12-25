@@ -67,7 +67,7 @@ describe("a review as Markdown", () => {
   it("lists each section with its count, linking the notes", () => {
     const text = reviewMarkdown(weekly(), periodOf("weekly", TODAY), notes, { highlights: true });
     expect(text).toMatch(/^Weekly review for /);
-    expect(text).toContain("## Captures to triage (2)");
+    expect(text).toContain("## Notes to sort (2)");
     expect(text).toContain("- [[Kiln notes]]");
     expect(text).toContain("## Overdue (1)");
     expect(text).toContain("Call the mason");
@@ -106,7 +106,7 @@ describe("saving a review as a note", () => {
     expect(made).toHaveLength(1);
     expect((await vault.list()).length).toBe(before + 1);
     expect(made[0]).toMatchObject({ kind: "page", tags: ["review"], project: null });
-    expect((await vault.read(made[0]!.path)).text).toContain("## Captures to triage (2)");
+    expect((await vault.read(made[0]!.path)).text).toContain("## Notes to sort (2)");
     expect(useWorkspace.getState().place).toMatchObject({ view: "page", path: made[0]!.path });
     expect(currentReview().last.weekly).toBe(TODAY);
     expect(currentReview().last.daily).toBeNull();

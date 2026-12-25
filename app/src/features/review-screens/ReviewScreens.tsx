@@ -70,7 +70,7 @@ export function ReviewScreens({ path }: { path?: string }) {
         <div className="kasten-review-quiet">
           <Icon name="sparkle" className="size-6 text-muted" />
           <p className="text-14 font-medium">Nothing needs a look.</p>
-          <p className="text-13 text-muted">No capture is waiting, nothing is overdue or due, and no project is up for review.</p>
+          <p className="text-13 text-muted">No note is waiting, nothing is overdue or due, and no project is up for review.</p>
         </div>
       ) : (
         <div className="kasten-review-cards">

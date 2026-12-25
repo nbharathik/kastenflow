@@ -3,7 +3,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadNotePage } from "../features/workspace/page/LazyNotePage";
 
 import { MemoryVault } from "../features/workspace/preview/memory-vault";
-import { draftSpec, isDraft } from "../features/workspace/drafts";
 import { loadCommands } from "../features/workspace/shortcuts";
 import { flushOpenPage } from "../features/workspace/page/use-note-session";
 import { usePrefs } from "../features/workspace/prefs";
@@ -155,25 +154,29 @@ describe("AppShell", () => {
     fireEvent.change(input, { target: { value: "Call the printer" } });
     await act(async () => fireEvent.submit(input.closest("form")!));
     expect((await vault.list()).map((n) => n.path)).toContain("inbox/call-the-printer.md");
-    expect(await screen.findByText(/Saved “Call the printer” to the Inbox/)).toBeTruthy();
+    expect(await screen.findByText(/Kept “Call the printer” in the Inbox/)).toBeTruthy();
   });
 
-  it("sends Ctrl+N to the quick-note box when one shows, else to a card that waits for its first words", async () => {
+  it("opens the box for a quick note with Ctrl+N over the page you read, and leaves you there", async () => {
     await renderShell();
-    const input = await screen.findByRole("textbox", { name: "Quick note" });
-    fireEvent.keyDown(window, { key: "n", ctrlKey: true });
-    expect(document.activeElement).toBe(input);
-
     act(() => useWorkspace.getState().openPath("library/welcome.md"));
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Quick note" })).toBeNull());
-    const before = (await vault.list()).length;
+    const before = useWorkspace.getState().place;
     fireEvent.keyDown(window, { key: "n", ctrlKey: true });
-    const place = useWorkspace.getState().place;
-    expect(place.view === "page" && isDraft(place.path)).toBe(true);
-    expect(place.view === "page" && draftSpec(place.path)?.kind).toBe("card");
-    expect((await vault.list()).length).toBe(before);
-    expect(screen.getByRole("tab", { name: /Quick note/ })).toBeTruthy();
-  });
+    // The box's code loads on first use.
+    const dialog = await screen.findByRole("dialog", { name: "Quick note" }, { timeout: 20_000 });
+    const box = within(dialog).getByRole("textbox", { name: "Quick note" });
+    expect(document.activeElement).toBe(box);
+    fireEvent.change(box, { target: { value: "Half a thought" } });
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Quick note" })).toBeNull();
+    fireEvent.keyDown(window, { key: "n", ctrlKey: true });
+    const again = within(await screen.findByRole("dialog", { name: "Quick note" })).getByRole<HTMLTextAreaElement>("textbox", { name: "Quick note" });
+    expect(again.value).toBe("Half a thought");
+    await act(async () => void fireEvent.keyDown(again, { key: "Enter" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Quick note" })).toBeNull());
+    expect((await vault.list()).map((n) => n.path)).toContain("inbox/half-a-thought.md");
+    expect(useWorkspace.getState().place).toEqual(before);
+  }, 60_000);
 
   it("moves a page to the trash with Undo", async () => {
     await renderShell();
@@ -217,8 +220,8 @@ describe("AppShell", () => {
     await vault.create({ kind: "card", title: "Fresh thought", date: "2026-09-01" });
     const sidebar = await renderShell();
     fireEvent.click(within(sidebar).getByRole("button", { name: /Inbox/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Triage/ }));
-    const triage = screen.getByRole("region", { name: "Triage" });
+    fireEvent.click(await screen.findByRole("button", { name: /^Sort \d/ }));
+    const triage = screen.getByRole("region", { name: "Sort the Inbox" });
     // Newest first: the card just made, then the seeded one.
     expect(triage.textContent).toContain("Fresh thought");
     await act(async () => fireEvent.keyDown(window, { key: "d" }));

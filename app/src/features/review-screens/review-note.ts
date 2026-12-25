@@ -24,10 +24,13 @@ export function reviewTitle(period: ReviewPeriod, notes: readonly Pick<NoteMeta,
   }
 }
 
+/** The `@` of a second day in a to-do's words: as plain text it marks no day. */
+const DAY_MARK = /@(?=\d{4}-\d{2}-\d{2})/g;
+
 function dueLine(item: DueItem, notes: readonly NoteMeta[]): string {
   const page = noteAt(notes, item.path);
   const where = page ? linkFor(page, notes) : item.where;
-  return item.kind === "task" ? `- ${where}, due ${shortDay(item.due)}` : `- ${item.text}, due ${shortDay(item.due)}, in ${where}`;
+  return item.kind === "task" ? `- ${where}, due ${shortDay(item.due)}` : `- ${item.text.replace(DAY_MARK, "")}, due ${shortDay(item.due)}, in ${where}`;
 }
 
 const links = (list: readonly NoteMeta[], notes: readonly NoteMeta[]) => list.map((n) => `- ${linkFor(n, notes)}`);
@@ -39,7 +42,7 @@ export function reviewMarkdown(review: Review, period: ReviewPeriod, notes: read
     if (count > 0) parts.push(`## ${title} (${count})\n\n${lines.join("\n")}`);
   };
   const more = review.captures.count - review.captures.items.length;
-  section("Captures to triage", review.captures.count, [...links(review.captures.items, notes), ...(more > 0 ? [`- and ${more} more (the first ${CAPTURES_SHOWN} are listed)`] : [])]);
+  section("Notes to sort", review.captures.count, [...links(review.captures.items, notes), ...(more > 0 ? [`- and ${more} more (the first ${CAPTURES_SHOWN} are listed)`] : [])]);
   section("Overdue", review.overdue.length, review.overdue.map((i) => dueLine(i, notes)));
   section("Due", review.due.length, review.due.map((i) => dueLine(i, notes)));
   section(

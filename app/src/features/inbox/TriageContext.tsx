@@ -14,7 +14,7 @@ export function TriageContext({ cards, index, onPick }: { cards: readonly NoteMe
   const from = Math.max(0, index - BEFORE);
   const to = Math.min(cards.length, index + AFTER + 1);
   return (
-    <nav aria-label="Around this card" className="mt-6">
+    <nav aria-label="Around this note" className="mt-6">
       <p className="text-12 font-medium text-muted">In the queue</p>
       <ol className="mt-1 flex flex-col">
         {cards.slice(from, to).map((card, i) => {

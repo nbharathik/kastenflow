@@ -4,6 +4,7 @@
 // nothing; the screen asks for a note only when told to.
 
 import { addDays, dateOf, dayOf, isDay, isoDay, longDay, shortDay } from "../../lib/dates";
+import { todoName } from "../../lib/repeat";
 import type { ProjectSummary } from "../../lib/vault/project-types";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import { whenRange } from "../collections/run";
@@ -40,6 +41,8 @@ export interface DueItem {
   /** The page it is in, or the task's project. */
   where: string;
   due: string;
+  /** The time of a to-do that has one, `HH:MM`. */
+  at?: string | null;
   path: string;
 }
 
@@ -91,20 +94,11 @@ function taskNotes(notes: readonly NoteMeta[]): NoteMeta[] {
   return notes.filter((n) => n.kind !== "template" && hasTag(n, "task"));
 }
 
-/** A to-do's words without the day it names (`@2026-10-02`, `@2026-10-02 09:00`, `📅 2026-10-02`): the review shows the day beside it. */
-export function todoText(text: string): string {
-  return text
-    .replace(/\s*@\d{4}-\d{2}-\d{2}(?:\s+\d{1,2}:\d{2})?/g, "")
-    .replace(/\s*📅\s*\d{4}-\d{2}-\d{2}/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function dueItems(notes: readonly NoteMeta[], tasks: readonly TaskRow[] | null): DueItem[] {
   const items: DueItem[] = [];
   for (const row of tasks ?? []) {
     if (row.done || !row.due || row.path.startsWith("templates/")) continue;
-    items.push({ key: `todo:${row.path}:${row.line}`, kind: "todo", text: todoText(row.text) || row.text, where: row.title, due: row.due, path: row.path });
+    items.push({ key: `todo:${row.path}:${row.line}`, kind: "todo", text: todoName(row.text), where: row.title, due: row.due, at: row.at, path: row.path });
   }
   for (const note of taskNotes(notes)) {
     const due = typeof note.props.due === "string" && isDay(note.props.due.trim()) ? note.props.due.trim() : null;
