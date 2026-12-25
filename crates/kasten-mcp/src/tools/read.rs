@@ -8,6 +8,7 @@ use kasten_core::{Error, Kasten, NoteMeta, Result};
 use serde_json::{Value, json};
 
 use super::part::{Wanted, part, without_empty};
+use super::structure::project_folder;
 use super::{as_json, happened, today};
 use crate::params::*;
 
@@ -30,9 +31,10 @@ fn row(meta: &NoteMeta, excerpts: bool) -> Value {
 
 pub(crate) fn search(k: &Kasten, args: SearchArgs) -> Result<Value> {
     let mut query = args.query;
+    let project = project_folder(k, args.project)?;
     for (key, value) in [
         ("tag", args.tag),
-        ("project", args.project),
+        ("project", project),
         ("type", args.note_type),
         ("after", args.after),
         ("before", args.before),
@@ -62,12 +64,19 @@ pub(crate) fn read_note(k: &Kasten, args: ReadNoteArgs) -> Result<Value> {
 }
 
 pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
+    let project = project_folder(k, args.project)?;
+    let sort = args.sort.as_deref().unwrap_or("updated");
+    if !["updated", "title", "created"].contains(&sort) {
+        return Err(Error::Invalid(format!(
+            "sort is one of: updated, title, created; not “{sort}”"
+        )));
+    }
     let mut notes: Vec<NoteMeta> = k
         .list()?
         .into_iter()
         .filter(|n| n.kind != "template")
         .filter(|n| {
-            args.project
+            project
                 .as_ref()
                 .is_none_or(|p| n.project.as_deref() == Some(p.as_str()))
         })
@@ -80,7 +89,7 @@ pub(crate) fn list_notes(k: &Kasten, args: ListNotesArgs) -> Result<Value> {
         })
         .filter(|n| args.note_type.as_ref().is_none_or(|t| n.kind == *t))
         .collect();
-    match args.sort.as_deref().unwrap_or("updated") {
+    match sort {
         "title" => notes.sort_by_key(|n| n.title.to_lowercase()),
         "created" => {
             notes.sort_by_cached_key(|n| {
