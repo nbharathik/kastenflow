@@ -312,6 +312,7 @@ fn prepare(kasten: &Kasten, send: &PublishSend) -> Result<(Site, Item, Checked),
         skip: send.ask.skip.clone(),
         listed: send.listed,
         pages: send.pages.clone(),
+        pictures: check::pictures(send),
         at: String::new(),
     };
     Ok((site, item, files))
@@ -323,12 +324,15 @@ async fn put(hub: &Hub, kasten: Arc<Kasten>, send: PublishSend) -> Result<Item, 
     let change = Change::Put {
         slug: &item.slug,
         files: &files,
+        new: item.id.is_empty(),
     };
     send::send(hub, &site, &change).await?;
     let title = item.title.clone();
-    blocking(move || Ok(kasten.record_publish(&HUMAN, &item, &site, Instant::now())?))
-        .await
-        .map_err(|err: BackupError| {
+    let (at, slug) = (site.clone(), item.slug.clone());
+    let kept =
+        blocking(move || Ok(kasten.record_publish(&HUMAN, &item, &site, Instant::now())?)).await;
+    send::remembered(&at, &slug, kept.is_ok());
+    kept.map_err(|err: BackupError| {
             BackupError::other(format!(
                 "“{title}” is on the web now, but the vault could not remember it: {err}. Publish it once more, so that it is in the list and can be taken back"
             ))

@@ -15,7 +15,7 @@ import { Modal } from "../../ui/Modal";
 import { ErrorState } from "../../ui/States";
 import { Wait } from "../../ui/Wait";
 import { useWorkspace } from "../workspace/store";
-import { canUpdate, sinceWords } from "./model";
+import { canUpdate, otherPictures, sinceWords } from "./model";
 import { addressOf, usePublish, type PublishRequest } from "./request";
 import { SignIn } from "./SignIn";
 import { goodPlace, SetupAnswer, WhereField } from "./SiteSetup";
@@ -69,9 +69,10 @@ function Dialog({ request }: { request: PublishRequest }) {
   const name = place ?? account.suggested;
   const link = item && addressOf(published, item);
   const busy = doing !== null;
-  const since = item ? sinceWords(item) : "";
+  const pictures = !!item && !item.missing && !item.locked && otherPictures(build.pictures, item);
+  const since = item ? sinceWords(item) || (pictures ? "Pictures changed" : "") : "";
   // Another choice than the one that is on the web is a change too.
-  const differs = !!item && (canUpdate(item) || item.listed !== choices.listed || item.subpages !== choices.subpages || item.skip.join("\n") !== choices.skip.join("\n"));
+  const differs = !!item && (canUpdate(item) || pictures || item.listed !== choices.listed || item.subpages !== choices.subpages || item.skip.join("\n") !== choices.skip.join("\n"));
   const start = () => void (account.site ? send() : setUp((api) => (name.includes("/") ? api.useSite(name.trim()) : api.createSite(name.trim()))));
   const label = doing === "sending" ? "Publishing…" : doing === "setting-up" ? "Setting up…" : item ? "Update" : "Publish";
 

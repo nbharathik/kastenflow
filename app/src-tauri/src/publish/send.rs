@@ -3,6 +3,7 @@
 //! leaves it as it was.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Mutex, MutexGuard};
 
 use kasten_core::publish::Site;
 
@@ -17,10 +18,36 @@ use crate::backup::contract::BackupError;
 const AGAIN: usize = 2;
 
 pub enum Change<'a> {
-    /// These files in place of all there is of the item `slug`.
-    Put { slug: &'a str, files: &'a Checked },
+    /// These files in place of all there is of the item `slug`. One that is
+    /// `new` to the vault finds nothing there, or stands back.
+    Put {
+        slug: &'a str,
+        files: &'a Checked,
+        new: bool,
+    },
     /// Nothing of the item `slug` any more.
     Out { slug: &'a str },
+}
+
+/// Items sent since KastenFlow started that the vault could not remember, by
+/// their site and folder: these may be sent once more as new.
+static UNRECORDED: Mutex<BTreeSet<(String, String)>> = Mutex::new(BTreeSet::new());
+
+fn unrecorded() -> MutexGuard<'static, BTreeSet<(String, String)>> {
+    UNRECORDED.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+fn key(site: &Site, slug: &str) -> (String, String) {
+    (site.mark.clone(), slug.to_lowercase())
+}
+
+/// Notes whether the vault remembers what was sent to `slug`.
+pub fn remembered(site: &Site, slug: &str, is: bool) {
+    if is {
+        unrecorded().remove(&key(site, slug));
+    } else {
+        unrecorded().insert(key(site, slug));
+    }
 }
 
 /// Brings `change` to the site.
@@ -89,6 +116,22 @@ fn by_path(entries: &[Entry]) -> Entries {
         .collect()
 }
 
+/// Whether what stands in the item's folder is just what is sent, as after an
+/// answer that was lost on the way.
+fn same_files(entries: &Entries, folder: &str, files: &Checked) -> bool {
+    let there: BTreeMap<&str, String> = entries
+        .iter()
+        .filter(|(path, _)| path.starts_with(folder))
+        .map(|(path, entry)| (path.as_str(), entry.sha.clone()))
+        .collect();
+    let sent = files
+        .files
+        .iter()
+        .filter(|file| file.path.starts_with(folder))
+        .map(|file| (file.path.as_str(), blob_id(&file.bytes)));
+    there == sent.collect()
+}
+
 /// The whole site after `change`, and the content it needs.
 async fn next(
     hub: &Hub,
@@ -110,6 +153,17 @@ async fn next(
         .filter(|path| path.starts_with(&folder))
         .cloned()
         .collect();
+    if let Change::Put {
+        new: true, files, ..
+    } = change
+        && !before.is_empty()
+        && !unrecorded().contains(&key(site, slug))
+        && !same_files(&entries, &folder, files)
+    {
+        return Err(BackupError::other(format!(
+            "There is a page at “{slug}” on the site already, which this computer does not know of. Get the latest of your vault from the other computer first. If the page is not in the list then, give yours another title. Nothing was sent"
+        )));
+    }
     entries.retain(|path, _| !before.contains(path));
     let mut new = New::new();
     let mut put = |entries: &mut Entries, path: &str, bytes: &[u8]| {

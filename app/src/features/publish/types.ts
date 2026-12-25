@@ -85,6 +85,8 @@ export interface PublishedItem {
   /** Search engines may list it. */
   listed: boolean;
   pages: PublishedPage[];
+  /** The files of its pictures, named by what is in them. */
+  pictures: string[];
   /** When it last went out (ISO time). */
   at: string;
 }

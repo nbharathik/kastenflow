@@ -165,6 +165,9 @@ fn a_page_goes_out_changes_and_comes_back() {
     assert!(!repo.everything().contains("Grace"));
     assert_eq!(place.uploads(), 5);
 
+    // Its pictures are remembered by what is in them.
+    assert_eq!(item.pictures, ["0123456789abcdef.png"]);
+
     // The same address, only the page anew, and nothing of the first left.
     let item = place
         .put(place.sending(&path, Some(&item.id), "<p>Second</p>"))
@@ -327,7 +330,10 @@ fn a_page_the_vault_could_not_remember_is_said_and_can_be_sent_again() {
     assert!(place.put(send.clone()).is_err());
     assert_eq!(place.github.writes(), before);
     std::fs::write(&record, good).unwrap();
-    place.put(send).unwrap();
+    // Also when the page is another by now.
+    place
+        .put(place.sending(&path, None, "<p>later</p>"))
+        .unwrap();
     assert!(there());
     assert_eq!(place.slugs(), ["trip"]);
 }
@@ -370,4 +376,42 @@ fn a_deleted_repository_lets_its_pages_go_and_another_be_chosen() {
     place.take_back(&item.id).unwrap();
     assert!(place.slugs().is_empty());
     assert!(!there());
+}
+
+#[test]
+fn a_page_of_another_computer_at_the_same_address_is_never_replaced() {
+    let place = Place::new("two-computers");
+    let path = place.note("Trip", "Words\n");
+    let other = "<p>From the other computer</p>";
+    place
+        .github
+        .state()
+        .repos
+        .get_mut("ada/pages")
+        .unwrap()
+        .push(&[("trip/index.html", other), ("trip/day/index.html", other)]);
+    let before = place.github.writes();
+    let said = place
+        .put(place.sending(&path, None, "<p>Mine</p>"))
+        .unwrap_err()
+        .message();
+    assert!(said.contains("Get the latest"), "{said}");
+    assert_eq!(place.github.writes(), before);
+    let repo = place.github.repo("ada/pages");
+    assert_eq!(repo.text("trip/index.html"), other);
+    assert!(place.slugs().is_empty());
+}
+
+#[test]
+fn a_page_whose_answer_was_lost_can_be_sent_again() {
+    let place = Place::new("lost-answer");
+    let path = place.note("Trip", "Words\n");
+    let send = place.sending(&path, None, "<p>x</p>");
+    let html = send.files[0].text.clone().unwrap();
+    let mut state = place.github.state();
+    let repo = state.repos.get_mut("ada/pages").unwrap();
+    repo.push(&[("trip/index.html", html.as_str())]);
+    drop(state);
+    place.put(send).unwrap();
+    assert_eq!(place.slugs(), ["trip"]);
 }

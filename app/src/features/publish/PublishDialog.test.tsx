@@ -40,7 +40,7 @@ beforeEach(() => {
     makePublic: vi.fn(async () => ((state = { ...state, site: { ...SITE, public: true } }), { result: "ready", site: state.site })),
     again: vi.fn(),
     send: vi.fn(async () => {
-      const item = { id: "i", kind: "page" as const, path: PAGE.path, title: "Alpha", slug: "alpha", subpages: false, skip: [], listed: false, pages: [PAGE], at: "2026-10-01T10:00:00Z" };
+      const item = { id: "i", kind: "page" as const, path: PAGE.path, title: "Alpha", slug: "alpha", subpages: false, skip: [], listed: false, pages: [PAGE], pictures: [], at: "2026-10-01T10:00:00Z" };
       state = { ...state, items: [{ ...item, changed: 0, added: 0, gone: 0, missing: false, locked: false }] };
       return item;
     }),
@@ -113,4 +113,22 @@ it("taking back asks first", async () => {
   expect(api.takeBack).not.toHaveBeenCalled();
   await press("Take back");
   await waitFor(() => expect(api.takeBack).toHaveBeenCalledWith("i"));
+});
+
+it("a picture that changed under the same name can be sent", async () => {
+  await (api.send as unknown as PublishApi["send"])({} as never);
+  state.items[0]!.pictures = ["1111111111111111.png"];
+  BUILD.pictures = [{ from: "assets/a.png", file: "alpha/files/1111111111111111.png", on: ["Alpha"] }];
+  try {
+    const { unmount } = render(<PublishDialog />);
+    expect(await screen.findByText("Nothing changed since it was published")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Update" }).disabled).toBe(true);
+    unmount();
+    BUILD.pictures[0]!.file = "alpha/files/2222222222222222.png";
+    render(<PublishDialog />);
+    expect(await screen.findByText("Pictures changed")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Update" }).disabled).toBe(false);
+  } finally {
+    BUILD.pictures = [];
+  }
 });

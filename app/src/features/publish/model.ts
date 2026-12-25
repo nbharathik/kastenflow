@@ -19,6 +19,12 @@ export function changeOf(page: PublishedPage, item: PublishedItem | undefined): 
 /** The pages that are on the web and would not be after this. */
 export const goingAway = (pages: readonly PublishedPage[], item: PublishedItem | undefined): PublishedPage[] => (item?.pages ?? []).filter((was) => !pages.some((page) => samePage(page, was)));
 
+/** Whether other pictures would go out than the ones that are on the web, also ones that changed under the same name. */
+export function otherPictures(pictures: readonly { file: string }[], item: PublishedItem): boolean {
+  const now = new Set(pictures.map((p) => p.file.split("/").pop()!));
+  return now.size !== item.pictures.length || item.pictures.some((name) => !now.has(name));
+}
+
 /** What changed in the vault since an item went out: "" when nothing did. */
 export function sinceWords(item: PublishedNow): string {
   if (item.missing) return item.kind === "deck" ? "The deck is not in the vault any more" : "The page is not in the vault any more";

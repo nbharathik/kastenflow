@@ -126,7 +126,7 @@ export const previewApi: PublishApi = {
   again: (repo) => previewApi.makePublic(repo),
   async send(send) {
     await wait(400);
-    const item: PublishedItem = { id: send.id ?? `item-${Date.now()}`, kind: send.ask.kind, path: send.ask.path, title: send.title, slug: send.slug, subpages: send.ask.subpages, skip: send.ask.skip, listed: send.listed, pages: send.pages, at: new Date().toISOString() };
+    const item: PublishedItem = { id: send.id ?? `item-${Date.now()}`, kind: send.ask.kind, path: send.ask.path, title: send.title, slug: send.slug, subpages: send.ask.subpages, skip: send.ask.skip, listed: send.listed, pages: send.pages, pictures: send.files.filter((f) => f.path.includes("/files/")).map((f) => f.path.split("/").pop()!), at: new Date().toISOString() };
     items = [...items.filter((i) => i.id !== item.id), item];
     looks = 0;
     return item;

@@ -131,6 +131,10 @@ pub struct Item {
     #[serde(default)]
     pub listed: bool,
     pub pages: Vec<ItemPage>,
+    /// The files of its pictures, which are named by what is in them: another
+    /// one means that a picture changed, also under the same name in the vault.
+    #[serde(default)]
+    pub pictures: Vec<String>,
     /// When it last went out (ISO time); recording it writes the time.
     #[serde(default)]
     pub at: String,

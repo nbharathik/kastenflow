@@ -5,7 +5,7 @@ import type { PublishedNow, PublishedPage } from "./types";
 
 const page = (path: string, more: Partial<PublishedPage> = {}): PublishedPage => ({ path, id: null, title: path, slug: path, mark: "1", ...more });
 const item = (more: Partial<PublishedNow> = {}): PublishedNow => ({
-  id: "i", kind: "page", path: "a.md", title: "A", slug: "a", subpages: false, skip: [], listed: false, pages: [page("a.md")], at: "2026-10-01T10:00:00Z",
+  id: "i", kind: "page", path: "a.md", title: "A", slug: "a", subpages: false, skip: [], listed: false, pages: [page("a.md")], pictures: [], at: "2026-10-01T10:00:00Z",
   changed: 0, added: 0, gone: 0, missing: false, locked: false, ...more,
 });
 

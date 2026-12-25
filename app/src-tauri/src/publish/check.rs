@@ -247,6 +247,20 @@ pub fn check(
     Ok(out)
 }
 
+/// The names of the item's own pictures, which say what is in them.
+pub fn pictures(send: &PublishSend) -> Vec<String> {
+    let folder = format!("{}/files/", send.slug);
+    let names = send
+        .files
+        .iter()
+        .filter_map(|f| f.path.strip_prefix(&folder));
+    names
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
 /// What to call a file when it is refused: a picture by its name in the vault.
 fn name_of(file: &SiteFile) -> String {
     format!("“{}”", file.asset.as_deref().unwrap_or(&file.path))
