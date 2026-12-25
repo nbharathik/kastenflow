@@ -30,10 +30,11 @@ const line = () => screen.queryByRole("group", { name: "Start from" });
 afterEach(cleanup);
 
 describe("what an empty project can start from", () => {
-  it("offers Blank, the setups, the person's own, and all of them", async () => {
+  it("says the project is ready, and offers the setups, the person's own, all of them and the layouts", async () => {
     mount();
     await screen.findByRole("group", { name: "Start from" });
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Blank", "🔬Research", "🔬Trip kit", "More setups…"]);
+    expect(line()!.textContent).toMatch(/^Your project is ready/);
+    expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["🔬Research", "🔬Trip kit", "More setups…", "Page layout…", "Hide these suggestions"]);
   });
 
   it("adds a setup to the project that is there, with one Undo", async () => {
@@ -44,9 +45,9 @@ describe("what an empty project can start from", () => {
     expect(useWorkspace.getState().toasts.at(-1)?.action?.label).toBe("Undo");
   });
 
-  it("goes with Blank, with the first words and with the first page", async () => {
+  it("goes with its cross, with the first words and with the first page", async () => {
     mount();
-    fireEvent.click(await screen.findByRole("button", { name: "Blank" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Hide these suggestions" }));
     expect(line()).toBeNull();
     cleanup();
     mount();

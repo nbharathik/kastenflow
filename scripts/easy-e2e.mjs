@@ -34,7 +34,7 @@ const KINDS = {
   "looks like the rest": "with the system's colours, what is chosen cannot be told from the rest",
   "far to the text": "Tab presses from the top of the window to the page's text",
 };
-const SCREENS = ["Page", "Go to Home", "Go to Inbox", "Journal", "Go to Tasks", "Go to Calendar", "Go to Projects", "Open project overview", "Go to All notes", "Go to Tag Database", "Go to Collections", "Go to Whiteboards", "Go to Slides", "Go to Skills", "Go to Highlights", "Go to References", "Open graph", "Go to Chat", "Go to Trash", "Go to History", "Go to Review", "New whiteboard", "New deck", "Settings", "Keyboard shortcuts"];
+const SCREENS = ["Page", "Go to Home", "Go to Inbox", "Journal", "Go to Tasks", "Go to Calendar", "Go to Projects", "Open project overview", "Go to All notes", "Go to Tags", "Go to Collections", "Go to Whiteboards", "Go to Slides", "Go to Skills", "Go to Highlights", "Go to References", "Open graph", "Go to Chat", "Go to Trash", "Go to History", "Go to Review", "New whiteboard", "New deck", "Settings", "Keyboard shortcuts"];
 
 /** Settings → Appearance → Easy to read, with everything as far as it goes. */
 const EASY = { contrast: "more", lineSpacing: "most", letterSpacing: "most", underlineLinks: true, roomyButtons: true };
@@ -67,6 +67,8 @@ async function walk({ theme, size }) {
   const cdp = await context.newCDPSession(page);
   await page.goto(`${base}/?samples=dev`, { timeout: 120_000 });
   await page.waitForSelector(".ProseMirror", { timeout: 120_000 });
+  // Left at 0, 0 the pointer rests at the edge where a folded sidebar comes out, and that would cover half of each view.
+  await page.mouse.move(sizes[size].width - 4, sizes[size].height - 4);
   await page.waitForTimeout(1500);
   for (const screen of screens) {
     const seen = `${screen}, ${theme}, ${size}`;

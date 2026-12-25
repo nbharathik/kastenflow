@@ -5,6 +5,7 @@
 
 import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
+import type { NoteMeta } from "../../../lib/vault/types";
 import { mapPage, mergePage } from "../../../shell/page-menu";
 import { askPageOpens } from "../../../shell/PageOpens";
 import { canReadAloud } from "../../aloud/local-voices";
@@ -23,12 +24,14 @@ import { highlightSelection, openHighlightHere } from "../../annotations/highlig
 import { commentHere, goToComment } from "../../pages/comments/comment-registry";
 import { openComments } from "../../panel/panel-store";
 import { linkHere } from "../../pages/editor/blocks/link-here";
-import { isSmartPage, pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, talkFromProject, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
+import { pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, talkFromProject, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
 import { canBeTalk, toggleTalk } from "../../talk/state";
 import { setProjectSmart, smartAvailable } from "../../smart/availability";
 import { smartSideOf } from "../../smart/use-smart-side";
 import { linkFor } from "../links";
+import { pageFor } from "../page/open-page";
 import { copyAsMarkdown, showInFolder } from "../page/page-file";
+import { usePageLayouts } from "../page/page-layout";
 import { setLocked } from "../page/page-lock";
 import { foldEveryPage, foldProperties } from "../page/properties-fold";
 import { usePrefs } from "../prefs";
@@ -42,12 +45,6 @@ import { openNote } from "./needs";
 
 const workspace = () => useWorkspace.getState();
 
-/** The page open in the focused pane is a smart page, and smart pages are on for it. */
-const smartHere = (): boolean => {
-  const note = openNote();
-  return note !== undefined && isSmartPage(note) && smartAvailable(note.project);
-};
-
 /** A project's own choice for smart pages, as the palette offers it for the project page that is open. */
 const PROJECT_SMART = [
   ["vault", "Smart pages in this project: use the vault's choice"],
@@ -58,6 +55,13 @@ const PROJECT_SMART = [
 export { openNote };
 
 export const SMART_OFF = "Smart pages are off here. Settings → Plugins turns them on";
+
+/** The page open in the focused pane when it is a smart page. */
+export function smartNote(): NoteMeta | undefined {
+  const note = openNote();
+  const session = note ? pageFor(note.path) : undefined;
+  return note && session && usePageLayouts.getState().of.get(session)?.layout === "smart" ? note : undefined;
+}
 
 /** Puts the caret in the focused page's title, selected, to type a new one. */
 function renameOpenPage(): void {
@@ -217,8 +221,8 @@ export const PAGE_COMMANDS: Command[] = [
     label: "Smart page: switch between the smart view and the notes",
     words: "smart page notes markdown view flip",
     needs: "page",
-    when: smartHere,
-    why: "Open a smart page first",
+    when: () => smartNote() !== undefined && smartAvailable(openNote()?.project),
+    why: "Only a smart page has this",
     run: () => {
       const note = openNote();
       if (note) showSmartSide(note, smartSideOf(pageKeyOf(note)) === "notes" ? "smart" : "notes");
@@ -229,8 +233,8 @@ export const PAGE_COMMANDS: Command[] = [
     label: "Smart page: history of its code",
     words: "smart page versions restore earlier code diff changes",
     needs: "page",
-    when: smartHere,
-    why: "Open a smart page first",
+    when: () => smartNote() !== undefined && smartAvailable(openNote()?.project),
+    why: "Only a smart page has this",
     run: () => {
       const note = openNote();
       if (note) showSmartSide(note, "history");

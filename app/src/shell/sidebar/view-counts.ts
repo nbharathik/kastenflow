@@ -4,10 +4,12 @@
 import { useEffect, useMemo } from "react";
 
 import { useTaskRows } from "../../features/dashboard/task-rows";
+import { inQueue } from "../../features/inbox/queue";
 import { usePendingCount } from "../../features/review/store";
 import { useWorkspace } from "../../features/workspace/store";
 import { inboxCards } from "../../features/workspace/tree";
 import { dayFrom } from "../../lib/dates";
+import { useToday } from "../../lib/use-today";
 
 /** Every to-do of the vault is read for its count, so only this long after the notes last changed: not at each save of a page being written. */
 const SETTLE_MS = 1500;
@@ -36,7 +38,10 @@ function useDueCount(): number {
 }
 
 export function useViewCounts(): ViewCounts {
-  const inbox = useWorkspace((s) => inboxCards(s.notes).length);
+  const notes = useWorkspace((s) => s.notes);
+  const today = useToday();
+  // One put off to a later day does not wait for anybody until then.
+  const inbox = useMemo(() => inboxCards(notes).filter((n) => inQueue(n, today)).length, [notes, today]);
   const review = usePendingCount();
   const tasks = useDueCount();
   return useMemo(() => ({ counts: { inbox, review, tasks }, waiting: new Set([...(inbox > 0 ? ["inbox"] : []), ...(review > 0 ? ["review"] : [])]) }), [inbox, review, tasks]);

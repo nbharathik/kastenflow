@@ -114,7 +114,7 @@ function DateRow({ date, today, color }: { date: NextDate; today: string; color:
       type="button"
       data-rove=""
       className="kasten-dash-row"
-      title={[date.title, `${longDay(date.day)}${date.time ? ` ${date.time}` : ""}`, of.kind === "todo" ? of.row.title : ""].filter(Boolean).join(" · ")}
+      title={[date.title, `${longDay(date.day)}${date.time ? ` ${date.time}` : ""}`, of.kind === "todo" ? of.row.title : ""].filter(Boolean).join(", ")}
       onClick={(event) => (of.kind === "todo" ? useWorkspace.getState().openPath(of.row.path, howFromView(event)) : go("calendar")(event))}
     >
       <span className="kasten-dash-row-icon" aria-hidden="true">

@@ -100,7 +100,8 @@ export function usePageEditor({ loaded, session, journal, compact, headless, edi
   const onScroll = useCallback(
     (event: UIEvent<HTMLElement>) => {
       // The slides of a page that is presented scroll it too: the reader's place is the one from before.
-      if (event.target === event.currentTarget && !presentingIn(bodyRoot.current)) spot.current = spotIn(event.currentTarget, bodyRoot.current);
+      if (event.target !== event.currentTarget || presentingIn(bodyRoot.current)) return;
+      spot.current = spotIn(event.currentTarget, bodyRoot.current);
     },
     [bodyRoot],
   );

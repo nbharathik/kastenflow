@@ -50,6 +50,10 @@ pub(crate) fn resource_text(k: &Kasten) -> Result<String> {
     );
     for skill in found {
         let page = k.skill_body(&skill.path)?;
+        // Switched off since the list was made.
+        if !page.skill.active {
+            continue;
+        }
         let place = if skill.for_.is_empty() {
             "any".to_owned()
         } else {

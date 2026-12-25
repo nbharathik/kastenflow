@@ -31,7 +31,7 @@ function Picture({ id }: { id: LayoutId }) {
 }
 
 /** The pictures in a row; the arrows go from one to the next, Enter picks. */
-export function LayoutChoices({ project, onDone, small = false, focus = false }: { project: NoteMeta; onDone?: () => void; small?: boolean; focus?: boolean }) {
+export function LayoutChoices({ project, onDone, focus = false }: { project: NoteMeta; onDone?: () => void; focus?: boolean }) {
   const row = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -51,12 +51,12 @@ export function LayoutChoices({ project, onDone, small = false, focus = false }:
     if (done) onDone?.();
   };
   return (
-    <div ref={row} role="group" aria-label="Layouts" className={`kasten-layouts${small ? " is-small" : ""}`} onKeyDown={onKeyDown}>
+    <div ref={row} role="group" aria-label="Layouts" className="kasten-layouts" onKeyDown={onKeyDown}>
       {LAYOUTS.map((layout, i) => (
-        <button key={layout.id} type="button" autoFocus={focus && i === 0} tabIndex={i === at ? 0 : -1} title={small ? layout.hint : undefined} className="kasten-layout" onFocus={() => setAt(i)} onClick={() => void pick(layout.id)}>
+        <button key={layout.id} type="button" autoFocus={focus && i === 0} tabIndex={i === at ? 0 : -1} className="kasten-layout" onFocus={() => setAt(i)} onClick={() => void pick(layout.id)}>
           <Picture id={layout.id} />
           <span className="kasten-layout-name">{layout.name}</span>
-          {!small && <span className="kasten-layout-hint">{layout.hint}</span>}
+          <span className="kasten-layout-hint">{layout.hint}</span>
         </button>
       ))}
     </div>
@@ -73,15 +73,5 @@ export function LayoutPicker({ project, onClose }: { project: NoteMeta; onClose:
       <LayoutChoices project={project} onDone={onClose} focus />
       <p className="kasten-layout-foot">Your text stays on the page.</p>
     </Modal>
-  );
-}
-
-/** The same pictures, small, for a project's page with nothing on it yet. */
-export function LayoutHint({ project }: { project: NoteMeta }) {
-  return (
-    <section className="kasten-layout-start" aria-label="Start from a layout">
-      <p>Start writing, or start from a layout</p>
-      <LayoutChoices project={project} small />
-    </section>
   );
 }

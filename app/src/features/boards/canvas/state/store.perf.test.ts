@@ -49,7 +49,7 @@ describe("a board of 500 nodes", () => {
     const nodes = store.getState().nodes;
     expect(nodes.every((n) => n.selected)).toBe(true);
     expect(nodes.filter((n) => n.zIndex === 3)).toHaveLength(N - 1);
-    expect(store.getState().multi).toBe(true);
+    expect(store.getState().alone).toBe(null);
   });
 
   it("starts a drag of a section and carries what it holds each frame without a search per node", () => {
