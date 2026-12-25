@@ -199,3 +199,49 @@ fn notes_that_say_the_same_are_found_in_a_project_and_around_one_note() {
             .is_empty()
     );
 }
+
+fn batch(ops: Vec<AgentOp>) -> AgentOp {
+    AgentOp::Batch { ops, reason: None }
+}
+
+#[test]
+fn a_batch_merges_and_splits_as_one_change_or_puts_every_byte_back() {
+    let (t, k, s) = open();
+    two_pages(&t, &k);
+    let long = "library/long.md";
+    write(&t, &k, long, "Long", "## A part\n\nx\n\n## B part\n\ny\n");
+    k.commit_external().unwrap();
+    let (before, count) = (snapshot(t.vault.root()), commits(&k));
+    let ops = || vec![merge(INTO, &[PART]), split_op(long)];
+
+    // The third change names a page the first took away.
+    let mut wrong = ops();
+    wrong.push(merge(INTO, &[PART]));
+    let why = k.agent_run(&s, &batch(wrong), NOW).unwrap_err().to_string();
+    assert!(why.contains("Change 3 of 3 (merge_notes)"), "{why}");
+    assert_eq!(snapshot(t.vault.root()), before);
+    k.fail_batch_after(1);
+    k.agent_run(&s, &batch(ops()), NOW).unwrap_err();
+    assert_eq!(snapshot(t.vault.root()), before);
+
+    done(k.agent_run(&s, &batch(ops()), NOW).unwrap());
+    assert_eq!(commits(&k), count + 1);
+    assert!(!k.vault().exists(PART) && body(&t, long).contains("[[A part]]"));
+    k.undo_session(&s.id, NOW).unwrap();
+    for path in [INTO, PART, OTHER, long] {
+        assert_eq!(text_of(&t, path).as_bytes(), before[path], "{path}");
+    }
+}
+
+#[test]
+fn a_batch_of_merges_is_held_to_what_one_session_may_send_to_the_trash() {
+    let (t, k, s) = open();
+    write(&t, &k, INTO, "All of it", "Lead.\n");
+    let names: Vec<String> = (0..6).map(|n| format!("library/part-{n}.md")).collect();
+    for name in &names {
+        write(&t, &k, name, name, "Words.\n");
+    }
+    let ops = names.iter().map(|name| merge(INTO, &[name])).collect();
+    pending(k.agent_run(&s, &batch(ops), NOW).unwrap());
+    assert!(names.iter().all(|name| k.vault().exists(name)));
+}

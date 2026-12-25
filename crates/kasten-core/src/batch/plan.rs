@@ -50,6 +50,8 @@ pub fn describe(ops: &[AgentOp]) -> String {
                 "page put in or out of another",
                 "pages put in or out of another",
             ),
+            "merge_notes" => ("merge", "merges"),
+            "split_page" => ("page split", "pages split"),
             "reorder_children" => ("sub-page order", "sub-page orders"),
             "set_tag_views" => ("view change", "view changes"),
             "set_view_order" => ("row order", "row orders"),
