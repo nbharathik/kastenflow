@@ -43,7 +43,7 @@ describe("searching everything", () => {
     expect(within(notes).queryByText("Plain")).toBeNull();
   }, 60_000);
 
-  it("shows a tag's cards in the Card Library", async () => {
+  it("shows a tag's cards in All notes", async () => {
     render(<AppShell connect={async () => ({ client: new MemoryVault(SEED) })} />);
     await screen.findByRole("navigation", { name: "Sidebar" });
     await act(async () => showTag("idea"));

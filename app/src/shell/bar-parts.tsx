@@ -10,7 +10,7 @@ import { useBoards } from "../features/boards/store";
 import { closeAiPanel, openAiPanel, panelKey, usePanels } from "../features/chat/panels/state";
 import { dayOfPath } from "../features/journal/feed";
 import { pickDay } from "../features/journal/pick-day";
-import { useSmartLayout, useSmartPage } from "../features/pages/present/actions";
+import { usePageLanguage, useSmartLayout, useSmartPage } from "../features/pages/present/actions";
 import { keyHint } from "../features/shortcuts/store";
 import { toggleSlides, useSlidesShown, useTalk } from "../features/talk/state";
 import { usePrefs } from "../features/workspace/prefs";
@@ -81,6 +81,7 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const client = useWorkspace((s) => s.client);
   const smart = useSmartLayout(path);
   const smartPage = useSmartPage(path);
+  const language = usePageLanguage(path);
   const talk = useTalk(path);
   const slidesShown = useSlidesShown(paneId);
   // A page has one mind map: the menu opens it once it exists.
@@ -108,7 +109,7 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
     aside: <PageSaved path={path} />,
     actions,
     panel: { open: panelOpen, onToggle: () => shell.togglePanel(paneId), keys: keyHint("panel") },
-    more: menu?.pageMenuEntries({ note, smart, smartPage, talk, hasMap, sourceOpen }) ?? COMING,
+    more: menu?.pageMenuEntries({ note, smart, smartPage, talk, language, hasMap, sourceOpen }) ?? COMING,
     moreLabel: "Page options",
     opened: (
       <>

@@ -29,6 +29,7 @@ import { useFullScreen } from "./use-full-screen";
 import { useLayout } from "./use-layout";
 import { useVaultGraph } from "./use-graph";
 import { isPagePath } from "../../lib/vault/note-name";
+import { Said } from "../../ui/Said";
 
 export interface GraphViewProps {
   /** A page to show the graph around, or a project page to show its project. */
@@ -203,16 +204,16 @@ export function GraphView({ path, scope: fixed, embedded = false }: GraphViewPro
           />
         )}
         <div className="kasten-graph-foot">
-          <p className="text-12 text-muted" aria-live="polite">
+          <Said as="p" about="graph" className="text-12 text-muted">
             {counts.things.toLocaleString()} {counts.things === 1 ? "thing" : "things"}, {counts.links.toLocaleString()} {counts.links === 1 ? "link" : "links"}
             {counts.ghosts > 0 ? `, ${counts.ghosts.toLocaleString()} missing` : ""}
             {graph && !layout.settled ? ", laying out…" : ""}
-          </p>
+          </Said>
           <Legend model={model} by={prefs.colourBy} titles={titles} />
         </div>
-        <p className="sr-only" aria-live="polite">
+        <Said as="p" about="graph-more" className="sr-only">
           {node ? `Selected ${node.title}, ${node.kind}, ${node.links} links` : ""}
-        </p>
+        </Said>
       </div>
     </div>
   );
