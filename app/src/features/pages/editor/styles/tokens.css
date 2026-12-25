@@ -28,7 +28,8 @@
   --notion-block-share: 9.5%;
   --notion-block-selection: color-mix(in srgb, var(--notion-picked-mix) var(--notion-block-share), transparent);
   --notion-code-bg: var(--color-panel);
-  --notion-inline-code: var(--color-danger);
+  /* On its own grey, which the red alone is too light for. */
+  --notion-inline-code: color-mix(in srgb, var(--color-danger) 86%, var(--color-ink));
   --notion-inline-code-bg: color-mix(in srgb, var(--color-muted) 15%, transparent);
   --notion-menu-bg: var(--color-raised);
   --notion-shadow: var(--shadow-pop);
