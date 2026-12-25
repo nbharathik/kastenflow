@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import type { SetupInfo } from "../../../lib/vault/project-types";
 import { IconButton } from "../../../ui/Button";
+import { focusIsLost } from "../../../ui/place";
 import { renameSavedSetup, trashSavedSetup } from "../setups/setup-actions";
 
 interface Props {
@@ -24,12 +25,16 @@ export function SavedChoice({ setup, chosen, onChoose, onChanged }: Props) {
   const field = useRef<HTMLInputElement>(null);
   /** Enter, Escape and leaving the field each end the editing once. */
   const ended = useRef(false);
+  const radio = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
   useEffect(() => {
     if (editing) {
       ended.current = false;
       field.current?.focus();
       field.current?.select();
-    }
+      // The field went with the focus in it: the choice it named has it now.
+    } else if (wasEditing.current && focusIsLost()) radio.current?.focus();
+    wasEditing.current = editing;
   }, [editing]);
 
   const keep = async () => {
@@ -70,7 +75,7 @@ export function SavedChoice({ setup, chosen, onChoose, onChanged }: Props) {
   }
   return (
     <div className="kasten-hub-mine">
-      <button type="button" role="radio" aria-checked={chosen} data-choice={setup.id} tabIndex={chosen ? 0 : -1} className="kasten-hub-setup" onClick={onChoose}>
+      <button ref={radio} type="button" role="radio" aria-checked={chosen} data-choice={setup.id} tabIndex={chosen ? 0 : -1} className="kasten-hub-setup" onClick={onChoose}>
         <span className="kasten-hub-setup-icon" aria-hidden="true">
           {setup.icon}
         </span>

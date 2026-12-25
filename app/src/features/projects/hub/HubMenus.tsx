@@ -46,7 +46,7 @@ export function HubMenus({ asked, onAsk, onClose }: { asked: Asked; onAsk(asked:
   const { projects } = asked;
   if (asked.kind === "day") return <ReviewDay projects={projects} onClose={onClose} />;
   const today = dayFrom();
-  const day = (label: string, on: string): MenuEntry => ({ label, hint: nearDay(on, today), onSelect: () => setReview(projects, on) });
+  const day = (label: string, on: string): MenuEntry => ({ label, hint: nearDay(on, today) === label ? undefined : nearDay(on, today), onSelect: () => setReview(projects, on) });
   const items: MenuEntry[] =
     asked.kind === "status"
       ? statusItems(projects)
