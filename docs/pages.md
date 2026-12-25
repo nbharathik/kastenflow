@@ -56,8 +56,8 @@ beside. It is there for the keyboard too, and Settings can turn it off.
 
 - On a page it counts for that page and every page inside it, at any depth. A link in the
   page opens the same way too, unless the page it goes to makes a choice of its own.
-- On a project it counts for all of the project's pages. The project's own page always
-  opens in full.
+- On a project it is called **Pages inside open in** and counts for all of the project's
+  pages. The project's own page always opens in full.
 - The nearest choice wins: the page's own, then that of the page it is in, then the
   project's. **Same as above** takes a page's own choice away.
 
