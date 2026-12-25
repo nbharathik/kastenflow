@@ -360,7 +360,7 @@ server offers them; each has its own description in the server's list.
   `expand_composite`, `replace_all`, `set_logo`
 - **Steps and motion:** `set_steps`, `set_slide_steps`, `set_transition`, `set_morph`
 - **Files:** `add_asset`, `export` (PowerPoint, or a PNG picture of each slide drawn by the app;
-  PDF and HTML are File, Download in the editor), `trash_deck` (always waits for review)
+  PDF and HTML are File, Export in the editor), `trash_deck` (always waits for review)
 - **Comments and access:** `add_deck_comment`, `list_deck_comments`, `reply_deck_comment` and
   `resolve_deck_comment` (pointing at a slide or an element without changing it), and
   `set_slide_access` (what a slide tells a person who cannot see it: a title it does not draw, and

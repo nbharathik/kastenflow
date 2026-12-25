@@ -10,6 +10,7 @@ import { useUiState } from "../useUi.ts";
 import { useNews } from "../../use-kept.ts";
 import { ArchivedSection } from "./ArchivedSection.tsx";
 import { DragBadge } from "./DragBadge.tsx";
+import { TalkLength } from "./TalkLength.tsx";
 import { FilmstripFrame, useFilmstripWidth } from "./FilmstripGrip.tsx";
 import { collapseSelection, jumpShown, selectEvery, stepShown } from "./keys.ts";
 import { FRAME, SECTION_H, backupWidth, entryOf, gapAt, gapShifts, hasTag, layoutFilmstrip, sectionOf, thumbHeight, thumbWidth, visibleIds } from "./model.ts";
@@ -321,6 +322,7 @@ export function Filmstrip({ session, ui }: { session: EditorSession; ui: EditorU
   return (
     <FilmstripFrame width={sized.width} onResize={sized.set} onKeep={sized.keep}>
       {strip}
+      <TalkLength session={session} ui={ui} deck={deck} />
     </FilmstripFrame>
   );
 }
