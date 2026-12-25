@@ -36,11 +36,12 @@ pub(super) fn text_start(line: &str) -> usize {
         }
     }
     let rest = &line[at..];
-    if quoted && rest.starts_with("[!") {
-        if let Some(end) = rest.find(']') {
-            let folds = matches!(b.get(at + end + 1), Some(b'+' | b'-'));
-            return blank(at + end + 1 + usize::from(folds));
-        }
+    if quoted
+        && rest.starts_with("[!")
+        && let Some(end) = rest.find(']')
+    {
+        let folds = matches!(b.get(at + end + 1), Some(b'+' | b'-'));
+        return blank(at + end + 1 + usize::from(folds));
     }
     heading_marker(rest).map_or(at, |len| blank(at + len))
 }
