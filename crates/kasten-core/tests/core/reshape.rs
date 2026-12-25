@@ -90,6 +90,35 @@ fn a_merge_keeps_the_text_moves_the_links_and_is_one_undo() {
 }
 
 #[test]
+fn a_second_copy_merged_in_brings_its_tags_and_links_and_not_its_text_again() {
+    let (t, k, s) = open();
+    let same = "Lead words.\n\n## Why\n\nBecause.\n";
+    write(&t, &k, INTO, "All of it", same);
+    write(&t, &k, PART, "Part one", &same.replace('\n', "\r\n"));
+    write(
+        &t,
+        &k,
+        OTHER,
+        "Reader",
+        "[[Part one]] and [[Part one#Why]]\n",
+    );
+    k.start_history().unwrap();
+    k.commit_external().unwrap();
+    let before = snapshot(t.vault.root());
+    done(k.agent_run(&s, &merge(INTO, &[PART]), NOW).unwrap());
+    assert_eq!(body(&t, INTO), same);
+    let reader = body(&t, OTHER);
+    assert!(reader.contains("[[All of it#Why]]"), "{reader}");
+    assert!(
+        !reader.contains("[[Part one") && !reader.contains("#Part one"),
+        "{reader}"
+    );
+    assert!(!t.vault.root().join(PART).exists());
+    k.undo_session(&s.id, NOW).unwrap();
+    assert_eq!(snapshot(t.vault.root()), before);
+}
+
+#[test]
 fn a_split_makes_sub_pages_and_links_go_to_them() {
     let (t, k, s) = open();
     let text = "Lead, see [[#Second]] and [[#Deep]].\n\n## First\n\nA [[#Second]]\n\n### Deep\n\nB\n\n## Second\n\nC [[#First]]\n";

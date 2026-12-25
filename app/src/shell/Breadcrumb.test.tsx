@@ -153,10 +153,11 @@ describe("the breadcrumb", () => {
 });
 
 describe("the page menu", () => {
-  it("opens the page in a side peek, and offers where its links open", () => {
+  it("opens the page in a side peek, and offers where its links open", async () => {
     bar();
     fireEvent.click(screen.getByRole("button", { name: "Page options" }));
-    fireEvent.click(within(screen.getByRole("menu", { name: "Page options" })).getByRole("menuitem", { name: "Open in" }));
+    // The entries load when the menu is first opened.
+    fireEvent.click(await within(screen.getByRole("menu", { name: "Page options" })).findByRole("menuitem", { name: "Open in" }));
     const labels = within(screen.getByRole("menu", { name: "Open in" })).getAllByRole("menuitem").map((el) => el.querySelector("span.flex-1")?.textContent);
     expect(labels).toContain("Side peek");
     expect(labels).toContain("Open links from this page in…");
