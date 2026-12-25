@@ -45,6 +45,8 @@ import "./highlights.css";
 /** A list longer than this draws only the rows in view, each of one height (as RowWindow). */
 const LONG = 80;
 const groupId = (path: string) => `place:${path}`;
+/** The file beside a PDF or a page that holds its highlights. */
+const marksFile = (path: string) => path.replace(/\.(pdf|md)$/i, ".highlights.json");
 const foldFlag = (path: string) => `fold:highlights:${path}`;
 
 /** What a menu is for: highlights by their ids, or a PDF or page. */
@@ -189,8 +191,8 @@ export function HighlightsHome() {
             {broken.map((p) => (
               <p key={p.path} className="kasten-hls-problem" title={p.problem ?? undefined}>
                 <Icon name="alert" className="size-4" />
-                <span>The highlights of “{p.title}” cannot be read. The file is kept as it is.</span>
-                <button type="button" className="ui-btn is-sm" onClick={() => void showInFolder(p.path.replace(/\.(pdf|md)$/i, ".highlights.json"))}>
+                <span>The highlights of “{p.title}” cannot be read. Their file, {marksFile(p.path)}, is kept as it is.</span>
+                <button type="button" className="ui-btn is-sm" onClick={() => void showInFolder(marksFile(p.path))}>
                   Show file
                 </button>
               </p>
@@ -201,7 +203,7 @@ export function HighlightsHome() {
             ) : kept.length === 0 ? (
               <EmptyState title="No highlights match" action={{ label: "Clear filters", run: () => setFilters(NO_FILTERS) }} />
             ) : (
-              <RowList label="Highlights" keys={keys} still={filters.words !== wanted.words} onDragStart={onDragStart}>
+              <RowList label="Highlights" keys={keys} still={filters.words !== "" || wanted.words !== ""} onDragStart={onDragStart}>
                 {layout === "newest"
                   ? windowed(rows as string[])
                   : kept.map((p) => (
