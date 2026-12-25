@@ -4,6 +4,8 @@
 
 import { create } from "zustand";
 
+import { closeSettings } from "./jump";
+
 interface Drafts {
   /** How many forms hold something typed and not saved yet. */
   count: number;
@@ -19,4 +21,13 @@ export const useDrafts = create<Drafts>(() => ({ count: 0, found: 0, asked: null
 export function leave(then: () => void): void {
   if (useDrafts.getState().count === 0) then();
   else useDrafts.setState({ asked: then });
+}
+
+/** Closes Settings, then does `then`. A number typed a moment ago is saved as its box is left, which closing the window does too. */
+export function leaveSettings(then?: () => void): void {
+  leave(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    closeSettings();
+    then?.();
+  });
 }

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 
+import { FoldBox } from "../../lib/FoldBox";
 import { said } from "../../lib/said";
 import type { ErrorLog } from "../../lib/vault/smart-types";
 import { Button } from "../../ui/Button";
@@ -44,7 +45,8 @@ export function ErrorChip({ pagePath, backend, version, onFix }: Props) {
   };
 
   return (
-    <div
+    <FoldBox
+      open={open}
       className="kasten-smart-errors"
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
@@ -57,7 +59,7 @@ export function ErrorChip({ pagePath, backend, version, onFix }: Props) {
         {countWords(count)}
       </Button>
       {open && (
-        <div id={panel} className="kasten-smart-error-list" role="region" aria-label="Errors in this page">
+        <div id={panel} data-fold-body="" className="kasten-smart-error-list" role="region" aria-label="Errors in this page">
           <ul>
             {newestFirst(log.records).map((record, i) => (
               <li key={`${record.time}-${i}`}>
@@ -78,6 +80,6 @@ export function ErrorChip({ pagePath, backend, version, onFix }: Props) {
           </div>
         </div>
       )}
-    </div>
+    </FoldBox>
   );
 }

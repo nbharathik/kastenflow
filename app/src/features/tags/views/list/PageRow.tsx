@@ -21,7 +21,7 @@ const isDay = ({ def }: ShownDef) => def === null || def.type === "date";
 export function PageActionsButtons({ path, title, api }: { path: string; title: string; api: RowApi }) {
   return (
     <>
-      <IconButton icon="peek-side" size="sm" label={`Open ${title} beside`} title="Open beside" onClick={() => api.beside(path)} />
+      <IconButton icon="peek-side" size="sm" label={`Open ${title} beside`} title="Open beside" data-beside="" onClick={() => api.beside(path)} />
       <IconButton
         icon="more"
         size="sm"

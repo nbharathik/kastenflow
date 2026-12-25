@@ -85,7 +85,12 @@ pub fn find(kasten: &Kasten, name: &str) -> Result<Provider, String> {
         .providers
         .into_iter()
         .find(|p| p.name == name.trim())
-        .ok_or_else(|| format!("No AI provider called “{}”", name.trim()))
+        .ok_or_else(|| {
+            format!(
+                "No AI called “{}” is set up in Settings. Choose another one, or add it there.",
+                name.trim()
+            )
+        })
 }
 
 fn checked(input: ProviderInput) -> Result<Provider, String> {
@@ -107,7 +112,7 @@ fn checked(input: ProviderInput) -> Result<Provider, String> {
     if !base_url.is_empty() && !base_url.starts_with("http://") && !base_url.starts_with("https://")
     {
         return Err(format!(
-            "The base URL starts with http:// or https://, not “{base_url}”"
+            "The address starts with http:// or https://, not “{base_url}”"
         ));
     }
     if kind == Kind::OpenAi {

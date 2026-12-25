@@ -142,7 +142,7 @@ fn ending_the_server_in_a_batch_is_no_way_round_the_limit_and_leaves_nothing_hal
 
         let k = Kasten::open(root).unwrap();
         assert_eq!(library(root), before, "ended after note {last}");
-        assert_eq!(k.search("Added by the agent", 50).unwrap().len(), 0);
+        assert_eq!(k.search("\"Added by the agent\"", 50).unwrap().len(), 0);
         k.commit_external().unwrap();
         assert_eq!(history.head(), head, "nothing of it is in History");
         assert!(k.dirty().unwrap().is_empty(), "{:?}", k.dirty());

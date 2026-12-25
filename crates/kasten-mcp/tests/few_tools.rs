@@ -103,6 +103,40 @@ fn the_other_tools_are_found_and_used_in_the_same_session() {
 }
 
 #[test]
+fn an_animation_is_found_and_put_under_a_heading() {
+    let v = vault();
+    with_page(&v);
+    let mut c = Client::start_few(&v.0, "claude-code");
+    let found = c
+        .call(
+            "find_tools",
+            json!({"query": "make an animation that shows how a binary search works"}),
+        )
+        .unwrap();
+    assert_eq!(found["tools"][0]["name"], "animation", "{found}");
+    let made = c
+        .call(
+            "use_tool",
+            json!({"tool": "animation", "arguments": {
+                "action": "make",
+                "title": "Binary search",
+                "code": "play(create(circle()));",
+                "page": "Harbour notes",
+                "under": "Plan",
+            }}),
+        )
+        .unwrap();
+    assert_eq!(made["status"], "done", "{made}");
+    let read = c
+        .call(
+            "read_page_blocks",
+            json!({"note": "Harbour notes", "heading": "Plan", "whole": true}),
+        )
+        .unwrap();
+    assert!(read.to_string().contains(".animation.svg"), "{read}");
+}
+
+#[test]
 fn make_this_shorter_changes_one_block() {
     let v = vault();
     with_page(&v);
@@ -168,6 +202,29 @@ fn two_runs_of_one_agent_under_one_id_are_one_session_and_one_undo() {
     k.undo_session(ULID, kasten_core::Instant::now()).unwrap();
     assert!(k.search("\"of two\"", 9).unwrap().is_empty());
     assert_eq!(k.search("Mine", 9).unwrap().len(), 1);
+}
+
+#[test]
+fn a_second_agent_in_a_chat_keeps_one_session_and_the_chats_undo_takes_back_both() {
+    let v = vault();
+    let run = |client: &str, text: &str| {
+        let mut c = Client::start_with(&v.0, client, &["--session", ULID]);
+        let made = c.call("capture", json!({"markdown": text})).unwrap();
+        made["session"].as_str().unwrap().to_owned()
+    };
+    // The chat began with another model, and the agent is started anew for every message.
+    assert_eq!(run("some-model", "Zero of the chat"), ULID);
+    let own = run("claude-code", "One of the chat");
+    assert_ne!(own, ULID);
+    assert_eq!(run("claude-code", "Two of the chat"), own);
+    assert_eq!(run("some-model", "Three of the chat"), ULID);
+    let k = Kasten::open(&v.0).unwrap();
+    let sessions = k.sessions(9).unwrap();
+    let beside = sessions.iter().find(|s| s.id == own).unwrap();
+    assert_eq!((beside.commits, beside.chat.as_deref()), (2, Some(ULID)));
+    let undone = k.undo_chat(ULID, kasten_core::Instant::now()).unwrap();
+    assert_eq!(undone.reverted.len(), 4, "{undone:?}");
+    assert!(k.search("\"of the chat\"", 9).unwrap().is_empty());
 }
 
 #[test]

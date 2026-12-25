@@ -35,7 +35,7 @@ export async function summarise(title: string, markdown: string, signal: AbortSi
     if (useChat.getState().providers === null) await useChat.getState().loadProviders();
     if (stopped()) return { kind: "stopped" };
     const { providers } = useChat.getState();
-    if (providers === null) return { kind: "failed", reason: "Your AI providers could not be read. Try again." };
+    if (providers === null) return { kind: "failed", reason: "The AI set up in Settings could not be read. Try again." };
     const model = modelFor({ provider: null, model: null }, providers);
     if (!model) return { kind: "setup" };
 

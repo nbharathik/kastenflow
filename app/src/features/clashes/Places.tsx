@@ -17,6 +17,7 @@ import { Marked } from "../review/DiffView";
 import { count } from "../review/words";
 import { openKind } from "../workspace/open-kind";
 import { chosenAt, foldSame, linesIn, type Choices, type Place } from "./choices";
+import { isPagePath } from "../../lib/vault/note-name";
 
 export const MINE = "This computer";
 export const THEIRS = "The other computer";
@@ -207,7 +208,7 @@ function Side({ side, cell, none, start, end }: { side: "left" | "right"; cell: 
 function FileSide({ name, path, onOpen }: { name: string; path: string; onOpen(path: string): void }) {
   const picture = IMAGE_FILE.test(path) ? fileUrl(path) : null;
   // Only what has a view of its own can be opened: anything else would open as a page.
-  const opens = path.endsWith(".md") || openKind(path) !== "page";
+  const opens = isPagePath(path) || openKind(path) !== "page";
   return (
     <div className="kasten-clash-file">
       <h3>{name}</h3>

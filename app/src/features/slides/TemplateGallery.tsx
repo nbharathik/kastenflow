@@ -1,20 +1,14 @@
-import { LayoutThumb } from "@kasten-slides/react";
-import { DeckEngine, builtInLayouts, builtInThemes, loadSlides, pageSizes, slidesLoaded, themeCards } from "@kasten-slides/wasm";
-import type { Deck, ThemeCard } from "@kasten-slides/wasm";
-import { memo, useEffect, useMemo, useState } from "react";
+import { pageSizes } from "@kasten-slides/wasm";
+import { memo, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
-import { fileUrl } from "../../lib/vault/file-url";
-import type { DeckInfo } from "../../lib/vault/types";
-import { useWorkspace } from "../workspace/store";
+import { Button } from "../../ui/Button";
 import { DeckThumb } from "./DeckThumb";
+import { type Design, useDesignDeck, useDesigns } from "./designs";
 import { MINE } from "./make-deck";
+import { OwnTemplate } from "./OwnTemplate";
 import { useDecks } from "./store";
-import { type TemplateFile, duplicateTemplate, readTemplate, renameTemplate } from "./templates";
-
-/** What the sample decks are called on their title slide: the card says what a title looks like in the template. */
-const SAMPLE_TITLE = "Your title";
-
-export { MINE };
+import { telling } from "./telling";
+import { useInView } from "./use-in-view";
 
 /** The shapes of slide the New deck form offers, as the engine names them, with how each is said to a person. */
 export interface Shape {
@@ -37,259 +31,125 @@ export function slideShapes(): Shape[] {
   }
 }
 
-interface Templates {
-  names: string[];
-  decks: ReadonlyMap<string, Deck>;
-  /** What each is for, and which are kept from earlier versions, by name. */
-  cards: ReadonlyMap<string, ThemeCard>;
-}
+type Size = { w: number; h: number };
 
-/** The two slides that say most about a design in a small picture: a large figure, and a chart in its accent or a picture, else the next two. */
-function telling(deck: Deck | null): [number, number] {
-  const at = (layouts: string[], otherwise: number) => {
-    const found = deck?.slides.findIndex((slide) => layouts.includes(slide.layout)) ?? -1;
-    return found < 0 ? otherwise : found;
-  };
-  // Only the example slides have a chart.
-  const chart = at(["chart"], -1);
-  return [at(["big-number"], 2), chart < 0 ? at(["title-image"], 3) : chart];
-}
-
-/** The built-in templates drawn small: each as the deck it would make at this size, with its example slides or those of a talk for `purpose`. */
-export function useTemplates(size: { w: number; h: number }, purpose?: string): Templates {
-  const [state, setState] = useState<Templates>({ names: ["Light", "Dark", "Classic", "Warm Paper"], decks: new Map(), cards: new Map() });
-  useEffect(() => {
-    let live = true;
-    void loadSlides().then(() => {
-      if (!live) return;
-      const names = builtInThemes();
-      const decks = new Map<string, Deck>();
-      for (const name of names) {
-        try {
-          const engine = DeckEngine.create(SAMPLE_TITLE, name, 1, { size, examples: true, ...(purpose ? { purpose } : {}) });
-          decks.set(name, engine.deck);
-          engine.dispose();
-        } catch {
-          // A template that cannot be drawn is still offered by its name.
-        }
-      }
-      setState({ names, decks, cards: new Map(themeCards().map((card) => [card.name, card])) });
-    });
-    return () => {
-      live = false;
-    };
-  }, [size.w, size.h, purpose]);
-  return state;
-}
-
-const CARD = "rounded-xl border bg-canvas p-2 text-left shadow-card outline-none transition ease-standard hover:border-line-hover focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none";
-
-const ACTION = "rounded-md px-1.5 py-0.5 text-12 text-muted outline-none transition hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none";
-
-/**
- * The built-in templates to start a deck from, as cards with live thumbnails: the title slide large and two example slides beside
- * it, drawn by the same renderer as the editor, at the shape of slide chosen. One is picked at a time.
- */
-const BuiltInTemplates = memo(function BuiltInTemplates({ value, onPick, size, purpose }: { value: string; onPick(name: string): void; size: { w: number; h: number }; purpose?: string }) {
-  const { names, decks, cards } = useTemplates(size, purpose);
-  const shown = useMemo(() => names.map((name) => ({ name, deck: decks.get(name) ?? null, card: cards.get(name) })), [names, decks, cards]);
-  const [earlier, setEarlier] = useState(false);
-  // The one picked is always in sight, folded away or not.
-  const open = earlier || cards.get(value)?.earlier === true;
-  const old = shown.filter(({ card }) => card?.earlier);
-  const list = (label: string, items: typeof shown) => (
-    <div role="radiogroup" aria-label={label} className="grid w-full grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3">
-      {items.map(({ name, deck, card }) => {
-        const on = name === value;
-        return (
-          <button key={name} type="button" role="radio" aria-checked={on} aria-label={`${name} template`} onClick={() => onPick(name)} className={`${CARD} ${on ? "border-accent ring-2 ring-accent/30" : "border-line"}`}>
-            <div className="grid grid-cols-[3fr_2fr] items-start gap-1.5 rounded-md bg-panel/70 p-1.5">
-              <div className="overflow-hidden rounded border border-line shadow-card">
-                <DeckThumb deck={deck} frame="deck" hints={purpose !== undefined} />
-              </div>
-              <div className="grid gap-1.5">
-                {telling(deck).map((index) => (
-                  <div key={index} className="overflow-hidden rounded border border-line">
-                    <DeckThumb deck={deck} index={index} frame="deck" hints={purpose !== undefined} />
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="truncate px-1 pt-2 text-13 font-medium">{name}</div>
-            <div className="truncate px-1 pb-0.5 text-12 text-muted">{card?.about ?? "\u00a0"}</div>
-          </button>
-        );
-      })}
-    </div>
-  );
+/** One design, drawn by the editor's own renderer at the shape of slide chosen: the title slide large, and two of its example slides. */
+const DesignCard = memo(function DesignCard({ design, on, tabbable, size, purpose, onPick }: { design: Design; on: boolean; tabbable: boolean; size: Size; purpose: string | undefined; onPick(name: string): void }) {
+  const card = useRef<HTMLButtonElement>(null);
+  const near = useInView(card);
+  const deck = useDesignDeck(design.name, size, near, purpose);
+  const about = design.card?.about;
   return (
-    <div className="flex flex-col gap-3">
-      {list("Template", shown.filter(({ card }) => !card?.earlier))}
-      {old.length > 0 ? (
-        <>
-          <button type="button" aria-expanded={open} onClick={() => setEarlier(!open)} className={`${ACTION} self-start`}>
-            {open ? "Hide earlier designs" : "Show earlier designs"}
-          </button>
-          {open ? list("Earlier designs", old) : null}
-        </>
-      ) : null}
-    </div>
+    <button ref={card} type="button" role="radio" aria-checked={on} aria-label={`${design.name} template`} aria-description={about} tabIndex={tabbable ? 0 : -1} onClick={() => onPick(design.name)} className="nd-design">
+      <span className="nd-slides">
+        <DeckThumb deck={near ? deck : null} frame="deck" hints={purpose !== undefined} />
+        <span>
+          {telling(deck).map((index, i) => (
+            <DeckThumb key={i} deck={near ? deck : null} index={index} frame="deck" hints={purpose !== undefined} />
+          ))}
+        </span>
+      </span>
+      <span className="flex h-8 items-center gap-2 pt-1 text-13">
+        <span className="shrink-0 font-medium">{design.name}</span>
+        <span className="min-w-0 truncate text-12 text-muted" title={about}>
+          {about}
+        </span>
+      </span>
+    </button>
   );
 });
 
-/** The deck a template's text makes for a purpose, to draw it; null when it makes none. */
-function talkFrom(text: string, purpose: string): Deck | null {
-  if (!slidesLoaded()) return null;
-  try {
-    const engine = DeckEngine.fromTemplate(text, SAMPLE_TITLE, false, 1, purpose);
-    const { deck } = engine;
-    engine.dispose();
-    return deck;
-  } catch {
-    // The card shows the template's own slides instead.
-    return null;
+/** The arrows go from design to design, whatever group they are in, and pick as they go; Enter on the picked one makes the deck. */
+function moveAmong(event: KeyboardEvent<HTMLElement>, onEnter: () => void): void {
+  const from = (event.target as HTMLElement).closest<HTMLElement>('[role="radio"]');
+  if (!from || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === "Enter" && from.getAttribute("aria-checked") === "true") {
+    event.preventDefault();
+    return onEnter();
   }
+  const all = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
+  const at = all.indexOf(from);
+  let to: HTMLElement | undefined;
+  if (event.key === "ArrowRight") to = all[at + 1];
+  else if (event.key === "ArrowLeft") to = all[at - 1];
+  else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    const { top, left } = from.getBoundingClientRect();
+    const down = event.key === "ArrowDown";
+    const others = (down ? all.slice(at + 1) : all.slice(0, at).reverse()).map((el) => ({ el, box: el.getBoundingClientRect() }));
+    const line = others.find(({ box }) => (down ? box.top > top + 1 : box.top < top - 1))?.box.top;
+    to = others.filter(({ box }) => line !== undefined && Math.abs(box.top - line) <= 1).sort((a, b) => Math.abs(a.box.left - left) - Math.abs(b.box.left - left))[0]?.el;
+  } else return;
+  event.preventDefault();
+  to?.focus();
+  to?.click();
 }
 
-/** A template of the person's own, read to draw it: the deck its file is, and the deck it makes for `purpose`; null while it is read (or when it cannot be). */
-function useTemplateDeck(info: DeckInfo, purpose?: string): { deck: Deck | null; talk: Deck | null } {
-  const client = useWorkspace((s) => s.client);
-  const [file, setFile] = useState<TemplateFile | null>(null);
-  useEffect(() => {
-    let live = true;
-    if (!client || info.problem) return;
-    void readTemplate(client, info.path).then(
-      (read) => live && setFile(read),
-      () => live && setFile(null),
-    );
-    return () => {
-      live = false;
-    };
-  }, [client, info.path, info.modified, info.problem]);
-  const talk = useMemo(() => (file && purpose ? talkFrom(file.text, purpose) : null), [file, purpose]);
-  return { deck: file?.deck ?? null, talk };
+interface Props {
+  value: string;
+  onPick(value: string): void;
+  size: Size;
+  /** What the deck is for: the pictures show the slides of that talk in each look. */
+  purpose?: string | undefined;
+  /** Enter on the design that is picked. */
+  onEnter?(): void;
+  /** One of the person's own templates is opened to be edited: the window goes. */
+  onLeave?(): void;
 }
 
-const imageUrl = (path: string) => fileUrl(path) ?? undefined;
-
-/** One template of the person's own: drawn with its first slide and the layouts it brings, picked with a click, and kept up with the actions under it. */
-function MyTemplate({ info, purpose, on, onPick, failed }: { info: DeckInfo; purpose?: string; on: boolean; onPick(): void; failed(message: string): void }) {
-  const { deck, talk } = useTemplateDeck(info, purpose);
-  const client = useWorkspace((s) => s.client);
-  const [renaming, setRenaming] = useState<string | null>(null);
-  // Beside the title slide: the layouts the person made, then the usual title and body, so a template says what it adds.
-  const small = useMemo(() => {
-    if (!deck) return [];
-    let common: Set<string>;
-    try {
-      common = new Set(builtInLayouts());
-    } catch {
-      common = new Set();
-    }
-    const own = deck.theme.layouts.filter((layout) => !common.has(layout.name));
-    const usual = deck.theme.layouts.filter((layout) => layout.name === "title-body");
-    return [...own, ...usual].slice(0, 2);
-  }, [deck]);
-
-  const run = (job: Promise<unknown>) =>
-    void job.then(
-      () => useDecks.getState().load(),
-      (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
-    );
-  const rename = () => {
-    const title = renaming;
-    setRenaming(null);
-    if (client && title !== null && title.trim() && title.trim() !== info.title) run(renameTemplate(client, info.path, title));
-  };
-
-  return (
-    <div className={`${CARD} flex flex-col ${on ? "border-accent ring-2 ring-accent/30" : "border-line"}`} data-template={info.path}>
-      <button type="button" role="radio" aria-checked={on} aria-label={`${info.title} template`} onClick={onPick} className="block w-full rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
-        <div className="grid grid-cols-[3fr_2fr] items-start gap-1.5 rounded-md bg-panel/70 p-1.5">
-          <div className="overflow-hidden rounded border border-line shadow-card">
-            <DeckThumb deck={talk ?? deck} frame="deck" hints={talk !== null} />
-          </div>
-          <div className="grid gap-1.5">
-            {talk
-              ? telling(talk).map((index) => (
-                  <div key={index} className="overflow-hidden rounded border border-line">
-                    <DeckThumb deck={talk} index={index} frame="deck" hints />
-                  </div>
-                ))
-              : deck
-                ? small.map((layout) => (
-                    <div key={layout.name} className="overflow-hidden rounded border border-line">
-                      <LayoutThumb deck={deck} layout={layout} width={84} imageUrl={imageUrl} />
-                    </div>
-                  ))
-                : null}
-          </div>
-        </div>
-        {renaming === null ? <div className="truncate px-1 pb-0.5 pt-2 text-13 font-medium">{info.title}</div> : null}
-      </button>
-      {renaming !== null ? (
-        <input
-          autoFocus
-          aria-label={`Name of ${info.title}`}
-          value={renaming}
-          onChange={(event) => setRenaming(event.target.value)}
-          onBlur={rename}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") rename();
-            else if (event.key === "Escape") setRenaming(null);
-          }}
-          className="mx-1 mb-0.5 mt-1.5 h-7 rounded-md border border-line bg-canvas px-2 text-13 outline-none focus:border-accent"
-        />
-      ) : null}
-      <div className="mt-auto flex flex-wrap gap-0.5 px-0.5 pt-1" role="group" aria-label={`Actions for ${info.title}`}>
-        <button type="button" className={ACTION} onClick={() => useWorkspace.getState().openPath(info.path)} title="Open the template as a deck, to change its slides and layouts">
-          Edit
-        </button>
-        <button type="button" className={ACTION} onClick={() => setRenaming(info.title)}>
-          Rename
-        </button>
-        <button type="button" className={ACTION} onClick={() => client && run(duplicateTemplate(client, info.path, `${info.title} copy`))}>
-          Duplicate
-        </button>
-        <button type="button" className={ACTION} onClick={() => run(useWorkspace.getState().trash(info.path))} title="Move the template to the Trash; it can be put back">
-          Trash
-        </button>
-      </div>
-    </div>
-  );
-}
+const ignore = () => {};
 
 /**
- * Where a deck starts from: the person's own templates (saved from a deck, plain files in the vault) and the built-in ones, as cards
- * with live thumbnails. One is picked at a time; `value` is a built-in theme's name, or `mine:` and a template's path. With a `purpose`
- * the cards show the slides of that talk in each look.
+ * What a deck starts from: the person's own templates (saved from a deck, plain files in the vault) and the built-in designs, as large
+ * live pictures. One is picked at a time; `value` is a design's name, or `mine:` and a template's path.
  */
-export const TemplateGallery = memo(function TemplateGallery({ value, onPick, size, purpose }: { value: string; onPick(value: string): void; size: { w: number; h: number }; purpose?: string }) {
+export function TemplateGallery({ value, onPick, size, purpose, onEnter = ignore, onLeave = ignore }: Props) {
   const mine = useDecks((s) => s.templates);
+  const designs = useDesigns();
   const [problem, setProblem] = useState<string | null>(null);
-  return (
-    <div className="flex w-full flex-col gap-4">
-      <section aria-label="My templates" className="flex flex-col gap-2">
-        <h3 className="text-12 font-medium text-muted">My templates</h3>
-        {mine.length === 0 ? (
-          <p className="text-13 text-muted">Open a deck and choose File, Save as template to keep its colours, fonts and layouts here, then start new decks from it.</p>
-        ) : (
-          <div role="radiogroup" aria-label="My templates" className="grid w-full grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3">
-            {mine.map((info) => (
-              <MyTemplate key={info.path} info={info} purpose={purpose} on={value === `${MINE}${info.path}`} onPick={() => onPick(`${MINE}${info.path}`)} failed={setProblem} />
-            ))}
-          </div>
-        )}
-        {problem ? (
-          <p role="alert" className="text-13 text-danger">
-            {problem}
-          </p>
-        ) : null}
-      </section>
-      <section aria-label="Built-in templates" className="flex flex-col gap-2">
-        <h3 className="text-12 font-medium text-muted">Built-in templates</h3>
-        <BuiltInTemplates value={value} onPick={onPick} size={size} purpose={purpose} />
-      </section>
+  const [earlier, setEarlier] = useState(false);
+  const { now, old } = useMemo(() => ({ now: designs.filter(({ card }) => !card?.earlier), old: designs.filter(({ card }) => card?.earlier) }), [designs]);
+  // The one picked is always in sight, folded away or not.
+  const unfolded = earlier || old.some(({ name }) => name === value);
+  const list = (label: string, items: readonly Design[]) => (
+    <div role="radiogroup" aria-label={label} className="nd-designs">
+      {items.map((design) => (
+        <DesignCard key={design.name} design={design} on={design.name === value} tabbable={design.name === value} size={size} purpose={purpose} onPick={onPick} />
+      ))}
     </div>
   );
-});
+  return (
+    <div className="flex flex-col gap-5" onKeyDown={(event) => moveAmong(event, onEnter)}>
+      {mine.length > 0 && (
+        <section aria-label="My templates">
+          <h3 className="mb-2 text-12 font-medium text-muted">My templates</h3>
+          <div role="radiogroup" aria-label="My templates" className="nd-designs">
+            {mine.map((info) => {
+              const own = `${MINE}${info.path}`;
+              return <OwnTemplate key={info.path} info={info} purpose={purpose} on={value === own} tabbable={value === own} onPick={() => onPick(own)} onLeave={onLeave} failed={setProblem} />;
+            })}
+          </div>
+          {problem && (
+            <p role="alert" className="mt-2 text-13 text-danger">
+              {problem}
+            </p>
+          )}
+        </section>
+      )}
+      <section aria-label="Built-in templates">
+        {mine.length > 0 && <h3 className="mb-2 text-12 font-medium text-muted">Designs</h3>}
+        {list("Template", now)}
+        {old.length > 0 && (
+          <Button tone="quiet" size="sm" aria-expanded={unfolded} onClick={() => setEarlier(!unfolded)} className="my-3 -ml-2">
+            {unfolded ? "Hide earlier designs" : "Show earlier designs"}
+          </Button>
+        )}
+        {unfolded && list("Earlier designs", old)}
+      </section>
+      {mine.length === 0 && (
+        <section aria-label="My templates">
+          <p className="text-12 text-muted">To keep a deck’s look here, open it and choose File, Save as template.</p>
+        </section>
+      )}
+    </div>
+  );
+}

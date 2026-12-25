@@ -16,17 +16,24 @@ interface MiniCalendarProps {
   onPick: (day: string) => void;
 }
 
+const month = (day: string) => {
+  const [y, m] = day.split("-").map(Number);
+  return { year: y!, month: m! - 1 };
+};
+
 /** A month at a glance: days with a page get a filled dot, days with other
- * notes or things due a faint one; clicking a day jumps to it. The keys are
- * those of every other month to pick from (DayPicker). */
+ * notes or things due a faint one; clicking a day jumps to it. It opens on
+ * the day the journal shows, and the arrows move from there as in every month
+ * a day is picked from. */
 export function MiniCalendar({ today, current, marks, onPick }: MiniCalendarProps) {
   // The day the keyboard is on; its month is the one shown.
   const [at, setAt] = useState(current ?? today);
-  const step = (by: number) => setAt(addMonths(at, by));
+  const shown = month(at);
+  const step = (by: number) => setAt((day) => addMonths(day, by));
   const weekStart = usePrefs((s) => s.weekStart);
-  const [year, month] = [Number(at.slice(0, 4)), Number(at.slice(5, 7)) - 1];
+  const grid = monthGrid(shown.year, shown.month, weekStart);
+  const inMonth = (day: string) => month(day).month === shown.month;
   const days = useRef<HTMLDivElement>(null);
-  // It opens with the keyboard on the day the journal shows.
   const toFocus = useRef(true);
   useEffect(() => {
     if (!toFocus.current) return;
@@ -46,19 +53,19 @@ export function MiniCalendar({ today, current, marks, onPick }: MiniCalendarProp
   return (
     <section aria-label="Month" className="kasten-mini-cal">
       <header className="flex items-center gap-1">
-        <h2 className="flex-1 text-13 font-semibold" aria-live="polite">{monthTitle(year, month)}</h2>
+        <h2 className="flex-1 text-13 font-semibold">{monthTitle(shown.year, shown.month)}</h2>
         <IconButton icon="chevron-left" label="Previous month" size="sm" onClick={() => step(-1)} />
         <IconButton icon="circle-dot" label="This month" size="sm" iconClass="size-3" onClick={() => setAt(today)} />
         <IconButton icon="chevron" label="Next month" size="sm" onClick={() => step(1)} />
       </header>
-      <div className="mt-2 grid grid-cols-7 text-center text-12 font-medium text-muted">
+      <div className="mt-2 grid grid-cols-7 text-center text-11 font-medium text-muted">
         {weekdayNames(weekStart, "narrow").map((name, i) => (
           <span key={i}>{name}</span>
         ))}
       </div>
       <div ref={days} className="mt-1 grid grid-cols-7 gap-y-0.5 text-center" onKeyDown={onKeyDown}>
-        {monthGrid(year, month, weekStart).flat().map((day) => (
-          <MiniDay key={day} day={day} mark={marks.get(day)} today={day === today} current={day === current} other={day.slice(0, 7) !== at.slice(0, 7)} reached={day === at} onPick={onPick} />
+        {grid.flat().map((day) => (
+          <MiniDay key={day} day={day} mark={marks.get(day)} today={day === today} current={day === current} at={day === at} other={!inMonth(day)} onPick={onPick} />
         ))}
       </div>
     </section>
@@ -70,13 +77,13 @@ interface MiniDayProps {
   mark: DayMark | undefined;
   today: boolean;
   current: boolean;
+  /** The keyboard is on it: the one Tab stop of the month. */
+  at: boolean;
   other: boolean;
-  /** The day Tab stops at; the arrows go to the others. */
-  reached: boolean;
   onPick: (day: string) => void;
 }
 
-function MiniDay({ day, mark, today, current, other, reached, onPick }: MiniDayProps) {
+function MiniDay({ day, mark, today, current, at, other, onPick }: MiniDayProps) {
   const label = [longDay(day), mark?.journal && "journal page", mark?.activity && `${mark.activity} ${mark.activity === 1 ? "note" : "notes"}`, mark?.due && `${mark.due} due`, mark?.ongoing && `${mark.ongoing} ongoing`].filter(Boolean).join(", ");
   // An event of a subscribed calendar dropped on the day makes a note for it.
   const drop = useEventDrop(day);
@@ -85,9 +92,8 @@ function MiniDay({ day, mark, today, current, other, reached, onPick }: MiniDayP
       type="button"
       aria-label={label}
       aria-current={today ? "date" : undefined}
-      aria-pressed={current}
       data-day={day}
-      tabIndex={reached ? 0 : -1}
+      tabIndex={at ? 0 : -1}
       onClick={() => onPick(day)}
       className={`kasten-mini-day${other ? " is-other" : ""}${today ? " is-today" : ""}${current ? " is-current" : ""}${drop.over ? " is-event-over" : ""}`}
       {...drop.props}

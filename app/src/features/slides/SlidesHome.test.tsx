@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { loadSlides } from "@kasten-slides/wasm";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DeckInfo, NoteMeta, VaultClient } from "../../lib/vault/types";
@@ -45,31 +45,36 @@ afterEach(() => {
   useWorkspace.setState({ client: null });
 });
 
+const cards = () => [...document.querySelectorAll<HTMLElement>("[data-row]")];
 /** The titles of the deck cards, in the order they are drawn. */
-const order = () => screen.getAllByRole("button", { name: /^Open / }).map((b) => b.getAttribute("aria-label")!.slice(5));
+const order = () => cards().map((card) => card.querySelector(".sh-title")!.textContent);
+const card = (title: string) => cards().find((each) => each.querySelector(".sh-title")!.textContent === title)!;
+const choose = (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name: "New deck" }));
+  fireEvent.click(within(screen.getByRole("menu", { name: "New deck" })).getByRole("menuitem", { name: new RegExp(`^${name}`) }));
+};
 
 async function open(list: DeckInfo[] = DECKS) {
   const client = fakeVault(list);
   const openPath = vi.fn();
   useWorkspace.setState({ client, openPath, notes: NOTES });
   render(<SlidesHome />);
-  if (list.length > 0) await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open / })).toHaveLength(list.length));
+  if (list.length > 0) await waitFor(() => expect(cards()).toHaveLength(list.length));
   return { client, openPath };
 }
 
 describe("starting a presentation", () => {
-  it("offers a blank one and the template gallery's button, with no strip of templates", async () => {
+  it("has one button with every way to start, and no row of them", async () => {
     await open();
-    const row = screen.getByRole("region", { name: "Start a new presentation" });
-    expect(within(row).getByRole("button", { name: "Blank presentation" })).toBeTruthy();
-    expect(within(row).getByRole("button", { name: /Template gallery/ })).toBeTruthy();
-    expect(within(row).queryByRole("heading", { name: "Templates" })).toBeNull();
-    expect(within(row).queryByRole("button", { name: "Pitch presentation" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Start a new presentation" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "New deck" }));
+    const ways = within(screen.getByRole("menu", { name: "New deck" })).getAllByRole("menuitem").map((item) => item.textContent);
+    expect(ways).toEqual(["Blank deck", "From a design…C", "From a page…", "Write a talk", "From an outline", "Import PowerPoint…"]);
   });
 
   it("makes a blank presentation, called Untitled, in one press, and opens it", async () => {
     const { client, openPath } = await open();
-    fireEvent.click(screen.getByRole("button", { name: "Blank presentation" }));
+    choose("Blank deck");
     await waitFor(() => expect(openPath).toHaveBeenCalledWith("library/untitled-presentation.deck", "here"));
     const [title, project, text] = (client.createDeck as ReturnType<typeof vi.fn>).mock.calls[0]! as [string, string | null, string];
     expect(title).toBe("Untitled presentation");
@@ -87,26 +92,43 @@ describe("starting a presentation", () => {
     (client.createDeck as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("The vault is read only"));
     const toast = vi.fn();
     useWorkspace.setState({ toast });
-    fireEvent.click(screen.getByRole("button", { name: "Blank presentation" }));
+    choose("Blank deck");
     await waitFor(() => expect(toast).toHaveBeenCalledWith("The vault is read only", "failed"));
     expect(openPath).not.toHaveBeenCalled();
-    // Pressing again works: the row was let go.
-    await waitFor(() => expect((screen.getByRole("button", { name: "Blank presentation" }) as HTMLButtonElement).disabled).toBe(false));
+    // Asking again works.
+    choose("Blank deck");
+    await waitFor(() => expect(openPath).toHaveBeenCalledWith("library/untitled-presentation.deck", "here"));
   });
 
-  it("opens the gallery from its button, where the name and the shape are chosen", async () => {
+  it("opens the window with the designs, over the decks, and closes it again", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: /Template gallery/ }));
+    choose("From a design…");
     expect(useDecks.getState().creating).toBe(true);
-    expect(screen.getByRole("form", { name: "New deck" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Start a new presentation" })).toBeNull();
+    const dialog = screen.getByRole("dialog", { name: "New deck" });
+    expect(within(dialog).getByRole("form", { name: "New deck" })).toBeTruthy();
+    expect(order()).toHaveLength(4);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(useDecks.getState().creating).toBe(false);
+    expect(screen.queryByRole("dialog", { name: "New deck" })).toBeNull();
   });
 
-  it("is there with no decks yet, with a line that says what to do", async () => {
+  it("with no decks yet says so in one line with one button, and no tools for a list", async () => {
     await open([]);
-    await waitFor(() => expect(screen.getByText(/No decks yet/)).toBeTruthy());
-    expect(screen.getByRole("button", { name: "Blank presentation" })).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("No decks yet")).toBeTruthy());
     expect(screen.queryByRole("group", { name: "Sort decks by" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Find a deck" })).toBeNull();
+    fireEvent.click(within(screen.getByText("No decks yet").closest<HTMLElement>(".ui-state")!).getByRole("button", { name: /^New deck/ }));
+    expect(screen.getByRole("dialog", { name: "New deck" })).toBeTruthy();
+  });
+
+  it("says why the decks could not be read, and reads them again when asked", async () => {
+    const client = fakeVault();
+    (client.decks as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("The disk is gone"));
+    useWorkspace.setState({ client, openPath: vi.fn(), notes: NOTES });
+    render(<SlidesHome />);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("The disk is gone"));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(order()).toHaveLength(4));
   });
 });
 
@@ -114,14 +136,14 @@ describe("the decks", () => {
   it("are newest first, and say how many slides and how long ago, and which project", async () => {
     await open();
     expect(order()).toEqual(["Q3 review", "Lecture", "Tool use", "Alpha talk"]);
-    const card = screen.getByRole("button", { name: "Open Q3 review" });
-    expect(card.textContent).toContain("4 slides");
-    expect(card.textContent).toContain("Japan trip");
+    expect(card("Q3 review").textContent).toContain("4 slides");
+    expect(card("Q3 review").textContent).toContain("Japan trip");
+    expect(card("Q3 review").textContent).toMatch(/ago|\d{4}/);
   });
 
   it("are found by the words of their name, or their project, and say so when there is none", async () => {
     await open();
-    const box = screen.getByRole("searchbox", { name: "Find a deck" });
+    const box = screen.getByRole("combobox", { name: "Find a deck" });
     fireEvent.change(box, { target: { value: "lec" } });
     expect(order()).toEqual(["Lecture"]);
     fireEvent.change(box, { target: { value: "japan" } });
@@ -141,18 +163,28 @@ describe("the decks", () => {
     expect(within(screen.getByRole("group", { name: "Sort decks by" })).getByRole("button", { name: "Name" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("are narrowed to a project from a box that is there only when some deck is in one", async () => {
+  it("are narrowed to a project from the filters, which say how many that leaves and the way back to all", async () => {
     await open();
-    const box = screen.getByRole("combobox", { name: "Show decks of" });
-    fireEvent.change(box, { target: { value: "trip" } });
-    expect(order()).toEqual(["Q3 review"]);
-    fireEvent.change(box, { target: { value: "" } });
-    expect(order()).toEqual(["Lecture", "Tool use", "Alpha talk"]);
-    fireEvent.change(box, { target: { value: "*" } });
-    expect(order()).toHaveLength(4);
-    cleanup();
-    await open([deck("Solo", 100)]);
-    expect(screen.queryByRole("combobox", { name: "Show decks of" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Filter the decks" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Project" }));
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Not in a project" }));
+    await waitFor(() => expect(order()).toEqual(["Lecture", "Tool use", "Alpha talk"]));
+    expect(screen.getByRole("status").textContent).toBe("3 of 4");
+    fireEvent.click(screen.getByRole("button", { name: "show all" }));
+    await waitFor(() => expect(order()).toHaveLength(4));
+  });
+
+  it("stand still while the pointer is among them, and take the new order when it leaves", async () => {
+    await open();
+    const before = order();
+    const section = document.querySelector(".sh-decks")!.parentElement!;
+    act(() => void section.dispatchEvent(new Event("pointerenter")));
+    const list = useDecks.getState().list;
+    const oldest = list.find((each) => each.title === before.at(-1))!;
+    act(() => useDecks.setState({ list: list.map((each) => (each === oldest ? { ...each, modified: Date.now() + 1e6 } : each)) }));
+    expect(order()).toEqual(before);
+    act(() => void section.dispatchEvent(new Event("pointerleave")));
+    expect(order()[0]).toBe(oldest.title);
   });
 
   it("read an order that grouped by project, from an older window, as the newest first", async () => {

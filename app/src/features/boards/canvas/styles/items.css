@@ -61,6 +61,7 @@
 }
 
 .kasten-section-fold {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
@@ -77,6 +78,13 @@
 .react-flow__node.selected .kasten-section-fold,
 .kasten-section.is-folded .kasten-section-fold {
   opacity: 1;
+}
+
+/* At least 24 px to press, without a larger look. */
+.kasten-section-fold::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
 }
 
 .kasten-section-fold:hover {
@@ -198,7 +206,8 @@
   box-shadow: var(--shadow-card);
 }
 
-.kasten-image img {
+/* A living animation's own pictures are laid out by it. */
+.kasten-image img:where(:not(.ka img)) {
   display: block;
   width: 100%;
   height: 100%;
@@ -226,4 +235,37 @@
 .kasten-image-placeholder svg {
   width: 28px;
   height: 28px;
+}
+
+/* ---- The sections in the right panel ------------------------------------ */
+
+.kasten-side-panel .kasten-outline button.kasten-board-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+
+  & i {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-xs);
+  }
+
+  & span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  & small {
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &[aria-current] {
+    background: var(--color-soft);
+  }
 }

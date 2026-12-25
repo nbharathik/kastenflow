@@ -45,7 +45,12 @@ export interface TagSchema {
   path: string;
 }
 
-export type TagViewKind = "table" | "kanban" | "list" | "calendar" | "gallery" | "timeline";
+export type TagViewKind = "table" | "kanban" | "list" | "calendar" | "gallery" | "timeline" | "chart";
+
+/** How a chart draws its numbers. */
+export type ChartKind = "column" | "bar" | "line" | "area" | "pie" | "ring" | "number";
+export type ChartMeasure = "count" | "sum" | "average" | "min" | "max";
+export type ChartInterval = "day" | "week" | "month" | "quarter" | "year";
 
 /** How a view narrows its notes: `is`, `is_not`, `contains`, `empty`,
  * `not_empty`, `before` or `after` (dates), `gt`, `gte`, `lt` or `lte`
@@ -88,6 +93,17 @@ export interface TagView {
   wrap?: boolean;
   density?: "compact" | "comfortable";
   freeze_title?: boolean;
+  /** Chart: how it draws (columns when absent), what each group is measured by (the count when absent) and of which number property, and how much time one mark of a date holds (a month when absent). It groups by `group_by`. */
+  chart?: ChartKind;
+  measure?: ChartMeasure;
+  value?: string;
+  interval?: ChartInterval;
+  /** Chart: a second property, told apart by colour. */
+  color_by?: string;
+  /** Chart: leave out groups without a page, put the largest first, show the numbers under it. */
+  hide_empty?: boolean;
+  largest_first?: boolean;
+  numbers?: boolean;
   /** With several filters: keep a note that passes all of them (the default) or any one. */
   filter_mode?: "all" | "any";
   /** Keys other tools wrote stay as they were. */

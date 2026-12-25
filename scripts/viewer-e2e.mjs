@@ -66,7 +66,7 @@ const faults = [];
 await context.route("**/*", async (route) => {
   const request = route.request();
   const url = request.url();
-  if (url.startsWith(address) || url.startsWith("blob:")) return route.fallback();
+  if (url.startsWith(address) || url.startsWith("blob:") || url.startsWith("data:")) return route.fallback();
   if (!url.startsWith("https://api.github.com/")) {
     elsewhere.push(url);
     return route.abort();
@@ -131,7 +131,11 @@ try {
   await layer().locator(".results a", { hasText: "How far is the horizon?" }).click();
   await layer().locator("article .page table").waitFor();
   await layer().locator(".katex").first().waitFor();
-  check("the note shows its picture", await layer().locator("figure img").first().evaluate((image) => image.decode().then(() => image.src.startsWith("blob:"))));
+  check("the note shows its picture", await layer().locator("figure img").first().evaluate((image) => image.decode().then(() => /^(?:blob|data):/.test(image.src))));
+  const alone = await context.newPage();
+  await alone.goto(await layer().locator("figure img").first().getAttribute("src"));
+  check("a drawing opened alone belongs to no origin", (await alone.evaluate(() => self.origin)) === "null");
+  await alone.close();
   await shot("07-note");
   await layer().locator(".scroller").evaluate((element) => element.scrollTo(0, 560));
   await shot("08-note-further");
@@ -151,7 +155,7 @@ try {
   await shot("11-tasks");
 
   // Capture with a connection: a thought and a journal line.
-  await tab("Capture");
+  await tab("Quick note");
   const before = hub.commits.length;
   await box.fill("A thought from the phone\nwith a second line");
   await page.getByRole("button", { name: "Save" }).click();
@@ -190,7 +194,7 @@ try {
   await layer().getByText("Slides, on your computer").waitFor();
   check("slides in the library are found by name", true);
   await page.getByLabel("Search your notes").fill("");
-  await tab("Capture");
+  await tab("Quick note");
 
   // Two tabs with a thought each: closing one leaves the other's alone.
   const second = await context.newPage();
@@ -222,7 +226,7 @@ try {
   await shot("13-offline-note");
   await page.goBack();
   await shot("14-offline-notes");
-  await tab("Capture");
+  await tab("Quick note");
   await box.fill("Written on the train");
   await page.getByRole("button", { name: "Save" }).click();
   await layer().getByText("Waiting to send").first().waitFor();
@@ -248,7 +252,13 @@ try {
   await page.setContent(`<form method="post" action="${address}share"><input name="title" value="Harbour times"><input name="text"><input name="url" value="https://example.com/harbour"></form>`);
   await page.evaluate(() => document.forms[0].submit());
   await box.waitFor();
-  check("a shared link waits in the capture box", /https:\/\/example\.com\/harbour/.test(await box.inputValue()), await box.inputValue());
+  const shared = page.getByRole("region", { name: "Shared with you" });
+  await shared.getByText("https://example.com/harbour").waitFor();
+  check("a shared link waits beside the note box", (await box.inputValue()) === "");
+  await shot("16-shared");
+  await shared.getByRole("button", { name: "Add" }).click();
+  await shared.waitFor({ state: "detached" });
+  check("it goes into the box when asked", /https:\/\/example\.com\/harbour/.test(await box.inputValue()), await box.inputValue());
   check("its words are in no address", !page.url().includes("harbour") && !asked.some((path) => /harbour/i.test(path)));
   await box.fill("");
 
@@ -256,7 +266,7 @@ try {
   newer = true;
   await page.evaluate(() => navigator.serviceWorker.getRegistration().then((kept) => kept.update()));
   await page.getByText("A new version is ready.").waitFor();
-  await shot("16-update");
+  await shot("17-update");
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Update" }).click()]);
   await box.waitFor();
   check("the update is taken and the notes are still there", (await page.evaluate(async () => (await caches.keys()).length)) === 1);
@@ -273,11 +283,11 @@ try {
   await page.bringToFront();
   await page.getByRole("link", { name: "Settings" }).first().click();
   await layer().getByRole("heading", { name: "Text size" }).waitFor();
-  await shot("17-settings");
+  await shot("18-settings");
   await page.getByRole("button", { name: /Sign out/ }).click();
   const ask = page.getByRole("dialog");
   check("signing out warns about what is not sent", /not on GitHub yet/.test(await ask.innerText()));
-  await shot("18-sign-out");
+  await shot("19-sign-out");
   await ask.getByRole("button", { name: "Delete and sign out" }).click();
   await page.getByRole("heading", { name: "Your notes, on your phone" }).waitFor();
   await other.getByRole("heading", { name: "Your notes, on your phone" }).waitFor();
@@ -311,7 +321,7 @@ try {
   await box.waitFor();
   await tab("Notes");
   await layer().getByText("How far is the horizon?").first().waitFor();
-  await shot("19-sample");
+  await shot("20-sample");
   check("the sample notes ask GitHub for nothing", hub.log.length === asksBefore);
 
   // Shown in somebody else's page, it does not start.

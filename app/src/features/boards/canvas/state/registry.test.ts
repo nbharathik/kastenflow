@@ -1,15 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BoardController } from "./controller";
-import { GRACE_MS, heldBoards, leaseBoard, rekeyBoard } from "./registry";
+import { KEPT, heldBoards, leaseBoard, rekeyBoard } from "./registry";
 
 const fake = (path: string) => ({ path }) as unknown as BoardController;
 
-beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   rekeyBoard("a.canvas");
   rekeyBoard("b.canvas");
-  vi.useRealTimers();
 });
 
 describe("the board registry", () => {
@@ -19,7 +17,6 @@ describe("the board registry", () => {
     const embed = leaseBoard("a.canvas", load);
     expect(await tab.board).toBe(await embed.board);
     tab.release();
-    vi.advanceTimersByTime(GRACE_MS * 2);
     expect(heldBoards(), "the embed still holds it").toBe(1);
     embed.release();
     const again = leaseBoard("a.canvas", load);
@@ -28,16 +25,31 @@ describe("the board registry", () => {
     again.release();
   });
 
-  it("releases a controller after the grace period, and not before", async () => {
-    const load = vi.fn(async () => fake("a.canvas"));
-    const lease = leaseBoard("a.canvas", load);
-    await lease.board;
+  it("keeps the last boards nobody shows, and lets the one left longest ago go", async () => {
+    const paths = Array.from({ length: KEPT + 1 }, (_, i) => `n${i}.canvas`);
+    const load = vi.fn(async () => fake("n0.canvas"));
+    for (const path of paths) {
+      const lease = leaseBoard(path, path === "n0.canvas" ? load : async () => fake(path));
+      await lease.board;
+      lease.release();
+      lease.release();
+    }
+    expect(heldBoards()).toBe(KEPT);
+    leaseBoard("n0.canvas", load).release();
+    expect(load, "the first one was let go").toHaveBeenCalledTimes(2);
+    paths.forEach(rekeyBoard);
+  });
+
+  it("never lets go of a board with something unsaved, and lets go of those of another vault", async () => {
+    const other = {};
+    const lease = leaseBoard("a.canvas", async () => ({ path: "a.canvas", unsaved: true }) as unknown as BoardController);
+    const old = leaseBoard("b.canvas", async () => fake("b.canvas"));
+    await Promise.all([lease.board, old.board]);
     lease.release();
-    lease.release();
-    vi.advanceTimersByTime(GRACE_MS - 1);
-    expect(heldBoards()).toBe(1);
-    vi.advanceTimersByTime(2);
-    expect(heldBoards()).toBe(0);
+    old.release();
+    leaseBoard("c.canvas", async () => fake("c.canvas"), other).release();
+    expect(heldBoards()).toBe(2);
+    rekeyBoard("c.canvas");
   });
 
   it("does not mix two boards, and a renamed board starts clean", async () => {

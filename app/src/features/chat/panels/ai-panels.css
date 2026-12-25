@@ -13,6 +13,10 @@
   background: var(--notion-bg);
 }
 
+.kasten-ai-panels[data-state="closing"] {
+  animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
+}
+
 .kasten-ai-panel {
   flex: 1 1 0;
   /* Room for a few messages and the box, so three stacked panels stay usable; the column scrolls beyond that. */

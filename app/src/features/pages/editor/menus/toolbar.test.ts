@@ -1,13 +1,15 @@
 // The selection toolbar's AI group: "Ask AI" first, then "Explain", which
-// opens the AI panel in its read-only mode on the selection.
+// asks the chat about the selection.
 
 import { editorViewCtx } from "@milkdown/kit/core";
 import { TextSelection } from "@milkdown/kit/prose/state";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { findText, useTestEditor } from "../../../../test/editor";
-import { onAiOpen, type AiOpen } from "../ai/ai";
 import { buildToolbar } from "./toolbar";
+
+const chat = vi.hoisted(() => ({ askSelection: vi.fn(async () => true) }));
+vi.mock("../../../chat/asked/ask", () => chat);
 
 const editor = useTestEditor();
 
@@ -52,15 +54,12 @@ describe("the toolbar's AI group", () => {
     expect(ai!.items[1]!.icon).toContain('style="fill:none"');
   });
 
-  it("opens the panel to explain the selection", () => {
+  it("asks the chat to explain the selection", async () => {
     editor.open("Pack the tent. Check the poles.\n");
     const from = findText(editor.doc, "Check the poles.");
     editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, from, from + 16)));
-    const seen: AiOpen[] = [];
-    const stop = onAiOpen(editor.view, (open) => seen.push(open));
     groups()[0]!.items[1]!.onRun(editor.ctx);
-    stop();
-    expect(seen.map((open) => open.action)).toEqual(["explain"]);
+    await vi.waitFor(() => expect(chat.askSelection).toHaveBeenCalledWith(expect.objectContaining({ view: editor.view }), { kind: "explain" }));
     expect(editor.ctx.get(editorViewCtx)).toBe(editor.view);
   });
 });

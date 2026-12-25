@@ -1,16 +1,18 @@
 // Home: the start page, short enough to take in at a glance. One line at the
-// top (the greeting, a field to capture a thought, "+ New"), a list of what you
-// were on with filters, and a slim column beside it for today, the to-dos and
-// the Inbox. Everything else is in Customize, off until asked for. A blank
-// vault offers a first page and the tour.
+// top to write something down, then what is due in a line of figures, a list of
+// what you were on with the next dates under it, and a slim column beside them
+// for today, the to-dos and the journal. Everything else is in Customize, off
+// until asked for. A blank vault offers a first page and the tour.
 
 import "../dashboard/dashboard.css";
 import "./home.css";
 import "./cards.css";
 
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useMemo, useRef } from "react";
 
+import { laterPart } from "../../lib/later";
 import { Button } from "../../ui/Button";
+import { ViewFrame } from "../../ui/ViewFrame";
 import { BackupCard } from "../backup/told-up-front";
 import { useBoards } from "../boards/store";
 import { PinnedSlot } from "../collections/PinnedSlot";
@@ -21,12 +23,15 @@ import { usePrefs } from "../workspace/prefs";
 import { StartHere } from "../start-here/StartHere";
 import { useStarting } from "../start-here/model";
 import { useWorkspace } from "../workspace/store";
-import { AgentStrip } from "./AgentStrip";
-import { HomeBar } from "./HomeBar";
+import { CaptureBar } from "./CaptureBar";
+import { HomeAside } from "./HomeAside";
 import { HomeSectionView } from "./HomeSections";
+import { useKeptRoom } from "./kept-room";
 import { homeSections, inZone, type HomeSection } from "./sections";
 
 const ContinueReading = lazy(() => import("../sources/ContinueReading").then((m) => ({ default: m.ContinueReading })));
+// It waits for what the vault answers in any case, and stands last.
+const AgentStrip = laterPart(() => import("./AgentStrip").then((m) => m.AgentStrip));
 
 export function Home() {
   const saved = usePrefs((s) => s.homeSections);
@@ -40,24 +45,24 @@ export function Home() {
   const main = inZone(sections, "main");
   const side = inZone(sections, "side");
   const withToday = sections.includes("schedule");
+  const withDates = sections.includes("dates");
+  const body = useRef<HTMLDivElement>(null);
+  const room = useKeptRoom(body);
+  const aside = useMemo(() => <HomeAside />, []);
   const cell = (id: HomeSection) => (
-    <div key={id} className="kasten-home-cell" data-section={id}>
-      <HomeSectionView id={id} withToday={withToday} />
+    <div key={id} className="kasten-home-cell" data-section={id} style={room[id] ? { minHeight: room[id] } : undefined}>
+      <HomeSectionView id={id} withToday={withToday} withDates={withDates} />
     </div>
   );
   return (
-    <div className="kasten-home">
+    <ViewFrame title="Home" aside={aside} className="kasten-home">
       <div className="kasten-home-page">
-        <HomeBar sections={sections} />
-        {/* One line when agents changed something today (the card says it in full). */}
-        {!welcome && !sections.includes("agents") && <AgentStrip />}
+        <CaptureBar />
         {/* Only when the weekly reminder is on and its day has come. */}
         <ReviewBanner />
-        {/* While backup is off; put away, it returns after 7 days. */}
-        <BackupCard />
         {/* A new vault's first steps, until they are closed. */}
         <StartHere />
-        <div className="kasten-home-body">
+        <div ref={body} className="kasten-home-body">
           <div className="kasten-home-main">
             {welcome && !starting ? <Welcome /> : main.map(cell)}
             {/* PDFs and kept pages being read; nothing shows without one. */}
@@ -77,8 +82,12 @@ export function Home() {
           </div>
           {side.length > 0 && <aside className="kasten-home-side">{side.map(cell)}</aside>}
         </div>
+        {/* These come once they are read, so they stand last and push nothing down: one line when agents changed
+            something today (the card says it in full), and, while backup is off, the way to it. */}
+        {!welcome && !sections.includes("agents") && <AgentStrip />}
+        <BackupCard />
       </div>
-    </div>
+    </ViewFrame>
   );
 }
 
@@ -86,7 +95,7 @@ function Welcome() {
   const { newPage, takeTour } = useWorkspace.getState();
   return (
     <section className="kasten-home-welcome" aria-label="Getting started">
-      <p className="text-16 font-semibold">A blank vault, ready for you</p>
+      <p className="text-16 font-semibold">Your notes folder, ready for you</p>
       <p className="mt-1.5 max-w-sm text-13 text-muted">Write a first page or catch a quick note above. The tour shows what else KastenFlow can do, in a page of its own.</p>
       <div className="mt-4 flex gap-2">
         <Button tone="primary" icon="compose" onClick={() => newPage()}>

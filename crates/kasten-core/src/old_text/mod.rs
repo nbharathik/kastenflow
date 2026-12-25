@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 
 use rusqlite::{Connection, TransactionBehavior};
 
-pub(crate) use light::{any_of, expression, marks};
-pub(crate) use removed::{unspaced, words_of};
+pub(crate) use light::{expression, marks};
+pub(crate) use removed::words_of;
 pub(crate) use store::Piece;
 
 use crate::error::{Error, Result};

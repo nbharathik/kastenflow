@@ -1,34 +1,22 @@
 import "../../review/review.css";
 import "./ai.css";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
+import { FoldBox } from "../../../lib/FoldBox";
+import { svgAddress } from "../../../lib/picture-address";
 import { Icon } from "../../../ui/Icon";
 import type { DiffLine } from "../../review/diff";
 import { DiffView } from "../../review/DiffView";
 import { diagramChange, diagramChangeWords } from "../change";
 
-/** A picture of SVG text, shown through an `<img>` and nothing else: the SVG is never put into the page, so nothing in it can run. */
-function useSvgUrl(svg: string | undefined): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!svg) {
-      setUrl(null);
-      return;
-    }
-    const made = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-    setUrl(made);
-    return () => URL.revokeObjectURL(made);
-  }, [svg]);
-  return url;
-}
-
+/** The picture is shown through an `<img>` and nothing else: the SVG is never put into the page, so nothing in it can run. */
 function Picture({ caption, svg, alt }: { caption: string; svg: string | undefined; alt: string }) {
-  const url = useSvgUrl(svg);
+  const url = useMemo(() => (svg ? svgAddress(svg) : null), [svg]);
   return (
     <figure className="kasten-diagram-shot">
       <figcaption>{caption}</figcaption>
-      {url ? <img src={url} alt={alt} draggable={false} /> : <p className="kasten-diagram-shot-missing">{svg ? "Drawing…" : "No picture. The program could not draw this version; the XML shows it."}</p>}
+      {url ? <img src={url} alt={alt} draggable={false} /> : <p className="kasten-diagram-shot-missing">No picture. The program could not draw this version; the XML shows it.</p>}
     </figure>
   );
 }
@@ -48,7 +36,7 @@ export function DiagramBeforeAfter({ file, lines, note }: { file: DiagramFileCha
   const [xml, setXml] = useState(false);
   const words = useMemo(() => diagramChangeWords(diagramChange(file.before, file.after)), [file.before, file.after]);
   return (
-    <div className="kasten-diagram-change">
+    <FoldBox open={xml} className="kasten-diagram-change">
       {note && <p className="kasten-diagram-note">{note}</p>}
       <div className="kasten-diagram-pair" role="group" aria-label={`${file.title}: ${file.new ? "the new diagram" : "before and after"}`}>
         {!file.new && <Picture caption="Before" svg={file.beforeSvg} alt={`${file.title}, before the change`} />}
@@ -65,6 +53,6 @@ export function DiagramBeforeAfter({ file, lines, note }: { file: DiagramFileCha
         {xml ? "Hide XML" : "Show XML"}
       </button>
       {xml && lines && <DiffView lines={lines} mode="unified" label={`XML changes to ${file.title}`} />}
-    </div>
+    </FoldBox>
   );
 }

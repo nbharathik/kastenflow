@@ -17,18 +17,23 @@ mod agent_removed;
 mod agent_review;
 mod agents;
 mod ai_actions;
+mod animation_agent;
 mod animations;
 mod annotations;
 pub(crate) mod asset_add;
 mod asset_files;
 mod asset_meta;
+mod asset_tables;
 mod asset_thumbs;
 mod asset_usage;
 mod assets;
+mod automation_steps;
+mod automations;
 mod away;
 mod backup_check;
 mod backup_extra;
 mod backup_file;
+mod backup_join;
 mod backup_link;
 mod backup_now;
 mod backup_pull;
@@ -38,6 +43,8 @@ mod batch_decide;
 mod batch_person;
 mod batch_rollback;
 mod bibliography;
+mod board_notes;
+pub use board_notes::{MadeNote, Turned};
 mod board_refusals;
 mod board_stats;
 mod boards;
@@ -51,6 +58,7 @@ mod commits;
 mod create;
 mod deck_agent;
 mod deck_limits;
+mod deck_move;
 mod deck_picture;
 mod deck_scripts;
 mod decks;
@@ -102,6 +110,7 @@ mod links;
 mod live_config;
 mod marks;
 mod math_macros;
+mod merge_along;
 mod old_text;
 mod ops;
 mod packing;
@@ -110,6 +119,11 @@ mod parity;
 mod parity_refusals;
 mod parity_words;
 mod placing;
+mod plan_apply;
+mod plan_check;
+mod plan_review;
+mod plan_rules;
+mod plan_text;
 mod plugin_state;
 mod project_summaries;
 mod projects;
@@ -142,9 +156,11 @@ mod skill_review;
 mod skills_add;
 mod smart;
 mod smart_agent;
+mod smart_answers;
 mod smart_author;
 mod smart_create;
 mod smart_history;
+mod smart_into;
 mod smart_request;
 mod smart_search;
 mod smart_settings;
@@ -159,6 +175,7 @@ mod source_links;
 mod source_marks;
 mod source_notes;
 mod sources;
+mod split_up;
 mod stage;
 mod studio;
 mod studio_agent;
@@ -171,7 +188,10 @@ mod tag_lists;
 mod tag_many;
 pub mod tag_props;
 mod tag_rename;
+mod task_many;
+mod tidy;
 pub use tag_rename::TagRename;
+mod things_search;
 mod thoughts;
 mod trash_agent;
 mod trashing;
@@ -210,17 +230,20 @@ use crate::vault::Vault;
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use agents::{AgentNow, AgentState, AgentsNow, Together};
+pub use ai_actions::SavedAction;
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{
     BackupFile, BackupFileRecord, BackupFileStatus, KEEP as BACKUP_FILES_KEPT, computer_name,
 };
+pub use backup_join::Restarted;
 pub use batch_person::PersonBatch;
 pub use board_stats::NoteStats;
 pub use boards::{BoardApplied, BoardInfo};
 pub use brainstorm::{Brainstormed, Idea, MAX_IDEAS};
 pub use captures::TakenIn;
 pub use commits::Tick;
+pub use deck_move::DeckMoved;
 pub use decks::{DeckEdit, DeckInfo, DecksSaved, MAX_SAVE_DECKS, SaveDecksRequest};
 pub use diagram_picture::DiagramPicture;
 pub use digest::{Digest, DigestSession};
@@ -232,6 +255,7 @@ pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
+pub use latex_cite::KeptReferences;
 pub use latex_pack::{PaperFile, PaperPack};
 pub use parity::{NoteTasks, TaskSet};
 pub use placing::Placed;
@@ -244,6 +268,7 @@ pub use replace::{
     Replaced, WideReplace,
 };
 pub use restore::VaultRestore;
+pub use review_hunks::{ProposalPart, SettledPart};
 pub use revision::{Revision, RevisionArea, area_of};
 pub use setup_manage::SetupGone;
 pub use setup_save::{SavedSetup, SetupPage, SetupSource};
@@ -253,11 +278,15 @@ pub use skills_add::SkillChoice;
 pub use source_notes::{SourceChapter, SourceNotes};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
+pub use task_many::{
+    DayChange, MAX_TASK_CHANGES, NextWritten, PageChange, TasksChanged, TodoChange,
+};
 pub use thoughts::KeptThought;
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
 pub use undo_page::UndonePage;
 pub use unlisted::Unlisted;
 pub use vault_id::vault_id_at;
+pub(crate) use verify::is_day;
 pub use verify::{Problem, Report};
 pub use voice::{Voice, VoiceTake};
 
@@ -515,7 +544,8 @@ impl Kasten {
         let settings = self.config_notice();
         let index = self.index().notice();
         let import = self.state().import_taken_back.clone();
-        [history, settings, index, import]
+        let encoding = self.vault.reencoded_notice();
+        [history, settings, index, import, encoding]
             .into_iter()
             .flatten()
             .collect()
@@ -600,8 +630,10 @@ impl Kasten {
                 self.commit_edits_held(history)?;
                 // A batch is undone as one step, and a failed one puts back
                 // only the files it wrote: changes made outside go in first,
-                // for a person's batch as for an agent's.
-                if actor.is_agent() || op == "batch" {
+                // for a person's batch (and to-dos changed together) as for an
+                // agent's. So does a move of a deck: its undo gives back the
+                // bytes that were moved.
+                if actor.is_agent() || matches!(op, "batch" | "change_tasks" | "move_deck") {
                     self.commit_external_held(history)?;
                 } else {
                     self.outside_goes_first(history);

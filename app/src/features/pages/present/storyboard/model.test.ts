@@ -96,6 +96,13 @@ describe("merging", () => {
     expect(joined.notes).toBe("one\n\ntwo");
   });
 
+  it("keeps the second point too, over its evidence, when both have one", () => {
+    const rows = rowsOf([entry("A", { point: "First.", evidence: ["- one"] }), entry("B", { point: "Second.", evidence: ["- two"] })]);
+    const joined = merge(rows, 0)[0]!.entry;
+    expect(joined.point).toBe("First.");
+    expect(joined.evidence).toEqual(["- one", "Second.", "- two"]);
+  });
+
   it("is left out only if both were, and does nothing for the last row", () => {
     const rows = rowsOf([entry("A"), entry("B")]);
     expect(merge(leaveOut(leaveOut(rows, 0), 1), 0)[0]?.leftOut).toBe(true);

@@ -9,7 +9,6 @@
   max-height: 70vh;
   overflow: hidden;
   border-radius: var(--radius-2xl);
-  animation: kasten-rise var(--motion-slow) var(--ease-standard);
   background: var(--notion-menu-bg);
   box-shadow: var(--shadow-modal);
   color: var(--notion-text);
@@ -150,6 +149,11 @@
   pointer-events: none;
 }
 
+/* Gone: a copy slips out where it stood (lib/presence.ts), while the others take its room. */
+.kasten-toast[data-state="closing"] {
+  animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
+}
+
 /* While a browser tab's page is on show: the page is drawn above this, so it keeps to the sidebar's corner. */
 .kasten-toasts.is-left {
   right: auto;
@@ -172,14 +176,13 @@
   font-size: var(--text-13);
   line-height: 1.4;
   pointer-events: auto;
-  animation: kasten-enter-side var(--motion-slow) var(--ease-standard);
   transition:
     opacity var(--motion-base) var(--ease-standard),
     transform var(--motion-base) var(--ease-standard);
-
-  &.is-leaving {
+  /* From the side with `transform`: `translate` is the others' way to their new place (lib/flip.ts). */
+  @starting-style {
     opacity: 0;
-    transform: translateX(8px);
+    transform: translateX(var(--motion-side));
   }
 
   &.is-failed {
@@ -209,6 +212,7 @@
   }
 
   & .kasten-toast-action {
+    min-height: 24px;
     padding: 2px 7px;
     color: var(--color-accent);
     font-weight: 600;

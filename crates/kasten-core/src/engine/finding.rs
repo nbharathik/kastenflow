@@ -1,146 +1,122 @@
 //! What the search box and the search view ask: notes with what to light in
 //! them, and the matching places inside one note.
 
+use std::collections::HashSet;
+
 use super::Kasten;
 use crate::error::Result;
-use crate::index::parse_query;
-use crate::old_text::{any_of, marks};
-use crate::readable::readable;
-use crate::search::{FindRequest, Found, FoundNotes, Passage, Span};
+use crate::index::{Asked, Index, Match, notes};
+use crate::search::{FindRequest, Found, FoundNotes, Hit, Passage};
 
-/// A longer line shows its part around the first match, this many signs.
-const LONG_LINE: usize = 160;
-/// How much of such a line stands before the match.
-const BEFORE: usize = 60;
+/// Hits and passages when no number is asked for.
+const USUAL: usize = 20;
 
 impl Kasten {
     /// The notes that fit `request`, the best first.
     pub fn find_notes(&self, request: &FindRequest) -> Result<FoundNotes> {
-        let limit = if request.limit == 0 {
-            20
-        } else {
-            request.limit
+        let limit = match request.limit {
+            0 => USUAL,
+            limit => limit,
         };
-        let mut hits = self.search(&request.query, limit.saturating_add(1))?;
-        let more = hits.len() > limit;
-        hits.truncate(limit);
-        let any = any_of(&parse_query(&request.query).0);
-        // The words around a match can span lines, each with marks of its own.
-        let snippets: Vec<String> = hits
-            .iter()
-            .map(|hit| {
-                let lines: Vec<String> = hit.snippet.lines().map(readable).collect();
-                lines
-                    .join(" ")
-                    .split_whitespace()
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            })
-            .collect();
-        let titles = hits.iter().map(|hit| hit.title.as_str());
-        let mut lit = lit(
-            titles.chain(snippets.iter().map(String::as_str)),
-            any.as_deref(),
-        )?;
-        let snippet_marks = lit.split_off(hits.len());
-        let mut found = Vec::with_capacity(hits.len());
-        for (((hit, snippet), title_marks), snippet_marks) in
-            hits.into_iter().zip(snippets).zip(lit).zip(snippet_marks)
-        {
-            let note = self.with_index(|index| index.note(&hit.path))?;
-            let (kind, project) = note.map(|n| (n.kind, n.project)).unwrap_or_default();
-            found.push(Found {
-                path: hit.path,
-                title: hit.title,
-                icon: hit.icon,
-                kind,
-                project,
-                snippet,
-                title_marks,
-                snippet_marks,
-                ..Found::default()
-            });
-        }
-        Ok(FoundNotes {
-            hits: found,
-            meant: None,
-            more,
-        })
+        let (found, meant) = self.find(&Asked {
+            query: &request.query,
+            // One more than is shown tells whether there is more.
+            limit: limit.saturating_add(1),
+            recent: &request.recent,
+            typing: true,
+        })?;
+        Ok(notes(found, meant, limit))
     }
 
-    /// The places in the note at `path` that match the words of `query`, from
-    /// the top.
+    /// The places in the note at `path` that match the words of `query`.
+    /// A `limit` of 0 stands for 20.
     pub fn find_passages(&self, path: &str, query: &str, limit: usize) -> Result<Vec<Passage>> {
-        let Some(any) = any_of(&parse_query(query).0) else {
+        // Documents of plugins are found too, and have no lines of a body.
+        if !self.vault.is_note_path(path) {
             return Ok(Vec::new());
-        };
-        let Some(body) = self.with_index(|index| index.body_at(path))? else {
-            return Ok(Vec::new());
-        };
-        let lines: Vec<String> = body.lines().map(readable).collect();
-        let at = marks(lines.iter().map(String::as_str), &any)?;
-        let mut heading = None;
-        let mut out = Vec::new();
-        for ((line, raw), (text, spans)) in body.lines().enumerate().zip(lines.iter().zip(at)) {
-            if out.len() == limit {
-                break;
-            }
-            if is_heading(raw) {
-                heading = Some(text.clone());
-            }
-            if let Some(first) = spans.first() {
-                out.push(Passage {
-                    line,
-                    text: around(text, first[0] as usize),
-                    marks: Vec::new(),
-                    heading: heading.clone(),
-                });
-            }
         }
-        let lit = marks(out.iter().map(|p| p.text.as_str()), &any)?;
-        for (passage, spans) in out.iter_mut().zip(lit) {
-            passage.marks = spans;
-        }
-        Ok(out)
+        let limit = if limit == 0 { USUAL } else { limit };
+        let note = self.vault.read(path)?;
+        let body = crate::frontmatter::split(&note.text).body;
+        self.with_index(|index| index.passages(body, &note.meta.title, query, limit))
     }
 
-    /// Makes a little more of the search index while the app rests. Whether
-    /// more is left to make.
+    /// Reads a little more of what searches inside words need into the index,
+    /// for when the app rests. Returns whether more is left. Searches work
+    /// before it is done, and find a little less.
     pub fn fill_search(&self) -> Result<bool> {
-        Ok(false)
+        self.with_index(Index::fill_step)
+    }
+
+    /// The notes, and then what else a search finds: the words of LaTeX
+    /// documents and of smart pages. Notes with only most of the words are last.
+    pub(super) fn find(&self, asked: &Asked) -> Result<(Vec<Match>, Option<String>)> {
+        let (mut found, meant) = self.with_index(|index| index.find(asked))?;
+        let sure = found.partition_point(|m| !m.found.near);
+        if sure >= asked.limit {
+            return Ok((found, meant));
+        }
+        let query = meant.as_deref().unwrap_or(asked.query);
+        let mut more: Vec<Hit> = Vec::new();
+        // With the LaTeX plugin on, the words of documents' .tex files are found too,
+        // after the notes. A document that cannot be read only goes unfound.
+        if self.config().plugin_enabled("latex") {
+            more = self
+                .latex_hits(query, asked.limit - sure)
+                .unwrap_or_default();
+        }
+        // The words a smart page's index.html shows lead to the page, after the rest.
+        if sure + more.len() < asked.limit {
+            let seen: HashSet<String> = found[..sure]
+                .iter()
+                .map(|m| m.found.path.clone())
+                .chain(more.iter().map(|hit| hit.path.clone()))
+                .collect();
+            let left = asked.limit - sure - more.len();
+            more.extend(self.smart_hits(query, left, &seen).unwrap_or_default());
+        }
+        if more.is_empty() {
+            return Ok((found, meant));
+        }
+        let near = found.split_off(sure);
+        let again: HashSet<String> = more.iter().map(|hit| hit.path.clone()).collect();
+        let more = self.with_index(|index| {
+            let lit = |hit: &Hit| lit(index, query, hit.clone());
+            more.iter().map(lit).collect::<Result<Vec<Match>>>()
+        })?;
+        found.extend(more);
+        found.extend(near.into_iter().filter(|m| !again.contains(&m.found.path)));
+        found.truncate(asked.limit);
+        Ok((found, meant))
     }
 }
 
-/// Where the words stand in each text; nowhere for a search of filters alone.
-fn lit<'a>(texts: impl Iterator<Item = &'a str>, any: Option<&str>) -> Result<Vec<Vec<Span>>> {
-    match any {
-        Some(any) => marks(texts, any),
-        None => Ok(texts.map(|_| Vec::new()).collect()),
-    }
+/// A hit from beside the index, with what the index knows of its page and
+/// what to light in it.
+fn lit(index: &Index, query: &str, hit: Hit) -> Result<Match> {
+    let note = index.note(&hit.path)?;
+    let (kind, project) = match note {
+        Some(note) => (note.kind, note.project),
+        None => ("latex".to_owned(), project_of(&hit.path)),
+    };
+    Ok(Match {
+        excerpt: String::new(),
+        found: Found {
+            title_marks: crate::index::marks_in(&hit.title, query),
+            snippet_marks: crate::index::marks_in(&hit.snippet, query),
+            path: hit.path,
+            title: hit.title,
+            icon: hit.icon,
+            snippet: hit.snippet,
+            kind,
+            project,
+            ..Found::default()
+        },
+    })
 }
 
-fn is_heading(line: &str) -> bool {
-    let hashes = line.bytes().take_while(|b| *b == b'#').count();
-    (1..=6).contains(&hashes) && line[hashes..].starts_with([' ', '\t'])
-}
-
-/// The part of a long line around `at`, in UTF-16 units; a short line whole.
-fn around(line: &str, at: usize) -> String {
-    if line.chars().nth(LONG_LINE).is_none() {
-        return line.to_owned();
-    }
-    let mut units = 0;
-    let before = line
-        .chars()
-        .take_while(|c| {
-            units += c.len_utf16();
-            units <= at
-        })
-        .count();
-    let from = before.saturating_sub(BEFORE);
-    let mut rest = line.chars().skip(from);
-    let part: String = rest.by_ref().take(LONG_LINE).collect();
-    let open = if from > 0 { "…" } else { "" };
-    let close = if rest.next().is_some() { "…" } else { "" };
-    format!("{open}{part}{close}")
+/// The project a file is in, by its folder.
+fn project_of(path: &str) -> Option<String> {
+    let folder = path.strip_prefix("projects/")?.split_once('/')?.0;
+    Some(folder.to_owned())
 }

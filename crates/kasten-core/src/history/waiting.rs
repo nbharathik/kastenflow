@@ -9,7 +9,7 @@ use std::path::Path;
 
 use git2::{Index, ObjectType, Oid, Repository, StatusOptions};
 
-use super::adding::GITLINK;
+use super::adding::{GITLINK, SUBMODULE};
 use super::locks::Writing;
 use super::{History, local_only};
 use crate::error::Result;
@@ -148,16 +148,22 @@ impl History {
         let index = Self::fresh_index(&repo)?;
         let mut out = BTreeSet::new();
         // Another program can hold the list: then it is only read.
-        let told = told_by_git(&repo, remember).or_else(|err| {
-            if remember {
-                told_by_git(&repo, false)
-            } else {
-                Err(err)
-            }
+        let told = super::heal::folders_read(&repo).and_then(|()| {
+            let told = told_by_git(&repo, remember).or_else(|err| {
+                if remember {
+                    told_by_git(&repo, false)
+                } else {
+                    Err(err)
+                }
+            });
+            Ok(told?)
         });
         let (told, unnamed) = match told {
             Ok(told) => told,
-            Err(_) => (by_hand(&repo, &self.root, &index), Vec::new()),
+            Err(_) => {
+                self.note_unread_folders(&repo);
+                (by_hand(&repo, &self.root, &index), Vec::new())
+            }
         };
         for path in unnamed {
             self.note_left_out(&path, Some("its name is not Unicode text".to_owned()));
@@ -179,10 +185,7 @@ impl History {
         }
         for folder in pointers {
             if chosen.contains(&folder) {
-                self.note_left_out(
-                    &folder,
-                    Some("it is a Git submodule, with a history of its own".to_owned()),
-                );
+                self.note_left_out(&folder, Some(SUBMODULE.to_owned()));
             } else {
                 files_below(&repo, &self.root, &folder, &mut out);
             }

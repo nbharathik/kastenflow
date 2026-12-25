@@ -118,11 +118,11 @@ describe("making things on a board", () => {
     expect(projectOf(BOARD)).toBe("demo");
     expect(projectOf("library/x.canvas")).toBeNull();
     const { board, node } = await setup();
-    const id = await newCard(board, { x: 100, y: 700 });
+    const id = await newCard(board, { x: 100, y: 700 }, { exact: true });
     expect(node(id!)).toMatchObject({ size: "expanded", x: 100, y: 700 });
     expect(node(id!)!.file).toMatch(/^projects\/demo\/cards\//);
     expect(board.store.getState().focusCard).toEqual({ id, at: "title" });
-    // Undoing the new card takes it off in one step; the note stays.
+    // Undoing the new card takes it off in one step (its note: FreshCard.test.tsx).
     await board.undo();
     expect(node(id!)).toBeUndefined();
     const loose = await setup("library/loose.canvas");

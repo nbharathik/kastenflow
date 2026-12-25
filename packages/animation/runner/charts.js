@@ -315,11 +315,19 @@
   };
 
   // --- What comes in from outside -------------------------------------------------------------------------------------------------------------------
-  /** The rows of a comma separated text, as objects named by its first line; numbers become numbers. */
+  /** The rows of a text parted by commas, semicolons or tabs, as objects named by its first line; numbers become numbers. */
   A.rowsOf = (source) => {
-    const text = `${String(source).replace(/\r\n?/g, "\n").replace(/\n+$/, "")}\n`;
+    // A number as tables write them: 1234, 1,234.5, and in a table parted by semicolons 1234,5 or 1.234,5. Anything else stays text.
+    const numberIn = (cell, commas) => {
+      if (cell === "") return cell;
+      if (Number.isFinite(Number(cell))) return Number(cell);
+      if (!commas && /^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(cell)) return Number(cell.replaceAll(",", ""));
+      if (commas && /^[-+]?(\d+|\d{1,3}(\.\d{3})+)(,\d+)?$/.test(cell)) return Number(cell.replaceAll(".", "").replace(",", "."));
+      return cell;
+    };
+    const text = `${String(source).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/\n+$/, "")}\n`;
     const first = text.split("\n")[0];
-    const split = first.includes("\t") && !first.includes(",") ? "\t" : ",";
+    const split = first.includes(",") ? (first.split(";").length > first.split(",").length ? ";" : ",") : first.includes("\t") ? "\t" : first.includes(";") ? ";" : ",";
     const rows = [];
     let row = [];
     let cell = "";
@@ -341,6 +349,6 @@
       }
     }
     const [head = [], ...body] = rows;
-    return body.map((r) => Object.fromEntries(head.map((name, i) => [name, r[i] !== undefined && r[i] !== "" && Number.isFinite(Number(r[i])) ? Number(r[i]) : (r[i] ?? "")])));
+    return body.map((r) => Object.fromEntries(head.map((name, i) => [name, numberIn(r[i] ?? "", split === ";")])));
   };
 })();

@@ -2,7 +2,7 @@
 // page, or what a question found. Pure.
 
 import { isDay, nearDay, readableDate, shortDay, stampDay } from "../../../lib/dates";
-import { withoutDay } from "../../../lib/repeat";
+import { rowName } from "../../../lib/repeat";
 import type { NoteMeta } from "../../../lib/vault/types";
 import type { ListedTask } from "../../dashboard/task-rows";
 import { valueOf } from "../../tags/model";
@@ -142,7 +142,7 @@ export function rowsOfTasks(part: Part, tasks: readonly ListedTask[], notes: rea
     rows: tasks.map((task) =>
       names.map((name, i): Cell => {
         const kind = kinds[i]!;
-        if (["to_do", "todo", "task", "title", "text"].includes(kind)) return { text: task.due ? withoutDay(task.text) : task.text, value: task.text };
+        if (["to_do", "todo", "task", "title", "text"].includes(kind)) return { text: rowName(task), value: task.text };
         if (kind === "page") return { text: isDay(task.title) ? shortDay(task.title) : task.title, value: task.title };
         if (["day", "due", "date"].includes(kind)) return { text: task.due ? nearDay(task.due, today) : "", value: task.due };
         if (kind === "done") return { text: task.done ? "Yes" : "No", value: task.done };

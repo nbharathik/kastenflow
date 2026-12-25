@@ -6,7 +6,8 @@
 // no commit to undo. Saving a page as a template is here too
 // (templated.rs `template_from`).
 
-import type { AddedKit, KitInfo, NoteFile } from "../../../lib/vault/types";
+import type { AddedKit, KitInfo, NoteFile, SavedAiAction } from "../../../lib/vault/types";
+import { BUILT_IN_ACTIONS } from "../../chat/preview/actions";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { isOldJournalTemplate } from "./journal-template";
 import { MemorySources } from "./memory-sources";
@@ -125,5 +126,24 @@ export class MemoryKits extends MemorySources {
   async saveAsTemplate(path: string, name: string): Promise<NoteFile> {
     const made = templateFrom(this.get(path).text, name, (p) => Boolean(this.data.files[p]));
     return this.put(made.path, made.text);
+  }
+
+  /** As the core writes one (engine/ai_actions.rs): a name that is taken is numbered. */
+  async saveAiAction(title: string, instruction: string, fields: string[]): Promise<SavedAiAction> {
+    const slug = slugify(title) || "action";
+    const taken = (s: string) => Boolean(this.data.files[`templates/ai/${s}.md`]) || BUILT_IN_ACTIONS.some((a) => a.slug === s);
+    let n = 1;
+    while (taken(n === 1 ? slug : `${slug}-${n}`)) n++;
+    const [path, name] = n === 1 ? [`templates/ai/${slug}.md`, title] : [`templates/ai/${slug}-${n}.md`, `${title} ${n}`];
+    const listed = fields.length ? `fields: ${JSON.stringify(fields)}\n` : "";
+    this.put(path, `---\ntype: ai-action\ntitle: ${JSON.stringify(name)}\nicon: sparkle\noptional: [selection, page]\nwrites: insert\nwhere: [editor, chat]\n${listed}version: 1\n---\n${instruction.trim()}\n`);
+    return { path, title: name, commit: null };
+  }
+
+  /** The files `saveAiAction` wrote, for the preview's chat to offer. */
+  async aiActionFiles(): Promise<{ path: string; text: string }[]> {
+    return Object.entries(this.data.files)
+      .filter(([path]) => path.startsWith("templates/ai/"))
+      .map(([path, { text }]) => ({ path, text }));
   }
 }

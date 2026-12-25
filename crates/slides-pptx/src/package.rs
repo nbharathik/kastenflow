@@ -52,15 +52,77 @@ pub struct Package {
     parts: Vec<Part>,
     /// Extensions of media parts and the type each is served as, in the order first seen.
     media_types: Vec<(String, &'static str)>,
+    /// The language every text is marked with, when the deck says one.
+    language: Option<String>,
+}
+
+/// What the writers mark a text with when nothing is known of its language.
+const UNSAID: &[u8] = br#" lang="en-US""#;
+
+/// PowerPoint's name for a language: with the country its own spelling check goes by.
+fn office_language(code: &str) -> String {
+    match code {
+        "en" => "en-US",
+        "cs" => "cs-CZ",
+        "da" => "da-DK",
+        "el" => "el-GR",
+        "et" => "et-EE",
+        "ga" => "ga-IE",
+        "he" => "he-IL",
+        "hi" => "hi-IN",
+        "ja" => "ja-JP",
+        "ko" => "ko-KR",
+        "nb" => "nb-NO",
+        "sl" => "sl-SI",
+        "sv" => "sv-SE",
+        "uk" => "uk-UA",
+        "vi" => "vi-VN",
+        "ca" => "ca-ES",
+        "fa" => "fa-IR",
+        "ar" => "ar-SA",
+        "pt" => "pt-PT",
+        "sr" => "sr-Cyrl-RS",
+        "zh-Hans" => "zh-CN",
+        "zh-Hant" => "zh-TW",
+        "bg" | "de" | "es" | "fi" | "fr" | "hr" | "hu" | "id" | "is" | "it" | "lt" | "lv"
+        | "nl" | "pl" | "ro" | "ru" | "sk" | "th" | "tr" => {
+            return format!("{code}-{}", code.to_uppercase());
+        }
+        other => other,
+    }
+    .to_owned()
+}
+
+/// `xml` with each text marked with `language` in place of the usual one.
+fn in_language(xml: Vec<u8>, language: &str) -> Vec<u8> {
+    let marked = format!(r#" lang="{language}""#);
+    let mut out = Vec::with_capacity(xml.len());
+    let mut rest = xml.as_slice();
+    // A quote in a text is written `&quot;`, so this is only ever the attribute.
+    while let Some(at) = rest.windows(UNSAID.len()).position(|w| w == UNSAID) {
+        out.extend_from_slice(&rest[..at]);
+        out.extend_from_slice(marked.as_bytes());
+        rest = &rest[at + UNSAID.len()..];
+    }
+    out.extend_from_slice(rest);
+    out
 }
 
 impl Package {
-    pub fn new() -> Package {
-        Package::default()
+    /// For a deck written in `language` (its code); None leaves it unsaid.
+    pub fn of_language(language: Option<&str>) -> Package {
+        Package {
+            language: language.map(office_language),
+            ..Package::default()
+        }
     }
 
     /// An XML part listed under its own content type.
     pub fn add(&mut self, name: &str, content_type: &'static str, bytes: Vec<u8>) {
+        let bytes = match &self.language {
+            Some(language) => in_language(bytes, language),
+            None => bytes,
+        };
         self.parts.push(Part {
             name: name.to_owned(),
             content_type: Some(Cow::Borrowed(content_type)),
@@ -202,7 +264,7 @@ mod tests {
     use crate::rels;
 
     fn small() -> Package {
-        let mut package = Package::new();
+        let mut package = Package::default();
         let mut root = Rels::new();
         root.add(rels::OFFICE_DOCUMENT, "ppt/presentation.xml");
         package.add("ppt/presentation.xml", CT_PRESENTATION, b"<p/>".to_vec());
@@ -215,7 +277,7 @@ mod tests {
 
     #[test]
     fn a_part_s_relationships_live_beside_it() {
-        let mut package = Package::new();
+        let mut package = Package::default();
         let mut rels = Rels::new();
         rels.add(rels::SLIDE_LAYOUT, "../slideLayouts/slideLayout1.xml");
         package.add_rels("ppt/slides/slide1.xml", &rels);
@@ -294,5 +356,15 @@ mod tests {
             let stored = file.compression() == CompressionMethod::Stored;
             assert_eq!(stored, file.name().contains("/media/"), "{}", file.name());
         }
+    }
+
+    #[test]
+    fn texts_are_marked_with_the_decks_language() {
+        let xml = br#"<a:rPr lang="en-US" sz="1"/><a:t>say lang=&quot;en-US&quot;</a:t><a:rPr lang="en-US"/>"#;
+        let mut package = Package::of_language(Some("da"));
+        package.add("ppt/x.xml", "x", xml.to_vec());
+        let text = String::from_utf8(package.parts[0].bytes.clone()).expect("text");
+        assert_eq!(text.matches(r#"lang="da-DK""#).count(), 2);
+        assert!(text.contains("&quot;en-US&quot;"));
     }
 }

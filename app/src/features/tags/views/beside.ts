@@ -10,8 +10,8 @@ export function openBeside(path: string | null): void {
   else useWorkspace.getState().openPath(path, "peek-side");
 }
 
-/** The page shown beside right now, for a view's `peek` in useListKeys. */
-export const useBeside = (): string | null => usePeek((s) => (s.peek?.mode === "side" ? s.peek.path : null));
+/** The row whose page was opened beside, for a view's keys. It stays the row while a link is followed in the peek. */
+export const useBeside = (): string | null => usePeek((s) => (s.peek?.mode === "side" ? s.row : null));
 
 /** Whether that page is shown beside, asked once: for a key that opens and closes it. */
 export const isBeside = (path: string): boolean => {

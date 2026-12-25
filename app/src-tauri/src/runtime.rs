@@ -51,6 +51,7 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>, bell: Bell) -> Option<VaultWa
                     crate::page_window::tell(&events, "vault-rescanned", ());
                 }
                 crate::page_window::tell(&events, "vault-changed", &paths);
+                crate::automations::files_changed(&events, &paths, changes.rescan);
             }
             Err(problem) => {
                 crate::page_window::tell(&events, "vault-error", problem);
@@ -117,7 +118,12 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>, bell: Bell) -> Option<VaultWa
                         .map_err(|err| err.to_string())
                 });
                 match ticked {
-                    Ok(tick) if tick.edits.is_some() || tick.external.is_some() || tick.pushed => {
+                    Ok(tick)
+                        if tick.edits.is_some()
+                            || tick.external.is_some()
+                            || tick.history_back
+                            || tick.pushed =>
+                    {
                         crate::page_window::tell(&clock, "vault-committed", &tick);
                         crate::terminal::vault_committed(&clock);
                     }

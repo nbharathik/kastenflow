@@ -5,18 +5,26 @@
 
 mod embed;
 mod filters;
+mod fold;
+mod gather;
 mod graph;
 mod journals;
+mod look;
 mod marks;
 mod narrow;
+mod pairs;
 mod projects;
 mod query;
+mod rank;
 mod related;
-pub(crate) mod scripts;
 mod search;
+mod snippet;
 mod store;
+mod things;
 mod usable;
+mod words;
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -33,6 +41,8 @@ pub use narrow::{NoteFilter, TaskFilter};
 pub use projects::{Counts, ProjectRow, ProjectRows};
 pub use query::TaskRow;
 pub use related::Related;
+pub(crate) use search::{Asked, Match, hits, marks_in, notes};
+pub(crate) use things::{Thing, ThingsIn};
 pub(crate) use usable::InUse;
 
 pub struct Index {
@@ -45,6 +55,10 @@ pub struct Index {
     met: Trouble,
     /// How many times all of it was replaced since it was opened.
     renewed: u32,
+    /// The vault's words, for what is typed inside or beside them.
+    words: RefCell<words::Words>,
+    /// The state of the file in which the table of pairs was seen complete.
+    filled: Option<i64>,
 }
 
 /// The projects whose notes changed through one connection, for readers that
@@ -71,7 +85,7 @@ impl std::fmt::Debug for Index {
 
 /// Bump when the tables, or what is extracted into them, change; an older
 /// index is dropped and rebuilt.
-const SCHEMA_VERSION: &str = "8";
+const SCHEMA_VERSION: &str = "9";
 
 const SCHEMA: &str = "
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -97,7 +111,8 @@ CREATE TABLE notes (
   words INTEGER NOT NULL,
   locked INTEGER NOT NULL,
   url_key TEXT,
-  children_order TEXT NOT NULL DEFAULT '[]'
+  children_order TEXT NOT NULL DEFAULT '[]',
+  opens TEXT
 );
 CREATE INDEX notes_title ON notes(title_key);
 CREATE INDEX notes_id ON notes(id);
@@ -112,12 +127,12 @@ CREATE INDEX links_num ON links(num);
 CREATE TABLE tasks (num INTEGER NOT NULL, line INTEGER NOT NULL, done INTEGER NOT NULL, text TEXT NOT NULL, due TEXT, at TEXT);
 CREATE INDEX tasks_num ON tasks(num);
 CREATE INDEX tasks_due ON tasks(due);
-CREATE VIRTUAL TABLE fts USING fts5(title, body, tokenize = \"{words}\", prefix = '2 3');
+CREATE VIRTUAL TABLE fts USING fts5(title, body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
 INSERT INTO fts (fts, rank) VALUES ('rank', 'bm25(10.0, 1.0)');
 CREATE TABLE agent_marks (path TEXT PRIMARY KEY, head TEXT NOT NULL, blob TEXT NOT NULL, marks TEXT NOT NULL);
 ";
 
-const TABLES: [&str; 7] = [
+const TABLES: [&str; 9] = [
     "meta",
     "notes",
     "tags",
@@ -125,6 +140,8 @@ const TABLES: [&str; 7] = [
     "tasks",
     "fts",
     "agent_marks",
+    "pairs",
+    "pairs_read",
 ];
 
 /// The version of the tables in the file, or None when it has none.
@@ -155,7 +172,7 @@ fn set_up(conn: &mut Connection) -> Result<()> {
             for table in TABLES {
                 tx.execute_batch(&format!("DROP TABLE IF EXISTS {table};"))?;
             }
-            tx.execute_batch(&SCHEMA.replace("{words}", &scripts::tokenizer()))?;
+            tx.execute_batch(SCHEMA)?;
             tx.execute(
                 "INSERT INTO meta (key, value) VALUES ('schema', ?1)",
                 [SCHEMA_VERSION],
@@ -167,6 +184,8 @@ fn set_up(conn: &mut Connection) -> Result<()> {
     // earlier build gains it in place (a few milliseconds) instead of
     // being rebuilt: it lets one project's notes be found without a scan.
     conn.execute_batch("CREATE INDEX IF NOT EXISTS notes_project ON notes(project);")?;
+    // Words inside runs of letters, added the same way and filled quietly.
+    pairs::set_up(conn)?;
     // The day a note was made on, for the person: added the same way.
     let made = |conn: &Connection| -> rusqlite::Result<bool> {
         conn.query_row(
@@ -184,6 +203,7 @@ fn set_up(conn: &mut Connection) -> Result<()> {
         }
         tx.commit()?;
     }
+    things::set_up(conn)?;
     store::settle_days(conn)
 }
 
@@ -203,6 +223,8 @@ impl Index {
             kept: usable::Kept::File,
             met: Trouble::None,
             renewed: 0,
+            words: RefCell::default(),
+            filled: None,
         }
     }
 
