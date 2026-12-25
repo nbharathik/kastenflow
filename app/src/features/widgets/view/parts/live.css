@@ -101,6 +101,11 @@
     justify-content: space-between;
     gap: 2px var(--space-3);
   }
+  /* Among other inputs its name looks like theirs. */
+  .kasten-w-stack .kasten-w-counter-row > .kasten-w-title {
+    color: var(--color-muted);
+    font-weight: 400;
+  }
   .kasten-w-counter-acts {
     display: flex;
     max-width: 100%;
