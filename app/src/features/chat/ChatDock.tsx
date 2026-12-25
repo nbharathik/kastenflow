@@ -26,6 +26,7 @@ import { useSwitchMode } from "./binding/use-switch-mode";
 import { clampWidth, DOCK_WIDTH, dockLayout, keepWidth, loadWidth, POPUP_BELOW } from "./dock";
 import { foldChat, giveUpBox, leaveChat } from "./focus";
 import { useFrame, type ChatFrameActions } from "./frame";
+import { otherCorners } from "./popup-place";
 import { hasNoProvider } from "./no-provider";
 import { activePlace, useActivePage, useActiveTarget } from "./open-pages";
 import { usePanelPrefs } from "./panel-prefs";
@@ -156,7 +157,7 @@ export function ChatDock({ closing = false }: { closing?: boolean }) {
       useWorkspace.getState().go({ view: "chat" }, "tab");
       useShell.getState().toggleChat(false);
     },
-    ...(form === "popup" && popup.canMove ? { grip: popup.grip } : {}),
+    ...(form === "popup" && popup.canMove ? { grip: popup.grip, moves: otherCorners(popup.place.corner).map(({ label, corner }) => ({ label, run: () => popup.moveTo(corner) })) } : {}),
   };
   return (
     <aside

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { cornerAt, keepPlace, limitsIn, PLACE_KEY, POPUP, readPlace, resized, sizeIn } from "./popup-place";
+import { cornerAt, keepPlace, limitsIn, otherCorners, PLACE_KEY, POPUP, readPlace, resized, sizeIn } from "./popup-place";
 
 const area = { width: 1100, height: 700 };
 
@@ -30,6 +30,11 @@ describe("the pop-up's place", () => {
     expect(size.height).toBeLessThanOrEqual(small.height);
     expect(size.height).toBeGreaterThan(300);
     expect(limitsIn(area, "br", true).maxHeight).toBeLessThan(limitsIn(area, "br", false).maxHeight);
+  });
+
+  it("names the corners beside its own, for the menu", () => {
+    expect(otherCorners("br").map((c) => [c.label, c.corner])).toEqual([["Move to the left", "bl"], ["Move to the top", "tr"]]);
+    expect(otherCorners("tl").map((c) => [c.label, c.corner])).toEqual([["Move to the right", "tr"], ["Move to the bottom", "bl"]]);
   });
 
   it("goes to the nearest corner, and grows away from the one it stands in", () => {

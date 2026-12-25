@@ -15,10 +15,17 @@
 // `--keep-new` its numbers are saved, so that the next run can compare it.
 //
 // With GITHUB_STEP_SUMMARY set, the table is added to the job summary too.
+//
+//   node scripts/compare-bench.mjs --window [results-dir]      (default: dev/perf/results)
+//
+// holds the latest reports of the window's bench against fixed limits instead
+// (bench-limits.mjs).
 
 import { appendFileSync, cpSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { checkWindow } from "./bench-limits.mjs";
 
 /** A bench may get this many percent slower before the job fails. */
 export const LIMIT_PERCENT = 20;
@@ -137,7 +144,15 @@ function parse(argv) {
   return options;
 }
 
+function mainWindow(dir = "dev/perf/results") {
+  const { text, code } = checkWindow(dir);
+  (code === 2 ? console.error : console.log)(text);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Window bench\n\n${text}\n`);
+  process.exit(code);
+}
+
 function main() {
+  if (process.argv[2] === "--window") return mainWindow(process.argv[3]);
   const options = parse(process.argv.slice(2));
   if (!existsSync(options.root)) {
     console.error(`No Criterion results in ${options.root}.`);
