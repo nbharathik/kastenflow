@@ -82,11 +82,11 @@ function AgentLine({ session }: { session: DigestSession }) {
   const waiting = waitingLine(session);
   return (
     <li className="kasten-agent-row is-line">
-      <button type="button" data-rove="" className="kasten-agent-oneline" title={`${session.client} · ${changeLine(session)}`} aria-label={`See ${session.client} in History`} onClick={() => showSession(session.id)}>
+      <button type="button" data-rove="" className="kasten-agent-oneline" title={`${session.client}, ${changeLine(session)}`} aria-label={`See ${session.client} in History`} onClick={() => showSession(session.id)}>
         <ClientBadge client={session.client} />
         <span className="kasten-agent-oneline-text">
           {changeLine(session)}
-          {waiting && ` · ${waiting}`}
+          {waiting && `, ${waiting}`}
         </span>
       </button>
     </li>
@@ -130,7 +130,7 @@ function AgentRow({ session, onChanged }: { session: DigestSession; onChanged():
         {changeLine(session)}
         {waiting && (
           <>
-            {" · "}
+            {", "}
             <span className="kasten-agent-waiting">{waiting}</span>
           </>
         )}
