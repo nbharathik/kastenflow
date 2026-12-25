@@ -52,7 +52,7 @@ export function describeSync({ brought, copies, captured }: Synced): string | nu
 const HELD: Record<HeldWhy, string> = {
   noBackup: "Sync is not set up on this computer yet",
   manual: "Sync is set to by hand",
-  lostHistory: "The backup on GitHub is missing some of your history, so nothing was sent. Choose what to do first",
+  lostHistory: "The backup is missing some of your history, so nothing was sent. Choose what to do first",
   unfinished: "The last sync stopped part way. Try again",
   unsavedEdits: "A page is still being saved. Try again in a moment",
   waitingHere: "Something here is still being saved. Try again in a moment",

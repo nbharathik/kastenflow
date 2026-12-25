@@ -86,7 +86,7 @@ describe("what the popover says", () => {
     expect(screen.getByRole("button", { name: "Make it private" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "I want a public backup" })).toBeTruthy();
     expect(screen.getByText(LOST_WHY)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /separate copy on GitHub/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save my full history as a copy there" })).toBeTruthy();
   });
 
   it("carries on with the backup as it is now, from the lost-history state", async () => {

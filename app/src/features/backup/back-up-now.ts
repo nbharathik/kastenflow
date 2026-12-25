@@ -29,7 +29,7 @@ function reason(why: NotBackedUp): string {
     case "notConfirmed":
       return "This computer has not confirmed the backup this vault points to yet. Confirm it in Settings, Backup and sync.";
     case "lostHistory":
-      return "The backup on GitHub is missing some of your history, so nothing was sent. Save this computer's full history as a separate copy on GitHub first.";
+      return "The backup is missing some of your history, so nothing was sent. Choose what to do first.";
     case "behind":
       return "The backup has changes from another computer. Get the latest first, then back up.";
     case "failed":
