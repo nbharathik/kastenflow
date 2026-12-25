@@ -63,8 +63,8 @@ pub use steps::{Page, StepsMode, pages};
 pub struct Options {
     /// Write the speaker notes.
     pub notes: bool,
-    /// Keep hidden slides, still hidden in the file. When false, hidden slides
-    /// and backup slides (which are written hidden) are left out.
+    /// Keep hidden slides and backup slides, both hidden in the file, with their notes. Off unless
+    /// it is asked for: whoever is given the file can show them. A warning says how many there are.
     pub include_hidden: bool,
     /// What a slide with steps becomes: a slide for each state, or just the last.
     pub steps: StepsMode,
@@ -89,7 +89,7 @@ impl Default for Options {
     fn default() -> Options {
         Options {
             notes: true,
-            include_hidden: true,
+            include_hidden: false,
             steps: StepsMode::Expand,
             markers: true,
             only: None,
@@ -172,6 +172,7 @@ pub fn export_with(
     let layouts = layouts_of(deck);
     let mut shared = Shared::new(media);
     shared.today = options.today;
+    shared.warnings.extend(steps::told_of_hidden(deck, options));
     let numbers = steps::numbers(deck, &pages);
     shared.plain_numbers = numbers
         .iter()
