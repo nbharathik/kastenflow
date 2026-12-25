@@ -9,6 +9,7 @@ import { useSessionRequests } from "../review/session-request";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { currentTab } from "../workspace/tabs";
+import { useSettingsJump } from "../workspace/views/settings/jump";
 import { ChatView } from "./ChatView";
 import { previewChat } from "./preview/fake-chat";
 import { useChat } from "./store";
@@ -150,8 +151,8 @@ describe("Chat view", () => {
     const box = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
     expect(box.disabled).toBe(true);
     expect(box.placeholder).toBe("Add an AI provider in Settings to chat");
-    fireEvent.click(screen.getByRole("button", { name: "Set up in Settings → AI providers" }));
-    expect(useWorkspace.getState().place).toEqual({ view: "settings" });
+    fireEvent.click(screen.getByRole("button", { name: "Set up in Settings" }));
+    expect(useSettingsJump.getState()).toEqual({ open: true, target: { group: "ai", row: "ai.providers" } });
   });
 
   it("says so when the providers cannot be read", async () => {

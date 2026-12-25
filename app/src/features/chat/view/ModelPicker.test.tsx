@@ -310,7 +310,7 @@ describe("a failed answer", () => {
     await fail("permission");
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open Settings" }));
-    expect(openProviders).toHaveBeenCalledWith("here");
+    expect(openProviders).toHaveBeenCalledOnce();
   });
 
   it("offers Retry only on the newest answer", async () => {
