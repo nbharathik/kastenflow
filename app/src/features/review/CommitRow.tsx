@@ -14,6 +14,7 @@ import { Icon } from "../../ui/Icon";
 import { Words } from "../../ui/Words";
 import { whoOf, type Entry } from "../history/entries";
 import { VersionName, WhoDot } from "../history/EntryRow";
+import { undoImport } from "../import/job";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
@@ -165,6 +166,12 @@ function GoBack({ commit, undone }: { commit: CommitInfo; undone: boolean }) {
     setBusy(true);
     setProblem(null);
     try {
+      // A large import takes a while: it says how far it is and can be stopped, as from its own Undo.
+      if (commit.op === "import") {
+        await undoImport(commit.id, toast);
+        setBusy(false);
+        return;
+      }
       await takeBack(client, commit.id);
       toast(`Undid “${splitSummary(commit.summary).text}”`, { label: "Undo the undo", run: () => void putBack(client, commit) });
       await reloadLists();

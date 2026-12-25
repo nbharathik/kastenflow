@@ -1,5 +1,5 @@
 // The browser tab's bar: back, forward, reload, the address box (which also
-// searches), a "+" for a new browser tab, full screen and "open in the system's
+// searches), a star that keeps the site on the start page, a "+" for a new browser tab, full screen and "open in the system's
 // browser"; and the capture buttons, which read the page or the selection and
 // show what would be kept.
 
@@ -18,7 +18,14 @@ interface Props {
   address: RefObject<HTMLInputElement | null>;
   target: Target;
   reading: boolean;
-  onGo(text: string): void;
+  /** The address is one of the favourite sites. */
+  favourite: boolean;
+  /** Goes there; false when it cannot, and what was typed stays to be corrected. */
+  onGo(text: string): boolean;
+  /** What was typed changed, or was given up. */
+  onEdit(): void;
+  /** Adds the address to the favourite sites, or takes it out. */
+  onFavourite(): void;
   onNav(action: "back" | "forward" | "reload"): void;
   /** A new browser tab, on its start page. */
   onNewTab(): void;
@@ -32,12 +39,13 @@ interface Props {
   onSendTo(): void;
 }
 
-export function BrowserBar({ url, loading, live, fullScreen, address, target, reading, onGo, onNav, onNewTab, onFull, onSystem, onCapture, onSavePaper, onKeepPdf, onSendTo }: Props) {
+export function BrowserBar({ url, loading, live, fullScreen, address, target, reading, favourite, onGo, onEdit, onFavourite, onNav, onNewTab, onFull, onSystem, onCapture, onSavePaper, onKeepPdf, onSendTo }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   // What the box shows: what is being typed, else where the page is.
   const shown = draft ?? url ?? "";
+  // The page went somewhere: its address shows, unless the person is typing one just now.
   useEffect(() => {
-    setDraft(null);
+    if (document.activeElement !== address.current) setDraft(null);
   }, [url]);
 
   return (
@@ -57,20 +65,28 @@ export function BrowserBar({ url, loading, live, fullScreen, address, target, re
           placeholder="Search or type an address"
           value={shown}
           onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            onEdit();
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
               event.preventDefault();
-              onGo(shown);
+              if (!onGo(shown)) {
+                setDraft(shown);
+                return;
+              }
               setDraft(null);
               event.currentTarget.blur();
             } else if (event.key === "Escape") {
               event.preventDefault();
               setDraft(null);
+              onEdit();
               event.currentTarget.blur();
             }
           }}
         />
+        <IconButton icon="star" iconClass="size-[15px] is-star" label={favourite ? "Remove from favourite sites" : "Add to favourite sites"} size="sm" active={favourite} disabled={!url} onClick={onFavourite} />
         <IconButton icon="plus" label="New web tab" size="sm" onClick={onNewTab} />
         <IconButton icon="expand" label={fullScreen ? "Leave full screen" : "Full screen"} size="sm" active={fullScreen} onClick={onFull} />
         <IconButton icon="external" label="Open in system browser" size="sm" disabled={!url} onClick={onSystem} />

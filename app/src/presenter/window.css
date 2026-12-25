@@ -1,0 +1,40 @@
+/* The presenter's window on its own: a clean page in the app's typeface. The view brings its colours and its other styles with it
+   (present/presenter.css), so this window does not load the app's (styles.css), which grow with every view the app has. */
+@layer theme, base, crepe, components, utilities;
+
+@import "tailwindcss/preflight.css" layer(base);
+@import "../fonts.css";
+
+/* The view is always dark, and so is the window before the view is there. */
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html {
+  overflow: hidden;
+}
+
+body,
+#root {
+  overflow: clip;
+}
+
+body {
+  margin: 0;
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Thin, quiet scrollbars. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) transparent;
+}

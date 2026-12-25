@@ -155,6 +155,7 @@ mod setup_things;
 mod setups;
 mod skill_review;
 mod skills_add;
+mod slides;
 mod smart;
 mod smart_agent;
 mod smart_answers;

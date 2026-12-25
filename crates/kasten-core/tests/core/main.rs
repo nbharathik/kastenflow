@@ -257,6 +257,7 @@ mod setups_saved_things;
 mod shared_titles;
 mod skills;
 mod skills_review;
+mod slide_search;
 mod smart_agent;
 mod smart_agent_modes;
 mod smart_author;

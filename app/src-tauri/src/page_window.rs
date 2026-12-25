@@ -127,6 +127,7 @@ const COMMANDS: &[&str] = &[
     "animation_known",
     "list_decks",
     "read_deck",
+    "search_slides",
     "save_deck",
     "list_deck_templates",
     "list_layout_library",
