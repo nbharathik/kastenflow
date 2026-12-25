@@ -67,3 +67,14 @@ test("the guide lists every other guide", () => {
   const guide = read(join(root, "docs/guide.md"));
   for (const name of readdirSync(join(root, "docs"))) if (name.endsWith(".md") && name !== "guide.md") assert.ok(guide.includes(`](${name})`), name);
 });
+
+test("the user guide stays a short start", () => {
+  const words = read(join(root, "docs/guide.md")).split(/\s+/).filter(Boolean).length;
+  assert.ok(
+    words <= 1800,
+    `docs/guide.md has ${words} words; it is what somebody new reads first. A paragraph about a feature goes into the guide of its subject: ` +
+      "day.md (Home, Inbox, journal, tasks, calendar, reminders), projects.md, whiteboards.md (also diagrams), search.md (also All notes, collections, graph), " +
+      "pages.md (writing, tabs, the panel beside a page), databases.md, slides.md, presenting.md, animations.md, papers.md, captures.md (the web), import.md, " +
+      "chat.md, agents.md (also skills), automations.md, backup.md, on-your-phone.md, publishing.md, latex.md, plugins.md.",
+  );
+});
