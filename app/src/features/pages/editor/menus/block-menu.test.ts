@@ -15,7 +15,7 @@ const item = (pos: number, key: string) => items(pos).find((i) => i.key === key)
 describe("the block menu", () => {
   it("offers Notion's actions for a text block", () => {
     editor.open("Hello\n");
-    expect(items(0).map((i) => i.label)).toEqual(["Turn into", "Colour", "Duplicate", "Delete"]);
+    expect(items(0).map((i) => i.label)).toEqual(["Turn into", "Turn into columns", "Colour", "Duplicate", "Delete"]);
   });
 
   it("marks the block's current kind under Turn into", () => {

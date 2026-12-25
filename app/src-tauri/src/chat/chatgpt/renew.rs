@@ -25,7 +25,7 @@ use super::saved::Saved;
 use crate::chat::diagnostics::Stage;
 
 /// A renewal brought an ID token for another account.
-const OTHER_ACCOUNT: &str = "ChatGPT now reports another account for this sign-in, so it was forgotten. Sign in with ChatGPT again in Settings, AI providers";
+const OTHER_ACCOUNT: &str = "ChatGPT now reports another account for this sign-in, so it was forgotten. Sign in with ChatGPT again in Settings, AI";
 /// The person signed out, or in again, while a renewal was under way.
 const SIGNED_OUT: &str = "The ChatGPT sign-in changed while it was being renewed; try again";
 
@@ -112,24 +112,22 @@ impl Core {
     async fn refresh(&self, http: &reqwest::Client, mut saved: Saved, epoch: u64) -> Outcome {
         let asked = Instant::now();
         let endpoints = self.endpoints_for(http).await;
-        let granted =
-            match oauth::refresh(http, &endpoints, &saved.client_id, &saved.refresh_token).await {
-                Ok(granted) => granted,
-                Err(Refused::Invalid(words)) => {
-                    // The sign-in is over: forget it, so Settings says so.
-                    self.forget(Some(epoch)).await;
-                    return Err(
-                        Denied::settings(format!("{words} in Settings, AI providers"))
-                            .at(Stage::Renewal),
-                    );
-                }
-                Err(Refused::Unavailable(words)) => {
-                    return Err(Denied::later(words, Stage::Renewal, false));
-                }
-                Err(Refused::Unreachable(words)) => {
-                    return Err(Denied::later(words, Stage::Renewal, true));
-                }
-            };
+        let granted = match oauth::refresh(http, &endpoints, &saved.client_id, &saved.refresh_token)
+            .await
+        {
+            Ok(granted) => granted,
+            Err(Refused::Invalid(words)) => {
+                // The sign-in is over: forget it, so Settings says so.
+                self.forget(Some(epoch)).await;
+                return Err(Denied::settings(format!("{words} in Settings, AI")).at(Stage::Renewal));
+            }
+            Err(Refused::Unavailable(words)) => {
+                return Err(Denied::later(words, Stage::Renewal, false));
+            }
+            Err(Refused::Unreachable(words)) => {
+                return Err(Denied::later(words, Stage::Renewal, true));
+            }
+        };
         // Each refresh token replaces the one before, and the one just spent
         // is no good any more: keep the new one before anything else.
         if let Some(next) = granted

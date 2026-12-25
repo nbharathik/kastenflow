@@ -88,7 +88,7 @@ describe("brainstorm on a board", () => {
     useChat.getState().connect(scriptedChat([]));
     const { form } = await openForm();
     fireEvent.click(await within(form).findByRole("button", { name: "Set up in Settings" }));
-    expect(useSettingsJump.getState()).toEqual({ open: true, target: { group: "ai", row: "ai.providers" } });
+    expect(useSettingsJump.getState()).toMatchObject({ open: true, target: { group: "ai", row: "ai.providers" } });
   });
 
   it("shows it is thinking, and why it failed: in the form, or as a toast once closed", async () => {

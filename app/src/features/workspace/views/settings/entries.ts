@@ -78,6 +78,7 @@ export const ENTRIES: SettingEntry[] = [
       ["newTabs", "Open pages in a new tab", "What you click opens in its own tab, so the page you are on stays open, Home included.", "click tabs"],
       ["peek", "Open pages from views in", "A page picked in the calendar, a table, a board of cards or Tasks.", "peek center side full"],
       ["links", "Open links and sub-pages in", "A plain click on a link, a sub-page or a page in the sidebar. Ctrl, Shift and Alt clicks, and what a page chooses in its ••• menu, still win.", "same tab peek stack right"],
+      ["project", "Show the project overview in", "What Project overview in a project's menu and in the palette opens. Each place has buttons for the others.", "project home dashboard panel tab side peek full size status progress"],
       ["right", "Open to the right", "What a page opened to the right does to the pane there.", "split replace add tab"],
       ["keepTabs", "Keep recent tabs ready", "The last few tabs you used stay open out of sight, so coming back is instant and keeps your place, caret and the undo of whiteboards, decks, diagrams and code. More uses more memory; Off closes a tab's view when you leave it. Browser tabs are never kept.", "memory speed fast switch tabs cache keep alive background off", { group: "advanced", card: "Speed and memory" }],
     ],
@@ -288,6 +289,10 @@ export const ENTRIES: SettingEntry[] = [
   ...make("diagrams", [
     ["editor", "Diagram editor", "A separate download, checked to be exactly the file KastenFlow expects before it is installed. Apache-2.0. It never reaches the network.", "draw.io drawio install remove download flowchart"],
     ["credit", "Licence and credit", "The editor's licence and notices are kept with the installed copy and in the docs.", "drawio licence apache"],
+  ]),
+  ...make("latex", [
+    ["build", "Build while I type", "Builds the document a moment after you stop typing, so the PDF follows your text. Turn it off to build only with Build or Ctrl+Enter.", "tex pdf compile automatic auto-build live preview"],
+    ["wait", "Wait after typing", "How long to wait after the last key before a build starts, from 300 to 2000 milliseconds.", "tex pdf compile delay pause seconds ms"],
   ]),
   ...make("templates", [
     ["count", "Templates", "Pages in the templates folder; {{title}}, {{date}}, {{time}}, {{weekday}}, {{week}}, {{month}} and {{year}} are filled in.", "gallery browse placeholders"],

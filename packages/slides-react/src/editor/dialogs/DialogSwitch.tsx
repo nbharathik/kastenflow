@@ -51,8 +51,12 @@ const LayoutDesigner = lazy(() => import("../layouts/LayoutDesigner.tsx").then((
 const ScriptsDialog = lazy(() => import("../scripts/ScriptsDialog.tsx").then((module) => ({ default: module.ScriptsDialog })));
 /** The gallery of animations brings the player with it, so it is loaded when first asked for. */
 const AnimationDialog = lazy(() => import("../animation/gallery/AnimationDialog.tsx").then((module) => ({ default: module.AnimationDialog })));
+const AnimateThisDialog = lazy(() => import("../animation/AnimateThisDialog.tsx").then((module) => ({ default: module.AnimateThisDialog })));
 const AnimationCodeDialog = lazy(() => import("../animation/code/AnimationCodeDialog.tsx").then((module) => ({ default: module.AnimationCodeDialog })));
 const AnimationFilmDialog = lazy(() => import("../animation/code/AnimationFilmDialog.tsx").then((module) => ({ default: module.AnimationFilmDialog })));
+
+/** The review of a new design is loaded when there is one to look at. */
+const DesignReviewDialog = lazy(() => import("../design-review/DesignReviewDialog.tsx").then((module) => ({ default: module.DesignReviewDialog })));
 
 export interface DialogSwitchProps {
   session: EditorSession;
@@ -119,6 +123,12 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
           <AnimationDialog {...props} />
         </Suspense>
       );
+    case "animate-this":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <AnimateThisDialog {...props} />
+        </Suspense>
+      );
     case "animation-code":
       return (
         <Suspense fallback={<HoldKeys onClose={onClose} />}>
@@ -137,6 +147,12 @@ export function DialogSwitch({ session, ui, dialog }: DialogSwitchProps): JSX.El
       return (
         <Suspense fallback={<HoldKeys onClose={onClose} />}>
           <ScriptsDialog {...props} />
+        </Suspense>
+      );
+    case "design-review":
+      return (
+        <Suspense fallback={<HoldKeys onClose={onClose} />}>
+          <DesignReviewDialog {...props} />
         </Suspense>
       );
     case "header-footer":

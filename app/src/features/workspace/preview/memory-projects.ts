@@ -56,7 +56,7 @@ export class MemoryProjects extends MemoryAnimations {
 
   async projectSummaries(today: string = dayFrom()): Promise<ProjectSummary[]> {
     const notes = await this.list();
-    return summarise({ notes, textOf: (path) => this.data.files[path]?.text ?? "", boards: await this.boards(), decks: await this.decks(), today });
+    return summarise({ notes, textOf: (path) => this.data.files[path]?.text ?? "", boards: await this.boards(), decks: await this.decks(), diagrams: await this.diagrams(), today });
   }
 
   async setProjectState(path: string, change: ProjectStateChange): Promise<NoteFile> {
@@ -101,7 +101,9 @@ export class MemoryProjects extends MemoryAnimations {
   }
 
   private async sourceHost(): Promise<SourceHost> {
-    return { notes: await this.list(), textOf: (path) => this.data.files[path]?.text ?? "", tagYaml: this.data.tags ?? {}, tagName: (path, yaml) => parseSchema(path, yaml).name };
+    const { boards, decks, diagrams, drawings } = this.data;
+    const fileOf = (path: string) => boards?.[path] ?? decks?.[path] ?? diagrams?.[path] ?? drawings?.[path];
+    return { notes: await this.list(), textOf: (path) => this.data.files[path]?.text ?? "", things: [...(await this.boards()), ...(await this.decks()), ...(await this.diagrams())], fileOf, tagYaml: this.data.tags ?? {}, tagName: (path, yaml) => parseSchema(path, yaml).name };
   }
 
   async previewProjectSetup(project: string): Promise<SetupSource> {
@@ -150,8 +152,8 @@ export class MemoryProjects extends MemoryAnimations {
 
   /** Whether the preview holds a file of any kind at `path`. */
   private hasFile(path: string): boolean {
-    const { files, boards, decks, tags } = this.data;
-    return Boolean(files[path] || boards?.[path] !== undefined || decks?.[path] !== undefined || tags?.[path] !== undefined);
+    const { files, boards, decks, diagrams, drawings, tags } = this.data;
+    return Boolean(files[path] || diagrams?.[path] !== undefined || drawings?.[path] !== undefined || boards?.[path] !== undefined || decks?.[path] !== undefined || tags?.[path] !== undefined);
   }
 
   async previewSetup(id: string, target: SetupTarget): Promise<SetupPlan> {
@@ -170,6 +172,8 @@ export class MemoryProjects extends MemoryAnimations {
     for (const { path, text } of planned.files) {
       if (path.endsWith(".canvas")) (this.data.boards ??= {})[path] = text;
       else if (path.endsWith(".deck")) (this.data.decks ??= {})[path] = text;
+      else if (path.endsWith(".drawio")) (this.data.diagrams ??= {})[path] = text;
+      else if (path.endsWith(".drawio.svg")) (this.data.drawings ??= {})[path] = text;
       else if (path.endsWith(".yaml")) (this.data.tags ??= {})[path] = text;
       else this.put(path, text);
     }

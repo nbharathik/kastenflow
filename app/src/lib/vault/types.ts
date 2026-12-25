@@ -8,7 +8,7 @@ import type { TagChangeOps } from "./tag-change-types";
 import type { AgentMark, ChangedFile, Digest, Proposal, SessionInfo, Undone } from "./agent-types";
 import type { AnnotationOps } from "./annotation-types";
 import type { AssetOps } from "./asset-types";
-import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardView } from "./board-types";
+import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardMoved, BoardView } from "./board-types";
 import type { BundleOps } from "./bundle-types";
 import type { CollectionOps } from "./collection-types";
 import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, SaveDecksRequest } from "./deck-types";
@@ -53,7 +53,7 @@ export type { BackupFileStatus, BackupState, BackupStatus, CommitInfo, Emptied, 
 export type { AddedKit, FormulaFill, FormulaIssue, KitInfo, NoteStats, PropDef, TagSchema, TagView, TagViewKind, ViewFilter } from "./tag-types";
 
 // Sources and highlights: see source-types.ts.
-export type { Highlight, HighlightColor, HighlightEdit, NewHighlight, PdfRect, SourceHighlights, SourceInfo, SourceOps } from "./source-types";
+export type { FetchedSource, Highlight, HighlightColor, HighlightEdit, NewHighlight, PdfRect, SourceChapter, SourceHighlights, SourceInfo, SourceNotes, SourceOps, SourceRenamed } from "./source-types";
 export type { ImportConflict, ImportConflictKind, ImportKind, ImportOps, ImportOptions, ImportProgress, ImportSummary, Imported } from "./import-types";
 
 // Find and replace across a page and its sub-pages: see replace-types.ts.
@@ -90,14 +90,14 @@ export type { AnimationDoc, AnimationInfo, AnimationOps, NewAnimation } from "./
 export type { AddedAsset, AssetEdit, AssetInfo, AssetOps, AssetSourceName, AssetUsage, ClipRect, DeckUse, NewAsset, PdfClip, SlideUse, UsePlace } from "./asset-types";
 
 // Whiteboards: see board-types.ts.
-export type { BoardAdded, BoardApplied, BoardChange, BoardDrawing, BoardEdge, BoardEnd, BoardInfo, BoardNode, BoardSide, BoardSource, BoardView, LineStyle, RawItems, ShapeKind, SourceBranch } from "./board-types";
+export type { BoardAdded, BoardApplied, BoardChange, BoardDrawing, BoardEdge, BoardEnd, BoardInfo, BoardMoved, BoardNode, BoardSide, BoardSource, BoardView, LineStyle, RawItems, ShapeKind, SourceBranch } from "./board-types";
 
 // Projects, saved collections, annotations, references, bundles, the health
 // report and the vault's revision: see project-, collection-, annotation-,
 // reference-, bundle-, health- and revision-types.ts.
 export type { AppliedSetup, NextAction, ProjectHealth, ProjectOps, ProjectStateChange, ProjectStatus, ProjectSummary, SavedSetup, SetupGone, SetupInfo, SetupPage, SetupPlan, SetupSource, SetupTarget, TaskCounts } from "./project-types";
 export type { CollectionOps } from "./collection-types";
-export type { AnnotationOps, CommentAnchor, CommentResolved, NewComment, NewTextHighlight, PageComment, TextAnchor, TextHighlight, TextHighlightColor, TextHighlightEdit } from "./annotation-types";
+export type { AnnotationOps, CommentAnchor, CommentResolved, NewComment, NewTextHighlight, PageComment, PageHighlights, TextAnchor, TextHighlight, TextHighlightColor, TextHighlightEdit } from "./annotation-types";
 export type { Adopted, BibEntry, BibFile, Bibliography, CitingDeck, CitingPage, Duplicate, EntryRef, KeyHints, KeyRenamePlan, KeyRenamed, KeyUses, MatchKind, NewReference, PlannedDeck, PlannedPage, ReferenceMatch, ReferenceOps, ReferenceSaved, SkippedKey } from "./reference-types";
 export { ENTRY_TYPES, FIELD_ORDER, MANAGED_BIB } from "./reference-types";
 export type { BundleExported, BundleFile, BundleFileKind, BundleOps, BundlePlan, BundleProject } from "./bundle-types";
@@ -271,6 +271,12 @@ export interface VaultClient
   boards(): Promise<BoardInfo[]>;
   board(path: string): Promise<BoardView>;
   createBoard(title: string, project: string | null): Promise<string>;
+  /** New title: the file takes the name, and links, embeds and cards that named it follow. */
+  renameBoard(path: string, title: string): Promise<BoardMoved>;
+  /** Moves a board into a project folder, or with null to the library. */
+  moveBoard(path: string, project: string | null): Promise<BoardMoved>;
+  /** Copies a board beside itself; resolves to the copy's path. */
+  duplicateBoard(path: string): Promise<string>;
   /** `layout`: grid or cluster_by_tag; `positions` places each note instead. */
   addToBoard(board: string, notes: string[], layout?: "grid" | "cluster_by_tag", positions?: [number, number][]): Promise<BoardAdded>;
   addSticky(board: string, text: string, at?: [number, number]): Promise<string>;

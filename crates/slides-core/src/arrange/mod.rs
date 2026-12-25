@@ -9,5 +9,8 @@ mod pick;
 mod words;
 
 pub use looks::{Idea, Look, arrange, ideas, ideas_of};
-pub use pick::{Pick, Piece, as_lead, pick};
-pub use words::{are_explained, are_short, entries, figure, is_figure, quotation, repeats};
+pub use pick::{Pick, Piece, as_larger, as_lead, halves, pick, pick_after};
+pub use words::{
+    are_dates, are_explained, are_short, entries, figure, figure_title, is_figure, quotation,
+    repeats,
+};

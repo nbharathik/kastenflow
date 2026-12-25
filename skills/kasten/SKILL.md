@@ -103,7 +103,7 @@ they go together, or with tools' names for their arguments. Then call them with
 ## Every tool, by area
 
 - Find and use the tools you were not sent: `find_tools`, `use_tool`
-- Look and read: `search`, `read_note`, `list_notes`, `find_duplicates`, `query_tag`, `get_journal`, `get_history`, `list_tags`, `list_templates`, `list_trash`, `list_tasks`, `list_projects`, `list_comments`, `list_collections`, `list_references`, `list_sessions`, `activity_digest`, `server_status`, `get_selection`
+- Look and read: `search`, `read_note`, `list_notes`, `find_duplicates`, `query_tag`, `get_journal`, `get_history`, `list_tags`, `list_templates`, `list_trash`, `list_tasks`, `list_projects`, `list_comments`, `list_collections`, `list_references`, `list_highlights`, `list_sessions`, `activity_digest`, `server_status`, `get_selection`
 - Write notes: `capture`, `create_note`, `append`, `replace_section`, `update_props`, `add_tags`, `remove_tags`, `rename_note`, `move_note`, `journal_append`, `journal_day`, `duplicate_note`, `restore_note`, `set_note_meta`, `apply_template`, `merge_notes`, `trash_note`, `propose_edit`, `set_task`
 - Many changes at once: `batch`
 - Pages by blocks: `read_page_blocks`, `edit_page`
@@ -112,7 +112,7 @@ they go together, or with tools' names for their arguments. Then call them with
 - Projects: `project_outline`, `create_project`, `set_project_state`, `list_setups`, `save_project_setup`
 - Tags and templates: `update_tag_schema`, `rename_tag`, `set_tag_views`, `set_view_order`, `create_template`, `update_template`
 - Comments, saved searches and references: `add_comment`, `resolve_comment`, `create_collection`, `update_collection`, `add_reference`
-- Whiteboards: `list_boards`, `read_board`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `board_edit`
+- Whiteboards: `list_boards`, `read_board`, `create_board`, `add_to_board`, `connect`, `group_on_board`, `board_edit`, `rename_board`, `move_board`, `duplicate_board`
 - Diagrams: `list_diagrams`, `get_diagram`, `create_diagram`, `update_diagram`, `trash_diagram`, `diagram_describe`, `diagram_find_shapes`, `diagram_lint`, `diagram_preview`, `diagram_new`, `diagram_edit`, `diagram_export`, `rename_diagram`, `move_diagram`, `duplicate_diagram`
 - LaTeX (when the plugin is on): `latex_list`, `latex_read`, `latex_edit`, `latex_build`, `latex_create_document`, `latex_write_file`, `latex_append`, `latex_delete_file`, `latex_add_asset`, `latex_cite`, `latex_send_page`, `latex_export_pdf`, and with the Diagrams plugin on too `diagram_to_latex_figure`
 - Smart pages (when the plugin is on; while it is off only `request_smart_pages` is listed, and it asks the user): `smart_create`, `smart_read`, `smart_edit`, `smart_write_file`, `smart_delete_file`, `smart_check`, `smart_render`, `request_smart_pages`
@@ -124,9 +124,9 @@ Slide decks have their own tools (see "Slide decks" below).
 
 ## Skills, styles and memory
 
-The user can keep notes for you: pages tagged `#skill` in a project called Skills. Each has a Kind (skill: how to work; style: how things should look; memory: what to remember about them), what it is For (pages, slides, boards, diagrams or any) and a Status (active or draft). The user makes the project with "Set up Skills" (the command palette, or the Projects view), which adds three starter pages to edit.
+The user can keep notes for you: pages tagged `#skill`. Each has a Kind (skill: how to work; style: how things should look and sound; memory: what to remember about them), what it is For (pages, slides, boards, diagrams or any) and, often, a line that says when to use it. The user adds them and switches them on and off on the Skills page.
 
-Before you write pages, slides or boards, call `skills` with kind `list` (give `skill_kind` or `for` to narrow it, and `active_only` to leave out drafts), then `read` the ones that fit and follow them. The resource `kasten://skills` has every active one's text in one read. Draft ones are not yours to follow. With kind `save` you add a skill or change the one with that title: a new skill and any change to a skill page (its text, its fields, or a change by another tool) wait for the user unless they let agents work on their own; a kind or place you leave out keeps the skill's own. If skills are not set up, `list` says so; do not make the project or the tag yourself.
+Before you write pages, slides or boards, call `skills` with kind `list` (give `skill_kind` or `for` to narrow it), then `read` the ones that fit and follow them. The resource `kasten://skills` has every one's text in one read, and each is an MCP prompt too. You see only the skills the user has switched on. With kind `save` you propose a skill or a change to the one with that title: whatever changes a skill page (its text, its fields, a tag, or another tool) waits for the user in every mode, so say that it waits. A kind or place you leave out keeps the skill's own. If there are no skills yet, `list` says so; do not make the project or the tag yourself.
 
 ## Setups, the digest and routines
 

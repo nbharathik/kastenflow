@@ -156,3 +156,36 @@ describe("highlights on a captured page in the preview", () => {
     expect(await v.textHighlights(moved.meta.path)).toHaveLength(1);
   });
 });
+
+describe("highlights of all pages in the preview", () => {
+  const PAGE = "library/card.md";
+  const words = { anchor: { quote: "jot something down" }, color: "pink", comment: "Mine" };
+
+  it("are listed by page, and one gets a card that is made once", async () => {
+    const v = vault();
+    expect(await v.allTextHighlights()).toEqual([]);
+    const h = await v.addTextHighlight(PAGE, words);
+    expect(await v.allTextHighlights()).toMatchObject([{ path: PAGE, id: "01CARD", title: "Card", url: "https://example.com/a", problem: null, highlights: [{ id: h.id }] }]);
+    const card = await v.textHighlightCard(PAGE, h.id, "2026-10-12");
+    expect(card.meta).toMatchObject({ kind: "highlight", title: "jot something down" });
+    expect(card.text).toContain(`\nsource: {file: ${PAGE}, highlight: ${h.id}, note: 01CARD}\n`);
+    expect(card.text.endsWith("---\n> jot something down\n\nMine\n\nFrom [[Card]]\n")).toBe(true);
+    expect((await v.textHighlightCard(PAGE, h.id, "2026-10-12")).meta.path).toBe(card.meta.path);
+    expect((await v.textHighlights(PAGE))[0]).toMatchObject({ cardId: card.meta.id, card: card.meta.path });
+    await v.trash(PAGE);
+    expect(await v.allTextHighlights()).toEqual([]);
+  });
+
+  it("come back as they were when one is put back", async () => {
+    const v = vault();
+    const h = await v.addTextHighlight(PAGE, words);
+    await v.textHighlightCard(PAGE, h.id, "2026-10-12");
+    const before = { ...sidecars(v) };
+    const [shown] = await v.textHighlights(PAGE);
+    await v.removeTextHighlight(PAGE, h.id);
+    await v.putBackTextHighlight(PAGE, shown!);
+    expect(sidecars(v)).toEqual(before);
+    await v.putBackTextHighlight(PAGE, { ...shown!, comment: "Not this" });
+    expect(sidecars(v)).toEqual(before);
+  });
+});

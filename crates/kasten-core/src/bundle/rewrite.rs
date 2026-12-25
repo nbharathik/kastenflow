@@ -71,6 +71,17 @@ pub(crate) fn path(text: &str, old: &str, new: &str) -> String {
     replace_paths(&plain, &link_path(old), &link_path(new), true)
 }
 
+/// `text` with the file `old` (a vault path) written as `new` wherever its path stands; a
+/// note's also without its ending, as `[[path]]` writes it. A title or a bare name does not
+/// say where a file is, and stays.
+pub fn moved(text: &str, old: &str, new: &str) -> String {
+    let out = path(text, old, new);
+    match (old.strip_suffix(".md"), new.strip_suffix(".md")) {
+        (Some(old), Some(new)) => path(&out, old, new),
+        _ => out,
+    }
+}
+
 /// `text` with the file `old` (a vault path) written as `new`: as a path, as a link
 /// writes it with percent codes, and as a bare name in `[[name]]` and `![[name|size]]`.
 pub fn file(text: &str, old: &str, new: &str) -> String {
@@ -79,22 +90,27 @@ pub fn file(text: &str, old: &str, new: &str) -> String {
         old.rsplit('/').next().unwrap_or(old),
         new.rsplit('/').next().unwrap_or(new),
     );
-    let mut out = String::with_capacity(encoded.len());
+    named(&encoded, old_name, new_name)
+}
+
+/// `text` with `new` written for the bare file name `old` in `[[name]]` and `![[name|size]]`.
+pub fn named(text: &str, old: &str, new: &str) -> String {
+    let mut out = String::with_capacity(text.len());
     let mut copied = 0;
     let mut from = 0;
-    let open = format!("[[{old_name}");
-    while let Some(found) = encoded[from..].find(&open) {
+    let open = format!("[[{old}");
+    while let Some(found) = text[from..].find(&open) {
         let start = from + found;
         let end = start + open.len();
         from = end;
-        if !matches!(encoded[end..].chars().next(), Some(']' | '|' | '#' | '\\')) {
+        if !matches!(text[end..].chars().next(), Some(']' | '|' | '#' | '\\')) {
             continue;
         }
-        out.push_str(&encoded[copied..start]);
-        out.push_str(&format!("[[{new_name}"));
+        out.push_str(&text[copied..start]);
+        out.push_str(&format!("[[{new}"));
         copied = end;
     }
-    out.push_str(&encoded[copied..]);
+    out.push_str(&text[copied..]);
     out
 }
 

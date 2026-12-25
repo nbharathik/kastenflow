@@ -23,6 +23,18 @@ fn name_of(path: &str) -> &str {
 /// it was not clear which one the link meant, and it is left as written.
 pub(crate) fn retarget(body: &str, old: &str, new: &str, bare_follows: bool) -> Option<String> {
     let (old_name, new_name) = (name_of(old), name_of(new));
+    retarget_with(body, |target| {
+        if target == old {
+            Some(new.to_owned())
+        } else {
+            (bare_follows && target.eq_ignore_ascii_case(old_name)).then(|| new_name.to_owned())
+        }
+    })
+}
+
+/// `body` with the target of each link that `now` answers for written as it
+/// says, or None when it answered for none.
+pub(crate) fn retarget_with(body: &str, now: impl Fn(&str) -> Option<String>) -> Option<String> {
     let mut out = String::with_capacity(body.len() + 16);
     let mut last = 0;
     for span in link_spans(body) {
@@ -32,18 +44,14 @@ pub(crate) fn retarget(body: &str, old: &str, new: &str, bare_follows: bool) -> 
         let written = raw.trim();
         // In a table the `|` before an alias is written `\|`.
         let target = written.strip_suffix('\\').unwrap_or(written).trim_end();
-        let replacement = if target == old {
-            new
-        } else if bare_follows && target.eq_ignore_ascii_case(old_name) {
-            new_name
-        } else {
+        let Some(replacement) = now(target) else {
             continue;
         };
         let lead = &raw[..raw.len() - raw.trim_start().len()];
         let trail = &raw[lead.len() + target.len()..];
         out.push_str(&body[last..span.start]);
         out.push_str(lead);
-        out.push_str(replacement);
+        out.push_str(&replacement);
         out.push_str(trail);
         last = span.start + cut;
     }

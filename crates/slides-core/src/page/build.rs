@@ -16,7 +16,7 @@ use crate::resolve::Rect;
 pub type Sizes = BTreeMap<String, (f64, f64)>;
 
 /// The gap between what is stacked, in slide units.
-const GAP: f64 = 12.0;
+pub(super) const GAP: f64 = 12.0;
 /// How much of a wide place the words take when something is beside them, and how far in from their left the rest starts.
 const WORDS_SHARE: f64 = 0.54;
 const REST_FROM: f64 = 0.58;
@@ -35,7 +35,7 @@ fn placed(r: Rect) -> Base {
     Base::new("").place(r2(r.x), r2(r.y), r2(r.w), r2(r.h))
 }
 
-fn is_media(block: &Block) -> bool {
+pub(super) fn is_media(block: &Block) -> bool {
     matches!(
         block,
         Block::Image { .. } | Block::Table { .. } | Block::Code { .. } | Block::Math { .. }
@@ -113,7 +113,7 @@ pub fn text_paragraphs(blocks: &[Block]) -> Vec<Paragraph> {
     out
 }
 
-fn text_element(paragraphs: Vec<Paragraph>, r: Rect) -> Element {
+pub(super) fn text_element(paragraphs: Vec<Paragraph>, r: Rect) -> Element {
     let text = Text {
         valign: Some(VAlign::Top),
         fit: Some(TextFit::Shrink),
@@ -143,7 +143,7 @@ fn wanted(block: &Block, width: f64, sizes: &Sizes) -> (f64, f64) {
     }
 }
 
-fn element_of(block: &Block, r: Rect) -> Option<Element> {
+pub(super) fn element_of(block: &Block, r: Rect) -> Option<Element> {
     let base = placed(r);
     Some(match block {
         Block::Image { src, alt } => Element::Image(ImageEl {

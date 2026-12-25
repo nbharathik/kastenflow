@@ -9,8 +9,10 @@ import { ParserState } from "@milkdown/kit/transformer";
 import type { BlockRange, MarkdownCodec } from "../markdown/lossless";
 import { htmlBlockValue, type MdNode } from "./blocks/mdast";
 import { findToggles } from "./blocks/toggle";
+import { isList } from "./clipboard/fit";
 import { columnsEnabled, findColumns } from "./columns/remark";
-import { withoutBlankLines } from "./content";
+import { hasItems, hasLinesOnly, sameBlocks, spacedOut, withoutBlankLines } from "./content";
+import { knownText, withKnownTexts } from "./columns/known-text";
 import { refine } from "./refine";
 import { withoutTaskSpace } from "./task-space";
 
@@ -22,8 +24,10 @@ export function topLevel(doc: Node): Node[] {
 }
 
 const blank = (n: Node) => n.type.name === "paragraph" && n.childCount === 0;
-/** Blocks that an empty line ends. Lists, quotes with one in them, code and HTML can go on after it. */
+/** Blocks that an empty line ends. Quotes with a list in them, code and HTML can go on after it, and a list with another list. */
 const ENDED = new Set(["paragraph", "heading", "table"]);
+/** In the measure of the document, about a character each. */
+const LONG_NODE = 4_000;
 
 /** A block's place in the text, and which of the tree's children it is. */
 interface Span extends BlockRange {
@@ -95,13 +99,24 @@ export function milkdownCodec(ctx: Ctx, serializer: (doc: Node) => string = ctx.
     // A to-do's text never starts with a space on the page, as on the file (see task-space.ts), so what is
     // shown is what a save and a reopen give back.
     parse: (markdown) => topLevel(parser(markdown)).map(withoutTaskSpace),
-    serialize: write,
+    // A block that moved into a column, or out of one, is written as it was read.
+    serialize: (nodes) => withKnownTexts(nodes, write, (markdown) => topLevel(parser(markdown)), blank) ?? write(nodes),
     eq: (a, b) => a.eq(b),
     typeOf: (n) => n.type.name,
     isBlank: blank,
-    ends: (n) => ENDED.has(n.type.name),
+    ends: (n, next) => ENDED.has(n.type.name) || (isList(n) && next !== undefined && ENDED.has(next.type.name)),
+    long: (n) => n.nodeSize > LONG_NODE && ENDED.has(n.type.name),
+    sure: (n) => n.type.name === "table" || (isList(n) && hasLinesOnly(n)),
     contentOf: (n) => n.textBetween(0, n.content.size, "\n", (leaf) => JSON.stringify(leaf.attrs)),
+    // What stands in an item is written close together: should two blocks of it run together, all get an empty line between them.
+    holding(nodes, written, parse) {
+      if (!nodes.some(hasItems)) return null;
+      const holds = (text: string) => sameBlocks(parse(text).filter((n) => !blank(n)), nodes);
+      if (holds(written)) return written;
+      const spaced = write(nodes.map(spacedOut)).trim();
+      return holds(spaced) ? spaced : null;
+    },
     // A block the editor changed keeps the bytes of what did not change in it.
-    refine: (change) => refine(change, write),
+    refine: (change) => (change.now.some((node) => knownText(node) !== null) ? null : refine(change, write)),
   };
 }

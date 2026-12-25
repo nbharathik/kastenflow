@@ -56,7 +56,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Saves a project as a setup new projects can start from (pages, tag schemas and views, default properties). The project is not changed. Always waits for the user's review unless agents work on their own. A locked project or page is refused."
+        description = "Saves a project as a setup new projects can start from (pages, the whiteboards, decks and diagrams you name, tag schemas and views, default properties). The project is not changed. Always waits for the user's review unless agents work on their own. A locked project or page is refused."
     )]
     async fn save_project_setup(
         &self,

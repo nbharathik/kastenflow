@@ -14,7 +14,7 @@ title: string,
  */
 point?: string | null, 
 /**
- * What backs the point up, one Markdown block each in the order of the page: a list item (nested ones indented by two spaces), a picture, a table, code or a formula.
+ * What backs the point up, one Markdown block each in the order of the page: a list item (nested ones indented by two spaces), a picture, a table, code or a formula, and a quotation that is all the section says.
  */
 evidence: Array<string>, 
 /**
@@ -22,7 +22,7 @@ evidence: Array<string>,
  */
 notes?: string | null, 
 /**
- * The layout of the slide; `title-body`, or `section` for a slide with no words, when absent.
+ * The layout of the slide; the one that suits its content when absent.
  */
 layout?: string | null, 
 /**

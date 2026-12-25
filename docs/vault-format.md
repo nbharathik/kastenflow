@@ -173,6 +173,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `- [ ] Water the plants every monday @2026-12-28` | A to-do that repeats. See [To-dos that repeat](#to-dos-that-repeat) below |
 | `> [!tip] Title` | A callout, as GitHub and Obsidian write them. `[!tip]-` starts folded and `[!tip]+` open, both with an arrow to fold it. The title may hold bold words, links and formulas |
 | `<details><summary>Title</summary> … </details>` | A toggle |
+| `![[Trip#view:Board]]` | A view of the project *Trip*, live, on a line of its own: `Tasks`, `Board`, `Timeline`, `Pages` or the name of a view saved in the project. Before the `#` stands a link to the project's page, rewritten with it when the project is renamed; `![[#view:Board]]` means the project the page itself is in. An app without these views reads it as a link to the project's page |
 | `<!-- columns -->`, `<!-- columns 30/70 -->`, `<!-- column -->`, `<!-- /columns -->` | Page columns. See [Columns](#columns) below |
 | `<!-- look: steps -->`, `<!-- say -->`, `<!-- show -->` | What you chose for the slides of a talk. Alone on a line at the top level of the page they are never shown, and they move with their block. See [Talks](#talks) below |
 | ```` ```widget ```` | A widget, drawn from the lines of the block. See [Widgets](#widgets) below |
@@ -180,7 +181,7 @@ Any other key, and any Markdown KastenFlow does not draw itself, is kept byte fo
 | `<br>` in a table's cell | A new line inside the cell |
 | `<span style="color: red">…</span>` | Coloured text (`background-color` for highlighted text) |
 | `$x^2$`, `$$ … $$` | Maths, read as Pandoc reads it |
-| `[text](kasten:note/<id>#Heading)`, `kasten:note/<id>?section=Title&n=2`, `kasten:pdf/sources/paper.pdf?page=12&highlight=<id>`, `kasten:board/boards/plan.canvas?node=<id>`, `kasten:deck/library/talk.deck` | A link to a place: a page by its id (so a rename or a move does not break it) at a heading, a PDF at a page and highlight, a whiteboard at a card or section, a deck. Following one only opens it; one whose target is gone says so. "Copy link to this location" in a heading's, a highlight's or a section's menu writes one |
+| `[text](kasten:note/<id>#Heading)`, `kasten:note/<id>#highlight=<id>`, `kasten:note/<id>?section=Title&n=2`, `kasten:pdf/sources/paper.pdf?page=12&highlight=<id>`, `kasten:board/boards/plan.canvas?node=<id>`, `kasten:deck/library/talk.deck` | A link to a place: a page by its id (so a rename or a move does not break it) at a heading or at a highlight on a page kept from the web, a PDF at a page and highlight, a whiteboard at a card or section, a deck. Following one only opens it; one whose target is gone says so. "Copy link to this location" in a heading's, a highlight's or a section's menu writes one |
 | `[@vaswani2017attention]`, `[@key, p. 4]`, `[see @a; @b]`, `[-@key]` | A citation of a work in the bibliography, written as Pandoc writes it: inside square brackets, an `@` after the bracket, a space, a `;` or a `-`. An address (`a@b.com`), a link's text, a `[[wiki link]]`, code and the frontmatter hold none. See [The bibliography](#the-bibliography) |
 | `![](../assets/photo.png)` | An image or file in `assets/`, linked relatively |
 | `![1.50](../assets/photo.png)` | A picture with no alt text, shown at 1.5 times its size |
@@ -537,6 +538,25 @@ The folder is a companion of the page: renaming, moving, nesting, duplicating, t
 - The words of `index.html` are indexed for search.
 - Who may run a page, and the closed box a page runs in, are described in [Smart pages](smart-pages.md).
 
+## A project's views
+
+The tabs of a project's page beside its fixed ones are kept in the project page's `overview` property: a list of text lines, each one JSON object.
+
+```yaml
+props:
+  overview:
+    - '{"name":"By topic","type":"table","scope":"project","filter":[{"key":"type","op":"is","value":"page"}],"sort":[{"key":"updated","dir":"desc"}],"columns":["type","tags"]}'
+    - '{"name":"Board","type":"kanban","scope":"project","of":"tasks","tab":"board","group_by":"status"}'
+    - '{"properties":[{"key":"topic","type":"select","options":["Food","Walks"]}]}'
+```
+
+- A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar` or `timeline`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
+- `tab` says that the line is the **Board** (`board`) or **Timeline** (`timeline`) every project has, as you changed it. Without such a line they are as they come.
+- One line with `properties` and no `name` holds the properties the project's pages have in its views, written as in a tag's schema.
+- A project shows up to twelve views of its own, each name once. A line KastenFlow cannot read stays as it is.
+- When a property or an option of `#task` is renamed, the views over tasks follow; views over pages do not, since the property there is another one.
+
+Two more properties of a project's page belong to its overview: `panel_sections`, the sections it shows, in your order, and `pinned_pages`, the ids of the pages pinned to it. Without them it is as it comes.
 ## Talks
 
 A talk is an ordinary page with `layout: talk` in its header. KastenFlow makes its slides from its words and shows them beside it; nothing of them is saved. The page's title is the first slide, a heading of the first level (`#`) begins a part of the talk, and one of the second (`##`) a slide. Short lines, lists, tables, pictures, code, formulas and quotes go on the slide; longer sentences are what the speaker says, and become the notes.
@@ -553,7 +573,7 @@ Without `layout: talk` the comments mean nothing, and stay as they are.
 
 ## Saved setups and smart templates
 
-- `templates/setups/<name>.yaml` is a project setup you saved with **Save as a setup…**: `name`, `icon`, `summary`, `home`, `props`, `pages` and `tags`. Beside it, `templates/setups/<name>/pages/*.md` are the starting pages (the page itself, with its own id, parent and dates replaced by placeholders and the project's name by `{{project}}`) and `templates/setups/<name>/vault/tags/*.yaml` are the tag schemas, views included. Starting a project from a setup copies these in as one change and never replaces a file. Only plain names are accepted: no `..`, no separators, no hidden names, and at most 60 pages and 1 MB; a hand-made setup that breaks that is listed but refused when used. These files are not templates for the template gallery and do not show in its list.
+- `templates/setups/<name>.yaml` is a project setup you saved with **Save as a setup…**: `name`, `icon`, `summary`, `home`, `props`, `pages` and `tags`. The keys `boards`, `decks` and `diagrams` are there when it keeps any. Beside it, `templates/setups/<name>/pages/*.md` are the starting pages (the page itself, with its own id, parent and dates replaced by placeholders and the project's name by `{{project}}`) and `templates/setups/<name>/vault/tags/*.yaml` are the tag schemas, views included. Whiteboards, decks and diagrams stand in `boards/`, `decks/` and `diagrams/` with `.txt` after their name (`boards/map.canvas.txt`, `diagrams/flow.drawio.txt` with its picture `diagrams/flow.drawio.svg.txt`), so they are not taken for whiteboards, decks and diagrams of the vault; the manifest names them without it. Links between the kept files lead to the new project's own copies, a deck gets an id of its own, and a diagram is copied byte for byte. Starting a project from a setup copies these in as one change and never replaces a file. Only plain names are accepted: no `..`, no separators, no hidden names, and at most 60 pages and 1 MB, and 40 whiteboards, decks and diagrams of 2 MB each and 8 MB together; a hand-made setup that breaks that is listed but refused when used. These files are not templates for the template gallery and do not show in its list.
 - `templates/smart/<name>/` is a smart page you saved as a template: the page's code folder as it was, and its text as `page.txt`. A folder that holds any file a smart page may not have is refused as a whole.
 
 ## Files left out of the backup
@@ -597,10 +617,17 @@ An entry is dropped when its file is gone or smaller than the limit. Keys it doe
 
 A PDF such as `sources/attention.pdf` has a companion file, `sources/attention.highlights.json`. Each highlight has an id, a page, rectangles, the quoted text, a colour and, when it became a card, the card's id. That card has `type: highlight` and a `source` key.
 
+- A passage that runs over several pages has one highlight on each. They share a `group` key, the id of the first one, and are treated as one: a colour goes to all of them, the comment is the first one's, removing one removes all, and their card has the whole text.
+- The file's `title` is the PDF's title, and its `url`, when there is one, the web address the PDF was fetched from. Keys a version does not know are kept.
+- **A notes page for a PDF** is an ordinary page (`Notes on <title>` in `library/` when it is made) with two keys in its frontmatter: `highlights_of`, the PDF's path, by which the page is found again wherever it is, and `highlights_taken`, the ids of the highlights it was given. Each highlight is a quotation with a link `../sources/x.pdf#page=3&highlight=<id>` and its comment below it, under a heading for the PDF's chapter. Adding the new highlights only puts text in: one whose id is in `highlights_taken` or linked on the page is not added, so a quotation you delete stays deleted. Without `highlights_of` it is a page like any other.
+- Renaming a PDF in KastenFlow changes the title, names the PDF and its highlights file after it, and lets what names the PDF follow in the same change: links in pages and whiteboards, `source` and other paths in frontmatter, `kasten:pdf/` links, the `clip` of figures cut from it and the `file` field in `sources/references.bib`. Other `.bib` files are read only and stay. A PDF renamed outside KastenFlow has to take its `.highlights.json` along by hand.
+- Moving a PDF to the trash takes its highlights file with it, and restoring brings both back.
+- `verify` reports a highlights file that cannot be read. KastenFlow does not write to it until it is repaired; the PDF still opens.
+
 **Comments and web highlights** are small companion files that sit beside their page and go with it:
 
 - `name.comments.json` holds a page's comments (its `format` is `kasten-comments`): a `comments` array of `{id, anchor, text, author, created, resolved}`, one comment to a line. The `anchor` is `{section, nth, quote, prefix, suffix}`: the section it belongs to, which occurrence of the quoted words, and the words with a little text before and after. `resolved` is `{at, by}` once someone resolved it. There is no delete; a comment is resolved.
-- `name.highlights.json` beside a page kept from the web (a note with a `url`) holds highlights of its text (its `format` is `kasten-text-highlights`): a `highlights` array of `{id, anchor, color, comment, created}` with the same kind of anchor and the PDF reader's colours. A note under `sources/` that is named like a PDF never takes that PDF's own `.highlights.json`.
+- `name.highlights.json` beside a page kept from the web (a note with a `url`) holds highlights of its text (its `format` is `kasten-text-highlights`): a `highlights` array of `{id, anchor, color, comment, created, card_id}` with the same kind of anchor and the PDF reader's colours. `card_id` is there when the highlight became a card; that card has `type: highlight`, a `[[link]]` to the page and `source: {file: <page path>, highlight: <id>, note: <page id>}`, where `note` finds the page after a rename or a move. A note under `sources/` that is named like a PDF never takes that PDF's own `.highlights.json`.
 - An anchor is re-found conservatively: one exact match of the quote places it, several are told apart by the exact text before and after, and otherwise the comment or highlight is shown as detached and nothing is guessed. Keys a version does not know are kept when the file is written again.
 - The page and its companion files are one thing: renaming, moving, nesting, converting, duplicating (the companion file is copied), trashing (with sub-pages) and restoring a page do the same to them in the same change, so Undo carries them too. `verify` reports a companion file whose page is gone, or one that cannot be read.
 

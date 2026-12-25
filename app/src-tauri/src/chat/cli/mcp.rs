@@ -1,5 +1,5 @@
 //! KastenFlow's MCP server as the CLI is told to start it: this very program
-//! with `--mcp --vault <folder>`. The config file Claude Code reads is written
+//! with `--mcp --vault <folder> --session <the chat's>`. The config file Claude Code reads is written
 //! to the app's cache folder, never into the vault (a file in the vault would
 //! be synced, backed up and shown to other agents).
 
@@ -29,11 +29,19 @@ pub fn plain(path: &Path) -> String {
     }
 }
 
-/// The server for `vault`, started by the program at `exe`.
-pub fn server_for(exe: &Path, vault: &Path) -> McpServer {
+/// The server for `vault`, started by the program at `exe`. What the agent
+/// changes goes in `session`, the chat's own, message after message: one undo
+/// takes back all of it.
+pub fn server_for(exe: &Path, vault: &Path, session: &str) -> McpServer {
     McpServer {
         command: plain(exe),
-        args: vec!["--mcp".to_owned(), "--vault".to_owned(), plain(vault)],
+        args: vec![
+            "--mcp".to_owned(),
+            "--vault".to_owned(),
+            plain(vault),
+            "--session".to_owned(),
+            session.to_owned(),
+        ],
     }
 }
 

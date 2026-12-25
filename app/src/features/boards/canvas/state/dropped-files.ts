@@ -1,10 +1,11 @@
-// Files dropped onto a board from the desktop: each is kept in the vault's
+// Files dropped or pasted onto a board from the desktop: each is kept in the vault's
 // assets/ folder and placed where it was dropped, in one batch. Pictures
 // keep their shape; other files are cards with their name.
 
 import { isImageFile, keepFile } from "../../../../lib/vault/assets";
 import { diagramChanged } from "../../../diagrams/store";
 import { CARD } from "../model/geometry";
+import { clearCorner } from "../model/pasted";
 import { dropGrid, type Point } from "../model/placement";
 import type { BoardController } from "./controller";
 import { projectOf } from "./making";
@@ -26,7 +27,7 @@ export function pictureShape(width: number, height: number): Shape | null {
 }
 
 /** The shape of a picture file, or null when the window cannot read it. */
-async function shapeOf(file: File): Promise<Shape | null> {
+export async function shapeOf(file: File): Promise<Shape | null> {
   if (!isImageFile(file) || typeof createImageBitmap !== "function") return null;
   try {
     const bitmap = await createImageBitmap(file);
@@ -43,8 +44,9 @@ const DIAGRAM_FILE = /\.drawio$/i;
 
 /** Keeps `files` and puts a card for each around `at`, all selected. A
  * diagram (`.drawio`) is brought in as a diagram of the board's project; a
- * file that cannot be kept is left out, saying why. */
-export async function addFiles(board: BoardController, files: readonly File[], at: Point, shape: (file: File) => Promise<Shape | null> = shapeOf): Promise<string[]> {
+ * file that cannot be kept is left out, saying why. `clear` moves them to where
+ * they cover nothing: a paste has no exact place, a drop has. */
+export async function addFiles(board: BoardController, files: readonly File[], at: Point, shape: (file: File) => Promise<Shape | null> = shapeOf, clear = false): Promise<string[]> {
   const kept: { path: string; size: Shape | null }[] = [];
   for (const file of files) {
     try {
@@ -64,6 +66,13 @@ export async function addFiles(board: BoardController, files: readonly File[], a
   // The grid's cells fit the biggest card, so pictures never overlap.
   const cell = kept.reduce<Shape>((most, { size }) => ({ width: Math.max(most.width, size?.width ?? 0), height: Math.max(most.height, size?.height ?? 0) }), { ...CARD });
   const corners = dropGrid(at, kept.length, cell);
+  if (clear) {
+    const [first, last] = [corners[0]!, corners[corners.length - 1]!];
+    const wide = Math.max(...corners.map((c) => c.x)) - first.x + cell.width;
+    const free = clearCorner(board.doc.nodes, { ...first, width: wide, height: last.y - first.y + cell.height });
+    const [dx, dy] = [free.x - first.x, free.y - first.y];
+    for (const corner of corners) Object.assign(corner, { x: corner.x + dx, y: corner.y + dy });
+  }
   const applied = await board.commit(kept.map(({ path, size }, i) => ({ kind: "card", path, x: corners[i]!.x, y: corners[i]!.y, ...(size ?? {}) })));
   const ids = applied?.made ?? [];
   if (ids.length) select(board.store, ids);

@@ -113,6 +113,11 @@ const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 /** `body` with each link to `old` naming `next` instead, or null when none did. A link by file name alone follows only
  * when `bareFollows` (nothing else has that file name). Heading and alias stay (links.rs). */
 export function retarget(body: string, old: string, next: string, bareFollows: boolean): string | null {
+  return retargetWith(body, (target) => (target === old ? next : bareFollows && target.toLowerCase() === nameOf(old).toLowerCase() ? nameOf(next) : null));
+}
+
+/** `body` with the target of each link that `now` answers for written as it says, or null when it answered for none. */
+export function retargetWith(body: string, now: (target: string) => string | null): string | null {
   let out = "";
   let last = 0;
   for (const [start, end] of linkSpans(body)) {
@@ -121,7 +126,7 @@ export function retarget(body: string, old: string, next: string, bareFollows: b
     const raw = cut < 0 ? inner : inner.slice(0, cut);
     // In a table the `|` before an alias is written `\|`.
     const target = raw.trim().replace(/\\$/, "").trimEnd();
-    const replacement = target === old ? next : bareFollows && target.toLowerCase() === nameOf(old).toLowerCase() ? nameOf(next) : null;
+    const replacement = now(target);
     if (replacement === null) continue;
     const lead = raw.slice(0, raw.length - raw.trimStart().length);
     const trail = raw.slice(lead.length + target.length);

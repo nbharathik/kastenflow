@@ -25,21 +25,23 @@ const PLAN: BundlePlan = {
   references: ["lecun2015deep"],
   missingReferences: ["nobody2020"],
   outside: ["3 links lead to notes outside the project"],
+  unlinked: [],
 };
 
 class Bundling extends MemoryVault {
-  exported: { project: string; dest: string }[] = [];
+  exported: { project: string; dest: string; unlinked?: boolean }[] = [];
+  loose: BundlePlan["unlinked"] = [];
   planAsked: string[] = [];
   failExport: string | null = null;
 
   override async planExport(project: string): Promise<BundlePlan> {
     this.planAsked.push(project);
     if (project === "none") throw new Error("No project called none");
-    return { ...PLAN, project: { ...PLAN.project, folder: project } };
+    return { ...PLAN, project: { ...PLAN.project, folder: project }, unlinked: this.loose };
   }
 
-  override async exportProject(project: string, dest: string): Promise<BundleExported> {
-    this.exported.push({ project, dest });
+  override async exportProject(project: string, dest: string, unlinked?: boolean): Promise<BundleExported> {
+    this.exported.push({ project, dest, unlinked });
     if (this.failExport) throw new Error(this.failExport);
     return { dest, files: 5, bytes: 2_001_800, references: 1, outside: PLAN.outside };
   }
@@ -88,7 +90,9 @@ describe("the export dialog", () => {
     fireEvent.change(dest(), { target: { value: "D:/Exports/seaside" } });
     expect(exportButton().disabled).toBe(false);
     await act(async () => fireEvent.click(exportButton()));
-    expect(vault.exported).toEqual([{ project: "trip", dest: "D:/Exports/seaside" }]);
+    expect(vault.exported).toEqual([{ project: "trip", dest: "D:/Exports/seaside", unlinked: true }]);
+    // With nothing left over there is nothing to ask.
+    expect(within(dialog()).queryByRole("checkbox")).toBeNull();
     const done = await screen.findByRole("status", { name: "Exported" });
     expect(done.textContent).toContain("5 files");
     expect(done.textContent).toContain("1.9 MB");
@@ -97,6 +101,21 @@ describe("the export dialog", () => {
     expect(within(dialog()).queryByRole("button", { name: /Undo/ })).toBeNull();
     fireEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
     expect(useExportRequest.getState().request).toBeNull();
+  });
+
+  it("takes the project's files that no page links to along, unless the tick is taken away", async () => {
+    vault.loose = [{ path: "assets/trip/spare.png", kind: "asset", bytes: 2_097_152 }];
+    await open("trip");
+    const tick = (await within(dialog()).findByRole("checkbox", { name: /Take along 1 file of the project that no page links to/ })) as HTMLInputElement;
+    expect(tick.checked).toBe(true);
+    expect(within(dialog()).getByText("assets/trip/spare.png")).toBeTruthy();
+    expect(within(dialog()).getByText(/2 pictures and files/)).toBeTruthy();
+    fireEvent.click(tick);
+    expect(within(dialog()).getByText(/They are left out/)).toBeTruthy();
+    expect(within(dialog()).getByText(/1 picture or file/)).toBeTruthy();
+    fireEvent.change(dest(), { target: { value: "/elsewhere/bundle" } });
+    await act(async () => fireEvent.click(exportButton()));
+    expect(vault.exported.at(-1)?.unlinked).toBe(false);
   });
 
   it("says why an export stopped, and stays open to try another folder", async () => {

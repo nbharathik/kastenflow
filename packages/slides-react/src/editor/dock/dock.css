@@ -100,3 +100,14 @@
   flex: 1;
   min-height: 0;
 }
+/* What the assistant changed of the design and nobody has looked at: a line under the tabs. */
+.ks-dock-review {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid var(--ks-line);
+  color: var(--ks-ink);
+}

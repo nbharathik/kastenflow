@@ -9,6 +9,8 @@ import { LivePicture } from "../../render/live-picture.ts";
 import { SlideView } from "../../render/index.ts";
 import { isAnimation } from "../../animation/use.ts";
 import { playInPlace } from "../animation/play/start.ts";
+import { ReplaceBars } from "../animation/replace/ReplaceBars.tsx";
+import { seenSlide } from "../animation/replace/look.ts";
 import { usePlayInPlace } from "../animation/play/usePlayInPlace.ts";
 import { dispatchKey } from "../commands/index.ts";
 import { findElement } from "../session/scope.ts";
@@ -115,6 +117,8 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   );
 
   const slide = session.slide;
+  // Where an animation waits beside what it was made of, one of the two is drawn.
+  const seen = seenSlide(session);
   // The step the Steps panel or the step keys show, never past the last one the slide has.
   const previewed = view.previewStep === null ? undefined : Math.min(view.previewStep, slide.steps ?? 0);
   // A step shown belongs to the slide it was picked on.
@@ -122,7 +126,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
   useEffect(() => {
     if (newSlide(state.slideId)) ui.setPreviewStep(null);
   }, [ui, state.slideId]);
-  const shown = useMemo(() => (wide.size === 0 ? slide : withOverrides(slide, wide, state.deck.theme)), [slide, wide, state.deck.theme]);
+  const shown = useMemo(() => (wide.size === 0 ? seen : withOverrides(seen, wide, state.deck.theme)), [seen, wide, state.deck.theme]);
   // A table is written in a cell at a time: the cell open is the focus of the cells picked, and the slide leaves out the words of that cell alone.
   const editedTable = state.editing !== null && state.cells?.table === state.editing ? findElement(slide.elements, state.editing) : undefined;
   const editedCell = editedTable?.type === "table" && state.cells ? originOf(gridOf(editedTable), state.cells.focus) : null;
@@ -401,6 +405,7 @@ export function SlideCanvas({ session, ui }: { session: EditorSession; ui: Edito
           {state.tool === "select" && state.editing === null && gesture === null ? <EmbedControls session={session} zoom={zoom} page={page} /> : null}
           {slide.elements.length === 0 && state.tool === "select" && gesture === null && !ui.designing ? <LayoutOffer key={slide.id} session={session} width={slideW * zoom} /> : null}
           <DiagramBadges session={session} zoom={zoom} hidden={gesture !== null} />
+          <ReplaceBars session={session} zoom={zoom} hidden={gesture !== null || inPlace.playing} />
           <CommentMarkers session={session} ui={ui} zoom={zoom} hidden={gesture !== null} />
           {previewed !== undefined ? <StepChip step={previewed} steps={slide.steps ?? 0} /> : null}
         </div>
