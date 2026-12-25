@@ -328,6 +328,32 @@
   display: none;
 }
 
+/* Words that are not in the file yet: said on the thing itself, which has them. */
+.kasten-unsaved-mark {
+  position: absolute;
+  z-index: 1;
+  right: 10px;
+  bottom: -11px;
+  padding: 1px 8px;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-2xl);
+  background: var(--color-canvas);
+  color: var(--color-danger);
+  font-size: var(--text-11);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.kasten-unsaved-mark:hover {
+  background: var(--color-hover);
+}
+
+.kasten-section-chip .kasten-unsaved-mark,
+.kasten-edge-label .kasten-unsaved-mark {
+  position: static;
+  margin-left: 6px;
+}
+
 .kasten-sticky-text {
   height: 100%;
   overflow: hidden;
