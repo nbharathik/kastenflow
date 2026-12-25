@@ -18,7 +18,7 @@ use crate::history::Actor;
 use crate::note::NoteFile;
 use crate::ops::{ensure_id, eol_of};
 use crate::props::{props_of, set_props};
-use crate::tags::{check_props, load_schemas};
+use crate::tags::check_props;
 use crate::time::Instant;
 
 /// What a project is doing. A page with no status is Active.
@@ -288,7 +288,7 @@ impl Kasten {
         // The page's own tags may define these properties (a `paper` tag has
         // its own `status`): their rules hold, and the tag is named.
         let current = self.vault.read(page)?;
-        let schemas = load_schemas(&self.vault)?;
+        let schemas = self.tag_schemas()?;
         let mut probe = changes.clone();
         if task.is_some() {
             probe.insert("next_action".to_owned(), Value::String("id".to_owned()));

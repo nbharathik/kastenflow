@@ -6,7 +6,6 @@
 use std::collections::HashSet;
 
 use kasten_core::smart::{MAX_QUERY_LIMIT, QuerySpec};
-use kasten_core::tag_query::apply_view;
 use kasten_core::{Instant, Kasten, NoteFile, NoteMeta};
 use serde_json::{Value, json};
 
@@ -76,7 +75,9 @@ pub fn query_in(
     let limit = spec
         .limit
         .map_or(QUERY_DEFAULT, |n| n.min(MAX_QUERY_LIMIT) as usize);
-    let rows: Vec<Value> = apply_view(tagged, &view, schema.as_ref())
+    let rows: Vec<Value> = kasten
+        .view_rows(tagged, &view, schema.as_ref())
+        .map_err(err)?
         .iter()
         .take(limit)
         .map(row)

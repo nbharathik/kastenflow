@@ -11,7 +11,7 @@ use crate::error::{Error, Result};
 use crate::frontmatter::yaml_scalar;
 use crate::loose::Loose;
 use crate::props::yaml_value;
-use crate::vault::Vault;
+use crate::vault::{FileStat, Vault};
 
 /// Property types.
 pub const KINDS: [&str; 9] = [
@@ -110,21 +110,29 @@ pub fn parse_schema(path: &str, yaml: &str) -> Result<TagSchema> {
     })
 }
 
+/// The tags' files. They are in `tags/` and nowhere else, so nothing else in
+/// the vault is looked at.
+pub(crate) fn schema_files(vault: &Vault) -> Result<Vec<FileStat>> {
+    // A link is not followed, here as in the rest of the vault.
+    let linked = fs::symlink_metadata(vault.root().join("tags")).is_ok_and(|m| m.is_symlink());
+    if linked {
+        return Ok(Vec::new());
+    }
+    vault.files_in("tags", ".yaml")
+}
+
+/// The schema in the file at `path`; none when it cannot be read as one.
+pub(crate) fn read_schema(vault: &Vault, path: &str) -> Option<TagSchema> {
+    let yaml = fs::read_to_string(vault.file_of(path, &[".yaml"]).ok()?).ok()?;
+    parse_schema(path, &yaml).ok()
+}
+
 /// Every schema under `tags/`, skipping files that do not parse.
 pub fn load_schemas(vault: &Vault) -> Result<Vec<TagSchema>> {
-    let mut out = Vec::new();
-    for file in vault.files(".yaml")? {
-        if !file.path.starts_with("tags/") {
-            continue;
-        }
-        let Ok(yaml) = fs::read_to_string(vault.file_of(&file.path, &[".yaml"])?) else {
-            continue;
-        };
-        if let Ok(schema) = parse_schema(&file.path, &yaml) {
-            out.push(schema);
-        }
-    }
-    Ok(out)
+    Ok(schema_files(vault)?
+        .iter()
+        .filter_map(|file| read_schema(vault, &file.path))
+        .collect())
 }
 
 /// A day on the calendar, with or without a time after it.

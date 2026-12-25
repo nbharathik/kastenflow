@@ -55,6 +55,7 @@ mod loose;
 mod marks;
 pub mod merge;
 mod moving;
+mod natural;
 mod note;
 mod ops;
 pub mod pages;

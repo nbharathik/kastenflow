@@ -101,6 +101,7 @@ mod restore;
 mod review;
 mod review_hunks;
 mod revision;
+mod schema_cache;
 mod setup_agent;
 mod setup_manage;
 mod setup_plan;
