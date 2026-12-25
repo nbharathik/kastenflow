@@ -19,7 +19,7 @@ import { keptTalk } from "./kept-talk.ts";
 import { createMediaLink } from "./media.ts";
 import type { Mirror } from "./mirror.ts";
 import { type Position, type RevealState, fromState, planOf, toState } from "./plan.ts";
-import { Presenter } from "./Presenter.tsx";
+import type { Presenter as PresenterView } from "./Presenter.tsx";
 import { type RehearsalStore, localRehearsals } from "./rehearsal-store.ts";
 import type { VoiceAsk, VoiceNow } from "../voice/talk-voice.ts";
 import type { ShowLook } from "./show-look.ts";
@@ -38,6 +38,41 @@ export function presenterOf(search: string): string | null {
 
 /** How long the show may say nothing before the window says that it is not answering (it beats every 2 s). */
 export const SILENCE_MS = 5000;
+
+// The view of a talk is fetched beside the window rather than before it: the window asks for the talk at once, and the view is there by the
+// time the engine is.
+let Presenter: typeof PresenterView | null = null;
+let coming: Promise<void> | null = null;
+/** Fetches the view, once; a fetch that failed is tried again by the next window. */
+export const loadView = (): Promise<void> =>
+  (coming ??= import("./Presenter.tsx").then(
+    (it) => {
+      Presenter = it.Presenter;
+    },
+    (error: unknown) => {
+      coming = null;
+      throw error;
+    },
+  ));
+
+/** Whether the view is there. What went wrong with fetching it is thrown, for the window to say (`Boundary`). */
+function useView(): boolean {
+  const [failed, setFailed] = useState<{ error: unknown } | null>(null);
+  const [there, setThere] = useState(Presenter !== null);
+  useEffect(() => {
+    if (there) return;
+    let live = true;
+    loadView().then(
+      () => live && setThere(true),
+      (error: unknown) => live && setFailed({ error }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [there]);
+  if (failed) throw failed.error;
+  return there;
+}
 
 /** How often a window with no show asks for one. */
 const ASK_MS = 1500;
@@ -80,6 +115,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
   // This window is a page of its own, so nothing has loaded what code, charts and their like are drawn with: asked for at once, and the talk
   // is drawn when it is there. Should it not load, the talk is drawn without it.
   const engine = useEngine(true);
+  const view = useView();
   const [talk, setTalk] = useState<Talk | null>(null);
   // The talk as it is now, for an edit that arrives before the window has drawn the last one.
   const held = useRef<Talk | null>(null);
@@ -337,7 +373,7 @@ function PresenterPage({ sync, onClose, swapScreens, rehearsals }: PresenterWind
     [sync],
   );
 
-  if (!talk || !plan || engine === "loading") return <Waiting tooLarge={tooLarge} onClose={onClose} />;
+  if (!talk || !plan || !view || !Presenter || engine === "loading") return <Waiting tooLarge={tooLarge} onClose={onClose} />;
   const position = fromState(plan, state);
   const paused = state.paused ?? false;
   const white = state.white ?? false;

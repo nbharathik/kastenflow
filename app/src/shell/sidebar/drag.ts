@@ -17,6 +17,7 @@ import { projectKey } from "../../features/workspace/project-order";
 import { moveBeside } from "../../features/workspace/reorder";
 import { useWorkspace } from "../../features/workspace/store";
 import { noteAt } from "../../features/workspace/tree";
+import { droppedAt } from "../../lib/drop";
 import { nudge, scrollerOf } from "../../ui/pointer-drag";
 import { landPages, landProject, type Landing } from "./landing";
 import type { SideRow, SideSection } from "./rows";
@@ -86,6 +87,8 @@ export class TreeDrag {
   private rest: { id: string; timer: ReturnType<typeof setTimeout> } | null = null;
   private frame = 0;
   private y = 0;
+  /** The row the drag began on, and how far down it the pointer holds it. */
+  private held: { id: string; grab: number } | null = null;
 
   constructor(private readonly tree: DragTree) {}
 
@@ -117,6 +120,7 @@ export class TreeDrag {
       event.dataTransfer.setData(PROJECT_DRAG, this.project.key);
       event.dataTransfer.effectAllowed = "all";
     }
+    this.held = { id: row.id, grab: event.clientY - at!.el.getBoundingClientRect().top };
     dragImage(event, at!.el, paths.length);
     // A row scrolled out of what is drawn never hears that its drag ended; the pointer's first move after one says so too.
     window.addEventListener("pointermove", this.end, { once: true });
@@ -157,9 +161,12 @@ export class TreeDrag {
   drop = (event: DragEvent): void => {
     const paths = droppedNotes(event);
     const landing = this.landing(event, paths);
+    const { held } = this;
     this.end();
     if (!landing) return;
     event.preventDefault();
+    // It slides to its place from where it was let go, not from where it stood.
+    if (held && (landing.kind === "beside" || landing.kind === "project")) droppedAt(held.id, { y: event.clientY - held.grab });
     void land(landing, paths);
   };
 
@@ -172,6 +179,7 @@ export class TreeDrag {
   end = (): void => {
     this.halt();
     this.project = null;
+    this.held = null;
     for (const el of this.root?.querySelectorAll("[data-dragging]") ?? []) el.removeAttribute("data-dragging");
   };
 

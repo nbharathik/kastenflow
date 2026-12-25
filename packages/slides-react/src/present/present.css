@@ -30,15 +30,31 @@
   outline: none;
 }
 
+/* It comes over the editor with a short fade once its first slide is ready. */
+.ks-show {
+  transition: opacity var(--ks-base, 140ms) var(--ks-ease, ease);
+}
+
 .ks-show.is-starting {
   visibility: hidden;
+  opacity: 0;
+}
+
+/* What opens over the slide by itself: a menu, the keys, a picture shown large. */
+.ks-show .ks-show-menu,
+.ks-show .ks-show-hints,
+.ks-show .ks-show-lightbox {
+  transition: opacity var(--ks-fast, 90ms) var(--ks-ease, ease);
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 /* The host's motion setting off: nothing fades or glides while presenting either. */
-:root[data-motion="off"] .ks-show,
-:root[data-motion="off"] .ks-show *,
-:root[data-motion="off"] .ks-show *::before,
-:root[data-motion="off"] .ks-show *::after {
+:root[data-motion="off"]:not([data-motion-reduced]) .ks-show,
+:root[data-motion="off"]:not([data-motion-reduced]) .ks-show *,
+:root[data-motion="off"]:not([data-motion-reduced]) .ks-show *::before,
+:root[data-motion="off"]:not([data-motion-reduced]) .ks-show *::after {
   transition: none !important;
   animation: none !important;
 }

@@ -3,15 +3,16 @@
 
 import "./in-page.css";
 
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 
+import { lazyNow } from "../../../lib/lazy-now";
 import type { NoteMeta, TagView } from "../../../lib/vault/types";
 import { useWorkspace } from "../../workspace/store";
 import { changeFixed, FIXED_TABS, replaceTable, viewNamed } from "../overview/overview";
 import { useSavedOverview } from "../overview/overview-actions";
 
-const ProjectView = lazy(() => import("./ProjectView").then((m) => ({ default: m.ProjectView })));
-const ProjectTasks = lazy(() => import("../tasks/ProjectTasks").then((m) => ({ default: m.ProjectTasks })));
+const ProjectView = lazyNow(() => import("./ProjectView").then((m) => m.ProjectView));
+const ProjectTasks = lazyNow(() => import("../tasks/ProjectTasks").then((m) => m.ProjectTasks));
 
 /** The project's pages, the last changed first. */
 const PAGES: TagView = { name: "Pages", type: "list", scope: "project", of: "pages", filter: [{ key: "type", op: "is", value: "page" }], sort: [{ key: "updated", dir: "desc" }] };
@@ -21,9 +22,7 @@ export function ViewInPage({ find, name }: { find: () => NoteMeta | undefined; n
   const project = useWorkspace(() => find());
   if (!project) return <p className="kasten-embed-note">This page is in no project, so there is no “{name}” to show.</p>;
   return (
-    <Suspense fallback={null}>
-      <Shown key={project.path} project={project} name={name} />
-    </Suspense>
+    <Shown key={project.path} project={project} name={name} />
   );
 }
 

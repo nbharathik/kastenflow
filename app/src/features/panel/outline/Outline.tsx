@@ -3,8 +3,9 @@
 
 import "./outline.css";
 
-import { memo, useCallback, useEffect, useMemo, useState, type RefObject } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
+import { useFlip, useNow } from "../../../lib/flip";
 import { relativeTime, stampDay } from "../../../lib/dates";
 import { whenIdle } from "../../../lib/idle";
 import { scrollMotion } from "../../../lib/motion";
@@ -87,6 +88,9 @@ function usePageRead<T>(root: Root, read: (page: HTMLElement) => T, initial: T, 
 
 const NO_HEADINGS: Entry[] = [];
 
+/** A heading by its words; `nth` tells those that say the same apart. */
+const keyOf = (h: Entry) => `${h.nth} ${h.text}`;
+
 const sameEntries = (a: Entry[], b: Entry[]) => a.length === b.length && a.every((e, i) => e.text === b[i]!.text && e.level === b[i]!.level && e.nth === b[i]!.nth && e.element === b[i]!.element);
 
 /** The headings of the page: from the editor's document when it is there (its own words, folded sections included), else from the drawn page. */
@@ -108,6 +112,11 @@ export const Outline = memo(function Outline({ root, editor, ready = 0 }: { root
   const read = useMemo(() => entriesOf(editor), [editor]);
   const headings = usePageRead(root, read, NO_HEADINGS, sameEntries, ready);
   const top = Math.min(...headings.map((h) => h.level), 3);
+  // Parts that changed places glide. A heading that is being written is another one with each letter: that moves nothing.
+  const list = useRef<HTMLOListElement>(null);
+  const order = headings.map(keyOf).join("\n");
+  const names = headings.map(keyOf).sort().join("\n");
+  useFlip(list, order, useNow(names) !== names);
   const go = (h: Entry) => {
     // The editor opens what hides the heading (a fold, a toggle) and scrolls to it.
     if (editor?.current?.showHeading?.(h.text, h.nth)) return;
@@ -119,9 +128,9 @@ export const Outline = memo(function Outline({ root, editor, ready = 0 }: { root
       {headings.length === 0 ? (
         <p className="kasten-panel-empty">Add headings to see an outline.</p>
       ) : (
-        <ol className="kasten-outline">
+        <ol ref={list} className="kasten-outline">
           {headings.map((h, i) => (
-            <li key={i} style={{ paddingLeft: `${(h.level - top) * 14}px` }}>
+            <li key={i} data-flip={keyOf(h)} style={{ paddingLeft: `${(h.level - top) * 14}px` }}>
               <button type="button" className={`is-h${h.level}`} onClick={() => go(h)}>
                 {h.text}
               </button>
