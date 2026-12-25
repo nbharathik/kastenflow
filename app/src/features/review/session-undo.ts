@@ -13,10 +13,12 @@ const SESSIONS = 50;
 /** Changes a chat may undo at once. More than this are asked about first, with their count. */
 export const ASK_OVER = 5;
 
-/** How many changes undoing the chat whose own session this is would revert: a second agent in it has a session beside the chat's. */
+/** How many changes undoing the chat whose own session this is would revert: a second agent in it has a session beside the chat's.
+ * Without end when they are too long ago to count. */
 export async function changesInChat(client: VaultClient, session: string): Promise<number> {
   const [sessions, commits] = await Promise.all([client.sessions(SESSIONS), client.history(null, LOOK_BACK)]);
-  return sessions.filter((s) => s.id === session || s.chat === session).reduce((n, s) => n + changesLeft(s, commits), 0);
+  const its = sessions.filter((s) => s.id === session || s.chat === session);
+  return its.length > 0 ? its.reduce((n, s) => n + changesLeft(s, commits), 0) : Number.POSITIVE_INFINITY;
 }
 
 /** Takes single changes back, the newest first, each as a new commit. Stops, and
@@ -36,7 +38,8 @@ export async function undoChanges(client: VaultClient, newestFirst: readonly str
  * where, at a change made since that it would overwrite. */
 export async function undoTheUndo(client: VaultClient, reverted: readonly string[]): Promise<Undone> {
   const wanted = new Set(reverted);
-  const log = await client.history(null, LOOK_BACK);
+  // Each change taken back is a commit of its own, so a long undo is looked for as far back as it goes.
+  const log = await client.history(null, LOOK_BACK + 2 * reverted.length);
   const redone: string[] = [];
   // An undo that was itself taken back earlier has nothing left to take back.
   const gone = undoneIds(log);

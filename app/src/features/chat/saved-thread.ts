@@ -233,7 +233,8 @@ export function restore(id: string, loaded: LoadedThread): Thread {
     messages.push({ id: newId("m"), role: "assistant", turn: null, provider: loaded.provider, model: loaded.model, parts: [], status: "streaming", error: null, pinned: null });
   }
   const settings = readSettings(saved["settings"]);
-  const changes = object(saved["changes"]);
+  // The backend knows what waits; the window's copy may be from before the last change was staged, or applied.
+  const changes = object(loaded.changes ?? saved["changes"]);
   const pause = readPause(saved["pause"]);
   const thread: Thread = {
     ...newThread(),

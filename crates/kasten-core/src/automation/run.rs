@@ -77,6 +77,8 @@ pub fn begin(kasten: &Kasten, ledger: &Ledger, due: &Due, now: Instant) -> Resul
         before,
     };
     ledger.save_run(&run)?;
+    // A history that is too long is no reason not to run.
+    let _ = ledger.thin_out(&run.path);
     Ok(run)
 }
 
@@ -229,16 +231,19 @@ impl Work<'_> {
             return Ok(RunState::Nothing);
         }
         let label = format!("automation: {}", self.due.draft.title);
-        let (paths, commit) =
-            self.kasten
-                .run_steps(&self.session, &planned.ops, &label, self.now)?;
+        self.ledger.will_write(&self.session.id, Instant::now())?;
+        let written = self
+            .kasten
+            .run_steps(&self.session, &planned.ops, &label, self.now);
+        let paths = written.as_ref().map_or(&[][..], |(paths, _)| paths);
+        // It is written: a history that cannot be kept takes nothing back.
+        let _ = self.ledger.wrote(&self.session.id, paths);
+        let (paths, commit) = written?;
         if commit.is_none() {
             return Ok(RunState::Nothing);
         }
         run.after = commit;
-        run.wrote.clone_from(&paths);
-        // It is written: a history that cannot be kept takes nothing back.
-        let _ = self.ledger.wrote(&paths);
+        run.wrote = paths;
         Ok(RunState::Applied)
     }
 

@@ -13,6 +13,7 @@ use kasten_core::agent::{AgentOp, ApplyOutcome};
 use kasten_core::automation::due::Due;
 use kasten_core::automation::ledger::Ledger;
 use kasten_core::automation::run::{apply, begin, carry_on, discard, perform, try_out};
+use kasten_core::automation::twice::settle;
 use kasten_core::automation::{
     Answer, Asker, Draft, Engine, Every, Job, Limits, Run, RunState, Step, When, Why,
 };
@@ -652,4 +653,75 @@ fn an_agent_is_told_nothing_of_a_note_that_is_hidden_from_ai() {
     // Alone, there is nothing to ask.
     let run = d.run(&due(draft(vec![ask()]), &[CARD]), &Nobody);
     assert!(run.said.contains("hidden from AI"), "{}", run.said);
+}
+
+#[test]
+fn a_hundred_runs_are_kept_and_every_one_that_waits() {
+    let d = desk();
+    let waits = d.run(&due(draft(vec![tag("read")]), &[CARD]), &Nobody);
+    assert_eq!(waits.state, RunState::Waiting);
+    // Nothing to do for a note that is gone.
+    let idle = due(draft(vec![tag("read")]), &["library/gone.md"]);
+    for _ in 0..105 {
+        assert_eq!(d.run(&idle, &Nobody).state, RunState::Nothing);
+    }
+    let runs = d.ledger.runs(None, 1_000).unwrap();
+    // The last to begin was at work while the older ones were let go.
+    assert_eq!(runs.len(), 102);
+    assert!(runs.iter().any(|run| run.id == waits.id));
+}
+
+#[test]
+fn the_same_result_is_shown_once() {
+    let d = desk();
+    let waiting = |d: &Desk| -> Vec<String> {
+        let runs = d.ledger.runs(None, 100).unwrap();
+        settle(&d.kasten, &d.ledger, &runs).unwrap();
+        let runs = d.ledger.runs(None, 100).unwrap();
+        runs.into_iter()
+            .filter(|run| run.state == RunState::Waiting)
+            .map(|run| run.id)
+            .collect()
+    };
+    let line = due(draft(vec![journal("Seen: {{link}}")]), &[CARD]);
+    let first = d.run(&line, &Nobody);
+    assert_eq!(waiting(&d), std::slice::from_ref(&first.id));
+    // Again the same, and then one that differs.
+    let second = d.run(&line, &Nobody);
+    let other = d.run(
+        &due(draft(vec![journal("Read: {{link}}")]), &[CARD]),
+        &Nobody,
+    );
+    let mut left = waiting(&d);
+    left.sort();
+    let mut wanted = vec![second.id.clone(), other.id.clone()];
+    wanted.sort();
+    assert_eq!(left, wanted);
+    let gone = d.ledger.load_run(&first.id).unwrap();
+    assert_eq!(gone.state, RunState::Nothing);
+    assert!(gone.problem.is_some() && gone.changes.is_none());
+
+    // The other computer's was applied and has come here.
+    let elsewhere = d.run(&line, &Nobody);
+    apply(&d.kasten, &d.ledger, &elsewhere.id, "Ada", NOW).unwrap();
+    assert_eq!(waiting(&d), [other.id]);
+}
+
+#[test]
+fn a_new_page_that_is_there_already_is_not_offered_again() {
+    let d = desk();
+    let page = |d: &Desk| {
+        d.run(
+            &due(draft(vec![ask()]), &[]),
+            &Stand(|job: &Job<'_>| {
+                stages(job, &create("Week 40", "What happened."));
+                Answer::default()
+            }),
+        )
+    };
+    let (one, two) = (page(&d), page(&d));
+    apply(&d.kasten, &d.ledger, &one.id, "Ada", NOW).unwrap();
+    let runs = d.ledger.runs(None, 100).unwrap();
+    assert!(settle(&d.kasten, &d.ledger, &runs).unwrap());
+    assert_eq!(d.ledger.load_run(&two.id).unwrap().state, RunState::Nothing);
 }

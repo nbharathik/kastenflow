@@ -99,6 +99,13 @@ through these tools and never by editing your files on its own. What to expect:
   app's own build.
 - **It can ask the app for what only the app can do**, while the app is open (next section).
 
+**Only proposing.** An automation that asks Claude Code or Codex starts the server so that the agent
+can write nothing: `kasten-app --mcp --vault ~/Notes --session <id> --propose <id>`. The agent gets
+the tools that read and a few that change notes, and each change is put into one set, named by the
+last id, that waits for you in the automation. Nothing reaches your notes until you press Apply.
+KastenFlow gives both ids itself. `--propose` needs `--session`, and does not go with `--http`,
+`--check` or `--setup`.
+
 A visit looks like this. With the LaTeX and draw.io plugins already on, an assistant asked
 for a short paper started a document from the article template, took two References from
 your bibliography (a new one waited for you to accept it), wrote the paper's sections and

@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use super::latex::{path_in, source_of};
 use super::lookup::Writes;
+use super::structure::project_folder;
 use super::write::agent_in;
 use crate::params_latex_files::*;
 
@@ -29,13 +30,14 @@ pub(crate) fn latex_create_document(
     writes: Writes,
     a: LatexCreateDocumentArgs,
 ) -> Result<Value> {
-    let op = AgentOp::CreateLatexDoc {
-        title: a.title,
-        template: a.template.unwrap_or_default(),
-        project: given(a.project),
-        reason: a.reason,
-    };
-    agent_in(k, s, writes, |_| Ok(op))
+    agent_in(k, s, writes, |lookup| {
+        Ok(AgentOp::CreateLatexDoc {
+            title: a.title,
+            template: a.template.unwrap_or_default(),
+            project: project_folder(lookup, a.project)?,
+            reason: a.reason,
+        })
+    })
 }
 
 pub(crate) fn latex_write_file(

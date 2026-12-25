@@ -147,6 +147,13 @@ export function AiPanel({ view, open, title, path, parse, serialize, onClose }: 
     // Once per opening: the panel is keyed by it.
   }, []);
 
+  // The button that was pressed (the toolbar's, a suggestion, Stop) goes away, and the keyboard with it:
+  // the panel takes it then, so Escape and Ctrl+Enter go on working.
+  useEffect(() => {
+    const at = document.activeElement;
+    if (!at || at === document.body || at.closest('[role="toolbar"]')) card.current?.focus({ preventScroll: true });
+  }, [kind, phase]);
+
   const accept = (how: Placing) => {
     const range = aiRange(view.state);
     const doc = parse(cleanAnswer(text));
@@ -201,15 +208,16 @@ export function AiPanel({ view, open, title, path, parse, serialize, onClose }: 
   const carryOver = () => {
     const range = aiRange(view.state);
     const passage = range ? pageText(view.state.doc, "ask", range, serialize).selection : "";
-    continueInChat({ title, passage, answer: cleanAnswer(text) });
+    // Closed first: closing gives the page the cursor, and it belongs in the chat's box.
     discard();
+    continueInChat({ title, passage, answer: cleanAnswer(text) });
   };
 
   const answered = phase === "done" || phase === "failed";
   const preview = client().kind === "preview";
   const heading = kind === "action" ? (action?.title ?? "AI action") : TITLES[kind];
   return (
-    <div ref={card} className="kasten-ai" role="dialog" aria-label={heading} onKeyDown={onKey}>
+    <div ref={card} tabIndex={-1} className="kasten-ai outline-none" role="dialog" aria-label={heading} onKeyDown={onKey}>
       <div className="kasten-ai-head">
         <Icon name={kind === "action" && action ? iconOf(action) : kind === "explain" ? "bulb" : "sparkle"} className="kasten-ai-mark" />
         {kind === "ask" ? (

@@ -138,7 +138,12 @@ export class BoardController {
     this.store.setState({ unsaved: this.words.ids });
   }
 
-  private async send(changes: BoardChange[], options?: CommitOptions): Promise<Applied | null> {
+  /** Whether something on the board still takes words: a sticky that became a note elsewhere shows its note's. */
+  private takesWords(id: string): boolean {
+    return this.placeOf(id) !== null && this.node(id)?.kind !== "file";
+  }
+
+  private async send(changes: BoardChange[], options?: CommitOptions, again = false): Promise<Applied | null> {
     // Where each thing written on is, should it be gone when the words get there.
     const places = new Map(changes.flatMap((c) => (c.kind === "text" || c.kind === "edge" ? [[c.id, this.placeOf(c.id)] as const] : [])));
     try {
@@ -148,9 +153,11 @@ export class BoardController {
       forgetPreview(this.path);
       return applied;
     } catch (err) {
+      // Nothing was wrong with it, only with the one before: it is sent once more, on the board as it is now.
+      if (err instanceof Dropped && !again) return this.send(changes, options, true);
       const said = err instanceof Dropped ? "the change before it was refused" : message(err);
-      // Written on something that was deleted elsewhere meanwhile: the words go on a sticky in its place.
-      const gone = changes.filter((c) => (c.kind === "text" || c.kind === "edge") && wordsOf(c).trim() !== "" && !this.placeOf(c.id)) as Extract<BoardChange, { kind: "text" | "edge" }>[];
+      // Written on something that was deleted, or made a note, elsewhere meanwhile: the words go on a sticky in its place.
+      const gone = changes.filter((c) => (c.kind === "text" || c.kind === "edge") && wordsOf(c).trim() !== "" && !this.takesWords(c.id)) as Extract<BoardChange, { kind: "text" | "edge" }>[];
       const kept = this.words.keep(changes.filter((c) => !(gone as BoardChange[]).includes(c)));
       this.showWords();
       if (gone.length > 0) {
@@ -158,7 +165,7 @@ export class BoardController {
         this.deps.toast(`The board was not changed: ${said}. What you typed is on a new sticky`, "failed");
         void this.commit(again, { record: false });
       } else if (kept) {
-        this.deps.toast(`The board was not changed: ${said}. What you typed is kept`, { failed: true, again: () => void this.flush() });
+        this.deps.toast(`The board was not changed: ${said}. What you made is kept`, { failed: true, again: () => void this.flush() });
       } else this.failed(err);
       return null;
     }

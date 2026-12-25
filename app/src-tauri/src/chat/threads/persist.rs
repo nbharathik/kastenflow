@@ -17,7 +17,8 @@ use crate::chat::event::Log;
 use crate::chat::model::Used;
 use crate::chat::plan::PlanItem;
 use crate::chat::store::{MAX_UI_BYTES, Record, Status, Store, Unloaded, VERSION, title_from};
-use crate::chat::{CLIENT, ChatRequest, WriteMode, veil};
+use crate::chat::turn::changes_info;
+use crate::chat::{CLIENT, ChangesInfo, ChatRequest, WriteMode, veil};
 
 /// The longest title kept.
 const TITLE: usize = 80;
@@ -41,6 +42,8 @@ pub struct Loaded {
     pub archived: bool,
     /// What the thread is tied to, if anything.
     pub bound: Option<Binding>,
+    /// What waits to be reviewed now: the saved screen may be older than it.
+    pub changes: ChangesInfo,
     /// Events the window can no longer get from `chat_state`: it holds the
     /// saved screen up to `seq`, and the numbers after it up to the end of
     /// this range are gone. The screen (`ui`) is then the best there is; the
@@ -322,6 +325,7 @@ impl Chats {
             queued: thread.queue.iter().map(|q| q.text.clone()).collect(),
             archived: thread.archived,
             bound: thread.bound.clone(),
+            changes: changes_info(&thread.changes),
             gap,
         })
     }

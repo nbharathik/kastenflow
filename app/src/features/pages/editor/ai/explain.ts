@@ -1,9 +1,9 @@
 // What can be done with an answer that is only read (an explanation, or an
 // AI action that writes nothing): copy it, or carry on with it in the chat.
 
-import { useShell } from "../../../../lib/store";
 import { isoDay } from "../../../../lib/dates";
 import { noteChip } from "../../../chat/context";
+import { openChat } from "../../../chat/frame";
 import { prefillMessage } from "../../../chat/message-drafts";
 import { activePath } from "../../../chat/open-pages";
 import { useChat } from "../../../chat/store";
@@ -35,7 +35,7 @@ export function carryOn(parts: { title: string; passage: string; answer: string 
 export function continueInChat(parts: { title: string; passage: string; answer: string }): void {
   const id = useChat.getState().start({ open: true });
   prefillMessage(id, carryOn(parts));
-  useShell.getState().toggleChat(true);
+  openChat();
 }
 
 /** Copies the answer; says so. */
