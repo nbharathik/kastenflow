@@ -60,7 +60,7 @@ export async function loadSamples(today = isoDay(new Date())): Promise<Record<st
 
 /** The sample animations, by the name each has in assets/, and the page that shows them. */
 export async function loadAnimations(): Promise<{ page: Record<string, string>; files: [string, string][] }> {
-  const page = PREVIEW[`../../../../../fixtures/preview-vault/${ANIMATION_PAGE}`]!;
+  const page = EXAMPLE[`../../../../../fixtures/preview-vault/${ANIMATION_PAGE}`]!;
   const files = Object.entries(ANIMATIONS).map(async ([key, load]): Promise<[string, string]> => [key.split("/").pop()!, await load()]);
   return { page: { [ANIMATION_PAGE]: await page() }, files: await Promise.all(files) };
 }
