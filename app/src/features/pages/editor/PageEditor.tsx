@@ -26,7 +26,7 @@ import type { SubPageFind } from "./find/sub-pages";
 import { forwardLinks } from "./forward-links";
 import type { LinkProvider } from "./links";
 import { handleFor, type PageEditorHandle } from "./page-handle";
-import { finishBigPaste } from "./paste-big";
+import { bigPasteBusy, finishBigPaste } from "./paste-big";
 import { setSmart } from "./sections/api";
 import { foldKeyCtx } from "./sections/key";
 import { openNote, type OpenNote } from "./session";
@@ -74,7 +74,7 @@ export interface PageEditorProps {
   subPageFind?: SubPageFind;
 }
 
-/** The Milkdown page editor. Reloads when `body` changes identity. */
+/** The Milkdown page editor. Reloads when `body` changes identity; a change to the page's file goes in through the handle's `show`. */
 export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files, marks, agent, title = "", onTemplate, pageKey, smart = false, onSmartPage, subPageFind }: PageEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
@@ -89,6 +89,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
   const smartRef = useRef(smart);
   const smartPageRef = useRef(onSmartPage);
   const crepeRef = useRef<Crepe | null>(null);
+  const noteRef = useRef<OpenNote | null>(null);
   const [view, setView] = useState<EditorView | null>(null);
   const [find, setFind] = useState<FindOpen | null>(null);
   useFindKeys(rootRef, crepeRef, setFind);
@@ -117,11 +118,11 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
     if (view && crepe && pageKey) crepe.editor.ctx.set(foldKeyCtx.key, pageKey);
   }, [view, pageKey]);
 
-  // New marks reach the open editor without rebuilding it.
+  // New marks reach the open editor without rebuilding it, with the blocks of the text they were made for.
   useEffect(() => {
     marksRef.current = marks;
     const crepe = crepeRef.current;
-    if (crepe) setAgentMarks(crepe.editor.ctx.get(editorViewCtx), { marks: marks ?? [] });
+    if (crepe) setAgentMarks(crepe.editor.ctx.get(editorViewCtx), { marks: marks ?? [], blocks: noteRef.current?.blocks ?? [] });
   }, [marks]);
 
   useEffect(() => {
@@ -154,6 +155,14 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
       finishBigPaste(view);
       send(view.state.doc);
     };
+    const show = (now: string) => {
+      const view = crepe?.editor.ctx.get(editorViewCtx);
+      if (!note || !view || disposed || bigPasteBusy(view)) return false;
+      note.show(now);
+      // It is what the page's file says, not a change made here.
+      sent = view.state.doc;
+      return true;
+    };
     mark("open:editor");
     void createKastenCrepe(root, {
       onUpdate: (_ctx, doc) => send(doc),
@@ -180,7 +189,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
         return;
       }
       crepe = created;
-      note = openNote(created, body);
+      note = noteRef.current = openNote(created, body);
       mark("open:parsed");
       setAgentMarks(created.editor.ctx.get(editorViewCtx), { blocks: note.blocks, marks: marksRef.current ?? [] });
       crepeRef.current = created;
@@ -191,7 +200,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
       // written back (a pass over the whole page) and the editor's own "loaded" notice is not answered either.
       sent = created.editor.ctx.get(editorViewCtx).state.doc;
       const openFind = (seed: string) => setFind((was) => ({ replace: false, seed, opened: (was?.opened ?? 0) + 1 }));
-      onReadyRef.current?.(handleFor(created, flush, openFind));
+      onReadyRef.current?.(handleFor(created, { flush, show, openFind }));
       mark("open:ready");
       painted();
     });
@@ -200,6 +209,7 @@ export function PageEditor({ body, onChange, onSaveFailed, onReady, links, files
       flush();
       disposed = true;
       crepeRef.current = null;
+      noteRef.current = null;
       setView(null);
       setFind(null);
       stopAi?.();

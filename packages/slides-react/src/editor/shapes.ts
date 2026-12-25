@@ -23,9 +23,9 @@ export const SHAPE_GROUPS: { title: string; shapes: ShapeEntry[] }[] = [
       { preset: "pentagon", label: "Pentagon" },
       { preset: "hexagon", label: "Hexagon" },
       { preset: "octagon", label: "Octagon" },
-      { preset: "blockArc", label: "Piece of a ring" },
       { preset: "plus", label: "Cross" },
       { preset: "can", label: "Cylinder" },
+      { preset: "blockArc", label: "Ring piece" },
     ],
   },
   {

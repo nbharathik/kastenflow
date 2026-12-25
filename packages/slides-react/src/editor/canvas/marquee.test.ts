@@ -87,7 +87,6 @@ describe("a press on an empty slot", () => {
     const before = session.elements.boxOf(session.slide.elements.find((e) => e.id === body)!)!;
     drag(controller, [500, 300], [540, 340]);
     const after = session.elements.boxOf(session.slide.elements.find((e) => e.id === body)!)!;
-    // A design's slot need not stand on a whole number.
     expect(after.x - before.x).toBeCloseTo(40);
     expect(after.y - before.y).toBeCloseTo(40);
   });

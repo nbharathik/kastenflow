@@ -46,10 +46,12 @@ describe("the text style list", () => {
     const names = styleNames(session.deck.theme);
     expect(names.slice(0, 4)).toEqual(["title", "subtitle", "display", "body"]);
     for (const label of ["Title", "Subtitle", "Body", "Caption", "Quote"]) expect(row(new RegExp(`^${label}$`)), label).toBeTruthy();
-    // The title is drawn bold, and the quote slanted where the theme slants it: the sample beside each name says how the style looks.
-    const title = row(/^Title$/).querySelector<HTMLElement>(".ks-style-sample")!;
-    expect(title.style.fontWeight).toBe("700");
-    expect(row(/^Quote$/).querySelector<HTMLElement>(".ks-style-sample")!.style.fontStyle).toBe(session.deck.theme.textStyles.quote?.italic ? "italic" : "normal");
+    // The sample beside each name says how the style looks in this theme: a title is drawn bold.
+    const sample = (label: RegExp) => row(label).querySelector<HTMLElement>(".ks-style-sample")!.style;
+    expect(sample(/^Title$/).fontWeight).toBe("700");
+    expect(sample(/^Body$/).fontWeight).not.toBe("700");
+    // And a quote slanted, where the theme sets it so.
+    expect(sample(/^Quote$/).fontStyle).toBe(session.deck.theme.textStyles.quote?.italic ? "italic" : "normal");
     expect(row(/^Body$/).getAttribute("aria-checked")).toBe("true");
   });
 

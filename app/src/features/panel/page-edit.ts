@@ -3,7 +3,7 @@
 // the next body save builds on them instead of merging or conflicting.
 
 import type { NoteFile, VaultClient } from "../../lib/vault/types";
-import { pageView, passTyping, type PageView } from "../workspace/page/open-page";
+import { pageView, passTyping, track, type PageView } from "../workspace/page/open-page";
 import type { PageSession } from "../workspace/page/page-session";
 import { useWorkspace } from "../workspace/store";
 
@@ -27,10 +27,11 @@ const queues = new WeakMap<PageSession, Promise<unknown>>();
  * result into the open page. Typing that waits is written first, so the
  * session can adopt the change; when it cannot, the page reloads from disk.
  * An error (such as a property the tag's schema refuses) becomes a toast,
- * and the result is null. Edits run one after another.
+ * and the result is null. Edits run one after another, and the app waits for
+ * all of them before it closes.
  */
 export function editFrontmatter(page: PanelPage, edit: () => Promise<NoteFile>): Promise<NoteFile | null> {
-  const next = (queues.get(page.session) ?? Promise.resolve()).then(() => apply(page, edit));
+  const next = track((queues.get(page.session) ?? Promise.resolve()).then(() => apply(page, edit)));
   queues.set(page.session, next);
   return next;
 }
