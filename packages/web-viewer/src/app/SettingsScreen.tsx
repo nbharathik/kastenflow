@@ -199,6 +199,7 @@ function SignOut() {
   const go = async () => {
     setAsking(false);
     setBusy(true);
+    setFailed(false);
     try {
       await session.signOut();
       leave();
@@ -211,7 +212,7 @@ function SignOut() {
     <section className="group">
       <div className="setting-buttons">
         <Button kind="danger" disabled={busy} onClick={() => void ask()}>
-          <Icon name="undo" /> Sign out and forget this device
+          <Icon name="undo" /> {busy ? "Signing out" : "Sign out and forget this device"}
         </Button>
       </div>
       {failed && (
