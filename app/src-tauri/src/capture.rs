@@ -88,6 +88,7 @@ pub fn show(app: &AppHandle) {
     let Some(window) = window(app) else {
         return;
     };
+    crate::main_window::wake(app);
     centre_on_pointer(app, &window);
     let _ = window.show();
     let _ = window.set_focus();
@@ -106,7 +107,26 @@ fn hide(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(CAPTURE) {
         let _ = window.hide();
     }
+    give_back_the_keyboard(app);
 }
+
+/// A Mac keeps an app in front when its last window hides, so the keys would
+/// go nowhere: with none of its windows on the screen the app steps back, and
+/// the program from before has the keyboard again. Elsewhere the window
+/// system does this by itself.
+#[cfg(target_os = "macos")]
+fn give_back_the_keyboard(app: &AppHandle) {
+    let another_shows = app
+        .webview_windows()
+        .iter()
+        .any(|(label, w)| label != CAPTURE && w.is_visible().unwrap_or(true));
+    if !another_shows {
+        let _ = app.hide();
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn give_back_the_keyboard(_app: &AppHandle) {}
 
 /// The capture window hides when it loses focus or is asked to close;
 /// its draft stays for next time.
@@ -158,10 +178,11 @@ pub struct Captured {
 /// hears so it can show it.
 #[tauri::command]
 pub fn capture_done(app: AppHandle, captured: Captured) {
-    hide(&app);
     if captured.open {
+        // The main window first: with it on the screen the app stays in front.
         crate::main_window::show_main(&app);
     }
+    hide(&app);
     let _ = app.emit_to(MAIN, "kasten://captured", captured);
 }
 
