@@ -10,6 +10,7 @@ A few ways to shape a page and its place in the sidebar. The basics of writing a
 - [Fold a page's properties](#fold-a-pages-properties)
 - [Dates in the text](#dates-in-the-text)
 - [Order of sub-pages](#order-of-sub-pages)
+- [Pictures from the web](#pictures-from-the-web)
 - [The page menu](#the-page-menu)
 
 ## Columns
@@ -140,6 +141,31 @@ Each move says what it did, with **Undo** in the notice. At the top or bottom, o
 a page that is not inside another page, you get one sentence saying why nothing
 moved. The order is stored in the parent page's header, and the page footer's
 sub-page list follows it.
+
+## Pictures from the web
+
+A page never loads a picture from the web by itself, because that would tell the site
+that you are reading it, and when. In its place is a quiet box with the picture's
+description, its site, and what you can do:
+
+- **Show once** fetches the picture and shows it until you close the page. Nothing is saved.
+- **Keep in my notes** saves it in the vault's `assets/` folder and changes the link in the
+  page to that file. The description, the caption and the size stay as they are, and one
+  Ctrl+Z takes the change back.
+- **Keep all** (on a page with several) does that for each of them. Those that cannot be
+  loaded stay as they are.
+
+A picture inside a line of text is a small chip with the same choices in a menu. With the
+keyboard, pick the picture with the arrow keys and press Enter or Tab. In a page shown inside
+another there is only **Show once**: open that page to keep its pictures.
+
+When you paste an article that has pictures from the web, one line offers to keep them. Go
+on typing to leave them on the web.
+
+The desktop app fetches the picture directly, without cookies and without saying which page
+it is for. The site still sees your internet address, as with any visit. Pictures up to 20 MB
+are fetched (PNG, JPEG, GIF, WebP, AVIF and SVG, whose scripts and outside links are taken
+out), and never from this computer or the local network.
 
 ## The page menu
 

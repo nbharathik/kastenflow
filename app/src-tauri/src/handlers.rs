@@ -10,7 +10,7 @@ use crate::{
     backup, brainstorm, browser, calendars, capture, chat, clip, closing, commands, desktop_prefs,
     diagrams, downloads, drops, extension, framing, git_host, guard, main_window, mcp_setup,
     meaning, poster, presenter, presenter_move, presenter_screen, publish, rehearsals, reveal,
-    shortcut, startup, update_install, updates, web,
+    shortcut, startup, update_install, updates, web, web_picture,
 };
 
 /// Every command of the app, wrapped by the guard.
@@ -75,6 +75,7 @@ pub(crate) fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + '
         clip::clip_url,
         clip::web_title,
         web::open_url,
+        web_picture::web_picture,
         updates::check_update,
         update_install::update_prepare,
         update_install::update_install,

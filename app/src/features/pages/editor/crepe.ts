@@ -86,6 +86,7 @@ import { talk } from "./talk";
 import { askBlockPlace } from "./widgets/ask-place";
 import { remarkWidget, widgetSchema } from "./widgets/node";
 import { widgetKeys, widgetView } from "./widgets/view";
+import { webPictures } from "./web-pictures";
 import { remarkWikiLink, wikiLinkSchema } from "./wikilink";
 
 /** What an editor is given of the page it holds. Everything in it goes when the page does (see `openIn`). */
@@ -247,6 +248,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(citePlugin)
     .use([aiPlugin, trackedPlugin])
     .use(imageBlock)
+    .use(webPictures)
     .use(pasteFiles)
     .use(pastePictures)
     .use(pasteBig)

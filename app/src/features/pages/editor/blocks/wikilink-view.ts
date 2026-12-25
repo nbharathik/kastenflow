@@ -294,7 +294,7 @@ class WikiLinkView implements NodeView {
       return this.diagram.render(value);
     }
     if (kind === "page") {
-      this.card ??= new EmbedCard(this.dom, this.ctx);
+      this.card ??= new EmbedCard(this.dom, this.ctx, this.view);
       return this.card.render(value);
     }
     const target = parseWikiTarget(value);
