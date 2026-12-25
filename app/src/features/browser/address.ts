@@ -24,17 +24,16 @@ export function interpret(input: string, engine: Engine): Interpreted {
     }
   }
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text) || NOT_WEB.test(text)) return { error: "The browser opens web pages only" };
-  if (!/\s/.test(text)) {
-    if (LOCAL.test(text)) return { url: `http://${text}` };
-    if (HOSTLIKE.test(text)) return { url: `https://${text}` };
-  }
+  const url = addressOf(text);
+  if (url) return { url };
   return { url: engine.url.replace("%s", encodeURIComponent(text)) };
 }
 
-/** What was typed as an address, with the scheme it was left without; null when it is none. */
-export function webAddress(input: string): string | null {
+/** The web address `input` is, with `https://` put before a bare `example.com`; null for anything else. */
+export function addressOf(input: string): string | null {
   const text = input.trim();
-  if (/^https?:\/\/[^\s/]+\S*$/i.test(text)) return text;
+  if (/\s/.test(text)) return null;
+  if (/^https?:\/\/[^/]/i.test(text)) return URL.canParse(text) ? text : null;
   if (LOCAL.test(text)) return `http://${text}`;
   return HOSTLIKE.test(text) ? `https://${text}` : null;
 }

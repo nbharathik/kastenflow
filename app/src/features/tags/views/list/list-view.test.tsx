@@ -119,6 +119,7 @@ describe("a grouped list", () => {
     expect(send(row("Plan budget"), "dragOver").defaultPrevented).toBe(true);
     send(row("Plan budget"), "drop");
     await waitFor(async () => expect((await vault.read("library/flights.md")).meta.props).toEqual({ status: "Done", points: 5 }));
+    expect(useWorkspace.getState().toasts.at(-1)).toMatchObject({ text: "Moved “Book flights” to Done", action: { label: "Undo" } });
     // The database around it did not take it for a page to add.
     expect(screen.queryByText(/Add tag/)).toBeNull();
   });

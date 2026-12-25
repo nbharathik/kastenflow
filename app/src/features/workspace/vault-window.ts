@@ -2,7 +2,9 @@
 // pages, favourites, pins, the order of the projects and the tab sets. They
 // name pages and projects, and another vault has others; theme, sizes and
 // the like belong to the computer (`prefs.ts`). One record for each vault,
-// by its folder, in this browser's storage: conveniences, not content.
+// by its id, so a folder that is moved keeps it, in this browser's storage.
+// What the person arranged goes into the vault too, for their other
+// computers (`desk.ts`); what is open, and where, stays here.
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { inOwnWindow } from "./own-window";
@@ -106,20 +108,22 @@ function shared(): Saved | null {
   return tabs || recent || Object.keys(lists).length > 0 ? { ...tabs, recent, ...lists } : null;
 }
 
-/** Opens what is kept for the vault in `folder`. `kept` is null when the
+/** Opens what is kept for the vault in `folder`, whose id is `id` (null when it has none). `kept` is null when the
  * window has that vault open already, or has nothing for it. The first vault
  * opened since each has its own takes all they shared; for a later one
  * `fresh` says to look for its part of it, once its notes are known. */
-export function openVaultWindow(folder: string): { kept: Saved | null; fresh: boolean } {
+export function openVaultWindow(folder: string, id: string | null = null): { kept: Saved | null; fresh: boolean } {
   // A page's own window has no tabs to keep, and what the main window keeps is not its to change.
   if (inOwnWindow) return { kept: null, fresh: false };
-  const key = windowKey(folder);
+  const key = windowKey(id ?? folder);
   if (open === key) return { kept: null, fresh: false };
   const another = open !== null;
-  const own = readSaved(key);
+  // Before, the record was kept by the folder. It stays there, for an earlier version of the app.
+  const byFolder = id && !readSaved(key) ? readSaved(PREFIX + folder) : null;
+  const own = readSaved(key) ?? byFolder;
   const taken = own || anyRecord() ? null : shared();
   open = key;
-  if (taken) keep(taken);
+  if (taken ?? byFolder) keep((taken ?? byFolder)!);
   for (const run of opens) run();
   // From another vault the window begins anew.
   return { kept: own ?? taken ?? (another ? {} : null), fresh: !own && !taken };

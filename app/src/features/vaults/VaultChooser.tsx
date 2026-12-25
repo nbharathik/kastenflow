@@ -9,7 +9,7 @@ import { Disclosure } from "../../ui/Disclosure";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { Icon } from "../../ui/Icon";
 import { focusIsLost } from "../../ui/place";
-import { FolderPicker } from "./FolderPicker";
+import { baseName, FolderPicker } from "./FolderPicker";
 import { askToKeepSafe } from "../backup/told-up-front";
 import { openOnFirstRun } from "./first-page";
 import { FirstScreen, type Way } from "./FirstScreen";
@@ -204,13 +204,15 @@ export function VaultChooser({ problem, onCancel }: { problem?: string | null; o
             {choices.recent.map((path) => (
               <li key={path} className="flex items-center gap-3 px-4 py-2.5">
                 <Icon name="folder" className="size-4 text-muted" />
-                <span className="min-w-0 flex-1 truncate font-mono text-13" title={path}>
-                  {path}
+                {/* The name first: of a long path only the start would show, which many vaults share. */}
+                <span className="min-w-0 flex-1" title={path}>
+                  <span className="block truncate text-13">{baseName(path)}</span>
+                  <span className="block truncate font-mono text-12 text-muted">{path}</span>
                 </span>
                 {path === choices.current && choices.open ? (
                   <span className="text-12 text-muted">Open now</span>
                 ) : (
-                  <button type="button" disabled={Boolean(busy)} onClick={() => void go(path, false, "Opening…")} className="rounded-md px-2.5 py-1 text-13 ring-1 ring-line hover:bg-hover">
+                  <button type="button" aria-label={`Open ${path}`} disabled={Boolean(busy)} onClick={() => void go(path, false, "Opening…")} className="rounded-md px-2.5 py-1 text-13 ring-1 ring-line hover:bg-hover">
                     Open
                   </button>
                 )}

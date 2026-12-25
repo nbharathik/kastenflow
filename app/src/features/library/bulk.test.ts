@@ -133,10 +133,14 @@ describe("moveTo", () => {
 
 describe("addToBoard", () => {
   it("adds the notes in order and counts those already there", async () => {
-    const { text } = await addToBoard(deps, ["library/welcome.md", "inbox/idea.md"], { path: "projects/demo/boards/plan.canvas", title: "Plan" });
+    const { text, undo } = await addToBoard(deps, ["library/welcome.md", "inbox/idea.md"], { path: "projects/demo/boards/plan.canvas", title: "Plan" });
     expect(text).toBe("Added 1 card to “Plan” (1 was on it already)");
     const board = await vault.board("projects/demo/boards/plan.canvas");
     expect(board.nodes.map((n) => n.file)).toEqual(["inbox/idea.md", "library/welcome.md"]);
+    // Undo takes off only the one it added.
+    await undo!(say);
+    expect((await vault.board("projects/demo/boards/plan.canvas")).nodes.map((n) => n.file)).toEqual(["inbox/idea.md"]);
+    expect(await paths()).toContain("library/welcome.md");
   });
 });
 

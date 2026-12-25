@@ -35,10 +35,10 @@ const meta = (title: string): NoteMeta => ({
 const file = (title: string): NoteFile => ({ meta: meta(title), text: "", hash: "h" });
 
 const capture = vi.fn(async (markdown: string) => file(markdown.split("\n")[0]!));
-const clipUrl = vi.fn(async (url: string) => file(url));
+const clipPage = vi.fn(async (url: string) => ({ kind: "saved", note: file(url) }));
 
 function setup(kind = "memory") {
-  useWorkspace.setState({ client: { kind, capture, clipUrl } as unknown as VaultClient, notes: [], ...derive(initialLayout()), toasts: [], stack: [], stackOpen: false });
+  useWorkspace.setState({ client: { kind, capture, clipPage } as unknown as VaultClient, notes: [], ...derive(initialLayout()), toasts: [], stack: [], stackOpen: false });
   render(<CaptureBar />);
   return screen.getByRole("textbox", { name: "Quick note" }) as HTMLTextAreaElement;
 }
@@ -52,7 +52,7 @@ beforeEach(async () => {
   // "New smart page" is offered once the person has turned smart pages on (they start off).
   usePlugins.setState({ on: { smart: true } });
   capture.mockClear();
-  clipUrl.mockClear();
+  clipPage.mockClear();
   useShell.setState({ paletteOpen: false, gallery: null });
   useDecks.setState({ creating: false, draftProject: null });
   useBoards.setState({ creating: false, draftProject: null });
@@ -66,7 +66,7 @@ afterEach(() => {
 describe("the capture field", () => {
   it("invites a thought, or a slash for actions", () => {
     const box = setup();
-    expect(box.placeholder).toBe("Write a note, or / for actions");
+    expect(box.placeholder).toBe("Write something down. [] makes a to-do, / lists actions");
     expect(box.hasAttribute("data-capture-box")).toBe(true);
   });
 
@@ -77,6 +77,17 @@ describe("the capture field", () => {
     await waitFor(() => expect(capture).toHaveBeenCalledWith("Call the printer", [], null));
     await waitFor(() => expect(box.value).toBe(""));
     expect(useWorkspace.getState().toasts.some((t) => t.text.includes("Kept “Call the printer” in the Inbox"))).toBe(true);
+  });
+
+  it("shows what is understood of a to-do, and leaves the words when it is turned down", async () => {
+    const box = setup();
+    type(box, "[] Call Anna tomorrow 3pm");
+    const understood = await screen.findByRole("group", { name: "Understood" });
+    expect(understood.textContent).toContain("15:00");
+    expect(box.closest("form")!.textContent).toContain("to-do for today's journal");
+    fireEvent.click(within(understood).getAllByRole("button").at(-1)!);
+    expect(understood.textContent).not.toContain("15:00");
+    expect(box.value).toBe("[] Call Anna tomorrow 3pm");
   });
 
   it("starts a new line with Shift+Enter instead of saving", () => {
@@ -121,7 +132,7 @@ describe("the capture field", () => {
     type(box, "https://example.com/article");
     const clip = screen.getByRole("button", { name: "Clip the page" });
     await act(async () => void fireEvent.click(clip));
-    expect(clipUrl).toHaveBeenCalledWith("https://example.com/article");
+    expect(clipPage).toHaveBeenCalledWith("https://example.com/article");
     expect(capture).not.toHaveBeenCalled();
   });
 
@@ -144,6 +155,7 @@ describe("a slash at the start", () => {
       "Quick note",
       "Today's journal",
       "From a template",
+      "New project",
       "New deck",
       "New whiteboard",
       "New smart page",

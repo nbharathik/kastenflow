@@ -29,6 +29,9 @@ export const SLASH: Readonly<Record<string, Parity>> = {
   callout: "tool exists: edit_page; the callout step",
   link: "tool exists: edit_page; a [[Title]] in the text",
   image: "tool exists: add_asset, edit_page",
+  animation: "tool exists: animation, edit_page; a picture of its file on a line of its own",
+  "ask-animation": "tool exists: animation, edit_page",
+  "write-animation": "tool exists: animation, edit_page",
   embed: "tool exists: edit_page; the embed step",
   file: "gap: attaching a file that is not a picture (a PDF, a spreadsheet)",
   code: EDIT,
@@ -43,6 +46,7 @@ export const SLASH: Readonly<Record<string, Parity>> = {
   "list-view": "tool exists: edit_page, query_tag; an embed of the tag's view",
   "gallery-view": "tool exists: edit_page, query_tag; an embed of the tag's view",
   "calendar-view": "tool exists: edit_page, query_tag; an embed of the tag's view",
+  "chart-view": "tool exists: edit_page, query_tag; an embed of the tag's view",
   database: "tool exists: edit_page, set_tag_views; an embed of the tag's view",
   "ask-ai": "UI only: opens the assistant panel; an outside agent is the assistant",
   "continue-ai": "UI only: opens the assistant panel; an outside agent is the assistant",
@@ -76,6 +80,7 @@ export const SLASH_PLUGINS: Readonly<Record<string, Parity>> = {
 
 /** The page menu ("Page options"), by the row's label. */
 export const PAGE_MENU: Readonly<Record<string, Parity>> = {
+  "Read this page aloud": "UI only: the computer reads the words to the person",
   "Copy link": "UI only: copies [[Title]] to the clipboard; an agent writes the link in its text",
   "Opens in": "UI only: where a click opens a page",
   "Pages inside open in": "UI only: where a click opens a page",
@@ -117,6 +122,8 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Use the vault's choice": "tool exists: request_smart_pages; the person decides",
   "On in this project": "tool exists: request_smart_pages; the person decides",
   "Off in this project": "UI only: switching smart pages on or off is the person's choice",
+  "Tidy this project…": "tool exists: organise_project; without changes it answers what the rules found",
+  "Organise with AI…": "tool exists: organise_project; the plan always waits for the person",
   "Hide project home": "UI only: the way the project is shown",
   "Show project home": "UI only: the way the project is shown",
   "Use as an AI skill": "UI only: a person chooses which pages their agents follow",
@@ -137,6 +144,8 @@ export const PAGE_MENU_PLUGINS: Readonly<Record<string, Parity>> = {
 
 /** The page's palette commands (`workspace/overlays/page-commands.ts`), by id. */
 export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
+  "read-aloud": "UI only: the computer reads the words to the person",
+  "read-page-aloud": "UI only: the computer reads the words to the person",
   "trash-page": "tool exists: trash_note",
   "rename-page": "tool exists: rename_note",
   "page-skill": "UI only: a person chooses which pages their agents follow",
@@ -155,6 +164,8 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   publish: "UI only: what others may see is the person's choice",
   "sections-deck": "tool exists: deck_from_note",
   "talk-page": "tool exists: set_note_meta; layout talk",
+  "project-tidy": "tool exists: organise_project; without changes it answers what the rules found",
+  "project-organise": "tool exists: organise_project; the plan always waits for the person",
   "project-talk": "tool exists: deck_from_note; its `notes`",
   "peek-page": "UI only: windows and tabs",
   "open-link": "UI only: follows a link; an agent reads the page it names with read_note",
@@ -179,9 +190,13 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
 
 /** The block menu and the bar over a selected text (`menus/block-menu.ts`, `menus/toolbar.ts`), by label. */
 export const BLOCK_MENU: Readonly<Record<string, Parity>> = {
+  "Read aloud": "UI only: the computer reads the words to the person",
+  "Animate this": "tool exists: animation, edit_page",
   "Turn into": EDIT,
   Colour: "tool exists: edit_page; the same span the editor writes around the words",
   Highlight: "tool exists: edit_page; ==words== around the words",
+  "Inline code": EDIT,
+  Link: EDIT,
   "Group into toggle": "tool exists: edit_page; the toggle step",
   "Turn into columns": "tool exists: edit_page; the wrap_columns step",
   Columns: "UI only: opens the entries for the columns a block is in",
@@ -225,6 +240,7 @@ export const BOARD: Readonly<Record<string, Parity>> = {
   ungroup: "tool exists: board_edit; the remove step takes a section off and its cards stay",
   align: "tool exists: board_edit; the align, distribute and arrange steps",
   group: "tool exists: group_on_board",
+  note: "tool exists: create_note, add_to_board; the remove step takes the sticky off",
   remove: "tool exists: board_edit; the remove step (many at once wait for review)",
   more: "UI only: opens a menu of the same actions",
   select: "UI only: the pointer tool",
@@ -241,6 +257,7 @@ export const BOARD_COMMANDS: Readonly<Record<string, Parity>> = {
   "board-present": "UI only: starts the show",
   "board-rename": "tool exists: rename_board",
   "board-duplicate": "tool exists: duplicate_board",
+  "board-connect": "tool exists: connect",
   "board-outline": "UI only: the clipboard; read_board gives the nodes",
   "board-minimap": "UI only: the way the board is shown",
   "board-toolbar": "UI only: the way the board is shown",

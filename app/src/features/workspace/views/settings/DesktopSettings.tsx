@@ -1,13 +1,15 @@
-// Settings → Capture and notifications: closing the window keeps Kasten running in the tray,
-// the quick capture shortcut, and notifications while in the background.
+// Settings → Quick note and notifications: closing the window keeps Kasten running in the tray,
+// the quick capture shortcut, notifications while in the background, and
+// reminders of to-dos with an hour.
 
 import { useEffect, useState } from "react";
 
 import { inTauri } from "../../../../lib/api";
 import { Button } from "../../../../ui/Button";
 import { useWorkspace } from "../../store";
-import { captureShortcut, desktopPrefs, setCaptureShortcut, setDesktopPrefs, shortcutFrom, type CaptureShortcut, type DesktopPrefs } from "./desktop";
-import { Group, Row, Switch } from "./parts";
+import { useReminders } from "../../../reminders/store";
+import { captureShortcut, desktopPrefs, REMIND_BEFORE, setCaptureShortcut, setDesktopPrefs, shortcutFrom, USUAL_REMIND_BEFORE, type CaptureShortcut, type DesktopChange, type DesktopPrefs } from "./desktop";
+import { Group, resetOf, Row, Switch } from "./parts";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -34,7 +36,7 @@ export function DesktopSettings() {
     );
   }
 
-  const change = (next: { keepRunning?: boolean; notifications?: boolean }) =>
+  const change = (next: DesktopChange) =>
     setDesktopPrefs(next).then(setPrefs, (err: unknown) => toast(message(err), "failed"));
   const record = (value: string | null) => {
     setRecording(false);
@@ -91,6 +93,31 @@ export function DesktopSettings() {
         </Row>
       )}
       {prefs && <Switch id="desktop.notifications" usual checked={prefs.notifications} onChange={(notifications) => change({ notifications })} />}
+      {prefs && (
+        <Switch
+          id="desktop.reminders"
+          usual={false}
+          detail={prefs.reminders && !prefs.notifications ? "Nothing is shown while Notifications are off" : undefined}
+          checked={prefs.reminders}
+          onChange={(reminders) => {
+            // Chosen here, so the window has nothing left to ask.
+            useReminders.setState({ ask: false });
+            return change({ reminders });
+          }}
+        />
+      )}
+      {prefs && (
+        <Row id="desktop.remindBefore" {...resetOf(prefs.remindBefore, USUAL_REMIND_BEFORE, (remindBefore) => change({ remindBefore }))}>
+          <select aria-label="When to remind me" disabled={!prefs.reminders} value={prefs.remindBefore} onChange={(event) => void change({ remindBefore: Number(event.target.value) })} className="ui-field kasten-set-select">
+            {REMIND_BEFORE.map((minutes) => (
+              <option key={minutes} value={minutes}>
+                {minutes === 0 ? "At the time" : `${minutes} minutes before`}
+              </option>
+            ))}
+          </select>
+        </Row>
+      )}
+      {prefs && <Switch id="desktop.remindNames" usual={false} checked={prefs.remindNames} onChange={(remindNames) => change({ remindNames })} />}
     </Group>
   );
 }

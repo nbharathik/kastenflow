@@ -4,7 +4,7 @@
 
 import { addDays, dayOf } from "../../../lib/dates";
 import { isDoneIn } from "../../../lib/done";
-import { withoutDay } from "../../../lib/repeat";
+import { rowName } from "../../../lib/repeat";
 import type { NoteMeta, TagSchema } from "../../../lib/vault/types";
 import { STATUS_NAMES, type Status } from "../../../ui/StatusMark";
 import { listedDone, rowKeys, type ListedTask } from "../../dashboard/task-rows";
@@ -83,7 +83,7 @@ export function lineItems(lines: readonly ListedTask[]): TaskItem[] {
   const ids = rowKeys(lines);
   return lines.map((line) => ({
     id: `line:${ids.get(line)}`,
-    title: line.due ? withoutDay(line.text) : line.text,
+    title: rowName(line),
     status: line.done ? "done" : "todo",
     filed: listedDone(line) ? "done" : "todo",
     due: line.due,

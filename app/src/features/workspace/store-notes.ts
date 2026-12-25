@@ -6,8 +6,10 @@ import { stillOnTheWeb } from "../publish/request";
 import { isoDay } from "../../lib/dates";
 import { localStamp } from "../templates/template-vars";
 import type { NoteMeta, VaultClient } from "../../lib/vault/types";
+import { openAnimationPanel } from "../animations/open";
 import { rekeyBoard } from "../boards/canvas/state/registry";
 import { boardTitle, useBoards } from "../boards/store";
+import { assetFilesChanged } from "../slides/events";
 import { deckTitle, useDecks } from "../slides/store";
 import { titleOfPath } from "../diagrams/names";
 import { useDiagrams } from "../diagrams/store";
@@ -26,6 +28,9 @@ import type { Layout } from "./tabs";
 import { goingWith, noteAt, projectFolder } from "./tree";
 import { inTrash, still, untouched, type Say } from "./undo";
 import { followOpenRow } from "../../shell/sidebar/tree-state";
+
+/** What a deck is called, or one of the person's own templates, which is a deck too. */
+const nameOfDeck = (path: string) => deckTitle([...useDecks.getState().list, ...useDecks.getState().templates], path);
 
 type SetState = (partial: Partial<WorkspaceState> | ((s: WorkspaceState) => Partial<WorkspaceState>)) => void;
 type GetState = () => WorkspaceState;
@@ -115,7 +120,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
       // A project's page takes all that is in the project's folder.
       const folder = projectFolder(path);
       const id = noteAt(get().notes, path)?.id;
-      const title = board ? boardTitle(useBoards.getState().list, path) : deck ? deckTitle(useDecks.getState().list, path) : diagram ? titleOfPath(path) : (noteAt(get().notes, path)?.title ?? path);
+      const title = board ? boardTitle(useBoards.getState().list, path) : deck ? nameOfDeck(path) : diagram ? titleOfPath(path) : (noteAt(get().notes, path)?.title ?? path);
       // Its sub-pages go with it, as in the core.
       const going = board || deck || diagram ? [path] : goingWith(get().notes, path);
       // Typing waiting to be written goes into the note before it goes, and into every file of a project.
@@ -168,7 +173,7 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
         if (!path) return false;
         putMarksBack(trashed, path);
         await useDecks.getState().load();
-        say(`Restored “${deckTitle(useDecks.getState().list, path)}”`, { label: "Open", run: () => get().openPath(path) });
+        say(`Restored “${nameOfDeck(path)}”`, { label: "Open", run: () => get().openPath(path) });
         return true;
       }
       if (trashed.endsWith(".drawio") || trashed.endsWith(".drawio.svg")) {
@@ -180,8 +185,12 @@ export function noteActions(set: SetState, get: GetState, { attempt, upsert, app
         return true;
       }
       if (trashed.endsWith(".animation.svg")) {
-        if (!(await attempted((c) => c.restoreAnimation(trashed)))) return false;
-        say("Restored the animation");
+        const path = await attempted((c) => c.restoreAnimation(trashed));
+        if (!path) return false;
+        assetFilesChanged([path]);
+        // Its title stands in the file; without it the notice says less.
+        const title = await get().client?.animations().then((all) => all.find((one) => one.path === path)?.title, () => undefined);
+        say(title ? `Restored “${title}”` : "Restored the animation", { label: "Open", run: () => openAnimationPanel(path) });
         return true;
       }
       if (/\.pdf$/i.test(trashed)) {

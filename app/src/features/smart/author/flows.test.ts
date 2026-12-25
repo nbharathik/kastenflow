@@ -159,7 +159,7 @@ describe("saving a copy as an HTML file", () => {
     expect(saved[0]!.type).toBe("text/html");
     expect(saved[0]!.text).toContain("A note");
     expect(saved[0]!.text).toContain("document.title = 'ok';");
-    expect(saved[0]!.text).not.toMatch(/postMessage/);
+    expect(saved[0]!.text).toContain('sandbox="allow-scripts"');
     expect(toasts[0]).toContain("cannot change anything");
   });
 

@@ -4,18 +4,26 @@
 
 import { loadReader } from "../../capture/reader";
 import { dayFrom, shortDay } from "../../lib/dates";
-import { todoName, withDay, withoutDay } from "../../lib/repeat";
+import { rowName, withDay, withDayAndTime, withoutDay } from "../../lib/repeat";
 import { appendTodos } from "../../lib/todo-section";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import type { NoteFile, TaskRow } from "../../lib/vault/types";
 import { flushPath, takeIn, track } from "../workspace/page/open-page";
+import { openAt } from "../workspace/page/jump";
 import { usePrefs } from "../workspace/prefs";
-import { useWorkspace } from "../workspace/store";
+import { useWorkspace, type OpenHow } from "../workspace/store";
 import { setTaskText, tasksIn, type Task } from "../workspace/tasks";
 import { remember, type Say } from "../workspace/undo";
 import { placeOf, useTaskRows } from "./task-rows";
 
 export { hasHeading, TODO_HEADING } from "../../lib/todo-section";
+
+/** Opens the page a to-do stands on, with its words marked. */
+export function openTodo(row: TaskRow, how?: OpenHow): void {
+  // The page draws its words without their marks: only the run before the first mark is sure to be found.
+  const plain = rowName(row).split(/[[\]*_`~<>|\\]/)[0]!.trim();
+  openAt(row.path, plain ? { find: [plain] } : {}, how);
+}
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -28,19 +36,21 @@ function landed(note: NoteFile): void {
 /** The last change waiting for each page. */
 const turns = new Map<string, Promise<unknown>>();
 
-/** Changes to the to-dos of one page come one after the other, each on what the one before it wrote. The list is read
- * again after the last. The app waits for them before it closes. */
-function inTurn<T>(path: string, change: () => Promise<T>): Promise<T> {
-  const mine = track((turns.get(path) ?? Promise.resolve()).then(change));
+/** Changes to the to-dos of one page come one after the other, each on what the one before it wrote; one to several pages
+ * waits for its turn on all of them. The list is read again after the last. The app waits for them before it closes. */
+export function inTurn<T>(on: string | readonly string[], change: () => Promise<T>): Promise<T> {
+  const paths = typeof on === "string" ? [on] : on;
+  const mine = track(Promise.all(paths.map((path) => turns.get(path))).then(change));
   const last = mine
     // Whoever asked for the change says why it failed; the next one goes on.
     .catch(() => {})
     .then(() => {
-      if (turns.get(path) !== last) return;
-      turns.delete(path);
+      const over = paths.filter((path) => turns.get(path) === last);
+      if (over.length === 0) return;
+      for (const path of over) turns.delete(path);
       return useTaskRows.getState().load();
     });
-  turns.set(path, last);
+  for (const path of paths) turns.set(path, last);
   return mine;
 }
 
@@ -53,7 +63,7 @@ export async function tickTask(row: TaskRow): Promise<void> {
   const told = await flip(row, undefined, true);
   if (told === null) return;
   const { now, next } = told;
-  remember(`${row.done ? "Unticked" : "Ticked"} “${todoName(row.text)}”`, { run: (say) => flip(now, say), again: (say) => flip({ ...now, done: row.done }, say) });
+  remember(`${row.done ? "Unticked" : "Ticked"} “${rowName(row)}”`, { run: (say) => flip(now, say), again: (say) => flip({ ...now, done: row.done }, say) });
   // A to-do that repeats: its next one is in the list below, or on a day the list does not show.
   if (next) useWorkspace.getState().toast(`Comes back ${next === dayFrom(1) ? "tomorrow" : `on ${shortDay(next)}`}`);
 }
@@ -88,12 +98,13 @@ export function flip(row: TaskRow, say: Say = useWorkspace.getState().toast, sti
 /** Gives a to-do another day, or takes its day away; Ctrl+Z gives the old one back. Only the words of its day change. */
 export async function setTaskDay(row: TaskRow, day: string | null): Promise<void> {
   const put = await writeDay(row, day);
-  if (put) remember(`${day === null ? "Took the day off" : "Moved"} “${todoName(row.text)}”`, { run: put.back, again: put.again });
+  if (put) remember(`${day === null ? "Took the day off" : "Moved"} “${rowName(row)}”`, { run: put.back, again: put.again });
 }
 
-/** Writes the day, and gives the ways back and forth; null when nothing was changed. */
-export async function writeDay(row: TaskRow, day: string | null) {
-  const changed = await rewrite(row.path, (tasks) => placeOf(tasks, row)?.line ?? null, (text) => (day === null ? withoutDay(text) : withDay(text, day)));
+/** Writes the day, and the hour where `at` says one (null takes it away, without it the hour stays), and gives the ways back and
+ * forth; null when nothing was changed. */
+export async function writeDay(row: TaskRow, day: string | null, at?: string | null) {
+  const changed = await rewrite(row.path, (tasks) => placeOf(tasks, row)?.line ?? null, (text) => (day === null ? withoutDay(text) : at === undefined ? withDay(text, day) : withDayAndTime(text, day, at)));
   if (changed === null) return null;
   const { line, before, after } = changed;
   if (before === after) return null;

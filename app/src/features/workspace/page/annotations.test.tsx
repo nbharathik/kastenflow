@@ -121,7 +121,8 @@ describe("highlights on a page kept from the web", () => {
     await waitFor(() => expect(marks(editor)).toEqual([]));
     await waitFor(async () => expect(await vault.textHighlights(CARD)).toEqual([]));
     expect(screen.queryByRole("dialog", { name: "Highlight" })).toBeNull();
-    expect(within(section).getByText("Select words on this page to highlight them.")).toBeTruthy();
+    // A page without highlights has no list of them.
+    expect(within(panel).queryByRole("region", { name: "Highlights" })).toBeNull();
   }, 60_000);
 
   it("whose words are gone are listed apart and painted nowhere", async () => {
@@ -136,7 +137,7 @@ describe("highlights on a page kept from the web", () => {
 
   it("are offered only on a page kept from the web", async () => {
     const { panel } = await openWithPanel(vault, "library/plain.md", "details");
-    await within(panel).findByRole("region", { name: "Backlinks" });
+    await within(panel).findByRole("region", { name: "About" });
     expect(within(panel).queryByRole("region", { name: "Highlights" })).toBeNull();
   }, 60_000);
 

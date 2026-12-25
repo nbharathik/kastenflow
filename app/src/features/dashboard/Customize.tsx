@@ -20,15 +20,17 @@ interface CustomizeProps<Id extends string> {
   defaults: readonly Id[];
   onChange(next: Id[]): void;
   extra?: ReactNode;
+  /** Where there are two columns: the one each section stands in, and how to put it in the other. */
+  columns?: { of(id: Id): "main" | "side"; put(id: Id, column: "main" | "side"): void; moved: boolean; reset(): void };
   /** The words of the button that puts the usual set back. */
   resetLabel?: string;
 }
 
-export function Customize<Id extends string>({ label, defs, sections, defaults, onChange, extra, resetLabel = "Reset to the usual" }: CustomizeProps<Id>) {
+export function Customize<Id extends string>({ label, defs, sections, defaults, onChange, extra, columns, resetLabel = "Reset to the usual" }: CustomizeProps<Id>) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  const zoneOf = (id: Id) => defs.find((d) => d.id === id)?.zone;
+  const zoneOf = (id: Id) => (columns ? columns.of(id) : (defs.find((d) => d.id === id)?.zone ?? "main"));
   // Shown sections in their order, the main column's and then the side's.
   const arranged = [...sections.filter((id) => zoneOf(id) !== "side"), ...sections.filter((id) => zoneOf(id) === "side")];
   const columnOf = (id: Id) => arranged.filter((other) => zoneOf(other) === zoneOf(id));
@@ -78,7 +80,7 @@ export function Customize<Id extends string>({ label, defs, sections, defaults, 
                     <input type="checkbox" checked={on} onChange={() => onChange(toggled(sections, def.id, defs))} />
                     <Icon name={def.icon} className="size-[15px] text-muted" />
                     <span className="min-w-0 flex-1 truncate text-13 font-medium">{def.label}</span>
-                    {def.zone === "side" && (
+                    {def.zone === "side" && !columns && (
                       <span aria-hidden="true" className="text-11 text-faint">
                         Side
                       </span>
@@ -86,6 +88,7 @@ export function Customize<Id extends string>({ label, defs, sections, defaults, 
                   </label>
                   {on && (
                     <span className="kasten-dash-customize-move">
+                      {columns && <ColumnButton label={def.label} column={columns.of(def.id)} onPut={(column) => columns.put(def.id, column)} />}
                       <IconButton icon="chevron-up" label={`Move ${def.label} up`} size="sm" disabled={above === undefined} onClick={(event) => shift(event, def.id, above)} />
                       <IconButton icon="chevron-down" label={`Move ${def.label} down`} size="sm" disabled={below === undefined} onClick={(event) => shift(event, def.id, below)} />
                     </span>
@@ -95,7 +98,7 @@ export function Customize<Id extends string>({ label, defs, sections, defaults, 
             })}
           </ul>
           <div className="kasten-dash-customize-foot">
-            <button type="button" className="ui-btn is-quiet is-sm" disabled={sameList(sections, defaults)} onClick={() => onChange([...defaults])}>
+            <button type="button" className="ui-btn is-quiet is-sm" disabled={sameList(sections, defaults) && !columns?.moved} onClick={() => (columns ? columns.reset() : onChange([...defaults]))}>
               {resetLabel}
             </button>
             {extra}
@@ -104,4 +107,10 @@ export function Customize<Id extends string>({ label, defs, sections, defaults, 
       )}
     </span>
   );
+}
+
+/** Puts a section in the other column: "Wide" is the main one, "Narrow" the slim one beside it. */
+function ColumnButton({ label, column, onPut }: { label: string; column: "main" | "side"; onPut(column: "main" | "side"): void }) {
+  const other = column === "main" ? "side" : "main";
+  return <IconButton icon={column === "main" ? "panel" : "expand"} label={other === "main" ? `Put ${label} in the wide column` : `Put ${label} in the narrow column`} size="sm" onClick={() => onPut(other)} />;
 }

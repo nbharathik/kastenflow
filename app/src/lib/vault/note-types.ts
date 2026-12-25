@@ -91,6 +91,26 @@ export interface Hit {
   score: number;
 }
 
+/** Something on a board or in a diagram whose words match a search. */
+export interface ThingHit {
+  path: string;
+  title: string;
+  kind: "board" | "diagram";
+  /** The id of the thing on it; none when the title itself matches. */
+  node?: string;
+  snippet: string;
+  /** Where it is in a diagram: a rectangle on a page (counted from 0), in the page's own units. */
+  place?: ThingPlace;
+}
+
+export interface ThingPlace {
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** A note that links a day (`[[2026-10-01]]`) outside a to-do. */
 export interface DayMention {
   day: string;

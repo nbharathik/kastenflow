@@ -38,6 +38,14 @@ export function linkHowOf(event: { button?: number; ctrlKey?: boolean; metaKey?:
 /** Where a link goes: a page, pages to choose from, or none. */
 export type LinkFound = { page: PageLink } | { choices: PageLink[] } | null;
 
+/** The slide of a deck that a page shows first (`![[talk.deck#slide]]`), by its id. */
+export interface DeckSlide {
+  /** The first one of the deck when null. */
+  id: string | null;
+  /** Writes another into the page, or none; false when the page cannot be written in. */
+  choose(id: string | null): boolean;
+}
+
 export interface LinkProvider {
   /** Every page a link can point at, in the order the menu offers them. */
   pages(): PageLink[];
@@ -86,7 +94,7 @@ export interface LinkProvider {
   createDeck?(title: string): Promise<string | null>;
   /** Draws the deck at `path` into `host`, slide by slide, and returns how
    * to take it away again. */
-  mountDeck?(host: HTMLElement, path: string): () => void;
+  mountDeck?(host: HTMLElement, path: string, slide?: DeckSlide): () => void;
   /** Opens the deck at `path`. */
   openDeck?(path: string, how?: LinkHow): void;
   /** Diagrams a page can show (`![[Flow.drawio]]`), newest first. */
@@ -98,6 +106,8 @@ export interface LinkProvider {
   mountDiagram?(host: HTMLElement, path: string): () => void;
   /** Opens the diagram at `path` in a tab (or as `how` says). */
   openDiagram?(path: string, how?: LinkHow): void;
+  /** Draws the animation at `path` into `host`, alive, with its small bar; returns how to take it away. */
+  mountAnimation?(host: HTMLElement, path: string, how?: AnimationMount): () => void;
   /** Draws the smart page `spec` names into `host`, live (`![[Conference tracker]]`, or one named view of it with `#deadlines`), and returns how to take it away. */
   mountSmart?(host: HTMLElement, spec: SmartBlockSpec): () => void;
   /** Why no smart page can be made on this page now, with what turns them on; null when they are on. */
@@ -348,6 +358,16 @@ export function isFileTarget(target: string): boolean {
   return extension !== undefined && FILE_EXTENSIONS.has(extension.toLowerCase());
 }
 
+/** What the place an animation stands in can do with it; an embed of another page gives none of it. */
+export interface AnimationMount {
+  /** Rows for the menu of its bar, such as its caption. */
+  actions?: { label: string; onSelect(): void }[];
+  /** Takes it out of the page; its file stays. */
+  onRemove?(): void;
+  /** Escape was pressed in the living picture: the page has the keys again. */
+  onLeave?(): void;
+}
+
 export interface EmbedSource {
   stamp: string;
   load(): Promise<EmbeddedPage>;
@@ -412,6 +432,8 @@ export interface EmbeddedPage {
   markdown: string;
   /** Where the window loads a picture the page links to, as written in it. */
   url(src: string): string;
+  /** The vault path of a file the page links to; null for the web. */
+  fileOf?(src: string): string | null;
 }
 
 export const NO_LINKS: LinkProvider = { pages: () => [], open: () => {} };
@@ -437,7 +459,8 @@ export interface WikiTarget {
 /** Splits `Title#Heading|alias` into its parts. */
 export function parseWikiTarget(value: string): WikiTarget {
   const bar = value.indexOf("|");
-  const target = bar < 0 ? value : value.slice(0, bar);
+  // In a table the bar before the alias is written `\|`.
+  const target = bar < 0 ? value : value.slice(0, bar).replace(/\\$/, "");
   const alias = bar < 0 ? "" : value.slice(bar + 1);
   const hash = target.indexOf("#");
   return {

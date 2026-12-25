@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use tauri::window::Color;
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Theme, WebviewWindow};
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Theme, WebviewWindow, Window};
 use tauri_plugin_window_state::{StateFlags, WindowExt};
 
 use crate::app_settings::AppSettings;
@@ -215,7 +215,7 @@ fn show_first(app: &AppHandle) {
     if SHOWN.swap(true, Ordering::SeqCst) {
         return;
     }
-    if let Some(window) = app.get_webview_window(MAIN) {
+    if let Some(window) = app.get_window(MAIN) {
         let _ = window.restore_state(StateFlags::MAXIMIZED);
         bring_forward(&window);
     }
@@ -227,12 +227,12 @@ pub fn show_main(app: &AppHandle) {
     if !SHOWN.load(Ordering::SeqCst) {
         return show_first(app);
     }
-    if let Some(window) = app.get_webview_window(MAIN) {
+    if let Some(window) = app.get_window(MAIN) {
         bring_forward(&window);
     }
 }
 
-fn bring_forward(window: &WebviewWindow) {
+fn bring_forward(window: &Window) {
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_focus();
@@ -249,8 +249,11 @@ pub fn app_ready(app: AppHandle) {
 /// next start opens in it.
 #[tauri::command(async)]
 pub fn remember_theme(app: AppHandle, dark: bool) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window(MAIN) {
+    if let Some(window) = app.get_window(MAIN) {
         let _ = window.set_background_color(Some(background(dark)));
+    }
+    if let Some(page) = app.get_webview(MAIN) {
+        let _ = page.set_background_color(Some(background(dark)));
     }
     let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
     AppSettings::update(&dir, |settings| settings.dark = Some(dark))
@@ -327,5 +330,37 @@ mod tests {
     fn the_background_matches_the_page() {
         assert_eq!(background(false), Color(255, 255, 255, 255));
         assert_eq!(background(true), Color(0x19, 0x19, 0x19, 255));
+    }
+
+    /// While a web tab lies over the main window, `get_webview_window` finds
+    /// no main window: everything but its first moments asks `get_window`.
+    #[test]
+    fn the_main_window_is_found_while_a_web_tab_is_open() {
+        fn look(dir: &Path, found: &mut Vec<String>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    look(&path, found);
+                } else if path.extension().is_some_and(|e| e == "rs")
+                    && std::fs::read_to_string(&path)
+                        .unwrap()
+                        .contains(&["get_webview_window", "(MAIN)"].concat())
+                {
+                    found.push(path.file_name().unwrap().to_string_lossy().into_owned());
+                }
+            }
+        }
+        let mut found = Vec::new();
+        look(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut found,
+        );
+        assert_eq!(found, ["main_window.rs"], "ask `get_window(MAIN)` instead");
+        let own = include_str!("main_window.rs");
+        assert_eq!(
+            own.matches(&["get_webview_window", "(MAIN)"].concat())
+                .count(),
+            1
+        );
     }
 }

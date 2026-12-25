@@ -26,7 +26,12 @@ pub(crate) const STILL_FETCHING: &str = "The build is still fetching the TeX pac
 /// Why a build could not start, in words an assistant can pass on. When there
 /// is no engine, it is told plainly, and told not to keep trying.
 pub(crate) fn told_plainly(err: BuildError) -> String {
-    if err.kind == "no-engine" {
+    if err.next == Some("allow-lua") {
+        format!(
+            "{} The person has to allow it first, in the document's preview in the app. Tell them, and do not change the engine to get around it.",
+            err.message
+        )
+    } else if err.kind == "no-engine" {
         format!(
             "{} No LaTeX engine is installed here, so nothing can be built to check a fix. Tell the person that plainly and do not try to build again: finish from the log you already have.",
             err.message
@@ -86,6 +91,10 @@ pub trait Side: Send + Sync + 'static {
     }
     /// Whether a person allowed this code (its `hash`) to run in the deck at `deck` (a vault path).
     fn generator_allowed(&self, _deck: &str, _hash: &str) -> bool {
+        false
+    }
+    /// Whether an agent of this computer wrote this program of an animation (its `hash`) in the open vault.
+    fn agent_wrote(&self, _hash: &str) -> bool {
         false
     }
     /// A client asked for the selection at `now`: it is shared for two minutes
@@ -220,6 +229,11 @@ impl Side for AppSide {
     fn generator_allowed(&self, deck: &str, hash: &str) -> bool {
         let dir = crate::smart::settings::dir_for(&self.app);
         crate::smart::settings::generator_allowed(dir.as_deref(), deck, hash)
+    }
+
+    fn agent_wrote(&self, hash: &str) -> bool {
+        self.kasten()
+            .is_ok_and(|kasten| kasten_mcp::sent::wrote_here(kasten.root(), hash))
     }
 
     fn share_selection(&self, now: u64) -> Result<(), String> {

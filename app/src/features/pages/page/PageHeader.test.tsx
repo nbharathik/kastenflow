@@ -90,6 +90,22 @@ function Titled({ onDate, date }: { onDate?: (day: string | null) => void; date?
   const [title, setTitle] = useState("");
   return <PageHeader meta={{ title, icon: "", cover: "" }} onChange={(_key, value) => setTitle(value ?? "")} onEnterBody={() => {}} onDate={onDate} date={date} weekStart={() => 1} />;
 }
+/** A header with an icon and a cover of its own, as the page keeps them. */
+function Dressed() {
+  const [meta, setMeta] = useState({ title: "Plan", icon: "", cover: "" });
+  return <PageHeader meta={meta} onChange={(key, value) => setMeta((was) => ({ ...was, [key]: value ?? "" }))} onEnterBody={() => {}} />;
+}
+
+describe("icon and cover by keyboard", () => {
+  it("keeps the focus when the button pressed gives way to another", () => {
+    render(<Dressed />);
+    for (const [press, then] of [["Add icon", "Change icon"], ["Add cover", "Change cover"], ["Remove cover", "Add cover"]] as const) {
+      fireEvent.click(screen.getByRole("button", { name: press }));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: then }));
+    }
+  });
+});
+
 const field = () => screen.getByRole("textbox", { name: "Page title" }) as HTMLTextAreaElement;
 const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
 const keys = () => [...document.querySelectorAll<HTMLElement>(".kasten-menu-item")].map((row) => row.dataset.key);

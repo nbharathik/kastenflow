@@ -32,7 +32,7 @@ const HEIGHT: f64 = 780.0;
 /// screen, hidden cursor, slide numbers, loop, auto-advance), a note for the person presenting, what a living animation does, and
 /// the person's voice being recorded in a rehearsal (whether it is, and how loud; never the sound). `toolarge` is this file's own
 /// word that a message was too large.
-const KINDS: [&str; 22] = [
+const KINDS: [&str; 23] = [
     "hello",
     "deck",
     "state",
@@ -55,6 +55,7 @@ const KINDS: [&str; 22] = [
     "question",
     "animation",
     "voice",
+    "page",
 ];
 
 /// The most one message may weigh: a deck with its pictures' addresses, and nothing like a picture itself.
@@ -138,7 +139,7 @@ fn too_large() -> Value {
     json!({ "type": "toolarge" })
 }
 
-pub(crate) fn rect_of(window: &WebviewWindow) -> Option<Rect> {
+pub(crate) fn rect_of(window: &Window) -> Option<Rect> {
     let at = window.outer_position().ok()?;
     let size = window.outer_size().ok()?;
     Some(Rect {
@@ -176,7 +177,7 @@ fn place(app: &AppHandle, window: &WebviewWindow) {
         })
         .collect();
     let (Some(main), Some(size)) = (
-        app.get_webview_window(MAIN).as_ref().and_then(rect_of),
+        app.get_window(MAIN).as_ref().and_then(rect_of),
         window.outer_size().ok(),
     ) else {
         let _ = window.center();

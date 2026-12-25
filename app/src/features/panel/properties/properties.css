@@ -1,4 +1,4 @@
-/* The Properties tab: one row per property, with a typed editor that
+/* Properties, in the panel and under a page's title: one row per property, with a typed editor that
    reads as text until you point at it. Chips are in chips.css. */
 
 :is(.kasten-side-panel, .kasten-page-props) {
@@ -222,14 +222,136 @@
   }
 }
 
-/* A tag group's name opens the tag's database. */
-.kasten-panel-group-link {
-  border-radius: var(--radius);
-  color: inherit;
-  font: inherit;
-  text-underline-offset: 2px;
+/* In the panel: names in a column of 96px, lines of 28px. */
+.kasten-side-panel {
+  & .kasten-props {
+    gap: 0;
+  }
 
-  &:hover {
-    text-decoration: underline;
+  & .kasten-prop {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 2px;
+
+    & dt {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0;
+      color: var(--color-muted);
+
+      & > span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+
+    & dd {
+      min-height: 28px;
+    }
+  }
+
+  & .kasten-chips {
+    min-height: 28px;
+    padding: 2px 0 2px 6px;
+
+    /* A field or a button starts with its words where a value's stand. */
+    & > .kasten-chip-input:first-child {
+      margin-left: -5px;
+    }
+
+    & .kasten-chip-add.is-empty {
+      height: 24px;
+      margin-left: -6px;
+      font-size: var(--text-13);
+    }
+  }
+
+  /* Chips stand on the values' own edge: the pill's box reaches past it. */
+  & .kasten-select {
+    margin-left: 6px;
+
+    & .kasten-pill.is-empty {
+      margin-left: -6px;
+    }
+  }
+
+  & .kasten-prop-input {
+    height: 26px;
+  }
+
+  & .kasten-prop-new {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 6px 2px;
+    margin-left: -6px;
+  }
+
+  & .kasten-props-more {
+    height: 28px;
+    margin-left: -6px;
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+
+    &:hover {
+      background: var(--color-hover);
+      color: var(--color-ink);
+    }
+  }
+
+  /* The field for a new tag takes what the tags leave of the line. */
+  & .kasten-tag-input {
+    min-width: 0;
+    flex: 1 1 84px;
+
+    & > input {
+      width: 100%;
+    }
+  }
+
+  & .kasten-tag-options {
+    top: calc(100% + 2px);
+  }
+
+  /* A tag's name opens its database. */
+  & .kasten-chip-name {
+    border-radius: var(--radius);
+    text-align: left;
+    text-underline-offset: 2px;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  /* "Add tag", at the end of the tags: there when they are pointed at or reached, with its room kept. */
+  & .kasten-chip-plus {
+    display: grid;
+    width: 22px;
+    height: 22px;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    color: var(--color-muted);
+    opacity: 0;
+
+    &:hover {
+      background: var(--color-hover);
+      color: var(--color-ink);
+    }
+
+    &:focus-visible {
+      opacity: 1;
+    }
+  }
+
+  & .kasten-prop:hover .kasten-chip-plus {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    & .kasten-chip-plus,
+    & .kasten-prop-remove {
+      opacity: 1;
+    }
   }
 }

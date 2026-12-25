@@ -1,15 +1,19 @@
 // Making new things on a board: cards for new or existing notes, stickies,
 // sections, link cards and nested boards. Each lands near where it was
-// asked for, is selected, and waits to be written in when it has text.
+// asked for, is selected, and waits to be written in when it has text. Asked
+// for at a point (a double click, a drop), it lands exactly there; from a menu,
+// a key or the strip of tools it takes the nearest place that is free.
 
 import type { ShapeKind } from "../../../../lib/vault/types";
 import { editDiagram } from "../../../diagrams/host-store";
+import { usePeek } from "../../../peek/store";
 import type { OpenHow } from "../../../workspace/store";
-import { CARD, STICKY } from "../model/geometry";
+import { CARD, STICKY, bounds, shownRect } from "../model/geometry";
 import { toStroke } from "../nodes/outlines";
-import { childSpot, parentOf } from "../model/mind-map";
-import { centredAt, dropGrid, freeSpot, type Point } from "../model/placement";
+import { childSpot } from "../model/mind-map";
+import { centredAt, dropGrid, freeSpot, obstacles, type Point } from "../model/placement";
 import type { BoardController } from "./controller";
+import { besideNewCard } from "./fresh-card";
 import { EXPANDED, webAddress } from "./gestures";
 import { select } from "./store";
 import { isPagePath } from "../../../../lib/vault/note-name";
@@ -23,25 +27,38 @@ export function projectOf(path: string): string | null {
   return parts[0] === "projects" && parts[2] === "boards" && parts[1] ? parts[1] : null;
 }
 
-/** A new card for a new note at `at`, expanded and ready to type in. The
- * note goes in the board's project's cards, else in the inbox. */
-export async function newCard(board: BoardController, at: Point): Promise<string | null> {
+/** `exact`: right where it was asked for, also on top of something. */
+export interface Placing {
+  exact?: boolean;
+}
+
+/** The corner for something of `size` centred on `at`, or beside it where it covers nothing. */
+function spotFor(board: BoardController, at: Point, size: { width: number; height: number }, { exact }: Placing): Point {
+  const corner = centredAt(at, size);
+  return exact ? corner : freeSpot(obstacles(board.doc.nodes), { ...corner, ...size }, board.view());
+}
+
+/** A new card for a new note, expanded and ready to type in: around `at`, or
+ * with its corner there when that is exact. The note goes in the board's
+ * project's cards, else in the inbox. */
+export async function newCard(board: BoardController, at: Point, placing: Placing = {}): Promise<string | null> {
   const note = await board.deps.create({ kind: "card", title: "", project: projectOf(board.path) });
   if (!note) return null;
-  const spot = freeSpot(board.doc.nodes, at);
+  const spot = placing.exact ? { x: Math.round(at.x), y: Math.round(at.y) } : spotFor(board, at, EXPANDED, placing);
   // Two batches (the second needs the card's id), undone as one.
-  const group = `new:${note.meta.path}`;
-  const first = await board.commit([{ kind: "card", path: note.meta.path, x: spot.x, y: spot.y }], { group });
+  // By the note, not its path: the next new note may get the path this one had before it was named.
+  const group = `new:${note.meta.id}:${Date.now()}`;
+  const first = await board.commit([{ kind: "card", path: note.meta.path, x: spot.x, y: spot.y }], { group, beside: besideNewCard(board, note) });
   const id = first?.made[0];
   if (!id) return null;
   await board.commit([{ kind: "card_size", id, size: "expanded" }, { kind: "place", id, x: spot.x, y: spot.y, ...EXPANDED }], { group });
   select(board.store, [id]);
-  board.store.setState({ focusCard: { id, at: "title" } });
+  board.store.setState({ focusCard: { id, at: "title" }, fresh: { id, note, group } });
   return id;
 }
 
-export async function addSticky(board: BoardController, at: Point): Promise<string | null> {
-  const spot = freeSpot(board.doc.nodes, centredAt(at, STICKY));
+export async function addSticky(board: BoardController, at: Point, placing: Placing = {}): Promise<string | null> {
+  const spot = spotFor(board, at, STICKY, placing);
   const applied = await board.commit([{ kind: "sticky", text: "", x: spot.x, y: spot.y }]);
   const id = applied?.made[0];
   if (!id) return null;
@@ -50,7 +67,7 @@ export async function addSticky(board: BoardController, at: Point): Promise<stri
   return id;
 }
 
-/** Mind-map mode's Tab: a new sticky joined to `parent`, right of it and
+/** Tab while writing: a new sticky joined to `parent`, right of it and
  * below its other children, to write in at once. One step to undo. */
 export async function addChild(board: BoardController, parent: string): Promise<string | null> {
   const node = board.node(parent);
@@ -66,19 +83,18 @@ export async function addChild(board: BoardController, parent: string): Promise<
   return id;
 }
 
-/** Mind-map mode's Shift+Enter: a new sticky beside `id` under the same
- * parent, or below it when it has none. */
-export async function addSibling(board: BoardController, id: string): Promise<string | null> {
-  const parent = parentOf(board.doc.nodes, board.doc.edges, id);
-  if (parent) return addChild(board, parent);
-  const node = board.node(id);
-  if (!node || node.kind === "group") return null;
-  const applied = await board.commit([{ kind: "sticky", text: "", x: node.x, y: node.y + node.height + 24 }]);
-  const made = applied?.made[0];
-  if (!made) return null;
-  select(board.store, [made]);
-  board.store.setState({ editing: made });
-  return made;
+/** A connection let go of on empty board: a new sticky there, joined to `from`, to write in at once. One step to undo. */
+export async function addJoined(board: BoardController, from: string, at: Point): Promise<string | null> {
+  if (!board.node(from)) return null;
+  const spot = centredAt(at, STICKY);
+  const group = `join:${from}:${Date.now()}`;
+  const made = await board.commit([{ kind: "sticky", text: "", x: spot.x, y: spot.y }], { group });
+  const id = made?.made[0];
+  if (!id) return null;
+  await board.commit([{ kind: "connect", from, to: id }], { group });
+  select(board.store, [id]);
+  board.store.setState({ editing: id });
+  return id;
 }
 
 /** A shape in `box`, selected and ready for its label. */
@@ -101,8 +117,10 @@ export async function addDrawing(board: BoardController, points: readonly Point[
   return applied?.made[0] ?? null;
 }
 
-export async function addSection(board: BoardController, at: Point): Promise<string | null> {
-  const spot = centredAt(at, SECTION);
+export async function addSection(board: BoardController, at: Point, { exact }: Placing = {}): Promise<string | null> {
+  const corner = centredAt(at, SECTION);
+  // Over another section or a card it would take that in.
+  const spot = exact ? corner : freeSpot(board.doc.nodes.map(shownRect), { ...corner, ...SECTION }, board.view());
   const applied = await board.commit([{ kind: "section", label: "Section", x: spot.x, y: spot.y, ...SECTION }]);
   const id = applied?.made[0];
   if (!id) return null;
@@ -113,24 +131,33 @@ export async function addSection(board: BoardController, at: Point): Promise<str
 
 export async function addLink(board: BoardController, url: string, at: Point): Promise<string | null> {
   const address = webAddress(url);
-  const spot = freeSpot(board.doc.nodes, centredAt(at, CARD));
+  const spot = spotFor(board, at, CARD, {});
   const applied = await board.commit([{ kind: "link", url: address, x: spot.x, y: spot.y }]);
   const id = applied?.made[0];
-  if (id) select(board.store, [id]);
+  if (id) show(board, [id]);
   return id ?? null;
+}
+
+/** Selects what was added, and has the board move to it when it is out of view. */
+function show(board: BoardController, ids: string[]): void {
+  select(board.store, ids);
+  board.store.setState({ reveal: ids[0] ?? null });
 }
 
 /** Cards for notes (or boards) centred on `at`, several in a small grid.
  * Notes already on the board keep their card where it is; all of them end
  * up selected. */
-export async function addNotes(board: BoardController, paths: readonly string[], at: Point): Promise<string[]> {
+export async function addNotes(board: BoardController, paths: readonly string[], at: Point, { exact }: Placing = {}): Promise<string[]> {
   const known = new Set(board.deps.notes().map((n) => n.path));
   const wanted = [...new Set(paths)].filter((p) => p !== board.path && (known.has(p) || p.endsWith(".canvas") || p.endsWith(".drawio")));
   if (wanted.length === 0) return [];
-  const corners = dropGrid(at, wanted.length);
+  const grid = dropGrid(at, wanted.length);
+  const around = bounds(grid.map((corner) => ({ ...corner, ...CARD })))!;
+  const free = exact ? around : freeSpot(obstacles(board.doc.nodes), around, board.view());
+  const corners = grid.map((corner) => ({ x: corner.x + free.x - around.x, y: corner.y + free.y - around.y }));
   const applied = await board.commit(wanted.map((path, i) => ({ kind: "card", path, x: corners[i]!.x, y: corners[i]!.y })));
   const ids = applied?.made ?? [];
-  if (ids.length) select(board.store, ids);
+  if (ids.length) show(board, ids);
   return ids;
 }
 
@@ -148,7 +175,8 @@ export async function addNewBoard(board: BoardController, title: string, at: Poi
 
 /** Opens what a file card shows: a note where asked (the side stack by
  * default), a nested board in this tab unless asked otherwise, a diagram in
- * the editor over the board unless a tab or a split was asked for. */
+ * the editor over the board unless a tab or a split was asked for, a PDF in
+ * the reader beside the board. */
 export function openFile(board: BoardController, file: string, how: OpenHow): void {
   if (file.endsWith(".drawio")) {
     if (how === "here" || how === "stack") editDiagram(file);
@@ -161,4 +189,12 @@ export function openFile(board: BoardController, file: string, how: OpenHow): vo
     return;
   }
   if (isPagePath(file)) board.deps.open(file, how === "here" ? "stack" : how);
+  else if (/^sources\/.+\.pdf$/i.test(file)) board.deps.open(file, how === "here" || how === "stack" ? "right" : how);
+}
+
+/** Opens a card's page beside the board: in the side peek, or on the side
+ * stack when the peek is what shows this board. */
+export function openBeside(board: BoardController, file: string): void {
+  if (!isPagePath(file)) return openFile(board, file, "here");
+  board.deps.open(file, usePeek.getState().peek?.path === board.path ? "stack" : "peek-side");
 }

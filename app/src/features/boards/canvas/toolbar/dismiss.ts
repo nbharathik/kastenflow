@@ -3,16 +3,16 @@
 
 import { useEffect, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 
-/** Closes while `open` on a press outside `root`. */
-export function useDismiss(open: boolean, root: RefObject<HTMLElement | null>, close: () => void): void {
+/** Closes while `open` on a press outside `root`, and outside `panel` where that is drawn somewhere else. */
+export function useDismiss(open: boolean, root: RefObject<HTMLElement | null>, close: () => void, panel?: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     if (!open) return;
     const onDown = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) close();
+      if (!root.current?.contains(event.target as Node) && !panel?.current?.contains(event.target as Node)) close();
     };
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);
-  }, [open, root, close]);
+  }, [open, root, close, panel]);
 }
 
 /** Escape in an open panel closes it, and the board does not hear it. */

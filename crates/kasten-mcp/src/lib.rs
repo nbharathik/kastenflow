@@ -4,6 +4,7 @@
 //! through [`tools`].
 
 mod agent_guide;
+pub mod animation_words;
 mod board_help;
 pub mod bridge;
 pub mod build;
@@ -16,6 +17,7 @@ mod http;
 mod json_entry;
 mod latex_instructions;
 pub mod latex_words;
+mod mcp_animation;
 mod mcp_board;
 mod mcp_diagram;
 mod mcp_diagram_ai;
@@ -37,8 +39,10 @@ mod mcp_structure;
 mod mcp_studio;
 mod mcp_widget;
 mod mcp_write;
+mod organise_prompt;
 mod page_instructions;
 mod params;
+mod params_animation;
 mod params_diagram;
 mod params_figure;
 mod params_latex;
@@ -56,6 +60,7 @@ pub mod parity_words;
 mod plugins;
 pub mod presence;
 mod schema;
+pub mod sent;
 mod server;
 mod session_id;
 mod setup;
@@ -70,6 +75,7 @@ pub mod studio_words;
 mod token;
 pub mod tool_words;
 pub mod tools;
+pub mod unattended;
 pub mod widget_words;
 mod zone;
 
@@ -117,7 +123,11 @@ changes.
 An agent is sent the tools most requests need and finds the rest with
 find_tools. --tools all sends it every tool at once, for a client that cannot
 look for them. --session <id> (or KASTEN_SESSION) goes on with a session, so
-several runs are undone together.";
+several runs are undone together.
+
+--propose <change set id>, with --session, serves an agent that works while
+nobody watches: it may read notes and propose changes, which are held in that
+change set for a person to look through. It has no other tools, and no --http.";
 
 struct Options {
     vault: PathBuf,
@@ -129,6 +139,8 @@ struct Options {
     doing: Option<Doing>,
     sent: Sent,
     session: Option<String>,
+    /// The change set of a run nobody watches; its writes go there and it has few tools.
+    propose: Option<String>,
 }
 
 fn options(args: &[String]) -> Result<Option<Options>, String> {
@@ -142,6 +154,7 @@ fn options(args: &[String]) -> Result<Option<Options>, String> {
     let mut session = std::env::var("KASTEN_SESSION")
         .ok()
         .filter(|id| is_session_id(id));
+    let mut propose = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -179,6 +192,13 @@ fn options(args: &[String]) -> Result<Option<Options>, String> {
                 }
                 session = Some(id.clone());
             }
+            "--propose" => {
+                let id = iter.next().ok_or("--propose needs a change set's id")?;
+                if !is_session_id(id) {
+                    return Err(format!("Not a change set's id: {id}"));
+                }
+                propose = Some(id.clone());
+            }
             "--port" => {
                 let value = iter.next().ok_or("--port needs a number")?;
                 port = value.parse().map_err(|_| format!("Not a port: {value}"))?;
@@ -188,6 +208,16 @@ fn options(args: &[String]) -> Result<Option<Options>, String> {
     }
     if doing.is_some() && setup.is_none() {
         return Err(format!("--write and --remove go with --setup\n\n{USAGE}"));
+    }
+    if propose.is_some() {
+        if session.is_none() {
+            return Err(format!("--propose needs --session\n\n{USAGE}"));
+        }
+        if http || check || setup.is_some() {
+            return Err(format!(
+                "--propose goes with --session only, never with --http\n\n{USAGE}"
+            ));
+        }
     }
     // Taking an entry out needs no vault: the folder may be gone.
     let vault = match (vault, doing) {
@@ -208,6 +238,7 @@ fn options(args: &[String]) -> Result<Option<Options>, String> {
         doing,
         sent,
         session,
+        propose,
     }))
 }
 
@@ -356,7 +387,9 @@ fn serve(args: &[String], app: bool) -> ExitCode {
         }
     };
     let result = runtime.block_on(async move {
-        if options.http {
+        if let (Some(changes), Some(session)) = (&options.propose, &options.session) {
+            unattended::serve(kasten, session, changes).await
+        } else if options.http {
             http::serve(kasten, options.port, options.sent).await
         } else {
             stdio(kasten, options.sent, options.session).await

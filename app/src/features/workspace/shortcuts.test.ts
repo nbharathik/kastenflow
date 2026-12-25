@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useShell } from "../../lib/store";
 import { actionFor, loadCommands, runFor, useGlobalShortcuts } from "./shortcuts";
 import { useWorkspace } from "./store";
+import { useSettingsJump } from "./views/settings/jump";
+import { useDrafts } from "./views/settings/leaving";
 
 const press = (key: string, mods: KeyboardEventInit = {}) => new KeyboardEvent("keydown", { key, ...mods });
 
@@ -28,6 +30,29 @@ describe("Window keys", () => {
     useShell.setState({ paletteOpen: false, shortcutsOpen: true });
     expect(actionFor(press("?", { ctrlKey: true, shiftKey: true }))).toBe(runFor("shortcuts"));
     expect(actionFor(press("k", { ctrlKey: true }))).toBeNull();
+  });
+
+  it("open the palette in place of Settings, once a half-filled form there may go", () => {
+    document.body.innerHTML = '<div role="dialog" aria-modal="true" aria-label="Settings"><input></div>';
+    useSettingsJump.setState({ open: true });
+    const box = document.querySelector("input")!;
+    const left = vi.fn();
+    box.addEventListener("blur", left);
+    box.focus();
+    useDrafts.setState({ count: 1 });
+    actionFor(press("k", { ctrlKey: true }))!();
+    expect([useSettingsJump.getState().open, useShell.getState().paletteOpen]).toEqual([true, false]);
+    useDrafts.getState().asked!();
+    // What is typed in a box is saved as it is left.
+    expect(left).toHaveBeenCalled();
+    expect([useSettingsJump.getState().open, useShell.getState().paletteOpen]).toEqual([false, true]);
+    useDrafts.setState({ count: 0, asked: null });
+    // A dialog over Settings keeps the key.
+    useShell.setState({ paletteOpen: false });
+    useSettingsJump.setState({ open: true });
+    document.body.insertAdjacentHTML("beforeend", '<div role="dialog" aria-modal="true"></div>');
+    expect(actionFor(press("k", { ctrlKey: true }))).toBeNull();
+    useSettingsJump.setState({ open: false });
   });
 
   it("work as usual with no dialog open", () => {

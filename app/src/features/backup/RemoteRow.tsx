@@ -9,7 +9,7 @@ import { useVaultStatus } from "../workspace/status";
 import { useDraft } from "../workspace/views/settings/drafts";
 import { useWorkspace } from "../workspace/store";
 import { canBackUp, gitTokenSave } from "./api";
-import { BUTTON, FIELD, httpsOrigin, message, type RowComponent } from "./parts";
+import { BUTTON, FIELD, httpsOrigin, message, NO_KEYCHAIN, type RowComponent } from "./parts";
 import { Words } from "../../ui/Words";
 
 export function RemoteRow({ Row }: { Row: RowComponent }) {
@@ -68,7 +68,7 @@ export function RemoteRow({ Row }: { Row: RowComponent }) {
     run(async () => {
       const kept = await gitTokenSave(url, given.secret, given.username);
       setToken(null);
-      toast(kept.remembered ? `Token saved for ${httpsOrigin(url)}` : "Token works. This computer has no keychain KastenFlow can use, so it lasts until KastenFlow quits");
+      toast(kept.remembered ? `Token saved for ${httpsOrigin(url)}` : `Token works. ${NO_KEYCHAIN}`);
     });
 
   return (

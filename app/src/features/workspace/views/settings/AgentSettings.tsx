@@ -178,7 +178,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
         setTimeout(() => setCopied(false), 1500);
       }}
     >
-      {copied ? "Copied" : label}
+      <Words room={label}>{copied ? "Copied" : label}</Words>
     </Button>
   );
 }

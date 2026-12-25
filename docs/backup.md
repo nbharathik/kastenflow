@@ -254,7 +254,7 @@ finds that the copy there no longer holds what it sent before (for example
 someone reset it), it **stops backing up** rather than guess, and says so. You
 can then:
 
-- **Save this computer's full history to a safety branch** (a new branch named
+- **Save my full history as a copy there** (a new branch named
   `kasten/recovered-` and today's date, with your whole history), or
 - **Carry on with the backup as it is now.**
 

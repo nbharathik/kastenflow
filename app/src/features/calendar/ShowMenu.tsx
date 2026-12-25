@@ -1,10 +1,11 @@
-// The header's Show menu: which kinds of things the Calendar puts on its
+// The Show menu in the calendar's row: which kinds of things the Calendar puts on its
 // days, and which subscribed calendars. Each is a switch that keeps the menu
 // open; Settings has the same.
 
 import { useRef, useState } from "react";
 
 import { useWorkspace } from "../workspace/store";
+import { Button } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
 import { Popup } from "../pages/page/Popup";
 import { usePrefs } from "../workspace/prefs";
@@ -25,19 +26,14 @@ export function ShowMenu() {
       .catch((error: unknown) => useWorkspace.getState().toast(error instanceof Error ? error.message : String(error), "failed"));
   return (
     <span className="relative inline-flex">
-      <button
-        ref={button}
-        type="button"
-        className="kasten-cal-today kasten-cal-show"
-        aria-expanded={open}
-        aria-haspopup="true"
-        title="What the calendar shows"
-        onClick={() => setOpen((o) => !o)}
-      >
-        <Icon name="eye" className="size-4" />
-        Show
-        {hidden > 0 && <span className="kasten-cal-show-count" aria-label={`${hidden} hidden`}>{hidden}</span>}
-      </button>
+      <Button ref={button} tone="quiet" icon="eye" aria-expanded={open} aria-haspopup="true" title="What the calendar shows" onClick={() => setOpen((o) => !o)}>
+        <span className="kasten-cal-show-word">Show</span>
+        {hidden > 0 && (
+          <span className="kasten-cal-show-count" aria-label={`${hidden} hidden`}>
+            {hidden}
+          </span>
+        )}
+      </Button>
       {open && (
         <Popup label="Show on the calendar" anchor={button} onClose={() => setOpen(false)} className="kasten-cal-showmenu">
           <p className="kasten-cal-showmenu-head">Show on the calendar</p>

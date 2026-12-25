@@ -1,13 +1,13 @@
 # MCP tools
 
 These are the tools KastenFlow's MCP server offers to agents such as Claude Code, Codex and
-the in-app chat (see [Connect AI agents](guide.md#connect-ai-agents)). Every tool goes through
+the in-app chat (see [Connect AI agents](agents.md#connect-ai-agents)). Every tool goes through
 the same rules as the app: locked pages are read-only, large removals wait for your
 review, nothing is permanently deleted, and what an agent does can be undone (see [Agent
 modes](agents.md)).
 
-The list below was taken from the tools the server registers: **113 tools** for notes, tags,
-boards, diagrams, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
+The list below was taken from the tools the server registers: **115 tools** for notes, tags,
+boards, diagrams, animations, LaTeX, smart pages, Studios and skills, plus the slide deck tools at the end. In the
 **Changes?** column, *no* means the tool only looks. When a plugin ([Plugins](plugins.md)) is
 off, its tools are not offered: the diagram tools need draw.io, the LaTeX tools need the LaTeX
 plugin, and the smart page tools need Smart pages, which is off until you turn it on. An agent
@@ -32,6 +32,7 @@ when it needs them (see [Few tools first](#few-tools-first)).
 - [LaTeX](#latex)
 - [Smart pages](#smart-pages)
 - [Studios](#studios)
+- [Animations](#animations)
 - [Skills, styles and memory](#skills-styles-and-memory)
 - [Slide decks](#slide-decks)
 
@@ -152,7 +153,7 @@ have selected in the app right now.
 
 | Tool | Changes? | What it does |
 | --- | --- | --- |
-| `search` | no | Ranked full-text search with snippets; filters by tag, project, type and date, and `on:`, `created:`, `updated:` and `under:` in the query. |
+| `search` | no | Ranked full-text search with snippets; filters by tag, project, type and date, and `on:`, `created:`, `updated:` and `under:` in the query. Words on boards and in diagrams are found too, after the notes, each with the id of the `node` that says them; `type` `board` or `diagram` keeps to those. |
 | `read_note` | no | A note: what it is, its properties and its Markdown, by id, title or path; optionally the notes linking to it. A long page comes in parts, cut at the end of a line, and each says how to get the next; `heading` reads one section. |
 | `list_notes` | no | Notes without their text, newest first, filtered by project, tag or type; with `excerpts`, the first words of each. |
 | `find_duplicates` | no | Notes that say the same, or almost, in the vault, in a project or like one note, the most alike first. |
@@ -215,6 +216,7 @@ have selected in the app right now.
 | `reorder_children` | yes | Sets the order a page's sub-pages are shown in. |
 | `split_page` | yes | Splits a page at its headings: each becomes a sub-page, and a link to it stays in its place. Footnotes and link definitions go to the page that uses them. |
 | `project_outline` | no | A whole project in one call: its state, its pages as a tree with their headings, and its boards, decks and diagrams. A long project comes in parts (`from`), or one page with those below it (`page`). |
+| `organise_project` | yes | Puts a whole project in order by one plan: merge, move, rename, nest, tag, split, link and more. It always waits, and you tick what you want. Without changes it says what simple rules found. |
 | `create_project` | yes | Starts a new project, empty or from a setup. |
 | `save_project_setup` | yes | Saves a project as a setup new projects can start from: its pages, and the whiteboards, decks and diagrams the agent names; waits for your review. |
 | `set_project_state` | yes | Sets a project's status, health, next action and review days, checked first. |
@@ -224,6 +226,9 @@ have selected in the app right now.
 | `set_view_order` | yes | Puts the rows of one view in the order you give. |
 | `create_template` | yes | Proposes a new template for pages or cards; always waits for review. |
 | `update_template` | yes | Proposes a new body for an existing template; always waits for review. |
+
+In an assistant that shows prompts (such as `/` in Claude Code), pick **Organise a project** and
+name the project: it reads the project and proposes the plan.
 
 ## Comments, saved searches and references
 
@@ -337,12 +342,20 @@ run" for exactly that code; a change to the code asks again. One tool, with a `k
 | --- | --- | --- |
 | `studio` | yes | `help` (the rules, the bridge and the style kit), `create` (a Studio from a starter), `files` (files with hashes, the manifest, what is wrong and the errors the page reported), `read` (one file), `write` (files whole, each against the hash that was read), `manifest` and `lint` (check the work). Nothing is deleted. Waits for review where you want to review changes; refused for a locked project. |
 
+## Animations
+
+A small program in a picture, for a page or a slide ([Animations](animations.md)). One tool, with an `action`:
+
+| Tool | Changes? | What it does |
+| --- | --- | --- |
+| `animation` | yes | `help` (how to write one, and finished examples), `make` (writes one and puts it on a page or a slide, as one change), `change` (small exact edits, or new code, inputs or words), `look` (its code, mistakes, steps and pictures, or one moment in full). The app runs the program and draws it once you press Allow to run; without that, or while the app is closed, the file is written with a plain picture and waits for you to press Play. |
+
 ## Skills, styles and memory
 
 Skills are pages you keep for your AI: how you want things done (a skill), how they should look and
 sound (a style) and what it should know about you (memory). They are pages tagged `#skill` with a
 Kind, what they are For, a Status and, if you like, a line **When to use**. You add them and switch
-them on and off on the [Skills page](guide.md#skills). An agent sees only the ones that are on: one
+them on and off on the [Skills page](agents.md#skills). An agent sees only the ones that are on: one
 that is switched off, or in the trash, is not listed and its text is not given.
 
 An agent is told to list them before it writes pages, slides or boards. It can get them in three ways:

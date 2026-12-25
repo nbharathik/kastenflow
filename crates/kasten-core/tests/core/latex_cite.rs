@@ -302,3 +302,84 @@ fn a_session_of_citations_is_taken_back_by_one_undo() {
     assert!(undone.conflict.is_none());
     assert_eq!(snapshot(t.vault.root()), before);
 }
+
+#[test]
+fn what_a_person_cites_is_kept_once_in_the_document() {
+    let (t, k, _) = open();
+    let me = kasten_core::history::Actor::Human;
+    let text = text_of(&t, MAIN);
+    let keys = [
+        KEY.to_owned(),
+        "nobody1999".to_owned(),
+        "devlin2019bert".to_owned(),
+    ];
+    let kept = k.keep_references(&me, ARTICLE, &keys, NOW).unwrap();
+    assert_eq!(kept.added.as_deref(), Some(BIB));
+    let found: Vec<String> = entries(&t, BIB).into_iter().map(|e| e.key).collect();
+    assert_eq!(found, [KEY, "devlin2019bert"]);
+    // Again: nothing to add, and the text is never touched.
+    let bib = text_of(&t, BIB);
+    assert_eq!(
+        k.keep_references(&me, ARTICLE, &keys, NOW).unwrap().added,
+        None
+    );
+    assert_eq!(text_of(&t, BIB), bib);
+    assert_eq!(text_of(&t, MAIN), text);
+}
+
+#[test]
+fn an_entry_goes_to_the_bibliography_the_document_loads() {
+    let (t, k, _) = open();
+    let me = kasten_core::history::Actor::Human;
+    let main =
+        text_of(&t, MAIN).replace("\\end{document}", "\\bibliography{refs}\n\\end{document}");
+    put(&t, MAIN, main.as_bytes());
+    let held = "@misc{mine,\n  title = {Mine},\n}\n";
+    put(&t, &format!("{ARTICLE}/refs.bib"), held.as_bytes());
+    let kept = k
+        .keep_references(&me, ARTICLE, &[KEY.to_owned()], NOW)
+        .unwrap();
+    assert!(kept.loads);
+    assert_eq!(kept.added, Some(format!("{ARTICLE}/refs.bib")));
+    assert!(text_of(&t, &format!("{ARTICLE}/refs.bib")).starts_with(held));
+    assert!(!exists(&t, BIB));
+}
+
+#[test]
+fn a_page_that_cites_is_sent_with_its_references() {
+    use kasten_core::latex::{Material, Template};
+    let (t, k, _) = open();
+    let me = kasten_core::history::Actor::Human;
+    let page = format!("See [@{KEY}].\n");
+    let sent = k
+        .send_to_new_latex_doc(
+            &me,
+            Material::Selection(&page),
+            "Cites",
+            Template::Article,
+            None,
+            NOW,
+        )
+        .unwrap();
+    k.keep_sent_references(&me, &sent, NOW).unwrap();
+    let text = text_of(&t, &sent.path);
+    let list = "\\bibliographystyle{plain}\n\\bibliography{references}\n\\end{document}\n";
+    assert!(text.ends_with(list), "{text}");
+    let bib = format!("{}/references.bib", sent.doc.folder);
+    assert_eq!(entries(&t, &bib).len(), 1);
+    // A second page goes before the references, which stay one list with one entry.
+    let again = k
+        .send_to_latex_doc(
+            &me,
+            Material::Selection(&format!("Again [@{KEY}].\n")),
+            &sent.path,
+            NOW,
+        )
+        .unwrap();
+    k.keep_sent_references(&me, &again, NOW).unwrap();
+    let text = text_of(&t, &sent.path);
+    assert!(text.ends_with(list), "{text}");
+    assert_eq!(text.matches("\\bibliography{").count(), 1);
+    assert!(text.find("Again").unwrap() < text.find("\\bibliographystyle").unwrap());
+    assert_eq!(entries(&t, &bib).len(), 1);
+}

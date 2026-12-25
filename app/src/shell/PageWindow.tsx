@@ -1,11 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { Suspense, lazy, useEffect } from "react";
 
+import { AloudHost } from "../features/aloud/AloudHost";
 import { useDiagramHost } from "../features/diagrams/host-store";
+import { SlideAsksHost } from "../features/slides/find/SlideAsksHost";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { flushBeforeLeaving } from "../features/workspace/page/open-page";
-import { writeWaiting } from "../features/workspace/page/before-exit";
+import { answerForWindow, writeWaiting } from "../features/workspace/page/before-exit";
 import { notSavedWords } from "../features/workspace/page/not-saved";
 import { writeUnsavedNow } from "../features/workspace/page/unsaved";
 import { PaneContext } from "../features/workspace/pane-context";
@@ -15,6 +16,7 @@ import { goSteps, stepBack } from "../features/workspace/step";
 import { activeTab, focusedPane } from "../features/workspace/tabs";
 import { connectVault, type Connection } from "../features/workspace/vault";
 import { inTauri } from "../lib/api";
+import { listenHere } from "../lib/listen-here";
 import { usePlugins } from "../plugins/registry";
 import { IconButton } from "../ui/Button";
 import { Tooltips } from "../ui/Tooltips";
@@ -54,8 +56,12 @@ function useWriteThenClose(): void {
       window.addEventListener("pagehide", hide);
       return () => window.removeEventListener("pagehide", hide);
     }
-    const listening = listen("kasten://page-closing", () => void writeThenClose());
-    return () => void listening.then((stop) => stop(), () => {});
+    const listening = listenHere("kasten://page-closing", () => void writeThenClose());
+    const stopAnswering = answerForWindow();
+    return () => {
+      stopAnswering();
+      void listening.then((stop) => stop(), () => {});
+    };
   }, []);
 }
 
@@ -135,7 +141,9 @@ export function PageWindow({ place, connect = connectVault }: { place: Place; co
           <DiagramHost />
         </Suspense>
       )}
+      <SlideAsksHost />
       <Toasts />
+      <AloudHost />
       <Announcer />
       <Tooltips />
     </div>

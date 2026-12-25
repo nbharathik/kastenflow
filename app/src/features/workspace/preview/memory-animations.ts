@@ -4,7 +4,7 @@
 import { type AnimationEdit, type AnimationFile, drawnFrom, editAnimation, EXTENSION, isAnimationPath, readAnimation, writeAnimation } from "@kasten-slides/animation/file";
 
 import type { AnimationDoc, AnimationInfo, AnimationOps, NewAnimation } from "../../../lib/vault/animation-types";
-import type { NoteFile, Trashed } from "../../../lib/vault/types";
+import type { AssetUsage, NoteFile, Trashed } from "../../../lib/vault/types";
 import { MemoryPictures } from "./memory-pictures";
 import { sha256Hex } from "./sha256";
 import { contentHash } from "./vault-text";
@@ -46,6 +46,14 @@ export class MemoryAnimations extends MemoryPictures implements AnimationOps {
       out.push({ path, title, description: description ?? null, width: file.width, height: file.height, steps: steps ?? [], inputs: inputs ?? [], drawn: still?.of === (await drawnFrom(file)) });
     }
     return out.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  /** An animation uses the files its inputs name. */
+  override async assetsUsage(): Promise<Record<string, AssetUsage>> {
+    const out = await super.assetsUsage();
+    for (const { path, title, inputs } of await this.animations())
+      for (const file of new Set(inputs.flatMap((input) => input.asset ?? []))) ((out[file] ??= { notes: [], boards: [], decks: [] }).animations ??= []).push({ path, title });
+    return out;
   }
 
   async animation(path: string): Promise<AnimationDoc> {
@@ -91,6 +99,11 @@ export class MemoryAnimations extends MemoryPictures implements AnimationOps {
 
   async animationKnown(codeHash: string): Promise<boolean> {
     return this.known.has(codeHash);
+  }
+
+  async animationsToDraw(): Promise<string[]> {
+    // No agent writes here.
+    return [];
   }
 
   async allowAnimation(codeHash: string): Promise<void> {

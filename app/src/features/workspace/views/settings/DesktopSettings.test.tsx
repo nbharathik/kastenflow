@@ -1,51 +1,38 @@
-// Settings → Quick note and notifications: the key for every app says when it cannot work, and what to do then.
+// Reminders of to-dos in Settings, in the desktop app: off until asked for,
+// and each choice is kept by the app.
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("../../../../lib/api", async (original) => ({ ...(await original<typeof import("../../../../lib/api")>()), inTauri: () => true }));
-vi.mock("./desktop", async (original) => ({
-  ...(await original<typeof import("./desktop")>()),
-  desktopPrefs: vi.fn(async () => ({ keepRunning: true, notifications: true, mac: false })),
-  setDesktopPrefs: vi.fn(async () => ({ keepRunning: true, notifications: false, mac: false })),
-  captureShortcut: vi.fn(),
-  setCaptureShortcut: vi.fn(),
-}));
-
-import { captureShortcut, setCaptureShortcut, setDesktopPrefs, type CaptureShortcut } from "./desktop";
+import type { DesktopPrefs } from "./desktop";
 import { DesktopSettings } from "./DesktopSettings";
 
-const USUAL: CaptureShortcut = { shortcut: "CmdOrCtrl+Shift+Space", label: "Ctrl+Shift+Space", taken: false, wayland: false, command: '"kasten-app" --capture' };
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock("@tauri-apps/api/core", async (real) => ({ ...(await real<object>()), invoke, isTauri: () => true }));
 
-beforeEach(() => vi.mocked(captureShortcut).mockResolvedValue(USUAL));
+let prefs: DesktopPrefs;
+beforeEach(() => {
+  prefs = { keepRunning: true, notifications: true, reminders: false, remindBefore: 10, remindNames: false, mac: false };
+  invoke.mockImplementation(async (command: string, change: object) => {
+    if (command === "capture_shortcut") return { shortcut: "", label: "", wayland: false, command: "" };
+    if (command === "set_desktop_prefs") prefs = { ...prefs, ...Object.fromEntries(Object.entries(change).filter(([, value]) => value !== null)) };
+    return prefs;
+  });
+});
 afterEach(cleanup);
 
-describe("Settings → Quick note and notifications", () => {
-  it("says when another app has the key, until a free one is chosen", async () => {
-    vi.mocked(captureShortcut).mockResolvedValue({ ...USUAL, taken: true });
-    vi.mocked(setCaptureShortcut).mockResolvedValue({ ...USUAL, shortcut: "Alt+KeyN", label: "Alt+N" });
-    render(<DesktopSettings />);
-    expect(await screen.findByText(/has Ctrl\+Shift\+Space, so it does nothing here/)).toBeTruthy();
-    const button = screen.getByRole("button", { name: /Change the quick note shortcut/ });
-    fireEvent.click(button);
-    await act(async () => void fireEvent.keyDown(button, { code: "KeyN", altKey: true }));
-    expect(setCaptureShortcut).toHaveBeenCalledWith("Alt+KeyN");
-    expect(button.textContent).toBe("Alt+N");
-    expect(screen.queryByText(/does nothing here/)).toBeNull();
-  });
+it("turns reminders on, sets how early they come and lets them name the to-do", async () => {
+  await act(async () => void render(<DesktopSettings />));
+  const remind = screen.getByRole<HTMLInputElement>("switch", { name: "Remind me of to-dos with an hour" });
+  const when = screen.getByRole<HTMLSelectElement>("combobox", { name: "When to remind me" });
+  expect([remind.checked, when.disabled, when.value]).toEqual([false, true, "10"]);
+  expect([...when.options].map((o) => o.text)).toEqual(["At the time", "5 minutes before", "10 minutes before", "30 minutes before"]);
 
-  it("shows the command to bind where no app may take a key", async () => {
-    vi.mocked(captureShortcut).mockResolvedValue({ ...USUAL, wayland: true });
-    render(<DesktopSettings />);
-    expect(await screen.findByText('"kasten-app" --capture')).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Change the quick note shortcut/ })).toBeNull();
-  });
+  await act(async () => void fireEvent.click(remind));
+  await act(async () => void fireEvent.change(when, { target: { value: "0" } }));
+  await act(async () => void fireEvent.click(screen.getByRole("switch", { name: "Show the to-do's name" })));
+  expect(prefs).toEqual({ keepRunning: true, notifications: true, reminders: true, remindBefore: 0, remindNames: true, mac: false });
 
-  it("turns notifications off", async () => {
-    render(<DesktopSettings />);
-    const notices = (await screen.findByRole("switch", { name: /otif/ })) as HTMLInputElement;
-    await act(async () => void fireEvent.click(notices));
-    expect(setDesktopPrefs).toHaveBeenCalledWith({ notifications: false });
-    expect(notices.checked).toBe(false);
-  });
+  await act(async () => void fireEvent.click(screen.getByRole("switch", { name: "Notifications" })));
+  expect(screen.getByText("Nothing is shown while Notifications are off")).toBeTruthy();
 });

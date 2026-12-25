@@ -5,9 +5,12 @@
 // row has a palette command (PALETTE_IDS).
 
 import { said } from "../lib/said";
+import { canReadAloud } from "../features/aloud/local-voices";
+import { readAloud } from "../features/aloud/registry";
 import { askAboutPage } from "../features/chat/ask-page";
 import { foldAllSections } from "../features/pages/editor/sections/registry";
 import { presentThisPage, sectionsToDeck, showSmartSide, toggleSmartLayout, toggleSmartPage } from "../features/pages/present/actions";
+import { organiseItems } from "../features/organise/menu";
 import { hasSkillTag, toggleSkill } from "../features/skills/page";
 import { homeItem, saveSetupItem, smartProjectItems, talkItem, templateItems } from "../features/projects/home-menu";
 import { movePageToTrash } from "../features/projects/trash/request";
@@ -101,12 +104,15 @@ export const PALETTE_IDS: Record<string, string> = {
   "Change the template for new pages…": "project-template",
   "New pages start blank": "project-template",
   "Save as a setup…": "save-project-setup",
+  "Tidy this project…": "project-tidy",
+  "Organise with AI…": "project-organise",
   "Use the vault's choice": "project-smart-vault",
   "On in this project": "project-smart-on",
   "Off in this project": "project-smart-off",
   "Hide project home": "project-home",
   "Show project home": "project-home",
   "Ask AI about this page": "ask-page",
+  "Read this page aloud": "read-page-aloud",
   "Use as an AI skill": "page-skill",
   "Stop using as a skill": "page-skill",
   "Move to Trash": "trash-page",
@@ -245,9 +251,10 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     "divider",
     { label: "View", icon: icon("code"), submenu: view },
     { label: "Present & export", icon: icon("present"), submenu: present },
-    ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [talkItem(note), homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
+    ...(note.kind === "project" ? [{ label: "Project", icon: icon("folder"), submenu: [...organiseItems(note), talkItem(note), homeItem(note), ...templateItems(note), ...smartProjectItems(note), saveSetupItem(note.project)] as MenuEntry[] }] : []),
     "divider",
     { label: "Ask AI about this page", icon: icon("sparkle"), hint: keyHint("chat-dock"), onSelect: () => void askAboutPage(note) },
+    ...(canReadAloud() ? [{ label: "Read this page aloud", icon: icon("aloud"), onSelect: () => readAloud("start") }] : []),
     ...(own ? [skillItem(note)] : []),
     { foot: [{ label: "Move to Trash", icon: icon("trash"), danger: true, onSelect: () => movePageToTrash(note) }] },
   ];

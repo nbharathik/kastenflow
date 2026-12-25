@@ -10,7 +10,7 @@ import type { BackUpNow, BackupStatus } from "../../lib/vault/backup-types";
 import type { VaultStatus } from "../../lib/vault/types";
 import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
-import { githubPage, sayBackUpNow } from "./back-up-now";
+import { githubPage, runBackUpNow, sayBackUpNow } from "./back-up-now";
 import { hasUnsavedEdits, lookOnce, tellLook } from "./look";
 import { popoverView } from "./popover-model";
 import { WHEN, whenOf } from "./schedule";
@@ -86,7 +86,7 @@ describe("what the popover says", () => {
     expect(screen.getByRole("button", { name: "Make it private" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "I want a public backup" })).toBeTruthy();
     expect(screen.getByText(LOST_WHY)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /separate copy on GitHub/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save my full history as a copy there" })).toBeTruthy();
   });
 
   it("carries on with the backup as it is now, from the lost-history state", async () => {
@@ -133,9 +133,50 @@ describe("Back up now always answers", () => {
     expect(toast).toHaveBeenCalledWith("Everything is up to date", undefined);
   });
 
-  it("finds the web page of a GitHub backup", () => {
-    expect(githubPage("https://github.com/ada/notes.git")).toBe("https://github.com/ada/notes");
-    expect(githubPage("https://gitlab.com/ada/notes.git")).toBeNull();
+  it("writes the backup file too, where a folder is set, and says so when that is the only backup", async () => {
+    const toast = vi.fn();
+    useWorkspace.setState({ toast });
+    const { refresh } = useVaultStatus.getState();
+    useVaultStatus.setState({ refresh: async () => {}, status: { ...vault({ state: "off" }), remote: null, backupFolder: "/disk" } });
+    let written = true;
+    let remote: BackUpNow = { answer: "not", reason: { kind: "noBackup" } };
+    invoke.mockImplementation(async (name: string) => {
+      if (name === "backup_file_now") return { path: "x", head: "h", written, bytes: 1, removed: [], kept: [] };
+      return name === "backup_now" ? remote : undefined;
+    });
+    await runBackUpNow();
+    expect(toast).toHaveBeenLastCalledWith("Backed up: a new backup file is in your folder.", undefined);
+    written = false;
+    await runBackUpNow();
+    expect(toast.mock.lastCall![0]).toContain("newest backup file already has every change");
+    remote = { answer: "done", sent: 2 };
+    await runBackUpNow();
+    expect(toast).toHaveBeenLastCalledWith("Backed up: 2 changes sent.", undefined);
+    expect(invoke.mock.calls.filter(([name]) => name === "backup_file_now")).toHaveLength(3);
+    invoke.mockImplementation(async (name: string) => {
+      if (name === "backup_file_now") throw "The disk is full";
+      return name === "backup_now" ? remote : undefined;
+    });
+    await runBackUpNow();
+    expect(toast).toHaveBeenLastCalledWith("The backup file could not be written: The disk is full", expect.objectContaining({ failed: true }));
+    useVaultStatus.setState({ refresh });
+  });
+
+  it("finds the web page of a GitHub backup, however its address is spelled", () => {
+    for (const address of ["https://github.com/Ada/notes.git", "https://github.com/Ada/notes/", "git@github.com:Ada/notes.git", "ssh://git@github.com/Ada/notes.git", "ssh://git@ssh.github.com:443/Ada/notes.git", "HTTPS://GitHub.com/Ada/notes", "https://www.github.com/Ada/notes.git"]) {
+      expect(githubPage(address), address).toBe("https://github.com/Ada/notes");
+    }
+    for (const address of ["https://gitlab.com/ada/notes.git", "https://github.com.evil.example/ada/notes.git", "https://github.com@evil.example/ada/notes.git", "git@evil.example:github.com/ada/notes.git", "https://notgithub.com/ada/notes.git", "https://github.com/ada", "/local/path.git"]) {
+      expect(githubPage(address), address).toBeNull();
+    }
+  });
+
+  it("offers the choice about a public repository at an SSH address too", () => {
+    useVaultStatus.setState({ status: { ...vault({ state: "unconfirmed" }), remote: "git@github.com:ada/notes.git" } });
+    useBackupStatus.setState({ status: backup({ visibility: "public", paused: true }) });
+    render(<StatusPopover anchor={{ current: null }} onClose={() => {}} />);
+    expect(screen.getByRole("button", { name: "Make it private" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open on GitHub" })).toBeTruthy();
   });
 });
 

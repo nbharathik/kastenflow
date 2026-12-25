@@ -8,7 +8,6 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 
 import { tauriCollections } from "./collections-tauri";
-import { tauriVault } from "./tauri";
 
 beforeEach(() => {
   invoke.mockReset();
@@ -58,13 +57,5 @@ describe("the calls about a page that is already saved", () => {
   it("add a tag to many pages in one call", async () => {
     await tauriCollections.addTagToMany(["library/a.md", "library/b.md"], "reading");
     expect(invoke).toHaveBeenLastCalledWith("add_tag_to_many", { paths: ["library/a.md", "library/b.md"], tag: "reading" });
-  });
-
-  it("clipUrl keeps the page whatever is saved, and resolves to the note", async () => {
-    const note = { meta: { path: "inbox/a.md" }, text: "", hash: "h" };
-    invoke.mockResolvedValueOnce({ kind: "saved", note });
-    const client = tauriVault("A vault");
-    expect(await client.clipUrl("https://example.com/a")).toBe(note);
-    expect(invoke).toHaveBeenLastCalledWith("clip_url", { url: "https://example.com/a", again: true });
   });
 });

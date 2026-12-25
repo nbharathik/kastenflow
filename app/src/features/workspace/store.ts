@@ -30,6 +30,7 @@ import * as tabs from "./tabs";
 import { findByTitle, noteAt } from "./tree";
 import { forgetSteps, offered, type Say } from "./undo";
 import { keepYesterday } from "./earlier";
+import { worked } from "./worked";
 import { openVaultWindow, ownShare, readLists } from "./vault-window";
 import { withDrafts } from "./with-drafts";
 import { withSaves } from "./with-saves";
@@ -47,6 +48,9 @@ const JOURNAL_DAY = /^journal\/\d{4}\/\d{4}-\d{2}-\d{2}\.md$/;
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 let nextToast = 1;
+
+/** What keeps the lists the same on every computer, once it is loaded: not before the first screen. */
+let desk: typeof import("./desk") | undefined;
 
 export const useWorkspace = create<WorkspaceState>()((set, get) => {
   /** Runs a vault call, showing its error instead of throwing. `say` hears it where an undo runs the call (undo.ts); `again` is
@@ -122,7 +126,14 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       // What could be undone belongs to the vault that was open.
       forgetSteps();
       set({ client, problem: problem ?? null, choosing: Boolean(choose), ready: false });
-      const { kept, fresh } = client ? openVaultWindow(client.label) : { kept: null, fresh: false };
+      desk?.leaveDesk();
+      // The list is asked for at once: the vault says its id meanwhile.
+      const listed = client ? get().refresh() : null;
+      const id = client ? await client.vaultId().catch(() => null) : null;
+      if (get().client !== client) return;
+      const { kept, fresh } = client ? openVaultWindow(client.label, id) : { kept: null, fresh: false };
+      // What was worked on in it, for the first frame of Home.
+      if (client) worked();
       if (kept) {
         const { layout, stack, stackOpen } = readLayout(kept);
         // Someone may have gone somewhere while the vault was opening: that stays in front.
@@ -133,11 +144,17 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       performance.clearMarks?.("kasten:connected");
       performance.clearMarks?.("kasten:listed");
       performance.mark?.("kasten:connected");
-      if (client) await get().refresh();
+      await listed;
       performance.mark?.("kasten:listed");
       if (kept) keepYesterday(get().layout, get().notes, true);
       const lists = fresh ? ownShare(get().notes) : null;
       if (lists) usePrefs.getState().set(lists);
+      if (client)
+        void import("./desk").then((loaded) => {
+          desk = loaded;
+          // Another vault may have opened while it loaded.
+          if (get().client === client) return desk.openDesk(client, get().toast);
+        });
       if (client) reportStartup();
       // Tabs and stack cards for notes that are gone (deleted meanwhile) close.
       if (client) {
@@ -194,6 +211,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     },
 
     async filesChanged(paths) {
+      if (paths.length > 200 || paths.includes(".kasten/desk.json")) void desk?.followDesk();
       // A big change (a pull, a bulk edit) or a folder moved as a whole
       // (reported without its files) reloads everything at once.
       const folder = paths.some((p) => !/\.[a-z0-9]+$/i.test(p.slice(p.lastIndexOf("/") + 1)));

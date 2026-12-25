@@ -17,6 +17,10 @@ import { keepUnsaved, keepWords } from "./unsaved";
 export interface PageView extends PageSpot {
   /** Where the caret was put; null when nobody has clicked or written in the text. */
   caret: number | null;
+  /** The heading the caret is under. */
+  heading?: string | null;
+  /** The words of the line the caret is in. */
+  line?: string | null;
   /** The text gets the focus back with the caret, unless something else has it by then. */
   focused?: boolean;
 }

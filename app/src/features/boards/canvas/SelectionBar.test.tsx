@@ -70,7 +70,7 @@ describe("what the selection's bar offers", () => {
     expect(barActions([node({ kind: "group", label: "Ideas" })])).toEqual(["colour", "fold", "ungroup", "more"]);
     expect(barActions([node({ kind: "file", file: "a.md" })])).toEqual(["colour", "size", "open", "remove", "more"]);
     expect(barActions([node({ kind: "file", file: "a.md", missing: true })])).toEqual(["colour", "group", "remove", "more"]);
-    expect(barActions([node({ text: "A sticky" })])).toEqual(["colour", "group", "remove", "more"]);
+    expect(barActions([node({ text: "A sticky" })])).toEqual(["colour", "group", "note", "remove", "more"]);
     expect(barActions([node({ shape: "ellipse" })])).toEqual(["colour", "group", "remove", "more"]);
     expect(barActions([node({ kind: "link", url: "https://example.com" })])).toEqual(["colour", "group", "remove", "more"]);
     expect(barActions([node({ id: "a" }), node({ id: "b" })])).toEqual(["colour", "align", "group", "remove", "more"]);
@@ -98,11 +98,11 @@ describe("the bar over a section", () => {
     const selection = await bar();
     // The dot, fold, ungroup and More: four buttons, no swatches.
     expect(names(selection)).toEqual(["Colour: none", "Fold section", "Ungroup section", "More"]);
-    expect(within(selection).queryByRole("group", { name: "Colour" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Colour" })).toBeNull();
     expect(selection.querySelectorAll(".kasten-board-swatch")).toHaveLength(0);
 
     fireEvent.click(within(selection).getByRole("button", { name: "Colour: none" }));
-    const swatches = within(selection).getByRole("group", { name: "Colour" });
+    const swatches = screen.getByRole("group", { name: "Colour" });
     // None and the nine.
     expect(within(swatches).getAllByRole("button")).toHaveLength(10);
     expect(within(swatches).getByRole("button", { name: "No colour" }).getAttribute("aria-pressed")).toBe("true");
@@ -110,7 +110,7 @@ describe("the bar over a section", () => {
     await act(async () => fireEvent.click(within(swatches).getByRole("button", { name: "Green" })));
     await waitFor(async () => expect(await colourOf("g")).toBe("4"));
     // Chosen, it closes and the dot shows the colour.
-    await waitFor(() => expect(within(selection).queryByRole("group", { name: "Colour" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Colour" })).toBeNull());
     expect(within(selection).getByRole("button", { name: "Colour: Green" })).toBeTruthy();
   });
 
@@ -120,13 +120,13 @@ describe("the bar over a section", () => {
     const selection = await bar();
     const dot = within(selection).getByRole("button", { name: "Colour: none" });
     fireEvent.click(dot);
-    const first = within(selection).getByRole("button", { name: "No colour" });
+    const first = screen.getByRole("button", { name: "No colour" });
     await waitFor(() => expect(document.activeElement).toBe(first));
     // Along the swatches with the arrows.
     fireEvent.keyDown(first, { key: "ArrowRight" });
     expect(document.activeElement!.getAttribute("aria-label")).toBe("Red");
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    expect(within(selection).queryByRole("group", { name: "Colour" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Colour" })).toBeNull();
     expect(document.activeElement).toBe(dot);
     expect(node("g").classList.contains("selected")).toBe(true);
   });
@@ -136,14 +136,14 @@ describe("the bar over a section", () => {
     await choose("g");
     const selection = await bar();
     fireEvent.click(within(selection).getByRole("button", { name: "Colour: none" }));
-    const first = within(selection).getByRole("button", { name: "No colour" });
+    const first = screen.getByRole("button", { name: "No colour" });
     const before = (await vault.board(MAIN)).nodes.find((n) => n.id === "g")!;
     // An arrow goes along the swatches (and round), not on to the board to nudge the section.
     fireEvent.keyDown(first, { key: "ArrowDown" });
     expect(document.activeElement!.getAttribute("aria-label")).toBe("Red");
     await act(async () => fireEvent.keyDown(document.activeElement!, { key: "3" }));
     await waitFor(async () => expect(await colourOf("g")).toBe("3"));
-    expect(within(selection).queryByRole("group", { name: "Colour" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Colour" })).toBeNull();
     const after = (await vault.board(MAIN)).nodes.find((n) => n.id === "g")!;
     expect([after.x, after.y]).toEqual([before.x, before.y]);
   });
@@ -163,7 +163,7 @@ describe("the bar over other things", () => {
   it("offers a card its size and a way to open it, and a sticky only the few that fit", async () => {
     const { choose } = await open();
     await choose("c1");
-    expect(names(await bar())).toEqual(["Colour: none", "Card size", "Open in the side stack", "Remove from board", "More"]);
+    expect(names(await bar())).toEqual(["Colour: none", "Card size", "Open beside the board", "Remove from board", "More"]);
     // Its size is a small menu, not a row of buttons.
     fireEvent.click(within(await bar()).getByRole("button", { name: "Card size" }));
     const sizes = screen.getByRole("menu", { name: "Card size" });
@@ -172,7 +172,7 @@ describe("the bar over other things", () => {
     await waitFor(async () => expect((await vault.board(MAIN)).nodes.find((n) => n.id === "c1")?.size).toBe("title"));
 
     await choose("s1");
-    await waitFor(() => expect(names(screen.getByRole("toolbar", { name: "Selection" }))).toEqual(["Colour: none", "Wrap in a section", "Remove from board", "More"]));
+    await waitFor(() => expect(names(screen.getByRole("toolbar", { name: "Selection" }))).toEqual(["Colour: none", "Wrap in a section", "Turn into a note", "Remove from board", "More"]));
   });
 
   it("shows the colour a thing has, and a dashed dot for several different ones", async () => {
@@ -182,8 +182,8 @@ describe("the bar over other things", () => {
     fireEvent.keyDown(board, { key: "a", ctrlKey: true });
     await waitFor(() => expect(within(screen.getByRole("toolbar", { name: "Selection" })).getByRole("button", { name: "Colour: mixed" })).toBeTruthy());
     expect(view.container.querySelector(".kasten-dot.is-mixed")).toBeTruthy();
-    // Several things: the dot, align, wrap, remove and More.
-    expect(names(screen.getByRole("toolbar", { name: "Selection" }))).toEqual(["Colour: mixed", "Align and arrange", "Wrap in a section", "Remove from board", "More"]);
+    // Several things: the dot, align, wrap, turn into notes, remove and More.
+    expect(names(screen.getByRole("toolbar", { name: "Selection" }))).toEqual(["Colour: mixed", "Align and arrange", "Wrap in a section", "Turn into notes", "Remove from board", "More"]);
   });
 
   it("locks a node against assistants from the board's menu, shows the lock, and unlocks it again", async () => {
@@ -261,7 +261,7 @@ describe("a connection's bar", () => {
     expect(selection.querySelectorAll(".kasten-board-swatch")).toHaveLength(0);
     expect(names(selection)).toEqual(["Colour: none", "Arrow at the end", "Curved line", "Dashed", "Edit label", "Delete connection"]);
     fireEvent.click(within(selection).getByRole("button", { name: "Colour: none" }));
-    await act(async () => fireEvent.click(within(selection).getByRole("button", { name: "Purple" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Purple" })));
     await waitFor(async () => expect((await vault.board(MAIN)).edges[0]?.color).toBe("6"));
   });
 });

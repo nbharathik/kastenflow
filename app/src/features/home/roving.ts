@@ -12,7 +12,8 @@ export function rovers(root: HTMLElement): HTMLElement[] {
 
 export function roveKeys(event: KeyboardEvent<HTMLElement>): void {
   const target = event.target as HTMLElement;
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  // Home has the keys of all its parts together (home-keys.ts).
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
   if (target.matches("input:not([type='checkbox']), textarea, select, [contenteditable='true']")) return;
   // A row of side-by-side controls (the week) answers to Left and Right instead.
   const [next, prev] = event.currentTarget.hasAttribute("data-rove-across") ? ["ArrowRight", "ArrowLeft"] : ["ArrowDown", "ArrowUp"];
@@ -26,4 +27,16 @@ export function roveKeys(event: KeyboardEvent<HTMLElement>): void {
   const to = key === "Home" ? 0 : key === "End" ? all.length - 1 : Math.min(all.length - 1, Math.max(0, at + (key === next ? 1 : -1)));
   event.preventDefault();
   all[to]?.focus();
+}
+
+/** Goes from the line at the top of Home into the first list under it that can take the keys. False when there is none. */
+export function intoLists(from: HTMLElement): boolean {
+  const first = from.closest(".kasten-home")?.querySelectorAll<HTMLElement>(".kasten-home-body [data-list-keys], .kasten-home-body [data-rove]") ?? [];
+  for (const el of first) {
+    // A list of its own has its keys on itself; it has a row to stand on or is passed by.
+    if (el.closest("[inert]") || (el.hasAttribute("data-list-keys") && !el.querySelector("[data-row]"))) continue;
+    el.focus();
+    return true;
+  }
+  return false;
 }

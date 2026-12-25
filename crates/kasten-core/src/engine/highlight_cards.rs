@@ -5,6 +5,7 @@
 
 use super::annotations::highlights::read_highlights;
 use super::create::make_noted;
+use super::source_notes::plain;
 use super::sources::{check_source, read_sidecar, stem, write_sidecar};
 use super::{Change, Kasten};
 use crate::atomic::write_atomic;
@@ -33,8 +34,9 @@ fn card_title(text: &str) -> String {
     }
 }
 
-/// The quote on one line, escaped so it stays plain text in a blockquote.
-pub(super) fn quoted(text: &str) -> String {
+/// The quote as cards were first written with it, before every mark in it was
+/// escaped: a card made then is still found by this line.
+pub(super) fn quoted_before(text: &str) -> String {
     let line = one_line(text).replace("[[", "\\[[");
     let starts_block = line.starts_with(['#', '>', '-', '+', '*', '='])
         || line.split_once(['.', ')']).is_some_and(|(n, _)| {
@@ -50,7 +52,7 @@ pub(super) fn quoted(text: &str) -> String {
 /// The card's body: the quote, the comment, and a link back to the spot,
 /// relative to the card's folder as links to files are.
 fn card_body(h: &Highlight, title: &str, source: &str, card: &str, eol: &str) -> String {
-    let mut parts = vec![format!("> {}", quoted(&h.text))];
+    let mut parts = vec![format!("> {}", plain(&h.text))];
     if let Some(comment) = h
         .comment
         .as_deref()
@@ -85,7 +87,7 @@ fn new_card(text: &str, date: &str) -> NewNote {
 /// The body of a card for a highlight on a page: the quote, the comment, and
 /// a link to the page (`[[target|shown]]`), which renames and moves keep.
 fn text_card_body(h: &TextHighlight, link: &(String, Option<String>), eol: &str) -> String {
-    let mut parts = vec![format!("> {}", quoted(&h.anchor.quote))];
+    let mut parts = vec![format!("> {}", plain(&h.anchor.quote))];
     if let Some(comment) = h
         .comment
         .as_deref()
@@ -268,11 +270,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn quotes_stay_plain_text() {
-        assert_eq!(quoted("# Results\nshow"), "\\# Results show");
-        assert_eq!(quoted("1. First"), "\\1. First");
-        assert_eq!(quoted("2026 was a year."), "2026 was a year.");
-        assert_eq!(quoted("See [[Other]]"), "See \\[[Other]]");
+    fn a_quote_reads_on_its_card_as_it_was_printed() {
+        assert_eq!(plain("1. First"), "1\\. First");
+        assert_eq!(plain("p* < 0.05 and q*"), "p\\* \\< 0.05 and q\\*");
+        assert_eq!(
+            plain("$x_1$ ~~or~~ #one"),
+            "\\$x\\_1\\$ \\~\\~or\\~\\~ \\#one"
+        );
     }
 
     #[test]

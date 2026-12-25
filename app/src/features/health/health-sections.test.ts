@@ -147,6 +147,13 @@ describe("the health page's sections", () => {
     expect(backup.issues.at(-1)!.detail).toContain("Another program holds it.");
   });
 
+  it("says which pages the person's own .gitignore keeps out, without a warning", () => {
+    const sync = section(sectionsOf(input({ health: report({ keptOut: ["private/diary.md"] }) })), "backup");
+    expect(sync.level).toBe("info");
+    expect(sync.summary).toContain("Your .gitignore keeps 1 page out");
+    expect(sync.issues.at(-1)).toMatchObject({ go: { path: "private/diary.md" } });
+  });
+
   it("names what is too big for GitHub, and what to do about it", () => {
     const backup = { skipped: [{ path: "library/talk.mp4", size: 200 * 1024 * 1024, since: "" }] } as unknown as HealthInput["backup"];
     const sync = section(sectionsOf(input({ backup })), "backup");
@@ -174,6 +181,17 @@ describe("the health page's sections", () => {
     expect(proposals.level).toBe("info");
     expect(proposals.summary).toContain("2 changes");
     expect(proposals.issues[0]!.go).toEqual({ view: "review" });
+  });
+
+  it("names the automations whose last run failed, and has no such part when none did", () => {
+    expect(section(sectionsOf(input()), "automations")).toBeUndefined();
+    expect(section(sectionsOf(input({ health: report({ automations: [] }) })), "automations")).toBeUndefined();
+    const failed = { path: "automations/week.md", title: "Weekly review", problem: "it reached the limit of 20 requests", when: NOW - 3_600_000 };
+    const automations = section(sectionsOf(input({ health: report({ automations: [failed] }) })), "automations");
+    expect(automations.level).toBe("warn");
+    expect(automations.summary).toContain("1 automation could not finish");
+    expect(automations.issues[0]).toMatchObject({ text: "Weekly review", go: { view: "automations" } });
+    expect(automations.issues[0]!.detail).toBe("It reached the limit of 20 requests. Last run 1 hour ago.");
   });
 
   it("says nothing was checked yet, or what the last check found, or lists the problems of a check just run", () => {

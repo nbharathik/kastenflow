@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 
-export function NumberBox({ value, min, max, label, disabled = false, onSave }: { value: number; min: number; max: number; label: string; disabled?: boolean; onSave(next: number): void }) {
+export function NumberBox({ value, min, max, step, disabled, label, onSave }: { value: number; min: number; max: number; step?: number; disabled?: boolean; label: string; onSave(next: number): void }) {
   const [draft, setDraft] = useState(String(value));
   // A saved value that changed from elsewhere shows in the same draw, so the old one never flashes by.
   const [shown, setShown] = useState(value);
@@ -27,8 +27,9 @@ export function NumberBox({ value, min, max, label, disabled = false, onSave }: 
       type="number"
       min={min}
       max={max}
-      aria-label={label}
+      step={step}
       disabled={disabled}
+      aria-label={label}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}

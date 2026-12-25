@@ -19,7 +19,7 @@ export function NewMenu() {
   useKeys((s) => s.keymap);
   const items: MenuEntry[] = newActions().map(entryOf);
   return (
-    <Menu label="New" items={items} buttonClass="ui-btn is-primary is-lg">
+    <Menu label="New" items={items} buttonClass="ui-btn is-primary">
       <Icon name="plus" className="size-4" />
       New
     </Menu>

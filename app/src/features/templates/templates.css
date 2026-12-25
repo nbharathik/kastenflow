@@ -413,11 +413,12 @@
 }
 
 .kasten-gallery-tabs {
-  margin: 10px 10px 2px;
+  align-self: flex-start;
+  margin: 12px 12px 4px;
 }
 
 .kasten-gallery-note {
-  margin: 10px 14px 0;
+  margin: 4px 16px 0;
   color: var(--color-muted);
   font-size: var(--text-13);
 }
@@ -432,4 +433,27 @@
 .kasten-gallery-kits > .kasten-kits {
   overflow: auto;
   padding: 16px;
+}
+
+.kasten-gallery-kits .kasten-kits {
+  padding: 0 16px;
+}
+
+/* A narrow window: the template's name has a line of its own, and what is done with it stands below. */
+@media (max-width: 1000px) {
+  .kasten-gallery-head {
+    flex-wrap: wrap;
+  }
+
+  .kasten-gallery-head > div:first-child {
+    flex: 1 1 calc(100% - 48px);
+  }
+
+  .kasten-gallery-head > .kasten-gallery-close {
+    order: 1;
+  }
+
+  .kasten-gallery-head > :is(.kasten-gallery-title, .kasten-gallery-use, .kasten-gallery-edit) {
+    order: 2;
+  }
 }

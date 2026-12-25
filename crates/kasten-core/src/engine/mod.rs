@@ -17,14 +17,18 @@ mod agent_removed;
 mod agent_review;
 mod agents;
 mod ai_actions;
+mod animation_agent;
 mod animations;
 mod annotations;
 pub(crate) mod asset_add;
 mod asset_files;
 mod asset_meta;
+mod asset_tables;
 mod asset_thumbs;
 mod asset_usage;
 mod assets;
+mod automation_steps;
+mod automations;
 mod away;
 mod backup_check;
 mod backup_extra;
@@ -39,6 +43,8 @@ mod batch_decide;
 mod batch_person;
 mod batch_rollback;
 mod bibliography;
+mod board_notes;
+pub use board_notes::{MadeNote, Turned};
 mod board_refusals;
 mod board_stats;
 mod boards;
@@ -56,6 +62,7 @@ mod deck_move;
 mod deck_picture;
 mod deck_scripts;
 mod decks;
+mod desk;
 mod diagram_agent;
 mod diagram_edit;
 mod diagram_picture;
@@ -113,6 +120,11 @@ mod parity;
 mod parity_refusals;
 mod parity_words;
 mod placing;
+mod plan_apply;
+mod plan_check;
+mod plan_review;
+mod plan_rules;
+mod plan_text;
 mod plugin_state;
 mod project_summaries;
 mod projects;
@@ -143,6 +155,7 @@ mod setup_things;
 mod setups;
 mod skill_review;
 mod skills_add;
+mod slides;
 mod smart;
 mod smart_agent;
 mod smart_answers;
@@ -177,7 +190,10 @@ mod tag_lists;
 mod tag_many;
 pub mod tag_props;
 mod tag_rename;
+mod task_many;
+mod tidy;
 pub use tag_rename::TagRename;
+mod things_search;
 mod thoughts;
 mod trash_agent;
 mod trashing;
@@ -216,6 +232,7 @@ use crate::vault::Vault;
 pub use activity::{Activity, ActivityIndex};
 pub use agent::{NoteRef, Outcome};
 pub use agents::{AgentNow, AgentState, AgentsNow, Together};
+pub use ai_actions::SavedAction;
 pub use assets::MAX_ASSET_BYTES;
 pub use away::WhileAway;
 pub use backup_file::{
@@ -240,6 +257,7 @@ pub use init::shipped_template;
 pub use journals::MOST_JOURNAL_DAYS;
 pub use kits::{AddedKit, KitInfo, kits};
 pub use latest::{Latest, LatestOutcome};
+pub use latex_cite::KeptReferences;
 pub use latex_pack::{PaperFile, PaperPack};
 pub use parity::{NoteTasks, TaskSet};
 pub use placing::Placed;
@@ -252,6 +270,7 @@ pub use replace::{
     Replaced, WideReplace,
 };
 pub use restore::VaultRestore;
+pub use review_hunks::{ProposalPart, SettledPart};
 pub use revision::{Revision, RevisionArea, area_of};
 pub use setup_manage::SetupGone;
 pub use setup_save::{SavedSetup, SetupPage, SetupSource};
@@ -261,6 +280,9 @@ pub use skills_add::SkillChoice;
 pub use source_notes::{SourceChapter, SourceNotes};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
+pub use task_many::{
+    DayChange, MAX_TASK_CHANGES, NextWritten, PageChange, TasksChanged, TodoChange,
+};
 pub use thoughts::KeptThought;
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
 pub use undo_page::UndonePage;
@@ -279,9 +301,16 @@ pub const QUIET_MS: u64 = 30_000;
 /// trashed notes out of the vault.
 const OWN_FOLDERS: [&str; 4] = [".kasten", ".kasten/cache", ".kasten/proposals", ".trash"];
 
-/// Refuses a vault a newer version made, before anything is written in it,
-/// also when its settings do not read here.
-fn not_newer(root: &Path, settings: &Result<Config>) -> Result<()> {
+fn own_folders_in_place(root: &Path) -> Result<()> {
+    for folder in OWN_FOLDERS {
+        crate::local_paths::check_tree(&root.join(folder))?;
+    }
+    Ok(())
+}
+
+/// Refuses a vault in a newer format, before anything is written in it. It is
+/// left as it is also when its `settings` do not read here.
+fn refuse_newer(root: &Path, settings: &Result<Config>) -> Result<()> {
     let format = match settings {
         Ok(config) => config.format,
         Err(_) => Config::named_format(root).unwrap_or(FORMAT),
@@ -290,13 +319,6 @@ fn not_newer(root: &Path, settings: &Result<Config>) -> Result<()> {
         return Err(Error::Invalid(format!(
             "This vault was made by a newer version of KastenFlow (format {format}; this one reads up to {FORMAT}). Update KastenFlow to open it."
         )));
-    }
-    Ok(())
-}
-
-fn own_folders_in_place(root: &Path) -> Result<()> {
-    for folder in OWN_FOLDERS {
-        crate::local_paths::check_tree(&root.join(folder))?;
     }
     Ok(())
 }
@@ -385,9 +407,8 @@ impl Kasten {
     pub fn open(root: impl Into<PathBuf>) -> Result<Kasten> {
         let vault = Vault::open(crate::local_paths::resolve_root(&root.into())?)?;
         own_folders_in_place(vault.root())?;
-        // Before anything is written: a newer format is left as it is.
         let settings = Config::load(vault.root());
-        not_newer(vault.root(), &settings)?;
+        refuse_newer(vault.root(), &settings)?;
         // Before anything else is written: new files are placed with hard
         // links, which some drives (exFAT, FAT) do not have.
         crate::hard_links::require_hard_links(vault.root())?;
@@ -616,9 +637,10 @@ impl Kasten {
                 self.commit_edits_held(history)?;
                 // A batch is undone as one step, and a failed one puts back
                 // only the files it wrote: changes made outside go in first,
-                // for a person's batch as for an agent's. So does a move of a
-                // deck: its undo gives back the bytes that were moved.
-                if actor.is_agent() || matches!(op, "batch" | "move_deck") {
+                // for a person's batch (and to-dos changed together) as for an
+                // agent's. So does a move of a deck: its undo gives back the
+                // bytes that were moved.
+                if actor.is_agent() || matches!(op, "batch" | "change_tasks" | "move_deck") {
                     self.commit_external_held(history)?;
                 } else {
                     self.outside_goes_first(history);

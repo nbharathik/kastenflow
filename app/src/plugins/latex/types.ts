@@ -39,6 +39,14 @@ export interface Sent {
   todos: number;
 }
 
+/** What keeping the entries of cited references in a document did. */
+export interface KeptReferences {
+  /** The `.bib` file entries were added to. */
+  added: string | null;
+  /** The document loads a bibliography, so a citation shows in the PDF. */
+  loads: boolean;
+}
+
 /** A file in the document's folder. */
 export interface DocFile {
   path: string;
@@ -79,7 +87,7 @@ export interface BuildError {
   kind: string;
   message: string;
   /** `install-tectonic` or `install-tex`, when one of them is the fix. */
-  next?: "install-tectonic" | "install-tex";
+  next?: "install-tectonic" | "install-tex" | "allow-lua";
 }
 
 export type BuildPhase = "queued" | "running" | "done" | "failed" | "cancelled";

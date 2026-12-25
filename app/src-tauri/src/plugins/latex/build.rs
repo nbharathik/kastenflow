@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use super::cache::forget;
 use super::collect::{Reading, diagnostics, pdf_path, pdf_stamp};
-use super::engines::{CommandSpec, Resolved, command};
+use super::engines::{CommandSpec, Resolved, command, search_path};
 use super::paths::{plain_dir, plain_folders_below};
 use super::proc::{End, run};
 use super::service::{BuildError, Ended, Outcome};
@@ -139,14 +139,21 @@ pub fn execute(
     let before = pdf_stamp(&pdf);
     // The last build's log is not this build's: without one, the log is read as empty.
     forget(&build, &out.join(format!("{stem}.log")));
-    let spec = wrap(command(
+    let mut spec = command(
         job.engine.engine,
         &job.engine.program,
         &job.main,
         &tree,
         &out,
         &job.package_cache,
-    ));
+    );
+    // latexmk looks for the TeX programs where it was found itself.
+    if job.engine.engine.is_latexmk()
+        && let Some(path) = search_path()
+    {
+        spec.env.push(("PATH".into(), path));
+    }
+    let spec = wrap(spec);
     let _ = std::fs::create_dir_all(&job.package_cache);
     let mut told = false;
     let ran = run(&spec, job.timeout, cancel, &mut |line| {

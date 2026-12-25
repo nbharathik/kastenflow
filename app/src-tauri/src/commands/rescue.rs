@@ -5,17 +5,16 @@ use std::path::Path;
 
 use kasten_core::{HistorySource, Instant, Kasten, vault_id_at};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 use super::notes::{HUMAN, OpenVault};
 use crate::app_settings::{AppSettings, Whereabouts};
 use crate::backup::blocking;
 use crate::chat::store::vault_hash;
-use crate::closing::MAIN;
 
 /// Tells the window to look at the history again.
 fn told(app: &AppHandle) {
-    let _ = app.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
+    crate::page_window::tell(app, "vault-committed", kasten_core::Tick::default());
 }
 
 /// Sets a damaged history aside and starts a new one. Answers the name the

@@ -14,14 +14,14 @@ import { openFromSettings, openSettingsAt } from "../workspace/views/settings/ju
 import type { Goto, Issue, Level } from "./health-sections";
 import { planRepair, type RepairContext } from "./repairs";
 
-/** Opens what an issue points at: a file, the Review view, or a place in Settings. */
+/** Opens what an issue points at: a file, the Review or Automations view, or a place in Settings. */
 export function open(to: Goto): void {
   if ("path" in to) openFromSettings(to.path);
   else if ("view" in to) useWorkspace.getState().go({ view: to.view });
   else openSettingsAt({ group: to.settings, ...(to.row ? { row: to.row } : {}) });
 }
 
-const wordsOf = (to: Goto): string => ("path" in to ? "Open" : "view" in to ? "Open Review" : "Open settings");
+const wordsOf = (to: Goto): string => ("path" in to ? "Open" : "view" in to ? (to.view === "review" ? "Open Review" : "Open Automations") : "Open settings");
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 

@@ -1,13 +1,15 @@
 // How far the AI button moves up so that it covers nothing: a bar over a
 // list's picked rows, what stands at the foot of the graph, or the box of a
 // page's own AI panel with its Send button. Anything else
-// that stands in the window's lower right corner says so with `data-corner-bar`.
+// that stands in the window's lower right corner says so with `data-corner-bar`,
+// and one that comes or goes by itself with `cornerChanged`.
 
 import { useEffect, useState } from "react";
 
 import { useWorkspace } from "../workspace/store";
 
 const IN_THE_CORNER = ".ui-pickbar, .kasten-graph-foot > *, .kasten-ai-panels .kasten-chat-composer, [data-corner-bar]";
+const CHANGED = "kasten-corner";
 const SIZE = 40;
 const EDGE = 16;
 const APART = 8;
@@ -18,6 +20,9 @@ interface Box {
   top: number;
   bottom: number;
 }
+
+/** Something came into the lower right corner, or left it, without a press or a key. */
+export const cornerChanged = (): void => void window.dispatchEvent(new Event(CHANGED));
 
 /** How far up the button goes when these boxes stand in an area that ends at `right` and `bottom`. */
 export function liftOver(boxes: readonly Box[], right: number, bottom: number): number {
@@ -52,6 +57,7 @@ export function useButtonSpot(on: boolean): number {
     document.addEventListener("focusin", soon);
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(soon);
     for (const pane of document.querySelectorAll(".kasten-pane")) sizes?.observe(pane);
+    window.addEventListener(CHANGED, soon);
     window.addEventListener("click", later);
     window.addEventListener("keyup", afterKey);
     return () => {
@@ -59,6 +65,7 @@ export function useButtonSpot(on: boolean): number {
       sizes?.disconnect();
       document.removeEventListener("focusin", soon);
       window.removeEventListener("resize", soon);
+      window.removeEventListener(CHANGED, soon);
       window.removeEventListener("click", later);
       window.removeEventListener("keyup", afterKey);
     };

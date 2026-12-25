@@ -1,6 +1,6 @@
 // Home's thin rows: favourites and projects, with a few chips and a "+N" for the rest.
 
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { useShell } from "../../lib/store";
@@ -13,7 +13,7 @@ import { useWorkspace } from "../workspace/store";
 import { derive } from "../workspace/store-layout";
 import { initialLayout } from "../workspace/tabs";
 import { Favourites } from "./Favourites";
-import { ProjectTiles } from "./ProjectTiles";
+import { ProjectRows } from "./ProjectRows";
 
 const note = (path: string, title: string, over: Partial<NoteMeta> = {}): NoteMeta => ({
   path,
@@ -93,47 +93,50 @@ describe("Home's favourites", () => {
   });
 });
 
-describe("Home's projects row", () => {
-  it("is one thin row of the projects in use, a link to all of them, and a button for a new one", () => {
-    useWorkspace.setState({ notes: [project("trip", "Trip"), project("garden", "Garden")] });
-    render(<ProjectTiles />);
-    const row = screen.getByRole("group", { name: "Projects" });
-    expect(within(row).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Garden", "Trip", "All projects", "New project"]);
-    fireEvent.click(within(row).getByRole("button", { name: /Trip/ }));
+describe("Home's projects", () => {
+  const withProjects = (list: ProjectSummary[], notes: NoteMeta[] = []) => useWorkspace.setState({ notes, client: { label: "v", projectSummaries: async () => list } as unknown as VaultClient });
+  const names = () => within(screen.getByRole("list")).getAllByRole("listitem").map((li) => li.textContent);
+
+  it("are a row each, which opens the project, with a link to all of them, in a tab with Ctrl", async () => {
+    withProjects([summary("trip", { title: "Trip" })], [project("trip", "Trip")]);
+    render(<ProjectRows />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Trip/ }));
     expect(useWorkspace.getState().place).toEqual({ view: "page", path: "projects/trip/_project.md" });
-    fireEvent.click(within(row).getByRole("button", { name: "New project" }));
-    expect(useShell.getState().namingProject).toBe(true);
-  });
-
-  it("opens the Projects hub from All projects, in a tab with Ctrl", () => {
-    useWorkspace.setState({ notes: [project("trip", "Trip")] });
-    render(<ProjectTiles />);
     fireEvent.click(screen.getByRole("button", { name: "All projects" }), { ctrlKey: true });
-    expect(useWorkspace.getState().layout.panes[0]!.tabs.map((t) => t.place.view)).toEqual(["home", "projects"]);
-    fireEvent.click(screen.getByRole("button", { name: "All projects" }));
-    expect(useWorkspace.getState().place).toEqual({ view: "projects" });
+    expect(useWorkspace.getState().layout.panes[0]!.tabs.map((t) => t.place.view)).toEqual(["page", "projects"]);
   });
 
-  it("offers to make the first one while there is no project, once the vault is read", () => {
-    useWorkspace.setState({ ready: false });
-    const view = render(<ProjectTiles />);
+  it("draw nothing while there is no project", async () => {
+    withProjects([]);
+    const view = render(<ProjectRows />);
+    await act(async () => {});
     expect(view.container.textContent).toBe("");
-    act(() => useWorkspace.setState({ ready: true }));
-    fireEvent.click(screen.getByRole("button", { name: "New project" }));
-    expect(useShell.getState().namingProject).toBe(true);
   });
 
-  it("puts the pinned projects first and then the one changed most recently, and says which are paused or done", async () => {
-    const stamp = (folder: string, modified: number, extra: Partial<ProjectSummary> = {}) => summary(folder, { latest: { modified, path: "p", title: "t", kind: "page" }, ...extra });
-    useWorkspace.setState({
-      notes: [project("trip", "Trip"), project("garden", "Garden"), project("taxes", "Taxes", { props: { status: "Done" } }), project("novel", "Novel", { props: { status: "paused" } })],
-      client: { projectSummaries: async () => [stamp("trip", 1000), stamp("garden", 5000), stamp("taxes", 9000), stamp("novel", 3000)] } as unknown as VaultClient,
-    });
-    usePrefs.setState({ pinnedProjects: ["trip"] });
-    render(<ProjectTiles />);
-    const names = () => within(screen.getByRole("group", { name: "Projects" })).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
-    // Until the summaries arrive: the sidebar's order, pinned first, then by title.
-    expect(names()).toEqual(["Trip", "Garden", "NovelPaused", "TaxesDone", "All projects", "New project"]);
-    await waitFor(() => expect(names()).toEqual(["Trip", "TaxesDone", "Garden", "NovelPaused", "All projects", "New project"]));
+  it("put the pinned first and then the one changed most recently, five at most, and leave out what is done or on hold", async () => {
+    const stamp = (folder: string, modified: number, extra: Partial<ProjectSummary> = {}) => summary(folder, { title: folder, latest: { modified, path: "p", title: "t", kind: "page" }, ...extra });
+    usePrefs.setState({ pinnedProjects: ["trip", "novel"] });
+    withProjects([stamp("trip", 1000), stamp("garden", 5000), stamp("taxes", 9000, { status: "Done" }), stamp("boat", 8000, { status: "Paused" }), stamp("novel", 3000, { status: "Paused" }), ...[1, 2, 3].map((n) => stamp(`more${n}`, 100 * n))]);
+    render(<ProjectRows />);
+    await screen.findByText("garden");
+    expect(names().map((text) => text!.match(/^(garden|trip|novel|more\d)/)?.[0])).toEqual(["novel", "trip", "garden", "more3", "more2"]);
+    expect(names()[0]).toContain("Paused");
+  });
+
+  it("are there in the first frame the next time, and say when they cannot be read, with a way to try again", async () => {
+    withProjects([summary("trip", { title: "Trip" })]);
+    const first = render(<ProjectRows />);
+    await screen.findByText("Trip");
+    first.unmount();
+    let fails = true;
+    useWorkspace.setState({ client: { label: "v", projectSummaries: async () => (fails ? Promise.reject(new Error("no")) : [summary("trip", { title: "Trip two" })]) } as unknown as VaultClient });
+    render(<ProjectRows />);
+    expect(screen.getByText("Trip")).toBeTruthy();
+    const again = within(await screen.findByRole("alert")).getByRole("button", { name: "Try again" });
+    expect(screen.getByText("Trip")).toBeTruthy();
+    fails = false;
+    fireEvent.click(again);
+    expect(await screen.findByText("Trip two")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

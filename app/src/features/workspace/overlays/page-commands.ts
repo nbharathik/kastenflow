@@ -7,10 +7,13 @@ import { inTauri } from "../../../lib/api";
 import { useShell } from "../../../lib/store";
 import { mapPage } from "../../../shell/page-menu";
 import { askPageOpens } from "../../../shell/PageOpens";
+import { canReadAloud } from "../../aloud/local-voices";
+import { readAloud } from "../../aloud/registry";
 import { askAboutPage } from "../../chat/ask-page";
 import { openAiPanel } from "../../chat/panels/state";
 import { homeItem, templateItems } from "../../projects/home-menu";
 import { currentProject } from "../../projects/overview/open";
+import { organiseWithAi, projectInFront, tidyProject } from "../../organise/menu";
 import { askToPublish } from "../../publish/request";
 import { movePageToTrash } from "../../projects/trash/request";
 import { toggleSkill } from "../../skills/page";
@@ -116,6 +119,22 @@ export const PAGE_COMMANDS: Command[] = [
       if (!note) return;
       void navigator.clipboard?.writeText(linkFor(note, workspace().notes)).then(() => workspace().toast("Copied the link"));
     },
+  },
+  {
+    id: "read-aloud",
+    label: "Read aloud from here",
+    words: "speak voice listen hear text to speech tts selection caret accessibility",
+    needs: "page",
+    when: canReadAloud,
+    run: () => readAloud("here"),
+  },
+  {
+    id: "read-page-aloud",
+    label: "Read this page aloud",
+    words: "speak voice listen hear text to speech tts whole accessibility",
+    needs: "page",
+    when: canReadAloud,
+    run: () => readAloud("start"),
   },
   {
     id: "copy-markdown",
@@ -284,6 +303,26 @@ export const PAGE_COMMANDS: Command[] = [
     run: () => {
       const note = openNote();
       if (note) askPageOpens(note.path);
+    },
+  },
+  {
+    id: "project-tidy",
+    label: "Tidy this project…",
+    words: "clean up duplicates broken links empty pages untitled organise order without ai",
+    when: () => projectInFront() !== undefined,
+    run: () => {
+      const project = projectInFront();
+      if (project) tidyProject(project);
+    },
+  },
+  {
+    id: "project-organise",
+    label: "Organise this project with AI…",
+    words: "plan sort tidy merge move rename nest restructure assistant claude",
+    when: () => projectInFront() !== undefined,
+    run: () => {
+      const project = projectInFront();
+      if (project) void organiseWithAi(project);
     },
   },
   {

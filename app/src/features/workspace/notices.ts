@@ -25,6 +25,8 @@ export interface NoticeMore {
   /** Something went wrong: it stays until it is closed, and is read out at once. */
   failed?: boolean;
   action?: NoticeAction;
+  /** A second button, before the first: "Open", beside an Undo. */
+  also?: PlainAction;
   /** Tries the failed thing once more ("Try again"). */
   again?: () => unknown;
   /** The whole reason, when it is too long for a notice ("Details"). */
@@ -50,6 +52,8 @@ export interface Toast {
   unsaved?: readonly string[];
   /** An "Undo" is the button of its step by the time it is shown (store.ts). */
   action?: PlainAction;
+  /** Its other button, before that one. */
+  also?: PlainAction;
   /** The step of the window's undo its action takes back. */
   step?: number;
 }
@@ -64,7 +68,7 @@ export function noticeOf(id: number, text: string, how: NoticeHow | undefined, a
   const more: NoticeMore = how === undefined ? {} : how === "failed" ? { failed: true } : "label" in how ? { action: how } : how;
   const { again } = more;
   const action = more.action ?? (again && { label: "Try again", run: again });
-  return { id, text, at, ...((more.failed ?? FAILURE.test(text)) ? { failed: true } : {}), ...(more.details ? { details: more.details } : {}), ...(more.open ? { open: more.open } : {}), ...(more.unsaved ? { unsaved: more.unsaved } : {}), ...(action ? { action: action as PlainAction } : {}), ...(more.action?.step === undefined ? {} : { step: more.action.step }) };
+  return { id, text, at, ...((more.failed ?? FAILURE.test(text)) ? { failed: true } : {}), ...(more.details ? { details: more.details } : {}), ...(more.also ? { also: more.also } : {}), ...(more.open ? { open: more.open } : {}), ...(more.unsaved ? { unsaved: more.unsaved } : {}), ...(action ? { action: action as PlainAction } : {}), ...(more.action?.step === undefined ? {} : { step: more.action.step }) };
 }
 
 /** The notices on show with `next` added. A failure said again takes the place of the first time. Past three, the oldest

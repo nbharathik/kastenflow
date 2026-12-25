@@ -126,9 +126,9 @@ describe("a deck among Home's recent things", () => {
   it("shows a deck opened lately, and opens it", () => {
     useWorkspace.setState({ recent: ["projects/demo/talks/review.deck"] });
     render(<HomeSectionView id="recent" />);
-    const row = screen.getByRole("button", { name: /^Review/ });
+    const row = within(screen.getByRole("grid", { name: "Recent items" })).getByRole("row", { name: /Review/ });
     expect(row.textContent).toContain("Deck");
-    fireEvent.click(row);
+    fireEvent.click(within(row).getByText("Review"));
     expect(state().place).toEqual({ view: "slides", path: "projects/demo/talks/review.deck" });
   });
 

@@ -13,7 +13,26 @@ import type { BuildError } from "./types";
 
 const RUNNING = ["downloading", "verifying", "installing"];
 
-export function EngineCard({ error, session }: { error: BuildError; session: Session }) {
+/** A document whose settings name LuaLaTeX, which can open any file here: built with it only once the person says so. */
+function LuaCard({ error, session }: { error: BuildError; session: Session }) {
+  return (
+    <div className="latex-engine" role="group" aria-label="LuaLaTeX needs your permission">
+      <h3>Build this document with LuaLaTeX?</h3>
+      <p className="m-0 text-13 text-muted">{error.message}</p>
+      <div className="latex-actions">
+        <Button onClick={() => void session.useEngine("latexmk-pdf")}>Use pdfLaTeX instead</Button>
+        <Button onClick={() => void session.useEngine("latexmk-lua")}>Allow LuaLaTeX</Button>
+      </div>
+      <p className="mb-0 mt-3 text-12 text-faint">Your choice is for this document on this computer.</p>
+    </div>
+  );
+}
+
+export function EngineCard(props: { error: BuildError; session: Session }) {
+  return props.error.next === "allow-lua" ? <LuaCard {...props} /> : <MissingEngine {...props} />;
+}
+
+function MissingEngine({ error, session }: { error: BuildError; session: Session }) {
   const info = usePlugins((s) => s.info.find((p) => p.id === "latex"));
   const payload = usePlugins((s) => s.payload.latex);
   const installed = payload?.installed === true;

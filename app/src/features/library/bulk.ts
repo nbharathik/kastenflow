@@ -199,11 +199,20 @@ export function putAllBack(moved: readonly [string, Spot][], notes: () => readon
   });
 }
 
-/** Puts the notes on a board, in the order given, laid out in a grid. */
+/** Puts the notes on a board, in the order given, laid out in a grid. Undo takes off the ones it added; the notes stay. */
 export async function addToBoard(deps: BulkDeps, paths: string[], board: { path: string; title: string }): Promise<Done> {
   const added = await deps.client.addToBoard(board.path, paths, "grid");
   const already = added.nodes.length - added.created.length;
-  return { text: `Added ${plural(added.created.length, deps.noun ?? "card")} to “${board.title}”${tail([already > 0 && `${already} ${already === 1 ? "was" : "were"} on it already`])}` };
+  return {
+    text: `Added ${plural(added.created.length, deps.noun ?? "card")} to “${board.title}”${tail([already > 0 && `${already} ${already === 1 ? "was" : "were"} on it already`])}`,
+    undo: added.created.length
+      ? async (tell) => {
+          await deps.client.boardApply(board.path, [{ kind: "remove", ids: added.created }]);
+          tell(`Took ${plural(added.created.length, deps.noun ?? "card")} off “${board.title}”`);
+          return true;
+        }
+      : undefined,
+  };
 }
 
 /** Trashing more notes than this at once asks first. */

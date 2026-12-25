@@ -79,10 +79,12 @@ pub fn main_argument(main: &str) -> String {
 }
 
 /// How `engine` (the program at `program`) builds `main` (a path inside
-/// `tree`, the folder the build runs in) into `out`. TeX can read the tree
-/// and write the tree and `out` and nothing else: shell escape is off in
-/// every engine, Tectonic runs untrusted, and TeX Live's paranoid file
-/// access (`openin_any`, `openout_any`) keeps it inside the current folder.
+/// `tree`, the folder the build runs in) into `out`. Shell escape is off in
+/// every engine, so a document starts no program. pdfLaTeX and XeLaTeX are
+/// kept inside the current folder by TeX Live's paranoid file access
+/// (`openin_any`, `openout_any`). Two are not: Lua code opens files without
+/// asking it (see `lua_choice`), and Tectonic, also when it runs untrusted,
+/// opens whatever path a document names.
 /// `cache` is where Tectonic keeps the TeX packages it downloads.
 pub fn command(
     engine: Engine,
@@ -161,6 +163,23 @@ pub fn find_program(name: &str, path_var: &OsStr) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// Where MacTeX puts its programs. An app started from the Dock or Finder has a
+/// `PATH` without it, whatever the person's terminal says.
+#[cfg(target_os = "macos")]
+const MACTEX: &str = "/Library/TeX/texbin";
+
+/// The person's `PATH`, with the places a TeX installation is at that an app
+/// is not told of.
+pub fn search_path() -> Option<OsString> {
+    let path = std::env::var_os("PATH");
+    #[cfg(target_os = "macos")]
+    let path = std::env::join_paths(
+        std::env::split_paths(&path.unwrap_or_default()).chain([PathBuf::from(MACTEX)]),
+    )
+    .ok();
+    path
 }
 
 /// What was found on this computer.

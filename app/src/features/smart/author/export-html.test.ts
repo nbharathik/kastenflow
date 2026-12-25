@@ -1,16 +1,20 @@
 // "Export as HTML file": one file with the kit, the page and the data of the
 // moment inside; it opens on its own, reads from its saved answers, refuses
-// every write, and has no way to send a message or reach the network.
+// every write, and has no way to reach the network. The page is in a sealed
+// frame of the file (that it cannot leave it is tried in a browser by
+// `scripts/export-walls.mjs`).
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildExportHtml, withoutPosting, type ExportInput } from "./export-html";
+import { buildExportHtml as buildFile, withoutPosting, type ExportInput } from "./export-html";
 import { keyOf, type SnapshotEntry } from "./snapshot";
 
 const KIT_RAW = import.meta.glob<string>(["../../../smart-kit/*.js", "../../../smart-kit/*.css", "../../../smart-kit/lib/*.js", "../../../smart-kit/components/*.js", "../../../smart-kit/data/world-110m.js"], { query: "?raw", import: "default", eager: true });
 const STARTER_RAW = import.meta.glob<string>("../../../smart-kit/starters/*/*", { query: "?raw", import: "default", eager: true });
 
 const KIT: Record<string, string> = Object.fromEntries(Object.entries(KIT_RAW).filter(([k]) => !k.endsWith(".test.ts")).map(([k, v]) => [k.replace("../../../smart-kit/", ""), v]));
+// The app gives the three parts of the closing script as one.
+KIT["lib/closed.js"] = ["closed", "closed-html", "closed-tools"].map((name) => KIT[`lib/${name}.js`]).join("");
 const starter = (slug: string): Record<string, string> =>
   Object.fromEntries(
     Object.entries(STARTER_RAW)
@@ -29,6 +33,15 @@ function input(extra: Partial<ExportInput> = {}): ExportInput {
   return { title: "My dashboard", files: starter("dashboard"), kit: KIT, snapshot: SNAPSHOT, day: "2026-10-23", ...extra };
 }
 
+/** The page inside the file: what its sealed frame shows. */
+const inside = (file: string): string => new DOMParser().parseFromString(file, "text/html").querySelector("iframe")?.getAttribute("srcdoc") ?? "";
+const buildExportHtml = (from: ExportInput) => {
+  const { html: file, left } = buildFile(from);
+  // Without the closing script, which has tests of its own and would close this window's tools for the tests that follow.
+  return { html: inside(file).replace(/<script>\/\/ Run first[\s\S]*?<\/script>/, ""), file, left };
+};
+
+const scriptsIn = (html: string) => Array.from(new DOMParser().parseFromString(html, "text/html").querySelectorAll("script")).map((s) => s.textContent ?? "");
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 /** "Opens" an exported file in this window: its markup, then its scripts in order. */
@@ -43,16 +56,29 @@ async function open(html: string) {
 
 describe("the saved copy", () => {
   it("is one file: the kit, the page's script and style inline, nothing to load", () => {
-    const { html, left } = buildExportHtml(input());
+    const { html, file, left } = buildExportHtml(input());
     expect(left).toEqual([]);
     const doc = new DOMParser().parseFromString(html, "text/html");
     expect(doc.querySelectorAll("link").length).toBe(0);
     expect(doc.querySelectorAll("script[src]").length).toBe(0);
     expect(html).not.toContain("smart://");
     expect(html.startsWith("<!doctype html>")).toBe(true);
-    expect(html).toContain("A saved copy of “My dashboard” from KastenFlow, 2026-10-23");
+    expect(file).toContain("A saved copy of “My dashboard” from KastenFlow, 2026-10-23");
     expect(doc.querySelectorAll("style").length).toBeGreaterThanOrEqual(2);
     expect(html).toContain("kasten.watch");
+  });
+
+  it("shows the still of an animation and leaves its program behind", () => {
+    const animation = '<svg xmlns:kasten="k"><metadata><kasten:code>const secretWord = 1</kasten:code></metadata><rect/></svg>';
+    const files = { "index.html": '<img src="a.animation.svg"><img src="b.animation.svg"><img src="c.animation.svg">', "a.animation.svg": animation, "b.animation.svg": new TextEncoder().encode(animation), "c.animation.svg": "<svg><metadata>secretWord" };
+    const { html, left } = buildExportHtml(input({ files }));
+    const page = new DOMParser().parseFromString(html, "text/html");
+    const shown = [...page.querySelectorAll("img")].map((img) => decodeURIComponent(img.getAttribute("src") ?? ""));
+    expect(shown[0]).toContain("<rect/>");
+    expect(shown[1]).toBe(shown[0]);
+    // One that cannot be read is left out, not handed on.
+    expect(left).toEqual(["c.animation.svg"]);
+    expect(decodeURIComponent(shown.join())).not.toContain("secretWord");
   });
 
   it("allows nothing from the network", () => {
@@ -67,9 +93,26 @@ describe("the saved copy", () => {
     expect(first).toEqual(["utf-8", "Content-Security-Policy"]);
   });
 
-  it("has no way to post a message: not in the kit, not in the stand-in", () => {
+  it("runs nothing of the page in the file itself, only its own script around one sealed frame", () => {
+    const { html, file } = buildExportHtml(input({ files: { ...starter("dashboard"), "app.js": "window.mine = 'of the page';" } }));
+    const outer = new DOMParser().parseFromString(file, "text/html");
+    expect(outer.querySelectorAll("script").length).toBe(1);
+    expect(outer.querySelector("script")?.textContent).not.toContain("of the page");
+    const frames = outer.querySelectorAll("iframe");
+    expect(frames.length).toBe(1);
+    expect(frames[0]!.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(frames[0]!.hasAttribute("src")).toBe(false);
+    expect(outer.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content")).toContain("frame-src 'none'");
+    expect(html).toContain("of the page");
+    // What closes the ways out of a page comes before the stand-in and the page.
+    expect(scriptsIn(inside(file))[0]).toContain("RTCPeerConnection");
+    expect(scriptsIn(inside(file))[1]).toContain("__exportTransport");
+    expect(() => buildFile(input({ kit: { ...KIT, "lib/closed.js": "" } }))).toThrow(/cannot be made safely/);
+  });
+
+  it("tells the page around it a height and a pressed link and nothing else, and the kit cannot post", () => {
     const { html } = buildExportHtml(input());
-    expect(html).not.toMatch(/postMessage/);
+    expect(html.match(/postMessage/g)).toHaveLength(1);
     expect(html).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts/);
   });
 
@@ -130,12 +173,15 @@ describe("hostile text in the page or the data", () => {
 
   it("a page title and a note title cannot close the title, the comment or the file's first lines", () => {
     const title = `--></title></head><script>window.__pwned = 2</script><!-- ${BREAK}`;
-    const { html } = buildExportHtml(input({ title, files: { "index.html": "<html><head></head><body><p>x</p></body></html>" } }));
+    const { html, file } = buildExportHtml(input({ title, files: { "index.html": "<html><head></head><body><p>x</p></body></html>" } }));
     const doc = new DOMParser().parseFromString(html, "text/html");
     expect(doc.title).toBe(title);
     for (const script of Array.from(doc.querySelectorAll("script"))) expect(script.textContent).not.toMatch(/__pwned\s*=\s*2/);
-    expect(html.split("\n")[1]).toMatch(/^<!-- A saved copy of .* -->$/);
-    expect(html.slice(0, html.indexOf("<html")).match(/-->/g)?.length).toBe(1);
+    const outer = new DOMParser().parseFromString(file, "text/html");
+    expect(outer.title).toBe(title);
+    expect(outer.querySelectorAll("script").length).toBe(1);
+    expect(file.split("\n")[1]).toMatch(/^<!-- A saved copy of .* -->$/);
+    expect(file.slice(0, file.indexOf("<html")).match(/-->/g)?.length).toBe(1);
   });
 
   it("a page's own script that holds a closing tag, a comment opener or the end of a style stays inside its element", () => {
@@ -165,6 +211,7 @@ describe("hostile text in the page or the data", () => {
         '<iframe src="https://evil.example/"></iframe><object data="https://evil.example/x"></object><embed src="https://evil.example/y">',
         '<a href="https://example.org/" ping="https://evil.example/ping">link</a>',
         '<img src="data:image/png;base64,AAAA" srcset="https://evil.example/1x.png 1x">',
+        '<template><iframe src="https://evil.example/t"></iframe></template><script type="speculationrules">{"prefetch":[{"urls":["https://evil.example/r"]}]}</script>',
         '<form action="https://evil.example/post"><button formaction="https://evil.example/f">go</button></form>',
         "</body></html>",
       ].join(""),
@@ -175,7 +222,7 @@ describe("hostile text in the page or the data", () => {
     expect(doc.querySelector('meta[http-equiv="refresh"]')).toBeNull();
     expect(doc.querySelectorAll('meta[http-equiv="Content-Security-Policy"]').length).toBe(1);
     // The form is left, the policy refuses it (form-action 'none'); a plain link to a web page is the reader's to follow.
-    expect(html).not.toMatch(/evil\.example\/(a|x|y|ping|f|1x)/);
+    expect(html).not.toMatch(/evil\.example\/(a|x|y|ping|f|1x|t|r)/);
   });
 
   it("carries no frame secret or app address: an address of the app in the page's files is taken out, not copied", () => {

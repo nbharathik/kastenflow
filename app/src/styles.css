@@ -167,6 +167,8 @@
   --z-toast: 90;
   --z-show: 95;
   --z-tooltip: 100;
+  /* Over everything there is, the menus of the slide editor too. */
+  --z-letters: 2147483647;
 
   /* The focus ring, as the app draws it. */
   --focus-ring: 2px solid var(--color-accent);
@@ -453,7 +455,7 @@ body {
   html,
   body,
   #root,
-  #root *:not(.ProseMirror *) {
+  #root *:not(svg, .ProseMirror *) {
     height: auto !important;
   }
 
@@ -475,6 +477,8 @@ body {
   /* Only the page in use: no menu, notice or dialog over it, nothing beside it, and not the page in the other pane. A deck
      that is printed is laid out beside the window (slides-react, export/print.tsx). */
   body > :not(#root, .ks-print-root),
+  nav[aria-label="Sidebar"],
+  .kasten-skip,
   .side-dock,
   .kasten-tabs,
   .kasten-panes > :not(.kasten-pane),

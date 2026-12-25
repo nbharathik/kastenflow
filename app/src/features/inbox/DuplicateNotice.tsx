@@ -5,13 +5,11 @@
 
 import { useEffect, useState } from "react";
 
-import { dayOf } from "../../lib/dates";
 import type { NoteMeta } from "../../lib/vault/types";
 import { Button } from "../../ui/Button";
-import { Icon } from "../../ui/Icon";
 import { titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
-import { untouched } from "../workspace/undo";
+import { capturedDay } from "./SourceLine";
 
 /** The other cards that were kept from the address this card was kept from, the first saved first; null until they are known, and for a card with no address. */
 export function useDuplicates(card: NoteMeta | undefined): NoteMeta[] | null {
@@ -33,11 +31,6 @@ export function useDuplicates(card: NoteMeta | undefined): NoteMeta[] | null {
   return found && found.path === path ? found.others : null;
 }
 
-/** The day a card was caught: its `captured` property, else the day it was made. */
-export function capturedDay(note: Pick<NoteMeta, "props" | "created">): string | null {
-  return dayOf(note.props.captured) ?? dayOf(note.created);
-}
-
 const SHOWN = 3;
 
 export function DuplicateNotice({ card }: { card: NoteMeta }) {
@@ -50,28 +43,14 @@ export function DuplicateNotice({ card }: { card: NoteMeta }) {
   const url = card.props.url as string;
 
   const snapshot = async () => {
-    if (!client || busy) return;
+    if (busy) return;
     setBusy(true);
-    const { toast, noteChanged, trash } = useWorkspace.getState();
-    try {
-      const outcome = await client.clipPage(url, true);
-      if (outcome.kind === "saved") {
-        noteChanged(outcome.note.meta);
-        toast(`Saved another snapshot of “${titleOf(card)}”`, { label: "Undo", run: (say) => trash(outcome.note.meta.path, true, say), fits: () => untouched(outcome.note) });
-      } else if (outcome.kind === "pdf") {
-        // The address leads to a PDF by now.
-        await (await import("../sources/keep-pdf")).keepPdf(outcome.url);
-      }
-    } catch (err) {
-      toast(err instanceof Error ? err.message : String(err), "failed");
-    } finally {
-      setBusy(false);
-    }
+    await (await import("../workspace/views/clip")).keepSnapshot(url, titleOf(card));
+    setBusy(false);
   };
 
   return (
-    <p role="note" aria-label="Already saved" className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-soft px-3 py-2 text-13">
-      <Icon name="info" className="size-4 shrink-0 text-muted" />
+    <p role="note" aria-label="Already saved" className="inbox-source flex flex-wrap items-center gap-x-1">
       <span>
         Already saved on {days.join(", ")}
         {others.length > SHOWN ? ` and ${others.length - SHOWN} more` : ""}

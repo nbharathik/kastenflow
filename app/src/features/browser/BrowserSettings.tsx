@@ -4,9 +4,9 @@ import { reflectBrowser } from "../../plugins/browser/link";
 import { Button } from "../../ui/Button";
 import { useDraft } from "../workspace/views/settings/drafts";
 import { Block, Group, Note, resetOf, Row, Segmented, Switch } from "../workspace/views/settings/parts";
-import { webAddress } from "./address";
+import { addressOf } from "./address";
 import { browserBackend } from "./backend";
-import { ENGINES, enginesOf, useBrowserPrefs, validEngineUrl, type WebLinks } from "./prefs";
+import { ENGINES, enginesOf, useBrowserPrefs, validEngineUrl, withFavourite, type WebLinks } from "./prefs";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -97,14 +97,17 @@ function AddEngine() {
       example="https://example.com/search?q=%s"
       items={custom}
       read={(name, typed) => {
-        const url = webAddress(typed);
+        const url = addressOf(typed);
         if (!name || !url || !validEngineUrl(url)) return null;
         return { name, url };
       }}
       refuse={(name) => (ENGINES.some((e) => e.name.toLowerCase() === name.toLowerCase()) ? `${name} is in the list already. Give yours another name.` : null)}
       onAdd={(one) => set({ custom: [...custom.filter((c) => c.name !== one.name), one] })}
-      // The one in use goes back to the first, not to a name that is no longer there.
-      onRemove={(one) => set({ custom: custom.filter((c) => c.name !== one.name), ...(engine === one.name ? { engine: ENGINES[0]!.name } : {}) })}
+      onRemove={(one) => {
+        const left = custom.filter((c) => c.name !== one.name);
+        // The one searched with is gone: back to the usual one, not to this one again should it ever come back.
+        set({ custom: left, ...(engine === one.name && !enginesOf(left).some((e) => e.name === one.name) ? { engine: ENGINES[0]!.name } : {}) });
+      }}
     />
   );
 }
@@ -119,10 +122,10 @@ function Favourites() {
       example="https://example.com"
       items={favourites.map(({ title, url }) => ({ name: title, url }))}
       read={(name, typed) => {
-        const url = webAddress(typed);
+        const url = addressOf(typed);
         return url ? { name: name || url.replace(/^https?:\/\/(www\.)?/i, ""), url } : null;
       }}
-      onAdd={(one) => set({ favourites: [...favourites.filter((f) => f.url !== one.url), { title: one.name, url: one.url }] })}
+      onAdd={(one) => set({ favourites: withFavourite(favourites, one.url, one.name) })}
       onRemove={(one) => set({ favourites: favourites.filter((f) => f.url !== one.url) })}
     />
   );

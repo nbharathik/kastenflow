@@ -107,8 +107,8 @@ const RULES: &[Rule] = &[
             ),
             (
                 "crates/kasten-core/src/history/fetch.rs",
-                1,
-                "a half-built restore in the hidden folder Kasten made for it",
+                2,
+                "a half-built restore in the hidden folder Kasten made for it, and the scratch copy a check of the backup fetched into a folder of its own",
             ),
             (
                 "crates/kasten-core/src/history/renew.rs",
@@ -128,6 +128,11 @@ const RULES: &[Rule] = &[
             (
                 "crates/kasten-core/benches/core.rs",
                 2,
+                "the benchmark's own generated vault under the system temp folder",
+            ),
+            (
+                "crates/kasten-core/benches/core/finding.rs",
+                1,
                 "the benchmark's own generated vault under the system temp folder",
             ),
             (

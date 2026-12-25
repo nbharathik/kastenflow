@@ -201,6 +201,17 @@ describe("Choosing the vault", () => {
     await act(async () => fireEvent.click(within(failed).getByRole("button", { name: "Try again" })));
     await waitFor(() => expect(api.openVault).toHaveBeenCalledWith("/home/a/Notes", false, undefined, undefined));
   });
+
+  it("names each recent vault by its folder, whatever the length of its path", async () => {
+    const path = `/home/a/${"A long way down/".repeat(12)}Letters`;
+    vi.mocked(api.vaultChoices).mockResolvedValue({ current: "/home/a/Notes", open: true, recent: ["/home/a/Notes", path], suggested: "/home/a/Documents/Kasten", fromEnv: false });
+    render(<VaultChooser onCancel={() => {}} />);
+    const recent = await screen.findByRole("region", { name: "Recent vaults" });
+    expect(within(recent).getByText("Letters")).toBeTruthy();
+    expect(within(recent).getByText("Open now")).toBeTruthy();
+    await act(async () => fireEvent.click(within(recent).getByRole("button", { name: `Open ${path}` })));
+    await waitFor(() => expect(api.openVault).toHaveBeenCalledWith(path, false, undefined, undefined));
+  });
 });
 
 describe("The first screen", () => {

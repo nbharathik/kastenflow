@@ -47,7 +47,10 @@ export interface World {
   shared?: Store;
   /** Pictures that were seen. */
   pictures: Store;
-  engine: () => Engine;
+  /** `end` stops it at once, whatever it is doing. One without it is asked to forget its notes. */
+  engine: () => Engine & { end?: () => void };
+  /** Deletes notes that an earlier sign-out left on the device. */
+  sweep?: () => Promise<void>;
   github: (token: string) => GitHub;
   /** Tells the other open tabs what happened in this one. */
   tell?: (news: News) => void;
@@ -69,10 +72,11 @@ export class Session {
   private papers: FileInfo[] = [];
   private account: Account | null = null;
   private hub: GitHub | null = null;
-  private engineNow: Engine | null = null;
+  private engineNow: ReturnType<World["engine"]> | null = null;
   private reader: Reader | null = null;
   private outbox: Outbox;
   private opened: Promise<void> = Promise.resolve();
+  private swept: Promise<void> | undefined;
   private listsAt: ReturnType<typeof setTimeout> | null = null;
   /** GitHub asked to send nothing before this moment. */
   private sendFrom = 0;
@@ -115,7 +119,10 @@ export class Session {
   async start(): Promise<void> {
     try {
       const account = await this.world.own.get<Account>("state", "account");
-      if (!account) return this.show({ status: "out" });
+      if (!account) {
+        this.swept = this.world.sweep?.().catch(() => undefined);
+        return this.show({ status: "out" });
+      }
       await this.enter(account);
     } catch {
       // A private window, or a full or broken disk: the page says so and stays usable.
@@ -125,6 +132,8 @@ export class Session {
 
   /** Signs in on this device. The caller has already checked the token, the repository and the branch. */
   async signIn(account: Account): Promise<void> {
+    // Not among notes that are just being deleted.
+    await this.swept;
     await this.world.own.write([{ table: "state", key: "account", value: account }]);
     await this.enter(account);
     void this.refresh();
@@ -296,7 +305,8 @@ export class Session {
   /**
    * Forgets everything on this device: the token, the notes, the index, the
    * pictures, the draft and what waits. This session is over afterwards; the
-   * page starts anew for the next one.
+   * page starts anew for the next one. It throws when something is still there,
+   * and can then be called again.
    */
   async signOut(): Promise<void> {
     this.reader?.stop();
@@ -310,10 +320,15 @@ export class Session {
     this.drafts.clear();
     this.papers = [];
     // The token goes first, whatever happens to the rest.
-    await this.world.own.destroy();
-    await Promise.all([this.engine.destroy(), this.world.shared?.destroy()]);
-    await this.world.pictures.destroy();
+    const own = await tried(this.world.own.destroy());
+    // The other tabs let go of the notes, which can then be deleted.
     this.world.tell?.("out");
+    // The engine is not asked: it may be busy for a long time. Late work finds it ended and starts no other.
+    const engine = this.engineNow;
+    engine?.end?.();
+    const rest = await Promise.all([tried(engine && !engine.end ? engine.destroy() : undefined), tried(this.world.shared?.destroy()), tried(this.world.pictures.destroy())]);
+    const failed = [own, ...rest].find((one) => one !== null);
+    if (failed) throw failed;
     this.show({ ...NOTHING, status: "out", sample: this.snapshot.sample });
   }
 
@@ -349,5 +364,12 @@ export class Session {
     this.listeners.forEach((listener) => listener());
   }
 }
+
+/** What went wrong with `work`, or null. */
+const tried = (work: Promise<void> | undefined): Promise<Error | null> =>
+  Promise.resolve(work).then(
+    () => null,
+    (error: unknown) => (error instanceof Error ? error : new Error("Not everything could be deleted")),
+  );
 
 const placeOf = ({ owner, name, branch }: Account) => ({ owner, name, branch });

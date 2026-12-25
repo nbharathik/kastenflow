@@ -106,3 +106,11 @@ it("leaves the keys in a list that opened a page in another pane by keys", async
   await frame();
   expect(document.activeElement).toBe(getByTestId("list"));
 });
+
+it("takes a page that is there at once for the new one", async () => {
+  const { rerender, container } = render(<Pane place="a" shown="a" />);
+  container.querySelector("a")!.focus();
+  rerender(<Pane place="b" shown="b" />);
+  await frame();
+  expect(at()).toBe("b");
+});

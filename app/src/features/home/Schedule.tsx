@@ -11,6 +11,7 @@ import "../calendar/external/external.css";
 import { useMemo } from "react";
 
 import { minutesSinceMidnight, useClock, useToday } from "../../lib/use-today";
+import { dayTasks } from "../dashboard/task-changes";
 import { DashCard, DashEmpty } from "../dashboard/DashCard";
 import { SeeAll } from "../dashboard/Minis";
 import { rowKeys, useTaskList } from "../dashboard/task-rows";
@@ -23,7 +24,7 @@ import { usePlaceState } from "../workspace/place-state";
 import { Fold, FoldToggle } from "./Fold";
 import { roveKeys } from "./roving";
 import { AllDayChip, EventRow } from "./ScheduleRows";
-import { buildToday, GROUP_LIMIT, inWords, namesOf, type Meeting } from "./today-model";
+import { buildToday, GROUP_LIMIT, inWords, lateBefore, namesOf, type Meeting } from "./today-model";
 
 export { dueOn } from "./today-model";
 
@@ -36,6 +37,7 @@ export function Schedule() {
   const rows = useTaskList();
   const keys = useMemo(() => rowKeys(rows), [rows]);
   const day = useMemo(() => buildToday(parts, rows, today, now), [parts, rows, today, now]);
+  const before = useMemo(() => lateBefore(rows, today), [rows, today]);
   const [earlierOpen, setEarlierOpen] = usePlaceState("earlier", false);
   const [meetingsOpen, setMeetingsOpen] = usePlaceState("meetings", false);
   const [dueOpen, setDueOpen] = usePlaceState("due", false);
@@ -47,7 +49,7 @@ export function Schedule() {
       const caption = here ? "Now" : day.next?.meeting === m ? `Next up · ${inWords(day.next.minutes)}` : null;
       return <EventRow key={m.part.key} meeting={m} past={past} caption={caption} />;
     });
-  const todoRow = (t: (typeof day.due)[number]) => <TodoRow key={keys.get(t.row)} row={t.row} today={today} showPage={false} timed />;
+  const todoRow = (t: (typeof day.due)[number]) => <TodoRow key={keys.get(t.row)} row={t.row} today={today} showPage where="project" timed />;
 
   const upcomingNow = day.upcoming.slice(0, GROUP_LIMIT);
   const upcomingRest = day.upcoming.slice(GROUP_LIMIT);
@@ -61,11 +63,21 @@ export function Schedule() {
     <DashCard title="Today" icon="calendar" actions={<SeeAll label="Open calendar" run={calendar} />}>
       {failed && (
         <DashEmpty>
-          Couldn't reach {names} —{" "}
+          Couldn't reach {names}.{" "}
           <button type="button" className="kasten-dash-link" onClick={retry}>
             Try again
           </button>
         </DashEmpty>
+      )}
+      {before.length > 0 && (
+        <p className="kasten-today-before" data-rove-row="">
+          <button type="button" data-rove="" onClick={() => useWorkspace.getState().go({ view: "tasks" })}>
+            {before.length} from before
+          </button>
+          <button type="button" className="kasten-dash-link" onClick={() => void dayTasks({ todos: before, pages: [] }, today)}>
+            Move to today
+          </button>
+        </p>
       )}
       {rows === null && empty ? (
         <div className="kasten-todo-skeleton" aria-hidden="true">

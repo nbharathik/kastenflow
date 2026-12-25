@@ -82,6 +82,16 @@
     {"text": "Call [[Mia]] @2026-12-24 about @2026-12-31", "day": "2026-12-28", "out": "Call [[Mia]] @2026-12-28 about @2026-12-31"},
     {"text": "Call the bank", "day": "2026-02-30", "out": null}
   ],
+  "undated": [
+    {"text": "Call the bank", "out": "Call the bank"},
+    {"text": "Call the bank @2026-12-24 14:30", "out": "Call the bank"},
+    {"text": "Call [[2026-12-24|today]] 9:00 the bank", "out": "Call the bank"},
+    {"text": "Call @2026-12-24 9:05pm the bank", "out": "Call 9:05pm the bank"},
+    {"text": "Call the bank 📅 2026-12-24 14:30", "out": "Call the bank 14:30"},
+    {"text": "Call the bank 📅2026-12-24", "out": "Call the bank"},
+    {"text": "Call [[Mia]] @2026-12-24 about @2026-12-31", "out": "Call [[Mia]] about @2026-12-31"},
+    {"text": "Water the plants every monday @2026-12-28 #home", "out": "Water the plants every monday #home"}
+  ],
   "tick": [
     {"name": "a plain to-do is only ticked", "body": "- [ ] Call the bank\n- [ ] Buy milk\n", "line": 0, "done": true, "today": "2026-12-24", "out": "- [x] Call the bank\n- [ ] Buy milk\n", "next": null},
     {"name": "a plain to-do is only unticked", "body": "- [x] Call the bank\n- [ ] Call the bank\n", "line": 0, "done": false, "today": "2026-12-24", "out": "- [ ] Call the bank\n- [ ] Call the bank\n", "next": null},

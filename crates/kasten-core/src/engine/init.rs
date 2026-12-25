@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use super::{Change, Kasten};
 use crate::atomic::create_atomic;
 use crate::config::{CONFIG_PATH, Config};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::time::Instant;
 use crate::vault::Vault;
@@ -81,12 +81,18 @@ impl Kasten {
     /// Makes `root` a vault (or completes one) and opens it with history.
     pub fn init(root: impl Into<PathBuf>, name: &str) -> Result<Kasten> {
         let root = crate::local_paths::resolve_root(&root.into())?;
+        if root.is_file() {
+            return Err(Error::Invalid(format!(
+                "{} is a file, not a folder",
+                root.display()
+            )));
+        }
         super::own_folders_in_place(&root)?;
+        // Nothing is added to a vault a newer version made.
+        super::refuse_newer(&root, &Config::load(&root))?;
         for folder in FOLDERS {
             crate::local_paths::check(&root.join(folder))?;
         }
-        // Nothing is added to a vault a newer version made.
-        super::not_newer(&root, &Config::load(&root))?;
         // Before the vault's folders are made: on a drive without hard links
         // nothing is left behind.
         crate::hard_links::require_hard_links(&root)?;

@@ -7,8 +7,8 @@ use serde_json::{Map, Value, json};
 
 use super::ToolError;
 use super::build_spec::Wanted;
-use super::settle::{Block, alike, blocks_of, fill, layout_for};
-use crate::arrange::{as_larger, figure_title, repeats};
+use super::settle::{Block, Little, blocks_of, fill, layout_for};
+use crate::arrange::{figure_title, repeats};
 use crate::markdown;
 use crate::model::{
     Base, ChartEl, Deck, Element, Extra, Paragraph, TableCell, TableEl, TableRow, Text, Theme,
@@ -30,6 +30,8 @@ pub(super) enum Shown {
     Part(PartKind, Vec<PartItem>),
     Table(Vec<Vec<String>>),
     Chart(Box<ChartInput>),
+    /// A few points, drawn in place of a list.
+    Points(Box<Element>),
 }
 
 /// The names of the designs, for a message and for the tool's own words.
@@ -177,7 +179,7 @@ fn layout_of(theme: &Theme, wanted: &mut Wanted) -> Option<&'static str> {
                 (layout, None)
             }
         }
-        part => ("title-only", Some(part)),
+        other => ("title-only", Some(other)),
     };
     wanted.shown = back;
     Some(if theme.layout(layout).is_some() {
@@ -270,21 +272,23 @@ pub(super) fn settle(deck: &Deck, wanted: &mut Wanted, first: bool) -> Result<()
     if blocks.iter().any(|b| matches!(b, Block::Image { .. })) {
         return Ok(());
     }
-    let (picked, blocks) = layout_for(theme, &named, blocks, &from, alike(deck));
+    let laid = layout_for(deck, &named, blocks, &from);
+    let (picked, blocks) = (laid.pick, laid.blocks);
     let mut filled = fill(picked.layout, &named, &blocks)?;
     // The title as it was written, with its marks.
     let bare = markdown::escape_inline(&named, false);
     if let Some(words) = filled.content.values_mut().find(|words| **words == bare) {
         *words = title.to_owned();
     }
-    wanted.lead = match from.as_slice() {
-        [only] if picked.layout == "title-body" => as_larger(theme, only),
-        _ => None,
-    };
     wanted.layout = picked.layout.to_owned();
-    wanted.shown = match (picked.part, table_in(&blocks)) {
-        (Some((kind, items)), _) => Some(Shown::Part(kind, items)),
-        (None, Some(rows)) => Some(Shown::Table(rows)),
+    wanted.shown = match (picked.part, table_in(&blocks), laid.little) {
+        (Some((kind, items)), ..) => Some(Shown::Part(kind, items)),
+        (None, Some(rows), _) => Some(Shown::Table(rows)),
+        (_, _, Some(Little::Drawn(points))) => Some(Shown::Points(points)),
+        (_, _, Some(Little::Words(text))) => {
+            wanted.lead = Some(text);
+            None
+        }
         _ => None,
     };
     wanted.content = filled.content;
@@ -377,6 +381,7 @@ pub(super) fn operations(
             "add_part".to_owned(),
             json!({ "slide": "$1.slide", "part": kind, "items": items }),
         )]),
+        Shown::Points(points) => add((**points).clone()),
         Shown::Table(rows) => add(table_element(deck, layout, rows)),
         Shown::Chart(input) => add(chart_element(deck, layout, input)?),
     }

@@ -31,10 +31,12 @@ import { useSystemMenu } from "./native-menu";
 import { useWritesOnClose } from "../features/workspace/page/close-writes";
 import { useKeptWords, useKeptWordsAtStart } from "../features/workspace/page/kept-words";
 import { useLeaving } from "../features/workspace/page/leaving";
+import { useAnimationDialog } from "../features/animations/open";
 import { useCloseQuestion } from "../features/workspace/before-close";
 import { useDrawForAgents } from "../features/diagrams/draw-png";
 import { useDrawSlidesForAgents } from "../features/slides/draw-slides";
 import { useAsking } from "../features/slides/generator/ask-state";
+import { drawForAgents, useCheckAnimationsForAgents } from "../features/animations/listener";
 import { useRunGeneratorsForAgents } from "../features/slides/generator/listener";
 import { useSelectionShare } from "../features/chat/selection/sharing";
 import { useShowWhenDrawn } from "./window-ready";
@@ -50,18 +52,21 @@ import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
+import { SlideAsksHost } from "../features/slides/find/SlideAsksHost";
 import { ReplaceMount } from "../features/search/replace/ReplaceMount";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
+import { useOrganise } from "../features/organise/request";
 import { usePublish } from "../features/publish/request";
 import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
 import { useRenameBoard } from "../features/boards/rename-request";
 import { useRenameRequest } from "../features/tags/rename/request";
+import { useActionDialogs } from "../features/chat/saved-actions/dialogs";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
 import { useClashView } from "../features/clashes/open";
 import { watchClashes } from "../features/clashes/store";
-import { useMathsDialog } from "../features/maths/commands";
+import { useMathsDialog } from "../features/maths/dialog";
 import { usePaperDialog } from "../features/references/add-state";
 import { useCompareDialog } from "../features/sources/compare/compare-state";
 import { OpenButton } from "./open-button";
@@ -72,6 +77,7 @@ import { useUpdatesAtStart } from "../features/updates/start";
 import { useSidebarShown } from "./sidebar/shown";
 import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
+import { AloudHost } from "../features/aloud/AloudHost";
 import { preloadViews } from "./lazy-views";
 import { loadReader } from "../capture/reader";
 import { fetchPutOff, laterPart } from "../lib/later";
@@ -95,6 +101,8 @@ const WhatsNew = laterPart(() => import("../features/updates/WhatsNew").then((m)
 const DiagramHost = laterPart(() => import("../features/diagrams/DiagramHost").then((m) => m.default), WHEN_ASKED);
 // The storyboard of a page and "turn slide numbers off in every deck" bring the slide engine: they load when one is asked for.
 const SlidesOverlays = laterPart(() => import("../features/slides/SlidesOverlays").then((m) => m.default), WHEN_ASKED);
+// The panel of an animation, the gallery and the box that asks for one load when one is opened.
+const AnimationDialogs = laterPart(() => import("../features/animations/Dialogs").then((m) => m.default), WHEN_ASKED);
 const AllowGenerator = laterPart(() => import("../features/slides/generator/AllowDialog").then((m) => m.default), WHEN_ASKED);
 // "Add a paper" and "Compare papers" load when one is asked for.
 const ResearchOverlays = laterPart(() => import("../features/references/ResearchOverlays").then((m) => m.default), WHEN_ASKED);
@@ -104,11 +112,14 @@ const MathsDialog = laterPart(() => import("../features/maths/MathsDialog").then
 const ExportProject = laterPart(() => import("../features/projects/export/ExportProject").then((m) => m.default), WHEN_ASKED);
 // "Publish to the web", with the preview of what goes out, loads when it is asked for.
 const PublishDialog = laterPart(() => import("../features/publish/PublishDialog").then((m) => m.default), WHEN_ASKED);
+// "Tidy this project" and the look at an agent's plan, with its two trees.
+const OrganiseDialog = laterPart(() => import("../features/organise/OrganiseDialog").then((m) => m.default), WHEN_ASKED);
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = laterPart(() => import("../features/projects/trash/TrashProject").then((m) => m.default), WHEN_ASKED);
 const RenameBoard = laterPart(() => import("../features/boards/RenameBoard").then((m) => m.default), WHEN_ASKED);
 const RenameTag = laterPart(() => import("../features/tags/rename/RenameTag").then((m) => m.default), WHEN_ASKED);
 const SaveSetup = laterPart(() => import("../features/projects/setups/SaveSetup").then((m) => m.default), WHEN_ASKED);
+const ActionDialogs = laterPart(() => import("../features/chat/saved-actions/ActionDialogs").then((m) => m.default), WHEN_ASKED);
 // The question before the app closes with something not saved, and the list of words an earlier run could not save.
 /** A project's overview over the view at hand. */
 const ProjectSide = laterPart(() => import("../features/projects/panel/ProjectSide").then((m) => m.default));
@@ -161,6 +172,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
   const quickNote = useShell((s) => s.quickNote);
   const settingsOpen = useSettingsJump((s) => s.open);
+  const animationOpen = useAnimationDialog((s) => s.dialog !== null);
   const showing = useShown((s) => s.step !== null);
   const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
@@ -185,9 +197,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const comparing = useCompareDialog((s) => s.request !== null);
   const exporting = useExportRequest((s) => s.request !== null);
   const publishing = usePublish((s) => s.request !== null);
+  const organising = useOrganise((s) => s.request !== null);
   const trashing = useTrashRequest((s) => s.request !== null);
   const renamingBoard = useRenameBoard((s) => s.request !== null);
   const renamingTag = useRenameRequest((s) => s.request !== null);
+  const actionDialog = useActionDialogs((s) => s.saving !== null || s.asking !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
   const settlingClash = useClashView((s) => s.open);
@@ -213,6 +227,8 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useDrawSlidesForAgents();
   // The code of a code picture, run for an agent in a sandbox, and the question whether agent-written code may run.
   useRunGeneratorsForAgents();
+  // An animation an agent writes, run out of sight so that it hears what is wrong with it and sees what it made.
+  useCheckAnimationsForAgents();
   const askingToRun = useAsking();
   useSelectionShare();
   useShowWhenDrawn();
@@ -245,6 +261,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         }
         if (!cancelled) {
           preloadEditor();
+          if (connection.client) drawForAgents(connection.client);
           preloadViews();
           // Smart pages are on or off for each vault, so what was heard before this connection is forgotten.
           forgetRunSwitch();
@@ -339,9 +356,13 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {askingToRun && (
         <AllowGenerator />
       )}
+      {animationOpen && (
+        <AnimationDialogs />
+      )}
       {slidesDialog && (
         <SlidesOverlays />
       )}
+      <SlideAsksHost />
       {(addingPaper || comparing) && (
         <ResearchOverlays />
       )}
@@ -354,6 +375,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {publishing && (
         <PublishDialog />
       )}
+      {organising && (
+        <OrganiseDialog />
+      )}
       {trashing && (
         <TrashProject />
       )}
@@ -362,6 +386,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       )}
       {renamingTag && (
         <RenameTag />
+      )}
+      {actionDialog && (
+        <ActionDialogs />
       )}
       {savingSetup && (
         <SaveSetup />
@@ -394,6 +421,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       <Announcer />
       <Tooltips />
       <KeyHints />
+      <AloudHost />
     </div>
   );
 }

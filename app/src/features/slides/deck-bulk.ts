@@ -1,11 +1,13 @@
 // What can be done to decks from the Slides home, one or several at once: move to a project, duplicate, trash. Each works deck by deck
 // through the vault client, one failure skips one deck, and each says in one notice what it did, with one Undo for all of it.
 
+import { copyOrSay } from "../../lib/said";
 import type { DeckInfo, DeckMoved, VaultClient } from "../../lib/vault/types";
 import { deckWent } from "../workspace/deck-went";
 import type { NoticeHow } from "../workspace/notices";
 import { reloadOpenPage } from "../workspace/page/open-page";
 import { usePrefs } from "../workspace/prefs";
+import { linkText } from "../../shell/open-menu/items";
 import { useWorkspace } from "../workspace/store";
 import { NotUndone, takeBack } from "../workspace/take-back";
 import { insist, undoMany } from "../workspace/undo-many";
@@ -21,6 +23,8 @@ export interface Done {
   undo?: UndoAction["run"];
   /** Nothing was done: the notice stays until it is closed. */
   failed?: boolean;
+  /** Not all of it was done: the decks stay picked, to go on from there. */
+  unfinished?: boolean;
 }
 
 /** Told after each deck, for a count while it runs. */
@@ -37,6 +41,7 @@ const rest = (left: readonly string[], why: string) => (left.length === 0 ? "" :
 
 /** Shows what was done, with its Undo. */
 export function tell({ text, undo, failed }: Done): void {
+  if (!text) return;
   const how: NoticeHow | undefined = undo ? { label: "Undo", run: undo } : failed ? "failed" : undefined;
   useWorkspace.getState().toast(text, how);
 }
@@ -193,6 +198,15 @@ export async function trashDecks(client: VaultClient, decks: readonly DeckInfo[]
       then: () => useDecks.getState().load(),
     }),
   };
+}
+
+/** Puts a link to each deck on the clipboard, a line each, to paste into a page. */
+export async function copyDecks(decks: readonly DeckInfo[]): Promise<Done> {
+  const links = decks.flatMap(({ path }) => linkText({ view: "slides", path }) ?? []);
+  const what = links.length === 1 ? "the link" : "the links";
+  // It says itself when the computer refuses, and the decks stay picked.
+  if (!(await copyOrSay(links.join("\n"), what))) return { text: "", unfinished: true };
+  return { text: links.length === 1 ? "Link copied" : `Copied the links to ${counted(links.length)}` };
 }
 
 /** Decks opened beside at once, at most: each is an editor of its own. */

@@ -39,9 +39,14 @@ fn knows_a_kasten_vault_by_its_config() {
     let newer = survey(&dir).unwrap().kasten.unwrap();
     assert_eq!((newer.format, newer.readable), (9, false));
     // Also when its settings are written in a way this one cannot read.
-    fs::write(&config, "format: 9\ngit: [a, new, shape]\n").unwrap();
-    let newer = survey(&dir).unwrap().kasten.unwrap();
-    assert_eq!((newer.format, newer.readable), (9, false));
+    for later in [
+        "format: 9\ngit: [a, new, shape]\n",
+        "name: [Later\nformat: 9\n",
+    ] {
+        fs::write(&config, later).unwrap();
+        let newer = survey(&dir).unwrap().kasten.unwrap();
+        assert_eq!((newer.format, newer.readable), (9, false));
+    }
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -90,5 +95,21 @@ fn an_empty_folder_holds_nothing_and_a_missing_one_is_an_error() {
         found.kasten.is_none() && !found.obsidian && found.notes == 0 && found.folders.is_empty()
     );
     assert!(survey(dir.join("missing")).is_err());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn it_counts_the_notes_the_vault_will_list() {
+    let dir = scratch("as-listed");
+    write(&dir, "a.md", "A\n");
+    write(&dir, "deep/B.MD", "B\n");
+    write(&dir, "deep/c.markdown", "C\n");
+    write(&dir, "node_modules/pkg/README.md", "Not a note.\n");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(dir.join("deep"), dir.join("linked")).unwrap();
+    let found = survey(&dir).unwrap();
+    assert_eq!(found.folders, ["deep"]);
+    let listed = Kasten::open(&dir).unwrap().list().unwrap().len();
+    assert_eq!((found.notes, listed), (3, 3));
     let _ = fs::remove_dir_all(&dir);
 }

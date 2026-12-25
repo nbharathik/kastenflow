@@ -4,6 +4,7 @@
 import { memo, useEffect, useRef } from "react";
 
 import { nearDay } from "../../lib/dates";
+import { plainMarks } from "../../lib/plain-marks";
 import type { Span } from "../../lib/vault/search-types";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
 import { Row } from "../../ui/Row";
@@ -22,9 +23,10 @@ function Lit({ text, marks }: { text: string; marks: readonly Span[] }) {
 export const HitRow = memo(function HitRow({ hit, today, watch }: { hit: Hit; today: string; watch: Passages["watch"] }) {
   if (hit.kind === "page") return <PageRow hit={hit} today={today} watch={watch} />;
   if (hit.kind === "text") {
-    const { text, marks } = trimmed(hit.passage.text, hit.passage.marks);
+    const plain = plainMarks(hit.passage.text, hit.passage.marks);
+    const { text, marks } = trimmed(plain.text, plain.marks);
     return (
-      <Row id={hit.id} title={hit.passage.text} className="kasten-search-text" facts={hit.passage.heading ?? undefined}>
+      <Row id={hit.id} title={plain.text} className="kasten-search-text" facts={hit.passage.heading ?? undefined}>
         <Lit text={text} marks={marks} />
       </Row>
     );

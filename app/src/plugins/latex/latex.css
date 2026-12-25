@@ -16,6 +16,19 @@
   gap: 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--color-line);
+  container-type: inline-size;
+}
+
+/* In a narrow window the buttons show their icons; the words stay as their names. */
+@container (max-width: 860px) {
+  .latex-toolbar .latex-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .latex-toolbar .latex-title {
@@ -80,6 +93,7 @@
 }
 
 .latex-body {
+  position: relative;
   display: flex;
   min-height: 0;
   flex: 1;
@@ -246,11 +260,11 @@
 }
 
 .latex-banner.is-warning {
-  color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
 }
 
 .latex-banner.is-danger {
-  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
 }
 
 .latex-banner > span {
@@ -285,7 +299,8 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 4px 12px;
+  /* Clear of the assistant's round button in the corner. */
+  padding: 4px 72px 4px 12px;
   border-top: 1px solid var(--color-line);
   color: var(--color-muted);
   font-size: var(--text-12);
@@ -295,9 +310,6 @@
   color: var(--color-danger);
 }
 
-.latex-statusline .latex-spacer {
-  flex: 1;
-}
 
 .latex-progress {
   position: relative;
@@ -361,4 +373,17 @@
 .latex-panel > .latex-preview {
   min-width: 0;
   flex: 1;
+}
+
+/* No room for both: text and PDF fill the same place in turn. The one behind keeps its size, so its place and zoom hold. */
+.latex-body[data-turn] > .is-preview {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+}
+
+.latex-body[data-turn] > .is-preview > .kasten-resize,
+.latex-body[data-turn="text"] > .is-preview,
+.latex-body[data-turn="pdf"] > .latex-source {
+  visibility: hidden;
 }
