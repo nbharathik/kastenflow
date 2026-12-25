@@ -327,7 +327,7 @@ fn plain_text_cannot_form_a_link_or_a_tag() {
     let (_t, k) = open();
     let text = WebCapture {
         html: None,
-        text: Some("See [the docs](https://evil.example) now\r\nsecond line\r\n\r\n<script>x()</script> and <3".to_owned()),
+        text: Some("See [the docs](https://evil.example) now\r\nsecond line\r\n\r\n<script>x()</script> and <3\r\n\r\n1. First\r\n2) # Second\r\n- third".to_owned()),
         ..selection("")
     };
     let note = k
@@ -335,7 +335,7 @@ fn plain_text_cannot_form_a_link_or_a_tag() {
         .unwrap();
     assert!(
         note.text.contains(
-            "See \\[the docs\\](https://evil.example) now  \nsecond line\n\n\\<script>x()\\</script> and <3\n"
+            "See \\[the docs\\](https://evil.example) now  \nsecond line\n\n\\<script>x()\\</script> and <3\n\n1\\. First  \n2\\) # Second  \n\\- third\n"
         ),
         "{}",
         note.text

@@ -124,7 +124,7 @@ fn paragraphs(text: &str) -> String {
     out.join("\n\n")
 }
 
-/// `line` with a backslash in front when it would start a block.
+/// `line` with a backslash at the sign that would start a block.
 fn block_safe(line: &str) -> String {
     let digits = line.bytes().take_while(u8::is_ascii_digit).count();
     let numbered =
@@ -139,7 +139,10 @@ fn block_safe(line: &str) -> String {
         || line == ">"
         || line == "-"
         || line.starts_with('|');
-    if numbered || marked {
+    if numbered {
+        // A digit takes no backslash: it would be read as one.
+        format!("{}\\{}", &line[..digits], &line[digits..])
+    } else if marked {
         format!("\\{line}")
     } else {
         line.to_owned()
