@@ -25,5 +25,5 @@ export const WINDOW_COMMANDS: Command[] = [
   { id: "sidebar-density", label: "Compact or comfortable sidebar", words: "density spacing rows tight", run: () => prefs().set({ sidebarDensity: other(prefs().sidebarDensity) }) },
   { id: "content-density", label: "Compact or comfortable lists and pages", words: "density spacing rows tight tables", run: () => prefs().set({ contentDensity: other(prefs().contentDensity) }) },
   // Everything typed is written first (src-tauri/src/closing); closing the window may leave the app running.
-  { id: "quit", label: "Quit KastenFlow", words: "exit close leave end stop app", when: inTauri, run: () => void invoke("quit_app").catch((err: unknown) => workspace().toast(String(err), "failed")) },
+  { id: "quit", label: "Quit KastenFlow", words: "exit close leave end stop app", when: inTauri, why: "Only the desktop app can be quit from here", run: () => void invoke("quit_app").catch((err: unknown) => workspace().toast(String(err), "failed")) },
 ];

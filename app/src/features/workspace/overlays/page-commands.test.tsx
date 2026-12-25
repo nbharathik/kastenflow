@@ -49,7 +49,12 @@ describe("page commands in the palette", () => {
     const close = COMMANDS.find((c) => c.id === "close-tab")!;
     expect(missing(close)).toBeNull();
     run("pin-tab");
-    expect(missing(close)).toBe("This tab is pinned. Unpin it to close it");
+    // It is offered still, and its answer unpins the tab.
+    expect(missing(close)).toBeNull();
+    const { tabs } = focusedPane(useWorkspace.getState().layout);
+    run("close-tab");
+    expect(focusedPane(useWorkspace.getState().layout).tabs).toEqual(tabs);
+    expect(useWorkspace.getState().toasts.at(-1)?.text).toBe("This tab is pinned, so it stays");
     run("pin-tab");
   });
 
