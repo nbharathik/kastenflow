@@ -15,6 +15,10 @@ import { AppShell } from "./AppShell";
 import { choose, click, noRow, row, titles, unfold } from "./sidebar/test-tree";
 import { forgetTree } from "./sidebar/tree-state";
 import { availableNav, defaultPinned, findNav } from "./nav";
+import { fetchPutOff } from "../lib/later";
+
+// Fetched while the window rests; here at once, so that a press shows what it opens.
+beforeAll(fetchPutOff);
 
 const SEED = {
   "library/welcome.md": "---\nid: 01K5Y2WE1C0MEPAGE000000001\ntitle: Welcome\nicon: 👋\n---\nHello [[Roadmap]].\n",
@@ -145,8 +149,8 @@ describe("AppShell", () => {
     expect(results.textContent).toContain("Go to Trash");
     fireEvent.keyDown(search, { key: "Enter" });
     expect(screen.queryByRole("dialog", { name: "Search and commands" })).toBeNull();
-    // The Trash view loads its code when first opened.
-    expect((await screen.findByRole("heading", { level: 1 }, { timeout: 20_000 })).textContent).toContain("Trash");
+    // The Trash view loads its code when first opened; the view before it stays until then.
+    expect(await screen.findByRole("heading", { level: 1, name: /Trash/ }, { timeout: 20_000 })).toBeTruthy();
   }, 60_000);
 
   it("captures a quick note into the Inbox", async () => {

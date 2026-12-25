@@ -5,6 +5,7 @@ vi.mock("../../lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/api")>()),
   vaultChoices: vi.fn(),
   openVault: vi.fn(),
+  revealInFolder: vi.fn(),
   browseFolders: vi.fn(),
   surveyFolder: vi.fn(),
   folderSynced: vi.fn(),
@@ -39,7 +40,7 @@ const SURVEYS: Record<string, api.FolderSurvey> = {
 const value = (el: HTMLElement) => (el as HTMLInputElement).value;
 
 beforeEach(() => {
-  vi.mocked(api.vaultChoices).mockResolvedValue({ current: null, recent: [], suggested: "/home/a/Documents/Kasten", fromEnv: false });
+  vi.mocked(api.vaultChoices).mockResolvedValue({ current: null, open: false, recent: [], suggested: "/home/a/Documents/Kasten", fromEnv: false });
   vi.mocked(api.browseFolders).mockImplementation(async (path) => {
     const found = LISTINGS[path ?? "/home/a/Documents"];
     if (!found) throw new Error(`Can't read ${path}`);
@@ -158,5 +159,19 @@ describe("Choosing the vault", () => {
     const open = screen.getByRole("region", { name: "Open a folder" });
     fireEvent.change(within(open).getByLabelText("Folder"), { target: { value: "/home/a/OneDrive/Obsidian" } });
     expect(await within(open).findByText(/inside OneDrive/, {}, CHECKED)).toBeTruthy();
+  });
+
+  it("says that the vault could not be opened, tries again and shows its folder", async () => {
+    vi.mocked(api.vaultChoices).mockResolvedValue({ current: "/home/a/Notes", open: false, recent: ["/home/a/Notes"], suggested: "/home/a/Documents/Kasten", fromEnv: false });
+    vi.mocked(api.revealInFolder).mockResolvedValue();
+    render(<VaultChooser problem="The disk is full" />);
+    const failed = await screen.findByRole("region", { name: "This vault could not be opened" });
+    expect(within(failed).getByText("The disk is full")).toBeTruthy();
+    expect(within(failed).getByText("/home/a/Notes")).toBeTruthy();
+    expect(screen.queryByText("Open now")).toBeNull();
+    fireEvent.click(within(failed).getByRole("button", { name: "Show the folder" }));
+    expect(api.revealInFolder).toHaveBeenCalledWith();
+    await act(async () => fireEvent.click(within(failed).getByRole("button", { name: "Try again" })));
+    expect(api.openVault).toHaveBeenCalledWith("/home/a/Notes", false, undefined, undefined);
   });
 });

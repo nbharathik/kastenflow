@@ -5,7 +5,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { loadFilterChoices } from "../../../ui/FilterChips";
+import { fetchPutOff } from "../../../lib/later";
 import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { useHubPrefs } from "./hub-prefs";
@@ -13,8 +13,8 @@ import { cardOf, filterBy, mountHub, openFilters, setup, switchArchived, titles 
 import { ProjectsHub } from "./ProjectsHub";
 import { garden, NOW, old, photos, taxes, trip } from "./test-support";
 
-// As when the pointer comes near the button.
-beforeAll(loadFilterChoices);
+// As once the window has rested a moment.
+beforeAll(fetchPutOff);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });

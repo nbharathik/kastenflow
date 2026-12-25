@@ -6,6 +6,7 @@
 
 import type { BoardNode } from "../../../../lib/vault/types";
 import { area, holds, rectOf, shownRect } from "./geometry";
+import { isPagePath } from "../../../../lib/vault/note-name";
 
 /** How a note's card is written: a link to its note. */
 export type LinkFor = (file: string, title: string | undefined) => string;
@@ -17,7 +18,7 @@ export const firstLine = (text: string): string => text.split("\n").map((line) =
 function itemOf(node: BoardNode, link: LinkFor): string | null {
   if (node.kind === "file") {
     const file = node.file ?? "";
-    return !node.missing && (file.endsWith(".md") || file.endsWith(".canvas")) ? link(file, node.title) : null;
+    return !node.missing && (isPagePath(file) || file.endsWith(".canvas")) ? link(file, node.title) : null;
   }
   if (node.kind === "link") return node.url ? `[${node.url}](${node.url})` : null;
   if (node.kind === "text" && !node.draw) return firstLine(node.text ?? "") || null;

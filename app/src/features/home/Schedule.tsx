@@ -10,7 +10,7 @@ import "../calendar/external/external.css";
 
 import { useMemo, useState } from "react";
 
-import { minutesSinceMidnight, useNow, useToday } from "../../lib/use-today";
+import { minutesSinceMidnight, useClock, useToday } from "../../lib/use-today";
 import { DashCard, DashEmpty } from "../dashboard/DashCard";
 import { SeeAll } from "../dashboard/Minis";
 import { rowKeys, useTaskList } from "../dashboard/task-rows";
@@ -28,7 +28,7 @@ export { dueOn } from "./today-model";
 
 export function Schedule() {
   const today = useToday();
-  const now = minutesSinceMidnight(useNow());
+  const now = useClock(minutesSinceMidnight);
   const { events, failed, retry } = useExternalFeed(today, today, canSubscribe());
   const calendars = useFeeds((s) => s.list);
   const parts = useMemo(() => partsByDay(events, today, today).get(today) ?? [], [events, today]);

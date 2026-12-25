@@ -5,6 +5,8 @@
 export const DOCK_WIDTH = { initial: 420, min: 320, max: 720 } as const;
 /** The least room the panes keep beside a docked chat. */
 export const PANE_MIN = 480;
+/** In a narrower window the chat is the pop-up only: the page and a column beside it would both be too small. */
+export const POPUP_BELOW = 1040;
 export const WIDTH_KEY = "kasten.chat.dockWidth";
 
 /** A width within the dock's limits, and within what the window leaves the
@@ -38,7 +40,7 @@ export function keepWidth(width: number): void {
 export type DockLayout = "docked" | "expanded";
 
 /** "docked" while the panes keep `paneMin` pixels beside a dock `width` wide
- * in `space` pixels; else "expanded", where the dock takes the whole area. */
+ * in `space` pixels; else "expanded", where the chat stands over the page. */
 export function dockLayout(space: number, width: number, paneMin = PANE_MIN): DockLayout {
   return space - width >= paneMin ? "docked" : "expanded";
 }

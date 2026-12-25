@@ -5,10 +5,11 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react";
 import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { FilterButton, FilterChips, type FilterDef, loadFilterChoices } from "./FilterChips";
+import { fetchPutOff } from "../lib/later";
+import { FilterButton, FilterChips, type FilterDef } from "./FilterChips";
 
-// As when the pointer comes near the button.
-beforeAll(loadFilterChoices);
+// As once the window has rested a moment.
+beforeAll(fetchPutOff);
 
 afterEach(cleanup);
 

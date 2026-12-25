@@ -11,7 +11,7 @@ import "./filter-chips.css";
 
 import { useRef, useState, type ReactNode } from "react";
 
-import { onDemand } from "../lib/on-demand";
+import { laterPart } from "../lib/later";
 import { FloatingMenu } from "../shell/FloatingMenu";
 import type { MenuEntry } from "../shell/menu-types";
 import { IconButton } from "./Button";
@@ -38,9 +38,8 @@ export interface FilterDef {
   more?(): ReactNode;
 }
 
-const { Part: Choices, near, load } = onDemand(() => import("./FilterChoices").then((m) => m.FilterChoices));
-/** Fetches the choices ahead of a press. */
-export const loadFilterChoices = load;
+/** Its code comes in a quiet moment, or at the first press. */
+const Choices = laterPart(() => import("./FilterChoices").then((m) => m.FilterChoices));
 
 /** One choice and nothing else: on or off. */
 const isSwitch = (filter: FilterDef) => filter.options.length === 1 && !filter.more && !filter.list;
@@ -68,8 +67,6 @@ export function FilterButton({ filters, label = "Filter" }: { filters: readonly 
         icon="filter"
         label={label}
         data-filter-button=""
-        onPointerEnter={near}
-        onFocus={near}
         aria-haspopup="menu"
         aria-expanded={open !== null}
         aria-description={on > 0 ? `${on} on` : undefined}
@@ -129,8 +126,6 @@ function FilterChip({ filter, onClear }: { filter: FilterDef; onClear(): void })
           className="ui-filter-body"
           aria-label={`${filter.label}: ${filter.value}`}
           aria-haspopup="dialog"
-          onPointerEnter={near}
-          onFocus={near}
           aria-expanded={open}
           onClick={() => setOpen((was) => !was)}
           onKeyDown={(event) => {

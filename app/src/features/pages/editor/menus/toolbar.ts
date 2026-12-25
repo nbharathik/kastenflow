@@ -10,6 +10,7 @@ import type { Ctx } from "@milkdown/kit/ctx";
 import { selectionTools } from "../../../../plugins/contributions";
 import { addHighlightItems } from "../../../annotations/toolbar-items";
 import { openAi } from "../ai/ai";
+import { openAskMenu } from "../ai/ask-menu";
 import { applyColor } from "../blocks/color";
 import { closesWith } from "../ui/close-with-editor";
 import { Popover } from "../ui/popover";
@@ -108,7 +109,7 @@ export const buildToolbar: NonNullable<ToolbarFeatureConfig["buildToolbar"]> = (
 
   builder
     .addGroup("kasten-ai", "AI")
-    .addItem("kasten-ai", { icon: AI_ICON, label: "Ask AI", active: () => false, onRun: (ctx) => void openAi(ctx.get(editorViewCtx), "ask") })
+    .addItem("kasten-ai", { icon: AI_ICON, label: "Ask AI", active: () => false, onRun: (ctx) => openAskMenu(ctx.get(editorViewCtx)) })
     .addItem("kasten-explain", { icon: EXPLAIN_ICON, label: "Explain", active: () => false, onRun: (ctx: Ctx) => void openAi(ctx.get(editorViewCtx), "explain") });
   // "Ask AI" leads, as in Notion; build() hands back the builder's own list.
   const groups = builder.build();

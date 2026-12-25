@@ -28,6 +28,7 @@ import { presentCommands } from "./present.ts";
 import { regionCommands } from "./region-commands.ts";
 import { reviewCommands } from "./review.ts";
 import { slideCommands } from "./slides.ts";
+import { seeAsCommands } from "../see-as/commands.ts";
 import { stepsCommands } from "./steps.ts";
 import { tableCommands } from "./table.ts";
 import { textFormatCommands } from "./text-format.ts";
@@ -74,6 +75,7 @@ const ALL: Command[] = [
   ...aiCommands,
   ...mediaExtrasCommands,
   ...regionCommands,
+  ...seeAsCommands,
 ];
 
 export const COMMANDS: Commands = new Map(ALL.map((command) => [command.id, command]));

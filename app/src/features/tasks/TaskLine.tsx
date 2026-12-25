@@ -42,7 +42,7 @@ export const TaskLine = memo(function TaskLine({ entry, by, today, project, onTi
       </span>
     ),
     <span key="due" className={`kasten-tasks-due${late ? " is-late" : ""}`}>
-      {due && (by === "day" && !late ? (at ?? "") : `${soonDay(due, today)}${at ? ` ${at}` : ""}`)}
+      {due && (by === "day" && !late ? (at ?? "") : `${late ? "Late · " : ""}${soonDay(due, today)}${at ? ` ${at}` : ""}`)}
     </span>,
   ].filter(Boolean);
   return <Row id={entry.id} title={entry.name} done={over} mark={<StatusButton status={entry.status} does={over ? "Open it again" : "Tick it"} onPress={() => onTick([entry.id])} />} facts={facts} />;

@@ -1,48 +1,32 @@
-/* The rehearsal in the presenter's view: its controls under the slide, and the summary over the view when a run ends. It uses the
+/* The rehearsal in the presenter's view: its controls at the top, and the summary over the view when a run ends. It uses the
    presenter's own colours (presenter.css). */
-
-.ks-presenter {
-  position: relative;
-}
 
 .ks-pv-rehearsal {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 12px;
-}
-
-.ks-pv-rehearsal.is-running {
-  padding: 6px 10px;
-  border: 1px solid var(--ks-pv-line);
-  border-radius: 8px;
-  background: var(--ks-pv-panel);
-}
-
-.ks-pv-rehearsal-time {
-  color: var(--ks-pv-fg);
-  font-size: 18px;
-  font-weight: 600;
+  gap: 4px 8px;
 }
 
 .ks-pv-rehearsal-state {
-  flex: 1 1 auto;
-  color: var(--ks-pv-dim);
+  margin-right: 4px;
+  color: var(--ks-pv-accent);
 }
 
 .ks-pv-summary {
-  position: absolute;
+  position: fixed;
   inset: 12px;
-  z-index: 2;
+  z-index: 45;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px 20px;
+  /* The words in the middle of a wide screen, where they are read in one look. */
+  padding: 16px max(20px, 50% - 380px);
   overflow: auto;
   border: 1px solid var(--ks-pv-line);
   border-radius: 12px;
   background: var(--ks-pv-bg);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 55%);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
 }
 
 /* In a dialog of the editor: in the flow, in the dialog's own colours. */
@@ -75,8 +59,7 @@
   text-align: right;
 }
 
-.ks-pv-table thead th,
-.ks-pv-table tbody th {
+.ks-pv-table th:first-child {
   text-align: left;
 }
 
@@ -91,41 +74,30 @@
 
 .ks-pv-splits {
   color: var(--ks-pv-dim);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 400;
 }
 
 .ks-pv-table .is-longer {
-  color: #ffb454;
+  color: var(--ks-pv-warn, #b45309);
 }
 
 .ks-pv-table .is-shorter {
-  color: #6fd08c;
+  color: var(--ks-pv-good, #15803d);
 }
 
 .ks-pv-warning {
   margin: 0;
-  color: #ffb454;
+  color: var(--ks-pv-warn, #b45309);
 }
 
-/* The run against the plan: a line for the whole, then the slides that left it. */
-.ks-pv-pace {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
+/* The run against the plan, in a line. */
 .ks-pv-pace-head {
   margin: 0;
   font-weight: 600;
 }
 
-.ks-pv-pace-list {
-  margin: 0;
-  padding-left: 18px;
-  font-variant-numeric: tabular-nums;
-}
-
 .ks-pv-saved {
   align-self: center;
-  color: #6fd08c;
+  color: var(--ks-pv-good, #15803d);
 }

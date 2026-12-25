@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { loadFilterChoices } from "../../ui/FilterChips";
+import { fetchPutOff } from "../../lib/later";
 import { useShell } from "../../lib/store";
 import type { BoardInfo, DeckInfo, DiagramInfo, NoteMeta } from "../../lib/vault/types";
 import { OpenMenuHost } from "../../shell/open-menu";
@@ -20,8 +20,8 @@ import { derive } from "../workspace/store-layout";
 import { initialLayout } from "../workspace/tabs";
 import { RecentList } from "./RecentList";
 
-// As when the pointer comes near the button.
-beforeAll(loadFilterChoices);
+// As once the window has rested a moment.
+beforeAll(fetchPutOff);
 
 const NOW = Date.now();
 const MIN = 60_000;

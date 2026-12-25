@@ -8,29 +8,55 @@ import { NodeSelection, Plugin, PluginKey } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
-export const keepFocus = $prose(() => {
-  let page: EditorView | null = null;
-  let had: Element | null = null;
-  const holder = (view: EditorView | null) => {
-    const now = view?.dom.ownerDocument.activeElement ?? null;
-    return now && view!.dom.contains(now) ? now : null;
-  };
-  return new Plugin({
-    key: new PluginKey("KASTEN_KEEP_FOCUS"),
-    // Looked at before the change is drawn.
-    state: { init: () => null, apply: () => ((had = holder(page)), null) },
-    view: (view) => {
-      page = view;
-      return {
-        update() {
-          const { activeElement, body } = view.dom.ownerDocument;
-          const lost = activeElement === null || activeElement === body;
-          const taken = had === view.dom && view.state.selection instanceof NodeSelection && activeElement?.classList.contains("cm-content");
-          if (had && (lost || taken)) view.focus();
-          had = null;
+/** The editor on the page, and what had the focus in it before the last change. It is the state of one page, so nothing
+ * of it is left when the editor shows another; the view fills it in, as a change is not told which view it is for. */
+interface Held {
+  view: EditorView | null;
+  had: Element | null;
+}
+
+const key = new PluginKey<Held>("KASTEN_KEEP_FOCUS");
+
+function focusIn(view: EditorView | null): Element | null {
+  const now = view?.dom.ownerDocument.activeElement ?? null;
+  return now && view!.dom.contains(now) ? now : null;
+}
+
+export const keepFocus = $prose(
+  () =>
+    new Plugin<Held>({
+      key,
+      // Looked at before the change is drawn.
+      state: {
+        init: () => ({ view: null, had: null }),
+        apply: (_tr, held) => {
+          held.had = focusIn(held.view);
+          return held;
         },
-        destroy: () => void (page = null),
-      };
-    },
-  });
-});
+      },
+      view: (view) => {
+        const take = () => {
+          const held = key.getState(view.state);
+          if (held) held.view = view;
+          return held;
+        };
+        take();
+        return {
+          update() {
+            const held = take();
+            if (!held) return;
+            const { had } = held;
+            held.had = null;
+            const { activeElement, body } = view.dom.ownerDocument;
+            const lost = activeElement === null || activeElement === body;
+            const taken = had === view.dom && view.state.selection instanceof NodeSelection && activeElement?.classList.contains("cm-content");
+            if (had && (lost || taken)) view.focus();
+          },
+          destroy() {
+            const held = key.getState(view.state);
+            if (held?.view === view) held.view = null;
+          },
+        };
+      },
+    }),
+);

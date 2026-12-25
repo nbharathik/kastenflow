@@ -6,7 +6,7 @@ import { dayFrom, shortDay } from "../../lib/dates";
 import { withDay, withoutDay } from "../../lib/repeat";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import type { NoteFile, TaskRow } from "../../lib/vault/types";
-import { flushPath, takeIn } from "../workspace/page/open-page";
+import { flushPath, takeIn, track } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { setTaskText, tasksIn, type Task } from "../workspace/tasks";
 import { remember, type Say } from "../workspace/undo";
@@ -27,10 +27,10 @@ function landed(note: NoteFile): void {
 const turns = new Map<string, Promise<unknown>>();
 
 /** Changes to the to-dos of one page come one after the other, each on what the one before it wrote; one to several pages
- * waits for its turn on all of them. The list is read again after the last. */
+ * waits for its turn on all of them. The list is read again after the last. The app waits for them before it closes. */
 export function inTurn<T>(on: string | readonly string[], change: () => Promise<T>): Promise<T> {
   const paths = typeof on === "string" ? [on] : on;
-  const mine = Promise.all(paths.map((path) => turns.get(path))).then(change);
+  const mine = track(Promise.all(paths.map((path) => turns.get(path))).then(change));
   const last = mine
     // Whoever asked for the change says why it failed; the next one goes on.
     .catch(() => {})
