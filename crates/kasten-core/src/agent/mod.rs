@@ -10,6 +10,7 @@ mod op;
 mod proposal;
 mod seen;
 mod session;
+mod terminal;
 
 pub use change_set::{
     ApplyOutcome, ChangeSet, Dropped, FileKind, MAX_STAGED_BYTES, MAX_STAGED_FILES, NewFile,
@@ -21,3 +22,4 @@ pub use op::{AgentOp, SmartNewFile};
 pub use proposal::{PROPOSALS, Proposal, ProposalStatus, Target};
 pub use seen::{McpSeen, load_mcp_seen, mcp_stale_warning, save_mcp_seen};
 pub use session::{NAME_MAX, Session, Tally, clean_name, is_invisible, load_trust, save_trust};
+pub use terminal::terminal_session;

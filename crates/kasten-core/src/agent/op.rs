@@ -596,6 +596,21 @@ pub enum AgentOp {
         #[serde(default)]
         pages: Option<Vec<String>>,
     },
+    /// The text of the notes at `from` put at the end of `into`, each under a
+    /// heading with its title; those notes go to the trash, links go along.
+    MergeNotes {
+        into: String,
+        from: Vec<String>,
+    },
+    /// A page's sections made its sub-pages: those under `headings`, or every
+    /// one at `level`, or, with neither, at its highest level.
+    SplitPage {
+        path: String,
+        #[serde(default)]
+        headings: Vec<String>,
+        #[serde(default)]
+        level: Option<u8>,
+    },
 }
 
 impl AgentOp {

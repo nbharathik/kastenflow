@@ -204,6 +204,9 @@ impl Kasten {
             | AgentOp::MoveDiagram { .. }
             | AgentOp::DuplicateDiagram { .. }
             | AgentOp::UndoSession { .. } => self.parity_execute(actor, op, now)?,
+            AgentOp::MergeNotes { .. } | AgentOp::SplitPage { .. } => {
+                self.reshape_execute(actor, op, now)?
+            }
             AgentOp::SaveProjectSetup { .. } => self.setup_save_execute(actor, op, now)?,
         })
     }

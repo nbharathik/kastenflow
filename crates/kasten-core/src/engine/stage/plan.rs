@@ -32,6 +32,8 @@ fn not_previewed(op: &AgentOp) -> String {
         AgentOp::Edit { .. } => "A full rewrite",
         AgentOp::TagSchema { .. } => "A change to a tag's schema",
         AgentOp::Template { .. } => "A template",
+        AgentOp::MergeNotes { .. } => "Merging pages",
+        AgentOp::SplitPage { .. } => "Splitting a page",
         AgentOp::SetParent { .. } => "Putting a page inside another",
         AgentOp::ReorderChildren { .. } => "Putting sub-pages in order",
         AgentOp::CreateProject { .. } => "A new project",
