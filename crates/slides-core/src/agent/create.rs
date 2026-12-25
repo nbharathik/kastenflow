@@ -28,6 +28,15 @@ fn design_named(name: &str, from: &[&Vec<Paragraph>]) -> Option<(PartKind, Vec<P
     (items.len() <= kind.most()).then_some((kind, items))
 }
 
+/// Whether a slide of the outline says nothing but the deck's title.
+fn again(slide: &OutlineSlide, title: &str) -> bool {
+    let named = markdown::parse(&escape_inline(&slide.title, false));
+    slide.layout.is_none()
+        && slide.notes.trim().is_empty()
+        && repeats(title, &named)
+        && slide.blocks.iter().all(|b| repeats(title, b))
+}
+
 pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> ToolResult {
     let picture = glance::wanted(args)?;
     let source = args
@@ -73,6 +82,13 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
         }
         _ => None,
     };
+    // A first slide that only has the deck's title again is the cover once more.
+    if let (None, Some((first, others))) = (cover, rest.split_first())
+        && !others.is_empty()
+        && again(first, &title)
+    {
+        rest = others;
+    }
     let subtitle = match cover {
         Some(first) => first
             .blocks
@@ -154,7 +170,7 @@ pub fn create_deck(agent: &mut Agent, store: &mut dyn Store, args: &Value) -> To
                 blocks = taken;
                 let layout = picked.layout;
                 part = picked.part;
-                if blocks.is_empty() {
+                if blocks.is_empty() && layout == "section" {
                     warnings.push(format!("Slide {} (\"{}\") has nothing under its title, so it is a section divider. If it is to hold a diagram, a picture or words, put a layout after its title, such as `<!-- layout: title-only -->`, or change it later with apply_layout.", i + 2, s.title));
                 }
                 (

@@ -5,9 +5,10 @@
 use std::collections::BTreeMap;
 
 use super::ToolError;
-use crate::arrange::{Pick, Piece, halves, pick_after};
+use crate::arrange::{Pick, Piece, figure_title, halves, pick_after, quotation};
 use crate::markdown::{self, escape_inline};
 use crate::model::{Deck, Paragraph, Theme};
+use crate::parts::PartKind;
 
 /// What a block of an outline is.
 pub(super) enum Block {
@@ -135,6 +136,17 @@ pub(super) fn layout_for(
     if blocks.iter().any(|b| matches!(b, Block::Table(_))) {
         return (only("table"), blocks);
     }
+    if blocks.is_empty() && figure_title(title).is_some() && theme.layout("big-number").is_some() {
+        return (only("big-number"), blocks);
+    }
+    // Who said it stands under the words, and the title over them.
+    if let ([Block::Quote(_)], [words]) = (blocks.as_slice(), from)
+        && let Some(quote) = quotation(words).filter(|q| q.text.is_some())
+    {
+        let part = Some((PartKind::Quote, vec![quote]));
+        let layout = "title-only";
+        return (Pick { layout, part }, blocks);
+    }
     let pieces: Vec<Piece> = blocks
         .iter()
         .zip(from)
@@ -171,6 +183,7 @@ fn join(blocks: &[&Block]) -> String {
 }
 
 pub(super) fn fill(layout: &str, title: &str, blocks: &[Block]) -> Result<Filled, ToolError> {
+    let plain = title;
     let title = escape_inline(title, false);
     let mut content = BTreeMap::new();
     let image = blocks.iter().find_map(|b| match b {
@@ -238,6 +251,11 @@ pub(super) fn fill(layout: &str, title: &str, blocks: &[Block]) -> Result<Filled
             put("body", words(texts[1]).to_owned());
             put("label2", words(texts[2]).to_owned());
             put("body2", join(&texts[3..]));
+        }
+        "big-number" if texts.is_empty() && figure_title(plain).is_some() => {
+            let (number, label) = figure_title(plain).unwrap_or_default();
+            put("number", escape_inline(&number, false));
+            put("label", escape_inline(&label, false));
         }
         "big-number" => {
             put("number", title);

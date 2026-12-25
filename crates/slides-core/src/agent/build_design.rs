@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use super::ToolError;
 use super::build_spec::Wanted;
 use super::settle::{Block, alike, blocks_of, fill, layout_for};
-use crate::arrange::{as_larger, repeats};
+use crate::arrange::{as_larger, figure_title, repeats};
 use crate::markdown;
 use crate::model::{
     Base, ChartEl, Deck, Element, Extra, Paragraph, TableCell, TableEl, TableRow, Text, Theme,
@@ -222,6 +222,20 @@ pub(super) fn settle(deck: &Deck, wanted: &mut Wanted, first: bool) -> Result<()
     let (title, body) = (slot(wanted, "title"), slot(wanted, "body"));
     if body.is_empty() && plain(&["title", "subtitle"]) && wanted.elements.is_empty() {
         if wanted.image.is_none() {
+            // A sentence that begins with a figure is that figure, large, and what it counts.
+            let figure = figure_title(&markdown::plain_inline(title)).filter(|_| {
+                !first
+                    && !wanted.content.contains_key("subtitle")
+                    && theme.layout("big-number").is_some()
+            });
+            if let Some((number, label)) = figure {
+                let words = |s: &str| markdown::escape_inline(s, false);
+                wanted.content = [("number", words(&number)), ("label", words(&label))]
+                    .map(|(role, said)| (role.to_owned(), said))
+                    .into();
+                wanted.layout = "big-number".to_owned();
+                return Ok(());
+            }
             let opening = if first { "title" } else { "section" };
             wanted.layout = opening.to_owned();
             return Ok(());
