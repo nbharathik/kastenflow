@@ -128,6 +128,8 @@ pub struct RepoCheck {
     /// Nothing has been pushed to it yet.
     pub empty: bool,
     pub content: RepoContent,
+    /// This sign-in may write to it, as far as GitHub says.
+    pub writable: bool,
 }
 
 /// Who a token or the GitHub command line signed in as.

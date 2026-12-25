@@ -17,6 +17,7 @@ import { useBoards } from "../../boards/store";
 import type { ChatFrameActions } from "../frame";
 import { useStopWithEscape } from "../keys";
 import { migrateDeckBindings } from "../binding/migrate";
+import { hasNoProvider } from "../no-provider";
 import { useChat } from "../store";
 import { ChangeSetBar } from "../changes/ChangeSetBar";
 import { useViewing } from "../unread";
@@ -67,7 +68,7 @@ export function Conversation({ id, variant, page, autoFocus = false, frame }: Pr
   useStopWithEscape(id, section);
   if (!thread) return null;
   // No provider, and no coding agent installed either.
-  const none = providers !== null && !providers.some((p) => p.kind !== "cli" || p.hasKey);
+  const none = hasNoProvider(providers);
   return (
     <LinksContext.Provider value={links}>
       <section ref={section} className="kasten-chat" data-variant={variant} aria-label="Chat">
@@ -77,7 +78,7 @@ export function Conversation({ id, variant, page, autoFocus = false, frame }: Pr
           <AdoptFailed id={failed} />
         ) : (
           <>
-            <MessageList thread={thread} empty={none ? <NoProvider problem={problem} framed={Boolean(frame)} /> : <Welcome thread={thread} onPick={(text, send) => (send ? composer.current?.send(text) : composer.current?.fill(text))} />} />
+            <MessageList thread={thread} empty={none ? <NoProvider problem={problem} thread={id} framed={Boolean(frame)} /> : <Welcome thread={thread} onPick={(text, send) => (send ? composer.current?.send(text) : composer.current?.fill(text))} />} />
             <div className="kasten-chat-foot">
               <WaitingNotice thread={thread} />
               <NotKept id={thread.id} />

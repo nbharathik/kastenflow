@@ -10,6 +10,7 @@ import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { githubPage } from "./back-up-now";
 import { message } from "./parts";
+import { PUBLIC_WHY } from "./sync-state";
 import { useBackupStatus } from "./use-backup-status";
 
 /** `owner/name` of a GitHub backup, for the commands that act on the repository. */
@@ -35,7 +36,7 @@ export function PublicChoice({ remote, disabled = false }: { remote: string | nu
   };
   return (
     <div role="alert" className="text-13 text-danger">
-      <p>This backup is public, so anyone can read your notes. Nothing is backed up until you choose.</p>
+      <p>{PUBLIC_WHY}</p>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         <Button size="sm" disabled={disabled || busy} onClick={() => void choose("github_make_private", "The backup is private now")}>
           Make it private

@@ -101,6 +101,28 @@ pub fn meta_for(path: &str, text: &str, modified: u64) -> NoteMeta {
     meta_with_extract(path, text, modified).0
 }
 
+/// The note's title: what its frontmatter says, else its file's name (for a
+/// project's page, its folder's).
+pub(crate) fn title_of(path: &str, front: &Front) -> String {
+    Front::text(&front.title).unwrap_or_else(|| match stem(path) {
+        "_project" => project_of(path).unwrap_or_default(),
+        name => name.to_owned(),
+    })
+}
+
+/// The folder under `projects/` the note is in.
+fn project_of(path: &str) -> Option<String> {
+    match path.split('/').collect::<Vec<_>>().as_slice() {
+        ["projects", name, _, ..] => Some((*name).to_owned()),
+        _ => None,
+    }
+}
+
+/// Whether the note is locked.
+pub(crate) fn is_locked(front: &Front) -> bool {
+    Front::text(&front.locked).is_some_and(|v| v == "true" || v == "yes")
+}
+
 /// The note's metadata and everything the index keeps from its body.
 pub fn meta_with_extract(
     path: &str,
@@ -120,23 +142,16 @@ pub fn meta_with_extract(
             .filter(|kind| kind != AI_ACTION)
             .unwrap_or_else(|| from_path.to_owned())
     };
-    let project = match path.split('/').collect::<Vec<_>>().as_slice() {
-        ["projects", name, _, ..] => Some((*name).to_owned()),
-        _ => None,
-    };
-    let fallback = match stem(path) {
-        "_project" => project.clone().unwrap_or_default(),
-        s => s.to_owned(),
-    };
+    let locked = is_locked(&front);
     let meta = NoteMeta {
         path: path.to_owned(),
         id: Front::text(&front.id),
-        title: Front::text(&front.title).unwrap_or(fallback),
+        title: title_of(path, &front),
         kind,
         icon: Front::text(&front.icon),
         cover: Front::text(&front.cover),
         parent: Front::text(&front.parent),
-        project,
+        project: project_of(path),
         tags: front.tags.map(|t| t.0).unwrap_or_default(),
         modified,
         created: Front::text(&front.created),
@@ -147,7 +162,7 @@ pub fn meta_with_extract(
             Some(crate::loose::Loose(value @ serde_json::Value::Object(_))) => value,
             _ => serde_json::Value::Object(serde_json::Map::new()),
         },
-        locked: Front::text(&front.locked).is_some_and(|v| v == "true" || v == "yes"),
+        locked,
         opens: crate::frontmatter::text_of(front.opens.as_ref()),
         children_order: crate::frontmatter::ids_of(front.children_order.as_ref()),
     };

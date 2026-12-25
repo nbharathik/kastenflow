@@ -211,7 +211,10 @@ fn waits_when_told_to_slow_down_and_says_what_went_wrong() {
         |_| {},
     ))
     .unwrap_err();
-    assert!(err.contains("Incorrect API key"), "{err}");
+    assert!(
+        err.contains("was not accepted. Check it in Settings"),
+        "{err}"
+    );
 }
 
 #[test]

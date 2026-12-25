@@ -38,6 +38,13 @@ pub struct BackupStatus {
     /// The last push was refused because the backup has changes this
     /// computer lacks: Get latest first.
     pub behind: bool,
+    /// The backup's server could not be reached at the last try.
+    pub offline: bool,
+    /// A sync is under way.
+    pub syncing: bool,
+    /// When this computer and the backup last held the same (milliseconds
+    /// since the Unix epoch).
+    pub last_sync: Option<u64>,
     /// Local commits the backup lacks.
     pub unpushed: u32,
     /// Changes are waiting to go to the backup.
@@ -100,6 +107,9 @@ impl BackupStatus {
             failures,
             last_error,
             behind: false,
+            offline: false,
+            syncing: false,
+            last_sync: last_push,
             unpushed: 0,
             waiting: false,
             lost_history: false,

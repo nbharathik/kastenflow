@@ -117,8 +117,9 @@ again on the new computer. More ways to back up are under
 - Pages have covers and icons. A page's ••• menu gives it its own font, small text or a normal, wide or full width; Settings → Pages sets them for every page.
 - A page's tags and properties sit under its title, and Add property starts one.
 - Ctrl+F finds in the page you are on, and Ctrl+Alt+F replaces too; Replace all is one step Ctrl+Z takes back. **Aa** (Alt+C) matches case and **ab** (Alt+W) whole words. **+ sub-pages** looks through the page and every page inside it, lists them with the lines around each match, and replaces in all of them at once as one change you can undo from its notice; a title that holds the text gets **Rename…** instead.
+- **Replace in many pages…** in the palette finds and replaces in a project or in the whole vault: you see every match with its new words beside it, untick the pages to leave out, and one Undo takes it all back.
 - `@` links a day, a person, a page, a whiteboard, a deck or a tag. For a day, type it your way: `@friday`, `@next fri 3pm`, `@oct 12`, `@in 3 days` or `@14:00` write the day as a link and the time after it (`[[2026-10-16]] 15:00`), and the Calendar shows the time on that day. `@` in a page's title sets the page's date, shown beside the title.
-- Paste a web address over selected text to link it. A long text or a whole article goes in a part at a time while you go on working, and one Ctrl+Z takes it back; its pictures are kept with the vault. Pasted into the title of a new page, its first line is the title and the rest goes into the page.
+- Paste a web address over selected text to link it. A long text or a whole article goes in a part at a time while you go on working, and one Ctrl+Z takes it back; its pictures are kept with the vault, and for those that are only links to the web one line offers to keep them too (see [Pictures from the web](pages.md#pictures-from-the-web)). Pasted into the title of a new page, its first line is the title and the rest goes into the page.
 - **Copy link to this location** is in a heading's menu, on a PDF highlight and in a whiteboard section's menu. It copies a `kasten:` link that still opens the right place after the page is renamed or moved; following one only opens it, and one whose target is gone says so.
 - `---` on a line of its own splits a page into **sections**. Point at a divider, or tab to it, for two small icons, fold and present, whose tooltips carry the section's name; folding changes only how the page looks, never the file. **Present this page** shows one section at a time, full screen. Go to another tab or follow a link in the middle of it, and the talk goes on at the same section when you come back within ten minutes. **Sections layout** (in the page's ••• menu, under View) draws each section as a card with an outline strip to jump to a section or move it, and **Turn sections into a deck** makes slides from them (see [Slides](#slides)).
 - **Comments** are notes about a page that stay out of its text. **Comments on this page** (the palette, or the Comments tab, the third tab of the right panel) lists them; on a page in the sections layout they also sit in a column beside the section they are about, when the pane is wide enough. Select some words if you want the comment to remember them, then type in the **Add a comment…** box of a section, or of the whole page. **Resolve** puts a comment away (**Show resolved** brings it back); there is no delete. A comment whose words were rewritten moves to a **Detached** stack, where **Attach here** pins it to the words you have selected (or to the section the cursor is in). Comments are kept in a small file beside the page (`name.comments.json`) and go with it when it is renamed, moved, duplicated, trashed or restored; Undo takes them along.
@@ -165,6 +166,7 @@ again on the new computer. More ways to back up are under
 **Organise.**
 - The Inbox holds quick notes. **Sort the Inbox** (in the palette, or the **Sort** button in the Inbox and on Home) goes through the Inbox and the web captures nobody has filed, one at a time, newest first, with a button for **All** or **This week** (today and the seven days before). Every action has a key: `M` project, `T` tag, `B` whiteboard, `C` a collection that is made of tags, `N` a task that links the note, `A` archive (a web capture is marked Filed, a note in the Inbox goes to Pages), `L` put it off to a day (`1` tomorrow, `2` a week, `3` a month: it leaves the queue and comes back that day), `R` reading state (Unread, Reading, Finished), `P` make it a page, `D` done (the trash), `S` the suggested home, `U` undo the newest notice, `J` and `K` to move, Enter to open. Each action says what it did in a notice with **Undo**, and a note keeps the address and the day it was made. A page you saved before is said so over the note, with **Open**.
 - The Card Library finds anything by kind, tag, project and date: Created and Updated take today, this or last week, this or last month, a month or a range (the search box reads `on:`, `created:` and `updated:` too), and **Group** heads the cards by type, project, tag, month or week.
+- **Search** (`Ctrl+Shift+F`, or **Search everything for …** in `Ctrl+K`) looks in every page, card and journal day, and lists each page with the sentences the words stand in. The filters under the field (kind, project, tag, changed) are written into it as `type:`, `project:`, `tag:` and `updated:`, so you can type them too, and **Save as collection** keeps the whole search. In a wide window the page of the chosen result shows beside the list, at the place that was found. ↑ and ↓ move, `F3` and `Shift+F3` go to the next and the previous result, Enter opens the page there and Space shows or closes the page beside. Pages that hold most of the words, but not all, come last under **Close matches**.
 - The **sidebar** has Search and a new page at the top, then your views, then your pages. The grid button at its foot opens **All views**: every view there is, with a field to find one. Its pin keeps a view in the sidebar, and so does dragging it there. **Customize sidebar**, the quiet line under the pages, turns views and sections (Favourites, Recent, Projects, Studios, Pages and Folders) on or off and puts them in your order; **Recent** lists the last five pages and is off to begin with. The vault's name at the foot has the menu with the backup, another vault and **Settings**, and the question mark beside it the keyboard shortcuts and what is new.
 - Click a page in the sidebar to open it, and the arrow that takes its icon's place under the pointer to unfold it. A project unfolds to its saved tables and its pages, pinned ones first. **+** on a row adds a page inside it, **•••** has the rest, and a double-click or `F2` renames it (Enter or a click elsewhere keeps the new name, Escape the old one). `/` in the list, or the small filter button beside the first heading, narrows it to what you type.
 - Drag a page onto another to put it inside, or to a line between two sub-pages to put it there. A closed row opens when you rest on it, the list scrolls at its edges, and Escape lets go.
@@ -172,7 +174,7 @@ again on the new computer. More ways to back up are under
 - To work on several pages at once, tick the box that shows beside a page in the sidebar (or choose Select in its ••• menu, or press `X`), then click the others, from any project or the Pages list (Shift+click picks a run of rows). The bar that appears puts them in a view (a list, a table, a gallery or a board in a page) or inside a page, moves them to a project (`M`), adds or takes off a tag (`T`), adds them to a whiteboard or moves them to the trash (`Del`), all with one **Undo**. Escape stops picking.
 - Tags become databases, shown as a table, a board, a list, a gallery or a calendar, with properties and relations. Drag pages from the sidebar, the Library or the Inbox onto a database (the label says **Add tag #x** before you let go), or press **Add existing pages** and pick them with the keyboard: the pages gain the tag and stay where they are, all as one change **Undo** takes back. A page the view's filters hide is said so, with **Reveal**.
 - In a table view the **Tags** column shows each page's tags as chips and edits them: type a tag and press Enter, and **Create “x”** makes a new option from the cell. The column menu has **Options**, where you rename, recolour, reorder or remove options. A new name goes into every page that has the option, as one change with **Undo**. A page that holds a removed value keeps showing it, and cannot take a new choice for that property until you take the old value off or add it back as an option; the table says so. Option colours follow the option's place in the list, so reordering changes them. **New property…** adds a column; its name uses letters, digits, `-` and `_`, and starts with a letter.
-- **Collections** keep a search under a name, in the `views` folder. In the Card Library, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or **All views** at the foot of the sidebar) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several for the bar that tags, moves or trashes them (**All** also opens them in tabs or adds them to the AI context), and pin a collection to Home or to a project's overview from its ••• menu.
+- **Collections** keep a search under a name, in the `views` folder. In Search or the Card Library, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or **All views** at the foot of the sidebar) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several for the bar that tags, moves or trashes them (**All** also opens them in tabs or adds them to the AI context), and pin a collection to Home or to a project's overview from its ••• menu.
 - **Tab sets** (the layers button at the end of a pane's tabs, which shows when you point there or press Tab, or **Tab sets…** in the palette) save the tabs that are open under a name and bring them back together. **Save layout too** keeps every pane, the sidebar and the right panel; **Link to project** puts **Resume workspace** on that project's card and overview. Saving under a name that is taken replaces that set, and **Forget** removes one: both say so, with **Undo**. Opening a set never closes what is open, a page that was moved is found again, a page that is gone is named, and a web page loads only when you open its tab. **Earlier**, below the sets, keeps the tabs of a pane you closed, of a layout you replaced and of the days before, for seven days.
 - The Graph (+ in the tab bar, or **Open graph** in the palette) draws the links between your pages, whiteboards and decks, and shows a link to a page that does not exist yet as a faint ghost. Click a node to open it beside the graph (Ctrl for a tab, Alt for a split, Shift to stack), double-click empty space or click a ghost to make that page, and drag a node onto empty space to make a page linked from it. Scope it to the whole vault, one project, or the pages around one page, and filter by orphans, ghosts, kind or tag. **Graph around this page** and the Links tab's small graph show a page's neighbours.
 - **Reviews** look back for you. **Daily review** covers today, **Weekly review** the last seven days with today the last, and **Review what changed…** in a project's **Review** menu everything in that project since you last marked it reviewed (a week, if you never did). Open the first two from the palette, or from Reviews in **All views** at the foot of the sidebar.
@@ -195,6 +197,7 @@ again on the new computer. More ways to back up are under
 
 **From the keyboard.**
 - Ctrl+K finds any page or command; it lists only what can be done where you are. Start with `>` to list commands alone. Start with `+` to keep a quick note without leaving where you are: `+ Call Ana tomorrow 14:00 #work` and Enter puts it in the Inbox, or in the project it names (`>project`); **Add a to-do** below it puts a to-do on that project's page, or else in today's journal. Each row shows the day, tags and project it understood. Ctrl+Enter keeps it and opens it; if it cannot be saved, the words stay in the field. **Keyboard shortcuts** (Ctrl+Shift+/, or `?` when you are not typing) shows every key, those of the view in front first, with a field to search them. Settings → Keyboard shortcuts changes them; when a key belongs to another command already, it asks before it moves the key.
+- Search also finds text you removed from a page long ago: **In old versions** lists it under the other hits with its page, the day and who removed it, Enter opens the page's history there, and **Restore** puts it back (Settings → Privacy and safety → **Search in old versions** turns this off).
 - Outside a text, press `G` and then a letter to go to a view: `H` Home, `I` Inbox, `J` Journal, `T` Tasks, `C` Calendar, `P` Projects, `W` Whiteboards, `S` Slides, `L` Card Library, `D` Tag Database, `R` References, `A` Chat. If you wait after `G`, a small card lists them.
 - When you have clicked something five times that also has a key, one line names the key, at most once a day. The counts stay on this computer. **Name the key of what I click** in Settings → Keyboard shortcuts turns it off.
 - F6 goes from the sidebar to the tabs, the page, the panel, the chat and the notices, and Shift+F6 goes back; each remembers where you were in it. In a deck they go through the editor's own parts first. The first Tab in the window is **Go to the page**.
@@ -469,7 +472,7 @@ Diagrams are flowcharts, architecture drawings and sketches. Choose **Diagrams**
 - The same menu renames a PDF (its file, its cards and the links to it follow), shows it in its folder, and moves it to the trash with its highlights. Undo brings both back.
 - If a PDF's highlights file cannot be read, for instance after two computers changed it at once, the reader says so, still opens the PDF and writes nothing to that file. **Vault health** in Settings → Privacy and safety names it too.
 
-**Pictures of saved pages** are kept in your vault with the page, up to a limit in number and size. Any other picture from the web shows as a card with its description: **Keep this picture** fetches it into your vault, **Open** shows it in the browser. Nothing is fetched before you click.
+**Pictures of saved pages** are kept in your vault with the page, up to a limit in number and size. Any other picture from the web shows as a quiet box with its description: **Show once** shows it until you close the page, **Keep in my notes** fetches it into your vault, **Open** shows it in the browser. Nothing is fetched before you click.
 
 ## References and papers
 
@@ -524,12 +527,19 @@ The works you cite are the entries of the `.bib` files in your vault. **Referenc
 
 AI is optional, and you bring the model.
 
-- **Set it up** in Settings → AI. Pick Anthropic, OpenAI,
-  OpenRouter, Ollama, LM Studio, vLLM or any other OpenAI-compatible
-  server; KastenFlow fills in the address, lists the models the server
-  offers, and tests the connection before you save. Keys go to your
-  system's keychain, never into the vault, and are sent only to the
-  address they were saved for.
+- **The quickest start.** Open the chat. When no AI is set up yet, it
+  looks once whether something on this computer can answer: Ollama or
+  LM Studio when one is running, and Claude Code, OpenCode or Codex when
+  installed. Each has **Use this**. It looks only when you open the chat,
+  and only on this computer.
+- **Or add one** in Settings → AI, in three fields: the service
+  (Anthropic, OpenAI, OpenRouter, Ollama, LM Studio, vLLM or another
+  server), its key, and the model, picked from what the service offers.
+  **Get a key** opens the page where the key is made; a program on this
+  computer needs none. The name and the address are under **More**, and a
+  line says what is sent where. **Test** sends what a real question sends.
+  Keys go to your system's keychain, never into the vault, and are sent
+  only to the address they were saved for.
 - **Or use your ChatGPT plan.** In the desktop app, **Continue with
   ChatGPT** in the same place signs in through your browser: no key, and
   chats, AI writing, brainstorms and suggestions count against your
@@ -559,17 +569,32 @@ AI is optional, and you bring the model.
   browser says the sign-in could not be verified, check the computer's
   date and time first. When you ask someone for help, **Copy report**
   and paste it into your message.
-- **Pick a model, and what it can do.** The model picker lists the models
-  your provider or ChatGPT plan offers (typing a name still works). The
-  sliders button beside it shows only the settings that model takes:
+- **Pick a model, and what it can do.** The model's name in the message
+  box opens a panel with the models your provider or ChatGPT plan offers
+  (typing a name still works). **Generation settings** in it shows only the settings that model takes:
   reasoning effort, a thinking budget, temperature, the longest answer.
   A ChatGPT plan offers reasoning effort alone, marked as tried the first
   time you use it: if OpenAI refuses it, the answer says so, is sent
   without it, and the control is left off for that model. The settings
-  belong to the chat. When a request fails, the message says why
-  (cancelled, no connection, model unavailable, no permission, rate
-  limited, too long or refused) and offers **Retry**, **Choose model** or
-  **Open Settings**.
+  belong to the chat.
+- **When something goes wrong,** the chat says what happened in plain
+  words and offers what helps: **Open Settings** for a key that was not
+  accepted, **Choose model** for a model that is not there or a credit
+  that is used up, a countdown when there were too many requests,
+  **Start again** for Ollama or LM Studio when it is not running, and
+  **Remove context** or **Start a new chat with this question** when the
+  chat is too long. **Retry** is always there on the newest answer, also
+  after you changed the key or the model. The technical text is under
+  **Details**.
+- **Every model can answer.** Some services take only so many tools at
+  once, and small models have little room for them. The chat then starts
+  with the tools it needs most and looks up the others when a task asks
+  for them. A model that cannot use tools at all still answers from what
+  you attach, and says so: "This model can answer but cannot change your
+  notes."
+- **What a chat used.** The model's panel also shows how many tokens the
+  chat has taken in and written, as the services reported them. The
+  numbers stay on this computer.
 - **Poor connections.** A request that meets a busy or rate-limited
   server, a connection that drops, or an answer that breaks off before
   the model has asked for anything is tried again, up to four times in
@@ -580,8 +605,8 @@ AI is optional, and you bring the model.
   half a minute, the request ends with its message instead. Nothing is
   tried again that a second go cannot change: a refused key, a used-up
   plan or usage limit, a model that is not there, a chat that is too long
-  or a certificate that is not trusted. When the last try fails, the
-  message ends with "Tried 4 times."
+  or a certificate that is not trusted. When the last try fails,
+  **Details** says how often it tried.
 - **Connection report.** Settings → Advanced → **Connection report**
   lists the last requests to your AI providers, newest first: the time,
   provider and model, how far the request got, how it ended (the status
@@ -683,9 +708,11 @@ AI is optional, and you bring the model.
   which the chat can ask for again, and, nearer still, replaces older
   steps with a short summary that keeps the plan and the list of changes
   waiting for your review. It tells you: "Earlier steps were summarised to
-  make room." For a model on a local server KastenFlow assumes a window of
-  100,000 tokens, so a chat with a smaller model may still say it is too
-  long: start a new chat.
+  make room." For a model that Ollama, LM Studio or vLLM runs,
+  KastenFlow asks the program how much the model reads, and tells Ollama
+  how much to make room for (up to 32,768 tokens unless you say
+  otherwise). You can set the size yourself with **Reads at once** in the
+  model's **Generation settings**. For any other server it assumes 100,000 tokens.
 - **Chats keep working in the background.** A chat that is working goes
   on when you close the chat, switch to another view or to a deck in
   Slides, or close the window to the tray (the usual **Keep running when
@@ -711,14 +738,15 @@ AI is optional, and you bring the model.
   on from its last step and nothing that already ran runs again; what it
   did before is in History. KastenFlow never deletes a chat on its own,
   however old or many: **Delete** in the ••• menu beside it moves it to
-  **Archived**, from where it can be brought back, and only **Delete archived
-  chats…** there takes the saved copies off this computer for good (a chat
-  with changes waiting is skipped). What a chat changed in your notes stays in
-  History, and **Save as a note** in the same menu makes a note of the
+  **Archived**, from where it can be brought back. Only there does **Delete
+  this chat…**, or **Delete archived chats…** for all of them, take the saved
+  copy off this computer for good (a chat with changes waiting is left
+  alone). What a chat changed in your notes stays in History, and **Save as a
+  note** in the same menu makes a note of the
   conversation in your vault if you want to keep its words there. The
   attachments of all the chats in a vault share 200 MB on this computer:
   when that is used up a new attachment is refused with a sentence, and
-  removing old chats frees the attachments only they used.
+  deleting old chats frees the attachments only they used.
 - **Changes wait for your review.** When a chat changes your notes, the
   changes are not written yet. A bar above the message box says how many
   are waiting, with **Review**, **Apply** and **Discard**. **Review** shows
@@ -734,13 +762,20 @@ AI is optional, and you bring the model.
   the chat's steps on the files as they are now and lists any step it had
   to leave out. A rename, a move, the trash, a rewrite of a whole note, a
   tag schema or a template is never run in a preview: it goes to Review as
-  a proposal for you to accept or reject. Tick **Apply directly** under a
-  chat to have its changes saved as it makes them, as before. Changes you
+  a proposal for you to accept or reject. Choose **Apply directly** under
+  *Changes to your notes* in the model's panel to have its changes saved as it makes them. Changes you
   have not applied are kept with the chat, so they are still waiting
   after you close and open KastenFlow (they live in the vault's cache
   folder, never in your notes), and the search and the chips see your
   notes as they are, not the waiting changes. Agents connected over MCP
   are not affected.
+- **Look only.** The same list has **Look only**: the chat reads your notes and has no tool that changes anything, a
+  coding agent such as Claude Code included. Changes that were waiting
+  stay for you to apply or discard.
+- **Check an answer.** When an answer links to a page that is not in your
+  notes, or to one that was not opened for it, a quiet line under the
+  answer says so and names the page. This is worked out on your computer,
+  without asking the AI again.
 - **AI actions.** Type `/` in the chat's box for a list of actions:
   **Explain**, **Compare sources**, **Outline**, **Extract action items**
   and **Draft project update**, and for diagrams **Draw a diagram**,
@@ -956,14 +991,16 @@ kastenflow undo-session ID     # revert a session as new commits
 
 ## Backup and restore
 
-KastenFlow is desktop-first: backup keeps your notes safe and moves them to a
-new computer. It isn't live sync. Everything below is in Settings →
-Backup and sync (restoring a point in time is in History), and the menu of the vault's name at the foot of the sidebar (or the status
-bar, when it is on) says how the last backup went ("Backed up 2 hours ago").
+Your notes are files on your computer. Sync keeps a copy in a private
+repository of yours and keeps your computers and your phone the same; the
+[sync guide](backup.md) has the whole of it. Everything below is in Settings →
+Backup and sync (restoring a point in time is in History), and the menu of the
+vault's name at the foot of the sidebar (or the status bar, when it is on) says
+how it stands ("Up to date", "3 changes waiting").
 
 - **GitHub.** **Sign in with GitHub**: GitHub shows a code to confirm,
   and KastenFlow creates a private repository and pushes your vault to it.
-  After that it pushes a few minutes after changes and at least hourly,
+  After that it syncs about 30 seconds after you pause and every few minutes,
   never with force. Sign out removes the token from this computer.
 - **Any other git host.** Give a private repository's address (`https://`
   or SSH) with a token for it, or use SSH keys or git's credential helper.
@@ -978,11 +1015,10 @@ bar, when it is on) says how the last backup went ("Backed up 2 hours ago").
   you open a vault: sign in with GitHub and pick the repository, give a
   git address, or pick a backup file. The folder you restore into must be
   empty. The vault comes back with every page and its whole history.
-- **Get latest.** Moving between two computers? **Get latest** brings in
-  the changes made on the other one, from the remote or from a backup
-  file. It never overwrites: if both computers changed a page, their
-  version is kept beside yours as a copy, named after the other computer.
-  KastenFlow tells you when the backup is ahead of this computer.
+- **Get latest.** What another computer sent comes in by itself, or from a
+  backup file when you choose one. It never overwrites: if both computers
+  changed the same lines, the other version is kept beside yours until you
+  choose, side by side, what to keep.
 - **Restore a point in time.** History's **Restore everything to this
   point** puts the whole vault back as it was. Files made since then go
   to the trash, and Undo reverses it.

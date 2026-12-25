@@ -108,6 +108,8 @@ interface Stored extends VaultLists, EasyRead {
   /** How close together the sidebar's rows stand, and those of lists, tables and pages. */
   sidebarDensity: Density;
   contentDensity: Density;
+  /** Ctrl+K shows the start of the chosen page beside its list, where there is room. */
+  palettePreview: boolean;
   /** Under a page, up to three pages that share its telling words and are not linked yet (features/come-back). */
   comeBack: boolean;
 }
@@ -224,6 +226,7 @@ const DEFAULTS: Stored = {
   talkWidth: TALK_WIDTH.initial,
   sidebarDensity: "comfortable",
   contentDensity: "comfortable",
+  palettePreview: true,
   comeBack: true,
 };
 
@@ -290,6 +293,7 @@ function load(): Stored {
       talkWidth: talkWidth(saved.talkWidth),
       sidebarDensity: saved.sidebarDensity === "compact" ? "compact" : "comfortable",
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
+      palettePreview: saved.palettePreview !== false,
       comeBack: saved.comeBack !== false,
     };
   } catch {

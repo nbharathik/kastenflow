@@ -149,10 +149,36 @@ pub struct Call<'a> {
     pub tools: &'a [ToolSpec],
 }
 
+/// Tokens the provider says a request took.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Used {
+    /// Tokens read, those from the provider's cache included.
+    pub input: u64,
+    /// Tokens written, thinking included.
+    pub output: u64,
+    /// Of those read, the ones that came from the cache and cost less.
+    pub cached: u64,
+    /// Requests these are the sum of.
+    pub requests: u64,
+}
+
+impl Used {
+    pub fn add(&mut self, other: Used) {
+        self.input = self.input.saturating_add(other.input);
+        self.output = self.output.saturating_add(other.output);
+        self.cached = self.cached.saturating_add(other.cached);
+        self.requests = self.requests.saturating_add(other.requests);
+    }
+}
+
 /// A request that failed, with what the model had said by then.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Failure {
+    /// Plain words for the person.
     pub message: String,
+    /// The technical text behind them, shown folded; none when there is no more to say.
+    pub detail: Option<String>,
     pub partial: Option<Reply>,
     /// What kind of failure it was, so the message can offer the way on.
     pub kind: FailKind,
@@ -163,6 +189,7 @@ impl Failure {
     pub fn new(message: impl Into<String>) -> Failure {
         Failure {
             message: message.into(),
+            detail: None,
             partial: None,
             kind: FailKind::Other,
         }
@@ -194,6 +221,17 @@ pub trait Model: Send + Sync {
             .map(|text| Notice { code: None, text })
             .into_iter()
             .collect()
+    }
+
+    /// Whether requests carry tools. A model found not to use any answers
+    /// without them.
+    fn takes_tools(&self) -> bool {
+        true
+    }
+
+    /// What the last request took, as the provider reported it; given once.
+    fn take_used(&self) -> Option<Used> {
+        None
     }
 
     /// Streams one answer, passing each piece of text to `text` as it
