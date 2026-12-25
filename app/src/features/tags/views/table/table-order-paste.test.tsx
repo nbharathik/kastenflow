@@ -71,7 +71,10 @@ describe("rows in order by hand", () => {
     for (const title of ["Book flights", "Plan budget"]) fireEvent.click(within(rowOf(grid, title)).getAllByRole("checkbox")[0]!);
     const drag = dragData();
     fireEvent.dragStart(within(rowOf(grid, "Plan budget")).getByRole("button", { name: "Move Plan budget" }), { dataTransfer: drag });
-    fireEvent.drop(rowOf(grid, "Write intro"), { dataTransfer: drag, clientY: 0 });
+    // Rows have no height here: this one gets some, to be let go over its lower half.
+    const over = rowOf(grid, "Write intro");
+    over.getBoundingClientRect = () => new DOMRect(0, 0, 100, 40);
+    fireEvent.drop(over, { dataTransfer: drag, clientY: 30 });
     await waitFor(() => expect(runBatch).toHaveBeenCalledTimes(1));
     expect(runBatch.mock.calls[0]![0]).toEqual([{ kind: "set_view_order", tag: "task", view: "All", ids: ["n-intro", "n-flights", "n-budget"] }]);
     await waitFor(() => expect(toasts().at(-1)).toBe("Moved 2 pages"));
