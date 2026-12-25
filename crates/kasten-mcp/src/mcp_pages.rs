@@ -13,7 +13,7 @@ use crate::tools;
 #[tool_router(router = page_tools, vis = "pub")]
 impl KastenServer {
     #[tool(
-        description = "A page as blocks (paragraph, heading, list, todo, table, code, quote, callout, toggle, columns, column, embed, math, divider, html): each with an id such as b3, depth, headings above it, a glimpse of its text and a hash. Read it before edit_page, which names blocks by id and hash. Read long pages in parts with from and limit.",
+        description = "A page as blocks (paragraph, heading, list, todo, table, code, quote, callout, toggle, columns, column, embed, math, divider, html): each with an id such as b3, a hash, its depth, the headings above it (when they differ from the block before) and its text. edit_page names blocks by id and hash. With `heading`, only that section; with `whole`, the full text of long blocks, to rewrite one.",
         annotations(read_only_hint = true)
     )]
     async fn read_page_blocks(
@@ -24,7 +24,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Changes a page by its blocks, in one change: insert, replace, move or delete blocks, tick a task, put blocks in columns, a toggle or a callout, change table cells, rows and columns, add an embed. Steps name blocks by the id and hash read_page_blocks gave and are all made or none: a block that changed since you read it refuses the call, so read again. Blocks no step names keep every byte. Taking out over 40% of the page in ten minutes waits for review. Ids change with every edit; read again before the next call."
+        description = "Changes a page by its blocks, in one change: insert, replace, move or delete blocks, tick a task, put blocks in columns, a toggle or a callout, change tables, add an embed. The way to reword or shorten part of a page. Steps name blocks by the id and hash read_page_blocks gave and are all made or none; a block that changed since is refused with what it holds now. Blocks no step names keep every byte. The answer gives the changed blocks with their new ids and hashes for the next call, and warnings. Taking out over 40% of the page in ten minutes waits for review."
     )]
     async fn edit_page(
         &self,

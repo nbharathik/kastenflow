@@ -13,8 +13,9 @@ use super::lookup::Lookup;
 use super::*;
 use crate::params::*;
 use crate::params_pages::EditPageArgs;
+use crate::params_parity::{AddCommentArgs, ResolveCommentArgs, SetNoteMetaArgs, SetTaskArgs};
 use crate::params_structure::{
-    ReorderChildrenArgs, SetParentArgs, SetTagViewsArgs, SetViewOrderArgs,
+    ReorderChildrenArgs, SetParentArgs, SetProjectStateArgs, SetTagViewsArgs, SetViewOrderArgs,
 };
 
 /// How a tool of the batch builds its op from its arguments.
@@ -62,6 +63,11 @@ pub(crate) const BATCHABLE: &[(&str, Build)] = &[
     tool!("set_tag_views", SetTagViewsArgs, set_tag_views),
     tool!("set_view_order", SetViewOrderArgs, set_view_order),
     tool!("update_tag_schema", TagSchemaArgs, update_tag_schema),
+    tool!("set_note_meta", SetNoteMetaArgs, set_note_meta),
+    tool!("set_task", SetTaskArgs, set_task),
+    tool!("set_project_state", SetProjectStateArgs, set_project_state),
+    tool!("add_comment", AddCommentArgs, add_comment),
+    tool!("resolve_comment", ResolveCommentArgs, resolve_comment),
 ];
 
 /// The names a batch may hold, for the messages.

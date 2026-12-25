@@ -86,10 +86,15 @@ fn a_cycle_is_refused_in_every_mode_and_a_good_move_waits_only_in_review() {
 
 #[test]
 fn the_structure_ops_are_in_the_batch_registry() {
-    for name in ["set_parent", "reorder_children", "set_tag_views"] {
+    for name in [
+        "set_parent",
+        "reorder_children",
+        "set_tag_views",
+        "set_project_state",
+    ] {
         assert!(kasten_core::batch::BATCHABLE.contains(&name), "{name}");
     }
-    for name in ["create_project", "set_project_state"] {
+    for name in ["create_project", "trash_note", "merge_notes"] {
         assert!(!kasten_core::batch::BATCHABLE.contains(&name), "{name}");
     }
 }

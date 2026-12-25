@@ -1,7 +1,7 @@
 # Agent modes
 
 An AI agent can read and change your notes: the chat in KastenFlow, Claude Code,
-Codex or any other client you connect (see [Connect AI agents](guide.md#connect-ai-agents)).
+Codex or any other client you connect, or an agent in a terminal (see [Connect AI agents](guide.md#connect-ai-agents)).
 You decide how much it may do without asking. There are three modes, and you can
 give each project its own.
 
@@ -89,7 +89,8 @@ nodes removed, pictures added) go by agent, not by connection:
 
 - An agent is known by the name it gives itself. When it connects again, starts
   again or runs twice at once, it goes on with the same count. Claude Code in the
-  chat panel and Claude Code in a terminal are one agent.
+  chat panel and Claude Code in a terminal are one agent, whether it is connected or
+  uses the `kastenflow` command.
 - Two different agents each have a count of their own. Together, all agents have
   twice each limit, so a new name each time does not get one past it.
 - The chat with your own AI provider, smart pages and Studios count session by
@@ -120,7 +121,9 @@ changes, KastenFlow notes a **restore point**.
 
 ## Undo this chat's changes
 
-When the chat has made changes, its header offers **Undo this chat's changes**.
+When the chat has made changes, its header offers **Undo this chat's changes**. This
+holds for a coding agent such as Claude Code in the chat too: all its messages in one
+chat are one session, also after you restart KastenFlow.
 
 - Five changes or fewer are taken back at once, with **Undo the undo** in the
   notice.
@@ -162,6 +165,8 @@ Besides notes, boards and decks, agents can now arrange and look after more:
 - **Pages:** read a page as blocks and change it by block (insert, move, replace,
   put blocks in columns, tick a task, edit table cells) without touching the rest.
   Blocks you did not name keep every byte.
+- **Tidying up:** find notes that say the same, merge notes (the links to them move
+  along), split a long page into sub-pages, and see a whole project at a glance.
 - **Housekeeping:** duplicate and restore notes, add and resolve comments, tick
   to-dos, list tasks, manage saved searches and references, set a page's icon,
   cover, font and width, fill a page from a template.

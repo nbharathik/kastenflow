@@ -202,7 +202,7 @@ const RULES: &[Rule] = &[
                 "a file the backup's history removed, only while it holds what this vault's last commit does, so history keeps it",
             ),
             (
-                "crates/kasten-core/src/engine/undo.rs",
+                "crates/kasten-core/src/engine/undo_steps.rs",
                 1,
                 "a file the undone commit made and nothing changed since; its text stays in that commit",
             ),
