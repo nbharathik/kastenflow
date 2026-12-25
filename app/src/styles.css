@@ -451,6 +451,10 @@ body {
   }
 
   nav[aria-label="Sidebar"],
+  .side-dock,
+  .kasten-tabs,
+  .kasten-ai-corner,
+  .kasten-skip,
   #root header:not(.kasten-page-header),
   footer[role="contentinfo"],
   .kasten-side-panel,
