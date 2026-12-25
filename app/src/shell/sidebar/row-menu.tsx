@@ -4,6 +4,7 @@
 import { startNewBoard } from "../../features/boards/store";
 import { organiseItems } from "../../features/organise/menu";
 import { publishItem } from "../../features/publish/request";
+import { backItem } from "../../features/projects/back/request";
 import { askToExport } from "../../features/projects/export/request";
 import { homeItem, overviewItems, saveSetupItem, talkItem } from "../../features/projects/home-menu";
 import { openOverview } from "../../features/projects/overview/open";
@@ -84,6 +85,7 @@ function projectItems(note: NoteMeta, row: SideRow, { projects }: MenuAround): M
     ...organiseItems(note),
     talkItem(note),
     homeItem(note),
+    ...backItem(note.project),
     { label: "Export project…", icon: icon("upload"), onSelect: () => askToExport(note.project) },
     saveSetupItem(note.project),
     { label: "Archive project", icon: icon("archive"), onSelect: () => void setArchived(note, true) },
