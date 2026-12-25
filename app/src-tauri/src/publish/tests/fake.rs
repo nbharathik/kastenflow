@@ -37,6 +37,10 @@ pub struct FakeRepo {
     pub commits: BTreeMap<String, Commit>,
     pub branches: BTreeMap<String, String>,
     pub tags: BTreeMap<String, String>,
+    /// What stands beside the files: `wiki`, `discussions`, `issues` (they
+    /// are on), `issue`, `pull` (there is one), `no rights` (to look at the
+    /// issues), `silent` (nothing is said).
+    pub beside: Vec<&'static str>,
 }
 
 impl FakeRepo {
@@ -202,6 +206,11 @@ fn shown(full: &str, repo: &FakeRepo) -> Value {
     shown["description"] = json!(repo.description);
     shown["default_branch"] = json!("main");
     shown["has_pages"] = json!(repo.pages.is_some());
+    if !repo.beside.contains(&"silent") {
+        for name in ["wiki", "discussions", "issues"] {
+            shown[format!("has_{name}")] = json!(repo.beside.contains(&name));
+        }
+    }
     shown
 }
 
@@ -262,6 +271,18 @@ fn answer(state: &mut State, req: &Req) -> Resp {
         ("PATCH", "") => {
             repo.private = body["private"] == true;
             Resp::json(200, shown(&full, repo))
+        }
+        ("GET", "issues") if repo.beside.contains(&"no rights") => {
+            said(403, "Resource not accessible by personal access token")
+        }
+        ("GET", "issues") => {
+            let there = repo.beside.contains(&"issue").then(|| json!({"number": 1}));
+            Resp::json(200, there.into_iter().collect())
+        }
+        ("GET", "git/matching-refs/pull/") => {
+            let there = repo.beside.contains(&"pull");
+            let there = there.then(|| json!({"ref": "refs/pull/1/head"}));
+            Resp::json(200, there.into_iter().collect())
         }
         ("GET", "commits") if empty => said(409, "Git Repository is empty."),
         ("PUT", path) if path.starts_with("contents/") => {

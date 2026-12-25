@@ -26,7 +26,8 @@ A page has no password. Whoever has the link can read it and pass it on.
 ## What goes out, and what never does
 
 Goes out: the title, icon and cover, the text, and the pictures in it. Drawings, diagrams and
-animations go out as still pictures. A deck goes out as pictures of its slides with their text.
+animations go out as still pictures. A deck goes out as pictures of its slides with the text that
+can be seen on them; the words are listed beside the preview.
 
 Never goes out:
 
@@ -58,7 +59,8 @@ and write.
 GitHub shows pages from a private repository only on a paid plan. On a free account it says
 so, and KastenFlow shows you its answer and asks whether the repository may be public. Then
 anything you publish can also be read in the repository itself, and in copies that others make
-of it. Your notes are not in it either way.
+of it. Your notes are not in it either way. A repository that has issues or pull requests, or can
+have a wiki or discussions, is left private, since those would become public with it.
 
 ## Update and take back
 
@@ -79,5 +81,7 @@ for a while. A page you move to the trash stays on the web until you take it bac
 - **GitHub did not let this sign-in do it.** The token may be for another repository, or lack
   one of the permissions above. Change it on GitHub under **Settings → Developer settings →
   Personal access tokens**.
+- **There is a page at this address already.** Another computer published it. Get the latest of
+  your vault first, so that it is in the list here; it is never replaced unseen.
 - **The repository is not empty.** KastenFlow only writes into a repository that it made or
   that has nothing in it, so that it can never overwrite something of yours.

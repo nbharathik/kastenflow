@@ -170,12 +170,15 @@ fn nothing_but_the_site_ever_becomes_public() {
     branch.branches.insert("draft".into(), id.clone());
     let mut tag = marked();
     tag.tags.insert("v1".into(), id);
+    let mut pull = marked();
+    pull.beside = vec!["pull"];
     for (name, repo) in [
         ("ada/file", file),
         ("ada/history", history),
         ("ada/history-only", history_only),
         ("ada/branch", branch),
         ("ada/tag", tag),
+        ("ada/pull", pull),
     ] {
         github.add(name, repo);
         let err = run(open_up(&github.hub(&[]), &known(), name)).unwrap_err();
@@ -183,6 +186,40 @@ fn nothing_but_the_site_ever_becomes_public() {
         assert!(github.repo(name).private, "{name}");
     }
     assert_eq!(github.writes(), 0);
+}
+
+#[test]
+fn what_stands_beside_the_files_never_becomes_public_either() {
+    let github = Fake::start(Plan::Free);
+    for beside in [
+        vec!["wiki"],
+        vec!["discussions"],
+        vec!["issues", "issue"],
+        vec!["issues", "no rights"],
+        vec!["silent"],
+    ] {
+        github.add(
+            "ada/used",
+            FakeRepo {
+                beside,
+                ..private()
+            },
+        );
+        let err = run(open_up(&github.hub(&[]), &known(), "ada/used")).unwrap_err();
+        assert!(err.message().contains("Choose a new repository"), "{err}");
+        assert!(github.repo("ada/used").private);
+    }
+    assert_eq!(github.writes(), 0);
+    // Issues that are on, with none in it, tell nothing.
+    let beside = vec!["issues"];
+    github.add(
+        "ada/fresh",
+        FakeRepo {
+            beside,
+            ..private()
+        },
+    );
+    ready(run(open_up(&github.hub(&[]), &known(), "ada/fresh")).unwrap());
 }
 
 #[test]

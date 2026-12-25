@@ -158,6 +158,7 @@ pub async fn open_up(hub: &Hub, known: &Known, full: &str) -> Result<SiteSetup, 
         only_the_site(hub, &repo, head, known).await?;
     }
     if !repo.public {
+        nothing_beside(hub, &repo).await?;
         let what = "make the repository public";
         let path = format!("/repos/{}", repo.full);
         let body = json!({ "private": false });
@@ -200,8 +201,43 @@ fn limited(reply: &Reply) -> bool {
     )
 }
 
+/// Refuses a repository with words beside its files, which would be public
+/// with it: issues, a wiki, discussions. They are left as they
+/// are, since somebody may use them. GitHub does not say whether anything is
+/// in a wiki or in the discussions, so that they are on is enough.
+async fn nothing_beside(hub: &Hub, repo: &Repo) -> Result<(), BackupError> {
+    let refuse = |what: &str| {
+        Err(BackupError::other(format!(
+            "{} was left private: {what}, and everyone could read it. Choose a new repository for the pages",
+            repo.full
+        )))
+    };
+    let what = "look inside the repository";
+    let about = hub
+        .get(&format!("/repos/{}", repo.full), what)
+        .await?
+        .or_fail(what)?
+        .body;
+    let off = |key: &str| about[key].as_bool() == Some(false);
+    if !off("has_wiki") {
+        return refuse("it can have a wiki");
+    }
+    if !off("has_discussions") {
+        return refuse("it can have discussions");
+    }
+    if !off("has_issues") {
+        let path = format!("/repos/{}/issues?state=all&per_page=1", repo.full);
+        let found = hub.get(&path, what).await?;
+        // Not allowed to look is no answer either.
+        if !found.ok() || found.body.as_array().is_none_or(|list| !list.is_empty()) {
+            return refuse("it has issues, or this sign-in may not look at them");
+        }
+    }
+    Ok(())
+}
+
 /// Refuses a repository in which anything but the site can be seen: another
-/// file, an older version, another branch, a tag.
+/// file, an older version, another branch, a tag, a pull request.
 async fn only_the_site(
     hub: &Hub,
     repo: &Repo,
@@ -233,12 +269,12 @@ async fn only_the_site(
         return refuse("it has older versions in its history".into());
     }
     let what = "look inside the repository";
-    for (kind, most) in [("heads", 1), ("tags", 0)] {
+    for (kind, most) in [("heads", 1), ("tags", 0), ("pull", 0)] {
         let path = format!("/repos/{}/git/matching-refs/{kind}/", repo.full);
         let refs = hub.get(&path, what).await?.or_fail(what)?;
         let count = refs.body.as_array().map(Vec::len);
         if count.is_none_or(|count| count > most) {
-            return refuse("it has other branches or tags".into());
+            return refuse("it has other branches, tags or pull requests".into());
         }
     }
     Ok(())
