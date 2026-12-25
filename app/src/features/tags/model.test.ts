@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { TagSchema, TagView } from "../../lib/vault/types";
 import { metaFor } from "../workspace/preview/note-meta";
-import { BUILT_IN, applyView, columnsOf, freshName, groupDef, keyLabel, newView, notesWith, passes, readView, scoped, valueOf, vaultTags, viewsOf } from "./model";
+import { readableDate } from "../../lib/dates";
+import { BUILT_IN, applyView, columnsOf, findInView, freshName, groupDef, keyLabel, newView, notesWith, passes, readView, scoped, valueOf, vaultTags, viewsOf } from "./model";
 
 const note = (path: string, title: string, tags: string[], props: Record<string, string | number | boolean | string[]> = {}) => {
   const lines = Object.entries(props).map(([k, v]) => `  ${k}: ${Array.isArray(v) ? `[${v.join(", ")}]` : v}`);
@@ -69,7 +70,8 @@ describe("tag database model", () => {
         { name: "Soon", type: "list", filter: [{ key: "status", op: "is", value: "Todo" }, { key: "x", op: "near" }, null], sort: [{ key: "due" }, { dir: "desc" }] },
       ],
     } as unknown as TagSchema);
-    expect(views).toEqual([
+    // What was left out goes along unseen; what shows is this.
+    expect(JSON.parse(JSON.stringify(views))).toEqual([
       { name: "Loose", type: "table", filter: [], sort: [], columns: ["due", "2026"], group_by: "5", extra: 1 },
       { name: "Soon", type: "list", filter: [{ key: "status", op: "is", value: "Todo" }], sort: [{ key: "due", dir: "asc" }] },
     ]);
@@ -203,5 +205,14 @@ describe("keys for views that span tags and projects", () => {
     expect(scoped(all, spanning({ scope: "vault" }), "trip")).toHaveLength(4);
     // A tag's own view covers what it is given.
     expect(scoped(all, { name: "All", type: "table" }, "trip")).toHaveLength(5);
+  });
+});
+
+describe("search in a view", () => {
+  it("finds a value as the file has it and as the view shows it", () => {
+    const day = note("inbox/d.md", "Day", ["task"], { due: "2026-10-02", points: 12500 });
+    const other = note("inbox/o.md", "Other", ["task"], { due: "2026-11-03", points: 7 });
+    for (const query of ["2026-10", readableDate("2026-10-02"), "12500", (12500).toLocaleString(), "da"]) expect(findInView([day, other], query), query).toEqual([day]);
+    expect(findInView([day, other], " ")).toHaveLength(2);
   });
 });

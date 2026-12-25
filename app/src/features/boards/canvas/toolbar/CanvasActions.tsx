@@ -54,6 +54,12 @@ export function CanvasActions({ embedded = false, onFind, onHelp, onFocus }: Pro
     close();
     void action();
   };
+  /** The form is done: the keys go back to the board, unless they are somewhere else by now. */
+  const brainstormed = () => {
+    setPanel((now) => (now === "brainstorm" ? null : now));
+    const active = document.activeElement;
+    if (!active || active === document.body || root.current?.contains(active)) focusBoard(root.current);
+  };
   return (
     <div ref={root} className="kasten-chrome kasten-actions" role="toolbar" aria-label="Whiteboard actions" onKeyDown={closeOnEscape(panel !== null, () => backToButton(root.current, close))}>
       {!embedded && (
@@ -76,7 +82,7 @@ export function CanvasActions({ embedded = false, onFind, onHelp, onFocus }: Pro
             <Item icon="edit" label="Rename…" onClick={run(() => askBoardTitle(board.path, board.title))} />
             <Item icon="section" label="Save as a template…" onClick={run(() => askTemplateTitle(board.path, board.title))} />
             <Item icon="download" label="Save as a picture or PDF…" onClick={run(() => openExport(board))} />
-            <Item icon="copy" label="Export as an outline" hint="as Markdown" onClick={run(() => copyOutline(board))} />
+            <Item icon="copy" label="Copy as an outline" hint="as Markdown" onClick={run(() => copyOutline(board))} />
             <hr className="kasten-board-menu-divider" />
             <Item icon="keyboard" label="Board keys" hint="?" onClick={run(onHelp)} />
             <Item icon="settings" label="Whiteboard settings" onClick={run(() => openSettingsAt({ group: "boards" }))} />
@@ -89,7 +95,7 @@ export function CanvasActions({ embedded = false, onFind, onHelp, onFocus }: Pro
         )}
         {panel === "brainstorm" && (
           <div role="dialog" aria-label="Brainstorm on this board" className="kasten-pop kasten-below-end">
-            <BrainstormForm onClose={() => setPanel((now) => (now === "brainstorm" ? null : now))} />
+            <BrainstormForm onClose={brainstormed} />
           </div>
         )}
       </span>

@@ -132,7 +132,19 @@ pub fn replace_list_item(yaml: &str, key: &str, index: usize, item: &Value) -> O
     if !body[from + 1..to].iter().all(|l| is_gap(l)) {
         return None;
     }
-    let line = body[from];
+    let at = start + 1 + from;
+    Some(format!(
+        "{}{}{}",
+        lines[..at].concat(),
+        with_item(body[from], item)?,
+        lines[at + 1..].concat()
+    ))
+}
+
+/// The line of a list item holding `item` instead, with its indent, its dash,
+/// the comment after it and its line end. `None` when it is not one flow
+/// mapping.
+fn with_item(line: &str, item: &Value) -> Option<String> {
     let eol = &line[line.trim_end_matches(['\n', '\r']).len()..];
     let text = line.trim_end_matches(['\n', '\r']);
     let dash = text.find('-')?;
@@ -150,13 +162,92 @@ pub fn replace_list_item(yaml: &str, key: &str, index: usize, item: &Value) -> O
         return None;
     }
     let trailing = &value[flow.len()..];
-    let at = start + 1 + from;
-    Some(format!(
-        "{}{lead}{}{trailing}{eol}{}",
-        lines[..at].concat(),
-        yaml_value(item),
-        lines[at + 1..].concat()
-    ))
+    Some(format!("{lead}{}{trailing}{eol}", yaml_value(item)))
+}
+
+/// `yaml` with the top-level list `key`, which holds `old`, holding `new`:
+/// an item that says the same keeps its lines as they were written, wherever
+/// it goes, and so does every comment. `None` when the items cannot be told
+/// apart line by line.
+pub fn set_items(yaml: &str, key: &str, old: &[Value], new: &[Value]) -> Option<String> {
+    let lines: Vec<&str> = yaml.split_inclusive('\n').collect();
+    let (start, end) = find(&lines, key)?;
+    let body = &lines[start + 1..end];
+    let base = body
+        .iter()
+        .filter(|l| starts_item(l))
+        .map(|l| indent_of(l))
+        .min()?;
+    let starts: Vec<usize> = (0..body.len())
+        .filter(|&i| starts_item(body[i]) && indent_of(body[i]) == base)
+        .collect();
+    if new.is_empty() || starts.len() != old.len() {
+        return None;
+    }
+    // Each item's lines, and the comments and blank lines before it.
+    let mut before: Vec<&[&str]> = Vec::new();
+    let mut own: Vec<&[&str]> = Vec::new();
+    let mut from = 0;
+    for (i, &at) in starts.iter().enumerate() {
+        let next = starts.get(i + 1).copied().unwrap_or(body.len());
+        let last = body[at..next].iter().rposition(|l| !is_gap(l))?;
+        before.push(&body[from..at]);
+        own.push(&body[at..=at + last]);
+        from = at + last + 1;
+    }
+    let name = |item: &Value| {
+        let name = item.get("name").or_else(|| item.get("key"))?;
+        Some(name.as_str()?.trim().to_lowercase())
+    };
+    // Which old item each new one is: the same, else one of its name, else,
+    // for one that got another name, the one in its place.
+    let mut from_old: Vec<Option<usize>> = vec![None; new.len()];
+    let mut free = vec![true; old.len()];
+    let same = |i: usize, j: usize| old[j] == new[i];
+    let named = |i: usize, j: usize| name(&new[i]).is_some() && name(&new[i]) == name(&old[j]);
+    let placed = |i: usize, j: usize| i == j && old.len() == new.len();
+    let ways: [&dyn Fn(usize, usize) -> bool; 3] = [&same, &named, &placed];
+    for way in ways {
+        for i in 0..new.len() {
+            if from_old[i].is_none()
+                && let Some(j) = (0..old.len()).find(|&j| free[j] && way(i, j))
+            {
+                from_old[i] = Some(j);
+                free[j] = false;
+            }
+        }
+    }
+    let eol = eol_of(yaml);
+    let indent = &body[starts[0]][..base];
+    let mut out = lines[..=start].concat();
+    let put = |out: &mut String, text: &str| {
+        out.push_str(text);
+        if !out.ends_with('\n') {
+            out.push_str(eol);
+        }
+    };
+    for (item, was) in new.iter().zip(&from_old) {
+        let mut written = None;
+        if let Some(j) = *was {
+            for line in before[j] {
+                put(&mut out, line);
+            }
+            written = match own[j] {
+                all if old[j] == *item => Some(all.concat()),
+                [line] => with_item(line, item),
+                _ => None,
+            };
+        }
+        let text = written.unwrap_or_else(|| format!("{indent}- {}{eol}", yaml_value(item)));
+        put(&mut out, &text);
+    }
+    // What was written over an item that went stays.
+    let left = (0..old.len()).filter(|&j| free[j]).flat_map(|j| before[j]);
+    for line in left.filter(|l| !l.trim().is_empty()).chain(&body[from..]) {
+        put(&mut out, line);
+    }
+    out.push_str(&lines[end..].concat());
+    Some(out)
 }
 
 /// `yaml` with `items` added after the last item of the top-level list

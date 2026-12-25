@@ -21,7 +21,11 @@ fn out_dir() -> PathBuf {
 
 /// Exports `deck` to `dir/name.pptx`, and writes the deck and its warnings beside it.
 fn write(dir: &std::path::Path, name: &str, deck: &Deck, files: &Files) {
-    write_with(dir, name, deck, files, &Options::default());
+    let whole = Options {
+        include_hidden: true,
+        ..Options::default()
+    };
+    write_with(dir, name, deck, files, &whole);
 }
 
 fn write_with(dir: &std::path::Path, name: &str, deck: &Deck, files: &Files, options: &Options) {

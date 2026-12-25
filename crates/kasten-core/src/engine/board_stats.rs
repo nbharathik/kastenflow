@@ -46,6 +46,7 @@ impl Kasten {
             let by_path = links
                 .get(&key)
                 .or(links.get(&format!("{key}.md")))
+                .or(links.get(&format!("{key}.markdown")))
                 .copied()
                 .unwrap_or(0);
             // A shared title, or links by path: count the links that go to this note.

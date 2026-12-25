@@ -125,7 +125,7 @@ pub fn built_in() -> Vec<Action> {
 /// The file's name without its folder or `.md`, as a slug.
 fn slug_of(path: &str) -> String {
     let name = path.rsplit('/').next().unwrap_or(path);
-    slugify(name.strip_suffix(".md").unwrap_or(name))
+    slugify(kasten_core::note_name::without_ending(name))
 }
 
 /// The shipped actions with the vault's `files` laid over them.

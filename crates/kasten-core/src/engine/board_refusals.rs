@@ -1,6 +1,6 @@
 //! A person locks nodes on a board one by one, and no mode, trust or approval
 //! lets an agent past such a lock: not to change or unlock a node, not by
-//! throwing the board away, and not by taking back a session (undo_refusals.rs).
+//! throwing the board or a card's page away, and not by taking back a session (undo_refusals.rs).
 
 use super::Kasten;
 use crate::board::{self, BoardChange, Canvas};
@@ -30,6 +30,20 @@ impl Kasten {
                 if n == 1 { "node" } else { "nodes" }
             ))),
         }
+    }
+
+    /// Refuses when a locked card shows the file at `path`: without it the card
+    /// would show nothing, or another page.
+    pub(super) fn no_locked_cards(&self, path: &str, doing: &str) -> Result<()> {
+        for board in self.boards_with(path)? {
+            if self.board_with_locks(&board.path)?.locked_card_of(path) {
+                return Err(Error::Invalid(format!(
+                    "A locked card on the whiteboard “{}” shows {path}, so an agent cannot {doing}. Ask the person to do it, or to unlock the card",
+                    board.title
+                )));
+            }
+        }
+        Ok(())
     }
 
     /// A board, to look for its locks. In one that cannot be read they cannot

@@ -13,6 +13,7 @@
 //! that makes the change, and are gone when it is done.
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -78,6 +79,15 @@ struct Change {
     /// Made with the first step: a change that writes nothing leaves nothing.
     steps: Option<File>,
     kept: usize,
+    /// Every path a step touched, as it was before the first one that did.
+    was: BTreeMap<String, Was>,
+}
+
+/// A path before the change, and which skill it held: the page's text when it was one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Was {
+    pub(crate) there: bool,
+    pub(crate) skill: Option<String>,
 }
 
 thread_local! {
@@ -110,6 +120,14 @@ impl Change {
             .collect();
         missing.reverse();
         missing
+    }
+
+    /// Remembers how `path` is now, unless an earlier step touched it.
+    fn remember(&mut self, path: String) {
+        let root = &self.root;
+        self.was
+            .entry(path)
+            .or_insert_with_key(|path| look(root, path));
     }
 
     /// Opens the notes, clearing away any leftover first.
@@ -184,6 +202,7 @@ pub(crate) fn writing(file: &Path, bytes: &[u8]) -> io::Result<()> {
             return Ok(());
         };
         change.begin()?;
+        change.remember(path.clone());
         let step = Step::Write {
             path,
             had: change.keep(file)?,
@@ -201,6 +220,13 @@ pub(crate) fn moving(from: &Path, to: &Path) -> io::Result<()> {
             return Ok(());
         };
         change.begin()?;
+        // A folder takes all that is in it along.
+        let mut files = Vec::new();
+        files_in(from, "", &mut files);
+        for file in files {
+            change.remember(format!("{was}{file}"));
+            change.remember(format!("{goes}{file}"));
+        }
         let step = Step::Move {
             from: was,
             to: goes,
@@ -217,11 +243,40 @@ pub(crate) fn removing(file: &Path) -> io::Result<()> {
             return Ok(());
         };
         change.begin()?;
+        change.remember(path.clone());
         let step = Step::Remove {
             path,
             had: change.keep(file)?,
         };
         change.note(&step)
+    })
+}
+
+/// The file at the vault's `path` as it is now.
+fn look(root: &Path, path: &str) -> Was {
+    let file = root.join(path);
+    let there = file.is_file();
+    let skill = (there && crate::note_name::is_note(path) && !path.starts_with('.'))
+        .then(|| crate::note_text::read_with_encoding(&file).ok())
+        .flatten()
+        .map(|(text, _)| text)
+        .filter(|text| crate::skills::is_skill_text(path, text));
+    Was { there, skill }
+}
+
+/// Every path the change this thread makes touched so far: as it was, and as it is now.
+pub(crate) fn touched() -> Vec<(String, Was, Was)> {
+    CHANGE.with(|change| {
+        let change = change.borrow();
+        let Some(change) = change.as_ref() else {
+            return Vec::new();
+        };
+        let now = |path: &str| look(&change.root, path);
+        change
+            .was
+            .iter()
+            .map(|(path, was)| (path.clone(), was.clone(), now(path)))
+            .collect()
     })
 }
 
@@ -262,6 +317,7 @@ impl Underway {
                 head,
                 steps: None,
                 kept: 0,
+                was: BTreeMap::new(),
             });
             Some(Underway(root.to_owned()))
         })

@@ -26,10 +26,12 @@ Commands:
   validate <deck>                         check a deck against the format
   fmt <deck>                              rewrite a deck in the canonical form
   export <deck> -o <out.pptx> [--assets DIR] [--steps expand|final|animate]
+         [--hidden]
                                           write the deck as an editable PowerPoint file; a
                                           slide with steps is a slide for each state, or
                                           with --steps final only the last one, and with
-                                          --steps animate one slide with animations
+                                          --steps animate one slide with animations; hidden
+                                          and backup slides go in only with --hidden
   export <deck> -o <out.pdf|out.png|out.html> [--format F] [--assets DIR] [--steps final|each]
          [--notes] [--slide N] [--scale S]
                                           draw the deck with Chrome or Chromium: a PDF (a page

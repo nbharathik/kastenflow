@@ -11,6 +11,7 @@ import { useWorkspace } from "../../workspace/store";
 import { initialLayout } from "../../workspace/tabs";
 import { useBoards } from "../store";
 import { BoardCanvas } from "./BoardCanvas";
+import { contents } from "./model/sections";
 import { mockReactFlow } from "./test/flow-mocks";
 import { forgetTrails } from "./trail";
 
@@ -93,6 +94,34 @@ describe("the board's clipboard", () => {
     expect(pasted.nodes.every((n) => n.id !== "s1" && n.id !== "c1")).toBe(true);
     expect(pasted.edges).toHaveLength(1);
     expect(new Set([pasted.edges[0]!.from, pasted.edges[0]!.to])).toEqual(new Set(pasted.nodes.map((n) => n.id)));
+  });
+
+  it("takes along what a section holds, and puts the copy where neither holds what is in the other", async () => {
+    vault = new MemoryVault({
+      [MAIN]: JSON.stringify({
+        nodes: [
+          { id: "g", type: "group", label: "Ideas", x: -40, y: -80, width: 700, height: 300 },
+          { id: "a", type: "text", text: "A", x: 0, y: 0, width: 260, height: 120 },
+          { id: "b", type: "text", text: "B", x: 360, y: 0, width: 260, height: 120 },
+        ],
+        edges: [{ id: "e", fromNode: "a", toNode: "b" }],
+        "x-kasten": { title: "Main" },
+      }),
+    });
+    useWorkspace.setState({ client: vault, notes: [] });
+    await useBoards.getState().load();
+    const { view, board } = await open(MAIN, 3);
+    await act(async () => fireEvent.click(view.container.querySelector('.react-flow__node[data-id="g"]')!, { shiftKey: true }));
+    await key(board, "d");
+    await waitFor(async () => expect((await onBoard(MAIN)).nodes).toHaveLength(6));
+    const { nodes, edges } = await onBoard(MAIN);
+    expect(edges).toHaveLength(2);
+    for (const section of nodes.filter((n) => n.kind === "group")) expect(contents(nodes, section).map((n) => n.text)).toEqual(["A", "B"]);
+    // The copy of the section is chosen, not what is in it, as before.
+    const chosen = [...view.container.querySelectorAll<HTMLElement>(".react-flow__node.selected")].map((el) => el.dataset.id);
+    expect(chosen).toEqual(nodes.filter((n) => n.kind === "group" && n.id !== "g").map((n) => n.id));
+    await key(board, "z");
+    await waitFor(async () => expect((await onBoard(MAIN)).nodes).toHaveLength(3));
   });
 
   it("cuts the selection off the board, and the note stays", async () => {

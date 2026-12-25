@@ -192,10 +192,16 @@ async function keepLabel(board: BoardController, id: string, label: string): Pro
 
 /** The same with the field of its label still open. */
 export function putEdge(board: BoardController, id: string, style: EdgeStyle): void {
-  const edge = board.doc.edges.find((e) => e.id === id);
-  if (!edge) return void (style.label && keepLabel(board, id, style.label));
-  const same = (Object.keys(style) as (keyof EdgeStyle)[]).every((key) => (style[key] ?? "") === (edge[key] ?? ""));
-  if (!same) void board.commit([{ kind: "edge", id, ...style }]);
+  if (!board.doc.edges.some((e) => e.id === id)) return void (style.label && keepLabel(board, id, style.label));
+  restyleEdges(board, [id], style);
+}
+
+/** Several connections at once, one step to undo. */
+export function restyleEdges(board: BoardController, ids: readonly string[], style: EdgeStyle): void {
+  const wanted = new Set(ids);
+  const keys = Object.keys(style) as (keyof EdgeStyle)[];
+  const changes = board.doc.edges.filter((e) => wanted.has(e.id) && keys.some((key) => (style[key] ?? "") !== (e[key] ?? ""))).map((e): BoardChange => ({ kind: "edge", id: e.id, ...style }));
+  if (changes.length > 0) void board.commit(changes);
 }
 
 /** How a connection is drawn: straight, curved or elbowed, and dashed. */
@@ -210,8 +216,8 @@ export function restyleLine(board: BoardController, id: string, style: { line?: 
 export type LayoutKind = Alignment | Axis | "tidy" | "cluster" | "mindmap";
 
 /** Lays out the selection, or the whole board when nothing is selected. */
-export function layout(board: BoardController, kind: LayoutKind): void {
-  const ids = new Set(selectedIds(board));
+export function layout(board: BoardController, kind: LayoutKind, whole = false): void {
+  const ids = new Set(whole ? [] : selectedIds(board));
   const all = board.doc.nodes;
   const chosen = ids.size ? all.filter((n) => ids.has(n.id)) : all;
   const notes = board.deps.notes();

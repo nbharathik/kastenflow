@@ -33,6 +33,8 @@ interface Props {
   anchor: RefObject<HTMLElement | null>;
   align?: "left" | "right";
   fields: readonly Field[];
+  /** The property a new filter begins with; else the first. */
+  about?: string;
   /** The filter being changed; without it the panel adds one. */
   filter?: ViewFilter;
   /** Why it lets nothing through. */
@@ -43,8 +45,8 @@ interface Props {
   onClose(): void;
 }
 
-export function FilterPanel({ anchor, align, fields, filter, problem, onFilter, onRemove, onClose }: Props) {
-  const [raw, setRaw] = useState<Draft>(() => (filter ? { key: filter.key, op: filter.op, value: typedOf(filter) } : { key: fields[0]?.key ?? "title", op: "is", value: "" }));
+export function FilterPanel({ anchor, align, fields, about, filter, problem, onFilter, onRemove, onClose }: Props) {
+  const [raw, setRaw] = useState<Draft>(() => (filter ? { key: filter.key, op: filter.op, value: typedOf(filter) } : { key: about ?? fields[0]?.key ?? "title", op: "is", value: "" }));
   const fieldOf = (key: string) => fields.find((f) => f.key === key) ?? fields[0]!;
   const offered = (field: Field) => opsFor(field, filter?.key === field.key ? filter.op : undefined);
   /** A condition the property does not offer gives way to the first that it does. */

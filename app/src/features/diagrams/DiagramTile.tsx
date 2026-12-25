@@ -3,7 +3,7 @@ import { memo, useEffect, useRef, useState, type MouseEvent, type RefObject } fr
 import { relativeTime } from "../../lib/dates";
 import type { DiagramInfo } from "../../lib/vault/types";
 import { Menu, type MenuItem } from "../../shell/Menu";
-import { openMenuHandlers } from "../../shell/open-menu";
+import { copyLink, openMenuHandlers } from "../../shell/open-menu";
 import { Icon } from "../../ui/Icon";
 import { HIDDEN_LABEL, HiddenMark } from "../hidden-from-ai/HiddenMark";
 import { useHiddenFromAi } from "../hidden-from-ai/store";
@@ -56,8 +56,8 @@ export const DiagramTile = memo(function DiagramTile({ info, layout, places, onR
     { label: "Duplicate", icon: <Icon name="copy" className="size-4" />, onSelect: () => void duplicateDiagram(info.path) },
     ...places
       .filter((p) => p.folder !== info.project)
-      .map((p): MenuItem => ({ label: `Move to ${p.title}`, icon: <Icon name="move-to" className="size-4" />, onSelect: () => void moveDiagram(info.path, p.folder, p.title) })),
-    { label: "Copy embed for a page", icon: <Icon name="link" className="size-4" />, hint: "![[…]]", onSelect: () => void navigator.clipboard?.writeText(`![[${info.path.slice(info.path.lastIndexOf("/") + 1)}]]`) },
+      .map((p): MenuItem => ({ label: `Move to ${p.title}`, icon: <Icon name="move-to" className="size-4" />, onSelect: () => void moveDiagram(info.path, p.folder) })),
+    { label: "Copy embed for a page", icon: <Icon name="link" className="size-4" />, hint: "![[…]]", onSelect: () => copyLink(info.path) },
     hiddenItem(info.path, info.title),
     "divider",
     { label: "Move to Trash", icon: <Icon name="trash" className="size-4" />, danger: true, onSelect: () => void trash(info.path) },
@@ -78,7 +78,7 @@ export const DiagramTile = memo(function DiagramTile({ info, layout, places, onR
             <span className="truncate">{info.title}</span>
             <HiddenMark path={info.path} />
           </span>
-          <span className="hidden w-44 truncate text-12 text-muted sm:block">{info.project ?? "No project"}</span>
+          <span className="hidden w-44 truncate text-12 text-muted sm:block">{places.find((p) => p.folder === info.project && p.folder !== null)?.title ?? info.project ?? "No project"}</span>
           <span className={`w-44 truncate text-12 ${info.problem ? "text-danger" : "text-muted"}`}>{detail}</span>
         </button>
         {menu}

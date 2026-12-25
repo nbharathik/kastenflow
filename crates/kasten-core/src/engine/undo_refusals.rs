@@ -68,6 +68,10 @@ impl Kasten {
                         "{what} is locked now, so an agent cannot take back the changes made to it"
                     )));
                 }
+                // Taking back that a page was made takes it from a locked card.
+                if changed.before.is_none() && self.vault.exists(&changed.path) {
+                    self.no_locked_cards(&changed.path, "take back that it was made")?;
+                }
             }
         }
         Ok(())

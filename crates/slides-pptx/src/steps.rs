@@ -8,7 +8,7 @@ use std::borrow::Cow;
 use slides_core::ops::MOST_STEPS;
 use slides_core::{Deck, Element, Run, Slide, StepState, Text};
 
-use crate::Options;
+use crate::{Options, Warning};
 
 /// What a slide with steps becomes in the file.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -37,6 +37,29 @@ pub struct Page {
 /// no slide has more than the format allows.
 pub fn clicks_of(slide: &Slide) -> u32 {
     slide.steps.min(MOST_STEPS)
+}
+
+/// What a person is told of the hidden and the backup slides: how many stay out of the file, or go
+/// in it. Nothing is said of a deck that has none, or when one slide was asked for by itself.
+pub fn told_of_hidden(deck: &Deck, options: &Options) -> Option<Warning> {
+    let count = deck.slides.iter().filter(|s| options.skips(s)).count();
+    let slides = match count {
+        0 => return None,
+        1 => "1 hidden or backup slide is".to_owned(),
+        n => format!("{n} hidden or backup slides are"),
+    };
+    let message = match (options.include_hidden, options.notes) {
+        (false, _) => format!("{slides} not in the file"),
+        (true, false) => format!("{slides} in the file: whoever has it can show them"),
+        (true, true) => {
+            format!("{slides} in the file with their notes: whoever has it can show them")
+        }
+    };
+    Some(Warning {
+        slide: None,
+        element: None,
+        message,
+    })
 }
 
 /// The pages of the file, in order.

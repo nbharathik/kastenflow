@@ -8,6 +8,7 @@ import { createPortal, flushSync } from "react-dom";
 
 import { boardLink } from "../../../../lib/kasten-links";
 import { motionMs } from "../../../../lib/motion";
+import { typeInMenu } from "../../../../ui/menu-keys";
 import { boxOf } from "../../../browser/bounds";
 import { useOccludes } from "../../../browser/occlusion";
 import type { BoardNode } from "../../../../lib/vault/types";
@@ -53,7 +54,8 @@ const STEPS: Record<string, (at: number, count: number) => number> = {
 
 /** Up and down, Home and End go through the menu's items, round at the
  * ends, with a row of colours as one stop; left and right go along the
- * colours. Tab closes the menu. */
+ * colours. Tab closes the menu. Letters go to the item that starts with
+ * them, as in every menu (typeInMenu). */
 function moveFocus(event: ReactKeyboardEvent<HTMLElement>, close: () => void): void {
   const asks = event.currentTarget.querySelector(".kasten-board-menu-confirm");
   if (asks) {
@@ -173,7 +175,7 @@ export function ContextMenu(view: ViewActions) {
       onKeyDown={(event) => {
         // The board's own keys wait while the menu is open.
         event.stopPropagation();
-        moveFocus(event, close);
+        if (!typeInMenu(event, panel.current)) moveFocus(event, close);
       }}
     >
       <MenuItems menu={menu} close={close} view={view} />
@@ -224,8 +226,8 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
         <Item label="Paste here" hint="Ctrl+V" onSelect={run(() => pasteHere(board, target.at))} />
         <Divider />
         <Item label="Select all" hint="Ctrl+A" onSelect={run(() => select(board.store, board.store.getState().nodes.filter((n) => !n.hidden).map((n) => n.id)))} />
-        <Item label="Tidy the whole board" onSelect={run(() => layout(board, "tidy"))} />
-        <Item label="Cluster cards by tag" onSelect={run(() => layout(board, "cluster"))} />
+        <Item label="Tidy the whole board" onSelect={run(() => layout(board, "tidy", true))} />
+        <Item label="Cluster cards by tag" onSelect={run(() => layout(board, "cluster", true))} />
         <Divider />
         <Item label="Fit everything in view" hint="F" onSelect={run(() => flow.fitView({ ...FIT, duration: motionMs(240) }))} />
         <Item label="Back to 100%" hint="Shift+0" onSelect={run(() => flow.zoomTo(1, { duration: motionMs(200) }))} />
@@ -285,7 +287,7 @@ function MenuItems({ menu, close, view }: { menu: Menu; close: () => void; view:
           >
             Cancel
           </button>
-          <button type="button" className="kasten-button is-danger" onClick={run(() => board.deps.trash(confirm.path).then(() => board.refresh()))}>
+          <button type="button" className="kasten-button is-danger" onClick={run(() => board.trashNote(confirm.path))}>
             Move to trash
           </button>
         </div>

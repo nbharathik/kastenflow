@@ -105,6 +105,9 @@ pub struct PropertyReport {
     pub schema: TagSchema,
     /// The one commit, for Undo; none for a plan or without history.
     pub commit: Option<String>,
+    /// What `undo_kept_change` takes it back by, in a vault without history.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub undo: Option<String>,
 }
 
 impl Kasten {
@@ -154,9 +157,11 @@ impl Kasten {
                 if let Ok(yaml) = std::fs::read_to_string(file) {
                     report.schema = parse_schema(&report.schema.path, &yaml)?;
                 }
+                let paths = edits.paths();
+                report.undo = self.keep_change(actor, done, &paths, now);
                 Ok(Change {
                     message: message(&report),
-                    paths: edits.paths(),
+                    paths,
                     value: report,
                 })
             },

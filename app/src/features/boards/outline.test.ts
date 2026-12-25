@@ -28,6 +28,10 @@ const flat = (nodes: OutlineNode[], depth = 0): string[] => nodes.flatMap((n) =>
 const keys = (nodes: OutlineNode[]): string[] => nodes.flatMap((n) => [n.key, ...keys(n.children)]);
 
 describe("a page's outline as a tree", () => {
+  it("shows signs as they are read, not with the backslash they are written with", () => {
+    expect(flat(outlineTree("- 5 \\* 3 \\* 2\n- \\*not slanted\\*\n- **a\\_b**\n- C:\\Users"))).toEqual(["5 * 3 * 2", "*not slanted*", "a_b", "C:\\Users"]);
+  });
+
   it("takes headings and list items, nested as written, in plain words", () => {
     expect(flat(outlineTree(TRIP))).toEqual([
       "Where to stay",

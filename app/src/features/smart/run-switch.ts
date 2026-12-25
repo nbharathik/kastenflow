@@ -24,6 +24,8 @@ export const useRunSwitch = create<RunState>()(() => ({ on: false, known: false,
 
 /** The questions in flight, by page path ("" for the vault). */
 const asking = new Map<string, Promise<void>>();
+/** Who was asked about each page, to ask again when the plugin is turned on or off. */
+const askedOf = new Map<string, SmartBackend>();
 
 /** Reads the answer from the app, once for the vault or for each page; a failure leaves it off (the app refuses what it must anyway). */
 export function loadRunSwitch(backend: SmartBackend = tauriSmartBackend, page?: string): Promise<void> {
@@ -35,6 +37,7 @@ export function loadRunSwitch(backend: SmartBackend = tauriSmartBackend, page?: 
       () => useRunSwitch.setState((s) => (page === undefined ? { known: true } : { pages: { ...s.pages, [page]: false } })),
     );
     asking.set(key, pending);
+    askedOf.set(key, backend);
   }
   return pending;
 }
@@ -46,12 +49,24 @@ export async function setRunSwitch(on: boolean, backend: SmartBackend = tauriSma
   } catch {
     return false;
   }
-  asking.clear();
-  useRunSwitch.setState({ on, known: true, pages: {} });
-  // Settings → Plugins and the menus read the same switch.
-  usePlugins.setState((s) => ({ on: { ...s.on, smart: on } }));
+  // Settings → Plugins and the menus read the same switch; the pages that asked ask again.
+  if ((usePlugins.getState().on.smart === true) !== on) usePlugins.setState((s) => ({ on: { ...s.on, smart: on } }));
+  else askAgain();
+  useRunSwitch.setState({ on, known: true });
   return true;
 }
+
+/** The plugin is another now: every page that asked hears it, and shows what it showed until then. */
+function askAgain(): void {
+  const known = [...askedOf];
+  asking.clear();
+  for (const [key, backend] of known) void loadRunSwitch(backend, key === "" ? undefined : key);
+}
+
+// Whoever turned it on or off: Settings → Plugins, the palette, or an agent's request that was accepted.
+usePlugins.subscribe((state, previous) => {
+  if ((state.on.smart === true) !== (previous.on.smart === true)) askAgain();
+});
 
 /** Forgets the answers for pages: a project's choice changed, so each page asks again. */
 export function forgetPageAnswers(): void {
@@ -62,6 +77,7 @@ export function forgetPageAnswers(): void {
 /** Forgets what was heard (tests, and a vault switch). */
 export function forgetRunSwitch(): void {
   asking.clear();
+  askedOf.clear();
   useRunSwitch.setState({ on: false, known: false, pages: {} });
 }
 
