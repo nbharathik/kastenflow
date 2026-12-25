@@ -173,7 +173,7 @@ fn add(entries: &mut Vec<(usize, u64)>, count: usize, now: u64) {
 /// built of many of them, so together they count as the one page (`record`).
 fn counts_as_a_note(path: &str) -> bool {
     !path.starts_with(".kasten/")
-        && !(path.starts_with("assets/") && !path.ends_with(".md"))
+        && !(path.starts_with("assets/") && !crate::note_name::is_note(path))
         && !crate::companions::in_folder(path)
 }
 

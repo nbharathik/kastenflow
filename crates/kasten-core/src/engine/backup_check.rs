@@ -5,7 +5,7 @@
 use super::Kasten;
 use crate::backup::{CHECK_EVERY_MS, RemoteCheck};
 use crate::error::{Error, Result};
-use crate::history::redacted;
+use crate::history::{History, LeftOut, redacted};
 
 /// A failed check is not tried again for this long.
 const RETRY_AFTER_MS: u64 = 60 * 60 * 1000;
@@ -58,6 +58,7 @@ impl Kasten {
             verified_at: earlier,
             objects,
             problems,
+            left_out: self.in_no_backup(history),
         };
         let Some(sent) = record.known_at(&url).map(str::to_owned) else {
             return Ok(unwell(
@@ -101,6 +102,21 @@ impl Kasten {
             verified_at: Some(now),
             objects,
             problems,
+            left_out: self.in_no_backup(history),
         })
+    }
+
+    /// Every file of the vault that no entry holds, so no backup either: the
+    /// ones over GitHub's size and the ones that cannot be read.
+    pub(super) fn in_no_backup(&self, history: &History) -> Vec<LeftOut> {
+        let limit = crate::backup::SKIP_LIMIT / 1024 / 1024;
+        crate::backup::skip::read_list(self.root())
+            .into_iter()
+            .map(|file| LeftOut {
+                path: file.path,
+                why: format!("it is over {limit} MiB, more than a backup takes"),
+            })
+            .chain(history.left_out())
+            .collect()
     }
 }

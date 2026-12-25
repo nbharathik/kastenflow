@@ -103,7 +103,7 @@ fn tag_ok(tag: &str) -> bool {
 /// A note a page is ever shown: a Markdown note in the open part of the vault, not a template and not
 /// inside a smart page's code folder.
 fn readable(path: &str) -> bool {
-    path.ends_with(".md")
+    crate::note_name::is_note(path)
         && !path.split('/').any(|part| part.starts_with('.'))
         && !path.starts_with("templates/")
         && !crate::companions::in_folder(path)

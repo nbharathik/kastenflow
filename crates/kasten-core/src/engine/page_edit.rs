@@ -68,7 +68,7 @@ impl Kasten {
     /// A page's blocks as `edit_page` names them: `limit` of them from block
     /// number `from` (counted from 1), the ids and hashes of this read.
     pub fn read_page_blocks(&self, path: &str, from: usize, limit: usize) -> Result<PageBlocks> {
-        if !path.ends_with(".md") {
+        if !crate::note_name::is_note(path) {
             return Err(Error::Invalid(format!(
                 "{path} is not a page or card: read_page_blocks reads Markdown notes"
             )));
@@ -83,7 +83,7 @@ impl Kasten {
         let AgentOp::EditPage { path, steps, .. } = op else {
             return Ok(());
         };
-        if !path.ends_with(".md") {
+        if !crate::note_name::is_note(path) {
             return Err(Error::Invalid(format!(
                 "{path} is not a page or card: edit_page changes Markdown notes"
             )));
@@ -109,7 +109,7 @@ impl Kasten {
         from: usize,
         limit: usize,
     ) -> Result<PageBlocks> {
-        if !path.ends_with(".md") {
+        if !crate::note_name::is_note(path) {
             return Err(Error::Invalid(format!(
                 "{path} is not a page or card: read_page_blocks reads Markdown notes"
             )));

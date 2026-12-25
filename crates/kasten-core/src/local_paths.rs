@@ -71,11 +71,56 @@ pub fn check(path: &Path) -> io::Result<()> {
 }
 
 /// Validate a private tree, including SQLite sidecars and nested proposals.
+/// A folder in it that may not be read hides nothing but itself.
 pub(crate) fn check_tree(path: &Path) -> io::Result<()> {
     check(path)?;
-    if path.is_dir() {
-        for entry in fs::read_dir(path)? {
-            check_tree(&entry?.path())?;
+    check_below(path)
+}
+
+/// `check_tree` for a `.git` folder. Only what git keeps in fixed places is
+/// looked at, down to the folders its objects are in, and not the objects:
+/// history adds files there for every entry, and looking at each would make
+/// opening a vault slower every year. Nothing is ever written through one,
+/// since an object is put in its place whole.
+pub(crate) fn check_git(git: &Path) -> io::Result<()> {
+    check(git)?;
+    check_entries(git)?;
+    for deep in ["info", "refs", "logs"] {
+        check_below(&git.join(deep))?;
+    }
+    for flat in ["objects", "objects/info", "objects/pack"] {
+        check_entries(&git.join(flat))?;
+    }
+    Ok(())
+}
+
+/// What stands directly in `dir`.
+fn check_entries(dir: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        if let Ok(metadata) = fs::symlink_metadata(entry.path()) {
+            plain(&entry.path(), &metadata)?;
+        }
+    }
+    Ok(())
+}
+
+/// The entries below a folder whose own path was checked: each is looked at
+/// once, and not with every folder above it again.
+fn check_below(dir: &Path) -> io::Result<()> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) => {
+                plain(&path, &metadata)?;
+                if metadata.is_dir() {
+                    check_below(&path)?;
+                }
+            }
+            // Gone meanwhile, or not for this account to see.
+            Err(_) => {}
         }
     }
     Ok(())

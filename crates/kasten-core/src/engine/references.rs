@@ -138,7 +138,7 @@ impl Kasten {
             {
                 continue;
             }
-            let Ok(text) = fs::read_to_string(self.vault.root().join(&file.path)) else {
+            let Ok(text) = crate::note_text::read(&self.vault.root().join(&file.path)) else {
                 continue;
             };
             if cite::count_of(&text, key) > 0 {

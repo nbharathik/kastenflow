@@ -22,7 +22,7 @@ fn bad(message: impl Into<String>) -> Error {
 /// The page whose lock holds for the file at `path`: the page itself, or the
 /// one its comments, highlights or code belong to, or a Studio's project page.
 fn page_of(path: &str) -> Option<String> {
-    if path.ends_with(".md") {
+    if crate::note_name::is_note(path) {
         return Some(path.to_owned());
     }
     crate::companions::note_of(path)

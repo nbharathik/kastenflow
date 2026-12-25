@@ -87,7 +87,7 @@ impl Kasten {
         }
         let note = op
             .path()
-            .filter(|p| p.ends_with(".md"))
+            .filter(|p| crate::note_name::is_note(p))
             .map(|p| self.vault.read(p))
             .transpose()?;
         let target = match (&note, op.path()) {
