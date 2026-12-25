@@ -27,6 +27,27 @@
   }
 }
 
+/* Moved from the centre: it was seen all the time, and only comes over (grow.ts). */
+.kasten-peek-side[data-moved],
+.kasten-peek-center[data-moved] {
+  transition: none;
+}
+/* A copy left behind (the project's side panel) starts from being open. */
+.kasten-peek-side[data-ghost] {
+  opacity: 1;
+  translate: none;
+  animation: kasten-leave-side var(--motion-base) var(--ease-standard) forwards;
+}
+
+/* The frame of a peek that grows into its pane. */
+.kasten-peek-frame {
+  position: fixed;
+  z-index: var(--z-surface);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-modal);
+  pointer-events: none;
+}
+
 /* Closed: it slips back out and fades (PagePeek keeps it for the exit). */
 .kasten-peek-side[data-state="closing"] {
   opacity: 0;
@@ -54,6 +75,11 @@
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The page's box is taken from one frame to the other (PagePeek). */
+.kasten-peek-slot {
+  display: contents;
 }
 
 .kasten-peek-body {
