@@ -2,8 +2,6 @@
 // answer holds math (Math.tsx imports this lazily), so the chat's entry does
 // not carry KaTeX or its stylesheet and fonts.
 
-import "katex/dist/katex.min.css";
-
 import { drawTex } from "../../pages/editor/blocks/katex-draw";
 
 /** Draws `tex` into `host` with the same limits as the page editor; says so, gently, when it does not parse. */

@@ -49,7 +49,7 @@ function shell(layout: SetLayout, paneId: string): void {
   if (layout.sidebarWidth !== undefined) usePrefs.getState().set({ sidebarWidth: layout.sidebarWidth });
   if (layout.right?.open) {
     useShell.getState().openPanel(paneId);
-    if (layout.right.tab === "details" || layout.right.tab === "history" || layout.right.tab === "comments") usePanel.getState().setTab(paneId, layout.right.tab as PanelTab);
+    if (layout.right.tab === "details" || layout.right.tab === "history" || layout.right.tab === "comments" || layout.right.tab === "project") usePanel.getState().setTab(paneId, layout.right.tab as PanelTab);
     if (layout.right.width !== undefined) usePanel.getState().setWidth(paneId, layout.right.width);
   }
 }

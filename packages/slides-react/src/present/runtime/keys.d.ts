@@ -20,6 +20,7 @@ export type KeyAction =
   | "leave"
   | "timer"
   | "restart"
+  | "again"
   | "auto"
   | "magnify"
   | "notes"
@@ -52,6 +53,9 @@ export type KeyRow = readonly [keys: string, what: string];
 export const SHOW_KEYS: readonly KeyRow[];
 /** The pen, a part shown larger, the notes and a question: listed in the app's show. */
 export const INK_KEYS: readonly KeyRow[];
+/** R (Shift R in the presenter's window), listed when the deck has living animations. */
+export const AGAIN_KEY: KeyRow;
+export const AGAIN_KEY_PRESENTER: KeyRow;
 /** S, listed when the presenter's view can be opened. */
 export const PRESENTER_KEY: KeyRow;
 /** Esc, listed when the show can be left. */

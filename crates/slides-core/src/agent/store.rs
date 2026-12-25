@@ -106,6 +106,14 @@ pub struct DiagramPicture {
     pub bytes: Vec<u8>,
 }
 
+/// A page of the host that slides were made from, as it is now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AgentPage {
+    pub title: String,
+    /// Its Markdown, without the frontmatter.
+    pub markdown: String,
+}
+
 /// What a store is asked to draw.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Draw {
@@ -183,6 +191,12 @@ pub trait Store {
     /// store whose history does not already keep it.
     fn keep_copy(&mut self, _name: &str, _text: &str, _why: &str) -> StoreResult<()> {
         Ok(())
+    }
+
+    /// The page slides of a deck were made from, by its path and its own id, as an assistant may read it. `None` when there
+    /// is none, when it cannot be read, or when an assistant may not: which of those it is is not said.
+    fn page(&mut self, _path: &str, _id: Option<&str>) -> Option<AgentPage> {
+        None
     }
 
     /// The keys of the bibliography, when the store has one.

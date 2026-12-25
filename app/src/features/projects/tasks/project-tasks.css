@@ -1,0 +1,100 @@
+/* A project's Tasks tab: a slim bar over one list in groups. */
+
+.kasten-ptasks {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+
+  &.is-in-page {
+    min-height: 0;
+
+    /* In a page the page scrolls: headers go with their rows. */
+    & :is(.ui-group-head, .ui-pickbar-place) {
+      position: static;
+    }
+  }
+}
+
+.kasten-ptasks-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 var(--space-4) 8px;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+}
+
+.kasten-ptasks-find {
+  width: 200px;
+}
+
+.kasten-ptasks-new {
+  display: flex;
+  height: var(--row-list);
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-muted);
+  font-size: var(--text-13);
+
+  & input {
+    min-width: 0;
+    height: 100%;
+    flex: 1;
+    outline: none;
+    background: transparent;
+    color: var(--color-ink);
+
+    &::placeholder {
+      color: var(--color-muted);
+    }
+  }
+
+  &:focus-within {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+    border-radius: var(--radius-md);
+  }
+}
+
+.kasten-ptasks-more {
+  height: 28px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  color: var(--color-muted);
+  font-size: var(--text-13);
+
+  &:hover {
+    color: var(--color-ink);
+  }
+}
+
+.kasten-ptasks-late {
+  color: var(--color-danger);
+}
+
+.kasten-ptasks-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  &::before {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--tag-dot, var(--color-muted));
+    content: "";
+  }
+}
+
+.kasten-ptasks-page {
+  border-radius: var(--radius-sm);
+  color: inherit;
+
+  &:hover {
+    color: var(--color-ink);
+    text-decoration: underline;
+  }
+}

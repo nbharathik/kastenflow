@@ -2,7 +2,8 @@
    `crepe` cascade layer: `.milkdown *` loses its margins and padding and
    `.milkdown button` its border and background there, below Kasten's own
    styles. A whiteboard or tag database shown inside a page keeps its look;
-   styles.css puts the layer above Tailwind's base. */
+   styles.css puts the layer above Tailwind's base. Its latex.css is left
+   out: Kasten draws its own math, and KaTeX's styles come with KaTeX. */
 
 @import "@milkdown/crepe/theme/common/prosemirror.css";
 @import "@milkdown/crepe/theme/common/reset.css" layer(crepe);
@@ -14,7 +15,6 @@
 @import "@milkdown/crepe/theme/common/placeholder.css";
 @import "@milkdown/crepe/theme/common/toolbar.css";
 @import "@milkdown/crepe/theme/common/table.css";
-@import "@milkdown/crepe/theme/common/latex.css";
 @import "@milkdown/crepe/theme/common/top-bar.css";
 @import "@milkdown/crepe/theme/common/diff.css";
 @import "@milkdown/crepe/theme/common/ai.css";

@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { NoteMeta, TagView } from "../../../lib/vault/types";
+import { ROW_FIELDS } from "../../tags/model";
 import { placeOf, rowFill } from "../../tags/views/table/prefill";
 import { writeProps } from "../../calendar/write";
 import { useWorkspace } from "../../workspace/store";
@@ -44,7 +45,7 @@ export function useSavedOverview(project: NoteMeta): [Overview, (next: Overview,
         noteChanged(saved.meta);
         return true;
       } catch (err) {
-        say(`The saved tables could not be written: ${message(err)}`, "failed");
+        say(`The project's views could not be saved: ${message(err)}`, "failed");
         setOverview(readOverview(latest.current.props));
         return false;
       }
@@ -58,9 +59,15 @@ export function useSavedOverview(project: NoteMeta): [Overview, (next: Overview,
   return [overview, save];
 }
 
-/** A new page called `title` in the project's folder, with what the table's filters ask for, not opened (the table lists it); null, with a notice, if it could not be made. */
-export async function makeProjectPage(folder: string, title: string, table?: TagView): Promise<NoteMeta | null> {
-  const wanted = table ? { ...placeOf(table), props: rowFill(table) } : { kind: "page" as const };
-  const made = await useWorkspace.getState().create({ ...wanted, title, project: folder }, false);
+/** What a new note in `view` gets: `given`, else what the view's filters ask for; its project, type and tags are not properties. */
+export function propsFor(view: TagView | undefined, given?: Record<string, unknown>): Record<string, unknown> {
+  const values = given ?? (view ? rowFill(view) : {});
+  return Object.fromEntries(Object.entries(values).filter(([key]) => !(ROW_FIELDS as readonly string[]).includes(key)));
+}
+
+/** A new page called `title` in the project's folder, not opened (the view it was made in lists it): with `props`, else with what the filters of
+ * `view` ask for. Null, with a notice, if it could not be made. */
+export async function makeProjectPage(folder: string, title: string, view?: TagView, props?: Record<string, unknown>): Promise<NoteMeta | null> {
+  const made = await useWorkspace.getState().create({ ...(view ? placeOf(view) : { kind: "page" as const }), title: title.trim(), project: folder, props: propsFor(view, props) }, false);
   return made?.meta ?? null;
 }
