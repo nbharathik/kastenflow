@@ -43,7 +43,7 @@ export function Figures() {
   const inbox = useMemo(() => queueOf(notes, today).length, [notes, today]);
   // The line keeps its room until it can say something.
   if (rows === null || dates === null) return <div className="kasten-figures" />;
-  const { due, overdue } = dueCounts(rows, today);
+  const { due, overdue } = dueCounts(rows, notes, today);
   const next = dates[0];
   const figures = [
     due > 0 && (

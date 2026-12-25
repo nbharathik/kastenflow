@@ -105,6 +105,8 @@ export interface Health {
   copies?: SecondCopy[];
   /** Notes that are in no list and no search, and why. */
   unlisted?: LeftOut[];
+  /** Notes the person's own `.gitignore` keeps out of history, so out of the backup too. */
+  keptOut?: string[];
   /** Folders that could not be read. */
   unread?: string[];
   /** False while changes made outside do not show by themselves; they are looked for every few minutes then. */

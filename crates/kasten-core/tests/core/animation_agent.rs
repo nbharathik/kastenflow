@@ -157,6 +157,48 @@ fn a_taken_name_is_numbered_and_the_page_says_the_real_one() {
 }
 
 #[test]
+fn a_batch_says_the_name_a_file_got_at_once_and_held_back() {
+    let (t, k, s) = open();
+    done(k.agent_run(&s, &make(None), NOW).unwrap());
+    let mut new = make(None);
+    if let AgentOp::MakeAnimation { code, .. } = &mut new {
+        *code = "play(create(rect()));".into();
+    }
+    let batch = AgentOp::Batch {
+        ops: vec![
+            new,
+            AgentOp::Append {
+                path: PAGE.into(),
+                markdown: format!("![Search](/{FILE})"),
+                heading: None,
+            },
+        ],
+        reason: None,
+    };
+    let second = "(/assets/binary-search-2.animation.svg)";
+    let mut set = k.begin_changes(&s, NOW);
+    k.stage(&mut set, &s, &batch, NOW).unwrap();
+    let k = &k;
+    k.apply_changes(&set, "owner", NOW).unwrap();
+    let page = text(&t, PAGE);
+    assert!(
+        page.contains(second) && !page.contains(&format!("(/{FILE})")),
+        "{page}"
+    );
+    k.undo_session(&s.id, NOW).unwrap();
+    assert!(!text(&t, PAGE).contains("animation.svg"));
+
+    let s = Session::start("claude-code", NOW);
+    done(k.agent_run(&s, &make(None), NOW).unwrap());
+    done(k.agent_run(&s, &batch, NOW).unwrap());
+    let page = text(&t, PAGE);
+    assert!(
+        page.contains(second) && !page.contains(&format!("(/{FILE})")),
+        "{page}"
+    );
+}
+
+#[test]
 fn what_may_not_be_written_leaves_no_file_behind() {
     let (t, k, s) = open();
     let page = text(&t, PAGE);

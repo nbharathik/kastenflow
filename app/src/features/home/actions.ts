@@ -11,6 +11,7 @@ import { smartChoices } from "../smart/author/starter-list";
 import { startNewDeck } from "../slides/store";
 import { captureCard } from "../workspace/capture-card";
 import { useWorkspace } from "../workspace/store";
+import { newProject } from "./new-project";
 
 export interface HomeAction {
   id: string;
@@ -34,6 +35,7 @@ export function newActions(): HomeAction[] {
     { id: "note", label: "Quick note", icon: "inbox", words: "capture card thought", keys: keyLabel(keymap, "new-card"), run: () => captureCard() },
     { id: "journal", label: "Today's journal", icon: "journal", words: "diary day", keys: keyLabel(keymap, "journal"), run: () => void ws.openJournal() },
     { id: "template", label: "From a template", icon: "template", words: "gallery start", run: () => useShell.getState().openGallery({}) },
+    { id: "project", label: "New project", icon: "project", words: "folder plan", run: newProject },
     { id: "deck", label: "New deck", icon: "present", words: "slides presentation", run: () => startNewDeck() },
     { id: "board", label: "New whiteboard", icon: "board", words: "canvas map sketch", run: () => startNewBoard() },
     // Only while smart pages are on (Settings → Plugins); a page made here is in the library, so the vault's plugin decides.

@@ -6,6 +6,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { Icon, type IconName } from "../ui/Icon";
+import type { FoundForm } from "../features/forms/find";
 import { around, pickerChoices, placeName, sameTarget, wheelStep, type Places, type Target } from "./targets";
 
 /** The shortest time between two wheel steps, so a trackpad's flick moves one place, not twenty. */
@@ -14,9 +15,18 @@ const WHEEL_PAUSE_MS = 90;
 const ICONS: Record<Target["kind"], IconName> = { inbox: "inbox", journal: "journal", project: "project", page: "page" };
 const KIND_WORDS: Record<Target["kind"], string> = { inbox: "", journal: "", project: "Project", page: "Page" };
 
-export function TargetPicker({ places, current, onPick, onClose }: { places: Places; current: Target; onPick(target: Target): void; onClose(): void }) {
+const NO_FORMS: readonly FoundForm[] = [];
+
+export function TargetPicker({ places, forms = NO_FORMS, current, onPick, onClose }: { places: Places; forms?: readonly FoundForm[]; current: Target; onPick(target: Target): void; onClose(): void }) {
   const [query, setQuery] = useState("");
-  const choices = useMemo(() => pickerChoices(query, places), [query, places]);
+  const choices = useMemo(() => {
+    const found = pickerChoices(query, places);
+    const words = query.trim().toLowerCase();
+    // The forms stand last: they are gone to, not written into.
+    const more = forms.filter((form) => form.title.toLowerCase().includes(words) && !found.some((t) => t.kind === "page" && t.path === form.path));
+    return [...found, ...more.map((form): Target => ({ kind: "page", path: form.path, title: form.title }))];
+  }, [query, places, forms]);
+  const isForm = (target: Target) => target.kind === "page" && forms.some((form) => form.path === target.path);
   // It opens on the place already chosen, so Enter alone keeps it.
   const [asked, setAsked] = useState(() => Math.max(0, pickerChoices("", places).findIndex((t) => sameTarget(t, current))));
   const active = Math.min(asked, Math.max(0, choices.length - 1));
@@ -95,9 +105,9 @@ export function TargetPicker({ places, current, onPick, onClose }: { places: Pla
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onPick(choice)}
           >
-            <Icon name={ICONS[choice.kind]} className="size-4 shrink-0" />
+            <Icon name={isForm(choice) ? "list-plus" : ICONS[choice.kind]} className="size-4 shrink-0" />
             <span className="kasten-capture-option-name">{placeName(choice)}</span>
-            {sameTarget(choice, current) ? <span className="kasten-capture-option-hint">Chosen</span> : KIND_WORDS[choice.kind] && <span className="kasten-capture-option-hint">{KIND_WORDS[choice.kind]}</span>}
+            {sameTarget(choice, current) ? <span className="kasten-capture-option-hint">Chosen</span> : KIND_WORDS[choice.kind] && <span className="kasten-capture-option-hint">{isForm(choice) ? "Form" : KIND_WORDS[choice.kind]}</span>}
           </li>
         ))}
         {choices.length === 0 && <li className="kasten-capture-none">No place or page called that</li>}

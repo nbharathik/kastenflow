@@ -10,7 +10,9 @@ import type { NoteMeta } from "../../../lib/vault/types";
 import { Button } from "../../../ui/Button";
 import { IconOrEmoji } from "../../../ui/IconOrEmoji";
 import { openMenuHandlers } from "../../../shell/open-menu";
+import { putAllBack } from "../../library/bulk";
 import { iconOf, titleOf } from "../../workspace/names";
+import { spotOf, type Spot } from "../../workspace/placing";
 import { howFromView, useWorkspace } from "../../workspace/store";
 import { CAPTURE_TAG, capturesOf } from "./items";
 
@@ -25,16 +27,24 @@ export function CapturesTab({ folder, projectTitle, notes }: Props) {
   const move = useWorkspace((s) => s.move);
 
   const fileAll = async () => {
-    let moved = 0;
-    for (const note of unfiled) if (await move(note.path, folder, true)) moved++;
-    useWorkspace.getState().toast(`Filed ${moved} ${moved === 1 ? "capture" : "captures"} in ${projectTitle}`);
+    const now = () => useWorkspace.getState().notes;
+    const back: [string, Spot][] = [];
+    for (const note of unfiled) {
+      const spot = spotOf(now(), note.path);
+      const path = await move(note.path, folder, true);
+      if (path && spot) back.push([path, spot]);
+    }
+    // One that would not move said why itself.
+    if (back.length === 0) return;
+    const here = (path: string) => spotOf(now(), path)?.project === folder;
+    useWorkspace.getState().toast(`Filed ${back.length} ${back.length === 1 ? "capture" : "captures"} in ${projectTitle}`, { label: "Undo", run: putAllBack(back, now, here) });
   };
 
   if (filed.length === 0 && unfiled.length === 0) {
     return (
       <div className="kasten-overview-empty">
         <p className="text-14 font-medium text-ink">No captures yet</p>
-        <p className="mt-1 text-13">Notes tagged #{CAPTURE_TAG} are what you kept from the web: the pages and selections the browser tab and the browser extension send. They show up here, ready to file in this project.</p>
+        <p className="mt-1 text-13">Notes tagged #{CAPTURE_TAG} are what you kept from the web: a page whose address you put into a quick note, and what the browser tab and the browser extension send. They show up here, ready to file in this project.</p>
       </div>
     );
   }

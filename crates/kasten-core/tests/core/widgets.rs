@@ -351,6 +351,8 @@ fn what_an_agent_may_not_write_is_refused_with_the_way_out() {
         ("number: T\ntake: sum", "needs property"),
         ("choice: T\noption: A\nvalue: B", "none of the options"),
         ("steps: T\nstep: a\ndone: 2", "there are 1"),
+        ("form: New book\nask: author", "needs tag"),
+        ("form\ntag: book\nask: a\nask: A (required)", "twice"),
         ("counter: A\nvalue: 1\nvalue: 2", "stands twice"),
         ("counter: A\nsome words", "neither a setting"),
         ("counter: A\n```", "would end the widget"),
@@ -516,4 +518,12 @@ fn a_page_with_widgets_saves_byte_for_byte() {
             body
         );
     }
+}
+
+#[test]
+fn the_pages_with_a_form_are_found_by_how_a_form_begins() {
+    let body = "Fill in my widget form.\n\n```widget\nform: New book\ntag: book\n```\n";
+    let (_t, k, _) = open_with("", body);
+    let hits = k.search("\"widget form\"", 60).unwrap();
+    assert!(hits.iter().any(|h| h.path == PAGE), "{hits:?}");
 }

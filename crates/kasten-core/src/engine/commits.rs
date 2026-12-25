@@ -54,11 +54,15 @@ impl Kasten {
             .iter()
             .filter_map(|p| crate::board::file_title(&self.vault, p))
             .collect();
+        // What the person arranged for themselves is no page, and has no path to show.
+        let arranged = paths.iter().all(|p| p == crate::desk::DESK_PATH);
         // A diagram and its picture have one title.
         titles.dedup();
         let message = format!(
             "edit: {}",
-            if titles.is_empty() {
+            if arranged {
+                "favourites, pins and tab sets".to_owned()
+            } else if titles.is_empty() {
                 listing(&paths, 3)
             } else {
                 listing(&titles, 3)

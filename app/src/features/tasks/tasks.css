@@ -115,6 +115,11 @@
   background: var(--color-hover);
   transition-duration: 0s;
 }
+/* An empty line looks like any row, so after Tab a ring shows where you are. */
+[data-tabbed] .kasten-tasks-add:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
+}
 
 .kasten-tasks-day {
   flex-shrink: 0;
@@ -124,6 +129,19 @@
   color: var(--color-accent);
   font-size: var(--text-12);
   line-height: 20px;
+}
+
+/* Pressed to give or change the day: easier to hit than it looks. */
+button.kasten-tasks-due {
+  position: relative;
+
+  &::before {
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 24px;
+    transform: translateY(-50%);
+    content: "";
+  }
 }
 
 /* Where a task lives is always in sight, also beside a long title; the first facts still give way. */

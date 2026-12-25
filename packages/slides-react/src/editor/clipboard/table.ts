@@ -203,7 +203,7 @@ export function writeCells(data: Required<Pick<DataLike, "setData">>, texts: rea
 }
 
 /** The most rows and columns a pasted table may have to be a table on the slide: past that its words could not be read there. */
-const MOST_ON_SLIDE = { rows: 20, columns: 10 };
+export const MOST_ON_SLIDE = { rows: 20, columns: 10 };
 
 /**
  * The cells of a table that is all there is on the clipboard (a spreadsheet's, or one copied out of a page), for a new table on the slide.

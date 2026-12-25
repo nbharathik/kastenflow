@@ -1,7 +1,9 @@
 import "./present.css";
 
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from "react";
 
+import { droppedAt } from "../../../lib/drop";
+import { useFlip } from "../../../lib/flip";
 import type { PageEditorHandle } from "../editor/page-handle";
 import type { SectionInfo } from "../editor/sections/api";
 
@@ -16,17 +18,19 @@ const DRAGGED = "application/x-kasten-section";
  */
 export function SectionStrip({ editor, body, ready }: { editor: RefObject<PageEditorHandle | null>; body: string; ready: number }) {
   const [sections, setSections] = useState<SectionInfo[]>([]);
-  // Counts the moves made here, so the list is read again at once rather than with the next save.
-  const [moves, setMoves] = useState(0);
+  // Which section stands where, by the place it had at first: a section has no name of its own to follow it by.
+  const [moved, setMoved] = useState<number[]>([]);
+  const order = useMemo(() => (moved.length === sections.length ? moved : sections.map((_, i) => i)), [moved, sections]);
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
   const list = useRef<HTMLOListElement>(null);
+  useFlip(list, order.join(" "));
   // The section to give the focus back to once the list has been drawn again after a move.
   const refocus = useRef<number | null>(null);
 
   useEffect(() => {
     setSections(editor.current?.sections() ?? []);
-  }, [editor, body, ready, moves]);
+  }, [editor, body, ready]);
 
   useEffect(() => {
     const at = refocus.current;
@@ -38,7 +42,11 @@ export function SectionStrip({ editor, body, ready }: { editor: RefObject<PageEd
   const move = (from: number, to: number) => {
     if (from === to || to < 0 || to >= sections.length || !editor.current?.moveSection(from, to)) return;
     refocus.current = to;
-    setMoves((n) => n + 1);
+    const next = [...order];
+    next.splice(to, 0, ...next.splice(from, 1));
+    setMoved(next);
+    // Read at once rather than with the next save.
+    setSections(editor.current.sections());
   };
 
   const onKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -63,14 +71,17 @@ export function SectionStrip({ editor, body, ready }: { editor: RefObject<PageEd
     const from = dragging ?? (given === "" ? Number.NaN : Number(given));
     setDragging(null);
     setOver(null);
-    if (Number.isInteger(from)) move(from, index);
+    if (!Number.isInteger(from)) return;
+    // It slides to its place from where it was let go.
+    droppedAt(`section:${order[from]}`, { y: event.clientY - event.currentTarget.getBoundingClientRect().height / 2 });
+    move(from, index);
   };
 
   return (
     <nav className="kasten-sec-strip" aria-label="Sections of this page">
       <ol ref={list}>
         {sections.map((section, index) => (
-          <li key={`${index}:${section.divider ?? "first"}`} className={`${dragging === index ? "is-dragged" : ""}${over === index && dragging !== null && dragging !== index ? ` is-over is-${dragging < index ? "after" : "before"}` : ""}`}>
+          <li key={`${index}:${section.divider ?? "first"}`} data-flip={`section:${order[index]}`} className={`${dragging === index ? "is-dragged" : ""}${over === index && dragging !== null && dragging !== index ? ` is-over is-${dragging < index ? "after" : "before"}` : ""}`}>
             <button
               type="button"
               draggable

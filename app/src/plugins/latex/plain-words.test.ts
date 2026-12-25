@@ -15,7 +15,8 @@ describe("plainWords", () => {
   it("says what is missing for a reference, a citation and a file", () => {
     expect(plainWords(d("Reference `eq:1' on page 1 undefined"))).toBe("No \\label{eq:1} for this reference");
     expect(plainWords(d("Citation 'knuth84' on page 2 undefined"))).toBe("knuth84 is not in the bibliography");
-    expect(plainWords(d("File `tikz.sty' not found"))).toBe("The file tikz.sty was not found");
+    expect(plainWords(d("File `tikz.sty' not found"))).toBe("The package tikz.sty is not installed: check its name, or install it");
+    expect(plainWords(d("File `figure1.png' not found"))).toBe("The file figure1.png was not found");
   });
 
   it("leaves everything else as TeX said it", () => {

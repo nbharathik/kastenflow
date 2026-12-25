@@ -827,6 +827,32 @@
           "about": "What sums call it; the title in small letters when left out"
         }
       }
+    },
+    "form": {
+      "level": "widget",
+      "about": "Asks for the properties of a tag and makes a page of each answer",
+      "title": "What the form is called; the page's name when left out",
+      "settings": {
+        "tag": {
+          "type": "text",
+          "about": "The tag each new page gets, whose properties are asked"
+        },
+        "ask": {
+          "type": "text",
+          "about": "A property to ask for, in this order; `author (required)` must be filled in",
+          "repeat": true
+        },
+        "body": {
+          "type": "yesno",
+          "about": "Ask for the page's text too, last",
+          "default": "no"
+        },
+        "help": {
+          "type": "text",
+          "about": "One line that says how to fill it in"
+        }
+      },
+      "example": "form: New book\ntag: book\nask: author (required)\nask: rating\nhelp: One entry for each book you finish"
     }
   }
 }

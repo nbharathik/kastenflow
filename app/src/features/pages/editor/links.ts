@@ -38,6 +38,14 @@ export function linkHowOf(event: { button?: number; ctrlKey?: boolean; metaKey?:
 /** Where a link goes: a page, pages to choose from, or none. */
 export type LinkFound = { page: PageLink } | { choices: PageLink[] } | null;
 
+/** The slide of a deck that a page shows first (`![[talk.deck#slide]]`), by its id. */
+export interface DeckSlide {
+  /** The first one of the deck when null. */
+  id: string | null;
+  /** Writes another into the page, or none; false when the page cannot be written in. */
+  choose(id: string | null): boolean;
+}
+
 export interface LinkProvider {
   /** Every page a link can point at, in the order the menu offers them. */
   pages(): PageLink[];
@@ -86,7 +94,7 @@ export interface LinkProvider {
   createDeck?(title: string): Promise<string | null>;
   /** Draws the deck at `path` into `host`, slide by slide, and returns how
    * to take it away again. */
-  mountDeck?(host: HTMLElement, path: string): () => void;
+  mountDeck?(host: HTMLElement, path: string, slide?: DeckSlide): () => void;
   /** Opens the deck at `path`. */
   openDeck?(path: string, how?: LinkHow): void;
   /** Diagrams a page can show (`![[Flow.drawio]]`), newest first. */
@@ -453,7 +461,8 @@ export interface WikiTarget {
 /** Splits `Title#Heading|alias` into its parts. */
 export function parseWikiTarget(value: string): WikiTarget {
   const bar = value.indexOf("|");
-  const target = bar < 0 ? value : value.slice(0, bar);
+  // In a table the bar before the alias is written `\|`.
+  const target = bar < 0 ? value : value.slice(0, bar).replace(/\\$/, "");
   const alias = bar < 0 ? "" : value.slice(bar + 1);
   const hash = target.indexOf("#");
   return {

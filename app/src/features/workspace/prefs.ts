@@ -7,6 +7,7 @@ import { create } from "zustand";
 
 import { applyMotion, MOTION_PREFS, type MotionPref } from "../../lib/motion";
 import { clampKeep, KEEP_DEFAULT } from "../../shell/keep-alive";
+import { aloudRate } from "../aloud/state";
 import { applyAgentTint } from "./agent-tint";
 import { applyEasyRead, EASY_READ, readEasyRead, type EasyRead } from "./easy-read";
 import { isProjectPlace, type ProjectPlace } from "../projects/panel/where";
@@ -92,6 +93,10 @@ interface Stored extends VaultLists, EasyRead {
   subItemsOpen: Record<string, string[]>;
   /** Pages tint what an agent wrote today, with Keep and Undo on hover. Off unless turned on in the page menu. */
   agentTint: boolean;
+  /** An earlier version of a page shows what it changed. */
+  historyChanges: boolean;
+  /** An open page scrolls to what an agent changes in it. Off unless turned on in the bar that tells of a change. */
+  followEdits: boolean;
   /** Single letters act in lists (J, K, X, C, S…), and G and a letter go to a view. Off for people whose assistive tools send letters of their own. */
   singleKeys: boolean;
   /** One line names the key of something done with the mouse again and again. */
@@ -112,6 +117,8 @@ interface Stored extends VaultLists, EasyRead {
   palettePreview: boolean;
   /** Under a page, up to three pages that share its telling words and are not linked yet (features/come-back). */
   comeBack: boolean;
+  /** How fast a page is read aloud, 1 being the voice's own speed. */
+  aloudRate: number;
 }
 
 export type PropsFold = "shown" | "folded" | "auto";
@@ -217,6 +224,8 @@ const DEFAULTS: Stored = {
   keepTabs: KEEP_DEFAULT,
   subItemsOpen: {},
   agentTint: false,
+  historyChanges: true,
+  followEdits: false,
   singleKeys: true,
   keyTips: true,
   statusBar: false,
@@ -228,6 +237,7 @@ const DEFAULTS: Stored = {
   contentDensity: "comfortable",
   palettePreview: true,
   comeBack: true,
+  aloudRate: 1,
 };
 
 /** Puts the densities on the page, where the row heights follow them (styles.css). */
@@ -284,6 +294,8 @@ function load(): Stored {
       propsFolded: foldChoices(saved.propsFolded),
       subItemsOpen: openRows(saved.subItemsOpen),
       agentTint: saved.agentTint === true,
+      historyChanges: saved.historyChanges !== false,
+      followEdits: saved.followEdits === true,
       singleKeys: saved.singleKeys !== false,
       keyTips: saved.keyTips !== false,
       statusBar: saved.statusBar === true,
@@ -295,6 +307,7 @@ function load(): Stored {
       contentDensity: saved.contentDensity === "compact" ? "compact" : "comfortable",
       palettePreview: saved.palettePreview !== false,
       comeBack: saved.comeBack !== false,
+      aloudRate: aloudRate(saved.aloudRate),
     };
   } catch {
     return DEFAULTS;

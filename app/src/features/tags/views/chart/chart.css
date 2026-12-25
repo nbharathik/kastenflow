@@ -1,0 +1,142 @@
+/* A chart as a view of a database. Its marks are the widgets' (data.css). */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .kasten-chart {
+    container: kasten-chart / inline-size;
+    padding-bottom: var(--space-4);
+  }
+  .kasten-chart-room {
+    height: 340px;
+  }
+  .kasten-chart-head {
+    display: flex;
+    min-height: 28px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    margin: 4px 0 8px -6px;
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+  .kasten-chart-head > span:not([class]) {
+    padding: 0 2px;
+  }
+  .kasten-chart-part {
+    display: inline-flex;
+    height: 24px;
+    max-width: 220px;
+    align-items: center;
+    gap: 4px;
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+    color: var(--color-ink);
+  }
+  .kasten-chart-part.is-quiet {
+    color: var(--color-muted);
+  }
+  .kasten-chart-part > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kasten-chart-part > svg {
+    flex: none;
+    color: var(--color-muted);
+  }
+  .kasten-chart-part:is(:hover, [aria-expanded="true"]) {
+    background: var(--color-hover);
+  }
+  .kasten-chart-take {
+    margin-left: auto;
+  }
+  .kasten-chart-both {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .kasten-chart-main {
+    max-width: 1100px;
+  }
+  .kasten-chart-number {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 24px 0;
+    margin: 0;
+  }
+  .kasten-chart-number > strong {
+    color: var(--color-ink);
+    font-size: 3rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  .kasten-chart-number > span {
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+  .kasten-chart .kasten-w-chart-numbers.kasten-w-table {
+    margin-top: 12px;
+  }
+  .kasten-chart-pages {
+    min-width: 0;
+    max-height: 420px;
+    overflow-y: auto;
+  }
+  .kasten-chart-pages > header {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: flex;
+    height: 32px;
+    align-items: center;
+    gap: 8px;
+    background: var(--color-canvas);
+    color: var(--color-muted);
+    font-size: var(--text-13);
+  }
+  .kasten-chart-pages > header > h3 {
+    min-width: 0;
+    overflow: hidden;
+    margin: 0;
+    color: var(--color-ink);
+    font-size: var(--text-13);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kasten-chart-pages > header > button {
+    margin-left: auto;
+  }
+  /* A page made here would not be in the group it stands under. */
+  .kasten-chart-pages .kasten-newline:not(.is-waiting):not(:focus-within) {
+    display: none;
+  }
+  @container kasten-chart (min-width: 820px) {
+    .kasten-chart-both.has-pages {
+      grid-template-columns: minmax(0, 1fr) 300px;
+    }
+  }
+  /* On paper the numbers go with the picture, and what is pressed does not. */
+  @media print {
+    .kasten-chart-head,
+    .kasten-chart-pages,
+    .kasten-chart .kasten-w-chart-said {
+      display: none;
+    }
+    .kasten-chart .kasten-w-chart-numbers.sr-only {
+      position: static;
+      width: 100%;
+      height: auto;
+      margin: 12px 0 0;
+      clip-path: none;
+      overflow: visible;
+      white-space: normal;
+    }
+    .kasten-chart :is(.kasten-w-chart-fill, .kasten-w-chart-slice, .kasten-w-chart-area) {
+      print-color-adjust: exact;
+    }
+  }
+}

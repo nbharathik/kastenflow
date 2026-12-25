@@ -1,0 +1,12 @@
+/* "Aa" and "ab", pressed when on. */
+.kasten-find-option {
+  font-size: var(--text-12);
+  font-weight: 600;
+}
+
+.kasten-find-word {
+  padding: 0 2px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  line-height: 1.2;
+}

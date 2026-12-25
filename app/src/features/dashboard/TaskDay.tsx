@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 
 import { dueWords, stampDay } from "../../lib/dates";
-import { todoName } from "../../lib/repeat";
+import { rowName } from "../../lib/repeat";
 import type { TaskRow } from "../../lib/vault/types";
 import { laterPart } from "../../lib/later";
 import { giveFocus } from "../../ui/place";
@@ -26,7 +26,7 @@ export function TaskDay({ row, today, className }: { row: TaskRow; today: string
       ref={button}
       type="button"
       className={`${className} kasten-task-day${late ? " is-late" : row.due === today ? " is-today" : ""}${row.due ? "" : " is-none"}`}
-      aria-label={row.due ? `Change the day of “${todoName(row.text)}”: ${words}` : `Give “${todoName(row.text)}” a day`}
+      aria-label={row.due ? `Change the day of “${rowName(row)}”: ${words}` : `Give “${rowName(row)}” a day`}
       title={row.due ? `${stampDay(row.due)}. Click to change it` : "Give it a day"}
       onClick={() => setEditing(row)}
     >
@@ -39,7 +39,7 @@ export function TaskDay({ row, today, className }: { row: TaskRow; today: string
       waiting={shown}
       autoFocus
       value={editing.due ?? ""}
-      label={`Day of “${todoName(editing.text)}”`}
+      label={`Day of “${rowName(editing)}”`}
       className="kasten-task-day-field"
       onChange={(day) => void setTaskDay(editing, day)}
       onLeave={(how) => {

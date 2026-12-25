@@ -11,8 +11,10 @@ import { writeEverything } from "../workspace/page/before-exit";
 import { useVaultStatus } from "../workspace/status";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
+import { backupFileNow, type BackupFile } from "./api";
 import { runGetLatest } from "./latest";
 import { tellDone, tellNotDone } from "./not-done";
+import { message } from "./parts";
 import { showBackup } from "./popover-state";
 import { useBackupStatus } from "./use-backup-status";
 
@@ -27,7 +29,7 @@ function reason(why: NotBackedUp): string {
     case "notConfirmed":
       return "This computer has not confirmed the backup this vault points to yet. Confirm it in Settings, Backup and sync.";
     case "lostHistory":
-      return "The backup on GitHub is missing some of your history, so nothing was sent. Save this computer's full history as a separate copy on GitHub first.";
+      return "The backup is missing some of your history, so nothing was sent. Choose what to do first.";
     case "behind":
       return "The backup has changes from another computer. Get the latest first, then back up.";
     case "failed":
@@ -65,16 +67,31 @@ export function sayBackUpNow(answer: BackUpNow): string {
   }
 }
 
+/** The backup file, where this vault has a folder for them: every way that is set up is used. Null without a folder. */
+async function writeFile(): Promise<BackupFile | { problem: string } | null> {
+  if (!useVaultStatus.getState().status?.backupFolder) return null;
+  try {
+    return await backupFileNow();
+  } catch (err) {
+    return { problem: `The backup file could not be written: ${message(err)}` };
+  }
+}
+
 /** Writes what is typed, backs up, and says how it went. Answers the answer, or null on an error. */
 export async function runBackUpNow(): Promise<BackUpNow | null> {
+  const again = () => void runBackUpNow();
   try {
     const left = await writeEverything();
+    const file = await writeFile();
     const answer = await invoke<BackUpNow>("backup_now");
-    if (answer.answer === "not") useWorkspace.getState().toast(sayBackUpNow(answer), wayOn(answer.reason));
+    const onlyFile = file !== null && answer.answer === "not" && answer.reason.kind === "noBackup";
+    if (answer.answer === "not" && !onlyFile) useWorkspace.getState().toast(sayBackUpNow(answer), wayOn(answer.reason));
+    else if (file && "problem" in file) useWorkspace.getState().toast(file.problem, { failed: true, again });
+    else if (file && onlyFile) tellDone(file.written ? "Backed up: a new backup file is in your folder." : "Nothing to back up: the newest backup file already has every change.", left);
     else tellDone(sayBackUpNow(answer), left);
     return answer;
   } catch (err) {
-    tellNotDone(err, () => void runBackUpNow());
+    tellNotDone(err, again);
     return null;
   } finally {
     void useVaultStatus.getState().refresh();
@@ -82,9 +99,9 @@ export async function runBackUpNow(): Promise<BackUpNow | null> {
   }
 }
 
-/** The web page of a repository from its clone address, or null for any other host. */
+/** The web page of a repository from its clone address in any spelling a backup can have (web or SSH), or null for any other host. */
 export function githubPage(remote: string | null): string | null {
-  const found = remote?.trim().match(/^https:\/\/github\.com\/([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/);
+  const found = remote?.trim().match(/^(?:(?:https|ssh):\/\/)?(?:[^@/\s]+@)?(?:www\.|ssh\.)?github\.com\.?(?::\d+\/|[:/]\/?)([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i);
   return found ? `https://github.com/${found[1]}` : null;
 }
 

@@ -11,6 +11,7 @@ import { isAgentProvider } from "./agents/names";
 import { parseBlocks, type Block } from "./markdown/blocks";
 import { parseInline, type Inline } from "./markdown/inline";
 import { answerText, type Answer, type Message } from "./thread";
+import { withoutPageEnding } from "../../lib/vault/note-name";
 
 export interface Source {
   /** The page as the answer names it: a title or a path. */
@@ -43,7 +44,7 @@ const NAMES_ONLY: ReadonlySet<string> = new Set(["update_plan", "server_status",
 const MANY_PAGES: ReadonlySet<string> = new Set(["board", "tag", "search"]);
 
 const REVIEW = /waiting for review/i;
-const keyOf = (name: string) => name.trim().toLowerCase().replace(/\.md$/, "");
+const keyOf = (name: string) => withoutPageEnding(name.trim().toLowerCase());
 const stemOf = (path: string) => keyOf(path.slice(path.lastIndexOf("/") + 1).replace(OTHER_FILE, ""));
 
 function wikis(nodes: readonly Inline[]): Wiki[] {

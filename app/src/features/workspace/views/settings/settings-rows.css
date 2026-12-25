@@ -118,6 +118,7 @@
 .kasten-set-control {
   display: flex;
   min-width: 0;
+  max-width: 100%;
   flex-shrink: 0;
   flex-wrap: wrap;
   align-items: center;
@@ -230,7 +231,7 @@
 }
 
 .kasten-set-pop[data-state="closing"] {
-  animation: kasten-leave var(--motion-fast) var(--ease-standard) forwards;
+  animation: kasten-leave var(--motion-base) var(--ease-standard) forwards;
   pointer-events: none;
 }
 

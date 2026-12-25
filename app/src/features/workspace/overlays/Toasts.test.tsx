@@ -112,4 +112,11 @@ describe("where the notices go", () => {
     box.remove();
     expect(noticeSpot(60, false)).toBeNull();
   });
+
+  it("is above the open backup popover", () => {
+    document.body.innerHTML = '<div class="kasten-backup-popover"></div>';
+    place(document.querySelector(".kasten-backup-popover")!, 1016, 500, 1356, 740);
+    expect(noticeSpot(60, false)).toEqual({ bottom: 768 - 500 + 8 });
+    expect(noticeSpot(60, true)).toBeNull();
+  });
 });
