@@ -60,6 +60,19 @@ impl KastenServer {
     }
 
     #[tool(
+        description = "Puts a whole project in order by one plan. Without changes: what rules find (copies, broken links, empty pages, poor names). With changes: proposes them; the user ticks what they want, and what cannot be done is told."
+    )]
+    async fn organise_project(
+        &self,
+        context: RequestContext<RoleServer>,
+        Parameters(a): Parameters<OrganiseProjectArgs>,
+    ) -> CallToolResult {
+        let session = self.session(&context);
+        self.run(move |k| tools::organise_project(k, &session, a))
+            .await
+    }
+
+    #[tool(
         description = "Finds the tools you were not sent, with their arguments and how to use them: for slide decks, whiteboards, tables, diagrams, LaTeX, smart pages, projects, comments, history and more. Then call them with use_tool.",
         annotations(read_only_hint = true)
     )]

@@ -35,7 +35,7 @@ pub(crate) fn split_page(k: &dyn Lookup, a: SplitPageArgs) -> Result<AgentOp> {
 }
 
 /// A project's folder from its title, folder name or page.
-fn folder(k: &Kasten, reference: &str) -> Result<String> {
+pub(crate) fn folder(k: &Kasten, reference: &str) -> Result<String> {
     let page = project_page(k, reference)?;
     page.strip_prefix("projects/")
         .and_then(|rest| rest.split_once('/'))

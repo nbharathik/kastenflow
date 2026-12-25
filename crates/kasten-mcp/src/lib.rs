@@ -36,6 +36,7 @@ mod mcp_structure;
 mod mcp_studio;
 mod mcp_widget;
 mod mcp_write;
+mod organise_prompt;
 mod page_instructions;
 mod params;
 mod params_diagram;

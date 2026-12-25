@@ -9,7 +9,8 @@ use kasten_core::agent::{AgentOp, Session};
 use kasten_core::{Instant, Kasten};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::model::{
-    CallToolResult, ContentBlock, ErrorData, Implementation, ListResourcesResult, ListToolsResult,
+    CallToolResult, ContentBlock, ErrorData, GetPromptRequestParams, GetPromptResponse,
+    Implementation, ListPromptsResult, ListResourcesResult, ListToolsResult,
     PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities,
     ServerConfig, Tool,
 };
@@ -434,6 +435,28 @@ impl ServerHandler for KastenServer {
         ))
     }
 
+    async fn list_prompts(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListPromptsResult, ErrorData> {
+        Ok(ListPromptsResult::with_all_items(vec![
+            crate::organise_prompt::prompt(),
+        ]))
+    }
+
+    async fn get_prompt(
+        &self,
+        request: GetPromptRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<GetPromptResponse, ErrorData> {
+        crate::organise_prompt::answer(&self.kasten, &request)
+            .map(Into::into)
+            .ok_or_else(|| {
+                ErrorData::invalid_params(format!("There is no prompt “{}”", request.name), None)
+            })
+    }
+
     async fn read_resource(
         &self,
         request: ReadResourceRequestParams,
@@ -476,6 +499,7 @@ impl ServerHandler for KastenServer {
                 .enable_tools()
                 .enable_tool_list_changed()
                 .enable_resources()
+                .enable_prompts()
                 .build(),
         )
         .with_server_info(
