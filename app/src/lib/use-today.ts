@@ -1,7 +1,7 @@
 // "Today" for a view that stays open past midnight. `useToday` is the local
 // day (YYYY-MM-DD) and moves on by itself: a timer is set for the next
 // midnight, and the day is looked at again when the window gets focus or
-// becomes visible (a sleeping laptop misses timers). `useNow` is the clock, for
+// becomes visible (a sleeping laptop misses timers). `useClock` is the clock, for
 // things said in minutes ("in 12 min").
 
 import { useEffect, useState } from "react";
@@ -44,14 +44,14 @@ export function useToday(): string {
   return day;
 }
 
-/** The time of day, drawn again every `ms` while the window is visible (and at once when it returns). */
-export function useNow(ms = 30_000): Date {
-  const [now, setNow] = useState(() => new Date());
+/** What `read` says of the clock (a part of the day, the minute), looked at every `ms`: drawn again only when it says something else. */
+export function useClock<T extends string | number>(read: (now: Date) => T, ms = 30_000): T {
+  const [said, setSaid] = useState(() => read(new Date()));
   useEffect(() => {
-    const stop = startInterval(() => setNow(new Date()), ms);
-    return stop;
-  }, [ms]);
-  return now;
+    const stop = startInterval(() => setSaid(read(new Date())), ms);
+    return () => stop();
+  }, [read, ms]);
+  return said;
 }
 
 /** Minutes since local midnight. */

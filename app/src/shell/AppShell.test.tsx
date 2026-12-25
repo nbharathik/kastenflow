@@ -149,8 +149,8 @@ describe("AppShell", () => {
     expect(results.textContent).toContain("Go to Trash");
     fireEvent.keyDown(search, { key: "Enter" });
     expect(screen.queryByRole("dialog", { name: "Search and commands" })).toBeNull();
-    // The Trash view loads its code when first opened.
-    expect((await screen.findByRole("heading", { level: 1 }, { timeout: 20_000 })).textContent).toContain("Trash");
+    // The Trash view loads its code when first opened; the view before it stays until then.
+    expect(await screen.findByRole("heading", { level: 1, name: /Trash/ }, { timeout: 20_000 })).toBeTruthy();
   }, 60_000);
 
   it("captures a quick note into the Inbox", async () => {
