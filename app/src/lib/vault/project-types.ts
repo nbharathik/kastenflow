@@ -27,6 +27,10 @@ export interface ProjectStateChange {
   reviewed?: string | null;
   /** The day the next review is due, `YYYY-MM-DD`. */
   reviewAfter?: string | null;
+  /** The day a paused project comes back by itself, `YYYY-MM-DD`. Only with the status Paused; another status takes it and the reason away. */
+  pausedUntil?: string | null;
+  /** Why it is paused, in a few words (at most 200 characters). */
+  pausedFor?: string | null;
 }
 
 /** How many of something are open, done and (of the open ones) past their day. */
@@ -45,6 +49,29 @@ export interface NextAction {
   done: boolean;
 }
 
+/** How a project stands, in one sentence: the newest line under "Updates" on its page. */
+export interface ProjectStanding {
+  /** Null for a line that says no state. */
+  state: "On track" | "At risk" | "Stuck" | null;
+  text: string;
+  /** `YYYY-MM-DD`; null for a line without a day. */
+  day: string | null;
+}
+
+/** What a person says of a project: how it stands, and why in one sentence (at most 300 characters; line ends become spaces). */
+export interface StandingInput {
+  state: "On track" | "At risk" | "Stuck";
+  text: string;
+}
+
+/** A sentence that was just written down. */
+export interface StandingSaved {
+  /** The project's page as it is now. */
+  note: NoteFile;
+  /** The one commit, for Undo; none when nothing changed or in a vault without history. */
+  commit: string | null;
+}
+
 /** One project, worked out from the index in a single pass. */
 export interface ProjectSummary {
   /** The project page, `projects/<folder>/_project.md`. */
@@ -60,6 +87,9 @@ export interface ProjectSummary {
   archived: boolean;
   /** `Other`: the page names a status the app does not know. */
   status: ProjectStatus | "Other";
+  /** The day a Paused project comes back by itself, and why it is paused; null unless `status` is Paused. From that day on `status` is Active, though the page still says Paused. */
+  pausedUntil?: string | null;
+  pausedFor?: string | null;
   health: ProjectHealth | "Other" | null;
   nextAction: NextAction | null;
   lastReview: string | null;
@@ -71,8 +101,12 @@ export interface ProjectSummary {
   tasks: TaskCounts;
   /** To-do lines (`- [ ]`) in the project's notes, by their day. */
   checklist: TaskCounts;
+  /** The newest line under "Updates" on the project page. */
+  standing?: ProjectStanding | null;
   /** The newest thing in the project, notes, boards, decks and diagrams alike. */
   latest: { modified: number; path: string; title: string; kind: string } | null;
+  /** The newest thing the person changed themselves, not an agent, a sync or another program; `modified` is when they did. Null when the history does not say. */
+  mine?: { modified: number; path: string; title: string; kind: string } | null;
   /** The newest note tagged `project-update`; `date` is its `date` property. */
   lastUpdate: { path: string; title: string; date: string | null } | null;
   /** Notes in the project, its page, templates and files other than notes left out. */
@@ -213,6 +247,8 @@ export interface ProjectOps {
   useAsSkill(path: string, choice: SkillChoice): Promise<NoteFile>;
   /** Changes a project page's status, health, next action and review days in one commit. */
   setProjectState(path: string, change: ProjectStateChange): Promise<NoteFile>;
+  /** Writes how a project stands as the newest line under "Updates" on its page (the heading is made at the end when there is none) and sets its health to match (Stuck is `Blocked`), in one commit. `today` is the person's day, `YYYY-MM-DD`. */
+  projectStanding(path: string, standing: StandingInput, today?: string): Promise<StandingSaved>;
   /** Every project (archived ones too), by title, with its counts. `today` is the person's day, `YYYY-MM-DD`; it decides what is overdue and due. */
   projectSummaries(today?: string): Promise<ProjectSummary[]>;
   /** The setups on offer. */
@@ -237,6 +273,7 @@ export const PROJECT_RULES = {
   addSkill: "pass",
   useAsSkill: "make",
   setProjectState: "pass",
+  projectStanding: "pass",
   projectSummaries: "pass",
   listSetups: "pass",
   previewSetup: "pass",

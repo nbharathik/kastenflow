@@ -102,7 +102,7 @@ impl KastenServer {
     }
 
     #[tool(
-        description = "Every project at a glance: status, health, next action, review date, open to-dos and how many notes, boards and decks it holds. Use it before set_project_state.",
+        description = "Every project at a glance: status, health, how it stands in one sentence (`standing`), next action, review date, open to-dos and how many notes, boards and decks it holds. Use it before set_project_state.",
         annotations(read_only_hint = true)
     )]
     async fn list_projects(&self, Parameters(a): Parameters<ListProjectsArgs>) -> CallToolResult {

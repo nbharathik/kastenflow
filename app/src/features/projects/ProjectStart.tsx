@@ -1,5 +1,4 @@
-// What a project's empty page offers: a setup to start from, or a layout for
-// the page, while the project has nothing in it. Writing takes the line away.
+// What a project's empty page offers, in one line. Writing takes it away.
 
 import type { NoteMeta } from "../../lib/vault/types";
 import { NewProjectStart } from "./hub/NewProjectStart";

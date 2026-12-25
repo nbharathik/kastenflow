@@ -21,12 +21,14 @@ use crate::structure::check_nesting;
 use crate::time::Instant;
 
 /// The properties of a project page that `set_project_state` keeps.
-const STATE_KEYS: [&str; 5] = [
+const STATE_KEYS: [&str; 7] = [
     "status",
     "health",
     "next_action",
     "last_review",
     "review_after",
+    "paused_until",
+    "paused_for",
 ];
 
 fn tag_name(tag: &str) -> &str {
@@ -84,6 +86,11 @@ impl Kasten {
                 Ok(())
             }
             AgentOp::SetProjectState { path, state } => self.check_project_state(path, state),
+            AgentOp::ProjectStanding {
+                path,
+                standing,
+                day,
+            } => self.check_standing(path, standing, day),
             AgentOp::SetTagViews { tag, views } => self.tag_views_refusals(tag_name(tag), views),
             AgentOp::RenameTag { tag, to } => self.tag_rename_refusals(tag, to),
             AgentOp::UpdateProps { path, props } => state_keys_refused(path, props),
@@ -332,6 +339,11 @@ impl Kasten {
             AgentOp::SetProjectState { path, state } => {
                 note_ref(&self.set_project_state(actor, path, state, now)?)
             }
+            AgentOp::ProjectStanding {
+                path,
+                standing,
+                day,
+            } => note_ref(&self.project_standing(actor, path, standing, day, now)?.note),
             AgentOp::SetTagViews { tag, views } => {
                 let schema = self.set_tag_views(actor, tag, views, now)?;
                 json!({ "path": schema.path, "views": schema.views })
@@ -399,12 +411,18 @@ impl Kasten {
                     said("next action", &state.next_action),
                     said("reviewed", &state.reviewed),
                     said("review after", &state.review_after),
+                    said("until", &state.paused_until),
+                    said("reason:", &state.paused_for),
                 ]
                 .into_iter()
                 .flatten()
                 .collect();
                 format!("Set “{title}”: {}", parts.join(", "))
             }
+            AgentOp::ProjectStanding { standing, .. } => format!(
+                "Say how “{title}” stands: {}: {}",
+                standing.state, standing.text
+            ),
             AgentOp::SetTagViews { tag, views } => {
                 let names: Vec<&str> = views
                     .iter()

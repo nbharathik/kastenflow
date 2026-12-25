@@ -1,0 +1,332 @@
+/* The projects over time (TimelineWay.tsx). The scale across the top and the
+   lines down the grid are the timeline view's own (tags/views/timeline). */
+
+.kasten-ptl {
+  --ptl-names: 220px;
+  --ptl-row: 44px;
+  --tl-head: 48px;
+
+  container: kasten-ptl / inline-size;
+  margin-top: var(--space-4);
+}
+
+.kasten-ptl-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.kasten-ptl-scroll {
+  max-height: max(360px, calc(100dvh - 220px));
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  scrollbar-width: thin;
+
+  &[data-dragging] {
+    cursor: grabbing;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  &[data-dragging] :is(.kasten-ptl-bar, .kasten-ptl-mark, .kasten-ptl-give) {
+    pointer-events: none;
+  }
+}
+
+.kasten-ptl-grid {
+  position: relative;
+  min-width: 100%;
+}
+
+.kasten-ptl-under {
+  position: absolute;
+  inset: 0 0 0 var(--ptl-names);
+  pointer-events: none;
+}
+
+.kasten-ptl-top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  height: var(--tl-head);
+}
+.kasten-ptl-corner {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  width: var(--ptl-names);
+  flex: none;
+  border-right: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-canvas);
+}
+.kasten-ptl-top .kasten-tl-head {
+  background: var(--color-canvas);
+}
+/* The month in view stays readable beside the names. */
+.kasten-ptl-top .kasten-tl-band-label {
+  left: var(--ptl-names);
+}
+
+.kasten-ptl-group {
+  position: relative;
+  z-index: 2;
+  height: 36px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+
+  & > span {
+    position: sticky;
+    left: 0;
+    display: inline-flex;
+    height: 100%;
+    max-width: var(--ptl-names);
+    align-items: end;
+    gap: 6px;
+    padding: 0 var(--space-3) 6px;
+  }
+  & b {
+    overflow: hidden;
+    color: var(--color-ink);
+    font-size: var(--text-13);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.kasten-ptl-row {
+  display: flex;
+  height: var(--ptl-row);
+
+  &:hover .kasten-ptl-track {
+    background: color-mix(in srgb, var(--color-hover) 55%, transparent);
+  }
+  &[data-beside] .kasten-ptl-name {
+    background: var(--color-selected);
+  }
+}
+
+.kasten-ptl-name {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  width: var(--ptl-names);
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border-right: 1px solid var(--color-line);
+  background: var(--color-canvas);
+  font-size: var(--text-13);
+  font-weight: 500;
+  text-align: left;
+
+  .kasten-ptl-row:hover & {
+    background: var(--color-panel);
+  }
+  &[data-shut] {
+    color: var(--color-muted);
+  }
+}
+.kasten-ptl-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kasten-ptl-track {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+
+.kasten-ptl-bar {
+  position: absolute;
+  top: 8px;
+  z-index: 1;
+  height: 18px;
+  min-width: 10px;
+  border-radius: var(--radius);
+  outline: none;
+  background: color-mix(in srgb, var(--color-accent) 22%, var(--color-canvas));
+  cursor: grab;
+  touch-action: none;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    background: color-mix(in srgb, var(--color-accent) 30%, var(--color-canvas));
+  }
+  &:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--color-canvas),
+      0 0 0 4px var(--color-accent);
+  }
+  &[data-quiet] {
+    background: color-mix(in srgb, var(--color-ink) 12%, var(--color-canvas));
+  }
+  &[data-quiet] .kasten-ptl-far {
+    background: color-mix(in srgb, var(--color-ink) 22%, var(--color-canvas));
+  }
+  /* No deadline: it runs out into nothing. */
+  &[data-open] {
+    background: linear-gradient(to right, color-mix(in srgb, var(--color-ink) 18%, var(--color-canvas)), transparent);
+  }
+  &[data-open][data-made] {
+    cursor: pointer;
+  }
+  &[data-fixed] {
+    cursor: pointer;
+  }
+  &[data-carried] {
+    z-index: 3;
+    transition: none;
+  }
+}
+
+/* How far it is, inside the bar. */
+.kasten-ptl-far {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--color-accent) 45%, var(--color-canvas));
+  pointer-events: none;
+}
+
+.kasten-ptl-grip {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 10px;
+  cursor: ew-resize;
+
+  &.is-start {
+    left: -4px;
+  }
+  &.is-end {
+    right: -4px;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 7px 4px;
+    border-radius: var(--radius-xs);
+    background: var(--color-ink);
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-standard);
+  }
+  .kasten-ptl-bar:is(:hover, :focus-visible, [data-carried]) &::after {
+    opacity: 0.55;
+  }
+}
+
+/* The days it would run, while it is moved. */
+.kasten-ptl-days {
+  position: absolute;
+  top: 21px;
+  left: 50%;
+  z-index: 3;
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  background: var(--color-ink);
+  color: var(--color-canvas);
+  font-size: var(--text-12);
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.kasten-ptl-due,
+.kasten-ptl-give {
+  position: absolute;
+  top: 8px;
+  display: inline-flex;
+  height: 18px;
+  align-items: center;
+  gap: 3px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  white-space: nowrap;
+}
+.kasten-ptl-due {
+  pointer-events: none;
+
+  &[data-late] {
+    color: var(--color-danger);
+  }
+}
+.kasten-ptl-give {
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+  .kasten-ptl-row:is(:hover, :focus-within, [data-current]) & {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+
+/* A dated to-do is a ring, a dated page a square; several share one with their number. */
+.kasten-ptl-mark {
+  position: absolute;
+  top: 26px;
+  z-index: 2;
+  display: flex;
+  height: 16px;
+  min-width: 14px;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: var(--radius);
+  color: var(--color-muted);
+  font-size: var(--text-11);
+  line-height: 1;
+  transform: translateX(-7px);
+
+  & i {
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: var(--radius-xs);
+    background: currentColor;
+  }
+  &[data-todo] i {
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    background: var(--color-canvas);
+  }
+  &[data-late] {
+    color: var(--color-danger);
+  }
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-ink);
+  }
+}
+
+@container kasten-ptl (max-width: 640px) {
+  .kasten-ptl-scroll {
+    --ptl-names: 132px;
+  }
+  .kasten-ptl-name {
+    padding: 0 var(--space-2);
+  }
+}
+
+@media (forced-colors: active) {
+  .kasten-ptl-bar {
+    border: 1px solid ButtonText;
+  }
+}

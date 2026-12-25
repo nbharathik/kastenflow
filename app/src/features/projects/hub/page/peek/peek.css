@@ -1,0 +1,108 @@
+/* A project beside the list of projects. */
+
+/* The list it follows stays in sight. */
+.kasten-peek-side[data-follows] {
+  width: min(100vw, 460px);
+}
+
+.kasten-hubpeek {
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+}
+.kasten-hubpeek-need {
+  margin: 0 0 8px;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+.kasten-hubpeek-part {
+  margin-top: 28px;
+}
+.kasten-hubpeek-part > h3 {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 6px;
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  font-weight: 600;
+}
+.kasten-hubpeek-part > h3 > span {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+.kasten-hubpeek-part > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kasten-hubpeek-part > .kasten-add-step {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.kasten-hubpeek-step {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 6px;
+}
+.kasten-hubpeek-words {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--color-ink);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-hubpeek-words:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--color-line-hover);
+  text-underline-offset: 3px;
+}
+.kasten-hubpeek time {
+  flex: none;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+.kasten-hubpeek time[data-late] {
+  color: var(--color-danger);
+}
+
+.kasten-hubpeek-thing {
+  display: flex;
+  width: calc(100% + 16px);
+  min-height: 32px;
+  align-items: baseline;
+  gap: 8px;
+  margin-inline: -8px;
+  padding: 5px 8px;
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  text-align: left;
+}
+.kasten-hubpeek-thing:hover {
+  background: var(--color-hover);
+}
+.kasten-hubpeek-thing > svg {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.kasten-hubpeek-thing > span:not(:first-child),
+.kasten-hubpeek-thing > svg + span {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.kasten-hubpeek-name,
+.kasten-hubpeek-excerpt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kasten-hubpeek-excerpt {
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}

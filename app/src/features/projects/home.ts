@@ -21,7 +21,7 @@ export const PROJECT_SECTIONS: readonly SectionDef<ProjectSection>[] = [
   { id: "boards", label: "Whiteboards", icon: "board", hint: "The project's whiteboards" },
   { id: "decks", label: "Decks", icon: "present", hint: "The project's slide decks, with their first slide" },
   { id: "diagrams", label: "Diagrams", icon: "diagram", hint: "The project's diagrams" },
-  { id: "todo", label: "To-dos", icon: "tasks", hint: "Open to-dos in the project's pages" },
+  { id: "todo", label: "To-dos", icon: "tasks", hint: "Open to-dos in the project's pages", wide: true },
   { id: "upcoming", label: "Upcoming dates", icon: "calendar", hint: "The next days on its pages and to-dos" },
   { id: "recent", label: "Recently edited", icon: "clock", hint: "The project's latest pages and cards" },
   { id: "activity", label: "Activity", icon: "history", hint: "What changed since your last review, and by whom" },
