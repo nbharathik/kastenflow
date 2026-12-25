@@ -4,7 +4,7 @@
 // byte); emptying a box removes the field. The entry's kind and key are not
 // changed here: the BibTeX tab and Rename key do that.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "../../ui/Button";
 import { Words } from "../../ui/Words";
@@ -12,6 +12,7 @@ import type { Bibliography } from "../../lib/vault/reference-types";
 import { useWorkspace } from "../workspace/store";
 import { missingOf } from "./draft";
 import { extraFields, fieldsFor, typeLabel } from "./field-specs";
+import { keepEdit, keptEdit } from "./kept";
 import { FieldRow } from "./PaperForm";
 import type { RefRow } from "./rows";
 import { undoCommitted } from "../workspace/undo";
@@ -38,11 +39,16 @@ interface Props {
 
 export function FieldsForm({ row, bib, onSaved }: Props) {
   const { entry } = row;
-  const [values, setValues] = useState<Record<string, string>>(() => ({ ...entry.fields }));
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const typed = keptEdit<Record<string, string | null>>(`fields:${row.id}`) ?? {};
+    return { ...entry.fields, ...Object.fromEntries(Object.entries(typed).map(([name, value]) => [name, value ?? ""])) };
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const changes = changesOf(entry.fields, values);
   const dirty = Object.keys(changes).length > 0;
+  // Another tab or reference may be looked at before this is saved.
+  useEffect(() => keepEdit(`fields:${row.id}`, dirty ? changes : null));
   const lack = new Set(missingOf(entry.type, values));
   const extras = extraFields(entry.type, entry.fields);
 

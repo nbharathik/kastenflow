@@ -135,10 +135,22 @@ export function LineEditor({ text, label, placeholder, className = "", onDone, o
   const [opened] = useState(text);
   const field = useRef<HTMLInputElement>(null);
   const done = useRef(false);
+  const board = useContext(BoardContext);
   const { type, before } = useTyped(text, done, onDone, onPut);
   useEffect(() => {
-    field.current?.focus();
-    field.current?.select();
+    const el = field.current;
+    el?.focus();
+    el?.select();
+    // Typed while a new section was being made: it is its name.
+    const later = setTimeout(() => {
+      const ahead = board && el ? takeAhead(board).replace(/\n/g, " ") : "";
+      if (!ahead) return;
+      const all = el!.value === opened ? ahead : `${ahead}${el!.value}`;
+      setValue(all);
+      type(all);
+    }, 0);
+    return () => clearTimeout(later);
+    // Once, as the field opens.
   }, []);
   const finish = (keep: boolean) => {
     if (done.current) return;

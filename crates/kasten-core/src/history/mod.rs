@@ -20,6 +20,7 @@ mod locks;
 mod log;
 mod log_walk;
 mod loose;
+mod made_here;
 mod mend;
 pub(crate) mod merging;
 mod moved;

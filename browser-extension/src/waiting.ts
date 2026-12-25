@@ -22,6 +22,8 @@ export interface Clip {
   why?: string;
   /** It waits for the person: its page is saved already, or Kasten cannot keep it as it is. */
   held?: "saved" | "refused";
+  /** Kasten took too long over it the last time. */
+  slow?: boolean;
 }
 
 /** How a clip went, for the popup to say once. */
@@ -60,7 +62,7 @@ export const titleOf = (clip: Clip): string => clip.request.title?.trim() || cli
 /** A clip as it was kept, or null for anything else that is found there. */
 function readClip(value: unknown): Clip | null {
   if (!value || typeof value !== "object") return null;
-  const { id, at, request, note, part, why, held } = value as Record<string, unknown>;
+  const { id, at, request, note, part, why, held, slow } = value as Record<string, unknown>;
   if (typeof id !== "string" || typeof at !== "number" || !request || typeof request !== "object" || typeof (request as CaptureRequest).url !== "string") return null;
   return {
     id,
@@ -70,6 +72,7 @@ function readClip(value: unknown): Clip | null {
     part: part === true,
     ...(typeof why === "string" ? { why } : {}),
     ...(held === "saved" || held === "refused" ? { held } : {}),
+    ...(slow === true ? { slow } : {}),
   };
 }
 

@@ -193,10 +193,12 @@ pub fn plugin_set_enabled(
                 vault.run(|k| k.set_plugin_enabled(&Actor::Human, &id, on, Instant::now()))?;
             // Smart pages off ends the frames of every page they are off for, at once.
             if id == kasten_core::SMART_PLUGIN
-                && !on
                 && let Some(kasten) = vault.kasten()
             {
-                crate::smart::commands::end_disabled_frames(&kasten, &frames);
+                crate::smart::commands::switched_here(&app, &kasten, None, Some(on));
+                if !on {
+                    crate::smart::commands::end_disabled_frames(&kasten, &frames);
+                }
             }
             Ok(changed)
         }
