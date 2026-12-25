@@ -2,6 +2,8 @@
 //! refused, run, or kept as a proposal for review, by what it touches, how
 //! much it writes and what its session did lately.
 
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 use serde_json::Value;
 
@@ -85,23 +87,28 @@ impl Kasten {
     /// Runs an agent op: refused with an error, done, or kept for review, as
     /// the mode that holds for what it touches says (`decide`).
     pub fn agent_run(&self, session: &Session, op: &AgentOp, now: Instant) -> Result<Outcome> {
-        self.in_agent_turn(|| {
-            let decision = self.decide(session, op, now)?;
-            if let Decision::Refuse(err) = decision {
-                return Err(err);
-            }
-            self.unchanged_since_read(session, op)?;
-            self.note_doing(session, op, now);
-            // The same is weighed once more under the write lock.
-            let _named = self.names(op);
-            match decision {
-                Decision::Refuse(err) => Err(err),
-                Decision::Propose(reason) => self.hold_for_review(session, op, reason, now),
-                Decision::Commit(how) => {
-                    let result = self.execute_committed(session, op, how, now)?;
-                    Ok(Outcome::Done { result })
+        self.refuse_hidden(session, op)?;
+        // Weighed and made with the whole vault in sight: a locked page that is
+        // hidden as well still holds, and links in hidden pages stay right.
+        self.as_person(|| {
+            self.in_agent_turn(|| {
+                let decision = self.decide(session, op, now)?;
+                if let Decision::Refuse(err) = decision {
+                    return Err(err);
                 }
-            }
+                self.unchanged_since_read(session, op)?;
+                self.note_doing(session, op, now);
+                // The same is weighed once more under the write lock.
+                let _named = self.names(op);
+                match decision {
+                    Decision::Refuse(err) => Err(err),
+                    Decision::Propose(reason) => self.hold_for_review(session, op, reason, now),
+                    Decision::Commit(how) => {
+                        let result = self.execute_committed(session, op, how, now)?;
+                        Ok(Outcome::Done { result })
+                    }
+                }
+            })
         })
     }
 
@@ -148,14 +155,33 @@ impl Kasten {
         })
     }
 
-    /// Stops trusting a session: its limits hold again from its next op on.
-    pub fn untrust_session(&self, session: &str) -> Result<()> {
+    /// Ends the trust in a session at once and keeps every other session's;
+    /// false when it was not trusted. Trust is read from its file each time an
+    /// agent's change is weighed, so an MCP server that is running holds the
+    /// session to the limits again from its very next change. For a person
+    /// alone, as `trust_session` is: no agent op or tool leads to either.
+    pub fn stop_trusting(&self, session: &str) -> Result<bool> {
         self.lock.hold(|| {
             let mut trust = load_trust(self.vault.root());
-            if trust.remove(session).is_none() {
-                return Ok(());
-            }
-            crate::agent::save_trust(self.vault.root(), &trust)
+            let Some(until) = trust.remove(session) else {
+                return Ok(false);
+            };
+            crate::agent::save_trust(self.vault.root(), &trust)?;
+            Ok(until > Instant::now().millis)
         })
+    }
+
+    /// The sessions trusted at `now`, each with when that ends in milliseconds
+    /// since the Unix epoch. For the person's eyes, never an agent's.
+    pub fn trusted_sessions(&self, now: Instant) -> BTreeMap<String, u64> {
+        load_trust(self.vault.root())
+            .into_iter()
+            .filter(|(_, until)| *until > now.millis)
+            .collect()
+    }
+
+    /// `stop_trusting`, for a caller that need not know whether it was trusted.
+    pub fn untrust_session(&self, session: &str) -> Result<()> {
+        self.stop_trusting(session).map(|_| ())
     }
 }

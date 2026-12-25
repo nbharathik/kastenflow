@@ -3,11 +3,11 @@
 //! be undone.
 
 use kasten_core::Instant;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::turns::{request, results, turn};
 use super::{Fake, Seen, Step, Vault, vault};
-use crate::chat::cli::args::{claude_args, claude_looks, opencode_looks};
+use crate::chat::cli::args::{claude_args, claude_args_for, claude_looks, opencode_looks};
 use crate::chat::cli::mcp::{self, McpServer};
 use crate::chat::model::Stop;
 use crate::chat::threads::Chats;
@@ -105,7 +105,7 @@ fn a_coding_agent_is_given_only_the_tools_that_read() {
         .collect();
     // It could run any other.
     assert!(writes.iter().any(|name| name == "use_tool"));
-    let args = claude_looks(claude_args("c.json", Some("abc")));
+    let args = claude_looks(claude_args("c.json", Some("abc")), false);
     let after = |option: &str| {
         let at = args.iter().position(|arg| arg == option).unwrap();
         args[at + 1].split(',').collect::<Vec<_>>()
@@ -125,7 +125,7 @@ fn a_coding_agent_is_given_only_the_tools_that_read() {
         args: vec!["--mcp".to_owned()],
     });
     assert_eq!(server.args, ["--mcp", "--tools", "all"]);
-    for (key, value) in opencode_looks(&server) {
+    for (key, value) in opencode_looks(&server, false) {
         let value: serde_json::Value = serde_json::from_str(&value).unwrap_or_default();
         let rules = match key.as_str() {
             "OPENCODE_CONFIG_CONTENT" => &value["permission"],
@@ -137,6 +137,37 @@ fn a_coding_agent_is_given_only_the_tools_that_read() {
         assert!(rules.get("kasten_*").is_none());
         for name in &writes {
             assert!(rules.get(format!("kasten_{name}")).is_none(), "{name}");
+        }
+    }
+}
+
+#[test]
+fn a_chat_that_looks_reads_no_files_while_something_is_hidden() {
+    let args = claude_looks(claude_args_for("c.json", None, true), true);
+    let after = |option: &str| {
+        let at = args.iter().position(|a| a == option).unwrap();
+        args[at + 1].clone()
+    };
+    let taken = after("--disallowedTools");
+    for tool in ["Read", "Grep", "Glob", "Bash", "Write"] {
+        assert!(taken.split(',').any(|t| t == tool), "{tool}: {taken}");
+    }
+    assert!(after("--append-system-prompt").contains("hidden from AI"));
+    let server = McpServer {
+        command: "kasten".into(),
+        args: vec!["mcp".into()],
+    };
+    for (name, value) in opencode_looks(&server, true) {
+        let rules: Value = match name.as_str() {
+            "OPENCODE_PERMISSION" => serde_json::from_str(&value).unwrap(),
+            "OPENCODE_CONFIG_CONTENT" => {
+                serde_json::from_str::<Value>(&value).unwrap()["permission"].clone()
+            }
+            _ => continue,
+        };
+        assert_eq!(rules["*"], "deny");
+        for tool in ["read", "glob", "grep", "list"] {
+            assert_ne!(rules[tool], "allow", "{name}: {tool}");
         }
     }
 }

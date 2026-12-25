@@ -168,6 +168,7 @@ pub fn run() {
         .manage(smart::Runtime::default())
         .manage(commands::imports::ImportStop::default())
         .manage(drops::Drops::default())
+        .manage(downloads::Downloads::default())
         .manage(reminders::Reminders::default())
         .manage(automations::Automations::default())
         .manage(terminal::Terminal::default())

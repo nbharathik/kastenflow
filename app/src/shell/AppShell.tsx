@@ -110,9 +110,9 @@ const AllowGenerator = laterPart(() => import("../features/slides/generator/Allo
 const ResearchOverlays = laterPart(() => import("../features/references/ResearchOverlays").then((m) => m.default), WHEN_ASKED);
 // "Your maths commands" loads KaTeX, for its drawings, when it is asked for.
 const MathsDialog = laterPart(() => import("../features/maths/MathsDialog").then((m) => m.default), WHEN_ASKED);
-// "Export a project" (a bundle in a folder) loads when it is asked for.
+// The export window (a page or a project as a PDF, a Word file, a web page, Markdown, a bundle) loads when it is asked for.
+const ExportWindow = laterPart(() => import("../features/export/window/ExportWindow").then((m) => m.default), WHEN_ASKED);
 const ProjectBackDialog = laterPart(() => import("../features/projects/back/ProjectBackDialog").then((m) => m.default), WHEN_ASKED);
-const ExportProject = laterPart(() => import("../features/projects/export/ExportProject").then((m) => m.default), WHEN_ASKED);
 // "Publish to the web", with the preview of what goes out, loads when it is asked for.
 const PublishDialog = laterPart(() => import("../features/publish/PublishDialog").then((m) => m.default), WHEN_ASKED);
 // "Tidy this project" and the look at an agent's plan, with its two trees.
@@ -380,7 +380,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         <MathsDialog />
       )}
       {exporting && (
-        <ExportProject />
+        <ExportWindow />
       )}
       {takingBack && (
         <ProjectBackDialog />

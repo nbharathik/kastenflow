@@ -58,6 +58,10 @@ mod summary;
 mod tool_pictures;
 mod toolless;
 mod turns;
+mod veil;
+mod veil_agents;
+mod veil_guard;
+mod veil_history;
 mod write;
 
 use std::collections::VecDeque;

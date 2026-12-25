@@ -62,7 +62,7 @@ import { dueAt } from "../../../lib/due";
 import { tasksIn } from "../tasks";
 import { deckHead } from "./memory-decks";
 import { filesOf, graphIn, linkRowsOf } from "./memory-graph";
-import { MemoryMoves } from "./memory-moves";
+import { MemoryHidden } from "./memory-hidden";
 import { findAmong, findUnderIn, planAmong, planReplace } from "./memory-replace";
 import { addSkill, setUpSkills, useAsSkill } from "./memory-skills";
 import { memoryTags } from "./memory-tags";
@@ -96,7 +96,7 @@ const PREVIEW_BATCH = "Making many changes as one needs the desktop app; the bro
 
 const PREVIEW_IMPORT = "Importing reads a folder on your computer, so it needs the desktop app. The browser preview keeps its notes in the browser.";
 
-export class MemoryVault extends MemoryMoves implements VaultClient {
+export class MemoryVault extends MemoryHidden implements VaultClient {
   /** Each note's to-dos, with the text they were read from. */
   private taskCache = new Map<string, { text: string; found: Omit<TaskRow, "path" | "title" | "icon">[] }>();
 
@@ -588,7 +588,7 @@ export class MemoryVault extends MemoryMoves implements VaultClient {
       const own = project === null ? undefined : policy.projects[project];
       return own === undefined ? policy.active : own === "autonomous" && !policy.autonomousProjects.includes(project!) ? "balanced" : own;
     };
-    return agentsIn({ now: this.now(), since, standIns: this.atWork, sessions, pages, proposals, modeFor, held: this.held });
+    return agentsIn({ now: this.now(), since, standIns: this.atWork, sessions, pages, proposals, modeFor, held: this.held, trust: this.data.trust ?? {} });
   }
 
   /** The pages each session changed, the latest first. */

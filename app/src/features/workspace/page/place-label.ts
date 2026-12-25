@@ -6,7 +6,7 @@ import { projects } from "../tree";
  * Inbox. A loose page's "Add to project" is in the top bar (TopBar.tsx). */
 export const inProject = (note: NoteMeta) => Boolean(note.project || note.parent);
 
-/** Where a page lives, in a word or two: its project, its parent page, or the library. */
+/** Where a page lives, in a word or two: its project, its parent page, or Pages. */
 export function placeLabel(note: NoteMeta, notes: readonly NoteMeta[]): string {
   if (note.parent) {
     const parent = notes.find((n) => n.id === note.parent);
@@ -16,5 +16,5 @@ export function placeLabel(note: NoteMeta, notes: readonly NoteMeta[]): string {
     const project = projects(notes).find((p) => p.project === note.project);
     return project ? titleOf(project) : note.project;
   }
-  return note.path.startsWith("inbox/") ? "Inbox" : "Library";
+  return note.path.startsWith("inbox/") ? "Inbox" : "Pages";
 }

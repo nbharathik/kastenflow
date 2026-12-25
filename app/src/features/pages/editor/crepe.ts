@@ -76,6 +76,7 @@ import { embedSpots } from "./menus/embed-spot";
 import { setBlockAsker } from "./menus/block-ask";
 import { setBlockLinkCopier } from "./menus/block-link";
 import { setLocationCopier } from "./menus/location-link";
+import { linkSpace } from "./menus/link-space";
 import { setBlockMover } from "./move-out/mover";
 import { mentionMenu } from "./menus/mention";
 import { placeholder } from "./menus/placeholder";
@@ -299,7 +300,7 @@ export async function createKastenCrepe(root: HTMLElement, options: KastenCrepeO
     .use(pastePictures)
     .use(pasteBig)
     .use(pasteLink)
-    .use([keepFocus, typeAfterPicked])
+    .use([keepFocus, linkSpace, typeAfterPicked])
     .use(clipboardPlugin)
     .use(carryBlocks)
     .use(fileLinks)

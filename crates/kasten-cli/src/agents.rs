@@ -1,6 +1,6 @@
 //! Agent sessions and review from the command line: list sessions, undo
-//! one, list proposals, accept or reject them, trust a session for an hour,
-//! and turn on history.
+//! one, list proposals, accept or reject them, trust a session for an hour
+//! or stop trusting it, and turn on history.
 
 use kasten_core::Instant;
 use serde_json::json;
@@ -44,7 +44,7 @@ pub fn start_history(args: &Args) -> Outcome {
 pub fn sessions(args: &Args) -> Outcome {
     let kasten = open(args)?;
     let sessions = kasten
-        .sessions(args.number("--limit", 20)?)
+        .sessions_with_trust(args.number("--limit", 20)?, Instant::now())
         .map_err(|e| e.to_string())?;
     if args.has("--json") {
         say!("{}", json_text(json!(sessions)));
@@ -167,5 +167,17 @@ pub fn trust(args: &Args) -> Outcome {
         .trust_session(session, Instant::now().millis + minutes * 60_000)
         .map_err(|e| e.to_string())?;
     say!("Session {session} is trusted for {minutes} minutes; refusals still apply.");
+    Ok(0)
+}
+
+/// `kasten stop-trusting SESSION`: the soft limits hold again at once.
+pub fn stop_trusting(args: &Args) -> Outcome {
+    let session = arg(args, "session")?;
+    let kasten = open(args)?;
+    if kasten.stop_trusting(session).map_err(|e| e.to_string())? {
+        say!("Session {session} is no longer trusted; the soft limits hold again.");
+    } else {
+        say!("Session {session} was not trusted.");
+    }
     Ok(0)
 }

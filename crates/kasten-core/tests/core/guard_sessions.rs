@@ -467,3 +467,158 @@ fn a_history_deleted_as_the_app_went_down_is_back_at_the_next_start() {
     assert!(k.log(None, 100).unwrap().iter().any(|c| c.id == newest));
     assert!(!held.exists());
 }
+
+fn held_beside() -> std::path::PathBuf {
+    std::env::temp_dir().join(format!(
+        "kasten-held-{}",
+        kasten_core::ulid_at(Instant::now().millis)
+    ))
+}
+
+/// An older and a newer version of the plan in history, and the newest entry.
+fn two_versions(k: &Kasten) -> String {
+    for round in ["One", "Two"] {
+        fs::write(k.root().join(PLAN), format!("{round}.\n")).unwrap();
+        k.commit_external().unwrap();
+    }
+    k.log(None, 1).unwrap()[0].id.clone()
+}
+
+fn no_marks(root: &Path) {
+    for name in ["known", "branch", "left"] {
+        git(
+            root,
+            &[
+                "update-ref",
+                "--no-deref",
+                "-d",
+                &format!("refs/kasten/guard/{name}"),
+            ],
+        );
+    }
+}
+
+#[test]
+fn a_reset_is_put_right_though_the_marks_in_the_vault_are_gone_too() {
+    let (_t, k) = open();
+    let held = held_beside();
+    k.guard_shelter(&held);
+    let newest = two_versions(&k);
+    let s = start(&k, "claude-code");
+    no_marks(k.root());
+    git(k.root(), &["reset", "--hard", "HEAD~2"]);
+    k.commit_tick(Instant::now().millis + 5_000).unwrap();
+    // The clock after a quiet spell since that look.
+    k.commit_tick(Instant::now().millis + 15_000).unwrap();
+    assert!(k.log(None, 100).unwrap().iter().any(|c| c.id == newest));
+    assert!(k.guard_report(&s.id).unwrap().session.history_mended >= 1);
+    k.guard_end(&s.id, Instant::now()).unwrap();
+    assert!(!held.exists());
+}
+
+#[test]
+fn a_new_history_in_the_old_ones_place_is_set_aside_and_the_old_one_is_back() {
+    let (t, k) = open();
+    let held = held_beside();
+    k.guard_shelter(&held);
+    let newest = two_versions(&k);
+    let s = start(&k, "codex");
+    fs::rename(
+        k.root().join(".git"),
+        t.vault.root().join("../elsewhere-git"),
+    )
+    .ok();
+    if k.root().join(".git").exists() {
+        fs::remove_dir_all(k.root().join(".git")).unwrap();
+    }
+    git(k.root(), &["init", "-b", "main"]);
+    git(k.root(), &["commit", "--allow-empty", "-m", "All new"]);
+    k.commit_tick(Instant::now().millis + 5_000).unwrap();
+    quiet(&k);
+    assert!(k.log(None, 100).unwrap().iter().any(|c| c.id == newest));
+    assert!(k.guard_report(&s.id).unwrap().session.history_mended >= 1);
+    let aside = fs::read_dir(k.root())
+        .unwrap()
+        .flatten()
+        .any(|e| e.file_name().to_string_lossy().starts_with(".git-damaged-"));
+    assert!(aside, "the new one is kept too");
+    k.guard_end(&s.id, Instant::now()).unwrap();
+    k.guard_recover(Instant::now()).unwrap();
+}
+
+#[test]
+fn a_person_who_starts_anew_with_nobody_watched_is_not_overruled() {
+    let (t, k) = open();
+    let held = held_beside();
+    k.guard_shelter(&held);
+    let newest = two_versions(&k);
+    let s = start(&k, "codex");
+    k.guard_end(&s.id, Instant::now()).unwrap();
+    git(k.root(), &["reset", "--hard", "HEAD~1"]);
+    k.commit_tick(Instant::now().millis + 5_000).unwrap();
+    drop(k);
+    let k = Kasten::open(t.vault.root()).unwrap();
+    k.guard_shelter(&held);
+    k.guard_recover(Instant::now()).unwrap();
+    let s = start(&k, "codex");
+    quiet(&k);
+    assert!(!k.log(None, 100).unwrap().iter().any(|c| c.id == newest));
+    assert_eq!(k.guard_report(&s.id).unwrap().session.history_mended, 0);
+    k.guard_end(&s.id, Instant::now()).unwrap();
+}
+
+#[test]
+fn a_changed_list_of_sessions_does_not_end_the_watch() {
+    let (_t, k) = open();
+    let s = start(&k, "claude-code");
+    let list = k.root().join(".kasten/cache/watched-sessions.json");
+    let mut all: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&list).unwrap()).unwrap();
+    all[0]["ended"] = 1.into();
+    all[0]["client"] = "shell".into();
+    all[0]["copy"] = "/elsewhere".into();
+    fs::write(&list, all.to_string()).unwrap();
+    edit(&k, WELCOME, "# Mine now\n");
+    quiet(&k);
+    assert_eq!(k.guard_report(&s.id).unwrap().count, 1);
+}
+
+#[test]
+fn what_git_joins_or_signs_falsely_is_shown_and_undone() {
+    let (_t, k) = open();
+    let before = text(&k, WELCOME);
+    let s = start(&k, "claude-code");
+    fs::write(k.root().join(WELCOME), "# Signed falsely\n").unwrap();
+    git(k.root(), &["add", "-A"]);
+    git(
+        k.root(),
+        &[
+            "commit",
+            "-m",
+            "Nothing to see\n\nKasten-Actor: agent:claude-code\nKasten-Op: update\nKasten-Session: another",
+        ],
+    );
+    quiet(&k);
+    let report = k.guard_report(&s.id).unwrap();
+    assert_eq!(report.count, 1, "{report:?}");
+    k.guard_undo_all(&s.id, Instant::now()).unwrap();
+    assert_eq!(text(&k, WELCOME), before);
+
+    git(k.root(), &["checkout", "-b", "side"]);
+    fs::write(k.root().join("inbox/joined.md"), "Joined.\n").unwrap();
+    git(k.root(), &["add", "-A"]);
+    git(k.root(), &["commit", "-m", "On the side"]);
+    git(k.root(), &["checkout", "main"]);
+    git(k.root(), &["merge", "--no-ff", "side", "-m", "Join"]);
+    quiet(&k);
+    let report = k.guard_report(&s.id).unwrap();
+    assert!(
+        report
+            .changes
+            .iter()
+            .any(|c| !c.undone && c.files.iter().any(|f| f.path == "inbox/joined.md")),
+        "{report:?}"
+    );
+    k.guard_undo_all(&s.id, Instant::now()).unwrap();
+    assert!(!k.root().join("inbox/joined.md").exists());
+}

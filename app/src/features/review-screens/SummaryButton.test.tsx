@@ -13,7 +13,7 @@ vi.mock("../chat/actions", () => ({ openProviders: opened }));
 
 let chat: ReturnType<typeof scriptedChat>;
 const onSummary = vi.fn();
-const show = () => render(<SummaryButton title="Weekly review" markdown={() => "## Written\n\n- Kiln plan"} onSummary={onSummary} />);
+const show = () => render(<SummaryButton title="Weekly review" review={async () => ({ markdown: "## Written\n\n- Kiln plan", from: ["library/kiln.md"] })} onSummary={onSummary} />);
 const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
 
 beforeEach(() => {
@@ -33,7 +33,7 @@ it("sends nothing until pressed, then the review once", async () => {
   expect(chat.writes).toEqual([]);
   await press("Write a summary");
   await vi.waitFor(() => expect(onSummary).toHaveBeenCalledWith("You planned the kiln."));
-  expect(chat.writes).toMatchObject([{ provider: CLAUDE.name, action: "ask", title: "Weekly review", selection: "## Written\n\n- Kiln plan", before: "", after: "" }]);
+  expect(chat.writes).toMatchObject([{ provider: CLAUDE.name, action: "ask", title: "Weekly review", from: ["library/kiln.md"], selection: "## Written\n\n- Kiln plan", before: "", after: "" }]);
   expect(await screen.findByText(/Summary written/)).toBeTruthy();
 });
 

@@ -119,6 +119,17 @@
   gap: 8px;
   text-align: left;
 }
+/* Until when a session is trusted is never cut off: it takes a line of its own where there is no room. */
+.kasten-agent-oneline.is-trusted {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.kasten-agent-trust {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-12);
+}
 .kasten-agent-oneline-text {
   min-width: 0;
   overflow: hidden;

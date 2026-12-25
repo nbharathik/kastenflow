@@ -21,6 +21,7 @@ import { ViewBar } from "./ViewBar";
 import { ViewBody } from "./ViewBody";
 import { ViewTabs } from "./ViewTabs";
 import { openBeside } from "./views/beside";
+import { canPlace } from "./views/kanban/place";
 import { useNewPage } from "./views/new-page";
 
 interface Props {
@@ -69,6 +70,8 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
   // Such a view shows what is filed in the project of the page it sits in.
   const homeless = view.scope === "project" && !inPage;
   const nothing = !homeless && listed.length === 0 && tagged.length > 0 && (typed.trim() !== "" || (view.filter?.length ?? 0) > 0);
+  // Pages dragged in land where the pointer is.
+  const place = { view, schema, ordered: canPlace(view, { schema }, tagged) };
   const clear = () => {
     setQuery("");
     if (view.filter?.length) change(withoutFilters(view));
@@ -96,7 +99,7 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
         onRenameTag={inPage ? undefined : () => askToRename(tag)}
       />
       {nothing && keepsShape(view) && <FilteredEmpty line onClear={clear} />}
-      <TagDropZone tag={tag} onDrop={membership.add} className={inPage ? "" : "kasten-tagdb-body"}>
+      <TagDropZone tag={tag} place={homeless ? undefined : place} onDrop={membership.add} className={inPage ? "" : "kasten-tagdb-body"}>
         {homeless ? (
           <p className="kasten-tag-empty">This view lists the notes filed in one project. In a project&rsquo;s page, type /database and pick it from the list.</p>
         ) : (
@@ -115,7 +118,7 @@ export function DatabaseViews({ tag, schema, views: state, carrying, folder = nu
           </>
         )}
       </TagDropZone>
-      {membership.picking && <AddExistingPages tag={tag} onAdd={membership.add} onClose={() => membership.setPicking(false)} />}
+      {membership.picking && <AddExistingPages tag={tag} onAdd={(paths) => membership.add(paths)} onClose={() => membership.setPicking(false)} />}
       {editing && <SchemaEditor tag={tag} schema={schema} onClose={() => setEditing(false)} />}
     </>
   );

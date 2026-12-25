@@ -4,6 +4,7 @@ import { useCalmOrder } from "../../lib/calm-order";
 import { longDay } from "../../lib/dates";
 import { useKeptList } from "../../lib/kept-list";
 import { useToday } from "../../lib/use-today";
+import { useWidth } from "../../lib/use-width";
 import type { DeckInfo, VaultClient } from "../../lib/vault/types";
 import { PointMenu } from "../../shell/PointMenu";
 import { EmptyState, ErrorState } from "../../ui/States";
@@ -41,7 +42,6 @@ import { StartSection } from "./StartSection";
 import { useDecks } from "./store";
 import { givenDay, KeepGiven, NextTalk, useTalkFacts } from "./talk-day";
 import { useDeckFind } from "./use-deck-find";
-import { useWidth } from "./use-width";
 import "./home.css";
 
 const failed = (error: unknown) => useWorkspace.getState().toast(error instanceof Error ? error.message : String(error), "failed");

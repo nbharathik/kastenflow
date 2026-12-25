@@ -10,6 +10,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::citations::cite_from_words;
 use super::composites::follow_content;
 use super::layout::{layout_names, placeholder_element};
 use super::pages::{assemble, gather, name_of, room_for};
@@ -241,13 +242,18 @@ impl Op for AddStoryboardSlides {
             if let Some(element) = content {
                 let mut top = vec![element];
                 assign_ids(&mut top, &mut used, cx.ids, true);
-                let mut element = top.remove(0);
-                let fingerprint = page::made_of(&element);
-                if let Some(source) = element.base_mut().source.as_mut() {
-                    source.made = Some(fingerprint);
-                }
-                slide.elements.push(element);
+                slide.elements.push(top.remove(0));
                 follow_content(&mut slide);
+            }
+            cite_from_words(&cx.deck.size, &cx.deck.theme, &mut slide, cx.ids);
+            // What it says is known once its citations are at the foot of the slide.
+            for element in &mut slide.elements {
+                if element.base().source.is_some() {
+                    let fingerprint = page::made_of(element);
+                    if let Some(source) = element.base_mut().source.as_mut() {
+                        source.made = Some(fingerprint);
+                    }
+                }
             }
 
             if let [first] = entry.sources.as_slice()

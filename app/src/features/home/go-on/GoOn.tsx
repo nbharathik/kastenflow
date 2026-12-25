@@ -79,7 +79,7 @@ const Card = memo(function Card({ card }: { card: GoOnCard }) {
     { label: pinned ? "Unpin from “Go on with”" : "Keep in front here", icon: <Icon name={pinned ? "pin-off" : "pin"} className="size-4" />, hint: "P", onSelect: () => setWorkPinned(path, !pinned) },
     { label: "Not now", icon: <Icon name="close" className="size-4" />, hint: "Del", onSelect: () => notNow(card) },
   ];
-  const facts = [card.where, card.at === null ? null : relativeTime(card.at)].filter(Boolean).join(" · ");
+  const facts = [card.where, card.at === null ? null : relativeTime(card.at)].filter(Boolean).join(", ");
   return (
     <div className="kasten-goon-card" data-flip={path}>
       <button

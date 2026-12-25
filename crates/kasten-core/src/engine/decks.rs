@@ -290,10 +290,11 @@ impl Kasten {
             |vault| {
                 let (path, moves) = crate::trash::restore_deck(vault, trashed)?;
                 // The deck and each file of the scripts folder that came back with it, at both ends.
-                let paths: Vec<String> = moves
+                let mut paths: Vec<String> = moves
                     .into_iter()
                     .flat_map(|(from, to)| [from, to])
                     .collect();
+                paths.extend(self.hidden_goes_along(trashed, &path)?);
                 Ok(Change {
                     message: format!("restore: {}", deck::title_at(vault, &path)),
                     paths,

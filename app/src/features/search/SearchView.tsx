@@ -25,12 +25,15 @@ import { ViewFrame } from "../../ui/ViewFrame";
 import { savedQuery } from "../collections/from-search";
 import { SaveCollectionDialog } from "../collections/SaveDialog";
 import { useDayQuery } from "../library/data";
+import { PagesBar } from "../pick/PagesBar";
+import { usePageActions } from "../pick/use-page-actions";
 import { keepSearch, recentSearches } from "../workspace/overlays/palette/rows/searches";
 import { openAt, searchedWords } from "../workspace/page/jump";
 import { useTabId } from "../workspace/pane-context";
 import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
 import { useThings } from "../workspace/things";
+import { noteAt } from "../workspace/tree";
 import { OldHits, ReplaceDialog, ThingHits } from "./extras";
 import { Filters } from "./Filters";
 import { usePassages } from "./passages";
@@ -118,9 +121,18 @@ export function SearchView({ query: saved }: { query?: string }) {
     keepSearch(query);
     openAt(spot.path, spot, how);
   };
+  // Pages are picked; on a sentence of one, a key is for its page.
+  const asking = usePageActions();
+  const actions = useMemo(() => {
+    const pagesOf = (found: string[]) => [...new Set(found.flatMap((id) => rows.of.get(id)?.found.path ?? []))];
+    return Object.fromEntries(Object.entries(asking.actions).map(([key, act]) => [key, (found: string[]) => act?.(pagesOf(found))]));
+  }, [asking.actions, rows]);
   const keys = useListKeys({
     rows: ids,
     main: true,
+    pickable: true,
+    mayPick: (id) => rows.of.get(id)?.kind === "page",
+    actions,
     onOpen: openRow,
     onPeek: (id) => {
       if (id !== null) keepSearch(query);
@@ -130,6 +142,8 @@ export function SearchView({ query: saved }: { query?: string }) {
     onFilter: () => focusField(),
   });
   const current = useListState(keys, (s) => s.current);
+  const picked = useListState(keys, (s) => s.picked);
+  const pickedNotes = useMemo(() => (picked.size === 0 ? [] : [...rows.main, ...rows.near].flatMap((id) => (picked.has(id) ? (noteAt(notes, id) ?? []) : []))), [picked, rows, notes]);
   const [chosen, setChosen] = usePlaceState<string | null>("chosen", null);
   useEffect(() => {
     setChosen(current);
@@ -298,6 +312,7 @@ export function SearchView({ query: saved }: { query?: string }) {
                 </>
               )}
             </RowList>
+            <PagesBar keys={keys} rows={pickedNotes} total={new Set(hits?.map((h) => h.path)).size} onPickAll={keys.pickAll} onClear={keys.clear} noun="page" asked={asking} />
             {answer?.more && !waiting && (
               <Button className="kasten-search-more" onClick={showMore}>
                 Show {PAGE} more pages

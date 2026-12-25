@@ -177,6 +177,13 @@ describe("the dialog", () => {
     expect(here.host.notices.at(-1)).toBe("Updated 1 slide from its page. Replaced 1 slide you had changed.");
   });
 
+  it("says so when the change is not one the slide shows", async () => {
+    const { kit: here } = await made();
+    pages.edit(PATH, PAGE.replace("Then pack.", "Then pack light."));
+    act(() => here.ui.openDialog("review-sources"));
+    expect(await screen.findByText("The page changed, but what this slide shows stays the same.")).toBeTruthy();
+  });
+
   it("says when there is nothing to review", async () => {
     const { kit: here } = await made();
     act(() => here.ui.openDialog("review-sources"));

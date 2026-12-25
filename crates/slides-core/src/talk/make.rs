@@ -19,7 +19,7 @@ use crate::model::{
     Background, Deck, Element, Extra, FORMAT_NAME, ListKind, PageTalk, Paragraph, Present, Run,
     Size, Slide, Text, TextFit, Theme,
 };
-use crate::ops::{assign_ids, placeholder_element};
+use crate::ops::{assign_ids, cite_from_words, placeholder_element};
 use crate::page::{self, Block, Sizes, fingerprint, text_paragraphs};
 use crate::parts::{self, PartItem, PartKind};
 use crate::resolve::Rect;
@@ -402,6 +402,17 @@ impl Maker {
 
     /// The slide as its look says: the one that was chosen when it still fits the words, else the usual one.
     pub fn slide(&self, plan: &TalkSlide, sizes: &Sizes) -> Slide {
+        self.cited(plan, self.drawn(plan, sizes))
+    }
+
+    /// The slide with the works its words cite at its foot.
+    fn cited(&self, plan: &TalkSlide, mut slide: Slide) -> Slide {
+        let mut ids = IdGen::new(seed(&format!("{} cites", plan.id)));
+        cite_from_words(&self.size, &self.theme, &mut slide, &mut ids);
+        slide
+    }
+
+    fn drawn(&self, plan: &TalkSlide, sizes: &Sizes) -> Slide {
         let shown = Shown::of(plan);
         if plan.kind != SlideKind::Slide {
             return self.cover(plan, &shown, sizes);
@@ -667,6 +678,7 @@ impl Maker {
         let listed = paired.map(|p| self.plain(plan, &p, sizes));
         let ideas = ideas_of(&self.theme, &self.size, listed.as_ref().unwrap_or(&plain));
         let mut add = |look: String, label: &str, hint: &str, slide: Slide| {
+            let slide = self.cited(plan, slide);
             let own = bare(&slide);
             if !seen.contains(&own) {
                 seen.push(own);

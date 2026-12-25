@@ -85,15 +85,15 @@ describe("Home → Today", () => {
     expect(rowsOf(within(card).getByRole("list", { name: "All day" }))).toEqual(["Company holiday"]);
     expect(within(card).queryByText(/Tomorrow/)).toBeNull();
     // Where the event is and whose it is are in its tooltip, so a row keeps to one line.
-    expect(within(card).getByRole("button", { name: /Lunch/ }).title).toBe("12:00–13:00 · Lunch · Work · The corner place");
+    expect(within(card).getByRole("button", { name: /Lunch/ }).title).toBe("12:00–13:00, Lunch, Work, The corner place");
   });
 
   it("marks the next meeting with how long until it", async () => {
     events = [at("08:12", "08:30", { title: "Standup" }), at("10:00", "11:00", { title: "Review" })];
     render(<Schedule />);
     await meetings();
-    expect(screen.getByText("Next up · in 12 min")).toBeTruthy();
-    expect(screen.queryByText(/Next up · in 2 h/)).toBeNull();
+    expect(screen.getByText("Next up, in 12 min")).toBeTruthy();
+    expect(screen.queryByText(/Next up, in 2 h/)).toBeNull();
   });
 
   it("folds the meetings that are over into 'N earlier', which opens in place, above a line for now", async () => {
@@ -102,7 +102,7 @@ describe("Home → Today", () => {
     render(<Schedule />);
     const group = await meetings();
     expect(rowsOf(group)).toEqual(["12:00–13:00Lunch"]);
-    expect(screen.getByText("Next up · in 1 h")).toBeTruthy();
+    expect(screen.getByText("Next up, in 1 h")).toBeTruthy();
     expect(within(group).getByRole("separator", { name: "Now" })).toBeTruthy();
     const toggle = within(group).getByRole("button", { name: "2 earlier" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");

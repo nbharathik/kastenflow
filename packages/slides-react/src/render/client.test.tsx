@@ -50,7 +50,7 @@ describe("a picture that fails to load", () => {
     const { deck, slide } = plainDeck([raw]);
     const view = render(<SlideView deck={deck} slide={slide} imageUrl={(src) => `blob:${src}`} />);
     fireEvent.error(view.container.querySelector("img.ks-image-pic") as HTMLImageElement);
-    expect(view.container.querySelector(".ks-raw")?.textContent).toBe("pptx:chart");
+    expect(view.container.querySelector(".ks-raw")?.textContent).toBe("Chart");
   });
 });
 
