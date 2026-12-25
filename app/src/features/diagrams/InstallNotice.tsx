@@ -56,8 +56,8 @@ export function InstallNotice({ className = "" }: { className?: string }) {
           ) : (
             <span className="text-13 text-muted">Installing needs the desktop app.</span>
           )}
-          {/* Where the editor is installed, removed and credited; opened in a tab so nothing here is lost. */}
-          <Button tone="quiet" size="sm" icon="settings" title="Open Settings, Diagrams" onClick={() => openSettingsAt({ group: "diagrams", row: "diagrams.editor" }, "tab")}>
+          {/* Where the editor is installed, removed and credited. */}
+          <Button tone="quiet" size="sm" icon="settings" title="Open Settings, Plugins" onClick={() => openSettingsAt({ group: "diagrams", row: "diagrams.editor" })}>
             Diagram settings
           </Button>
         </>

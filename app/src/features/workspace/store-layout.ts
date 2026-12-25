@@ -100,11 +100,14 @@ export interface LayoutState {
 /** Pages the side stack holds; opening more drops the oldest. */
 export const MAX_STACK = 12;
 
+/** Settings was a view in a tab before it became a window of its own. */
+const wasSettings = (place: Place): boolean => (place.view as string) === "settings";
+
 /** The tabs and the side stack in what was kept; a missing or broken layout starts afresh. */
 export function readLayout(kept: Saved): { layout: Layout; stack: string[]; stackOpen: boolean } {
   const layout = kept.layout as Layout | null | undefined;
   try {
-    if (layout?.panes?.length && layout.panes.every((p) => p.tabs.length > 0)) return { layout, stack: names(kept.stack), stackOpen: Boolean(kept.stackOpen) };
+    if (layout?.panes?.length && layout.panes.every((p) => p.tabs.length > 0)) return { layout: tabs.dropPlaces(layout, wasSettings), stack: names(kept.stack), stackOpen: Boolean(kept.stackOpen) };
   } catch {
     // Panes that are none: afresh.
   }

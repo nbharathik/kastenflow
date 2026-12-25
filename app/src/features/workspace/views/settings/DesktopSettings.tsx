@@ -1,4 +1,4 @@
-// Settings → Desktop: closing the window keeps Kasten running in the tray,
+// Settings → Capture and notifications: closing the window keeps Kasten running in the tray,
 // the quick capture shortcut, and notifications while in the background.
 
 import { useEffect, useState } from "react";
@@ -26,7 +26,7 @@ export function DesktopSettings() {
 
   if (!desktop) {
     return (
-      <Group title="Desktop">
+      <Group title="Capture and notifications">
         <Row id="desktop.about">
           <span className="text-13 text-muted">Needs the desktop app</span>
         </Row>
@@ -48,8 +48,8 @@ export function DesktopSettings() {
   };
 
   return (
-    <Group title="Desktop">
-      {prefs && !prefs.mac && <Switch id="desktop.keepRunning" checked={prefs.keepRunning} onChange={(keepRunning) => void change({ keepRunning })} />}
+    <Group title="Capture and notifications">
+      {prefs && !prefs.mac && <Switch id="desktop.keepRunning" usual checked={prefs.keepRunning} onChange={(keepRunning) => change({ keepRunning })} />}
       {shortcut && (
         <Row
           id="desktop.capture"
@@ -71,6 +71,7 @@ export function DesktopSettings() {
                 onKeyDown={(event) => {
                   if (!recording) return;
                   event.preventDefault();
+                  event.stopPropagation();
                   if (event.key === "Escape") return setRecording(false);
                   const next = shortcutFrom(event, Boolean(prefs?.mac));
                   if (next) record(next);
@@ -85,7 +86,7 @@ export function DesktopSettings() {
           )}
         </Row>
       )}
-      {prefs && <Switch id="desktop.notifications" checked={prefs.notifications} onChange={(notifications) => void change({ notifications })} />}
+      {prefs && <Switch id="desktop.notifications" usual checked={prefs.notifications} onChange={(notifications) => change({ notifications })} />}
     </Group>
   );
 }

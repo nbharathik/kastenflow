@@ -1,4 +1,4 @@
-// Settings → Backup → Safety: whether the backup is private and protected, when
+// Settings → Backup and sync → How safe it is: whether the backup is private and protected, when
 // it was last read back, what was left out, how big the history is, and what
 // the backup does not hold.
 

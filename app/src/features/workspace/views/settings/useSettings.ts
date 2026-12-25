@@ -1,13 +1,14 @@
 // The state of the Settings window: which group is open, what is searched
-// for, which navigation headings are folded, and the row marked after a jump.
-// The group, the folds and where each group was scrolled to are remembered in
-// this browser, as conveniences.
+// for, and the row marked after a jump. The group and where each group was
+// scrolled to are remembered in this browser, as conveniences.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import { inTauri } from "../../../../lib/api";
+import { scrollToTop } from "../../../../lib/scroll-column";
+import { FOCUSABLE } from "../../../../ui/focus-trap";
 import { commandOfRow, withCommands } from "./command-search";
-import { entryById, GROUPS, HEADINGS, rowDomId, searchSettings, settingsTarget, type Found, type GroupId, type NavHeading, type SettingsTarget } from "./index";
+import { entryById, groupOf, PARTS, rowDomId, searchSettings, sectionId, settingsTarget, type Found, type GroupId, type PartId, type SettingsTarget } from "./index";
 import { useSettingsJump } from "./jump";
 import { wordsOf } from "./search";
 
@@ -22,27 +23,23 @@ type Scrolls = Partial<Record<GroupId, number>>;
 
 interface Kept {
   group: GroupId;
-  folded: NavHeading[];
   /** Pixels scrolled in each group, as it was left. */
   scroll: Scrolls;
 }
 
-const isGroup = (id: unknown): id is GroupId => GROUPS.some((g) => g.id === id);
-
 function scrollsOf(saved: unknown): Scrolls {
   const out: Scrolls = {};
   if (typeof saved !== "object" || saved === null) return out;
-  for (const [id, top] of Object.entries(saved)) if (isGroup(id) && typeof top === "number" && Number.isFinite(top) && top >= 0) out[id] = top;
+  for (const [id, top] of Object.entries(saved)) if (groupOf(id) === id && typeof top === "number" && Number.isFinite(top) && top >= 0) out[id as GroupId] = top;
   return out;
 }
 
 function kept(): Kept {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as { group?: unknown; folded?: unknown; scroll?: unknown };
-    const folded = Array.isArray(saved.folded) ? saved.folded.filter((h): h is NavHeading => HEADINGS.includes(h as NavHeading)) : [];
-    return { group: isGroup(saved.group) ? saved.group : FIRST, folded, scroll: scrollsOf(saved.scroll) };
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as { group?: unknown; scroll?: unknown };
+    return { group: groupOf(saved.group) ?? FIRST, scroll: scrollsOf(saved.scroll) };
   } catch {
-    return { group: FIRST, folded: [], scroll: {} };
+    return { group: FIRST, scroll: {} };
   }
 }
 
@@ -61,24 +58,27 @@ export interface SettingsState {
   /** What the search found; null when nothing is searched for. */
   found: Found | null;
   flash: string | null;
-  folded: readonly NavHeading[];
-  search: RefObject<HTMLInputElement | null>;
+  /** In a narrow window: the list of groups is on show, not a group. */
+  listed: boolean;
+  search: RefObject<HTMLDivElement | null>;
   main: RefObject<HTMLDivElement | null>;
   setQuery(query: string): void;
   /** Opens a group's page (ending any search). */
   pick(group: GroupId): void;
   /** Opens the group of a setting, scrolled to its row. */
   open(id: string): void;
-  fold(heading: NavHeading): void;
+  /** In a narrow window: back to the list. */
+  list(): void;
   focusSearch(): void;
 }
 
 export function useSettings(): SettingsState {
   const [group, setGroup] = useState<GroupId>(() => kept().group);
-  const [folded, setFolded] = useState<NavHeading[]>(() => kept().folded);
+  // A narrow window starts with the list, unless it was asked for a place.
+  const [listed, setListed] = useState(true);
   const [query, setQuery] = useState("");
   const [flash, setFlash] = useState<string | null>(null);
-  const search = useRef<HTMLInputElement>(null);
+  const search = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLDivElement>(null);
   const desktop = inTauri();
 
@@ -130,6 +130,7 @@ export function useSettings(): SettingsState {
       // Asked again for the group already open: back to its top, as a link to it always did.
       if (next === shown.current) main.current?.scrollTo?.({ top: 0 });
       setGroup(next);
+      setListed(false);
       keep({ group: next });
     },
     [flushScroll],
@@ -154,10 +155,18 @@ export function useSettings(): SettingsState {
     [pick],
   );
 
-  // A row is scrolled into view once its group is drawn, and marked for a moment.
+  // A row (or a card, by its name) is brought to the top of the column once its group is drawn, and marked for a moment.
+  // Only the column scrolls: the window around it stays where it is.
   useEffect(() => {
     if (!flash) return;
-    const frame = requestAnimationFrame(() => document.getElementById(rowDomId(flash))?.scrollIntoView?.({ block: "start" }));
+    const frame = requestAnimationFrame(() => {
+      const row = document.getElementById(entryById(flash) || commandOfRow(flash) ? rowDomId(flash) : sectionId(flash));
+      if (!row || !main.current) return;
+      scrollToTop(row, main.current, (main.current.querySelector(".kasten-set-head")?.clientHeight ?? 0) + 12);
+      // The keyboard goes on from here: at the row's own control.
+      const control = row.querySelector<HTMLElement>(".kasten-set-control");
+      (control?.querySelector<HTMLElement>(FOCUSABLE) ?? row.querySelector<HTMLElement>(FOCUSABLE))?.focus({ preventScroll: true });
+    });
     const timer = setTimeout(() => setFlash(null), FLASH_MS);
     return () => {
       cancelAnimationFrame(frame);
@@ -166,16 +175,20 @@ export function useSettings(): SettingsState {
   }, [flash]);
 
   const focusSearch = useCallback(() => {
-    search.current?.focus();
-    search.current?.select();
+    const field = search.current?.querySelector("input");
+    field?.focus();
+    field?.select();
   }, []);
 
   const apply = useCallback(
     (to: SettingsTarget) => {
       if (to.search !== undefined) setQuery(to.search);
       else if (to.group || to.row) setQuery("");
-      if (to.group) show(to.group);
+      const group = to.row ? (entryById(to.row)?.group ?? groupOf(to.group)) : groupOf(to.group);
+      if (group) show(group);
       if (to.row) setFlash(to.row);
+      // A part that is not the first of its group: its card.
+      else if (to.group && to.group !== group) setFlash(PARTS[to.group as PartId].title);
       if (to.focusSearch) requestAnimationFrame(focusSearch);
     },
     [show, focusSearch],
@@ -191,13 +204,10 @@ export function useSettings(): SettingsState {
     if (to) apply(to);
   }, [target, apply]);
 
-  const fold = useCallback((heading: NavHeading) => {
-    setFolded((was) => {
-      const next = was.includes(heading) ? was.filter((h) => h !== heading) : [...was, heading];
-      keep({ folded: next });
-      return next;
-    });
-  }, []);
+  const list = useCallback(() => {
+    flushScroll();
+    setListed(true);
+  }, [flushScroll]);
 
-  return { group, query, words, found, flash, folded, search, main, setQuery, pick, open, fold, focusSearch };
+  return { group, query, words, found, flash, listed, search, main, setQuery, pick, open, list, focusSearch };
 }

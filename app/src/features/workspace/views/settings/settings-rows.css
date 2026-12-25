@@ -75,6 +75,17 @@
   line-height: 1.35;
 }
 
+/* In search results, the way to the row in its group. */
+.kasten-set-name.is-link {
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+
+.kasten-set-name.is-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .kasten-set-icon {
   width: 16px;
   height: 16px;
@@ -146,12 +157,7 @@
   color: inherit;
 }
 
-/* A row jumped to lands under the header, not behind it, and is marked for a moment. */
-.kasten-set-row,
-.kasten-set-block {
-  scroll-margin-top: 6rem;
-}
-
+/* A row jumped to is marked for a moment. */
 .kasten-set-row.is-flash,
 .kasten-set-key.is-flash,
 .kasten-set-block.is-flash {
@@ -268,6 +274,71 @@
   padding-top: 12px;
 }
 
+/* What leaves this computer: a line for each way, how it stands, and the way to its setting. */
+.kasten-set-ways {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kasten-set-ways-lead {
+  margin: 0;
+  padding-block: 12px 8px;
+  font-size: var(--text-13);
+}
+
+.kasten-set-way {
+  display: flex;
+  width: calc(100% + 32px);
+  align-items: center;
+  gap: 12px;
+  margin-inline: -16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--color-line);
+  text-align: left;
+}
+
+.kasten-set-way:hover {
+  background: var(--color-hover);
+}
+
+.kasten-set-way:focus-visible {
+  outline-offset: var(--focus-inset);
+}
+
+.kasten-set-way-on {
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &[data-on="true"] {
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+}
+
+/* The line that shows what "Easy to read" does: page text at its usual size. */
+.kasten-set-sample {
+  margin: 4px 0;
+  font-size: var(--text-15);
+  letter-spacing: var(--page-letters, normal);
+  line-height: var(--page-lines, 1.55);
+  word-spacing: var(--page-words, normal);
+}
+
+.kasten-set-sample-link {
+  text-decoration: underline;
+  text-decoration-color: var(--color-line-strong);
+  text-underline-offset: 3px;
+
+  [data-links="underlined"] & {
+    text-decoration-color: currentColor;
+  }
+}
+
 .kasten-set-form {
   padding: 8px 0 12px;
 }
@@ -358,6 +429,13 @@
   align-items: center;
   gap: 8px;
   padding-block: 3px;
+}
+
+.kasten-set-clash {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 4px;
 }
 
 .kasten-set-block:has(.kasten-set-key):not(:empty) {

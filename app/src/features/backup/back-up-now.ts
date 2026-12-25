@@ -25,7 +25,7 @@ function reason(why: NotBackedUp): string {
     case "noBackup":
       return "No backup is set up yet.";
     case "notConfirmed":
-      return "This computer has not confirmed the backup this vault points to yet. Confirm it in Settings, Backup.";
+      return "This computer has not confirmed the backup this vault points to yet. Confirm it in Settings, Backup and sync.";
     case "lostHistory":
       return "The backup on GitHub is missing some of your history, so nothing was sent. Save this computer's full history as a separate copy on GitHub first.";
     case "behind":
@@ -39,11 +39,11 @@ function reason(why: NotBackedUp): string {
 function wayOn(why: NotBackedUp): NoticeMore {
   switch (why.kind) {
     case "noHistory":
-      return { action: { label: "Open settings", run: () => openSettingsAt({ group: "history" }) } };
+      return { action: { label: "Open settings", run: () => openSettingsAt({ group: "history", row: "history.history" }) } };
     case "noBackup":
       return { action: { label: "Set up backup", run: () => void import("./open-wizard").then((m) => m.openWizard()) } };
     case "notConfirmed":
-      return { failed: true, action: { label: "Open settings", run: () => openSettingsAt({ group: "backup" }) } };
+      return { failed: true, action: { label: "Open settings", run: () => openSettingsAt({ group: "backup", row: "backup.remote" }) } };
     case "lostHistory":
       return { failed: true, action: { label: "Choose", run: showBackup } };
     case "behind":

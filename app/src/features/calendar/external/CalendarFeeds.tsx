@@ -1,4 +1,4 @@
-// Settings → Subscribed calendars: read-only calendar feeds (an `.ics`
+// Settings → Calendar → Subscribed calendars: read-only calendar feeds (an `.ics`
 // address, such as Google's "secret address in iCal format"). The address is
 // kept in the system keychain by the desktop app and never comes back to the
 // window; each calendar can be shown or hidden, refreshed or removed.
@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 
 import { Button } from "../../../ui/Button";
 import { useWorkspace } from "../../workspace/store";
+import { leavesOnEscape, useDraft } from "../../workspace/views/settings/drafts";
 import { Block, Group, Row } from "../../workspace/views/settings/parts";
 import { swatch } from "../../panel/properties/schemas";
 import { canSubscribe } from "./api";
@@ -138,6 +139,8 @@ function Subscribe({ onDone }: { onDone(): void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useDraft(url.trim() !== "" || name.trim() !== "");
+
   const submit = async () => {
     if (!url.trim() || busy) return;
     setBusy(true);
@@ -156,6 +159,7 @@ function Subscribe({ onDone }: { onDone(): void }) {
     <form
       className="kasten-feed"
       aria-label="Subscribe to a calendar"
+      onKeyDown={leavesOnEscape(onDone)}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();

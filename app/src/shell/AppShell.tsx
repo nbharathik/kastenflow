@@ -36,6 +36,8 @@ import { useRunGeneratorsForAgents } from "../features/slides/generator/listener
 import { useSelectionShare } from "../features/chat/selection/sharing";
 import { useShowWhenDrawn } from "./window-ready";
 import { useFirstPage } from "../features/vaults/first-page";
+import { useVaultSwitch } from "../features/vaults/switch";
+import { useSettingsJump } from "../features/workspace/views/settings/jump";
 import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
@@ -53,7 +55,7 @@ import { useUpdates } from "../features/updates/store";
 import { useUpdatesAtStart } from "../features/updates/start";
 import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
-import { preloadViews } from "./lazy-views";
+import { preloadViews, SettingsWindow } from "./lazy-views";
 import { Announcer } from "./Announcer";
 import { LeaveFocus } from "./focus-mode";
 import { Panes } from "./Panes";
@@ -92,6 +94,7 @@ const loadPalette = () => import("../features/workspace/overlays/Palette").then(
 const Palette = lazy(loadPalette);
 const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
 const VaultChooser = lazy(() => import("../features/vaults/VaultChooser").then((m) => ({ default: m.VaultChooser })));
+const SwitchVault = lazy(() => import("../features/vaults/SwitchVault"));
 const SideStack = lazy(() => import("../features/stack/SideStack").then((m) => ({ default: m.SideStack })));
 const PagePeek = lazy(() => import("./peek/PagePeek").then((m) => ({ default: m.PagePeek })));
 
@@ -120,6 +123,8 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const focusMode = useShell((s) => s.focusMode);
   const paletteOpen = useShell((s) => s.paletteOpen);
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
+  const settingsOpen = useSettingsJump((s) => s.open);
+  const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
@@ -258,6 +263,17 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {paletteOpen && (
         <Suspense fallback={null}>
           <Palette />
+        </Suspense>
+      )}
+      {/* Only over an open vault: the first-run screen has nothing to set yet. */}
+      {settingsOpen && ready && !choosing && !problem && (
+        <Suspense fallback={null}>
+          <SettingsWindow />
+        </Suspense>
+      )}
+      {switching && (
+        <Suspense fallback={null}>
+          <SwitchVault />
         </Suspense>
       )}
       {shortcutsOpen && (

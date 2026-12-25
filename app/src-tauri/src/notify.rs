@@ -39,11 +39,11 @@ impl Notice {
         match self {
             Notice::BackupFailing => (
                 "KastenFlow can't back up",
-                "Your notes are safe on this computer, but the backup isn't getting them. Open Settings, Backup to see why.".into(),
+                "Your notes are safe on this computer, but the backup isn't getting them. Open Settings, Backup and sync to see why.".into(),
             ),
             Notice::BackupFileFailing => (
                 "KastenFlow can't write the backup file",
-                "Your notes are safe on this computer. Open Settings, Backup to see why.".into(),
+                "Your notes are safe on this computer. Open Settings, Backup and sync to see why.".into(),
             ),
             Notice::BackupPublic => (
                 "KastenFlow paused the backup",

@@ -1,4 +1,4 @@
-// One agent's own settings, opened from its row in Settings → Agents: the
+// One agent's own settings, opened from its row in Settings → AI agents: the
 // program's path, the model and extra arguments. A lazy chunk: it is read only
 // when a person opens it. The permission mode is the app's and is shown, not
 // offered: every question an agent cannot settle comes back to the chat. A key
@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { agentPrefs, saveAgentPrefs } from "../../../chat/agents/client";
 import type { AgentInfo, AgentPrefs } from "../../../chat/agents/types";
 import { Button } from "../../../../ui/Button";
+import { useDraft } from "./drafts";
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const words = (text: string) => text.split(/\s+/).filter(Boolean);
@@ -20,6 +21,8 @@ export default function AgentPrefsForm({ id, label, onSaved }: { id: AgentInfo["
   const [extra, setExtra] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+
+  useDraft(saved !== null && (command !== saved.command || model !== saved.model || extra !== saved.extraArgs.join(" ")));
 
   const show = (prefs: AgentPrefs) => {
     setSaved(prefs);

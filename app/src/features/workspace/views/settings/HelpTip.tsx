@@ -35,6 +35,8 @@ export function HelpTip({ label, children }: { label: string; children: ReactNod
       onMouseLeave={() => setHover(false)}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open) return;
+        // The note closes, not the window it is in.
+        event.preventDefault();
         event.stopPropagation();
         setPinned(false);
         setHover(false);

@@ -60,9 +60,6 @@ export const NAV: readonly NavItem[] = [
   { id: "review", label: "Review", icon: "review", group: "tools", available: () => useReview.getState().proposals.length > 0 },
 ];
 
-/** Settings is in the menu of the vault's name, at the foot of the sidebar. */
-export const SETTINGS_NAV: NavItem = { id: "settings", label: "Settings", icon: "settings", group: "tools" };
-
 /** The tab a view's row opens: the Browser's row opens a browser tab, at its start page. */
 export const placeOfNav = (id: string): Place => (id === "browser" ? { view: "web" } : { view: id as ViewId });
 
@@ -85,7 +82,7 @@ export function availableNav(): NavItem[] {
 
 /** A view's entry, whether or not it is there to open: for its title. */
 export function findNav(id: ViewId): NavItem | undefined {
-  const own = NAV.find((n) => n.id === id) ?? (id === SETTINGS_NAV.id ? SETTINGS_NAV : undefined);
+  const own = NAV.find((n) => n.id === id);
   if (own || !id.startsWith("plugin:")) return own;
   const row = sidebarRows().find((r) => r.id === id);
   if (row) return row;

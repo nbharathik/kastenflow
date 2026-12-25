@@ -118,3 +118,18 @@ describe("a set saved with the window's layout", () => {
     expect(setsOfProject(sets, "nowhere")).toEqual([]);
   });
 });
+
+describe("sets saved while Settings was a view", () => {
+  const settings = { place: { view: "settings" }, pinned: false };
+  const tab = (path: string) => ({ place: page(path), pinned: false });
+
+  it("come back without it, the panes as they were", () => {
+    const [set] = readSets([{ name: "Work", tabs: [tab("a.md"), settings, tab("b.md")], layout: { panes: [{ tabs: [0], size: 2 }, { tabs: [1, 2] }] } }]);
+    expect(set!.tabs).toEqual([tab("a.md"), tab("b.md")]);
+    expect(set!.layout!.panes).toEqual([{ tabs: [0], size: 2 }, { tabs: [1] }]);
+  });
+
+  it("are gone when they held nothing else", () => {
+    expect(readSets([{ name: "Only", tabs: [settings] }])).toEqual([]);
+  });
+});

@@ -281,3 +281,13 @@
     opacity: 0.5;
   }
 }
+
+/* "Switch vault": the same choices in a dialog, which scrolls when the window is low. */
+.kasten-switch-vault {
+  width: min(100%, 820px);
+  overflow-y: auto;
+
+  & > div {
+    padding-block: 28px 32px;
+  }
+}
