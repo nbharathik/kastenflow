@@ -12,7 +12,7 @@ export function GroupHeading({ group, tagColors, onFold }: { group: Group; tagCo
       type="button"
       aria-expanded={!group.folded}
       onClick={() => onFold(group.key)}
-      className="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-14 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-14 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent"
     >
       <Icon name="chevron" className={`size-3.5 shrink-0 text-muted transition-transform ${group.folded ? "" : "rotate-90"}`} />
       {mode === "type" && <span aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: `var(--color-highlight-${kindColor(value)})` }} />}

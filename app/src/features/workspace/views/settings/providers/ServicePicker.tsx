@@ -9,7 +9,7 @@ export function ServicePicker({ value, onChange }: { value: PresetId; onChange(i
       {PRESETS.map((preset) => (
         <label key={preset.id} className="relative cursor-pointer">
           <input type="radio" name="provider-service" value={preset.id} checked={value === preset.id} onChange={() => onChange(preset.id)} className="peer sr-only" />
-          <span className="flex h-7 items-center rounded-md border border-line px-2.5 text-13 text-muted hover:bg-hover hover:text-ink peer-checked:border-accent/60 peer-checked:bg-accent/10 peer-checked:text-ink peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
+          <span className="flex h-7 items-center rounded-md border border-line px-2.5 text-13 text-muted hover:bg-hover hover:text-ink peer-checked:border-accent/60 peer-checked:bg-accent/10 peer-checked:text-ink peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
             {preset.label}
           </span>
         </label>
