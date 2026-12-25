@@ -91,7 +91,7 @@ describe("the Insert menu", () => {
       "Smart parts",
       "Insert gallery…",
       "New slide",
-      "Slide from another deck…",
+      "Slides from another deck…",
     ]);
     fireEvent.click(row(/^Smart parts/));
     // Each item says what it makes.

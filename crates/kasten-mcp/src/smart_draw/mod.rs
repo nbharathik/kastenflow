@@ -8,7 +8,8 @@
 //!   network, and the browser itself is started without one: no proxy, every
 //!   name and address resolved to nothing, no direct connections (`browser.rs`).
 //! - The answers are what the agent's own tools say (`answers.rs`), so the
-//!   page is told nothing the agent could not read. There is no way back to
+//!   page is told nothing the agent could not read; what is hidden from AI is
+//!   taken out before the picture, not after. There is no way back to
 //!   the vault: a change is refused inside the browser.
 //! - The browser keeps its own sandbox or does not start, works in an empty
 //!   folder that is removed afterwards, and is stopped at a time and a size.
@@ -115,7 +116,7 @@ fn passes(
         "event": "init",
         "pageId": note.meta.id,
         "theme": if look.dark { "dark" } else { "light" },
-        "settings": settings,
+        "settings": k.veil().clean(Value::Object(settings)),
     });
     if let Some(view) = view {
         init["view"] = json!(view);

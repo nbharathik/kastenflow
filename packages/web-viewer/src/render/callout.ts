@@ -32,7 +32,7 @@ export function calloutKind(kind: string): Callout {
   return { icon, label, tone };
 }
 
-const HEADER = /^\[!([A-Za-z][\w-]*)\]([+-]?)(?:[ \t]+(.*?))?[ \t]*$/;
+const HEADER = /^\[!([A-Za-z][\w-]*)\]([+-]?)(?:[ \t]+(.*))?$/;
 
 const hasBreak = (node: Md): boolean => node.type === "break" || (node.value ?? "").includes("\n") || (node.children ?? []).some(hasBreak);
 
@@ -67,8 +67,8 @@ export function calloutOf(quote: Md, src: string): CalloutParts | null {
   const start = first?.position?.start.offset;
   if (first?.type !== "paragraph" || start === undefined) return null;
   // The line as written decides, so an escaped `\[!note]` stays a quote.
-  const end = src.slice(start, start + 2000).search(/[\r\n]/);
-  const match = HEADER.exec(end < 0 ? src.slice(start, start + 2000) : src.slice(start, start + end));
+  const end = src.indexOf("\n", start);
+  const match = HEADER.exec(src.slice(start, end < 0 ? undefined : end).trimEnd());
   if (!match) return null;
   const body = afterFirstLine(first);
   if (body === undefined) return null;

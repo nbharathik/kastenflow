@@ -10,6 +10,7 @@ write, and make pages, slides and whiteboards. What it changes waits for you, or
 - [Write with AI in a page](#write-with-ai-in-a-page)
 - [Attach text, pictures and files](#attach-text-pictures-and-files)
 - [What happens to your notes](#what-happens-to-your-notes)
+- [Hide something from AI](#hide-something-from-ai)
 - [Long jobs](#long-jobs)
 - [Your chats and the archive](#your-chats-and-the-archive)
 - [When you switch pages](#when-you-switch-pages)
@@ -141,6 +142,34 @@ Under *Changes to your notes* in the model's panel you choose this for each chat
 Your [agent mode](agents.md#the-three-modes) comes first: under *Review everything* or *Autonomous* the first three make
 no difference. **Undo this chat's changes** in the chat's ••• menu takes back all that was applied. Everything is in
 History too, and pages you lock with **Lock for agents** are read-only to the AI.
+
+## Hide something from AI
+
+**Hide from AI**, in the menu of a page, a project, a deck, a whiteboard or a
+diagram, keeps it from every AI in KastenFlow: the chat, the AI actions,
+suggestions by meaning, and agents that connect over MCP. A small mark beside
+the title says so.
+
+- **What is inside goes with it.** A page hides its sub-pages, and a project
+  everything in it. The nearest choice wins, so you can show one page of a
+  hidden project with **Show to AI**.
+- **For an AI it is not there.** It is in no search, list, backlink, history or
+  digest. A page that links to it shows an AI only *hidden page 1* in the link's
+  place. When the AI writes that page back, your link is put back as it was.
+- **An agent cannot change it, move it or show it again.** Only you can, in any
+  mode, and trusting a session does not lift it.
+- **For you nothing changes.** You find, link and open it as ever.
+- **What it does not do.** It holds for what goes through KastenFlow. The files
+  stay ordinary files on your disk, so a program you let read the folder itself
+  (a coding assistant started inside it, say) can read them. It takes back
+  nothing an AI service was sent before you hid the page. Words you copied into
+  another page are that page's words, and a picture made of a slide shows what
+  is on the slide.
+
+### See what went out
+
+**What the AI saw**, in the chat's ••• menu, lists the pages and pieces that were sent in that chat, and to
+which service. The list is made from the chat itself, on your computer. In an older chat it may not be complete.
 
 ## Long jobs
 

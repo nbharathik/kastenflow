@@ -20,7 +20,9 @@
     "./slides-clip": "./src/editor/session/slides-clip.ts",
     "./text-prefs": "./src/text/prefs.ts",
     "./voice": "./src/voice/voice.ts",
-    "./use-kept": "./src/use-kept.ts"
+    "./use-kept": "./src/use-kept.ts",
+    "./export-kit": "./src/export-kit.ts",
+    "./languages": "./src/languages.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

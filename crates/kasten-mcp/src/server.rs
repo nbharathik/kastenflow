@@ -429,7 +429,8 @@ impl KastenServer {
         F: FnOnce(&Kasten) -> kasten_core::Result<T> + Send + 'static,
     {
         let kasten = Arc::clone(&self.kasten);
-        match tokio::task::spawn_blocking(move || work(&kasten)).await {
+        // With the eyes of an AI: what is hidden from it is not there.
+        match tokio::task::spawn_blocking(move || kasten.for_ai(|_| work(&kasten))).await {
             Ok(Ok(value)) => done(&value),
             Ok(Err(err)) => failed(err),
             Err(err) => failed(format!("The operation stopped: {err}")),
@@ -494,15 +495,20 @@ pub fn failed(message: impl std::fmt::Display) -> CallToolResult {
 
 #[tool_handler(router = self.answering())]
 impl ServerHandler for KastenServer {
-    /// Every tool is called through here: a client a person turned off gets nothing, and the vault is told what the others do.
+    /// Every tool is called through here: a client a person turned off gets nothing, the vault is told what the others
+    /// do, and `door` keeps what is hidden from AI.
     async fn call_tool(
         &self,
-        request: CallToolRequestParams,
+        mut request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let session = self.held(&context.extensions, &client_name(&context), false);
         if let Err(refused) = self.kasten.agent_may_read(&session.client) {
             return Ok(failed(refused).into());
+        }
+        match crate::door::asked_map(&self.kasten, &request.name, request.arguments.take()) {
+            Ok(arguments) => request.arguments = arguments,
+            Err(message) => return Ok(failed(message).into()),
         }
         let (name, args) = presence::meant(
             &request.name,
@@ -518,12 +524,16 @@ impl ServerHandler for KastenServer {
         })
         .await;
         let call = ToolCallContext::new(self, request, context);
-        let answer = self.answering().call(call).await?;
+        let answer = self.answering().call(call).await;
+        let answer = match answer {
+            Ok(answer) => answer,
+            failed => return crate::door::responded(&self.kasten, failed),
+        };
         if let Some(read) = page_in(&answer) {
             self.note(move |k| presence::has_read(k, &session, &name, &read))
                 .await;
         }
-        Ok(answer)
+        crate::door::responded(&self.kasten, Ok(answer))
     }
 
     async fn list_tools(
@@ -552,11 +562,10 @@ impl ServerHandler for KastenServer {
         context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
         self.may_read(&context)?;
-        crate::mcp_resources::read(
-            &request.uri,
-            self.kasten.smart_enabled_anywhere(),
-            &self.kasten,
-        )
+        let kasten = &self.kasten;
+        kasten.for_ai(|_| {
+            crate::mcp_resources::read(&request.uri, kasten.smart_enabled_anywhere(), kasten)
+        })
     }
 
     /// What the server itself offers to ask, then the skills in use: clients show them as commands.
@@ -577,7 +586,11 @@ impl ServerHandler for KastenServer {
         context: RequestContext<RoleServer>,
     ) -> Result<GetPromptResponse, ErrorData> {
         self.may_read(&context)?;
-        if let Some(own) = crate::organise_prompt::answer(&self.kasten, &request) {
+        // It names a project, so it is answered with the eyes of an AI too.
+        let own = self
+            .kasten
+            .for_ai(|_| crate::organise_prompt::answer(&self.kasten, &request));
+        if let Some(own) = own {
             return Ok(own.into());
         }
         Ok(crate::mcp_prompts::read(&request, &self.kasten)?.into())

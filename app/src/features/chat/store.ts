@@ -105,7 +105,7 @@ export interface ChatState {
   adopt(id: string): Promise<boolean>;
   /** Whether the message went. While the model works it is queued for its next
    * step; not without a provider, text, or while Stop is waited for. */
-  send(id: string, text: string, attachments?: SentAttachment[]): Promise<boolean>;
+  send(id: string, text: string, attachments?: SentAttachment[], from?: readonly string[]): Promise<boolean>;
   /** Sends what was written while offline, now that the connection is back. With `only`, that thread's, even when it was kept from an earlier run. */
   flushOffline(only?: string): Promise<void>;
   /** Removes what was written offline from a thread. */

@@ -108,6 +108,15 @@ fn the_point_is_one_sentence_and_never_long() {
     assert_eq!(first_sentence("One. Two."), "One.");
     assert_eq!(first_sentence("No stop"), "No stop");
     assert_eq!(
+        first_sentence("One [@key, p. 4]. Two."),
+        "One [@key, p. 4]."
+    );
+    let cited = format!(
+        "{} [@a-long-key, p. 4]. Two.",
+        "word ".repeat(39).trim_end()
+    );
+    assert!(first_sentence(&cited).ends_with("word…"));
+    assert_eq!(
         first_sentence("About 3.5 percent. Next."),
         "About 3.5 percent."
     );

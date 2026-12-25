@@ -178,9 +178,11 @@ interface Source {
   onAddExisting?(): void;
   onForms?(): void;
   onRenameTag?(): void;
+  /** What else can be done with the view as a whole. */
+  own?: readonly MenuEntry[];
 }
 
-export function moreItems({ view, schema, fields, total, sub, onChange, onAddExisting, onForms, onRenameTag }: Source): MenuEntry[] {
+export function moreItems({ view, schema, fields, total, sub, onChange, onAddExisting, onForms, onRenameTag, own }: Source): MenuEntry[] {
   const kind: MenuEntry[] =
     view.type === "kanban"
       ? boardItems(view, schema, onChange)
@@ -204,6 +206,7 @@ export function moreItems({ view, schema, fields, total, sub, onChange, onAddExi
     ...(onAddExisting ? [{ label: "Add existing pages…", icon: icon("list-plus"), onSelect: onAddExisting }] : []),
     ...(onForms ? [{ label: "Forms…", icon: icon("todo"), onSelect: onForms }] : []),
     ...(onRenameTag ? [{ label: "Rename or merge this tag…", icon: icon("edit"), onSelect: onRenameTag }] : []),
+    ...(own ? ["divider" as const, ...own] : []),
     { heading: `${total.toLocaleString()} ${total === 1 ? "page" : "pages"}` },
   ];
 }

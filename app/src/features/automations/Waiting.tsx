@@ -16,7 +16,6 @@ export function Waiting() {
     <p className="kasten-auto-waiting">
       <Icon name="zap" className="size-[14px] text-faint" />
       <span>{waitingWords(waiting.map((one) => one.title))}</span>
-      <span aria-hidden="true">·</span>
       <button type="button" onClick={() => openAutomation(waiting.length === 1 ? waiting[0]!.path : undefined)}>
         Look
       </button>

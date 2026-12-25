@@ -248,3 +248,60 @@ fn catches_up_a_few_batches_at_a_time() {
     assert_eq!(status.done, status.total);
     assert_eq!(asked.lock().unwrap().len(), before);
 }
+
+#[test]
+fn a_hidden_note_is_never_sent_nor_found_and_its_vector_is_forgotten() {
+    use kasten_core::Instant;
+    use kasten_core::history::Actor;
+    let v = vault();
+    let zettel = "library/zettelkasten-method.md";
+    let hide = |path: &str| {
+        v.kasten
+            .set_hidden_from_ai(&Actor::Human, path, Some(true), Instant::now())
+            .unwrap()
+    };
+    // The page this one links is hidden before anything is sent.
+    hide("projects/photo-organiser/cards/duplicate-score-for-photos.md");
+    let (base, asked) = server(embeddings);
+    let (embedder, stop) = (embedder(&base), AtomicBool::new(false));
+    let first = block_on(make_all(&v.kasten, &embedder, &stop, |_| {})).unwrap();
+    assert_eq!(first.done, first.total);
+    let sent = |from: usize| {
+        let all = asked.lock().unwrap();
+        all[from..]
+            .iter()
+            .map(|(_, body)| body.to_string())
+            .collect::<String>()
+    };
+    assert!(sent(0).contains("Zettelkasten method"));
+    assert!(!sent(0).contains("Duplicate score for photos") && sent(0).contains("[[hidden page"));
+    hide(zettel);
+    let before = asked.lock().unwrap().len();
+    let near = block_on(search(
+        &v.kasten,
+        &embedder,
+        "garden of [[Zettelkasten method]]",
+        100,
+    ))
+    .unwrap();
+    assert!(
+        !near.is_empty() && near.iter().all(|n| n.path != zettel),
+        "{near:?}"
+    );
+    let second = block_on(make_all(&v.kasten, &embedder, &stop, |_| {})).unwrap();
+    assert_eq!(
+        (second.done, second.total),
+        (first.total - 1, first.total - 1)
+    );
+    assert!(
+        !sent(before).contains("Zettelkasten method"),
+        "{}",
+        sent(before)
+    );
+    // Its old vector went, so it is not used when nobody looks as an AI either.
+    let left = v
+        .kasten
+        .nearest(&embedder.model, &[1.0, 1.0, 1.0], 1_000)
+        .unwrap();
+    assert!(left.iter().all(|n| n.path != zettel));
+}

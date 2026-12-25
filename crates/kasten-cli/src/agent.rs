@@ -5,9 +5,10 @@
 //! brings things in is the person's to do.
 
 use std::io::Read;
-use std::path::Component;
+use std::path::{Component, PathBuf};
 
 use kasten_core::agent::{Session, Via, same_agent, terminal_session};
+use kasten_core::guard::{COPY_OF_ENV, SESSION_ENV, adopted, only_watched};
 use kasten_core::{Instant, Kasten};
 use kasten_mcp::tools::{Called, ToolSpec, Writes, call_full, knows_skills, specs};
 use kasten_mcp::{is_session_id, presence, session_of};
@@ -148,8 +149,27 @@ fn capture(name: &str, args: &Args) -> Outcome {
     )
 }
 
+/// In the app's terminal an agent works in the vault it was started in. One in a copy must not write in the vault itself.
+fn stays_in_its_vault(args: &Args) -> Result<(), String> {
+    if variable(SESSION_ENV).is_none() {
+        return Ok(());
+    }
+    let real = |path: PathBuf| path.canonicalize().unwrap_or(path);
+    let asked = real(args.vault()?);
+    let own = variable("KASTEN_VAULT").map(|path| real(path.into()));
+    let original = variable(COPY_OF_ENV).map(|path| real(path.into()));
+    if own.is_some_and(|own| own != asked) || original.is_some_and(|original| original == asked) {
+        return Err(
+            "This terminal's agent works in one vault, and that is another one. Leave out --vault"
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
+
 /// The vault, when agents may write in it: one that keeps no history could not take their changes back.
 fn vault(args: &Args) -> Result<Kasten, String> {
+    stays_in_its_vault(args)?;
     let kasten = open(args)?;
     if kasten.has_history() {
         return Ok(kasten);
@@ -161,8 +181,17 @@ fn vault(args: &Args) -> Result<Kasten, String> {
 }
 
 /// The session the agent works in: the one it was given (`KASTEN_SESSION`), else its own of a moment ago.
+/// A session the app does not know, or one that is over, is not taken at its word: while the app watches one session of
+/// this agent, that one it is, or the change would be missing from what the person can undo there.
 fn session(kasten: &Kasten, name: &str) -> Result<Session, String> {
-    if let Some(id) = variable("KASTEN_SESSION").filter(|id| is_session_id(id)) {
+    let given = variable(SESSION_ENV);
+    if given.is_some()
+        && adopted(kasten.root(), given.as_deref()).is_none()
+        && let Some(watched) = only_watched(kasten.root(), name)
+    {
+        return Ok(watched);
+    }
+    if let Some(id) = given.filter(|id| is_session_id(id)) {
         return Ok(session_of(kasten, name, Some(&id)));
     }
     let (session, new) =

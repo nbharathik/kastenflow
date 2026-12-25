@@ -1,0 +1,25 @@
+/* "What the AI saw": the list scrolls, the title and Close stay. */
+.ui-modal.kasten-saw {
+  width: min(100%, 680px);
+  overflow: hidden;
+}
+
+.kasten-saw-lead {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-13);
+}
+
+.kasten-saw-rows {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.kasten-saw-hidden {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-end: 4px;
+  color: var(--color-ink);
+  vertical-align: bottom;
+}

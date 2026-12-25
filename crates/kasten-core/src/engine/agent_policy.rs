@@ -10,7 +10,7 @@ use super::boards::project_of;
 use super::{Change, Kasten};
 use crate::agent::{AgentOp, Session};
 use crate::config::{CONFIG_PATH, Config};
-use crate::config_keys::AgentMode;
+use crate::config_keys::{AgentMode, Extra};
 use crate::error::{Error, Result};
 use crate::history::Actor;
 use crate::policy::{self, AUTONOMOUS_APPROVER, AgentPolicy, Commit, Decision};
@@ -143,6 +143,19 @@ impl Drop for AutonomousScope<'_> {
     }
 }
 
+/// The choices that hide something in the project `old`, for the same things in `new`, but those `new` has.
+fn hidden_as(choices: &Extra, old: &str, new: &str) -> Extra {
+    let (from, to) = (format!("projects/{old}/"), format!("projects/{new}/"));
+    choices
+        .iter()
+        .filter(|(_, hidden)| **hidden != Value::Bool(false))
+        .filter_map(|(path, hidden)| {
+            let path = format!("{to}{}", path.strip_prefix(&from)?);
+            (choices.get(&path) != Some(hidden)).then(|| (path, hidden.clone()))
+        })
+        .collect()
+}
+
 impl Kasten {
     /// The mode that holds for a write to `project` (none: the library) at
     /// `now`. Autonomous work is only allowed where it can be undone, so a
@@ -172,6 +185,9 @@ impl Kasten {
     pub fn decide(&self, session: &Session, op: &AgentOp, now: Instant) -> Result<Decision> {
         // What a person said of this agent comes before anything else.
         if let Err(err) = self.agent_may_write(&session.client) {
+            return Ok(Decision::Refuse(err));
+        }
+        if let Err(err) = self.refuse_hidden(session, op) {
             return Ok(Decision::Refuse(err));
         }
         // A batch is decided as a whole: one refusal refuses it, one change
@@ -396,9 +412,12 @@ impl Kasten {
                 .flatten()
                 .min_by_key(|mode| rank(*mode))
                 .filter(|mode| *mode != AgentMode::Autonomous);
-            if mode(new) == wanted {
+            // What was hidden from AI in the project (a deck, a folder) stays hidden.
+            let hidden = hidden_as(&agents.hidden, old, new);
+            if mode(new) == wanted && hidden.is_empty() {
                 return None;
             }
+            agents.hidden.extend(hidden);
             match wanted {
                 Some(_) => agents.projects.entry(new.to_owned()).or_default().mode = wanted,
                 None => {

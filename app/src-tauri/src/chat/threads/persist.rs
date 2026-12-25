@@ -18,7 +18,7 @@ use crate::chat::model::Used;
 use crate::chat::plan::PlanItem;
 use crate::chat::store::{MAX_UI_BYTES, Record, Status, Store, Unloaded, VERSION, title_from};
 use crate::chat::turn::changes_info;
-use crate::chat::{CLIENT, ChangesInfo, ChatRequest, WriteMode};
+use crate::chat::{CLIENT, ChangesInfo, ChatRequest, WriteMode, veil};
 
 /// The longest title kept.
 const TITLE: usize = 80;
@@ -133,6 +133,10 @@ fn rebuilt(record: Record, kasten: &Kasten, files: Option<&Arc<Attachments>>) ->
                 .unwrap_or_else(|| ulid_at(now.millis));
             ChangeSet::new(id, &record.session.id, &record.session.client, now.millis)
         });
+    veil::stale_numbers(&mut messages);
+    for waiting in &mut queue {
+        veil::stale_numbers(std::slice::from_mut(&mut waiting.message));
+    }
     let mut thread = new_thread(now, &record.day, record.system);
     thread.session = record.session;
     thread.messages = messages;
@@ -158,6 +162,13 @@ fn rebuilt(record: Record, kasten: &Kasten, files: Option<&Arc<Attachments>>) ->
     thread.ui = record.ui;
     thread.attachments = record.attachments.into_iter().collect();
     thread
+}
+
+impl Chats {
+    /// What the window saved of the chat.
+    pub(super) fn screen(&self, chat: &str) -> Option<Value> {
+        self.lock().threads.get(chat).and_then(|t| t.ui.clone())
+    }
 }
 
 /// A record for a chat that has only a screen so far.

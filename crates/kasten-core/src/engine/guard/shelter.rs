@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use super::super::Kasten;
 use crate::error::Result;
 use crate::history::History;
+use crate::time::Instant;
 
 /// While an agent works, the history is held anew this often, whatever it holds.
 const EVERY_MS: u64 = 60_000;
@@ -61,7 +62,8 @@ impl Kasten {
             return Ok(false);
         }
         self.lock.hold(|| {
-            let back = self.history_from_shelter()?;
+            // Also what no file tells of, as a reset that leaves the files alone.
+            let back = self.history_from_shelter()? | history.guard_mend()?;
             if back {
                 // What the held history does not have yet is taken in soon.
                 let mut state = self.state();
@@ -73,8 +75,8 @@ impl Kasten {
         })
     }
 
-    /// Brings the history back when an agent deleted it, and says
-    /// whether it had to. With the write lock held.
+    /// Brings the history back when an agent deleted it or put another in
+    /// its place, and says whether it had to. The other one is set aside, not deleted. With the write lock held.
     pub(in crate::engine) fn history_from_shelter(&self) -> Result<bool> {
         let shelter = {
             let state = self.state();
@@ -86,7 +88,15 @@ impl Kasten {
         let Some(shelter) = shelter else {
             return Ok(false);
         };
-        if crate::history::bring_back(self.root(), &shelter.dir)? {
+        let Some(history) = self.history.get() else {
+            return Ok(false);
+        };
+        let gone = crate::history::is_gone(&self.root().join(".git")) || history.guard_lost();
+        if gone && !crate::history::is_gone(&shelter.dir) {
+            history.replace(|| {
+                crate::history::take_the_place(self.root(), &shelter.dir, Instant::now())
+            })?;
+            history.guard_anew(true)?;
             let live: Vec<String> = self.state().guards.iter().map(|s| s.id.clone()).collect();
             for id in live {
                 self.change_guard_session(&id, |s| s.history_mended += 1)?;
@@ -100,12 +110,16 @@ impl Kasten {
     /// deleted is put back in its place, and opened.
     pub(super) fn history_after_a_crash(&self) -> Result<()> {
         let shelter = self.state().shelter.clone();
-        if let Some(shelter) = shelter
+        if let Some(shelter) = &shelter
             && self
                 .lock
                 .hold(|| crate::history::bring_back(self.root(), &shelter.dir))?
         {
             self.start_history()?;
+        }
+        // The branch may have been moved back too, with nobody there to see it.
+        if let (Some(shelter), Some(history)) = (&shelter, self.history.get()) {
+            history.guard_from(&shelter.dir);
         }
         Ok(())
     }

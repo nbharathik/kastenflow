@@ -68,6 +68,10 @@ const COMMANDS: &[(&str, &str)] = &[
         "lift a session's soft limits: {cmd} trust ID [--minutes 60]",
     ),
     (
+        "stop-trusting",
+        "hold a trusted session to the limits again: {cmd} stop-trusting ID",
+    ),
+    (
         "tools",
         "for agents: the tools there are, or the ones for a task: {cmd} tools [WORDS]",
     ),
@@ -179,6 +183,7 @@ pub fn run_with(program: &'static str, raw: Vec<String>) -> ExitCode {
         "accept" => agents::accept(&args),
         "reject" => agents::reject(&args),
         "trust" => agents::trust(&args),
+        "stop-trusting" => agents::stop_trusting(&args),
         "tools" => agent::tools(&args, agent.as_deref()),
         "tool" => agent::tool(&args, agent),
         "backup-file" => backup::backup_file(&args),

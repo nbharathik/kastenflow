@@ -9,8 +9,9 @@ use crate::error::Result;
 use crate::links::{Directory, Place, Resolution, path_key, title_key};
 use crate::note::NoteMeta;
 use crate::search::{Backlink, DayMention};
+use crate::veil::scope;
 
-pub(super) const META_COLUMNS: &str = "n.path, n.id, n.title, n.kind, n.icon, n.cover, n.parent, n.project, n.tags, n.modified, n.created, n.updated, n.excerpt, n.words, n.props, n.locked, n.children_order, n.opens";
+pub(super) const META_COLUMNS: &str = "n.path, n.id, n.title, n.kind, n.icon, n.cover, n.parent, n.project, n.tags, n.modified, n.created, n.updated, n.excerpt, n.words, n.props, n.locked, n.children_order, n.hidden, n.opens";
 
 pub(super) fn meta_of(row: &Row) -> rusqlite::Result<NoteMeta> {
     let tags: String = row.get(8)?;
@@ -33,8 +34,9 @@ pub(super) fn meta_of(row: &Row) -> rusqlite::Result<NoteMeta> {
         words: row.get(13)?,
         props: serde_json::from_str(&props).unwrap_or_else(|_| serde_json::json!({})),
         locked: row.get(15)?,
-        opens: row.get(17)?,
+        opens: row.get(18)?,
         children_order: serde_json::from_str(&children_order).unwrap_or_default(),
+        hidden_from_ai: row.get(17)?,
     })
 }
 
@@ -66,13 +68,40 @@ pub(super) fn phrase(title: &str) -> Option<String> {
 }
 
 impl Index {
+    /// Every note with its own choice to be hidden from AI, whoever looks.
+    pub(crate) fn veiled_pages(&self) -> Result<Vec<crate::veil::Page>> {
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT path, id, title, parent, hidden FROM notes ORDER BY path")?;
+        let rows = stmt.query_map([], |r| {
+            Ok(crate::veil::Page {
+                path: r.get(0)?,
+                id: r.get(1)?,
+                title: r.get(2)?,
+                parent: r.get(3)?,
+                hidden: r.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Whether any note is hidden from AI by its own choice.
+    pub(crate) fn any_hidden(&self) -> Result<bool> {
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT EXISTS (SELECT 1 FROM notes WHERE hidden = 1)")?;
+        Ok(stmt.query_row([], |r| r.get(0))?)
+    }
+
     /// Every note, sorted by path.
     pub fn notes(&self) -> Result<Vec<NoteMeta>> {
         let mut stmt = self.conn.prepare_cached(&format!(
             "SELECT {META_COLUMNS} FROM notes n ORDER BY n.path"
         ))?;
         let rows = stmt.query_map([], meta_of)?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut found: Vec<_> = rows.collect::<std::result::Result<_, _>>()?;
+        scope::sift(&mut found, |each| &each.path);
+        Ok(found)
     }
 
     /// One note's metadata.
@@ -81,7 +110,8 @@ impl Index {
             "SELECT {META_COLUMNS} FROM notes n WHERE n.path = ?1"
         ))?;
         let mut rows = stmt.query_map([path], meta_of)?;
-        Ok(rows.next().transpose()?)
+        let found = rows.next().transpose()?;
+        Ok(found.filter(|note| !scope::hidden(&note.path)))
     }
 
     /// Paths of notes with this title (ignoring case), templates last and
@@ -91,14 +121,19 @@ impl Index {
             "SELECT path FROM notes WHERE title_key = ?1 AND kind != 'automation' ORDER BY kind = 'template', path",
         )?;
         let rows = stmt.query_map([title.trim().to_lowercase()], |r| r.get(0))?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut found: Vec<String> = rows.collect::<std::result::Result<_, _>>()?;
+        scope::sift(&mut found, |each| each);
+        Ok(found)
     }
 
     pub fn by_id(&self, id: &str) -> Result<Option<String>> {
         Ok(self
             .conn
-            .query_row("SELECT path FROM notes WHERE id = ?1", [id], |r| r.get(0))
-            .ok())
+            .query_row("SELECT path FROM notes WHERE id = ?1", [id], |r| {
+                r.get::<_, String>(0)
+            })
+            .ok()
+            .filter(|path| !scope::hidden(path)))
     }
 
     /// How many notes carry this id (more than one in a vault whose files
@@ -118,7 +153,9 @@ impl Index {
             "SELECT {META_COLUMNS} FROM notes n WHERE n.url_key = ?1 AND n.kind NOT IN ('template', 'ai-action', 'automation') ORDER BY COALESCE(n.created, ''), n.path"
         ))?;
         let rows = stmt.query_map([key], meta_of)?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut found: Vec<_> = rows.collect::<std::result::Result<_, _>>()?;
+        scope::sift(&mut found, |each| &each.path);
+        Ok(found)
     }
 
     /// Notes with this title, templates aside.
@@ -127,7 +164,9 @@ impl Index {
             "SELECT {META_COLUMNS} FROM notes n WHERE n.title_key = ?1 AND n.kind NOT IN ('template', 'ai-action', 'automation') ORDER BY n.path"
         ))?;
         let rows = stmt.query_map([title.trim().to_lowercase()], meta_of)?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut found: Vec<_> = rows.collect::<std::result::Result<_, _>>()?;
+        scope::sift(&mut found, |each| &each.path);
+        Ok(found)
     }
 
     /// Notes whose links go to the note at `path`, newest first, one row
@@ -189,7 +228,10 @@ impl Index {
                     Resolution::Ambiguous(among) => among.iter().any(|n| n.path == note.path),
                     Resolution::Missing => false,
                 };
-            if reaches && !out.iter().any(|b| b.path == backlink.path) {
+            if reaches
+                && !scope::hidden(&backlink.path)
+                && !out.iter().any(|b| b.path == backlink.path)
+            {
                 out.push(backlink);
             }
         }
@@ -224,7 +266,7 @@ impl Index {
         let mut out = Vec::new();
         for row in rows {
             let row = row?;
-            if seen.insert((row.day.clone(), row.path.clone())) {
+            if !scope::hidden(&row.path) && seen.insert((row.day.clone(), row.path.clone())) {
                 out.push(row);
             }
         }
@@ -252,16 +294,36 @@ impl Index {
                 snippet: r.get(3)?,
             })
         })?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut found: Vec<_> = rows.collect::<std::result::Result<_, _>>()?;
+        scope::sift(&mut found, |each| &each.path);
+        Ok(found)
     }
 
-    /// Paths of notes with a link to `title`.
+    /// Paths of notes with a link to `title`, in their text or a property.
     pub fn linking(&self, title: &str) -> Result<Vec<String>> {
+        let key = title.trim().to_lowercase();
         let mut stmt = self.conn.prepare_cached(
             "SELECT DISTINCT n.path FROM links l JOIN notes n ON n.num = l.num WHERE l.target = ?1",
         )?;
-        let rows = stmt.query_map([title.trim().to_lowercase()], |r| r.get(0))?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let rows = stmt.query_map([&key], |r| r.get(0))?;
+        let mut out = rows.collect::<std::result::Result<Vec<String>, _>>()?;
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT path, props FROM notes WHERE instr(props, '[[') > 0")?;
+        let mut rows = stmt.query([])?;
+        while let Some(row) = rows.next()? {
+            let props: String = row.get(1)?;
+            if serde_json::from_str(&props)
+                .is_ok_and(|props| crate::links::relations::names(&props, &key))
+            {
+                let path = row.get(0)?;
+                if !out.contains(&path) {
+                    out.push(path);
+                }
+            }
+        }
+        scope::sift(&mut out, |each| each);
+        Ok(out)
     }
 
     /// Every to-do outside templates, by note and line.
@@ -282,7 +344,9 @@ impl Index {
                 at: r.get(7)?,
             })
         })?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut found: Vec<_> = rows.collect::<std::result::Result<_, _>>()?;
+        scope::sift(&mut found, |each| &each.path);
+        Ok(found)
     }
 
     /// The path and title of every note but templates and actions, by path.
@@ -300,7 +364,9 @@ impl Index {
             "SELECT n.path, l.links FROM (SELECT num, count(*) AS links FROM links GROUP BY num) l JOIN notes n ON n.num = l.num",
         )?;
         let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
-        Ok(rows.collect::<std::result::Result<_, _>>()?)
+        let mut found: Vec<(String, u32)> = rows.collect::<std::result::Result<_, _>>()?;
+        scope::sift(&mut found, |(path, _)| path);
+        Ok(found)
     }
 
     /// How many notes link to each title, by lowercase title.
