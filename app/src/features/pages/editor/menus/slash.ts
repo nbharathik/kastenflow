@@ -8,7 +8,6 @@ import { Plugin, PluginKey, TextSelection, type Command, type EditorState, type 
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 
-import { openAi } from "../ai/ai";
 import { composing } from "../ui/ime";
 import { Popover, type MenuSection } from "../ui/popover";
 import { writtenRect } from "../ui/written";
@@ -24,6 +23,8 @@ import { startAnimation } from "./animate";
 import { askForBlock } from "../widgets/ask-place";
 import { insertWidget } from "../widgets/insert";
 import { colorBlocks, insertBlock } from "./block-ops";
+import { askFromCursor } from "../ai/ask-here";
+import { readActions, withActions } from "./ai-choices";
 import { goesOn, matchChoices, projectChoices, slashChoices, type Choice } from "./catalog";
 import { startCitePick } from "../cite/cite-pick";
 import { startDeckPick } from "./deck-pick";
@@ -104,7 +105,11 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
   }
   if (action.type === "ai") {
     const { action: asked } = action;
-    return (_state, _dispatch, view) => Boolean(view && openAi(view, asked));
+    return (_state, _dispatch, view) => Boolean(view && askFromCursor(view, { kind: asked }));
+  }
+  if (action.type === "ai-action") {
+    const { action: picked } = action;
+    return (_state, _dispatch, view) => Boolean(view && askFromCursor(view, { kind: "action", action: picked }));
   }
   if (action.type === "template") {
     return () => {
@@ -169,7 +174,10 @@ export function choiceCommand(choice: Choice, ctx: Ctx): Command {
 }
 
 /** What the menu has on this page: with the views of its project, when it is in one. */
-const choicesOf = (ctx: Ctx): Choice[] => [...slashChoices(), ...projectChoices(linksOf(ctx).projectViews?.() ?? [])];
+const choicesOf = (ctx: Ctx): Choice[] => {
+  const views = linksOf(ctx).projectViews?.() ?? [];
+  return [...withActions(slashChoices(), views.length > 0), ...projectChoices(views)];
+};
 
 /** What the page can take where the menu is open. */
 interface Offers {
@@ -215,22 +223,35 @@ class SlashMenuView {
       this.hide();
       return;
     }
-    // Filling from a template needs an empty page: nothing but the "/query".
-    const templates = templatePickerOf(this.ctx) !== null && onlySlash(this.view.state);
-    const nested = inColumn(this.view.state.doc, this.view.state.selection.from);
-    const offers = { templates, nested, animations: takesAnimations(this.view), asks: linksOf(this.ctx).canAskForBlock?.() ?? false };
+    const offers = this.offers();
     if (!this.popover) {
       this.popover = new Popover(sections(query, this.pick, choicesOf(this.ctx), offers), {
         anchor: () => writtenRect(this.view, slashKey.getState(this.view.state)?.from),
         label: "Insert block",
         onClose: () => this.onPopoverClosed(),
       });
+      this.readActions();
     } else if (query !== this.query) {
       this.popover.setSections(sections(query, this.pick, choicesOf(this.ctx), offers));
     } else {
       this.popover.position();
     }
     this.query = query;
+  }
+
+  private offers(): Offers {
+    // Filling from a template needs an empty page: nothing but the "/query".
+    const templates = templatePickerOf(this.ctx) !== null && onlySlash(this.view.state);
+    const nested = inColumn(this.view.state.doc, this.view.state.selection.from);
+    return { templates, nested, animations: takesAnimations(this.view), asks: linksOf(this.ctx).canAskForBlock?.() ?? false };
+  }
+
+  /** The AI actions are read each time, so one just kept is here; the menu has those of last time until then. */
+  private readActions(): void {
+    void readActions().then((changed) => {
+      if (!changed || !this.popover || this.query === null) return;
+      this.popover.setSections(sections(this.query, this.pick, choicesOf(this.ctx), this.offers()), true);
+    });
   }
 
   /** Keys typed in the editor while the menu is open. */

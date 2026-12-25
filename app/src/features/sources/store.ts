@@ -10,7 +10,9 @@ import { isoDay } from "../../lib/dates";
 import type { PageHighlights } from "../../lib/vault/annotation-types";
 import type { Highlight, HighlightEdit, NewHighlight, NoteFile, SourceChapter, SourceHighlights, SourceInfo, SourceNotes } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
-import type { Say } from "../workspace/undo";
+import { remember, type Say } from "../workspace/undo";
+import { isPagePath } from "../../lib/vault/note-name";
+import { brief } from "../annotations/brief";
 
 interface SourcesState {
   /** Every PDF in sources/, by title; null until read. */
@@ -135,6 +137,24 @@ export const useSources = create<SourcesState>()((set, get) => {
     return kept;
   }
 
+  /** Ctrl+Z takes back the passage just highlighted. One written on or made a card since has become the person's own. */
+  const made = (source: string, parts: readonly Highlight[] | null): Highlight | null => {
+    const first = parts?.[0];
+    if (!first) return null;
+    const now = () => partsOf(get().highlights[source] ?? [], first.id)[0];
+    let gone = parts;
+    remember(`Highlighted “${brief(first.text, 40)}”`, {
+      run: () => {
+        gone = partsOf(get().highlights[source] ?? [], first.id);
+        return get().remove(source, first.id, true);
+      },
+      fits: () => now()?.comment === first.comment && now()?.cardId === first.cardId,
+      again: () => get().putBack(source, gone),
+      fitsAgain: () => !now(),
+    });
+    return first;
+  };
+
   return {
     list: null,
     highlights: {},
@@ -175,12 +195,12 @@ export const useSources = create<SourcesState>()((set, get) => {
     },
 
     async add(source, highlight) {
-      return (await keep(source, [highlight], false, async (c) => [await c.addHighlight(source, highlight)]))?.[0] ?? null;
+      return made(source, await keep(source, [highlight], false, async (c) => [await c.addHighlight(source, highlight)]));
     },
 
     async addParts(source, parts) {
       if (parts.length < 2) return parts[0] ? get().add(source, parts[0]) : null;
-      return (await keep(source, parts, true, (c) => c.addHighlights(source, [...parts], true)))?.[0] ?? null;
+      return made(source, await keep(source, parts, true, (c) => c.addHighlights(source, [...parts], true)));
     },
 
     async addMany(source, highlights) {
@@ -247,7 +267,7 @@ export const useSources = create<SourcesState>()((set, get) => {
 
     async card(source, id) {
       // Words of a page kept from the web are dragged onto a board the same way.
-      if (source.endsWith(".md")) return (await import("../annotations/page-marks")).markCard(source, id);
+      if (isPagePath(source)) return (await import("../annotations/page-marks")).markCard(source, id);
       const note = await attempt("The card was not made", async (c) => {
         const saved = await savedId(partsOf(get().highlights[source] ?? [], id).map(rootOf)[0] ?? id);
         return saved === null ? null : { root: saved, file: await c.highlightCard(source, saved, isoDay(new Date())) };

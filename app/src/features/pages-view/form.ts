@@ -14,6 +14,7 @@
 // changes: every other byte, a setting this app does not know included, stays.
 
 import { changeSettings, commentJson, readSettings, type Settings } from "./settings";
+import { withoutPageEnding } from "../../lib/vault/note-name";
 
 export type { Settings } from "./settings";
 
@@ -152,7 +153,7 @@ export function readForm(source: string): PagesForm | null {
 }
 
 /** What two links to the same page have in common, whatever their words, heading and capitals. */
-export const targetKey = (inner: string): string => linkOf(inner).target.toLowerCase().replace(/\.md$/, "");
+export const targetKey = (inner: string): string => withoutPageEnding(linkOf(inner).target.toLowerCase());
 
 /** A link fit to stand between `[[` and `]]`. */
 const fit = (inner: string) => inner.replace(/[[\]]/g, "").replace(/\s*[\r\n]+\s*/g, " ").trim();

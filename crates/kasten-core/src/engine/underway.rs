@@ -5,11 +5,16 @@ use super::{Kasten, Revision};
 use crate::history::{Actor, History};
 use crate::underway::Underway;
 
+/// The op of a board batch that makes or takes back notes.
+pub(super) const TURNS_NOTES: &str = "board_notes";
+
 impl Kasten {
     /// Notes the change `actor` is about to make by `op`: an agent's, and any
-    /// batch. A person's own typing is not: what they wrote is never put back.
+    /// batch, and stickies that become notes or notes that become stickies:
+    /// cut short, the words would be in neither place, or in both. A person's
+    /// own typing is not: what they wrote is never put back.
     pub(super) fn note_change(&self, actor: &Actor, op: &str) -> Option<Underway> {
-        if !actor.is_agent() && op != "batch" {
+        if !actor.is_agent() && op != "batch" && op != TURNS_NOTES {
             return None;
         }
         let head = self.history.get().and_then(History::head);

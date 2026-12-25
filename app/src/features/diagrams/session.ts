@@ -10,12 +10,13 @@
 // It knows nothing of React or the frame: the component hands it the editor's
 // messages and the way to post one, so it is tested against a stub.
 
+import type { ThingPlace } from "../../lib/vault/types";
 import { useWorkspace } from "../workspace/store";
 import { ExportQueue, type Exported } from "./export-queue";
 import { keepChange, land, leaveUnsaved, retryAfter, takeChange, tellLanded, type Landed } from "./left-unsaved";
 import { titleOfPath } from "./names";
 import { prettyXml } from "./pretty-xml";
-import { bytesOfDataUri, configure, exportPicture, exportPng, layoutDiagram, load, showTemplates, textOfDataUri, type EditorAction, type EditorEvent, type LayoutPreset } from "./protocol";
+import { bytesOfDataUri, configure, exportPicture, exportPng, layoutDiagram, load, showTemplates, textOfDataUri, turnPage, viewPlace, type EditorAction, type EditorEvent, type LayoutPreset } from "./protocol";
 import type { EditorStatus, SessionOptions } from "./session-options";
 
 export type { EditorStatus } from "./session-options";
@@ -32,6 +33,8 @@ export class DrawioSession {
   /** The latest source the editor sent, saved or not. */
   latest: string;
   ready = false;
+  /** A place to bring into view; `turned` once the editor was sent to its page. */
+  private wanted: { place: ThingPlace; turned: boolean } | null = null;
 
   private readonly o: Required<Pick<SessionOptions, "saveAfterMs" | "pictureAfterMs" | "exportWaitMs" | "silentAfterMs">> & SessionOptions;
   private pending: string | null = null;
@@ -104,12 +107,32 @@ export class DrawioSession {
     this.o.onStatus?.(status);
   }
 
+  /** Brings a place into view once the editor can. It answers with the page it is on, and is turned to the right one when that is another. */
+  show(place: ThingPlace): void {
+    this.wanted = { place, turned: false };
+    if (this.ready) this.o.post(viewPlace(place));
+  }
+
+  private shownOn(page: number): void {
+    const { wanted } = this;
+    this.wanted = null;
+    if (!wanted || wanted.turned || page === wanted.place.page) return;
+    // Turned once: a page that was taken away since is not looked for again.
+    this.wanted = { ...wanted, turned: true };
+    const by = wanted.place.page > page ? 1 : -1;
+    for (let at = page; at !== wanted.place.page; at += by) this.o.post(turnPage(by));
+    this.o.post(viewPlace(wanted.place));
+  }
+
   /** One message from the editor. */
   handle(event: EditorEvent | null): void {
     if (!event || this.done) return;
     switch (event.event) {
       case "configure":
         this.o.post(configure());
+        break;
+      case "viewbox":
+        this.shownOn(event.page);
         break;
       case "init":
         this.o.post(load(this.latest, this.o.dark, { autosave: this.editing }));
@@ -120,6 +143,7 @@ export class DrawioSession {
         this.ready = true;
         this.stopListening();
         this.status({ kind: "ready" });
+        if (this.wanted) this.o.post(viewPlace(this.wanted.place));
         if (this.kept && this.failures === 0 && this.pending !== null) {
           useWorkspace.getState().toast(`The last change to “${titleOfPath(this.path)}”, which could not be saved before, was put back`);
           this.changed(this.pending);

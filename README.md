@@ -18,7 +18,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.webp">
-  <img alt="KastenFlow's Home, with what you worked on last" src="docs/screenshots/home.webp">
+  <img alt="KastenFlow's Home, with what to go on with, what needs an answer and the projects" src="docs/screenshots/home.webp">
 </picture>
 
 KastenFlow is for people who read, think and then have to explain it. It runs on Windows, macOS and Linux, works offline and needs no account.
@@ -79,7 +79,7 @@ AI is optional. There is a chat in the app, and Claude Code and Codex can run in
 claude mcp add --scope user kasten -- kasten-app --mcp --vault ~/Notes
 ```
 
-**Settings → AI agents** copies this line with the right path. You choose how much an agent may do alone, and you can undo a change or a whole session. More in [Agent modes](docs/agents.md).
+**Settings → AI agents** copies this line with the right path. You choose how much an agent may do alone, and you can undo a change or a whole session. More in [Agents](docs/agents.md).
 
 ## How your notes are kept safe
 
@@ -93,13 +93,16 @@ See [GitHub sync and backup](docs/backup.md) and the [security policy](docs/comm
 
 | | |
 | --- | --- |
-| Start here | [User guide](docs/guide.md), [Pages](docs/pages.md), [Keys while you write](docs/writing-keys.md) |
-| Write and find | [Tables and databases](docs/databases.md), [Widgets](docs/widgets.md), [Smart pages](docs/smart-pages.md), [LaTeX](docs/latex.md) |
-| Show and share | [Presenting](docs/presenting.md), [Animations](docs/animations.md), [Publish a page](docs/publishing.md), [On your phone](docs/on-your-phone.md), [Backup](docs/backup.md) |
-| AI and plugins | [Chat](docs/chat.md), [Agent modes](docs/agents.md), [Automations](docs/automations.md), [MCP tools](docs/mcp-tools.md), [Plugins](docs/plugins.md) |
-| Formats | [Vault format](docs/vault-format.md), [Deck format](docs/slides-format.md), [Third-party software](docs/third-party.md) |
+| Start here | [User guide](docs/guide.md), [What is new](docs/whats-new.md), [All keys](docs/keys.md), [Coming from another app](docs/import.md) |
+| Write | [Pages](docs/pages.md), [Keys while you write](docs/writing-keys.md), [Tables and databases](docs/databases.md), [Widgets](docs/widgets.md), [Smart pages](docs/smart-pages.md) |
+| Plan and find | [Your day](docs/day.md), [Projects](docs/projects.md), [Whiteboards and diagrams](docs/whiteboards.md), [Find things again](docs/search.md) |
+| Show and share | [Slides](docs/slides.md), [Presenting](docs/presenting.md), [Animations](docs/animations.md), [Publish a page](docs/publishing.md) |
+| Read | [Papers and references](docs/papers.md), [Keep things from the web](docs/captures.md), [LaTeX](docs/latex.md) |
+| Safe and everywhere | [GitHub sync and backup](docs/backup.md), [On your phone](docs/on-your-phone.md) |
+| AI and plugins | [Chat](docs/chat.md), [Agents](docs/agents.md), [Automations](docs/automations.md), [MCP tools](docs/mcp-tools.md), [Plugins](docs/plugins.md) |
+| Reference | [Command line](docs/command-line.md), [Vault format](docs/vault-format.md), [Deck format](docs/slides-format.md), [Third-party software](docs/third-party.md) |
 
-What is new is in the [changelog](CHANGELOG.md).
+Every change is in the [changelog](CHANGELOG.md).
 
 ## Licence
 

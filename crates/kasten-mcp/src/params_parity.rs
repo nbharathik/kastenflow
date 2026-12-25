@@ -60,7 +60,7 @@ pub struct ApplyTemplateArgs {
 pub struct JournalDayArgs {
     /// The day, YYYY-MM-DD. Defaults to today.
     pub date: Option<String>,
-    /// A project's folder name or title: its own journal, not the vault's.
+    /// A project's folder name or title: its own journal.
     pub project: Option<String>,
 }
 

@@ -46,6 +46,17 @@ describe("a click on the menu", () => {
     expect(lastResult(storage)).toMatchObject({ ok: true, text: "Sent to trip: Slip-box basics" });
   });
 
+  it("leaves a mark until the popup is opened, whatever was ticked a moment before", async () => {
+    const { env, badges, timers } = setup();
+    await onMenuClick(env, selection, TAB);
+    await onMenuClick(env, { menuItemId: "kasten-link", linkUrl: "mailto:someone@example.com" }, TAB);
+    expect(badges.at(-1)).toEqual(["!", "bad"]);
+    for (const { then } of timers) then();
+    await Promise.resolve();
+    expect(timers).toHaveLength(1);
+    expect(badges.at(-1)).toEqual(["!", "bad"]);
+  });
+
   it("goes to the inbox when nothing was chosen before", async () => {
     const { env, fake } = setup();
     await onMenuClick(env, { menuItemId: "kasten-page", pageUrl: TAB.url }, TAB);

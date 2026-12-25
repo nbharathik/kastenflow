@@ -6,6 +6,7 @@ import { useShell } from "../../../lib/store";
 import { useChat } from "../../chat/store";
 import { resetChat, scriptedChat } from "../../chat/test-kit";
 import { useWorkspace } from "../../workspace/store";
+import { sourceFilesChanged } from "../events";
 import { showSpot } from "../highlight-request";
 import { useSources } from "../store";
 import { FIRST, PRIMER, SECOND, sampleVault, THIRD } from "../test-kit";
@@ -466,5 +467,27 @@ describe("finding the way in a PDF", () => {
     render(<PdfReader path={PRIMER} />);
     expect(await screen.findByRole("region", { name: "Page 1" })).toBeTruthy();
     expect((await screen.findByText(/highlights of this PDF cannot be read/)).textContent).toContain("line 3 is not JSON");
+  });
+
+  it("reads a PDF again whose file changed on disk, in one go, and keeps what cannot be opened as it was", async () => {
+    const { vault, page } = await open();
+    const toast = vi.spyOn(useWorkspace.getState(), "toast");
+    const opened = pdf.openPdf.mock.calls.length;
+    // Told of, but the same file.
+    act(() => sourceFilesChanged([PRIMER]));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(pdf.openPdf.mock.calls.length).toBe(opened);
+    const read = vi.spyOn(vault, "readSource").mockResolvedValue(new Uint8Array([1, 2, 3]));
+    pdf.openPdf.mockRejectedValueOnce(new Error("half of it")).mockRejectedValueOnce(new Error("half of it"));
+    act(() => sourceFilesChanged([PRIMER]));
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining("half of it"), "failed"), 4000);
+    expect(page(1)).toBeTruthy();
+    expect(pdf.destroy).not.toHaveBeenCalled();
+    read.mockResolvedValue(new Uint8Array([4, 5, 6]));
+    pdf.size.pages = 3;
+    act(() => sourceFilesChanged([PRIMER]));
+    await screen.findByText("Page 1 of 3");
+    await vi.waitFor(() => expect(pdf.destroy).toHaveBeenCalledOnce());
+    await within(page(2)).findByText("Read old notes often.");
   });
 });

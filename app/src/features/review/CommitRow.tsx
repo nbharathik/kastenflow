@@ -1,4 +1,5 @@
-// One commit in the history feed: its time, what happened to what, its author
+// One commit in the history feed (or a run of small saves, which opens into
+// its commits): its time, what happened to what, its author
 // and badges. Opening it fetches the files it changed (only then) and shows
 // each note's text changes, with the details that changed named; a note's title
 // opens it while it still exists. In the desktop app an opened change can be
@@ -7,10 +8,13 @@
 import { useEffect, useState } from "react";
 
 import { FoldBox } from "../../lib/FoldBox";
-import type { ChangedFile, CommitInfo } from "../../lib/vault/types";
+import type { ChangedFile, CommitInfo, VaultClient } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
 import { Words } from "../../ui/Words";
+import { whoOf, type Entry } from "../history/entries";
+import { VersionName, WhoDot } from "../history/EntryRow";
+import { undoImport } from "../import/job";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
@@ -21,18 +25,64 @@ import { filesOf, knownFiles } from "./changed-files";
 import { FileChange } from "./FileChange";
 import { clock } from "./group";
 import { showSession } from "./session-request";
+import { undoTheUndo } from "./session-undo";
 import { message } from "./store";
-import { ClientBadge, Pill, QUIET } from "./ui";
-import { clientOf, count, splitSummary } from "./words";
+import { Pill, QUIET } from "./ui";
+import { count, splitSummary } from "./words";
 import { undoCommitted } from "../workspace/undo";
 
 /** Most files drawn at first for a commit that touched many. */
 const FIRST_FILES = 8;
 
+const ROW = "group flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-panel";
+
+/** Who made a change: the dot in an agent's own colour, and the name. */
+function MadeBy({ commit }: { commit: CommitInfo }) {
+  const who = whoOf(commit);
+  const name = who.kind === "agent" ? who.name : commit.author || who.name;
+  return (
+    <span title={who.kind === "agent" ? `Agent: ${name}` : undefined} className="flex max-w-[10rem] items-center gap-1.5 text-12 text-muted">
+      <WhoDot who={who} />
+      <span className="truncate">{name}</span>
+    </span>
+  );
+}
+
+/** Small saves of one page close together, as one row that opens into each of them. */
+export function SavesRow({ entry, undone }: { entry: Entry; undone: ReadonlySet<string> }) {
+  const [open, setOpen] = useState(false);
+  const { version, versions, words } = entry;
+  return (
+    <li className="rounded-md">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={`${new Date(versions.at(-1)!.time).toLocaleString()} to ${new Date(version.time).toLocaleString()}`} className={ROW}>
+        <span className="w-16 shrink-0 whitespace-nowrap text-12 tabular-nums text-muted">{clock(version.time)}</span>
+        <Icon name={words.icon} className="size-[15px] shrink-0 text-muted" />
+        <span className="min-w-0 flex-1 truncate text-13">
+          <span className="font-medium">{words.subject}</span>
+          <span className="ml-2 text-muted">
+            {words.action} · {versions.length} saves
+          </span>
+        </span>
+        <MadeBy commit={version} />
+        <Icon name="chevron" className={`size-3.5 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
+      </button>
+      {open && (
+        <ul className="space-y-px pl-5">
+          {versions.map((commit) => (
+            <CommitRow key={commit.id} commit={commit} undone={undone.has(commit.id)} author={false} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 /** `author` false leaves out who made it, for lists that already say (a session's). */
 export function CommitRow({ commit, undone, author = true }: { commit: CommitInfo; undone: boolean; author?: boolean }) {
   const [open, setOpen] = usePlaceState(`change ${commit.id}`, false);
   const change = describeChange(commit.summary);
+  // The entry that only gives a name says it by itself.
+  const named = Boolean(commit.label) && !commit.summary.startsWith("version: ");
   return (
     <FoldBox as="li" open={open} className="rounded-md">
       <button
@@ -40,11 +90,16 @@ export function CommitRow({ commit, undone, author = true }: { commit: CommitInf
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         title={new Date(commit.time).toLocaleString()}
-        className="group flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-panel"
+        className={ROW}
       >
         <span className="w-16 shrink-0 whitespace-nowrap text-12 tabular-nums text-muted">{clock(commit.time)}</span>
         <Icon name={change.icon} className="size-[15px] shrink-0 text-muted" />
         <span data-change className="min-w-0 flex-1 truncate text-13">
+          {named && (
+            <span className="mr-2 font-medium">
+              <VersionName label={commit.label!} />
+            </span>
+          )}
           <span className="font-medium">{change.subject}</span>
           {change.action && " "}
           {change.action && (
@@ -57,15 +112,15 @@ export function CommitRow({ commit, undone, author = true }: { commit: CommitInf
         <span className="flex shrink-0 items-center gap-1.5">
           {commit.approvedBy && commit.approvedBy !== "autonomous-mode" && <Pill tone="ok">approved by {commit.approvedBy}</Pill>}
           {commit.mode === "autonomous" && <Pill tone="warn" title="Made while agents were set to Autonomous">autonomous</Pill>}
-          {commit.undoes && <Pill title="Reverts an agent's change">undo</Pill>}
-          {undone && <Pill title="A later commit undid this one">undone</Pill>}
-          {author && (commit.agent ? <ClientBadge client={clientOf(commit.author)} /> : <span className="max-w-[10rem] truncate text-12 text-muted">{commit.author}</span>)}
+          {commit.undoes && <Pill title="Takes an earlier change back">undo</Pill>}
+          {undone && <Pill title="A later change undid this one">undone</Pill>}
+          {author && <MadeBy commit={commit} />}
         </span>
         <Icon name="chevron" className={`size-3.5 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
       </button>
       {open && <WhoAndWhy commit={commit} />}
       {open && <CommitFiles id={commit.id} />}
-      {open && !undone && !commit.undoes && <UndoChange commit={commit} />}
+      {open && <GoBack commit={commit} undone={undone} />}
     </FoldBox>
   );
 }
@@ -84,20 +139,41 @@ function WhoAndWhy({ commit }: { commit: CommitInfo }) {
   );
 }
 
-/** Takes one change back as a new commit, as an import's own Undo does. */
-function UndoChange({ commit }: { commit: CommitInfo }) {
+/** Puts back what the undo of `commit` took, from its notice, which outlives the row. */
+async function putBack(vault: VaultClient, commit: CommitInfo): Promise<void> {
+  const { client, toast } = useWorkspace.getState();
+  if (client !== vault) return;
+  try {
+    const { conflict } = await undoTheUndo(vault, [commit.id]);
+    if (conflict) toast(`Not put back: ${conflict.path} changed since`, "failed");
+    else toast(`Put back “${splitSummary(commit.summary).text}”`);
+  } catch (err) {
+    toast(message(err), "failed");
+  }
+  await reloadLists();
+}
+
+/** The ways back from a change: taking it out alone, as a new commit, and putting the whole vault back to it. One that is
+ * undone, or is itself an undo, has only the second. */
+function GoBack({ commit, undone }: { commit: CommitInfo; undone: boolean }) {
   const desktop = useWorkspace((s) => s.client?.kind === "vault");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  if (!desktop) return null;
+  if (!desktop || commit.merge) return null;
   const undo = async () => {
     const { client, toast } = useWorkspace.getState();
     if (!client) return;
     setBusy(true);
     setProblem(null);
     try {
+      // A large import takes a while: it says how far it is and can be stopped, as from its own Undo.
+      if (commit.op === "import") {
+        await undoImport(commit.id, toast);
+        setBusy(false);
+        return;
+      }
       await takeBack(client, commit.id);
-      toast(`Undid “${splitSummary(commit.summary).text}”`);
+      toast(`Undid “${splitSummary(commit.summary).text}”`, { label: "Undo the undo", run: () => void putBack(client, commit) });
       await reloadLists();
     } catch (err) {
       setProblem(message(err));
@@ -106,10 +182,12 @@ function UndoChange({ commit }: { commit: CommitInfo }) {
   };
   return (
     <div className="flex flex-wrap items-center gap-3 pb-3 pl-2 pr-1 sm:pl-[5.25rem]">
-      <button type="button" className={QUIET} disabled={busy} onClick={() => void undo()}>
-        <Words room="Undo this change">{busy ? "Undoing…" : "Undo this change"}</Words>
-      </button>
-      {!commit.merge && <RestoreVault commit={commit} />}
+      {!undone && !commit.undoes && commit.op !== "init" && (
+        <button type="button" className={QUIET} disabled={busy} onClick={() => void undo()}>
+          <Words room="Undo this change">{busy ? "Undoing…" : "Undo this change"}</Words>
+        </button>
+      )}
+      <RestoreVault commit={commit} />
       {problem && (
         <span role="alert" className="text-13 text-(--kr-bad-ink)">
           {problem}
@@ -177,7 +255,7 @@ export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5
 
   if (error) return <p className={`${className} text-13 text-(--kr-bad-ink)`}>Could not read this change: {error}</p>;
   if (!files) return <p className={`${className} text-13 text-muted`}>Reading the change…</p>;
-  if (files.length === 0) return <p className={`${className} text-13 text-muted`}>No files changed in this commit.</p>;
+  if (files.length === 0) return <p className={`${className} text-13 text-muted`}>No files changed.</p>;
   const shown = all ? files : files.slice(0, FIRST_FILES);
   const byPath = new Map(notes.map((n) => [n.path, n]));
   return (

@@ -59,9 +59,14 @@ impl Server {
     /// Listens on 127.0.0.1:`port` (0 for any free port, in tests).
     pub async fn start(port: u16, shared: Arc<Shared>) -> Result<Server, String> {
         let address = SocketAddr::from(([127, 0, 0, 1], port));
-        let listener = TcpListener::bind(address).await.map_err(|e| {
-            format!("KastenFlow cannot listen on 127.0.0.1:{port} for the extension: {e}")
-        })?;
+        let listener = TcpListener::bind(address)
+            .await
+            .map_err(|e| match e.kind() {
+                std::io::ErrorKind::AddrInUse => {
+                    format!("Another program already uses port {port}")
+                }
+                _ => format!("KastenFlow cannot listen on 127.0.0.1:{port} for the extension: {e}"),
+            })?;
         let bound = listener.local_addr().map_err(|e| e.to_string())?.port();
         let task = tokio::spawn(serve(listener, bound, shared));
         Ok(Server { port: bound, task })
@@ -328,6 +333,13 @@ fn answer(status: StatusCode, body: &Value) -> Response<Full<Bytes>> {
     response
 }
 
+/// The page a listing is asked for by words of its title (`page=`), if any.
+fn page_wanted(query: &str) -> Option<String> {
+    let asked = tauri::Url::parse(&format!("http://127.0.0.1/?{query}")).ok()?;
+    let (_, words) = asked.query_pairs().find(|(name, _)| name == "page")?;
+    Some(words.trim().to_owned()).filter(|words| !words.is_empty())
+}
+
 async fn handle(
     request: Request<Incoming>,
     shared: Arc<Shared>,
@@ -347,7 +359,8 @@ async fn handle(
             // A listing has no body; one that came anyway is read and dropped.
             drain(body, 64 << 10, Duration::from_secs(1)).await;
             let shared = Arc::clone(&shared);
-            blocking(move || api::targets(&shared)).await
+            let wanted = parts.uri.query().and_then(page_wanted);
+            blocking(move || api::targets(&shared, wanted.as_deref())).await
         }
         route => match read_capped(body, route.most().0, BODY_TIME).await {
             Err(Unread::Big) => Reply::no(StatusCode::PAYLOAD_TOO_LARGE, route.most().1),

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 import { originFor, useLeaveGhost } from "../../../lib/presence";
 import { keepTabInside } from "../../../ui/focus-trap";
@@ -8,7 +8,7 @@ import { focusMovedOn, openedFrom, placeOf, returnTo, type Place } from "../../.
 import { useOccludesElement } from "../../browser/occlusion";
 
 /** A popup fades out in this long (the fast step). */
-const EXIT_MS = 90;
+const EXIT_MS = 140;
 
 /** Room kept to the window's edge. */
 const EDGE = 8;
@@ -47,6 +47,8 @@ export function Popup({ label, role = "dialog", className = "", style, firstFocu
   const close = useRef(onClose);
   const layer = useRef<Layer | null>(null);
   const place = useRef<Place | null>(null);
+  // Read before a field in the popup takes the focus for itself.
+  const [opener] = useState(() => placeOf(document.activeElement));
   // A browser tab's page beside the popup steps aside while it is open.
   useOccludesElement(ref);
   // It fades out as its parent takes it away.
@@ -106,7 +108,7 @@ export function Popup({ label, role = "dialog", className = "", style, firstFocu
     // Looked for once: mounted a second time (a development build does), the focus is in the popup itself.
     if (!place.current) {
       const button = placeOf(anchor?.current);
-      const was = placeOf(document.activeElement).filter((el) => !root?.contains(el));
+      const was = opener;
       // Opened by a key from somewhere else (a command, a shortcut), back is there and not on the button.
       place.current = byKeyboard() ? [...was, ...button] : [...button, ...was];
     }

@@ -13,9 +13,11 @@ import { watchContrast } from "./features/workspace/easy-read";
 import { applyMotion, watchHidden, watchSystemMotion } from "./lib/motion";
 import { startZoom } from "./lib/zoom";
 import { watchWake } from "./lib/wake";
-import { applyAccent, applyTheme, watchSystemTheme } from "./features/workspace/theme";
+import { applyAccent, applyTheme, printInLight, watchSystemTheme } from "./features/workspace/theme";
 import { ownPlace } from "./features/workspace/own-window";
+import { activeTab } from "./features/workspace/tabs";
 import { AppShell } from "./shell/AppShell";
+import { codeOf } from "./shell/lazy-views";
 import { watchProblems } from "./shell/problems";
 import { ViewBoundary } from "./ui/ViewBoundary";
 import "./styles.css";
@@ -26,6 +28,7 @@ import "./features/pages/editor/styles/tokens.css";
 applyTheme(usePrefs.getState().theme);
 applyAccent(usePrefs.getState().accent);
 watchSystemTheme(() => usePrefs.getState().theme);
+printInLight(() => usePrefs.getState().theme);
 applyMotion(usePrefs.getState().motion);
 watchSystemMotion(() => usePrefs.getState().motion);
 watchContrast(() => usePrefs.getState());
@@ -60,6 +63,8 @@ function resetLayout(): void {
 const presenter = new URLSearchParams(location.search).get("presenter");
 // A page, whiteboard or deck in a window of its own: `?window=…`.
 const alone = ownPlace();
+// The views in sight load while the vault opens, so that they are there with it. One that fails is asked for again as it is drawn, which says so.
+if (!presenter && !alone) for (const pane of useWorkspace.getState().layout.panes) void codeOf(activeTab(pane).place)?.load().catch(() => {});
 const PageWindow = lazy(() => import("./shell/PageWindow").then((m) => ({ default: m.PageWindow })));
 const PresenterApp = lazy(() => import("./features/slides/PresenterApp"));
 

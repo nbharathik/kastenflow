@@ -128,7 +128,8 @@ export function retargetWith(body: string, now: (target: string) => string | nul
   let last = 0;
   for (const [start, end] of linkSpans(body)) {
     const inner = body.slice(start, end);
-    const cut = inner.search(/[|#]/);
+    // In a table the bar before the alias is written `\|`.
+    const cut = inner.search(/\\?\||#/);
     const raw = cut < 0 ? inner : inner.slice(0, cut);
     // In a table the `|` before an alias is written `\|`.
     const target = raw.trim().replace(/\\$/, "").trimEnd();

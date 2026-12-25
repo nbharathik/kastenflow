@@ -80,7 +80,7 @@ export function CardGrid(props: CardGridProps) {
     const mod = event.ctrlKey || event.metaKey;
     if (mod && event.key.toLowerCase() === "a") props.onSelectAll();
     else if (event.key === "Enter") props.onOpen(row.path, event);
-    else if (event.key === " " && !mod) props.onPick(row.path, event.shiftKey);
+    else if ((event.key === " " || event.key.toLowerCase() === "x") && !mod) props.onPick(row.path, event.shiftKey);
     else {
       if (mod) return;
       const cards = [...(root.current?.querySelectorAll<HTMLElement>("[data-index]") ?? [])];

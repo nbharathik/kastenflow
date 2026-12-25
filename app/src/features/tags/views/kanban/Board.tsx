@@ -13,10 +13,12 @@ import { RowList } from "../../../../ui/RowList";
 import { useListKeys, useListState, type ListKeys } from "../../../../ui/useListKeys";
 import { PagesBar } from "../../../pick/PagesBar";
 import { usePageActions, type PageActions } from "../../../pick/use-page-actions";
+import { propOf } from "../../../panel/properties/values";
 import { titleOf } from "../../../workspace/names";
 import { howFromView, useWorkspace } from "../../../workspace/store";
 import { inFront } from "../../in-front";
 import { applyView, columnsOf, notesWith, type Column } from "../../model";
+import { strays } from "../../save-value";
 import { withRevealed } from "../../use-membership";
 import { useListPeek } from "../../../peek/order";
 import { PageRowMenu, type RowMenuAt } from "../list/PageRowMenu";
@@ -33,12 +35,18 @@ import { colorDef, columnKey, fromValue, labelOf, NO_VALUE, stepColumn, steadyCo
 import { canPlace, inOrder, placeBySort, placed } from "./place";
 import { boardPreview, hidesEmpty, withHideEmpty } from "./settings";
 import { useCardDrag } from "./use-drag";
-import { useMoves } from "./use-moves";
+import { useMoves, type MoveTarget } from "./use-moves";
 import { usePlacing, type NewOrder } from "./use-place";
 
 const valueIn = (columns: readonly Column[], key: string) => columns.find((c) => columnKey(c.value) === key);
 const footOf = (foot: ViewProps["foot"], { value }: Column) => (value === null ? undefined : foot?.get(value));
 const columnOf = (columns: readonly Column[], path: string) => columns.find((c) => c.notes.some((n) => n.path === path));
+
+/** What the note holds, when it could not be set again by hand: an option that is gone, a list, a number. */
+function strayValue(note: NoteMeta, def: PropDef): unknown {
+  const raw = propOf(note.props, def.key) ?? "";
+  return raw !== "" && (typeof raw !== "string" || strays(def, raw)) ? raw : undefined;
+}
 
 /** The pages with what is on its way applied: values, and an order by hand. */
 function shownNow(notes: NoteMeta[], pending: Pending, order: readonly string[] | null, { view, schema, reorder }: Pick<ViewProps, "view" | "schema" | "reorder">): NoteMeta[] {
@@ -56,14 +64,17 @@ export function Board(props: ViewProps & { def: PropDef }) {
   const { tag, schema, view, notes: given, onChange, def, bare = false, add, reorder, takeOut, label, foot } = props;
   const moves = useMoves();
   const { move } = moves;
+  const targetOf = (note: NoteMeta): MoveTarget => {
+    const from = fromValue(note, def.key);
+    return { path: note.path, key: def.key, title: titleOf(note), from, fromLabel: labelOf(from, def), stray: strayValue(note, def) };
+  };
   const placing = usePlacing({
     tag,
     view,
     onChange,
     reorder,
     moveOne(note, value, to) {
-      const from = fromValue(note, def.key);
-      move({ path: note.path, key: def.key, title: titleOf(note), from, fromLabel: labelOf(from, def) }, { value, label: to });
+      move(targetOf(note), { value, label: to });
     },
   });
   const typing = useTyping(
@@ -203,13 +214,11 @@ export function Board(props: ViewProps & { def: PropDef }) {
     } else {
       const to = stepColumn(columns, columns.indexOf(here), dir === "Left" ? -1 : 1, def);
       if (to === null) return;
-      const note = here.notes[at]!;
-      const from = fromValue(note, def.key);
       const { value, label } = columns[to]!;
       gliding.current?.drop();
       const card = cardAt(path);
       gliding.current = card && ghostOf(card, 1);
-      move({ path, key: def.key, title: titleOf(note), from, fromLabel: labelOf(from, def) }, { value, label }, true);
+      move(targetOf(here.notes[at]!), { value, label }, true);
     }
     shown.current = path;
   };

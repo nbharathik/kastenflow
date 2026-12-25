@@ -5,6 +5,8 @@
 
 import { inFocusedPane } from "../../../lib/keys";
 import { isShown } from "../../../shell/visible-dom";
+import { selectedText } from "../../sources/pdf/selection";
+import { sourceTitle, useSources } from "../../sources/store";
 import { titleOf } from "../../workspace/names";
 import { useWorkspace } from "../../workspace/store";
 import { noteAt } from "../../workspace/tree";
@@ -82,7 +84,10 @@ function pdfSelection(spot = spotNow()): SelectionSnapshot | null {
   const page = holder(spot, ".kasten-reader .kasten-pdf-page");
   const place = activePlace();
   if (!page || place?.view !== "highlights" || !place.path) return null;
-  return { source: { kind: "pdf", path: place.path, id: page.dataset.page }, text: spot.text, title: baseName(place.path) };
+  // The words as they are read: lines joined by a space, a word split at a line's end whole again.
+  const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null;
+  const words = range && !range.collapsed && range.intersectsNode(page) ? selectedText(range, page.parentElement!) : "";
+  return { source: { kind: "pdf", path: place.path, id: page.dataset.page }, text: words || spot.text, title: sourceTitle(useSources.getState().list, place.path) };
 }
 
 function slideSelection(spot = spotNow()): SelectionSnapshot | null {

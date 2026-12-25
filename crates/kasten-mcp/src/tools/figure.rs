@@ -17,6 +17,7 @@ use kasten_core::{Error, Instant, Kasten, Result};
 use serde_json::{Value, json};
 
 use super::lookup::Writes;
+use super::read::may_see;
 use super::write::agent_in;
 use crate::bridge::mailbox_of;
 use crate::params_diagram::ExportDiagramArgs;
@@ -187,6 +188,7 @@ pub(crate) fn diagram_to_latex_figure(
 
 pub(crate) const SELECTION_APP_CLOSED: &str = "The app is closed, so there is no selection to read. The selection is only known while KastenFlow is open on this vault.";
 const NOTHING_SELECTED: &str = "Nothing is selected in KastenFlow right now. Ask the user to select the words they mean, then ask again. Only text selected in a page, a PDF, a slide or a LaTeX file counts.";
+const NOT_FOR_AGENTS: &str = "What the user has selected is in a page you cannot read, so it is not shared. Ask the user for the words you need.";
 const OUT_OF_DATE: &str = "The selection is out of date: the app has not renewed it for over a minute. Ask the user to select the words again, then ask again.";
 
 fn told(status: &str, message: &str) -> Value {
@@ -215,14 +217,21 @@ pub(crate) fn get_selection(k: &Kasten) -> Result<Value> {
         Seen::AppClosed => told("app_closed", SELECTION_APP_CLOSED),
         Seen::Nothing => told("nothing_selected", NOTHING_SELECTED),
         Seen::OutOfDate => told("out_of_date", OUT_OF_DATE),
-        Seen::Selected(published) => json!({
-            "status": "selected",
-            "selection": published.snippets,
-            "message": match published.snippets.len() {
-                1 => "The user has 1 piece selected in KastenFlow.".to_owned(),
-                n => format!("The user has {n} pieces selected in KastenFlow."),
-            },
-            "as_of": published.time,
-        }),
+        Seen::Selected(mut published) => {
+            // Words of a page come out only where the page itself does.
+            published.snippets.retain(|s| may_see(k, &s.path));
+            if published.snippets.is_empty() {
+                return Ok(told("nothing_selected", NOT_FOR_AGENTS));
+            }
+            json!({
+                "status": "selected",
+                "selection": published.snippets,
+                "message": match published.snippets.len() {
+                    1 => "The user has 1 piece selected in KastenFlow.".to_owned(),
+                    n => format!("The user has {n} pieces selected in KastenFlow."),
+                },
+                "as_of": published.time,
+            })
+        }
     })
 }

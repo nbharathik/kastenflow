@@ -50,12 +50,10 @@ fn finds_a_notion_export_and_plans_it() {
         (plan.notes, plan.days, plan.boards, plan.files, plan.tags),
         (9, 0, 0, 1, 1)
     );
-    // One row was finished at half past ten; a date property holds the day.
-    let told = plan.warnings.join("\n");
-    assert!(
-        plan.warnings.len() == 1 && told.contains("August 2, 2026 10:30 AM"),
-        "{told}"
-    );
+    // Nothing is left behind; what each column was read as is said.
+    assert!(plan.warnings.is_empty(), "{:?}", plan.warnings);
+    let told = plan.changes.join("\n");
+    assert!(told.contains("Rating: a number"), "{told}");
 }
 
 #[test]
@@ -125,13 +123,24 @@ fn a_database_becomes_a_tag_with_its_columns() {
     let (t, k) = open();
     k.import(&Actor::Human, &source(), &options(), NOW).unwrap();
     let schema = fs::read_to_string(t.vault.root().join("tags/reading-list.yaml")).unwrap();
+    let id = |file: &str| {
+        let path = format!("{P}/pages/workspace-home/reading-list/{file}.md");
+        k.read(&path).unwrap().meta.id.unwrap()
+    };
+    let order = [
+        "how-to-take-smart-notes",
+        "thinking-fast-and-slow",
+        "deep-work",
+    ]
+    .map(id)
+    .join(", ");
     assert_eq!(
-        schema,
+        schema.replace(&order, "the three"),
         concat!(
             "name: reading-list\n",
             "properties:\n",
             "  - {key: author, type: text}\n",
-            "  - {key: status, type: select, options: [Reading, Done, To read]}\n",
+            "  - {key: status, type: select, options: [To read, Reading, Done]}\n",
             "  - {key: tags, type: multi_select, options: [method, writing, psychology, focus]}\n",
             "  - {key: rating, type: number}\n",
             "  - {key: finished, type: date}\n",
@@ -139,7 +148,7 @@ fn a_database_becomes_a_tag_with_its_columns() {
             "  - {key: related, type: relation}\n",
             "  - {key: done, type: checkbox}\n",
             "views:\n",
-            "  - {name: All, type: table}\n",
+            "  - {name: All, type: table, order: [the three]}\n",
             "  - {name: Board, type: kanban, group_by: status}\n",
             "  - {name: Calendar, type: calendar, date: finished}\n",
         )
@@ -182,7 +191,7 @@ fn a_database_becomes_a_tag_with_its_columns() {
         "The slip-box method in one book.\n"
     );
     assert_eq!(body(&t, &thinking.meta.path), "");
-    assert_eq!(thinking.meta.props["finished"], json!("2026-08-02"));
+    assert_eq!(thinking.meta.props["finished"], json!("2026-08-02T10:30"));
     assert_eq!(thinking.meta.props["done"], json!(false));
     // A row with no page of its own still becomes one.
     assert_eq!(deep.meta.props["status"], json!("To read"));

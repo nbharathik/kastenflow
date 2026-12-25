@@ -43,6 +43,19 @@ struct Stored {
     /// A person allowed this vault's smart pages to run on this computer. The switch that turns them on
     /// is in the vault and travels with it; this is not.
     vault_allowed: bool,
+    /// Code this computer saw a person make or allow, by the page it was seen in (its id; `template:<name>`
+    /// for a template), the newest last. Code is looked for among all of them: a copy or a renamed page
+    /// is the same code. A page's allow (`allowed_code`) is more: it also covers what an agent made.
+    seen_code: BTreeMap<String, Vec<String>>,
+    /// The newest entry of the vault's history when a page's code was last seen: what came before it is
+    /// covered by that look.
+    seen_at: BTreeMap<String, String>,
+    /// The pages that were here when this began, or when the vault was allowed, have been noted as seen.
+    seen_began: bool,
+    /// Where smart pages were on when a person here last said so: the vault under an empty name, a project
+    /// that says its own under its folder. The switches are vault data and a sync or an import can turn one
+    /// on; this is not. None in a file of an older version.
+    switch: Option<BTreeMap<String, bool>>,
     /// What a person allowed to run of the code pictures an agent wrote: a deck's vault path and the
     /// hash of the code they saw, as `<path>\n<hash>`. An allow given before it named the code (a
     /// deck's path alone) is not read: it let any later code run unseen.
@@ -259,6 +272,184 @@ pub fn set_vault_allowed(dir: &Path) -> Result<(), String> {
     })
 }
 
+/// The key a template's code is seen under.
+fn template_key(slug: &str) -> String {
+    format!("template:{slug}")
+}
+
+impl Stored {
+    /// Notes `stamp` as seen for `key`; whether that is news.
+    fn see(&mut self, key: &str, stamp: &str, at: Option<&str>) -> bool {
+        let codes = self.seen_code.entry(key.to_owned()).or_default();
+        let new = codes.last().is_none_or(|last| last != stamp);
+        if new {
+            codes.retain(|code| code != stamp);
+            codes.push(stamp.to_owned());
+            let over = codes.len().saturating_sub(MOST_CODES);
+            codes.drain(..over);
+        }
+        let moved = at.is_some_and(|at| {
+            self.seen_at
+                .insert(key.to_owned(), at.to_owned())
+                .as_deref()
+                != Some(at)
+        });
+        new || moved
+    }
+}
+
+/// Notes that this computer saw a person make or allow the code `stamp` in the page `id`, or saw the page
+/// run with it. `at` is the newest entry of the history from before the code was read.
+pub fn set_seen(dir: &Path, id: &str, stamp: &str, at: Option<&str>) -> Result<(), String> {
+    update(dir, |stored| stored.see(id, stamp, at))
+}
+
+/// Notes the code of a template a person kept here.
+pub fn set_template_seen(dir: &Path, slug: &str, stamp: &str) -> Result<(), String> {
+    update(dir, |stored| stored.see(&template_key(slug), stamp, None))
+}
+
+/// Whether this computer saw a person make or allow the code `stamp`, in whatever page. Missing or unread
+/// says no.
+pub fn seen(dir: Option<&Path>, stamp: &str) -> bool {
+    read(dir, false, |stored| {
+        stored
+            .seen_code
+            .values()
+            .flatten()
+            .any(|code| code == stamp)
+    })
+}
+
+/// The entry of the history at which the code of the page `id` was last seen.
+pub fn seen_at(dir: Option<&Path>, id: &str) -> Option<String> {
+    read(dir, None, |stored| stored.seen_at.get(id).cloned())
+}
+
+/// Every smart page and template there is, with what its code is now, and the switches as they are.
+struct Here {
+    codes: Vec<(String, String)>,
+    at: Option<String>,
+    switch: BTreeMap<String, bool>,
+}
+
+fn here(kasten: &kasten_core::Kasten) -> Here {
+    // Before the code is read: an entry that comes in meanwhile is not covered.
+    let at = kasten.newest_entry();
+    let pages = super::listing::every(kasten)
+        .into_iter()
+        .filter_map(|path| {
+            let id = super::page::read(kasten, &path).ok()?.meta.id?;
+            Some((id, super::code::Reading::of(kasten, &path).ok()?.stamp))
+        });
+    let templates = kasten.smart_templates().unwrap_or_default();
+    let templates = templates.into_iter().filter_map(|info| {
+        let template = kasten.smart_template(&info.slug).ok()?;
+        Some((
+            template_key(&info.slug),
+            super::code::stamp_of(&template.files),
+        ))
+    });
+    Here {
+        codes: pages.chain(templates).collect(),
+        at,
+        switch: switches(kasten),
+    }
+}
+
+/// Where smart pages are on or off now, by what the vault says.
+fn switches(kasten: &kasten_core::Kasten) -> BTreeMap<String, bool> {
+    let own = kasten
+        .project_smart_settings()
+        .into_iter()
+        .map(|(folder, says)| (folder, says == kasten_core::ProjectSmart::On));
+    let vault = kasten.config().plugin_enabled(kasten_core::SMART_PLUGIN);
+    own.chain([(String::new(), vault)]).collect()
+}
+
+/// Takes the pages that are here now as seen, and the switches as this computer's: when a person allows
+/// the vault's pages, and once for a vault that was in use before this was kept.
+pub fn see_what_is_here(dir: &Path, kasten: &kasten_core::Kasten) -> Result<(), String> {
+    let here = here(kasten);
+    update(dir, |stored| {
+        for (key, stamp) in &here.codes {
+            stored.see(key, stamp, here.at.as_deref());
+            // An allow of an old version that names no code is for the code there is now.
+            if stored.allowed.contains(key) {
+                let codes = stored.allowed_code.entry(key.clone()).or_default();
+                if codes.is_empty() {
+                    codes.push(stamp.clone());
+                }
+            }
+        }
+        stored.seen_began = true;
+        stored.switch = Some(here.switch);
+        true
+    })
+}
+
+/// A person here turned smart pages on or off: for the vault (`project` none) or for one project, which
+/// may also go back to following the vault (`on` none). On is also their word that this vault's smart pages
+/// may run on this computer. The other switches stay as this computer knows them.
+pub fn person_switched(
+    dir: &Path,
+    kasten: &kasten_core::Kasten,
+    project: Option<&str>,
+    on: Option<bool>,
+) -> Result<(), String> {
+    let now = switches(kasten);
+    update(dir, |stored| {
+        // A vault allowed by an older version keeps what it had; in a new one nothing else was said yet.
+        let known = stored.vault_allowed;
+        let switch = stored
+            .switch
+            .get_or_insert_with(|| now.into_iter().map(|(at, on)| (at, on && known)).collect());
+        let key = project.unwrap_or_default();
+        match on {
+            Some(on) => switch.insert(key.to_owned(), on),
+            None => switch.remove(key),
+        };
+        if on == Some(true) {
+            stored.vault_allowed = true;
+            stored.seen_began = true;
+        }
+        true
+    })
+}
+
+/// Whether smart pages are on for a page of `project` though nobody here turned them on: a sync, an import
+/// or another program did.
+pub fn switched_elsewhere(
+    dir: Option<&Path>,
+    kasten: &kasten_core::Kasten,
+    project: Option<&str>,
+) -> bool {
+    if !kasten.smart_enabled_for_project(project) {
+        return false;
+    }
+    read(dir, false, |stored| {
+        stored.switch.as_ref().is_some_and(|switch| {
+            let own = project.and_then(|project| switch.get(project));
+            !own.or_else(|| switch.get("")).copied().unwrap_or(false)
+        })
+    })
+}
+
+/// A person allowed the pages of `project` (none: of no project) to run as the switches are now.
+pub fn accept_switch(
+    dir: &Path,
+    kasten: &kasten_core::Kasten,
+    project: Option<&str>,
+) -> Result<(), String> {
+    let own = project.filter(|p| kasten.project_smart(p) == kasten_core::ProjectSmart::On);
+    if own.is_none()
+        && let Some(project) = project
+    {
+        person_switched(dir, kasten, Some(project), None)?;
+    }
+    person_switched(dir, kasten, own, Some(true))
+}
+
 /// Written under the permissions folder once the vaults that were open when this rule began have been
 /// counted; its presence is "that is done".
 const SWITCH_MARKER: &str = "smart-vault-switch.done";
@@ -315,6 +506,20 @@ pub fn vault_opened<R: tauri::Runtime>(app: &tauri::AppHandle<R>, kasten: &kaste
             .values()
             .any(|setting| *setting == kasten_core::ProjectSmart::On);
     let _ = migrate_open_vault(&base, kasten.root(), on);
+    let _ = begin_seeing(&scope(&base, kasten.root()), kasten);
+}
+
+/// At the first start that keeps what was seen, before anything is synced: a vault whose pages a person had
+/// allowed here goes on as it is, and only what comes later is asked about.
+pub fn begin_seeing(dir: &Path, kasten: &kasten_core::Kasten) -> Result<(), String> {
+    let due = read(Some(dir), false, |stored| {
+        stored.vault_allowed && !stored.seen_began
+    });
+    if due {
+        see_what_is_here(dir, kasten)
+    } else {
+        Ok(())
+    }
 }
 
 /// The hash of a code picture's code (SHA-256, in hex): what a person's "Allow to run" is kept for,

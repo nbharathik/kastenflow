@@ -30,7 +30,9 @@ fn every_known_view_kind_passes() {
     }
     assert_eq!(
         VIEW_KINDS,
-        ["table", "kanban", "list", "calendar", "gallery", "timeline"]
+        [
+            "table", "kanban", "list", "calendar", "gallery", "timeline", "chart"
+        ]
     );
 }
 
