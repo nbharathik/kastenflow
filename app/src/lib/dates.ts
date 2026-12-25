@@ -3,7 +3,10 @@
 // Formatters made once: toLocaleDateString makes one per call, which is slow
 // across the thousands of journal titles the palette and sidebar show.
 const LONG_DAY = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-const SHORT_DATE = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+/** How a day and a time of day are written; `own-days.ts` reads the same back. */
+export const DATE_STYLE = { day: "numeric", month: "short", year: "numeric" } as const;
+export const CLOCK_STYLE = { hour: "numeric", minute: "2-digit" } as const;
+const SHORT_DATE = new Intl.DateTimeFormat(undefined, DATE_STYLE);
 
 export function isoDay(date: Date): string {
   const pad = (n: number, size = 2) => String(n).padStart(size, "0");
@@ -140,7 +143,7 @@ export function stampDay(value: unknown): string {
   return day ? SHORT_DATE.format(dateOf(day)) : "";
 }
 
-const TIME = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const TIME = new Intl.DateTimeFormat(undefined, CLOCK_STYLE);
 
 /** How every view writes a date a note holds: "2 Oct 2026", with the time when
  * it has one; odd text as written. */
