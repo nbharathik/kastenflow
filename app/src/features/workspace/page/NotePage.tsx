@@ -45,6 +45,8 @@ import { WithBody } from "./WithBody";
 import { usePageHeader } from "./use-page-header";
 import { useMentionSync } from "./use-mention-sync";
 import { usePageLinks } from "./use-page-links";
+import { onAhead } from "./ahead";
+import { parseAhead } from "../../pages/editor/warm";
 import { keepLayout, readLayout, setLayout, shownLayout, takeLayout, usePageLayouts } from "./page-layout";
 import { inProject, placeLabel } from "./place-label";
 import { SourcePanel } from "./SourcePanel";
@@ -63,6 +65,9 @@ const ProjectHome = lazy(() => import("../../projects/ProjectHome").then((m) => 
 const SmartPage = lazy(() => import("../../smart/SmartPage").then((m) => ({ default: m.SmartPage })));
 /** A Studio's page, shown full view; it loads when the first one is opened. */
 const StudioView = lazy(() => import("../../studio/StudioView").then((m) => ({ default: m.StudioView })));
+
+// What is read ahead of a click is sorted out ahead of it too.
+onAhead(parseAhead);
 
 const FONTS: Record<PageFont, string> = {
   default: "var(--notion-font)",
