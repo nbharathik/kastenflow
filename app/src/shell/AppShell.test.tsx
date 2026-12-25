@@ -77,12 +77,11 @@ describe("AppShell", () => {
     expect(within(panes[1]!).getByRole("complementary", { name: "Page details" })).toBeTruthy();
   }, 60_000);
 
-  it("offers to create or open a vault when none is chosen yet", async () => {
+  it("offers a new folder, one that is there or the example when no vault is chosen yet", async () => {
     render(<AppShell connect={async () => ({ client: null, choose: true })} />);
     // The chooser's code loads on first use.
     expect(await screen.findByRole("heading", { name: "Welcome to KastenFlow" }, { timeout: 20_000 })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Create a new vault" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Open a folder" })).toBeTruthy();
+    for (const name of [/^Make a new folder for my notes/, /^Open one I have/, /^Look around first/]) expect(screen.getByRole("button", { name })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Sidebar" })).toBeNull();
   }, 30_000);
 
@@ -140,9 +139,9 @@ describe("AppShell", () => {
     await within(sidebar).findByText("Demo project");
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     // The palette's code loads on first use.
-    const search = await screen.findByRole("textbox", { name: "Search" }, { timeout: 20_000 });
+    const search = await screen.findByRole("combobox", { name: "Search" }, { timeout: 20_000 });
     fireEvent.change(search, { target: { value: "road" } });
-    const results = screen.getByRole("listbox", { name: "Results" });
+    const results = await screen.findByRole("listbox", { name: "Results" });
     expect(results.querySelector('[aria-selected="true"]')?.textContent).toContain("Roadmap");
     fireEvent.change(search, { target: { value: "trash" } });
     expect(results.textContent).toContain("Go to Trash");

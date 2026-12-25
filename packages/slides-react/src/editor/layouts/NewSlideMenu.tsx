@@ -41,7 +41,7 @@ export function NewSlideMenu({ session, ui, anchor, keyboard, onClose }: NewSlid
   const imageUrl = useImageUrl(session);
   const marked = markedDefault(deck);
   const library = useLibrary(session);
-  const open =(dialog: "layout-save" | "layouts-manage") => {
+  const open =(dialog: "layout-save" | "layouts-manage" | "reuse-slides") => {
     onClose();
     ui.openDialog(dialog);
   };
@@ -89,6 +89,11 @@ export function NewSlideMenu({ session, ui, anchor, keyboard, onClose }: NewSlid
         </div>
         {newSlides === "mine" ? <p className="ks-lp-note">{marked ? `My default is “${deck.theme.layouts.find((layout) => layout.name === marked)?.label ?? marked}”.` : "No layout is marked as the default yet, so new slides start blank. Mark one in Manage layouts."}</p> : null}
         <div className="ks-lp-links">
+          {session.host.decks ? (
+            <button type="button" className="ks-btn ks-lp-link" onMouseDown={(event) => event.preventDefault()} onClick={() => open("reuse-slides")}>
+              Slide from another deck…
+            </button>
+          ) : null}
           <button type="button" className="ks-btn ks-lp-link" onMouseDown={(event) => event.preventDefault()} onClick={() => open("layout-save")}>
             Save slide as layout…
           </button>

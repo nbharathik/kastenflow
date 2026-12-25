@@ -19,12 +19,16 @@ export function capOf(press: string, mac: boolean): string {
 export function Kbd({ keys, className = "" }: { keys: string; className?: string }) {
   const mac = isMac();
   return (
-    <span className={`inline-flex items-center gap-1 ${className}`}>
-      {keys.split(" ").map((press, i) => (
-        <kbd key={i} className="ui-kbd">
-          {capOf(press, mac)}
-        </kbd>
-      ))}
+    <span data-keys="" className={`inline-flex items-center gap-1 ${className}`}>
+      {keys.split(" ").map((press, i) =>
+        press === "then" ? (
+          <span key={i}>then</span>
+        ) : (
+          <kbd key={i} className="ui-kbd">
+            {capOf(press, mac)}
+          </kbd>
+        ),
+      )}
     </span>
   );
 }

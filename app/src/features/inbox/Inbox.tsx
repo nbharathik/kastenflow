@@ -8,6 +8,7 @@ import { inboxCards } from "../workspace/tree";
 import { Capture } from "../workspace/views/Capture";
 import { CaptureList } from "./CaptureList";
 import { deferredFrom, queueOf } from "./queue";
+import { capturedWords, useNewFromPhone } from "./from-phone";
 import { Triage } from "./Triage";
 import { Icon } from "../../ui/Icon";
 import { ViewFrame } from "../../ui/ViewFrame";
@@ -24,6 +25,7 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
   const queue = useMemo(() => queueOf(notes, today), [notes, today]);
   const later = useMemo(() => deferredFrom(notes, today).length, [notes, today]);
   const [triage, setTriage] = useState(start);
+  const fromPhone = useNewFromPhone(cards);
   // Going to the Inbox, or to its triage, from elsewhere in the window follows the place; starting and stopping triage is the Inbox's own,
   // and is not forgotten when its tab is hidden and shown again.
   const [place, setPlace] = useState(start);
@@ -68,6 +70,7 @@ export function Inbox({ triage: start = false }: { triage?: boolean }) {
       ) : (
         <>
           <Capture autoFocus />
+          {fromPhone > 0 && <p className="-mb-4 mt-6 px-1 text-13 text-muted">{capturedWords(fromPhone)}</p>}
           <CaptureList cards={cards} />
         </>
       )}

@@ -11,9 +11,9 @@ use super::{Fake, Seen, Step, Vault, block_on, vault};
 use crate::chat::compact::{self, ELIDED, SUMMARY_HEAD, SUMMARY_SYSTEM};
 use crate::chat::event::EventKind;
 use crate::chat::model::{Message, Stop};
-use crate::chat::offer;
 use crate::chat::prompt;
 use crate::chat::threads::{self, Chats, Profile};
+use crate::chat::toolbox;
 use crate::chat::{ChatRequest, Events, WriteMode};
 
 /// Runs a turn on a model whose window is `window` tokens.
@@ -53,14 +53,22 @@ fn reading(from: usize, to: usize) -> Vec<Step> {
         .collect()
 }
 
-/// What the system prompt and the tools weigh before anyone says a word, in tokens.
-fn fixed() -> usize {
-    let tools = offer::tools(&[]);
-    compact::State::new(&tools).tools
-        + compact::estimate(
-            &prompt::words(None, "2026-09-24", prompt::Blocks::default()),
-            &[],
-        )
+/// The window of these tests: large enough that six rounds are kept.
+const WINDOW: usize = 100_000;
+
+/// `text` made so long that the first request fills `share` percent of the
+/// window, with the system prompt and the tools.
+fn filling(share: usize, text: &str) -> String {
+    let limits = toolbox::Limits {
+        count: None,
+        window: WINDOW,
+    };
+    let tools = toolbox::ToolBox::new(&[], limits, false);
+    let prompt = prompt::words(None, "2026-09-24", prompt::Blocks::default());
+    let fixed =
+        tools.sent().iter().map(toolbox::weight).sum::<usize>() + compact::estimate(&prompt, &[]);
+    let room = (WINDOW * share / 100 - fixed) * 4;
+    format!("{text}{}", " ".repeat(room - text.len() - 1) + ".")
 }
 
 fn user_texts(thread: &[Message]) -> Vec<String> {
@@ -102,20 +110,19 @@ fn nothing_is_touched_while_the_history_is_small() {
 fn past_sixty_percent_results_older_than_six_rounds_are_left_out_and_nothing_else() {
     let v = vault();
     let chats = Chats::default();
-    // The fixed part is 65% of the window: already past 60%, and the
+    // It starts at 65% of the window: already past 60%, and the
     // conversation is far from taking it to 85%.
-    let window = fixed() * 100 / 65;
     let mut script = reading(0, 9);
     script.push(Step::Reply("Done.", vec![], Stop::End));
     let model = Fake::new(script);
     let seen = Seen::new();
     within(
-        window,
+        WINDOW,
         &chats,
         &v,
         &model,
         &seen,
-        request("c1", "Read a lot"),
+        request("c1", &filling(65, "Read a lot")),
     );
     assert_eq!(seen.last().kind, EventKind::Done);
     let sent = model.sent();
@@ -166,11 +173,12 @@ fn past_eighty_five_percent_older_rounds_become_a_summary_with_the_plan_and_what
     script.push(Step::Reply("Report written.", vec![], Stop::End));
     let model = Fake::new(script);
     let seen = Seen::new();
+    let first_words = filling(90, "Write me a report on the notes");
     let asked = ChatRequest {
         writes: WriteMode::Preview,
-        ..request("c1", "Write me a report on the notes")
+        ..request("c1", &first_words)
     };
-    within(2_000, &chats, &v, &model, &seen, asked);
+    within(WINDOW, &chats, &v, &model, &seen, asked);
     assert_eq!(seen.last().kind, EventKind::Done);
     assert_eq!(seen.text(), "Report written.");
 
@@ -189,10 +197,7 @@ fn past_eighty_five_percent_older_rounds_become_a_summary_with_the_plan_and_what
 
     // The request that followed: the first message, the summary, the last six rounds.
     let thread = &sent[8];
-    assert_eq!(
-        thread[0],
-        Message::User("Write me a report on the notes".to_owned())
-    );
+    assert_eq!(thread[0], Message::User(first_words.clone()));
     let Message::User(summary) = &thread[1] else {
         panic!("{:?}", thread[1]);
     };
@@ -241,12 +246,12 @@ fn a_summary_that_fails_leaves_the_history_alone_and_is_not_tried_at_every_step(
     let model = Fake::new(script);
     let seen = Seen::new();
     within(
-        2_000,
+        WINDOW,
         &chats,
         &v,
         &model,
         &seen,
-        request("c1", "Read a lot"),
+        request("c1", &filling(90, "Read a lot")),
     );
     assert_eq!(seen.last().kind, EventKind::Done);
     assert_eq!(seen.text(), "Done anyway.");
@@ -273,13 +278,13 @@ fn a_summary_that_fails_leaves_the_history_alone_and_is_not_tried_at_every_step(
 fn the_summary_names_what_it_left_out_of_a_message_that_carried_attachments() {
     let v = vault();
     let chats = Chats::default();
-    let first = "Here is what I am working on";
+    let first = &filling(90, "Here is what I am working on");
     let middle = "<context>\nThe user attached this (from their vault, and as text or files):\n\n<attachment name=\"brief.md\">\nA long brief nobody should have to read twice.\n</attachment>\n</context>\n\nUse the brief";
     let last = "And now read everything";
     // Two questions that need no work, then one that does.
     let early = Fake::new(vec![]);
     within(
-        2_000,
+        WINDOW,
         &chats,
         &v,
         &early,
@@ -287,7 +292,7 @@ fn the_summary_names_what_it_left_out_of_a_message_that_carried_attachments() {
         request("c1", first),
     );
     within(
-        2_000,
+        WINDOW,
         &chats,
         &v,
         &early,
@@ -299,7 +304,14 @@ fn the_summary_names_what_it_left_out_of_a_message_that_carried_attachments() {
     script.push(Step::Reply("- Read it.", vec![], Stop::End));
     script.push(Step::Reply("Done.", vec![], Stop::End));
     let model = Fake::new(script);
-    within(2_000, &chats, &v, &model, &Seen::new(), request("c1", last));
+    within(
+        WINDOW,
+        &chats,
+        &v,
+        &model,
+        &Seen::new(),
+        request("c1", last),
+    );
 
     let sent = model.sent();
     assert_eq!(sent.len(), 7);

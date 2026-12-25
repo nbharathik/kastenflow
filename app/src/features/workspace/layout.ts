@@ -3,7 +3,7 @@
 // small lookups that opening and closing (`tabs.ts`), going back and forward
 // (`history.ts`) and dragging (`tab-moves.ts`) share. Pure.
 
-export type CoreViewId = "home" | "page" | "inbox" | "journal" | "calendar" | "library" | "tasks" | "trash" | "boards" | "slides" | "tags" | "highlights" | "chat" | "history" | "review" | "import" | "graph" | "overview" | "web" | "collections" | "projects" | "references" | "reviews" | "published" | "skills" | "agents" | "automations";
+export type CoreViewId = "home" | "page" | "inbox" | "journal" | "calendar" | "library" | "tasks" | "trash" | "boards" | "slides" | "tags" | "highlights" | "chat" | "history" | "review" | "import" | "graph" | "overview" | "web" | "collections" | "projects" | "references" | "reviews" | "published" | "skills" | "agents" | "automations" | "search";
 
 /** A view is one of the app's own, or one a plugin adds (`plugin:` and its name). */
 export type ViewId = CoreViewId | `plugin:${string}`;
@@ -14,6 +14,8 @@ export interface Place {
   path?: string;
   /** The address a browser tab shows, for `web`; none is its start page. */
   url?: string;
+  /** What `search` looks for. A search typed anew is still the same place: no step, no other tab. */
+  query?: string;
 }
 
 /** A step in a tab's history: a place, and the tab it was shown in when that is not the tab whose history it is (a page

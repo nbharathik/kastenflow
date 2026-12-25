@@ -88,7 +88,9 @@ pub fn failure(label: &str, said: &str, sign_in: &str) -> String {
     match (words.is_empty(), classify(None, said)) {
         (_, Problem::SignIn) => format!("{label} is not signed in. {sign_in}"),
         (true, _) => format!("{label} stopped without saying why."),
-        (_, Problem::Limit) => format!("{label} could not go on: {words}."),
+        (_, Problem::Limit | Problem::Credit | Problem::Busy | Problem::TooLong) => {
+            format!("{label} could not go on: {words}.")
+        }
         (_, Problem::Other) => format!("{label} stopped: {words}."),
     }
 }

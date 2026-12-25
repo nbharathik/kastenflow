@@ -43,6 +43,7 @@ mod presenter_screen;
 mod programs;
 mod publish;
 mod rehearsals;
+mod rest;
 mod reveal;
 mod runtime;
 mod secrets;
@@ -50,12 +51,14 @@ mod shortcut;
 mod smart;
 mod startup;
 mod studio;
+mod terminal;
 mod tray;
 mod update_install;
 mod updates;
 mod vault_files;
 mod vault_path;
 mod web;
+mod web_picture;
 
 use tauri::{Manager, RunEvent};
 
@@ -77,6 +80,15 @@ fn show_files(app: &tauri::AppHandle, root: &std::path::Path) {
 pub fn mcp_args(args: &[String]) -> Option<&[String]> {
     match args.split_first() {
         Some((first, rest)) if first == "--mcp" => Some(rest),
+        _ => None,
+    }
+}
+
+/// The arguments for the command line when the app is started as it
+/// (`--cli` first), else None.
+pub fn cli_args(args: &[String]) -> Option<&[String]> {
+    match args.split_first() {
+        Some((first, rest)) if first == "--cli" => Some(rest),
         _ => None,
     }
 }
@@ -155,6 +167,7 @@ pub fn run() {
         .manage(commands::imports::ImportStop::default())
         .manage(drops::Drops::default())
         .manage(automations::Automations::default())
+        .manage(terminal::Terminal::default())
         // The vault's own files, to the windows that show them. Left to Tauri, every web view would
         // be answered, a page in the browser tab among them.
         .register_asynchronous_uri_scheme_protocol(vault_files::SCHEME, vault_files::handler)
@@ -229,20 +242,23 @@ pub fn run() {
                 // Saved chats and their attachments live in the app's data, not in the vault.
                 chat.open_threads(kasten, handle.path().app_local_data_dir().ok().as_deref());
                 git_host::hand_token(kasten, chat.keys().as_ref());
+                // Agents' sessions that a crash cut short end here, before anything else changes the vault.
+                terminal::recover(&handle, kasten);
                 backup::finish_on_open(&handle, kasten);
                 show_files(&handle, kasten.root());
                 // Agents on MCP can ask the app to build a LaTeX document or keep its PDF.
-                bridge::start_for_app(&handle, kasten);
+                let bell = kasten_core::bridge::Bell::new();
+                bridge::start_for_app(&handle, kasten, bell.clone());
                 // What the person set to happen by itself, on a clock of its own.
                 automations::start(&handle, kasten);
-                let watcher = runtime::start(&handle, std::sync::Arc::clone(kasten));
+                let watcher = runtime::start(&handle, std::sync::Arc::clone(kasten), bell);
                 // Keep the watcher for the life of the app.
                 handle.manage(std::sync::Mutex::new(watcher));
             });
             app.manage(vault);
             Ok(())
         })
-        .invoke_handler(handlers::invoke_handler())
+        .invoke_handler(rest::noting(handlers::invoke_handler()))
         .build(context)
         .expect("error while building the KastenFlow app");
     app.run(|handle, event| match event {
@@ -256,6 +272,8 @@ pub fn run() {
             plugins::latex::proc::kill_all();
             // So does a coding agent (Claude Code, OpenCode) and what it started, whichever way the app was closed.
             chat::cli::process::kill_all();
+            // The terminals too, and what their agents did last goes into history as theirs.
+            terminal::end_all(handle);
             // Agents are told the app is closed.
             bridge::stop(handle);
             if let Some(kasten) = handle.state::<commands::notes::OpenVault>().kasten() {
@@ -272,14 +290,17 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::mcp_args;
+    use super::{cli_args, mcp_args};
 
     #[test]
-    fn only_a_leading_mcp_flag_starts_the_server() {
+    fn only_a_leading_flag_starts_the_server_or_the_command_line() {
         let args = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let serve = args(&["--mcp", "--vault", "/v"]);
         assert_eq!(mcp_args(&serve), Some(&serve[1..]));
         assert_eq!(mcp_args(&args(&[])), None);
         assert_eq!(mcp_args(&args(&["--vault", "/v", "--mcp"])), None);
+        let cli = args(&["--cli", "tool", "--help"]);
+        assert_eq!((cli_args(&cli), mcp_args(&cli)), (Some(&cli[1..]), None));
+        assert_eq!(cli_args(&args(&["tool", "--cli"])), None);
     }
 }

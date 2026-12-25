@@ -8,6 +8,7 @@ import { readNote, type NoteInfo } from "../core/note";
 import { Vault } from "../core/vault";
 import type { Opened } from "../engine/library";
 import type { Engine } from "../engine/protocol";
+import { findBranch } from "../github/branch";
 import type { Entry, GitHub, Repo } from "../github/client";
 import { GitHubError, troubleOf, type Trouble } from "../github/errors";
 import type { Store } from "../store/store";
@@ -75,6 +76,7 @@ export class Session {
   private listsAt: ReturnType<typeof setTimeout> | null = null;
   /** GitHub asked to send nothing before this moment. */
   private sendFrom = 0;
+  private finding: Promise<void> | null = null;
   readonly pictures: Pictures;
 
   constructor(private readonly world: World) {
@@ -178,6 +180,20 @@ export class Session {
   async refresh(asked = true): Promise<void> {
     if (this.snapshot.status !== "in") return;
     await Promise.all([this.send(asked), this.opened.then(() => this.reader?.refresh(asked)).catch(() => undefined)]);
+    if (this.snapshot.sync.trouble === "missing" || this.snapshot.sending === "missing") await this.findNotes();
+  }
+
+  /** When the branch is gone, goes on with the one that holds the notes now. What waits is sent there. */
+  private findNotes(): Promise<void> {
+    return (this.finding ??= this.moveOn().catch(() => undefined).finally(() => (this.finding = null)));
+  }
+
+  private async moveOn(): Promise<void> {
+    const { hub, account } = this;
+    if (!hub || !account || (await hub.hasBranch(account, account.branch))) return;
+    const branch = await findBranch(hub, await hub.repository(account));
+    // Meanwhile somebody may have signed out or chosen a branch.
+    if (branch && this.account?.branch === account.branch) await this.changeBranch(branch);
   }
 
   private async send(asked = false): Promise<void> {
@@ -231,7 +247,7 @@ export class Session {
   async capture(text: string, day = ""): Promise<string> {
     const capture = makeCapture(text, { day, now: new Date(this.now()) });
     await this.outbox.keep(capture);
-    void this.send();
+    void this.send().then(() => (this.snapshot.sending === "missing" ? this.findNotes() : undefined));
     return capture.path;
   }
 
@@ -264,8 +280,10 @@ export class Session {
     this.reader?.stop();
     this.account = { ...this.account, branch };
     await this.world.own.write([{ table: "state", key: "account", value: this.account }]);
+    const opened = await this.engine.open();
+    if (!this.account) return;
     // The notes here are renewed by their hashes; the last answer about the other branch says nothing about this one.
-    this.startReader(this.account, { ...(await this.engine.open()), etag: "" }, 0);
+    this.startReader(this.account, { ...opened, etag: "" }, 0);
     this.show({ place: placeOf(this.account) });
     void this.refresh();
   }

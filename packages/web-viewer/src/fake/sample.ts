@@ -8,7 +8,7 @@ import { makeCapture } from "../capture/file";
 import { addDays, dayOf } from "../core/dates";
 import { FakeGitHub } from "./github";
 
-export const SAMPLE_ACCOUNT: Account = { owner: "sam", name: "notes", branch: "kasten-sync", token: "github_pat_sample" };
+export const SAMPLE_ACCOUNT: Account = { owner: "sam", name: "notes", branch: "main", token: "github_pat_sample" };
 
 const HARBOUR = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320"><rect width="640" height="320" fill="#cfe5f2"/><circle cx="500" cy="80" r="34" fill="#f7d58b"/><path d="M0 200q80-22 160 0t160 0 160 0 160 0v120H0z" fill="#5f9dbd"/><path d="M0 236q80-22 160 0t160 0 160 0 160 0v84H0z" fill="#3f7c9e"/><path d="M120 196V84h26v112z" fill="#fff"/><path d="M120 112h26v22h-26zm0 44h26v22h-26z" fill="#c4544b"/><path d="M114 84h38L133 62z" fill="#44474d"/><path d="M330 208h120l-22 34h-78z" fill="#8a5a3c"/><path d="M388 112v88h-54zm8 14v74h42z" fill="#fff"/></svg>`;
 
@@ -19,6 +19,7 @@ export function sampleGitHub(now: Date): FakeGitHub {
   const hub = new FakeGitHub(files);
   const note = (path: string, front: string, body: string) => hub.set(path, `---\n${front}\n---\n${body}\n`);
   const stamp = (n: number) => `created: ${day(n)}T09:12:00Z\nupdated: ${day(n)}T09:12:00Z`;
+  hub.set(".kasten/config.yaml", "name: Sample notes\n");
   hub.set("assets/harbour.svg", HARBOUR);
   note(
     `journal/${today.slice(0, 4)}/${today}.md`,

@@ -104,8 +104,8 @@ describe("the Settings window", () => {
   it("asks before it forgets what was typed in a form, and closes at once without", async () => {
     render(<App />);
     act(() => openSettingsAt("ai"));
-    fireEvent.click(await within(dialog()!).findByRole("button", { name: "Add a provider" }));
-    const key = () => within(dialog()!).getByLabelText(/^API key/) as HTMLInputElement;
+    fireEvent.click(await within(dialog()!).findByRole("button", { name: "Add an AI" }));
+    const key = () => within(dialog()!).getByLabelText("Key") as HTMLInputElement;
     fireEvent.change(key(), { target: { value: "sk-half" } });
     fireEvent.click(within(dialog()!).getByRole("button", { name: "Close settings" }));
     const asked = screen.getByRole("alertdialog", { name: "Leave without saving?" });

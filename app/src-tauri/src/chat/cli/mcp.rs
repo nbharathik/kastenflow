@@ -45,6 +45,14 @@ pub fn server_for(exe: &Path, vault: &Path, session: &str) -> McpServer {
     }
 }
 
+/// The same for a chat that only looks. An agent is sent few tools and runs the
+/// others through one that can run any of them, which such a chat must not
+/// have: so it gets them all, and its rules name the ones that read.
+pub fn looking(mut server: McpServer) -> McpServer {
+    server.args.extend(["--tools".to_owned(), "all".to_owned()]);
+    server
+}
+
 /// What Claude Code's `--mcp-config` file holds.
 pub fn claude_config(server: &McpServer) -> Value {
     json!({ "mcpServers": { (SERVER): { "command": server.command, "args": server.args } } })

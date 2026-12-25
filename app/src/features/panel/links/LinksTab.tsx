@@ -7,6 +7,7 @@ import "./links.css";
 
 import { lazy, memo, Suspense, useEffect, useState, type ReactNode } from "react";
 
+import { linkWords } from "../../../lib/dates";
 import type { Backlink, NoteMeta, VaultClient } from "../../../lib/vault/types";
 import { splitFrontmatter } from "../../pages/markdown/frontmatter";
 import { dragNotes } from "../../workspace/drag";
@@ -58,14 +59,17 @@ export async function linkIn(client: VaultClient, path: string, note: NoteMeta):
 
 /** The snippet with the title picked out. */
 function Snippet({ text, title }: { text: string; title: string }) {
-  const plain = readable(text);
-  const at = title ? plain.toLowerCase().indexOf(title.toLowerCase()) : -1;
+  const plain = readable(text, true);
+  // A link to a day reads as that day's words; one only written out, as it is.
+  const place = (words: string) => (words ? plain.toLowerCase().indexOf(words.toLowerCase()) : -1);
+  const said = linkWords(title);
+  const [at, length] = place(said) >= 0 ? [place(said), said.length] : [place(title), title.length];
   if (at < 0) return <span className="kasten-link-snippet">{plain}</span>;
   return (
     <span className="kasten-link-snippet">
       {plain.slice(0, at)}
-      <mark>{plain.slice(at, at + title.length)}</mark>
-      {plain.slice(at + title.length)}
+      <mark>{plain.slice(at, at + length)}</mark>
+      {plain.slice(at + length)}
     </span>
   );
 }

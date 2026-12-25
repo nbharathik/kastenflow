@@ -1,7 +1,7 @@
 //! The app's own chat for an automation: a provider of the vault answers in a
 //! turn of the chat's kind, with the few tools of a run nobody watches and no
-//! thread that is kept. A provider does not tell its tokens here, so they are
-//! counted from the texts, before each request is sent.
+//! thread that is kept. Tokens are counted from the texts before each request is
+//! sent, and put right once the provider says what it took.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -23,6 +23,7 @@ use crate::chat::plan::PlanItem;
 use crate::chat::providers;
 use crate::chat::state::ChatState;
 use crate::chat::threads::{Profile, Queued};
+use crate::chat::toolbox::{self, ToolBox};
 use crate::chat::turn::{Ending, Link, Turn};
 use crate::chat::{ChatEvent, Events, capabilities, compact};
 
@@ -32,6 +33,8 @@ const LOOK: Duration = Duration::from_millis(50);
 const LEAVE: Duration = Duration::from_secs(5);
 /// Tool calls for each request to the model.
 const CALLS_A_TURN: u32 = 10;
+/// Without tools it can neither read a note nor propose a change.
+const NO_TOOLS: &str = "This model cannot use tools, so it cannot read your notes. Choose another model for this automation.";
 
 /// Asks the provider the job names, else the first one that is ready.
 pub fn ask_provider(
@@ -56,9 +59,14 @@ pub fn ask_provider(
     });
     match model {
         Ok(model) => {
-            let route = capabilities::route_of(model.kind(), model.url());
-            let window = Profile::of(&capabilities::lookup(route, model.model_name())).window;
-            ask(&model, window, kasten, job, bounds)
+            let profile = Profile::of(&capabilities::of(&model));
+            ask(
+                &model,
+                (profile.window, profile.window_exact),
+                kasten,
+                job,
+                bounds,
+            )
         }
         Err(why) => no(clean(&why)),
     }
@@ -88,12 +96,26 @@ fn locked(tally: &Mutex<Tally>) -> MutexGuard<'_, Tally> {
 }
 
 impl<M: Model> Model for Counted<'_, M> {
+    fn takes_tools(&self) -> bool {
+        self.model.takes_tools()
+    }
+
     async fn reply(
         &self,
         call: &Call<'_>,
         text: &(dyn Fn(&str) + Sync),
         cancel: &AtomicBool,
     ) -> Result<Reply, Failure> {
+        if !self.model.takes_tools() {
+            let message = NO_TOOLS.to_owned();
+            locked(self.tally).broke = Some(message.clone());
+            return Err(Failure {
+                message,
+                detail: None,
+                partial: None,
+                kind: FailKind::Other,
+            });
+        }
         let mut sent = compact::estimate(call.system, call.messages) as u64;
         if !call.tools.is_empty() {
             sent += self.tools;
@@ -111,6 +133,7 @@ impl<M: Model> Model for Counted<'_, M> {
                 tally.broke = Some(message.clone());
                 return Err(Failure {
                     message,
+                    detail: None,
                     partial: None,
                     kind: FailKind::Other,
                 });
@@ -119,8 +142,13 @@ impl<M: Model> Model for Counted<'_, M> {
             tally.tokens += sent;
         }
         let reply = self.model.reply(call, text, cancel).await?;
-        let calls: u64 = reply.calls.iter().map(|c| tokens_in(&c.arguments)).sum();
-        locked(self.tally).tokens += tokens_in(&reply.text) + calls;
+        let mut tally = locked(self.tally);
+        if let Some(used) = self.model.take_used() {
+            tally.tokens = (tally.tokens - sent) + used.input.saturating_add(used.output);
+        } else {
+            let calls: u64 = reply.calls.iter().map(|c| tokens_in(&c.arguments)).sum();
+            tally.tokens += tokens_in(&reply.text) + calls;
+        }
         Ok(reply)
     }
 }
@@ -154,11 +182,12 @@ impl Link for Steps<'_> {
     }
 }
 
-/// Runs the job with `model`, which reads `window` tokens at once. `kasten` is
+/// Runs the job with `model`, which reads `window` tokens at once, and whether
+/// its server cuts what is longer (`exact`). `kasten` is
 /// the job's vault; the chat runs its tools on threads that share it.
 pub fn ask(
     model: &impl Model,
-    window: usize,
+    (window, exact): (usize, bool),
     kasten: &Arc<Kasten>,
     job: &Job<'_>,
     bounds: &Bounds,
@@ -167,12 +196,12 @@ pub fn ask(
         Ok(set) => Arc::new(Mutex::new(set)),
         Err(why) => return no(why),
     };
-    let tools = unattended_specs();
+    let tools = ToolBox::just(unattended_specs());
     let tally = Mutex::new(Tally::default());
     let counted = Counted {
         model,
         bounds,
-        tools: compact::State::new(&tools).tools as u64,
+        tools: tools.sent().iter().map(toolbox::weight).sum::<usize>() as u64,
         tally: &tally,
     };
     let link = Steps(&tally);
@@ -181,6 +210,8 @@ pub fn ask(
         kasten,
         session: job.session,
         system: INSTRUCTIONS,
+        // Not reached: a model without tools is refused.
+        plain_system: INSTRUCTIONS,
         tools: &tools,
         events: &Silent,
         chat: job.changes,
@@ -195,6 +226,7 @@ pub fn ask(
         }
         .clamped(),
         window,
+        window_exact: exact,
         unattended: true,
         spent: Duration::ZERO,
     };

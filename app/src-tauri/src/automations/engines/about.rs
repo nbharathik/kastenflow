@@ -11,8 +11,8 @@ use super::tally::tokens_in;
 use crate::chat::cli::Agent;
 use crate::chat::cli::commands::saved;
 use crate::chat::cli::resolve::resolve_with_command;
-use crate::chat::compact;
 use crate::chat::state::ChatState;
+use crate::chat::toolbox;
 use crate::commands::notes::OpenVault;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -116,7 +116,10 @@ pub fn estimate(draft: &Draft) -> Estimate {
             runs,
         };
     };
-    let told = compact::State::new(&unattended_specs()).tools as u64
+    let told = unattended_specs()
+        .iter()
+        .map(toolbox::weight)
+        .sum::<usize>() as u64
         + tokens_in(INSTRUCTIONS)
         + tokens_in(&draft.prompt);
     let turns = USUAL_TURNS.min(u64::from(draft.limits.turns));

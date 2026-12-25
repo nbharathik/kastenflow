@@ -4,6 +4,7 @@
 import { useState } from "react";
 
 import { Button } from "../../ui/Button";
+import { openClash } from "../clashes/open";
 import { useRescue } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
@@ -91,6 +92,11 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
       </div>
       {(issue.go || issue.compare || plan) && (
         <div className="kasten-health-issue-actions">
+          {issue.choose && (
+            <Button size="sm" aria-label={`Choose between the versions: ${issue.text}`} onClick={() => openClash(issue.choose)}>
+              Choose
+            </Button>
+          )}
           {issue.go && (
             <Button size="sm" tone="quiet" icon="open" aria-label={`${wordsOf(issue.go)}: ${issue.text}`} onClick={() => open(issue.go!)}>
               {wordsOf(issue.go)}
@@ -102,7 +108,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
             </Button>
           )}
           {plan && (
-            <Button size="sm" aria-expanded={previewing} aria-label={`Preview the fix: ${issue.text}`} onClick={() => setPreviewing(!previewing)}>
+            <Button size="sm" tone={issue.choose ? "quiet" : "secondary"} aria-expanded={previewing} aria-label={`Preview the fix: ${issue.text}`} onClick={() => setPreviewing(!previewing)}>
               {previewing ? "Hide" : "Preview fix"}
             </Button>
           )}

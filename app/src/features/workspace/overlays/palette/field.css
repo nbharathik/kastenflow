@@ -1,0 +1,90 @@
+/* The card of Ctrl+K and its field: all of it that the window loads at its
+   start. The rows are in palette.css, the pickers' in picker.css. */
+
+.kasten-palette {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100vw - 32px));
+  max-height: 70vh;
+  overflow: hidden;
+  border-radius: var(--radius-2xl);
+  animation: kasten-rise var(--motion-slow) var(--ease-standard);
+  background: var(--notion-menu-bg);
+  box-shadow: var(--shadow-modal);
+  color: var(--notion-text);
+  font-family: var(--notion-font);
+}
+
+/* Search is there at once, and only its leaving is seen. Its height stays the
+   same whatever is found, so nothing jumps while typing. */
+.kasten-palette.is-search {
+  height: min(520px, calc(100vh - 116px));
+  max-height: none;
+  animation: none;
+}
+
+.ui-overlay:has(> .kasten-palette.is-search) {
+  padding: 92px 16px 24px;
+
+  &:not([data-state="closing"]) {
+    animation: none;
+  }
+}
+
+@media (min-width: 1100px) {
+  .kasten-palette.is-search.has-preview {
+    width: 980px;
+  }
+}
+
+.kasten-palette-input {
+  flex: none;
+  height: 52px;
+  padding: 0 18px;
+  border: none;
+  border-bottom: 1px solid var(--notion-line-soft);
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-16);
+}
+
+.kasten-palette-field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--notion-line-soft);
+
+  & > svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--notion-text-3);
+  }
+
+  & .kasten-palette-input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: none;
+    font-size: var(--text-17);
+  }
+}
+
+.kasten-palette-chip {
+  overflow: hidden;
+  flex: none;
+  max-width: 34%;
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  background: var(--color-hover);
+  color: var(--color-muted);
+  font-size: var(--text-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

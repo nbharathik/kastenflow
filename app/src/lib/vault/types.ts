@@ -20,6 +20,7 @@ import type { GraphOps } from "./graph-types";
 import type { Happened, HappenedAsk } from "./happened-types";
 import type { HealthOps } from "./health-types";
 import type { RescueOps } from "./rescue-types";
+import type { SearchOps } from "./search-types";
 import type { JournalOps } from "./journal-types";
 import type { ImportOps } from "./import-types";
 import type {
@@ -60,7 +61,7 @@ export type { FetchedSource, Highlight, HighlightColor, HighlightEdit, NewHighli
 export type { ImportConflict, ImportConflictKind, ImportKind, ImportOps, ImportOptions, ImportProgress, ImportSummary, Imported } from "./import-types";
 
 // Find and replace across a page and its sub-pages: see replace-types.ts.
-export type { Expected, FindSpec, MatchSample, NoteMatches, ReplaceOps, ReplaceRequest, Replaced } from "./replace-types";
+export type { Expected, FindSpec, MatchSample, NoteMatches, ReplaceOps, ReplaceRequest, Replaced, ReplaceScope, WideReplace } from "./replace-types";
 export { REPLACE_LIMITS, replaceWasStale } from "./replace-types";
 
 // The link graph: see graph-types.ts.
@@ -107,6 +108,7 @@ export type { Adopted, BibEntry, BibFile, Bibliography, CitingDeck, CitingPage, 
 export { ENTRY_TYPES, FIELD_ORDER, MANAGED_BIB } from "./reference-types";
 export type { BundleExported, BundleFile, BundleFileKind, BundleOps, BundlePlan, BundleProject } from "./bundle-types";
 export { BUNDLE_MANIFEST } from "./bundle-types";
+export type { FindRequest, Found, FoundNotes, OldText, OldTextState, Passage, SearchOps, Span } from "./search-types";
 export type { ActivityFacts, Health, HealthCounts, HealthOps, LastCheck, MeaningHealth } from "./health-types";
 export type { AutomationOps } from "./automation-types";
 export type { Revision, RevisionArea, RevisionOps } from "./revision-types";
@@ -155,7 +157,8 @@ export interface VaultClient
     BatchOps,
     TagChangeOps,
     JournalOps,
-    RevisionOps {
+    RevisionOps,
+    SearchOps {
   /** `vault` for a folder on disk through the core, `preview` in a plain browser. */
   readonly kind: "vault" | "preview";
   /** Where the notes live, for the status bar. */

@@ -10,11 +10,13 @@ import { locate, sectionAtOffset, wordsOf, type Range, type Words } from "../../
 import { editorText, offsetsOf, positionsOf, type EditorText } from "../../annotations/doc-text";
 import { setPainted, type Painted } from "../../annotations/paint";
 import type { Clip } from "../page/title-paste";
-import { findMatches } from "./find/find";
+import { findMatches, setQuery } from "./find/find";
+import { matchNear } from "./find/near";
 import { focusAt, focusEnd } from "./menus/focus";
 import { foldAll, jumpToSection, listSections, revealPos, type SectionInfo } from "./sections/api";
 import { outlineOf, wordsOfPage, type OutlineItem } from "./page-outline";
 import { pasteAtStart } from "./paste-start";
+import { insertPagesView, type NewPagesView } from "./pages-view/ops";
 import { historyOf, type PageHistory } from "./page-history";
 import { moveSection } from "./sections/reorder";
 import { talkEditorOf, type TalkEditor } from "./talk/api";
@@ -47,8 +49,9 @@ export interface PageEditorHandle {
   /** The page's own words, one block to a line, for the counts. */
   pageWords(): string;
   /** Opens the find bar on the first of `queries` the page holds, marking
-   * every place it occurs. */
-  find(queries: readonly string[]): void;
+   * every place it occurs. `near` is the sentence to begin in; `quiet` only
+   * marks, without the bar and without taking the focus. */
+  find(queries: readonly string[], how?: { near?: string; quiet?: boolean }): void;
   /** The page's sections, cut at its dividers: each with its title, where it
    * is, and whether it is folded. A page with no divider is one section. */
   sections(): SectionInfo[];
@@ -59,6 +62,8 @@ export interface PageEditorHandle {
   showSection(index: number): boolean;
   /** Moves section `from` so that it is section `to`, as one step of the page's history. */
   moveSection(from: number, to: number): boolean;
+  /** Puts a view of pages in the page, as one step of its undo; false when the page cannot be written in. */
+  insertView(request: NewPagesView): boolean;
   /** The page's own undo, for Ctrl+Z while the text does not have the focus. */
   history: PageHistory;
   /** Shows `body`, the page's text as it is now elsewhere, by changing only what differs: the caret, the page's undo and the keys
@@ -168,15 +173,20 @@ export function handleFor(view: EditorView, { flush, words, show, openFind }: Pa
     },
     outline: () => outlineOf(view.state.doc),
     pageWords: () => wordsOfPage(view.state.doc),
-    find: (queries) => {
-      const doc = view.state.doc;
-      const query = queries.find((q) => findMatches(doc, q).length > 0);
-      if (query) openFind(query);
+    find: (queries, { near, quiet } = {}) => {
+      const { state } = view;
+      const spot = near ? matchNear(state.doc, queries, near) : null;
+      const query = spot?.query ?? queries.find((q) => findMatches(state.doc, q).length > 0);
+      // Looking starts from the caret, so it is put at the words first.
+      if (spot) view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, spot.from)));
+      if (quiet) setQuery(view, query ?? "");
+      else if (query) openFind(query);
     },
     sections: () => listSections(view.state),
     foldAll: (folded) => foldAll(view, folded),
     showSection: (index) => jumpToSection(view, index),
     moveSection: (from, to) => moveSection(view, from, to),
+    insertView: (request) => insertPagesView(view, request),
     history: historyOf(view),
     flush,
     words,

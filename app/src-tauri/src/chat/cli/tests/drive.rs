@@ -360,7 +360,7 @@ fn a_program_that_goes_quiet_is_ended_with_a_message() {
     let outcome = run.go(Agent::OpenCode, &mut script, limits);
     assert!(script.killed);
     match outcome.ending {
-        Ending::Error { message, kind } => {
+        Ending::Error { message, kind, .. } => {
             assert!(message.contains("OpenCode did not answer"), "{message}");
             assert_eq!(kind, FailKind::Connection);
         }
@@ -383,15 +383,23 @@ fn a_program_that_never_ends_after_its_last_word_is_ended_without_a_fault() {
 }
 
 #[test]
-fn a_cli_that_is_not_signed_in_says_so_in_its_words_and_what_to_do() {
+fn a_cli_that_is_not_signed_in_says_so_and_what_to_do_with_its_words_behind() {
     let run = Run::new();
     let mut script = Script::of(&lines(CLAUDE_SIGNIN), Recv::Ended(Some(1)));
     let outcome = run.go(Agent::ClaudeCode, &mut script, quick());
     match outcome.ending {
-        Ending::Error { message, kind } => {
+        Ending::Error {
+            message,
+            detail,
+            kind,
+        } => {
             assert!(
-                message.starts_with("Invalid API key · Please run /login"),
+                message.starts_with("Claude Code is not signed in"),
                 "{message}"
+            );
+            assert_eq!(
+                detail.as_deref(),
+                Some("Invalid API key · Please run /login")
             );
             assert!(
                 message.contains("run claude and follow the browser prompts"),
@@ -420,7 +428,7 @@ fn a_rate_limited_opencode_run_keeps_what_it_did_and_ends_with_the_limit() {
     let outcome = run.go(Agent::OpenCode, &mut script, quick());
     assert_eq!(outcome.text, "I was not allowed to run that.");
     match outcome.ending {
-        Ending::Error { message, kind } => {
+        Ending::Error { message, kind, .. } => {
             assert_eq!(message, "Rate limit reached. Try again later.");
             assert_eq!(kind, FailKind::RateLimited);
         }
@@ -443,7 +451,7 @@ fn a_rate_limited_opencode_run_keeps_what_it_did_and_ends_with_the_limit() {
 }
 
 #[test]
-fn a_crash_tells_the_exit_code_and_what_it_printed() {
+fn a_crash_is_told_plainly_with_the_exit_code_and_what_it_printed_behind() {
     let run = Run::new();
     let mut script = Script::of(&[], Recv::Ended(Some(3)));
     script.steps.push_front(Step::Say(Recv::Err(
@@ -451,12 +459,65 @@ fn a_crash_tells_the_exit_code_and_what_it_printed() {
     )));
     let outcome = run.go(Agent::ClaudeCode, &mut script, quick());
     match outcome.ending {
-        Ending::Error { message, kind } => {
-            assert!(message.contains("exit code 3"), "{message}");
-            assert!(message.contains("panicked at src/main.rs"), "{message}");
+        Ending::Error {
+            message,
+            detail,
+            kind,
+        } => {
+            assert_eq!(
+                message,
+                "Claude Code stopped unexpectedly. Send the message again to go on."
+            );
+            let detail = detail.unwrap();
+            assert!(detail.contains("Exit code 3"), "{detail}");
+            assert!(detail.contains("panicked at src/main.rs"), "{detail}");
             assert_eq!(kind, FailKind::Other);
         }
         other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_failure_in_technical_words_is_told_plainly_with_them_behind() {
+    for (said, kind, plain) in [
+        (
+            r#"API Error: 529 {"type":"error","error":{"type":"overloaded_error"}}"#,
+            FailKind::Connection,
+            "is busy",
+        ),
+        (
+            "Claude AI usage limit reached|1783000000",
+            FailKind::Credit,
+            "used up",
+        ),
+        (
+            "API Error: 400 prompt is too long: 250000 tokens > 200000 maximum",
+            FailKind::TooLong,
+            "longer than the model can read",
+        ),
+        (
+            "error during execution",
+            FailKind::Other,
+            "stopped with an error",
+        ),
+    ] {
+        let run = Run::new();
+        let line = json!({"type": "result", "is_error": true, "result": said}).to_string();
+        let mut script = Script::of(&[line], Recv::Ended(Some(1)));
+        let outcome = run.go(Agent::ClaudeCode, &mut script, quick());
+        match outcome.ending {
+            Ending::Error {
+                message,
+                detail,
+                kind: found,
+            } => {
+                assert_eq!(found, kind, "{said}");
+                assert!(message.contains(plain), "{message}");
+                assert!(!message.contains("API Error"), "{message}");
+                assert_eq!(detail.as_deref(), Some(said));
+            }
+            other => panic!("{other:?}"),
+        }
     }
 }
 
@@ -469,7 +530,7 @@ fn a_crash_that_says_to_sign_in_is_a_sign_in_problem() {
     )));
     let outcome = run.go(Agent::OpenCode, &mut script, quick());
     match outcome.ending {
-        Ending::Error { message, kind } => {
+        Ending::Error { message, kind, .. } => {
             assert_eq!(kind, FailKind::Permission);
             assert!(message.contains("opencode auth login"), "{message}");
         }

@@ -165,5 +165,7 @@ pub(crate) fn web_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .connect_timeout(CONNECT)
         .user_agent(concat!("KastenFlow/", env!("CARGO_PKG_VERSION")))
+        // A site is not told which address led to it.
+        .referer(false)
         .redirect(policy)
 }

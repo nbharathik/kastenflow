@@ -20,6 +20,7 @@ use crate::chat::model::{Message, Stop};
 use crate::chat::plan::PlanItem;
 use crate::chat::store::Status;
 use crate::chat::threads::{self, Chats, Profile, Queued};
+use crate::chat::toolbox::ToolBox;
 use crate::chat::turn::{Ending, Link, Turn};
 
 /// `n` steps of reading, each a different call so none is a loop.
@@ -210,12 +211,13 @@ fn a_turn_past_its_minutes_pauses_before_it_asks_again() {
     let session = Session::start("kasten-chat", Instant::now());
     let model = Fake::new(vec![]);
     let seen = Seen::new();
-    let tools = kasten_mcp::tools::specs();
+    let tools = ToolBox::just(kasten_mcp::tools::specs());
     let cancel = AtomicBool::new(false);
     let turn = Turn {
         kasten: &v.kasten,
         session: &session,
         system: "system",
+        plain_system: "plain",
         tools: &tools,
         events: seen.as_ref(),
         chat: "c1",
@@ -226,6 +228,7 @@ fn a_turn_past_its_minutes_pauses_before_it_asks_again() {
         budgets: ChatBudgets::default(),
         window: 100_000,
         unattended: false,
+        window_exact: false,
         spent: Duration::from_secs(31 * 60),
     };
     let mut messages = vec![Message::User("Hello".to_owned())];

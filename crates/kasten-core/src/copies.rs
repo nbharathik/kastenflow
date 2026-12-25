@@ -27,15 +27,15 @@ pub(crate) struct Named {
     pub certain: bool,
 }
 
-const KASTEN: &str = "KastenFlow";
-const LATEST: &str = "Get latest";
+pub(crate) const KASTEN: &str = "KastenFlow";
+pub(crate) const LATEST: &str = "Get latest";
 
 /// How "conflict" begins in the words Dropbox and Nextcloud put into names,
 /// in the languages they are used in most.
 const CONFLICT: [&str; 3] = ["conflict", "konflikt", "conflit"];
 
 /// Splits a file name before its ending, both parts of `.drawio.svg` in it.
-fn split(name: &str) -> Option<(&str, &str)> {
+pub(crate) fn split(name: &str) -> Option<(&str, &str)> {
     let dot = name
         .strip_suffix(".svg")
         .and_then(|source| source.ends_with(".drawio").then(|| source.rfind('.'))?)

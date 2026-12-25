@@ -18,7 +18,7 @@ const WELCOME: &str = "library/welcome-to-kasten.md";
 
 fn asked(v: &Vault, run: &Run, model: &Arc<Fake>, bounds: &Bounds) -> Answer {
     let job = run.job(&v.kasten, Engine::Chat, Limits::default());
-    ask(model, 100_000, &v.kasten, &job, bounds)
+    ask(model, (100_000, false), &v.kasten, &job, bounds)
 }
 
 #[test]

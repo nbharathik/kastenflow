@@ -18,6 +18,7 @@ const journal = () => import("../features/journal/JournalView");
 const calendar = () => import("../features/calendar/CalendarView");
 const chat = () => import("../features/chat/ChatView");
 const library = () => import("../features/library/LibraryView");
+const search = () => import("../features/search/SearchView");
 const review = () => import("../features/review/Review");
 const history = () => import("../features/review/History");
 const tagsHome = () => import("../features/tags/TagsHome");
@@ -48,6 +49,8 @@ export const JournalView = lazyNow(() => journal().then((m) => m.JournalView));
 export const CalendarView = lazyNow(() => calendar().then((m) => m.CalendarView));
 export const ChatView = lazyNow(() => chat().then((m) => m.ChatView));
 export const LibraryView = lazyNow(() => library().then((m) => m.LibraryView));
+/** Search everything: what fits, page by page, with the sentences found. */
+export const SearchView = lazyNow(() => search().then((m) => m.SearchView));
 export const Review = lazyNow(() => review().then((m) => m.Review));
 export const History = lazyNow(() => history().then((m) => m.History));
 export const TagsHome = lazyNow(() => tagsHome().then((m) => m.TagsHome));
@@ -112,6 +115,7 @@ const CODE: Partial<Record<string, { home: Code; file?: Code }>> = {
   automations: { home: AutomationsView },
   agents: { home: AgentsView },
   skills: { home: SkillsView },
+  search: { home: SearchView },
 };
 
 /** The code `place` is drawn with; null for what is there from the start, a page (which has its own way) and a plugin's view. */
@@ -128,7 +132,7 @@ async function slides(): Promise<void> {
 }
 
 /** The views that are fetched ahead, in the usual order: most used first. */
-const AHEAD = ["inbox", "journal", "library", "tasks", "calendar", "boards", "tags", "chat", "highlights", "review", "history", "trash"];
+const AHEAD = ["inbox", "journal", "library", "search", "tasks", "calendar", "boards", "tags", "chat", "highlights", "review", "history", "trash"];
 
 /** What is preloaded: first what a press in the window itself opens (its menus and small panels), then the views this person used last,
  * then the usual ones. */

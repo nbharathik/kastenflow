@@ -21,6 +21,7 @@ import { PROJECT_RULES } from "../../lib/vault/project-types";
 import { REFERENCE_RULES } from "../../lib/vault/reference-types";
 import { RESCUE_RULES } from "../../lib/vault/rescue-types";
 import { REVISION_RULES } from "../../lib/vault/revision-types";
+import { SEARCH_RULES } from "../../lib/vault/search-types";
 import type { NewNote, NoteFile, Placed, VaultClient } from "../../lib/vault/types";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { DRAFT_HASH, draftFile, draftSpec, dropDraft, isDraft, madeOf, markMade, nowAt } from "./drafts";
@@ -194,6 +195,8 @@ const RULES = {
   undoCommit: "pass",
   findUnder: "pass",
   replaceUnder: "pass",
+  findWithin: "pass",
+  replaceWithin: "pass",
   graph: "pass",
   // The rows of the features that bring their own calls (lib/vault/*-types.ts).
   ...PROJECT_RULES,
@@ -210,6 +213,7 @@ const RULES = {
   ...TAG_CHANGE_RULES,
   ...JOURNAL_RULES,
   ...REVISION_RULES,
+  ...SEARCH_RULES,
 } satisfies Record<MethodName, Rule>;
 
 type Own = { [K in MethodName]: (typeof RULES)[K] extends "own" ? K : never }[MethodName];
