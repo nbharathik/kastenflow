@@ -228,12 +228,13 @@ mod tests {
         let mut settings = AppSettings::default();
         let chosen = into.display().to_string();
         choose_restored(&mut settings, &chosen, Some(&url));
-        assert_eq!(settings.confirmed_remote(&chosen), Some(url.as_str()));
+        let folder = restored.root().display().to_string();
+        assert_eq!(settings.confirmed_remote(&folder), Some(url.as_str()));
         assert_eq!(settings.vault.as_deref(), Some(chosen.as_str()));
         // A restore with no address to confirm leaves the vault unconfirmed.
         let mut other = AppSettings::default();
         choose_restored(&mut other, &chosen, None);
-        assert_eq!(other.confirmed_remote(&chosen), None);
+        assert_eq!(other.confirmed_remote(&folder), None);
     }
 
     #[test]

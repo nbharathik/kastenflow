@@ -149,8 +149,8 @@ mod tests {
         let second = Duration::from_secs(5);
         let answer = |left: Vec<String>| {
             ask(second, &[MAIN.to_owned()], |_, id| {
-                // An answer to an earlier request changes nothing.
-                pages_saved(id.wrapping_sub(1), vec!["Earlier".into()]);
+                // An answer to another request, which nobody waits for, changes nothing.
+                pages_saved(NEXT.fetch_add(1, Ordering::Relaxed), vec!["Earlier".into()]);
                 let left = left.clone();
                 std::thread::spawn(move || pages_saved(id, left));
                 true

@@ -38,9 +38,15 @@ const WINDOW = { state: { fullScreen: false }, subscribe: () => () => {} };
 /** A session as far as the deck's view goes: how saving stands, and the write. */
 const kept = (flush: () => Promise<void>) => ({ flush, state: { saving: { status: "saved" }, deck: { title: "Talk" } }, subscribe: () => () => {} });
 
+/** The editor is there, and the deck's view has done what it does as it shows one: with a session by then, it would write that once itself. */
+const editorShown = async () => {
+  await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
+  await act(async () => {});
+};
+
 const open = async () => {
   render(<DeckView path={DECK} />);
-  await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
+  await editorShown();
   return (session: unknown) => act(() => (seen.at(-1)!.onSession as (s: unknown, u: unknown) => void)(session, session ? WINDOW : null));
 };
 
@@ -67,7 +73,7 @@ describe("the open deck when the open pages are written", () => {
       </Activity>
     );
     const shown = render(tab("visible"));
-    await waitFor(() => expect(screen.getByTestId("editor")).toBeTruthy());
+    await editorShown();
     const flush = vi.fn(async () => {});
     act(() => (seen.at(-1)!.onSession as (s: unknown, u: unknown) => void)(kept(flush), WINDOW));
     shown.rerender(tab("hidden"));

@@ -340,7 +340,9 @@ describe("Kanban board", () => {
     expect(await file()).toContain("key: attendees");
     await waitFor(() => expect(within(board()).getAllByRole("rowgroup").map((c) => c.getAttribute("aria-label"))).toEqual(["Todo", "Doing", "Done"]));
     expect((await vault.tagSchemas()).find((s) => s.name === "meeting")!.views).toEqual([{ name: "Board", type: "kanban", group_by: "status" }]);
-    await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Undo" })));
+    // Its own notice: one of the test before can still come in.
+    const notice = (await screen.findByText(/^Added a Status/)).closest<HTMLElement>(".kasten-toast")!;
+    await act(async () => fireEvent.click(within(notice).getByRole("button", { name: "Undo" })));
     await expect.poll(async () => (await vault.tagSchemas()).find((s) => s.name === "meeting")).toMatchObject({ properties: [{ key: "date" }, { key: "attendees" }], views: [{ name: "Board", type: "kanban" }] });
     expect(await file()).toContain("hint: When it is");
   });
