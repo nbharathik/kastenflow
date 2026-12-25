@@ -28,7 +28,7 @@ import { ShowSidebar } from "./ShowSidebar";
 import { isDeckPlace } from "./sidebar/shown";
 import { Trouble } from "./StatusAway";
 import { useScrollEdges } from "./scroll-edges";
-import { moveTabBy, sendTabAcross } from "./tab-actions";
+import { moveTabBy, openHome, sendTabAcross } from "./tab-actions";
 import { isSettling, pressTab } from "./tab-drag";
 import { useTabFace, type TabFace } from "./tab-face";
 import { TabSets } from "./TabSets";
@@ -170,7 +170,7 @@ export function TabStrip({ pane, first = false, actions = false }: { pane: Pane;
       <div className="kasten-tab-more" data-flip="+">
         <NewTabButton />
       </div>
-      <div aria-hidden="true" className="min-w-2 flex-1 self-stretch" onDoubleClick={() => ws.openTab({ view: "home" })} />
+      <div aria-hidden="true" className="min-w-2 flex-1 self-stretch" onDoubleClick={() => openHome()} />
       {alone && <AutonomousMark />}
       {alone && <Trouble />}
       <TabSets pane={pane} />

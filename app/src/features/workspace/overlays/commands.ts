@@ -63,6 +63,7 @@ import { WINDOW_COMMANDS } from "./window-commands";
 import { PAGE_COMMANDS } from "./page-commands";
 import { toggleSidebar } from "../../../shell/sidebar/shown";
 import { useRunningChats } from "../../../shell/running-chats";
+import { openHome } from "../../../shell/tab-actions";
 import { captureCard } from "../capture-card";
 
 export interface Command {
@@ -224,7 +225,7 @@ const sayZoom = (level: number) => workspace().toast(`Zoom ${Math.round(level * 
 /** A new tab like the one in front: another browser tab beside a browser tab (Ctrl+T in a browser), else Home. */
 export function newTab(): void {
   if (onBrowserTab()) openWebTab();
-  else workspace().openTab({ view: "home" });
+  else openHome();
 }
 
 /** Folds or unfolds every section of the page in front, saying how to make some when it has none. */
