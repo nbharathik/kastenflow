@@ -11,6 +11,7 @@ mod agent_checkpoints;
 mod agent_counts;
 mod agent_policy;
 mod agent_refusals;
+mod agent_removed;
 mod agent_review;
 mod ai_actions;
 mod animations;

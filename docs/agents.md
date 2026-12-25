@@ -95,6 +95,13 @@ nodes removed, pictures added) go by agent, not by connection:
 - What you accept in Review does not count. What an agent did in a session you
   trusted, or in autonomous mode, is not held against its other sessions.
 
+The share of a text an agent may take out (40 %) also holds over ten minutes,
+not for one change at a time. What agents took out of the same page, LaTeX file or
+diagram just before is added to it, so a page cannot be emptied section by section.
+It starts again when you edit the file yourself or accept a change to it. Text an
+agent wrote itself is not counted, so it can go over its own draft as often as it
+likes. This needs history to be on: without it, each change is weighed by itself.
+
 At most 100 changes of one agent wait in Review at a time.
 
 ## Checkpoints and going back

@@ -8,6 +8,7 @@
 
 use serde_json::{Value, json};
 
+use super::agent_removed::page_share;
 use super::review::Preview;
 use super::{Change, Kasten};
 use crate::agent::{AgentOp, ChangeSet, Session, Target};
@@ -20,10 +21,6 @@ use crate::ops::{self, Saved};
 use crate::pages::{self, PageBlocks, PageStep};
 use crate::policy::OpClass;
 use crate::time::Instant;
-
-fn percent(fraction: f64) -> String {
-    format!("{:.0}%", fraction * 100.0)
-}
 
 /// Which text a page edit is tried against when the guardrails are weighed.
 #[derive(Clone, Copy)]
@@ -132,18 +129,13 @@ impl Kasten {
             return Ok(OpClass::Ordinary);
         }
         let note = self.vault.read(path)?;
-        let removed = pages::edit_note(&note.text, steps)?.removed;
-        let limit = self.config().guardrails.max_removed_fraction;
-        Ok(if removed > limit {
-            OpClass::Soft(format!(
-                "Removes {} of “{}” (the limit is {})",
-                percent(removed),
-                note.meta.title,
-                percent(limit)
-            ))
-        } else {
-            OpClass::Ordinary
-        })
+        let edited = pages::edit_note(&note.text, steps)?;
+        let after = format!("{}{}", split(&note.text).prefix, edited.body);
+        let texts = (note.text.as_str(), after.as_str());
+        let over = self.removes_too_much(session, path, texts, edited.removed, page_share, now)?;
+        Ok(over.map_or(OpClass::Ordinary, |over| {
+            OpClass::Soft(over.told(&format!("“{}”", note.meta.title)))
+        }))
     }
 
     /// What a reviewer sees of a page edit: the page before and after.

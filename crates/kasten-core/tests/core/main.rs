@@ -14,6 +14,7 @@ mod agent_marks_cache;
 mod agent_modes;
 mod agent_modes_stress;
 mod agent_parent_project;
+mod agent_removed;
 mod agent_templates;
 mod ai_actions;
 mod animations;
