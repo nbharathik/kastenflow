@@ -87,9 +87,8 @@
   }
 }
 
-.kc-hunk-diff {
+.kc-hunk .kr-drawn {
   max-height: 14rem;
-  overflow: auto;
 }
 
 .kc-stale {
@@ -101,6 +100,9 @@
 }
 
 .kc-open-review {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-left: auto;
 }
 

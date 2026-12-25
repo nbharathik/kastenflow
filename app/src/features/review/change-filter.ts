@@ -8,7 +8,7 @@ import { describeChange } from "./change-words";
 import { shortDay } from "./group";
 import { clientOf } from "./words";
 
-export type Who = "all" | "you" | "agents" | "today";
+export type Who = "all" | "you" | "agents" | "today" | "named";
 
 export interface Narrow {
   /** An agent's name for itself. */
@@ -32,11 +32,12 @@ export function filterCommits(commits: readonly CommitInfo[], query: string, who
   return commits.filter((c) => {
     if ((who === "you" && c.agent) || ((who === "agents" || who === "today") && !c.agent)) return false;
     if (who === "today" && c.time < midnight) return false;
+    if (who === "named" && !c.label) return false;
     if (by.agent !== null && !(c.agent && clientOf(c.author) === by.agent)) return false;
     if (by.day !== null && isoDay(new Date(c.time)) !== by.day) return false;
     if (words.length === 0) return true;
     const change = describeChange(c.summary);
-    const text = `${change.subject} ${change.action ?? ""} ${change.detail ?? ""} ${c.author}`.toLowerCase();
+    const text = `${change.subject} ${change.action ?? ""} ${change.detail ?? ""} ${c.author} ${c.label ?? ""}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }
