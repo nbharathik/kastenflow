@@ -1,10 +1,11 @@
 import "../pages/editor/styles/tokens.css";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { BoardInfo } from "../../lib/vault/types";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import { Icon } from "../../ui/Icon";
+import { PickAction, PickBar, PickDivider } from "../../ui/PickBar";
 import { iconOf, titleOf } from "../workspace/names";
 import { useWorkspace } from "../workspace/store";
 import { MAX_STACK } from "../workspace/store-layout";
@@ -12,16 +13,16 @@ import { projects } from "../workspace/tree";
 import { ProjectsTake } from "../projects/trash/ProjectsTake";
 import { addTag, addToBoard, announce, asksBeforeTrash, cleanTag, counted, moveTo, removeTag, sharedProject, trashAll, type BulkDeps, type Done } from "./bulk";
 import { PAGES, type Row, type TagCount } from "./filters";
-import { Glyph, tagSwatch } from "./parts";
+import { tagSwatch } from "./parts";
 import { Picker } from "./Picker";
 import { lineIcon } from "../../ui/glyph";
 
 type Menu = "tag" | "untag" | "move" | "board";
 
 export interface BulkBarProps {
-  /** The selected rows, in the order shown. */
+  /** The picked rows, in the order shown. */
   rows: readonly Row[];
-  /** How many cards match in all, for "Select all". */
+  /** How many cards match in all, for "Pick all". */
   shown: number;
   tags: readonly TagCount[];
   /** Tag schema colours, by lower-case tag. */
@@ -32,11 +33,11 @@ export interface BulkBarProps {
   onDone(): void;
 }
 
-/** Room for each toast under the bar, so neither hides the other. */
+/** Room for each notice under the bar, so neither hides the other. */
 const TOAST_ROOM = 44;
 
-/** Floats at the bottom while cards are selected: tag, move, add to a board
- * or trash them all. Esc clears the selection. */
+/** What can be done with the picked cards, at the foot of the Library: tag,
+ * move, add to a board, open or trash them all. Esc lets go. */
 export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, onDone }: BulkBarProps) {
   const notes = useWorkspace((s) => s.notes);
   const toasts = useWorkspace((s) => s.toasts.length);
@@ -47,7 +48,7 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
   const bar = useRef<HTMLDivElement>(null);
   const paths = rows.map((r) => r.path);
 
-  // Esc drops the selection; an open menu or dialog takes Esc first.
+  // Esc lets go from anywhere in the Library; an open menu or dialog takes Esc first.
   useEffect(() => {
     if (menu || asking || busy) return;
     const onKey = (event: KeyboardEvent) => {
@@ -112,29 +113,20 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
   ];
 
   return (
-    <div
-      className="pointer-events-none sticky bottom-0 z-30 mt-auto flex justify-center px-4 pt-3 transition-[padding]"
-      style={{ paddingBottom: 20 + toasts * TOAST_ROOM }}
-    >
-      <div
-        ref={bar}
-        role="toolbar"
-        aria-label="Selected cards"
-        className="pointer-events-auto relative flex max-w-full flex-wrap items-center gap-0.5 rounded-2xl bg-(--notion-menu-bg) p-1.5 text-13 text-ink shadow-(--notion-shadow) transition starting:translate-y-2 starting:opacity-0"
+    <>
+      <PickBar
+        bar={bar}
+        label="Picked cards"
+        count={rows.length}
+        says={busy ?? undefined}
+        busy={busy !== null}
+        total={shown}
+        onPickAll={onSelectAll}
+        onClear={onClear}
+        lift={toasts * TOAST_ROOM}
       >
-        <span className="px-2.5 font-medium tabular-nums" aria-live="polite">
-          {busy ?? `${rows.length} selected`}
-        </span>
-        {!busy && rows.length < shown && (
-          <button type="button" onClick={onSelectAll} className="h-8 rounded-lg px-2 text-accent outline-none transition-colors hover:bg-(--notion-hover) focus-visible:ring-2 focus-visible:ring-accent/50">
-            Select all {shown.toLocaleString()}
-          </button>
-        )}
-        <Divider />
-        <span className="relative">
-          <BarButton icon={<Icon name="tag" className="size-4 text-muted" />} open={menu === "tag"} disabled={Boolean(busy)} onClick={() => open("tag")}>
-            Add tag…
-          </BarButton>
+        <PickDivider />
+        <PickAction icon="tag" label="Add tag…" open={menu === "tag"} disabled={Boolean(busy)} onPress={() => open("tag")}>
           {menu === "tag" && (
             <Picker
               label="Add tag"
@@ -158,12 +150,9 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
               onClose={() => setMenu(null)}
             />
           )}
-        </span>
+        </PickAction>
         {picked.length > 0 && (
-          <span className="relative">
-            <BarButton icon={<Icon name="remove" className="size-4 text-muted" />} open={menu === "untag"} disabled={Boolean(busy)} onClick={() => open("untag")}>
-              Remove tag…
-            </BarButton>
+          <PickAction icon="remove" label="Remove tag…" open={menu === "untag"} disabled={Boolean(busy)} onPress={() => open("untag")}>
             {menu === "untag" && (
               <Picker
                 label="Remove tag"
@@ -175,12 +164,9 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
                 onClose={() => setMenu(null)}
               />
             )}
-          </span>
+          </PickAction>
         )}
-        <span className="relative">
-          <BarButton icon={<Glyph name="move" className="size-4 text-muted" />} open={menu === "move"} disabled={Boolean(busy)} onClick={() => open("move")}>
-            Move to…
-          </BarButton>
+        <PickAction icon="move-to" label="Move to…" open={menu === "move"} disabled={Boolean(busy)} onPress={() => open("move")}>
           {menu === "move" && (
             <Picker
               label="Move to"
@@ -192,11 +178,8 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
               onClose={() => setMenu(null)}
             />
           )}
-        </span>
-        <span className="relative">
-          <BarButton icon={<Icon name="board" className="size-4 text-muted" />} open={menu === "board"} disabled={Boolean(busy)} onClick={() => open("board")}>
-            Add to board…
-          </BarButton>
+        </PickAction>
+        <PickAction icon="board" label="Add to board…" open={menu === "board"} disabled={Boolean(busy)} onPress={() => open("board")}>
           {menu === "board" && (
             <Picker
               label="Add to board"
@@ -217,73 +200,38 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
               onClose={() => setMenu(null)}
             />
           )}
-        </span>
-        <BarButton
-          icon={<Icon name="stack" className="size-4 text-muted" />}
+        </PickAction>
+        <PickAction
+          icon="peek-side"
+          label="Open side by side"
           disabled={Boolean(busy)}
-          onClick={() => {
+          onPress={() => {
             // Heptabase's way to read several at once: side by side, first on top.
             useWorkspace.getState().stackAll(paths);
             const shown = Math.min(paths.length, MAX_STACK);
             useWorkspace.getState().toast(paths.length > MAX_STACK ? `Opened the first ${shown} in the side stack` : `Opened ${shown} in the side stack`);
           }}
-        >
-          Open side by side
-        </BarButton>
-        <BarButton
-          icon={<Icon name="layers" className="size-4 text-muted" />}
+        />
+        <PickAction
+          icon="layers"
+          label="Open in tabs"
           disabled={Boolean(busy)}
-          onClick={() => {
+          onPress={() => {
             useWorkspace.getState().openTabs(paths.map((path) => ({ view: "page" as const, path })));
             useWorkspace.getState().toast(`Opened ${paths.length} in tabs`);
           }}
-        >
-          Open in tabs
-        </BarButton>
-        <Divider />
-        <BarButton
-          icon={<Icon name="trash" className="size-4" />}
+        />
+        <PickDivider />
+        <PickAction
+          icon="trash"
+          label="Trash"
           danger
           disabled={Boolean(busy)}
-          onClick={() => (asksBeforeTrash(paths) ? setAsking(true) : void run("Trashing", (d) => trashAll(d, paths)))}
-        >
-          Trash
-        </BarButton>
-        <button
-          type="button"
-          aria-label="Clear selection"
-          title="Clear selection (Esc)"
-          disabled={Boolean(busy)}
-          onClick={onClear}
-          className="grid size-8 place-items-center rounded-lg text-muted outline-none transition-colors hover:bg-(--notion-hover) hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
-        >
-          <Glyph name="close" className="size-4" />
-        </button>
-      </div>
+          onPress={() => (asksBeforeTrash(paths) ? setAsking(true) : void run("Trashing", (d) => trashAll(d, paths)))}
+        />
+      </PickBar>
       {asking && <ConfirmTrash paths={paths} onCancel={() => setAsking(false)} onConfirm={() => void run("Trashing", (d) => trashAll(d, paths))} />}
-    </div>
-  );
-}
-
-function Divider() {
-  return <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />;
-}
-
-function BarButton({ icon, open, danger, disabled, onClick, children }: { icon: ReactNode; open?: boolean; danger?: boolean; disabled?: boolean; onClick(): void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-expanded={open}
-      aria-haspopup={open === undefined ? undefined : "dialog"}
-      disabled={disabled}
-      onClick={onClick}
-      className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40 ${
-        open ? "bg-(--notion-hover)" : danger ? "text-danger hover:bg-danger/10" : "hover:bg-(--notion-hover)"
-      }`}
-    >
-      {icon}
-      {children}
-    </button>
+    </>
   );
 }
 

@@ -51,6 +51,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** Shows one type only, through the filter button. */
+const onlyType = (type: string) => {
+  fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Type/ }));
+  fireEvent.click(screen.getByRole("option", { name: type }));
+};
+
 /** How many the Library holds, after its name. */
 const total = () => document.querySelector(".ui-panebar-count")?.textContent;
 
@@ -109,8 +116,8 @@ describe("Card Library", () => {
     fireEvent.click(card("Welcome"), { ctrlKey: true });
     fireEvent.click(card("An idea").querySelector("[data-check]")!);
     expect(card("Welcome").getAttribute("aria-selected")).toBe("true");
-    const bar = screen.getByRole("toolbar", { name: "Selected cards" });
-    expect(bar.textContent).toContain("2 selected");
+    const bar = screen.getByRole("toolbar", { name: "Picked cards" });
+    expect(bar.textContent).toContain("2 picked");
     fireEvent.click(within(bar).getByRole("button", { name: "Add tag…" }));
     const input = within(screen.getByRole("dialog", { name: "Add tag" })).getByRole("textbox");
     fireEvent.change(input, { target: { value: "#urgent" } });
@@ -120,7 +127,7 @@ describe("Card Library", () => {
     expect((await vault.read("inbox/idea.md")).meta.tags).toEqual(["urgent"]);
     expect((await vault.read("projects/demo/pages/roadmap.md")).meta.tags).toEqual(["plan"]);
     // The selection is gone, and the cards show their new tag.
-    expect(screen.queryByRole("toolbar", { name: "Selected cards" })).toBeNull();
+    expect(screen.queryByRole("toolbar", { name: "Picked cards" })).toBeNull();
     expect(card("An idea").textContent).toContain("urgent");
   });
 
@@ -177,15 +184,15 @@ describe("Card Library", () => {
     fireEvent.keyDown(second, { key: " " });
     expect(second.getAttribute("aria-selected")).toBe("true");
     fireEvent.keyDown(second, { key: "a", ctrlKey: true });
-    expect(screen.getByRole("toolbar", { name: "Selected cards" }).textContent).toContain("5 selected");
+    expect(screen.getByRole("toolbar", { name: "Picked cards" }).textContent).toContain("5 picked");
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("toolbar", { name: "Selected cards" })).toBeNull();
+    expect(screen.queryByRole("toolbar", { name: "Picked cards" })).toBeNull();
   });
 
   it("closes a menu with Esc, keeping the selection and the focus", async () => {
     await openLibrary();
     fireEvent.click(card("Welcome"), { ctrlKey: true });
-    const bar = screen.getByRole("toolbar", { name: "Selected cards" });
+    const bar = screen.getByRole("toolbar", { name: "Picked cards" });
     const button = within(bar).getByRole("button", { name: "Move to…" });
     act(() => button.focus());
     fireEvent.click(button);
@@ -193,7 +200,7 @@ describe("Card Library", () => {
     expect(document.activeElement).toBe(input);
     await act(async () => fireEvent.keyDown(input, { key: "Escape" }));
     expect(screen.queryByRole("dialog", { name: "Move to" })).toBeNull();
-    expect(bar.textContent).toContain("1 selected");
+    expect(bar.textContent).toContain("1 picked");
     expect(document.activeElement).toBe(button);
   });
 
@@ -203,12 +210,12 @@ describe("Card Library", () => {
     await openLibrary(seed);
     fireEvent.click(card("Extra 1"), { ctrlKey: true });
     fireEvent.keyDown(card("Extra 1"), { key: "a", ctrlKey: true });
-    const bar = () => screen.getByRole("toolbar", { name: "Selected cards" });
+    const bar = () => screen.getByRole("toolbar", { name: "Picked cards" });
     fireEvent.click(within(bar()).getByRole("button", { name: "Trash" }));
     const ask = screen.getByRole("alertdialog", { name: "Move 1 project and 7 cards to the trash?" });
     fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     expect(await vault.listTrash()).toEqual([]);
-    expect(bar().textContent).toContain("8 selected");
+    expect(bar().textContent).toContain("8 picked");
 
     fireEvent.click(within(bar()).getByRole("button", { name: "Trash" }));
     await act(async () => fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Move to trash" })));
@@ -227,12 +234,12 @@ describe("Card Library", () => {
 
   it("filters by type, and clears filters when nothing matches", async () => {
     const search = await openLibrary();
-    fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+    onlyType("Cards");
     expect(titles().sort()).toEqual(["An idea", "Diff metric"]);
     expect(JSON.parse(localStorage.getItem("kasten.library")!).filters.kind).toBe("card");
     fireEvent.change(search, { target: { value: "nothing like this" } });
-    expect(await screen.findByText("No cards match. Try fewer filters.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("No card matches “nothing like this” and the filter that is on")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
     await expect.poll(total).toBe("5");
     expect(titles()).toHaveLength(5);
     expect((search as HTMLInputElement).value).toBe("");
@@ -242,7 +249,7 @@ describe("Card Library", () => {
     const search = await openLibrary();
     // Nothing to keep until the Library is searched or filtered.
     expect(screen.queryByRole("button", { name: "Save as collection" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+    onlyType("Cards");
     fireEvent.change(search, { target: { value: "diff" } });
     await within(grid()).findByRole("option", { name: "Diff metric" });
     fireEvent.click(screen.getByRole("button", { name: "Save as collection" }));

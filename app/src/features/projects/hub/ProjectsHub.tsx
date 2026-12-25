@@ -1,7 +1,6 @@
 // Projects: every project at a glance, as a gallery of cards or a compact
 // list. Each shows its status and health, how its to-dos are going, what to do
-// next and when it last changed; a few counts above the list say what needs a
-// look. Search, filter, sort, pin, re-status and archive from here, and start a
+// next and when it last changed. Search, filter, sort, pin, re-status and archive from here, and start a
 // new project from a setup. The data is one read of the project summaries,
 // read again when the vault's notes, boards or decks change.
 
@@ -11,9 +10,10 @@ import "./cards.css";
 
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { inFocusedPane, modalOpen } from "../../../lib/keys";
+import { freeKey, inFocusedPane, modalOpen } from "../../../lib/keys";
 import type { ProjectSummary } from "../../../lib/vault/project-types";
 import { PointMenu } from "../../../shell/PointMenu";
+import { Segmented, type Choice } from "../../../ui/Segmented";
 import { ViewFrame } from "../../../ui/ViewFrame";
 import { usePlaceState } from "../../workspace/place-state";
 import { usePrefs } from "../../workspace/prefs";
@@ -27,18 +27,17 @@ import { Collection, Skeleton } from "./Collection";
 import { HubBar } from "./HubBar";
 import { HubEmpty, type EmptyKind } from "./HubEmpty";
 import { canShift, openOverviewOf, openPageOf, shiftProject, togglePin } from "./hub-actions";
-import { filterProjects, hubStats, sortProjects, statusCounts, type Focus } from "./hub-model";
+import { filterProjects, hubStats, sortProjects, statusCounts, type Focus, type HubLayout } from "./hub-model";
+import { hubFilters, type HubFilters } from "./hub-filters";
 import { useHubPrefs } from "./hub-prefs";
 import { NewProject } from "./NewProject";
-import { StatStrip } from "./StatStrip";
 import type { NavActions } from "./use-card-nav";
 import { useSummaries } from "./use-summaries";
 
-/** Whether keys typed at `target` belong to a field or an editor. */
-function typing(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  return Boolean(el && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT"));
-}
+const LAYOUTS: readonly Choice<HubLayout>[] = [
+  { value: "gallery", label: "Gallery", icon: "gallery" },
+  { value: "list", label: "List", icon: "list" },
+];
 
 interface MenuAt {
   s: ProjectSummary;
@@ -91,7 +90,7 @@ export function ProjectsHub() {
   // "/" goes to the search field from anywhere in the window that is not a field.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || typing(event.target)) return;
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || !freeKey(event)) return;
       // With several panes, only the one that has the focus answers; behind a dialog, none does.
       if (modalOpen() || !inFocusedPane(root.current)) return;
       event.preventDefault();
@@ -130,18 +129,27 @@ export function ProjectsHub() {
     shift: (folder, step) => reorderable && shiftProject(folders, folders.indexOf(folder), step),
   };
 
-  const filtered = prefs.status !== "all" || focus !== null || text.trim() !== "";
+  const change = ({ status, ...rest }: Partial<HubFilters>) => {
+    if (status !== undefined) choose({ status });
+    if (rest.focus !== undefined) setFocus(rest.focus);
+    if (rest.archived !== undefined) setArchived(rest.archived);
+  };
+  const filters = hubFilters({ status: prefs.status, focus, archived }, change, { status: counts, stats, archived: archivedCount });
+  const on = filters.filter((f) => f.value !== null).length;
+  const narrowed = on > 0 || text.trim() !== "";
+  const clearFilters = () => change({ status: "all", focus: null, archived: false });
   const clear = () => {
     setText("");
-    setFocus(null);
-    choose({ status: "all" });
+    clearFilters();
   };
+  const layouts = useMemo(() => <Segmented label="Layout" value={prefs.layout} choices={LAYOUTS} onChange={(layout) => choose({ layout })} iconsOnly />, [prefs.layout, choose]);
   const kind: EmptyKind | null = error !== null && list === null ? "error" : list === null ? null : all.length === 0 ? "none" : shown.length > 0 ? null : archived && archivedCount === 0 ? "archived" : "matches";
 
   return (
     <ViewFrame
       title="Projects"
       count={kind === "none" || list === null ? undefined : counts.all}
+      middle={kind === "none" || list === null ? undefined : layouts}
       actions={[
         { id: "skills", label: settingUp ? "Setting up…" : "Set up Skills", icon: "book", disabled: settingUp, onSelect: startSkills },
         { id: "new", label: "New project", icon: "plus", text: true, onSelect: () => setNaming(true) },
@@ -149,47 +157,31 @@ export function ProjectsHub() {
     >
       <div className="kasten-hub" ref={root}>
         {kind !== "none" && kind !== "error" && list !== null && (
-          <>
-            <HubBar
-              ref={field}
-              status={prefs.status}
-              onStatus={(status) => choose({ status })}
-              counts={counts}
-              archived={archived}
-              archivedCount={archivedCount}
-              onArchived={setArchived}
-              focus={focus}
-              onFocus={setFocus}
-              text={text}
-              onText={setText}
-              sort={prefs.sort}
-              onSort={(sort) => choose({ sort })}
-              layout={prefs.layout}
-              onLayout={(layout) => choose({ layout })}
-              onDown={() => root.current?.querySelector<HTMLElement>("[data-card]")?.focus()}
-            />
-            {!archived && <StatStrip stats={stats} status={prefs.status} focus={focus} onStatus={(status) => choose({ status })} onFocus={setFocus} />}
-          </>
+          <HubBar
+            field={field}
+            text={text}
+            onText={setText}
+            filters={filters}
+            onClearFilters={clearFilters}
+            sort={prefs.sort}
+            onSort={(sort) => choose({ sort })}
+            onDown={() => root.current?.querySelector<HTMLElement>("[data-card]")?.focus()}
+            shown={narrowed ? `${shown.length} of ${archived ? all.length : counts.all}` : undefined}
+          />
         )}
         {list === null && error === null && <Skeleton />}
         {kind && (
           <HubEmpty
             kind={kind}
             error={error}
+            filters={on}
+            searched={searched.trim()}
             onNew={() => setNaming(true)}
             onClear={kind === "archived" ? () => setArchived(false) : clear}
             onRetry={reload}
           />
         )}
         {kind === null && list !== null && <Collection shown={shown} layout={prefs.layout} now={now} pinned={pinned} cardActions={cardActions} navActions={navActions} />}
-        {filtered && kind === null && shown.length > 0 && (
-          <p className="kasten-hub-foot-note">
-            {shown.length} of {counts.all}
-            <button type="button" className="kasten-hub-link" onClick={clear}>
-              Clear filters
-            </button>
-          </p>
-        )}
       </div>
 
       {naming && <NewProject onClose={() => setNaming(false)} />}

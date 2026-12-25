@@ -8,7 +8,7 @@ import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { useExportRequest } from "../export/request";
 import { useTrashRequest } from "../trash/request";
-import { cardOf, mountHub, setup, titles } from "./hub-test-kit";
+import { cardOf, filterBy, mountHub, setup, titles } from "./hub-test-kit";
 import { at, garden, HOUR, NOW, photos, summary, trip } from "./test-support";
 
 beforeEach(() => {
@@ -142,7 +142,7 @@ describe("the card's menu", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /^Move earlier/ }));
     expect(titles()).toEqual(["Photo organiser", "Garden", "Trip"]);
     expect(usePrefs.getState().projectOrder.indexOf("photos")).toBeLessThan(usePrefs.getState().projectOrder.indexOf("garden"));
-    fireEvent.click(screen.getByRole("button", { name: "Paused 1" }));
+    filterBy("Status", "Paused 1");
     open("Trip");
     expect(screen.queryByRole("menuitem", { name: /^Move earlier/ })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /^Move later/ })).toBeNull();

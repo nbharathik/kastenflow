@@ -45,10 +45,12 @@ export interface RowListProps extends Omit<HTMLAttributes<HTMLDivElement>, "chil
   still?: boolean;
   /** Keeps room under the last row while a PickBar floats over the list. */
   room?: boolean;
+  /** The current row is washed grey instead of ringed, and stays so: for a list whose chosen row is shown in full beside it. */
+  wash?: boolean;
   children: ReactNode;
 }
 
-export function RowList({ label, keys, as = "grid", size = "list", still = false, room = false, className = "", children, ...rest }: RowListProps) {
+export function RowList({ label, keys, as = "grid", size = "list", still = false, room = false, wash = false, className = "", children, ...rest }: RowListProps) {
   const box = useRef<HTMLDivElement>(null);
   const current = useListState(keys, (s) => s.current);
   const picking = useListState(keys, (s) => s.picked.size > 0);
@@ -101,6 +103,7 @@ export function RowList({ label, keys, as = "grid", size = "list", still = false
         data-list-keys=""
         data-picking={picking || undefined}
         data-room={room || undefined}
+        data-wash={wash || undefined}
         className={`ui-list is-${size} ${className}`}
         onFocus={(event) => {
           rest.onFocus?.(event);

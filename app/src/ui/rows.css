@@ -57,6 +57,9 @@
   .ui-row[data-open] {
     background: var(--color-selected);
   }
+  .ui-list[data-wash] .ui-row[data-current]:not([data-picked]) {
+    background: var(--color-selected);
+  }
   .ui-row[data-picked],
   .ui-list:not([data-by-keys]) .ui-row[data-picked]:hover {
     background: var(--color-soft);
@@ -71,6 +74,12 @@
     outline: var(--focus-ring);
     outline-offset: var(--focus-inset);
     border-radius: var(--radius-md);
+  }
+
+  /* Its wash says it already. The ring shows it after Tab, and among picked rows, which have a wash of their own. */
+  :root:not([data-tabbed]) .ui-list[data-wash][data-by-keys]:not([data-picking]):is(:focus-within, [data-led]) .ui-row[data-current] {
+    outline: none;
+    border-radius: 0;
   }
 
   /* The checkbox: under the pointer, on the keyboard's row, and on every row once one is picked. */

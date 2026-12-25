@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePrefs } from "../../workspace/prefs";
 import { useWorkspace } from "../../workspace/store";
 import { useHubPrefs } from "./hub-prefs";
-import { cardOf, mountHub, setup, titles } from "./hub-test-kit";
+import { cardOf, filterBy, mountHub, openFilters, setup, switchArchived, titles } from "./hub-test-kit";
 import { ProjectsHub } from "./ProjectsHub";
 import { garden, NOW, old, photos, taxes, trip } from "./test-support";
 
@@ -83,24 +83,31 @@ describe("finding projects", () => {
     expect(document.querySelector(".ui-panebar-count")?.textContent).toBe("2");
   });
 
-  it("narrows to a status with the chips, which count what they would show", async () => {
-    setup([photos, trip, taxes]);
-    await mountHub();
-    const chips = within(screen.getByRole("group", { name: "Status" }));
-    expect(chips.getByRole("button", { name: "All 3" })).toBeTruthy();
-    fireEvent.click(chips.getByRole("button", { name: "Paused 1" }));
-    expect(titles()).toEqual(["Trip"]);
-    expect(chips.getByRole("button", { name: "Paused 1" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(chips.getByRole("button", { name: "Done 1" }));
-    expect(titles()).toEqual(["Taxes"]);
-    fireEvent.click(chips.getByRole("button", { name: "All 3" }));
-    expect(titles()).toHaveLength(3);
-  });
-
-  it("remembers the status chip, the sort and the layout for the vault", async () => {
+  it("opens with the projects and no switches: the filters are behind one button", async () => {
     setup([photos, trip]);
     await mountHub();
-    fireEvent.click(screen.getByRole("button", { name: "Paused 1" }));
+    expect(screen.queryByRole("group", { name: "Filters that are on" })).toBeNull();
+    expect([...openFilters().querySelectorAll("[data-menu-label]")].map((row) => row.textContent)).toEqual(["Status", "Needs attention", "Archived"]);
+  });
+
+  it("narrows to a status, whose choices count what they would show, and a chip says so", async () => {
+    setup([photos, trip, taxes]);
+    await mountHub();
+    filterBy("Status", "Paused 1");
+    expect(titles()).toEqual(["Trip"]);
+    // The chip opens the choices again.
+    fireEvent.click(screen.getByRole("button", { name: "Status: Paused" }));
+    fireEvent.click(screen.getByRole("option", { name: "Done 1" }));
+    expect(titles()).toEqual(["Taxes"]);
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter: Status" }));
+    expect(titles()).toHaveLength(3);
+    expect(screen.queryByRole("group", { name: "Filters that are on" })).toBeNull();
+  });
+
+  it("remembers the status, the sort and the layout for the vault", async () => {
+    setup([photos, trip]);
+    await mountHub();
+    filterBy("Status", "Paused 1");
     fireEvent.click(screen.getByRole("button", { name: "List" }));
     const saved = JSON.parse(localStorage.getItem("kasten.projects-hub")!) as Record<string, unknown>;
     expect(saved["test-vault"]).toEqual({ layout: "list", sort: "manual", status: "paused" });
@@ -113,7 +120,7 @@ describe("finding projects", () => {
   it("shows only the archived projects when asked, and brings one back from its menu", async () => {
     const { client } = setup([photos, old]);
     await mountHub();
-    fireEvent.click(screen.getByRole("button", { name: /^Archived/ }));
+    switchArchived();
     expect(titles()).toEqual(["Old plans"]);
     expect(within(cardOf("Old plans")).getByText("Archived")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "More for Old plans" }));
@@ -156,13 +163,13 @@ describe("finding projects", () => {
     dialog.remove();
   });
 
-  it("says when nothing matches, and Clear filters shows everything again", async () => {
+  it("says that a filter is on when nothing matches, and Clear shows everything again", async () => {
     setup([photos, trip]);
     await mountHub();
     fireEvent.change(screen.getByRole("textbox", { name: "Search projects" }), { target: { value: "zzz" } });
-    fireEvent.click(screen.getByRole("button", { name: "Done 0" }));
-    expect(await screen.findByText("No project matches.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    filterBy("Status", "Done 0");
+    expect(await screen.findByText("No project matches “zzz” and the filter that is on")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
     await waitFor(() => expect(titles()).toHaveLength(2));
     expect((screen.getByRole("textbox", { name: "Search projects" }) as HTMLInputElement).value).toBe("");
   });
@@ -186,38 +193,34 @@ describe("finding projects", () => {
   });
 });
 
-describe("the counts above the list", () => {
-  it("count active projects, overdue to-dos, reviews due and stale projects", async () => {
+describe("what needs attention", () => {
+  it("counts the projects with overdue to-dos, a review due and no change for long", async () => {
     setup([photos, trip, garden, taxes]);
     await mountHub();
-    const strip = within(screen.getByRole("group", { name: "Project figures" }));
-    expect(strip.getByRole("button", { name: /Active projects/ }).textContent).toContain("2");
-    expect(strip.getByRole("button", { name: /Overdue to-dos/ }).textContent).toContain("2");
-    expect(strip.getByRole("button", { name: /Reviews due/ }).textContent).toContain("1");
-    expect(strip.getByRole("button", { name: /Stale/ }).textContent).toContain("1");
+    fireEvent.click(within(openFilters()).getByRole("menuitem", { name: /^Needs attention/ }));
+    const choices = within(screen.getByRole("listbox", { name: "Needs attention" })).getAllByRole("option");
+    expect(choices.map((o) => o.textContent)).toEqual(["Overdue to-dos1", "Review due1", "Stale1"]);
+    // Escape goes back to the filters, and then closes them.
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(within(screen.getByRole("menu", { name: "Filter" })).getByRole("menuitem", { name: /^Status/ })).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Filter" }));
   });
 
-  it("narrow the list when pressed, and let go when pressed again or from the chip that says so", async () => {
+  it("narrows the list, and lets go from its chip or with Clear", async () => {
     setup([photos, trip, garden]);
     await mountHub();
-    const stale = () => screen.getByRole("button", { name: /^\d+ Stale/ });
-    const overdue = () => screen.getByRole("button", { name: /^\d+ Overdue to-dos/ });
-    fireEvent.click(stale());
+    filterBy("Needs attention", "Stale 1");
     expect(titles()).toEqual(["Garden"]);
-    expect(stale().getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Stop showing only: Stale" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter: Needs attention" }));
     expect(titles()).toHaveLength(3);
-    fireEvent.click(overdue());
+    filterBy("Needs attention", "Overdue to-dos 1");
     expect(titles()).toEqual(["Photo organiser"]);
-    fireEvent.click(overdue());
+    filterBy("Needs attention", "Review due 1");
+    expect(titles()).toEqual(["Photo organiser"]);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(titles()).toHaveLength(3);
-  });
-
-  it("are not buttons when they count nothing", async () => {
-    setup([trip]);
-    await mountHub();
-    expect((screen.getByRole("button", { name: /^0 Reviews due/ }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: /^0 Stale/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
@@ -233,8 +236,8 @@ describe("empty states", () => {
   it("say when none is archived", async () => {
     setup([photos]);
     await mountHub();
-    fireEvent.click(screen.getByRole("button", { name: /^Archived/ }));
-    expect(screen.getByText("No project is archived.")).toBeTruthy();
+    switchArchived();
+    expect(screen.getByText("No project is archived")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show the projects" }));
     expect(titles()).toEqual(["Photo organiser"]);
   });
