@@ -56,6 +56,8 @@ import type { ExpandedComposite } from "./ExpandedComposite";
 import type { FormatParagraphs } from "./FormatParagraphs";
 import type { GroupElements } from "./GroupElements";
 import type { Grouped } from "./Grouped";
+import type { GrowPart } from "./GrowPart";
+import type { GrownPart } from "./GrownPart";
 import type { ImportLayouts } from "./ImportLayouts";
 import type { ImportedLayouts } from "./ImportedLayouts";
 import type { InsertColumns } from "./InsertColumns";
@@ -161,6 +163,7 @@ export interface OpMap {
   set_background: { input: SetBackground; output: null };
   add_elements: { input: AddElements; output: AddedElements };
   add_part: { input: AddPart; output: AddedPart };
+  grow_part: { input: GrowPart; output: GrownPart };
   rearrange_slide: { input: RearrangeSlide; output: RearrangedSlide };
   split_slide: { input: SplitSlide; output: SplitOutput };
   add_diagram: { input: AddDiagram; output: AddedDiagram };
@@ -254,6 +257,7 @@ export const OP_NAMES = [
   "set_background",
   "add_elements",
   "add_part",
+  "grow_part",
   "rearrange_slide",
   "split_slide",
   "add_diagram",

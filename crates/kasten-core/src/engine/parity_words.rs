@@ -125,6 +125,21 @@ impl Kasten {
             AgentOp::AddReference { key, kind, .. } => {
                 format!("Add the {kind} reference {key} to the bibliography")
             }
+            AgentOp::RenameBoard { path, title } => {
+                format!(
+                    "Rename the whiteboard {} to {}",
+                    quoted(&self.board_name(path)),
+                    quoted(title)
+                )
+            }
+            AgentOp::MoveBoard { path, project } => format!(
+                "Move the whiteboard {} to {}",
+                quoted(&self.board_name(path)),
+                project.as_deref().unwrap_or("the library")
+            ),
+            AgentOp::DuplicateBoard { path } => {
+                format!("Copy the whiteboard {}", quoted(&self.board_name(path)))
+            }
             AgentOp::RenameDiagram { path, title } => {
                 format!("Rename the diagram {} to {}", diagram(path), quoted(title))
             }

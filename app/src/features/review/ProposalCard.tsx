@@ -7,6 +7,7 @@ import { useMemo, type KeyboardEvent, type ReactNode, type Ref } from "react";
 
 import { lazyNow } from "../../lib/lazy-now";
 import { relativeTime } from "../../lib/dates";
+import { isPagePath } from "../../lib/vault/note-name";
 import type { NoteMeta, Proposal } from "../../lib/vault/types";
 import { Icon } from "../../ui/Icon";
 import { DiagramProposalChange, isDiagramProposal } from "../diagrams/ai/ProposalChange";
@@ -15,6 +16,8 @@ import type { CardState, Verb } from "./decide";
 import { isDeckProposal } from "./deck/deck-changes";
 import { diffLines } from "./diff";
 import { DiffStats, DiffView, type DiffMode } from "./DiffView";
+import { bodyOf } from "./page-blocks";
+import { PageChange } from "./PageChange";
 import { millisOf } from "./group";
 import { BUTTON, Callout, ClientBadge, Kbd, PRIMARY } from "./ui";
 import { descriptionOf, opWords } from "./words";
@@ -69,7 +72,7 @@ export function ProposalCard({ proposal: p, state, mode, note, onDecide, onOpen,
       aria-label={`${words}${p.target ? ` in ${p.target.title}` : ""}, proposed by ${p.client}`}
       aria-busy={busy}
       data-proposal={p.id}
-      className="rounded-lg border border-line bg-canvas shadow-(--kr-shadow) outline-none transition-[border-color,box-shadow] focus-visible:border-accent/50 focus-visible:ring-3 focus-visible:ring-accent/15"
+      className="rounded-lg border border-line bg-canvas shadow-(--kr-shadow) outline-none transition-[border-color,box-shadow] focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/15"
     >
       <div className="px-4 pb-1 pt-3.5">
         <div className="flex items-center gap-2 text-12 text-muted">
@@ -97,7 +100,7 @@ export function ProposalCard({ proposal: p, state, mode, note, onDecide, onOpen,
             </span>
           </p>
         )}
-        {change ?? <Change proposal={p} mode={mode} />}
+        {change ?? <ProposalChange proposal={p} mode={mode} />}
         {state.failed && (
           <Callout tone="bad" icon="alert" role="alert">
             <span className="font-medium">Could not {state.failed.verb}.</span> {state.failed.reason}
@@ -150,16 +153,16 @@ function Target({ proposal: p, note, onOpen }: { proposal: Proposal; note: NoteM
   );
 }
 
-/** The change: slides for a deck, two pictures for a diagram, else a diff when there is text after it, else the core's words. */
-function Change({ proposal: p, mode }: { proposal: Proposal; mode: DiffMode }) {
+/** The change: slides for a deck, two pictures for a diagram, else a diff when there is text after it, else the core's words. `asPage` draws a page's text as the page reads. */
+export function ProposalChange({ proposal: p, mode, asPage = false }: { proposal: Proposal; mode: DiffMode; asPage?: boolean }) {
   if (isDiagramProposal(p)) return <DiagramProposalChange proposal={p} />;
-  if (!isDeckProposal(p)) return <TextChange proposal={p} mode={mode} />;
+  if (!isDeckProposal(p)) return <TextChange proposal={p} mode={mode} asPage={asPage && (!p.target || isPagePath(p.target.path))} />;
   return (
     <DeckChange waiting={<p aria-busy="true" className="rounded-md border border-line bg-panel px-3 py-2 text-13 text-muted">{descriptionOf(p.diff) || "Reading the slides…"}</p>} proposal={p} />
   );
 }
 
-function TextChange({ proposal: p, mode }: { proposal: Proposal; mode: DiffMode }) {
+function TextChange({ proposal: p, mode, asPage }: { proposal: Proposal; mode: DiffMode; asPage: boolean }) {
   const lines = useMemo(() => (p.after === null ? null : diffLines(p.before ?? "", p.after)), [p.before, p.after]);
   const words = descriptionOf(p.diff);
   if (!lines) {
@@ -171,9 +174,13 @@ function TextChange({ proposal: p, mode }: { proposal: Proposal; mode: DiffMode 
         <span className="min-w-0 flex-1 truncate">{words || (p.before === null ? "New text" : p.target?.path ?? "Changes")}</span>
         <DiffStats lines={lines} />
       </div>
-      <div className="max-h-[30rem] overflow-auto">
-        <DiffView lines={lines} mode={mode} label={`Changes to ${p.target?.title ?? "the new note"}`} />
-      </div>
+      {asPage ? (
+        <PageChange title={p.target?.title ?? "the new note"} before={bodyOf(p.before)} after={bodyOf(p.after)} lines={lines} />
+      ) : (
+        <div className="max-h-[30rem] overflow-auto">
+          <DiffView lines={lines} mode={mode} label={`Changes to ${p.target?.title ?? "the new note"}`} />
+        </div>
+      )}
     </div>
   );
 }

@@ -28,13 +28,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         .and_then(|dir| AppSettings::load(&dir).capture_shortcut)
         .unwrap_or_else(|| crate::shortcut::DEFAULT.to_owned());
     let open = MenuItem::with_id(app, "open", "Open KastenFlow", true, None::<&str>)?;
-    let capture = MenuItem::with_id(
-        app,
-        "capture",
-        "Quick capture",
-        true,
-        Some(shortcut.as_str()),
-    )?;
+    let capture = MenuItem::with_id(app, "capture", "Quick note", true, Some(shortcut.as_str()))?;
     let backup = MenuItem::with_id(app, "backup", "Back up now", true, None::<&str>)?;
     let latest = MenuItem::with_id(app, "latest", "Get latest", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit KastenFlow", true, None::<&str>)?;
@@ -76,7 +70,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Shows the new shortcut beside Quick capture.
+/// Shows the new shortcut beside Quick note.
 pub fn shortcut_changed(app: &AppHandle, shortcut: &str) {
     if let Some(item) = app.try_state::<CaptureItem>() {
         let _ = item.0.set_accelerator(Some(shortcut));

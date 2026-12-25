@@ -12,12 +12,14 @@ import type { VaultClient } from "../../lib/vault/types";
 import { coverWindow } from "../browser/cover";
 import { holdForShow } from "../browser/show";
 import { diagramRevision, drawDiagramPicture, editDiagramPicture, pickDiagramPicture, watchDiagrams } from "../diagrams/slides";
+import { ensureMathCommands } from "../maths/commands";
 import { usePrefs } from "../workspace/prefs";
 import { contentHash } from "../workspace/preview/vault-text";
 import { AiTab } from "./AiTab";
 import { animationHost } from "./animation-host";
 import { deckAiSource } from "./ai-status";
 import { brandHost } from "./brand-host";
+import { chartSource } from "./chart-source";
 import { deckHistory } from "./deck-history";
 import { DeckNotesPanel } from "./DeckNotesPanel";
 import { editorAi } from "./editor-ai";
@@ -29,6 +31,7 @@ import { onBibFiles } from "./events";
 import { layoutLibraryHost } from "./layout-library-host";
 import { pageHost } from "./page-host";
 import { allowEmbeds, embeddedPages, openTauriPresenter } from "./presenter-link";
+import { voiceHost } from "./voice-host";
 import { rehearsalStore } from "./rehearse/store";
 import { writeQuestions } from "./show-questions";
 import { useDecks } from "./store";
@@ -42,6 +45,8 @@ export interface KastenHost extends SlidesHost {
 /** A host for the deck at `path`, whose text was read with `hash`. */
 export function kastenHost(client: VaultClient, path: string, hash: string, notify: (message: string, how?: "failed") => void): KastenHost {
   let base = hash;
+  // The formulas of the deck take the person's own commands.
+  void ensureMathCommands();
   return {
     deckPath: path,
     recoveryName: client.label,
@@ -69,10 +74,12 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     },
     // Pages: Insert → Page… (choose, read, update), links to pages, the side panel of a presentation, and hearing that a page changed.
     ...pageHost(client),
-    // The other decks of the vault, for Slide → Import layouts…: their titles, and each as the text of its file.
+    // The pages with a tag as a table, for a chart that takes its numbers from them.
+    ...chartSource(client),
+    // The other decks of the vault, for Import layouts… and Slide from another deck…: their titles, and each as the text of its file.
     decks: {
       async list() {
-        return (await client.decks()).filter((deck) => !deck.problem).map((deck) => ({ id: deck.path, title: deck.title, slides: deck.slides }));
+        return (await client.decks()).filter((deck) => !deck.problem).map((deck) => ({ id: deck.path, title: deck.title, slides: deck.slides, modified: deck.modified }));
       },
       async read(id) {
         return (await client.deck(id)).text;
@@ -83,6 +90,8 @@ export function kastenHost(client: VaultClient, path: string, hash: string, noti
     // The brand kit (logo, colours, fonts) of the vault or the project the deck is in, and help from the assistant inside the editor's menus.
     ...brandHost(client, path),
     ...editorAi(path),
+    // What the person says on each slide, recorded in a rehearsal and kept in the vault.
+    ...voiceHost(client),
     // Diagrams: Insert → Diagram… and Edit diagram, on the vault's diagrams; and, for a picture whose diagram changed since it was drawn,
     // the diagram's version now, a fresh picture without opening its editor, and hearing that a diagram changed.
     pickDiagram: () => pickDiagramPicture(client, path),

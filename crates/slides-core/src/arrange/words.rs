@@ -141,6 +141,12 @@ pub fn figure(words: &str) -> Option<(String, String)> {
         .then(|| (first.to_owned(), rest.to_owned()))
 }
 
+/// The same for a title that is alone on its slide. A small whole number counts what follows in the talk (`5 reasons
+/// to ride`) and is no figure to show.
+pub fn figure_title(title: &str) -> Option<(String, String)> {
+    figure(title).filter(|(n, _)| n.len() > 2 || !n.chars().all(|c| c.is_ascii_digit()))
+}
+
 /// A quotation and who said it, when the words are one: in quotation marks, or set as a quotation.
 pub fn quotation(paragraphs: &[Paragraph]) -> Option<PartItem> {
     let lines: Vec<&Paragraph> = paragraphs.iter().filter(|p| !said(p).is_empty()).collect();
@@ -153,7 +159,7 @@ pub fn quotation(paragraphs: &[Paragraph]) -> Option<PartItem> {
     if !(marked || first.style.as_deref() == Some("quote")) || words.chars().count() > 260 {
         return None;
     }
-    let dash = [" \u{2014} ", " \u{2013} ", "\n"];
+    let dash = [" \u{2014} ", " \u{2013} ", " -- ", "\n"];
     let (words, by) = match rest.first() {
         Some(source) => (words, Some(said(source))),
         None => dash

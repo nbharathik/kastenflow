@@ -1,170 +1,239 @@
-// The Highlights view: the PDFs as a shelf, then
-// every highlight, grouped by its PDF or newest first, filtered by colour,
-// by whether it has a card yet, by the card's tags and by words. A highlight
-// opens the reader at its spot, becomes a card, and drags onto a board as
-// its card. PDFs come in with Import, Ctrl+O or a drop.
+// The Highlights view: the PDFs as a shelf, then every highlight, of PDFs and
+// of pages kept from the web alike, under what it was made on or the newest
+// first. One row of filters; a highlight opens at its spot, becomes a card,
+// goes into a page, and drags onto a board as its card. PDFs come in with
+// Import, Ctrl+O or a drop.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 
-import { useFlip } from "../../lib/flip";
-import type { Highlight, HighlightColor, NoteMeta } from "../../lib/vault/types";
-import { ViewFrame } from "../../ui/ViewFrame";
+import { noteLink } from "../../lib/kasten-links";
+import type { MenuEntry } from "../../shell/menu-types";
+import { PointMenu } from "../../shell/PointMenu";
+import { IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
+import { RowGroup } from "../../ui/RowGroup";
+import { RowList } from "../../ui/RowList";
+import { RowWindow } from "../../ui/RowWindow";
 import { EmptyState } from "../../ui/States";
+import { useListKeys, useListState } from "../../ui/useListKeys";
+import { ViewFrame } from "../../ui/ViewFrame";
+import { Wait } from "../../ui/Wait";
+import { copyWords } from "../annotations/page-marks";
+import { usePeek } from "../peek/store";
+import { dragHighlights } from "../workspace/drag";
+import { useFlags } from "../workspace/flags";
+import { showInFolder } from "../workspace/page/page-file";
 import { usePlaceState } from "../workspace/place-state";
 import { howFrom, useWorkspace } from "../workspace/store";
-import { colorOf } from "./colors";
-import { count } from "./highlights/cover";
-import { FilterBar, type Layout } from "./highlights/FilterBar";
-import { HighlightCard } from "./highlights/HighlightCard";
-import { Library } from "./highlights/Library";
-import { SourceGroup } from "./highlights/SourceGroup";
+import { noteAt } from "../workspace/tree";
 import { openCompare } from "./compare/compare-state";
+import { FilterBar, type Layout } from "./highlights/FilterBar";
+import { openMark, removeMarks } from "./highlights/mark-actions";
+import { markMenuItems } from "./highlights/mark-menu";
+import { MarkPicks } from "./highlights/MarkPicks";
+import { MarkRow, TIGHT_ROW } from "./highlights/MarkRow";
+import { filterPlaces, isFiltering, newestFirst, NO_FILTERS, placesOf, type Mark, type MarkFilters, type MarkPlace } from "./highlights/marks";
+import { pdfMenuItems } from "./highlights/PdfMenu";
+import { Shelf } from "./highlights/Shelf";
 import { pickPdfs } from "./import";
-import { readingOrder } from "./reader/HighlightList";
+import { HighlightPop } from "./reader/HighlightPop";
 import { useSources } from "./store";
 
 import "./colors.css";
 import "./highlights.css";
 
+/** A list longer than this draws only the rows in view, each of one height (as RowWindow). */
+const LONG = 80;
+const groupId = (path: string) => `place:${path}`;
+const foldFlag = (path: string) => `fold:highlights:${path}`;
+
+/** What a menu is for: highlights by their ids, or a PDF or page. */
+type MenuFor = { marks: string[] } | { place: string };
+
+function placeMenu(place: MarkPlace): MenuEntry[] {
+  if (place.source) return pdfMenuItems(place.source);
+  const { openPath, notes } = useWorkspace.getState();
+  const id = noteAt(notes, place.path)?.id;
+  return [
+    { label: "Open", icon: <Icon name="arrow-up-right" className="size-4" />, onSelect: () => openPath(place.path) },
+    { label: "Open beside", icon: <Icon name="split" className="size-4" />, onSelect: () => openPath(place.path, "right") },
+    ...(id ? [{ label: "Copy link", icon: <Icon name="link" className="size-4" />, onSelect: () => copyWords(noteLink(id), "Copied the link") }] : []),
+  ];
+}
+
 export function HighlightsHome() {
-  const list = useSources((s) => s.list);
-  const highlights = useSources((s) => s.highlights);
+  const { list, highlights, problems, pages } = useSources();
   const notes = useWorkspace((s) => s.notes);
-  const [colors, setColors] = usePlaceState<ReadonlySet<HighlightColor>>("colours", new Set());
-  const [tag, setTag] = usePlaceState("tag", "");
-  const [words, setWords] = usePlaceState("words", "");
-  const [uncarded, setUncarded] = usePlaceState("uncarded", false);
+  const [filters, setFilters] = usePlaceState<MarkFilters>("filters", NO_FILTERS);
   const [layout, setLayout] = usePlaceState<Layout>("layout", "sources");
+  const [read, setRead] = useState(false);
+  const [menu, setMenu] = useState<{ about: MenuFor; x: number; y: number; from: boolean } | null>(null);
+  const [comment, setComment] = useState<{ id: string; anchor: { left: number; top: number; width: number; height: number }; bounds: HTMLElement } | null>(null);
+  const [glanced, setGlanced] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const bar = useRef<HTMLDivElement>(null);
-  const hasSources = Boolean(list && list.length > 0);
+  const button = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    void useSources.getState().loadAll();
+    const { loadAll, loadPages } = useSources.getState();
+    void Promise.all([loadAll(), loadPages()]).then(() => setRead(true));
   }, []);
 
-  // PDFs' headings stay under the toolbar, whatever height it wraps to.
-  useLayoutEffect(() => {
-    const host = root.current;
-    const toolbar = bar.current;
-    if (!host || !toolbar || typeof ResizeObserver === "undefined") return;
-    const measure = () => host.style.setProperty("--hls-bar", `${toolbar.offsetHeight}px`);
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(toolbar);
-    return () => watch.disconnect();
-  }, [hasSources]);
+  const places = useMemo(() => placesOf({ list, highlights, problems, pages }, notes), [list, highlights, problems, pages, notes]);
+  // Typing stays quick in a vault of thousands: the list follows a moment later.
+  const wanted = useDeferredValue(filters);
+  const kept = useMemo(() => filterPlaces(places, wanted).filter((p) => p.marks.length > 0), [places, wanted]);
+  const newest = useMemo(() => (layout === "newest" ? newestFirst(kept) : []), [layout, kept]);
+  const byId = useMemo(() => new Map(kept.flatMap((p) => p.marks.map((m) => [m.id, m] as const))), [kept]);
+  const flags = useFlags((s) => s.on);
+  const rows = useMemo(
+    () => (layout === "newest" ? newest.map((m) => m.id) : kept.map((p) => ({ id: groupId(p.path), items: p.marks.map((m) => m.id), folded: flags.includes(foldFlag(p.path)) }))),
+    [layout, newest, kept, flags],
+  );
+  const total = places.reduce((n, p) => n + p.marks.length, 0);
+  const filtering = isFiltering(filters);
+  const broken = places.filter((p) => p.problem);
+  const ready = (list !== null && pages !== null) || read;
+  const peeking = usePeek((s) => s.peek !== null);
 
-  const byPath = useMemo(() => new Map(notes.map((n) => [n.path, n])), [notes]);
-  const cardOf = (h: Highlight): NoteMeta | undefined => (h.card ? byPath.get(h.card) : undefined);
-  const all = useMemo(() => (list ?? []).flatMap((source) => (highlights[source.path] ?? []).map((h) => ({ source, h }))), [list, highlights]);
-  const tags = useMemo(() => {
-    const found = new Set<string>();
-    for (const { h } of all) for (const t of (h.card ? byPath.get(h.card)?.tags : undefined) ?? []) found.add(t);
-    return [...found].sort((a, b) => a.localeCompare(b));
-  }, [all, byPath]);
-  const perColor = useMemo(() => {
-    const by = new Map<HighlightColor, number>();
-    for (const { h } of all) by.set(colorOf(h.color), (by.get(colorOf(h.color)) ?? 0) + 1);
-    return by;
-  }, [all]);
-
-  const filtering = colors.size > 0 || tag !== "" || words.trim() !== "" || uncarded;
-  const wanted = words.trim().toLowerCase();
-  const keep = (h: Highlight) =>
-    (colors.size === 0 || colors.has(colorOf(h.color))) &&
-    (!uncarded || !h.card) &&
-    (tag === "" || (cardOf(h)?.tags ?? []).some((t) => t.toLowerCase() === tag.toLowerCase())) &&
-    (wanted === "" || h.text.toLowerCase().includes(wanted) || (h.comment ?? "").toLowerCase().includes(wanted));
-
-  const groups = (list ?? []).map((source) => ({ source, all: highlights[source.path] ?? [], shown: readingOrder((highlights[source.path] ?? []).filter(keep)) }));
-  const visible = groups.filter((g) => !filtering || g.shown.length > 0);
-  const newest = all.filter(({ h }) => keep(h)).sort((a, b) => (b.h.created ?? "").localeCompare(a.h.created ?? ""));
-  useFlip(root, layout === "newest" ? newest.map(({ source, h }) => `${source.path}#${h.id}`).join("\n") : visible.map((g) => [g.source.path, ...g.shown.map((h) => h.id)].join("\n")).join("\n"));
-  const total = (list ?? []).reduce((n, s) => n + (highlights[s.path]?.length ?? s.highlights), 0);
-  const carded = all.filter(({ h }) => h.card).length;
-  const kept = filtering ? new Map(groups.map((g) => [g.source.path, g.shown.length])) : undefined;
-  const nothing = filtering && (layout === "newest" ? newest.length === 0 : visible.length === 0);
-  const toggle = (color: HighlightColor) =>
-    setColors((now) => {
-      const next = new Set(now);
-      if (next.has(color)) next.delete(color);
-      else next.add(color);
-      return next;
-    });
-  const clear = () => {
-    setColors(new Set());
-    setTag("");
-    setWords("");
-    setUncarded(false);
+  const marksOf = (ids: readonly string[]): Mark[] => ids.flatMap((id) => byId.get(id) ?? []);
+  const keys = useListKeys({
+    rows,
+    main: true,
+    pickable: true,
+    peek: peeking ? glanced : null,
+    onOpen: (id, event) => {
+      const m = byId.get(id);
+      if (m) openMark(m, howFrom(event));
+    },
+    onPeek: (id) => {
+      setGlanced(id);
+      const m = id === null ? undefined : byId.get(id);
+      if (m) openMark(m, "peek-side");
+      else usePeek.getState().close();
+    },
+    onNew: pickPdfs,
+    onFilter: () => root.current?.querySelector<HTMLInputElement>(".kasten-hls-find input")?.focus(),
+    onFold: (id, folded) => useFlags.getState().toggle(foldFlag(id.slice(groupId("").length)), folded),
+    onMenu: (id, { x, y }) => setMenu({ about: { marks: aboutOf(id) }, x, y, from: false }),
+    actions: {
+      trash: (ids) => void removeMarks(marksOf(ids)),
+      all: (ids) => {
+        const at = document.getElementById(keys.domId(ids[0]!))?.getBoundingClientRect();
+        if (at) setMenu({ about: { marks: ids }, x: at.left + 24, y: at.bottom, from: false });
+      },
+    },
+    textOf: (id) => byId.get(id)?.text ?? "",
+  });
+  const picked = useListState(keys, (s) => s.picked);
+  /** A menu on a picked row is for all that are picked. */
+  const aboutOf = (id: string): string[] => (keys.state.picked.has(id) ? keys.subjects() : [id]);
+  const openFrom = (about: () => MenuFor, from: HTMLElement) => {
+    const at = from.getBoundingClientRect();
+    // The button closes the menu it opened.
+    const again = menu?.from && button.current === from;
+    button.current = from;
+    setMenu(again ? null : { about: about(), x: at.left, y: at.bottom + 4, from: true });
   };
-  const open = (path: string, e: MouseEvent) => useWorkspace.getState().go({ view: "highlights", path }, howFrom(e));
+  const more = useRef((_id: string, _button: HTMLElement) => {});
+  useEffect(() => {
+    more.current = (id, from) => openFrom(() => ({ marks: aboutOf(id) }), from);
+  });
+  const [onMore] = useState(() => (id: string, from: HTMLElement) => more.current(id, from));
+
+  const onDragStart = (event: DragEvent<HTMLElement>) => {
+    const id = (event.target as HTMLElement).closest<HTMLElement>("[data-row]")?.dataset.row;
+    const dragged = id === undefined ? [] : marksOf(aboutOf(id));
+    if (dragged.length > 0) dragHighlights(event, dragged.map((m) => ({ source: m.path, id: m.highlight.id })));
+  };
+  const onComment = (m: Mark) => {
+    const row = document.getElementById(keys.domId(m.id));
+    const bounds = root.current?.closest<HTMLElement>(".kasten-pane") ?? root.current;
+    if (!row || !bounds) return;
+    const { left, top, height } = row.getBoundingClientRect();
+    setComment({ id: m.id, anchor: { left: left + 40, top, width: 240, height }, bounds });
+  };
+  const commented = comment && byId.get(comment.id);
+  const projectTitle = (folder: string) => notes.find((n) => n.kind === "project" && n.project === folder)?.title ?? folder;
+  const patch = (change: Partial<MarkFilters>) => setFilters((now) => ({ ...now, ...change }));
+
+  const row = (id: string, tight: boolean) => {
+    const m = byId.get(id);
+    return m && <MarkRow mark={m} tight={tight} showTitle={layout === "newest"} onMore={onMore} />;
+  };
+  const windowed = (ids: readonly string[]) => (
+    <RowWindow ids={ids} height={TIGHT_ROW}>
+      {(id) => row(id, ids.length > LONG)}
+    </RowWindow>
+  );
+  const menuPlace = menu && "place" in menu.about ? places.find((p) => p.path === (menu.about as { place: string }).place) : undefined;
+  const menuItems = !menu ? [] : "place" in menu.about ? (menuPlace ? placeMenu(menuPlace) : []) : markMenuItems(marksOf(menu.about.marks), onComment);
+  const first = list?.[0];
 
   return (
     <ViewFrame
       title="Highlights"
-      count={list?.length ? total : undefined}
-      aside={list?.length === 0 ? undefined : list ? [count(list.length, "PDF"), ...(carded > 0 ? [count(carded, "card")] : [])].join(", ") : "Reading your sources…"}
+      count={total > 0 ? total : undefined}
       actions={[
         ...(list && list.length > 1 ? [{ id: "compare", label: "Compare papers…", icon: "compose" as const, onSelect: () => openCompare({ sources: list.map((s) => s.path) }) }] : []),
-        ...(list && list.length === 0 ? [] : [{ id: "import", label: "Import PDF…", icon: "upload" as const, text: true, onSelect: pickPdfs }]),
+        ...(places.length === 0 ? [] : [{ id: "import", label: "Import PDF…", icon: "upload" as const, text: true, onSelect: pickPdfs }]),
       ]}
     >
       <div className="kasten-hls" ref={root}>
-      {list && list.length > 0 && <Library sources={list} highlights={highlights} kept={kept} onOpen={open} />}
-
-      {list && list.length > 0 && (
-        <FilterBar
-          filters={{ colors, uncarded, tag, words }}
-          perColor={perColor}
-          tags={tags}
-          layout={layout}
-          barRef={bar}
-          onColor={toggle}
-          onUncarded={setUncarded}
-          onTag={setTag}
-          onWords={setWords}
-          onLayout={setLayout}
-          onClear={clear}
-        />
-      )}
-
-      {list && list.length === 0 ? (
-        <div className="kasten-hls-empty">
-          <span aria-hidden="true">
-            <Icon name="book" className="size-6" />
-          </span>
-          <h2>Read and highlight PDFs</h2>
-          <p>Drop a PDF anywhere in KastenFlow, or import one. Select a passage to highlight it; a highlight becomes a card that links back to the exact spot.</p>
-          <button type="button" className="ui-btn is-primary" onClick={pickPdfs}>
-            Import PDF…
-          </button>
-        </div>
-      ) : nothing ? (
-        <div className="kasten-hls-nomatch">
-          <p>No highlights match these filters.</p>
-          <button type="button" className="ui-btn" onClick={clear}>
-            Clear filters
-          </button>
-        </div>
-      ) : layout === "newest" ? (
-        <section className="kasten-hls-source" aria-label="Newest highlights">
-          {newest.length === 0 ? (
-            <EmptyState icon="highlight" title="Nothing highlighted yet" text="Open a PDF to read and highlight." />
-          ) : (
-            <ol>
-              {newest.map(({ source, h }) => (
-                <li key={`${source.path}#${h.id}`} data-flip={`${source.path}#${h.id}`}>
-                  <HighlightCard source={source.path} sourceTitle={source.title} highlight={h} card={cardOf(h)} showSource />
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      ) : (
-        visible.map(({ source, all: every, shown }) => <SourceGroup key={source.path} source={source} all={every} shown={shown} filtering={filtering} cardOf={cardOf} />)
-      )}
+        {!ready ? (
+          <Wait label="Reading your highlights" view />
+        ) : places.length === 0 ? (
+          <EmptyState icon="book" title="Drop a PDF here to read and highlight it" action={{ label: "Import PDF…", run: pickPdfs }} />
+        ) : (
+          <>
+            {list && list.length > 0 && <Shelf sources={list} matching={filtering ? new Set(kept.map((p) => p.path)) : null} />}
+            {broken.map((p) => (
+              <p key={p.path} className="kasten-hls-problem" title={p.problem ?? undefined}>
+                <Icon name="alert" className="size-4" />
+                <span>The highlights of “{p.title}” cannot be read. The file is kept as it is.</span>
+                <button type="button" className="ui-btn is-sm" onClick={() => void showInFolder(p.path.replace(/\.(pdf|md)$/i, ".highlights.json"))}>
+                  Show file
+                </button>
+              </p>
+            ))}
+            {total > 0 && <FilterBar filters={filters} onFilters={patch} places={places} projectTitle={projectTitle} layout={layout} onLayout={setLayout} keys={keys} />}
+            {total === 0 ? (
+              broken.length > 0 ? null : <EmptyState icon="highlight" title="Nothing highlighted yet" action={first && { label: "Start reading", run: () => useWorkspace.getState().go({ view: "highlights", path: first.path }) }} />
+            ) : kept.length === 0 ? (
+              <EmptyState title="No highlights match" action={{ label: "Clear filters", run: () => setFilters(NO_FILTERS) }} />
+            ) : (
+              <RowList label="Highlights" keys={keys} still={filters.words !== wanted.words} onDragStart={onDragStart}>
+                {layout === "newest"
+                  ? windowed(rows as string[])
+                  : kept.map((p) => (
+                      <RowGroup
+                        key={p.path}
+                        id={groupId(p.path)}
+                        name={p.title}
+                        mark={<Icon name={p.kind === "pdf" ? "book" : "globe"} className="size-4" />}
+                        actions={
+                          <>
+                            <IconButton icon="arrow-up-right" size="sm" label={`Open ${p.title}`} title="Open" onClick={(event) => useWorkspace.getState().openPath(p.path, howFrom(event))} />
+                            <IconButton icon="more" size="sm" label={`More for ${p.title}`} title="More" aria-haspopup="menu" onClick={(event) => openFrom(() => ({ place: p.path }), event.currentTarget)} />
+                          </>
+                        }
+                      >
+                        {windowed(p.marks.map((m) => m.id))}
+                      </RowGroup>
+                    ))}
+              </RowList>
+            )}
+            <MarkPicks marks={marksOf([...picked])} total={byId.size} keys={keys} />
+          </>
+        )}
+        {menu && menuItems.length > 0 && <PointMenu x={menu.x} y={menu.y} label={menuPlace?.title ?? "Highlight"} items={menuItems} anchor={menu.from ? button : undefined} onClose={() => setMenu(null)} />}
+        {comment && commented && (
+          <HighlightPop
+            target={commented.kind === "pdf" ? { kind: "pdf", source: commented.path, highlight: commented.highlight } : { kind: "page", note: commented.path, highlight: commented.highlight }}
+            anchor={comment.anchor}
+            bounds={comment.bounds}
+            onClose={() => setComment(null)}
+          />
+        )}
       </div>
     </ViewFrame>
   );

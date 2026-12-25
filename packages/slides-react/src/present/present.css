@@ -242,7 +242,6 @@
 }
 
 /* A page in a frame would take the pointer away from the dot. */
-.ks-show.ks-show-laser-on .ks-image-live,
 .ks-show.ks-show-laser-on .ks-show-live-frame {
   pointer-events: none;
 }

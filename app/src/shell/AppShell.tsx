@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 
-import { laterPart } from "../lib/later";
 import { lazyNow } from "../lib/lazy-now";
 import { loadNotePage } from "../features/workspace/page/LazyNotePage";
 import { usePlugins } from "../plugins/registry";
@@ -10,7 +9,7 @@ import { usePeek } from "../features/peek/store";
 import { useProjectSide } from "../features/projects/panel/side";
 import { usePanels } from "../features/chat/panels/state";
 import { forgetChats } from "../features/chat/other-vault";
-import { loadPalette, PaletteNow } from "../features/workspace/overlays/PaletteNow";
+import { PaletteNow } from "../features/workspace/overlays/PaletteNow";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
 import { watchAhead } from "./watch-ahead";
@@ -41,6 +40,7 @@ import { useShowWhenDrawn } from "./window-ready";
 import { useFirstPage } from "../features/vaults/first-page";
 import { useVaultSwitch } from "../features/vaults/switch";
 import { useSettingsJump } from "../features/workspace/views/settings/jump";
+import { SettingsWindow } from "../features/workspace/views/settings/SettingsWindow";
 import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
@@ -49,9 +49,11 @@ import { useSlideNumbers } from "../features/slides/slide-numbers-state";
 import { usePublish } from "../features/publish/request";
 import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
+import { useRenameBoard } from "../features/boards/rename-request";
 import { useRenameRequest } from "../features/tags/rename/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
+import { useMathsDialog } from "../features/maths/commands";
 import { usePaperDialog } from "../features/references/add-state";
 import { useCompareDialog } from "../features/sources/compare/compare-state";
 import { OpenMenuHost } from "./open-menu";
@@ -61,11 +63,14 @@ import { useUpdatesAtStart } from "../features/updates/start";
 import { useSidebarShown } from "./sidebar/shown";
 import { SidebarDock } from "./sidebar/SidebarDock";
 import { StatusBar } from "./StatusBar";
-import { preloadViews, SettingsWindow } from "./lazy-views";
+import { preloadViews } from "./lazy-views";
+import { loadReader } from "../capture/reader";
+import { fetchPutOff, laterPart } from "../lib/later";
 import { Announcer } from "./Announcer";
 import { LeaveFocus } from "./focus-mode";
 import { Panes } from "./Panes";
 import { Watchers } from "./Watchers";
+import { MovePicker } from "./move-picker";
 import { StatusLists, useNoStatusBar } from "./StatusAway";
 import { goToPage, watchParts } from "./parts";
 
@@ -84,12 +89,15 @@ const SlidesOverlays = laterPart(() => import("../features/slides/SlidesOverlays
 const AllowGenerator = laterPart(() => import("../features/slides/generator/AllowDialog").then((m) => m.default), WHEN_ASKED);
 // "Add a paper" and "Compare papers" load when one is asked for.
 const ResearchOverlays = laterPart(() => import("../features/references/ResearchOverlays").then((m) => m.default), WHEN_ASKED);
+// "Your maths commands" loads KaTeX, for its drawings, when it is asked for.
+const MathsDialog = laterPart(() => import("../features/maths/MathsDialog").then((m) => m.default), WHEN_ASKED);
 // "Export a project" (a bundle in a folder) loads when it is asked for.
 const ExportProject = laterPart(() => import("../features/projects/export/ExportProject").then((m) => m.default), WHEN_ASKED);
 // "Publish to the web", with the preview of what goes out, loads when it is asked for.
 const PublishDialog = laterPart(() => import("../features/publish/PublishDialog").then((m) => m.default), WHEN_ASKED);
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = laterPart(() => import("../features/projects/trash/TrashProject").then((m) => m.default), WHEN_ASKED);
+const RenameBoard = laterPart(() => import("../features/boards/RenameBoard").then((m) => m.default), WHEN_ASKED);
 const RenameTag = laterPart(() => import("../features/tags/rename/RenameTag").then((m) => m.default), WHEN_ASKED);
 const SaveSetup = laterPart(() => import("../features/projects/setups/SaveSetup").then((m) => m.default), WHEN_ASKED);
 // The question before the app closes with something not saved, and the list of words an earlier run could not save.
@@ -99,9 +107,8 @@ const LeaveQuestion = laterPart(() => import("../features/workspace/page/LeaveQu
 const KeptWords = laterPart(() => import("../features/workspace/page/KeptWords").then((m) => m.KeptWords), WHEN_ASKED);
 // "Keep your notes safe", the guided backup setup, loads when it is asked for.
 const BackupWizard = laterPart(() => import("../features/backup/wizard/WizardHost").then((m) => m.default), WHEN_ASKED);
-// The template gallery (with the starter kits and its previews) and the "Move to" picker load when they are opened.
+// The template gallery (with the starter kits and its previews) loads when it is opened.
 const TemplateGallery = laterPart(() => import("../features/templates/TemplateGallery").then((m) => m.TemplateGallery));
-const MovePicker = laterPart(() => import("../features/workspace/overlays/MovePicker").then((m) => m.MovePicker));
 // What is not on the first frame loads when it is first shown, or before that while the window rests: the shortcuts list, the side
 // stack and a page peek; the vault chooser and its like only when asked for.
 const ShortcutsHelp = laterPart(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => m.ShortcutsHelp));
@@ -110,16 +117,17 @@ const SwitchVault = laterPart(() => import("../features/vaults/SwitchVault").the
 const RescueOverlays = laterPart(() => import("../features/rescue/RescueOverlays").then((m) => m.RescueOverlays), WHEN_ASKED);
 const SideStack = laterPart(() => import("../features/stack/SideStack").then((m) => m.SideStack));
 const PagePeek = laterPart(() => import("./peek/PagePeek").then((m) => m.PagePeek));
-
+const QuickNote = laterPart(() => import("../features/workspace/views/QuickNote").then((m) => m.QuickNote));
 /** Loads and warms the page editor while the window is idle, so the first
  * page opens at once instead of waiting for the editor's code. */
 function preloadEditor(): void {
   if (import.meta.env.MODE === "test") return;
   const load = () =>
-    void loadNotePage()
+    // What a press opens comes first: a quick note does not wait for the editor.
+    void Promise.all([fetchPutOff(), loadReader()])
+      .then(() => loadNotePage())
       .then(() => import("../features/pages/editor/warm"))
       .then((warm) => warm.warmEditor())
-      .then(() => loadPalette())
       // Warming ahead of need: the page loads the same code itself when it is opened.
       .catch(() => {});
   if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(load, { timeout: 2000 });
@@ -136,6 +144,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const focusMode = useShell((s) => s.focusMode);
   const paletteOpen = useShell((s) => s.paletteOpen);
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
+  const quickNote = useShell((s) => s.quickNote);
   const settingsOpen = useSettingsJump((s) => s.open);
   const switching = useVaultSwitch((s) => s.open);
   const moving = useShell((s) => s.moving);
@@ -153,10 +162,12 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const numbering = useSlideNumbers((s) => s.open);
   const slidesDialog = storyboarding || numbering;
   const addingPaper = usePaperDialog((s) => s.request !== null);
+  const writingMaths = useMathsDialog((s) => s.open);
   const comparing = useCompareDialog((s) => s.request !== null);
   const exporting = useExportRequest((s) => s.request !== null);
   const publishing = usePublish((s) => s.request !== null);
   const trashing = useTrashRequest((s) => s.request !== null);
+  const renamingBoard = useRenameBoard((s) => s.request !== null);
   const renamingTag = useRenameRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
@@ -276,12 +287,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {switching && (
         <SwitchVault />
       )}
+      {quickNote && <QuickNote />}
       {shortcutsOpen && (
         <ShortcutsHelp />
       )}
-      {moving && (
-        <MovePicker path={moving} />
-      )}
+      {moving && <MovePicker path={moving} />}
       {gallery && (
         <TemplateGallery />
       )}
@@ -304,6 +314,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {(addingPaper || comparing) && (
         <ResearchOverlays />
       )}
+      {writingMaths && (
+        <MathsDialog />
+      )}
       {exporting && (
         <ExportProject />
       )}
@@ -312,6 +325,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       )}
       {trashing && (
         <TrashProject />
+      )}
+      {renamingBoard && (
+        <RenameBoard />
       )}
       {renamingTag && (
         <RenameTag />

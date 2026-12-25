@@ -21,6 +21,10 @@
   background: var(--color-hover);
   transition-duration: 0s;
 }
+.kasten-todo-add:has(input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-inset);
+}
 .kasten-todo input[type="checkbox"] {
   width: 15px;
   height: 15px;
@@ -100,6 +104,7 @@
   text-decoration: underline;
 }
 .kasten-todo-add {
+  flex-wrap: wrap;
   align-items: center;
   margin: 0 -4px 2px;
 }
@@ -109,6 +114,10 @@
   flex-shrink: 0;
   border: 1.5px dashed var(--color-line-strong);
   border-radius: 3px;
+}
+.kasten-todo-understood {
+  flex-basis: 100%;
+  padding-left: 23px;
 }
 .kasten-todo-add input {
   min-width: 0;

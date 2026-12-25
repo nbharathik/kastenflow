@@ -21,6 +21,10 @@ model! {
         Section,
         /// A link to the page, as words or as a card.
         Link,
+        /// Some blocks of the page (a paragraph, a list, a table, a formula), made into elements. `markdown` is what they said, which is how they are found again.
+        Block,
+        /// The numbers of a chart, taken from a table of the page or, with `tag`, from the pages that carry a tag. `columns` says which.
+        Table,
     }
 
     /// A page of the host that an element was made from or points at.
@@ -53,10 +57,28 @@ model! {
         /// How the element came to be made from the page. A storyboard writes what the element said then: 16 hex digits of FNV-1a over its content (its words, pictures and looks; not where it stands, its name, its steps or its link). An element whose content no longer gives this was changed by hand, and an update with `keepEdits` leaves it alone; moving an element is not a change. Any other text is the host's own word for it, and the deck keeps it without reading it. (Deck format 2.)
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub made: Option<String>,
+        /// The way the words of a storyboard's element were set out (`lead`, `steps`, `beside` ...), so that an update sets them out the same way.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub form: Option<String>,
         /// The diagram (a draw.io file of the host, by its path) a picture was drawn from. `page` names the same file, and `hash`
         /// is the diagram's fingerprint when the picture was drawn, so the host can offer "Update from diagram" when it has changed.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub diagram: Option<String>,
+        /// For the numbers of a chart: which table of the page it is, from 0. The first when absent.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub table: Option<u32>,
+        /// For the numbers of a chart: the tag whose pages are its rows, in place of a table of one page.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub tag: Option<String>,
+        /// For the numbers of a chart: the columns it takes, by name. The first names the rows, the others are the numbers.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub columns: Vec<String>,
+        /// For some blocks of a page: which block of the page the first of them was, from 0, so that of two that say the same the nearest is taken.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub at: Option<u32>,
+        /// For some blocks of a page: they are a part of a list or of a paragraph, so what stands beside them there is not theirs.
+        #[serde(default, skip_serializing_if = "is_false")]
+        pub part: bool,
         #[serde(flatten, default, skip_serializing_if = "Extra::is_empty")]
         #[ts(skip)]
         #[schemars(skip)]
@@ -106,7 +128,13 @@ impl PageSource {
             hash: None,
             markdown: None,
             made: None,
+            form: None,
             diagram: None,
+            table: None,
+            tag: None,
+            columns: Vec::new(),
+            at: None,
+            part: false,
             extra: Extra::new(),
         }
     }

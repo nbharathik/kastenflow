@@ -38,7 +38,7 @@ const sentence = (name: string) => {
 export function opWords(op: AgentOp): string {
   switch (op.kind) {
     case "capture":
-      return "Capture a new card";
+      return "Add a quick note";
     case "create_note": {
       const made = `Create ${op.type === "card" ? "card" : "page"} ${quote(op.title)}`;
       return op.template ? `${made} from the template ${quote(op.template)}` : made;
@@ -157,6 +157,12 @@ export function opWords(op: AgentOp): string {
       return `Add the reference ${String(op.key ?? "")} to the bibliography`;
     case "board_changes":
       return String(op.summary ?? "").trim() ? sentence(String(op.summary)) : "Change the board";
+    case "rename_board":
+      return `Rename the whiteboard to ${quote(op.title)}`;
+    case "move_board":
+      return op.project ? `Move the whiteboard to project ${quote(op.project)}` : "Move the whiteboard to the library";
+    case "duplicate_board":
+      return "Make a copy of the whiteboard";
     case "rename_diagram":
       return `Rename the diagram to ${quote(op.title)}`;
     case "move_diagram":

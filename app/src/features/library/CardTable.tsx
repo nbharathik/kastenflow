@@ -87,7 +87,7 @@ export function CardTable({ groups, grouped, onFold, selected, stats, tagColors,
                   <button
                     type="button"
                     onClick={() => onSort(column.key)}
-                    className={`inline-flex items-center gap-1 rounded px-1 py-0.5 outline-none transition-colors hover:bg-line/50 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 ${active ? "text-ink" : ""} ${column.right ? "-mr-1" : "-ml-1"}`}
+                    className={`inline-flex items-center gap-1 rounded px-1 py-0.5 outline-none transition-colors hover:bg-line/50 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent ${active ? "text-ink" : ""} ${column.right ? "-mr-1" : "-ml-1"}`}
                   >
                     {column.label}
                     {active && <Glyph name={sort.dir === "asc" ? "up" : "down"} className="size-3" />}
@@ -161,7 +161,7 @@ function TableRow({ row, on, selected, stats, tagColors, marked, words, onRowCli
             event.stopPropagation();
             onRowClick(row.path, event);
           }}
-          className="flex max-w-full items-center gap-2 rounded text-left font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="flex max-w-full items-center gap-2 rounded text-left font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <KindTile kind={row.note.kind} icon={row.icon} small />
           <span className="truncate group-hover:underline group-hover:decoration-line group-hover:underline-offset-4">

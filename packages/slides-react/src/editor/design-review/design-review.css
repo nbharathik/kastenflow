@@ -1,0 +1,100 @@
+/* The review of a new design: the changed slides as a strip of numbers, one of them before and after, and what to do about it. */
+.ks-dr {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ks-dr-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ks-dr-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--ks-line);
+  border-radius: var(--ks-radius-md);
+  color: var(--ks-muted);
+}
+.ks-dr-tab:hover {
+  background: var(--ks-hover);
+}
+.ks-dr-tab[aria-current="true"] {
+  border-color: var(--ks-accent);
+  color: var(--ks-ink);
+}
+.ks-dr-tab:focus-visible {
+  outline: 2px solid var(--ks-accent);
+  outline-offset: 1px;
+}
+/* The room for the mark is there before the mark is. */
+.ks-dr-state {
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+}
+.ks-dr-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ks-dr-head h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-dr-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.ks-dr-side {
+  min-width: 0;
+  margin: 0;
+}
+.ks-dr-side figcaption {
+  margin-bottom: 6px;
+  color: var(--ks-muted);
+  font-size: 12px;
+}
+.ks-dr-thumb {
+  display: block;
+  width: fit-content;
+  box-shadow: 0 0 0 1px var(--ks-line-strong);
+}
+.ks-dr-none {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px dashed var(--ks-line-strong);
+  color: var(--ks-muted);
+}
+.ks-dr-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Two lines of room, so that the buttons stay where they are from slide to slide. */
+.ks-dr-foot p {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.8em;
+  margin: 0;
+  align-content: center;
+  color: var(--ks-muted);
+}
+.ks-dr-foot p.is-suspect {
+  color: var(--ks-danger);
+}
+.ks-dr-note {
+  margin: 0;
+  color: var(--ks-muted);
+}

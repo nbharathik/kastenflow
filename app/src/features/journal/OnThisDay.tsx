@@ -2,6 +2,7 @@ import "../calendar/external/external.css";
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
+import { todoName } from "../../lib/repeat";
 import type { NoteMeta, TaskRow } from "../../lib/vault/types";
 import { toneStyle } from "../calendar/actions";
 import type { DateItem } from "../calendar/dates";
@@ -157,7 +158,10 @@ function TaskChip({ task }: { task: TaskRow }) {
       onClick={(e) => useWorkspace.getState().openPath(task.path, howFromView(e))}
     >
       <Icon name={task.done ? "todo" : "stop"} className="size-3.5 text-muted" />
-      <span className="truncate">{task.text}</span>
+      <span className="truncate">
+        {task.at ? `${task.at} ` : ""}
+        {todoName(task.text)}
+      </span>
     </button>
   );
 }

@@ -79,6 +79,7 @@ export const latexContributions: PluginContributions = {
     onDocument("latex-build", "LaTeX: build", "compile run", (a) => a.build()),
     onDocument("latex-stop", "LaTeX: stop the build", "cancel", (a) => a.stop()),
     onDocument("latex-export", "LaTeX: export the PDF", "save keep", (a) => a.exportPdf()),
+    onDocument("latex-hand-in", "LaTeX: check the paper and pack it to hand in", "zip submit publisher arxiv journal conference camera ready", (a) => a.handIn?.()),
     onDocument("latex-sync", "LaTeX: show this line in the PDF", "sync synctex jump", (a) => a.syncToPdf()),
     onDocument("latex-auto", "LaTeX: turn auto-build on or off", "live automatic", (a) => a.toggleAuto()),
     onDocument("latex-files", "LaTeX: show or hide the files", "tree sidebar", (a) => a.toggleFiles()),

@@ -17,6 +17,7 @@ const NAMES: Readonly<Record<string, string>> = {
   split_slide: "Split slide",
   rearrange_slide: "Change the slide’s look",
   add_part: "Add ready-made part",
+  grow_part: "Change the items of a part",
   update_talk_slides: "Update from the page",
   add_elements: "Add elements",
   patch_elements: "Change elements",
@@ -54,6 +55,7 @@ const NAMES: Readonly<Record<string, string>> = {
   replace_all: "Replace text",
   // Slides that were pasted, dragged in with Alt, or imported: they were all added.
   add_slides: "Add slides",
+  put_slide: "Put a slide back",
   replace_deck: "Import slides",
   collapse_slides: "Collapse slides",
   add_deck_comment: "Add comment",

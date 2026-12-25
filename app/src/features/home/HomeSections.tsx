@@ -1,7 +1,7 @@
 // The sections of Home, by id. A section with nothing to show renders nothing
 // and its cell folds away (home.css). The ones that are heavy, or turned on by
 // few, load when Home asks for them: Today (the calendar's code) and the
-// whiteboard, deck, week and journal cards.
+// whiteboard, deck, week, journal and From earlier cards.
 
 
 import { lazyNow } from "../../lib/lazy-now";
@@ -17,6 +17,7 @@ import { HOME_SECTIONS, type HomeSection } from "./sections";
 const Schedule = lazyNow(() => import("./Schedule").then((m) => m.Schedule));
 const ExtraCard = lazyNow(() => import("./ExtraCards").then((m) => m.ExtraCard));
 const AgentsToday = lazyNow(() => import("./AgentsToday").then((m) => m.AgentsToday));
+const FromEarlier = lazyNow(() => import("./FromEarlier").then((m) => m.FromEarlier));
 /** Apart from the others: their pictures bring the Slides package with them. */
 const ThumbCard = lazyNow(() => import("./ThumbCards").then((m) => m.ThumbCard));
 
@@ -52,6 +53,13 @@ export function HomeSectionView({ id, withToday = false }: { id: HomeSection; wi
       return (
         <CardBoundary name="Agents today">
           <AgentsToday waiting={<CardPlace id="agents" />} />
+        </CardBoundary>
+      );
+    case "earlier":
+      // No place is held: most of the wait is short, and there may be nothing to show.
+      return (
+        <CardBoundary name="From earlier">
+          <FromEarlier />
         </CardBoundary>
       );
     case "boards":

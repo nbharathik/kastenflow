@@ -4,11 +4,12 @@
 // says how it went: a tick, a mark the popup explains, or how many clips wait.
 // Written against `BackgroundEnv`, so a stand-in browser runs it in tests.
 
+import { buildPicture, MOST_PICTURE, type Area } from "./area.js";
 import { MENU_ITEMS, requestFromMenu, type Built } from "./capture.js";
 import { sendClip, sendWaiting, type Outcome, type SendEnv } from "./deliver.js";
 import type { MenuClick, ReadTab, Tab } from "./env.js";
 import { loadSettings } from "./settings.js";
-import { FULL, keepClip, makeClip, tell, waitingClips } from "./waiting.js";
+import { FULL, keepClip, makeClip, tell, waitingClips, type Clip } from "./waiting.js";
 
 /** What a mark on the toolbar button says: sent, look here, or that clips wait. */
 export type Mark = "good" | "bad" | "waits";
@@ -22,14 +23,23 @@ export interface BackgroundEnv extends SendEnv {
   addMenu(item: { id: string; title: string; contexts: readonly string[] }): void;
   /** Takes the menu away (the browser keeps it between runs, so it is made afresh). */
   clearMenus(): Promise<void>;
+  /** Lets the person draw a box in a tab, whose place comes back to `onArea`. False when the browser will not (its own pages). */
+  pickArea(tabId: number): Promise<boolean>;
+  /** A picture of the tab in front in a window, as a PNG's data address. */
+  shoot(windowId: number | undefined): Promise<string>;
+  /** The part `area` of a picture as a PNG in base64, in at most `most` characters. */
+  crop(dataUrl: string, area: Area, most: number): Promise<string>;
   /** Calls `then` after a pause. */
   later(then: () => void, ms: number): void;
 }
 
+/** The browser's own pages, its store and its PDF viewer let no extension draw on them. */
+export const NO_AREA = "This page does not let an extension take a picture of an area.";
+
 /** How long a tick or a mark stays on the toolbar button. */
 const BADGE_MS = 4000;
 
-/** Makes the right-click menu: page, selection, link and picture. */
+/** Makes the right-click menu: page, selection, link, picture and an area. */
 export async function makeMenus(env: BackgroundEnv): Promise<void> {
   await env.clearMenus();
   for (const item of MENU_ITEMS) env.addMenu(item);
@@ -60,27 +70,53 @@ export async function sendNow(env: BackgroundEnv): Promise<Record<string, Outcom
 
 /** Sends what a right-click chose to Kasten, and says how it went. */
 export async function onMenuClick(env: BackgroundEnv, click: MenuClick, tab: Tab | undefined): Promise<void> {
-  const say = (ok: boolean) => {
-    env.badge(ok ? "✓" : "!", ok ? "good" : "bad");
-    env.later(() => void showWaiting(env), BADGE_MS);
-  };
+  if (click.menuItemId === "kasten-area") {
+    if (tab?.id === undefined || !(await env.pickArea(tab.id))) await failed(env, new Error(NO_AREA));
+    return;
+  }
   let built: Built;
   try {
     const { lastTarget } = await loadSettings(env.storage);
     built = await requestFromMenu(click, tab, env.read, lastTarget);
   } catch (error) {
-    await tell(env.storage, crypto.randomUUID(), false, words(error));
-    return say(false);
+    return failed(env, error);
   }
-  const clip = makeClip(built, click.menuItemId === "kasten-page");
+  return keepAndSend(env, makeClip(built, click.menuItemId === "kasten-page"));
+}
+
+/** Takes the picture of the box a person has drawn in `tab`, and sends it to where the last capture went. */
+export async function onArea(env: BackgroundEnv, area: Area, tab: Tab | undefined): Promise<void> {
+  let built: Built;
+  try {
+    const { lastTarget } = await loadSettings(env.storage);
+    built = buildPicture(await env.crop(await env.shoot(tab?.windowId), area, MOST_PICTURE), tab, lastTarget);
+  } catch (error) {
+    return failed(env, error);
+  }
+  return keepAndSend(env, makeClip(built));
+}
+
+/** A tick or a mark for a moment, then how many wait. */
+function say(env: BackgroundEnv, ok: boolean): void {
+  env.badge(ok ? "✓" : "!", ok ? "good" : "bad");
+  env.later(() => void showWaiting(env), BADGE_MS);
+}
+
+/** Nothing could be made of what was asked for: the popup says why. */
+async function failed(env: BackgroundEnv, error: unknown): Promise<void> {
+  await tell(env.storage, crypto.randomUUID(), false, words(error));
+  say(env, false);
+}
+
+async function keepAndSend(env: BackgroundEnv, clip: Clip): Promise<void> {
   if (await keepClip(env.storage, clip)) {
     const outcome = (await inTurn(() => sendWaiting(env)))[clip.id];
     // One that waits is counted on the button; the popup lists it, with why.
-    return !outcome || outcome.kind === "waits" ? showWaiting(env) : say(outcome.kind === "sent");
+    return !outcome || outcome.kind === "waits" ? showWaiting(env) : say(env, outcome.kind === "sent");
   }
   // There is no room to keep it: it goes now, or not at all.
   const outcome = await sendClip(env, clip);
   const sent = outcome.kind === "sent";
   await tell(env.storage, clip.id, sent, sent ? outcome.text : outcome.kind === "waits" ? FULL : `${outcome.text}. Nothing was sent.`);
-  say(sent);
+  say(env, sent);
 }

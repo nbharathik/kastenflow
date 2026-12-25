@@ -49,6 +49,7 @@ export const SLASH: Readonly<Record<string, Parity>> = {
   template: "tool exists: apply_template, list_templates",
   board: "tool exists: edit_page, create_board; an embed of the board",
   deck: "tool exists: edit_page, create_deck; an embed of the deck",
+  "smart-block": "tool exists: smart_create, edit_page; an embed of the smart page",
   citation: "tool exists: edit_page, list_references; [@key] in the text",
   "smart-page": "tool exists: set_note_meta; layout sections",
   "ask-block": "UI only: asks a model for a block; an outside agent makes one with widget",
@@ -78,6 +79,7 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Open links from this page in…": "UI only: where a click opens a page",
   "New tab": "UI only: windows and tabs",
   "Split view": "UI only: windows and tabs",
+  "Own window": "UI only: windows and tabs",
   "Side peek": "UI only: windows and tabs",
   Duplicate: "tool exists: duplicate_note",
   "Move to…": "tool exists: move_note",
@@ -115,6 +117,8 @@ export const PAGE_MENU: Readonly<Record<string, Parity>> = {
   "Off in this project": "UI only: switching smart pages on or off is the person's choice",
   "Hide project home": "UI only: the way the project is shown",
   "Show project home": "UI only: the way the project is shown",
+  "Use as an AI skill": "UI only: a person chooses which pages their agents follow",
+  "Stop using as a skill": "UI only: a person chooses which pages their agents follow",
   "Write this page as a talk": "tool exists: set_note_meta; layout talk",
   "Show as a plain page": "tool exists: set_note_meta; layout without a value",
   "Make a talk from pages…": "tool exists: deck_from_note; its `notes`",
@@ -133,6 +137,7 @@ export const PAGE_MENU_PLUGINS: Readonly<Record<string, Parity>> = {
 export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "trash-page": "tool exists: trash_note",
   "rename-page": "tool exists: rename_note",
+  "page-skill": "UI only: a person chooses which pages their agents follow",
   "lock-page": "UI only: a page is locked and unlocked by a person only",
   "favourite-page": "UI only: a favourite is kept on this computer",
   "copy-link": "UI only: the clipboard",
@@ -150,6 +155,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "talk-page": "tool exists: set_note_meta; layout talk",
   "project-talk": "tool exists: deck_from_note; its `notes`",
   "peek-page": "UI only: windows and tabs",
+  "open-link": "UI only: follows a link; an agent reads the page it names with read_note",
   "save-template": "tool exists: create_template; waits for review",
   "page-mind-map": "tool exists: create_board, board_edit, connect",
   "ask-page": "UI only: opens the assistant panel",
@@ -166,6 +172,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "agent-tint": "UI only: the way the page is shown",
   "page-comments": "tool exists: add_comment, list_comments, resolve_comment",
   "highlight-selection": "UI only: a person's own reading mark on a page kept from the web; add_comment with a quote points at words",
+  "open-highlight": "UI only: opens a popup on the page",
 };
 
 /** The block menu and the bar over a selected text (`menus/block-menu.ts`, `menus/toolbar.ts`), by label. */
@@ -227,6 +234,8 @@ export const BOARD: Readonly<Record<string, Parity>> = {
 export const BOARD_COMMANDS: Readonly<Record<string, Parity>> = {
   "board-focus": "UI only: hides the chrome",
   "board-present": "UI only: starts the show",
+  "board-rename": "tool exists: rename_board",
+  "board-duplicate": "tool exists: duplicate_board",
   "board-outline": "UI only: the clipboard; read_board gives the nodes",
   "board-minimap": "UI only: the way the board is shown",
   "board-toolbar": "UI only: the way the board is shown",

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isAddress } from "../../../lib/address";
@@ -49,18 +49,18 @@ describe("quick capture", () => {
     vault.pages.set("https://example.com/slip-box", "Slip-box basics");
     fireEvent.change(input, { target: { value: "https://example.com/slip-box" } });
     const button = screen.getByRole("button", { name: "Clip the page" });
-    await act(async () => fireEvent.click(button));
-    expect(titles()).toContain("Slip-box basics");
-    expect(lastToast()).toBe("Clipped “Slip-box basics” to the Inbox");
-    expect((input as HTMLInputElement).value).toBe("");
+    fireEvent.click(button);
+    await waitFor(() => expect(titles()).toContain("Slip-box basics"));
+    await waitFor(() => expect(lastToast()).toBe("Clipped “Slip-box basics” to the Inbox"));
+    await waitFor(() => expect((input as HTMLInputElement).value).toBe(""));
   });
 
   it("keeps the link when the page will not come", async () => {
     const input = await open();
     fireEvent.change(input, { target: { value: "https://example.com/gone" } });
-    await act(async () => fireEvent.submit(input.closest("form")!));
-    expect(titles()).toContain("https://example.com/gone");
-    expect(lastToast()).toBe("Kept the link: the page could not be clipped (https://example.com/gone answered 404 Not Found)");
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => expect(titles()).toContain("https://example.com/gone"));
+    await waitFor(() => expect(lastToast()).toBe("Kept the link: the page could not be clipped (https://example.com/gone answered 404 Not Found)"));
   });
 
   it("keeps a thought as it always did, and offers no clipping in the preview", async () => {
@@ -68,18 +68,18 @@ describe("quick capture", () => {
     fireEvent.change(input, { target: { value: "https://example.com/a" } });
     expect(screen.queryByRole("button", { name: "Clip the page" })).toBeNull();
     fireEvent.change(input, { target: { value: "Call Ada" } });
-    await act(async () => fireEvent.submit(input.closest("form")!));
-    expect(titles()).toContain("Call Ada");
-    expect(lastToast()).toBe("Saved “Call Ada” to the Inbox");
-    expect((input as HTMLTextAreaElement).value).toBe("");
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => expect(titles()).toContain("Call Ada"));
+    await waitFor(() => expect(lastToast()).toBe("Kept “Call Ada” in the Inbox"));
+    await waitFor(() => expect((input as HTMLTextAreaElement).value).toBe(""));
   });
 
   it("keeps the thought in the box when it could not be saved", async () => {
     const input = await open(false);
     vi.spyOn(vault, "capture").mockRejectedValueOnce(new Error("The vault is read-only"));
     fireEvent.change(input, { target: { value: "Call Ada\nAbout the kiln" } });
-    await act(async () => fireEvent.submit(input.closest("form")!));
-    expect(lastToast()).toBe("The vault is read-only");
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => expect(lastToast()).toBe("The vault is read-only"));
     expect((input as HTMLTextAreaElement).value).toBe("Call Ada\nAbout the kiln");
     vi.restoreAllMocks();
   });

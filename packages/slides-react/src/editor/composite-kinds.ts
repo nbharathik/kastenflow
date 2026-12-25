@@ -73,22 +73,25 @@ export interface Source {
   page?: PageSource;
   /** Which chart. */
   chart?: ChartKind;
+  /** A chart on a slide without a title says itself what it is about; under a title it would say it twice. */
+  ownTitle?: boolean;
 }
 
 const PYTHON = ["def fib(n):", "    a, b = 0, 1", "    for _ in range(n):", "        a, b = b, a + b", "    return a", "print(fib(10))"].join("\n");
 
-/** What a new chart holds to be looked at and changed: the table of numbers is in the format options. */
-function sampleChart(kind: ChartKind): Element {
+/** What a new chart holds to be looked at and changed: its numbers open beside it. No colours are fixed: a design gives the first column its accent and what it is compared with greys. */
+function sampleChart(kind: ChartKind, ownTitle: boolean): Element {
   const categories = ["Q1", "Q2", "Q3", "Q4"];
-  const series = kind === "pie" ? [{ name: "Share", values: [40, 25, 20, 15] }] : [{ name: "2025", values: [12, 19, 8, 14] }, { name: "2026", values: [15, 17, 11, 16] }];
-  return { type: "chart", id: "", kind, title: kind === "pie" ? "Share of the total" : "Sales by quarter", categories, series, labels: kind === "pie" } as Element;
+  const series = kind === "pie" ? [{ name: "Share", values: [40, 25, 20, 15] }] : [{ name: "2026", values: [15, 17, 11, 16] }, { name: "2025", values: [12, 19, 8, 14] }];
+  const title = kind === "pie" ? "Share of the total" : "Sales by quarter";
+  return { type: "chart", id: "", kind, ...(ownTitle ? { title } : {}), categories, series, labels: kind === "pie" } as Element;
 }
 
 /**
  * A new composite of a kind, filled with something to look at and then change,
  * without an id (the engine gives it one) or a box (the caller places it).
  */
-export function newComposite(kind: CompositeKind, { address = "", title, page, chart = "bar" }: Source = {}): Element {
+export function newComposite(kind: CompositeKind, { address = "", title, page, chart = "bar", ownTitle = false }: Source = {}): Element {
   switch (kind) {
     case "code":
       return { type: "code", id: "", language: "python", code: PYTHON, theme: "dark" } as Element;
@@ -150,7 +153,7 @@ export function newComposite(kind: CompositeKind, { address = "", title, page, c
     case "video":
       return { type: "video", id: "", src: address } as Element;
     case "chart":
-      return sampleChart(chart);
+      return sampleChart(chart, ownTitle);
     case "timer":
       return { type: "timer", id: "", seconds: 300, label: "Time left" } as Element;
     case "qr":

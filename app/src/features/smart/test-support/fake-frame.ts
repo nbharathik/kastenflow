@@ -2,7 +2,7 @@
 // tests: the frame is a window that records what it is sent; the backend
 // answers from a function the test gives it and records what it was asked.
 
-import type { ErrorLog, ErrorReport } from "../../../lib/vault/smart-types";
+import type { ErrorLog, ErrorReport, SettingValue } from "../../../lib/vault/smart-types";
 import type { CommitInfo } from "../../../lib/vault/types";
 import type { PageInfo, Restored, SmartBackend, Trust } from "../backend";
 import type { VaultCall } from "../schema";
@@ -77,9 +77,26 @@ export class FakeBackend implements SmartBackend {
   async trust(): Promise<Trust> {
     return this.trustOf;
   }
-  async allowRun(page: string): Promise<void> {
+  /** The stamp each allow was given for. */
+  stamps: (string | undefined)[] = [];
+  async allowRun(page: string, stamp?: string): Promise<void> {
     this.allowed.push(page);
+    this.stamps.push(stamp);
     this.trustOf = { ...this.trustOf, needsAllow: false, allowed: true };
+  }
+  /** The frames that said they had loaded, the pages a person started again, and the settings kept. */
+  finished: string[] = [];
+  async frameLoaded(_page: string, frame: string): Promise<void> {
+    this.finished.push(frame);
+  }
+  ranAgain: string[] = [];
+  async runAgain(page: string): Promise<void> {
+    this.ranAgain.push(page);
+    this.trustOf = { ...this.trustOf, unfinished: false };
+  }
+  settingsKept: [string, SettingValue | null][] = [];
+  async setSetting(_page: string, key: string, value: SettingValue | null): Promise<void> {
+    this.settingsKept.push([key, value]);
   }
   running = true;
   async runEnabled(_page?: string): Promise<boolean> {

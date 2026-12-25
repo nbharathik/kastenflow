@@ -3,6 +3,8 @@
 // version", which puts the code back as a new version on top. Nothing is
 // rewritten: the versions under it stay, and Undo takes the restore back.
 
+import "./history.css";
+
 import { useEffect, useMemo, useState } from "react";
 
 import { relativeTime } from "../../lib/dates";
@@ -10,6 +12,7 @@ import { sidecarDir } from "../../lib/vault/smart-types";
 import type { ChangedFile, CommitInfo } from "../../lib/vault/types";
 import { Button } from "../../ui/Button";
 import { Words } from "../../ui/Words";
+import { Wait } from "../../ui/Wait";
 import { describeChange } from "../review/change-words";
 import { DiffStats, DiffView } from "../review/DiffView";
 import { diffLines } from "../review/diff";
@@ -19,6 +22,7 @@ import { reloadLists } from "../workspace/reload";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
 import type { SmartBackend } from "./backend";
+import { failureWords } from "./words";
 import { undoCommitted } from "../workspace/undo";
 
 interface Props {
@@ -34,7 +38,7 @@ interface Props {
 const PAGE_OF_VERSIONS = 50;
 const MOST_VERSIONS = 200;
 
-const message = (err: unknown) => (err instanceof Error ? err.message : typeof err === "string" ? err : "That did not work.");
+
 
 /** "Edited app.js" for a version whose summary names a file of the folder. */
 export function versionWords(summary: string): string {
@@ -56,7 +60,7 @@ export function HistoryTab({ pagePath, backend, changes, onRestored }: Props) {
     let live = true;
     backend.history(pagePath, limit).then(
       (found) => live && (setVersions(found), setProblem(null)),
-      (err: unknown) => live && setProblem(message(err)),
+      (err: unknown) => live && setProblem(failureWords(err)),
     );
     return () => {
       live = false;
@@ -64,7 +68,7 @@ export function HistoryTab({ pagePath, backend, changes, onRestored }: Props) {
   }, [backend, pagePath, round, limit]);
 
   if (problem) return <p className="kasten-smart-note">The history of this page’s code could not be read: {problem}</p>;
-  if (!versions) return <p className="kasten-smart-wait" role="status">Reading the history…</p>;
+  if (!versions) return <Wait label="Reading the history" />;
   if (versions.length === 0) {
     return (
       <div className="kasten-smart-note kasten-smart-empty">
@@ -128,7 +132,7 @@ function VersionFiles({ pagePath, backend, version, newest, changes, onRestored 
     const read = changes ?? ((rev: string) => (useWorkspace.getState().client ? useWorkspace.getState().client!.commitChanges(rev) : Promise.resolve([])));
     read(version.id).then(
       (found) => live && setFiles(found.filter((f) => f.path.startsWith(dir))),
-      (err: unknown) => live && setProblem(message(err)),
+      (err: unknown) => live && setProblem(failureWords(err)),
     );
     return () => {
       live = false;
@@ -151,7 +155,7 @@ function VersionFiles({ pagePath, backend, version, newest, changes, onRestored 
         toast(`Put the code back to ${versionTime(version.time)}`, undoCommitted(done.commit, { said: "The code is as it was before", then: read }));
       }
     } catch (err) {
-      toast(message(err), "failed");
+      toast(failureWords(err), "failed");
     }
     setBusy(false);
   };

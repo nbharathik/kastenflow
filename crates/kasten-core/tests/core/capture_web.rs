@@ -9,7 +9,7 @@ use crate::common;
 
 use common::{NOW, dev_vault};
 use kasten_core::Kasten;
-use kasten_core::clip::{Target, WebCapture};
+use kasten_core::clip::{OwnWords, Target, WebCapture};
 use kasten_core::history::Actor;
 
 const URL: &str = "https://example.com/guide/slip-box";
@@ -35,6 +35,7 @@ fn selection(html: &str) -> WebCapture {
         via: "browser".to_owned(),
         tags: Vec::new(),
         snapshot_of: None,
+        note: None,
     }
 }
 
@@ -481,4 +482,45 @@ fn a_vault_that_already_has_the_captures_database_keeps_it_as_it_is() {
         .unwrap();
     assert_eq!(fs::read_to_string(&file).unwrap(), shipped);
     assert_eq!(changed(&k), ["inbox/slip-box-basics.md"]);
+}
+
+#[test]
+fn a_hostile_note_breaks_neither_the_frontmatter_nor_the_page_s_text() {
+    let (_t, k) = open();
+    let with = |text: &str| WebCapture {
+        note: Some(OwnWords {
+            text: text.to_owned(),
+            written: Some("2026-12-25T10:00".to_owned()),
+        }),
+        ..selection("<h2>The page's part</h2><p>Its words.</p>")
+    };
+    for text in [
+        "---\ntype: page\ntags: [x]\n---\nhello",
+        "```\ncode that never ends",
+        "<!-- a comment that never ends",
+        "<script>\n$$\n~~~~",
+        "| a | b |\n> quoted",
+    ] {
+        let note = k
+            .capture_web(&Actor::Human, &with(text), &Target::Inbox, NOW)
+            .unwrap();
+        assert_eq!(note.meta.kind, "card", "{text}");
+        assert_eq!(note.meta.tags, ["capture"], "{text}");
+        assert_eq!(note.meta.props["url"], URL, "{text}");
+        let headings = kasten_core::extract::extract(&note.text).headings;
+        assert!(
+            headings.iter().any(|h| h.text == "The page's part"),
+            "{}",
+            note.text
+        );
+    }
+    // A blank one leaves the card as one without.
+    let blank = k
+        .capture_web(&Actor::Human, &with(" \n "), &Target::Inbox, NOW)
+        .unwrap();
+    assert!(
+        blank.text.contains("---\n## The page's part"),
+        "{}",
+        blank.text
+    );
 }

@@ -9,12 +9,13 @@ use kasten_core::{Kasten, NoteFile};
 const MAX_ID: usize = 64;
 
 /// Whether `id` can be a page id in an address (and a file name in the error
-/// log's folder): letters, digits, `-` and `_`, not the word the kit lives
-/// under, and not a name Windows reads as a device (`con`, `nul`, `com1`).
+/// log's folder): letters, digits, `-` and `_`, not the words the kit and
+/// the door live under, and not a name Windows reads as a device (`con`, `nul`, `com1`).
 pub fn plausible_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= MAX_ID
         && id != super::kit::SEGMENT
+        && id != super::door::SEGMENT
         && !is_device(id)
         && id
             .bytes()
@@ -95,11 +96,21 @@ pub fn fingerprint(kasten: &Kasten, page: &str) -> String {
         let Ok(bytes) = kasten.smart_file(page, &file.path) else {
             // Listed but not readable (too big, or not a file a folder may hold): it is part of
             // what was there, by its name and size.
-            lines.push(format!("{}:{}:unread", file.path, file.size));
+            lines.push(leave_line(&file.path, file.size, None));
             continue;
         };
-        lines.push(format!("{}:{}:{}", file.path, file.size, bytes.hash));
+        lines.push(leave_line(&file.path, file.size, Some(&bytes.hash)));
     }
+    leave_stamp(lines)
+}
+
+/// A file's line in the stamp; no hash for one that is not read.
+pub(super) fn leave_line(path: &str, size: u64, hash: Option<&str>) -> String {
+    format!("{path}:{size}:{}", hash.unwrap_or("unread"))
+}
+
+/// The stamp the lines make.
+pub(super) fn leave_stamp(mut lines: Vec<String>) -> String {
     lines.sort();
     kasten_core::smart::hash_bytes(lines.join("\n").as_bytes())
 }

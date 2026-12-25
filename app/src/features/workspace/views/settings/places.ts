@@ -23,7 +23,7 @@ export type GroupId =
   | "about";
 
 /** What a setting belongs to, and what its id starts with. A group has one of these or a few, each a card with its name. */
-export type PartId = Exclude<GroupId, "advanced"> | "home" | "boards" | "templates" | "search" | "history" | "extension" | "diagrams";
+export type PartId = Exclude<GroupId, "advanced"> | "home" | "boards" | "templates" | "search" | "history" | "extension" | "diagrams" | "latex";
 
 export interface GroupInfo {
   id: GroupId;
@@ -56,7 +56,7 @@ export const GROUPS: readonly GroupInfo[] = [
     aliases: ["mcp"],
   },
   { id: "shortcuts", title: "Keyboard shortcuts", icon: "keyboard", blurb: "Keys for every command", aliases: ["keys"], apart: true },
-  { id: "desktop", title: "Capture and notifications", icon: "zap", blurb: "Quick capture from any app, the tray and notifications", aliases: ["tray", "quick capture", "notifications"] },
+  { id: "desktop", title: "Quick note and notifications", icon: "zap", blurb: "Quick note from any app, the tray and notifications", aliases: ["tray", "quick capture", "notifications"] },
   {
     id: "backup",
     title: "Backup and sync",
@@ -98,7 +98,7 @@ export const PARTS: Readonly<Record<PartId, PartInfo>> = {
   search: { group: "ai", title: "Search by meaning", aliases: ["meaning"] },
   agents: { group: "agents", title: "Changes agents make" },
   shortcuts: { group: "shortcuts", title: "Keyboard shortcuts" },
-  desktop: { group: "desktop", title: "Capture and notifications" },
+  desktop: { group: "desktop", title: "Quick note and notifications" },
   backup: { group: "backup", title: "Backup" },
   vault: { group: "vault", title: "Vault" },
   safety: { group: "safety", title: "What leaves this computer" },
@@ -107,6 +107,7 @@ export const PARTS: Readonly<Record<PartId, PartInfo>> = {
   extension: { group: "browser", title: "Browser extension" },
   plugins: { group: "plugins", title: "Plugins" },
   diagrams: { group: "plugins", title: "Diagrams" },
+  latex: { group: "plugins", title: "LaTeX" },
   about: { group: "about", title: "About" },
 };
 

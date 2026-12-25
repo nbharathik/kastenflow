@@ -79,6 +79,12 @@
     }
   }
 
+  /* Ticked just now: the box fills and the tick comes to it. Its place and size stay. */
+  &.is-ticked-now > .list-item > .label-wrapper > .label.checked,
+  &.is-ticked-now > .list-item > .label-wrapper > .label.checked::after {
+    animation: kasten-tick var(--motion-base) var(--ease-standard);
+  }
+
   & .label.readonly {
     cursor: default;
   }
@@ -87,5 +93,13 @@
     text-decoration: line-through;
     text-decoration-color: var(--notion-line);
     color: var(--notion-text-2);
+  }
+}
+
+/* Grows from the box, and not at all where less motion is asked for. */
+@keyframes kasten-tick {
+  from {
+    opacity: 0.4;
+    scale: calc(var(--motion-pop-from) * var(--motion-pop-from) * var(--motion-pop-from));
   }
 }

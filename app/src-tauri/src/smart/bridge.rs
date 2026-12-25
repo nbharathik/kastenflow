@@ -74,30 +74,9 @@ pub fn handle(
             tag.as_deref(),
             note_type.as_deref(),
         ),
-        BridgeCall::Read { id } => read_tool(
-            kasten,
-            runtime,
-            page_path,
-            "read_note",
-            json!({ "note": id }),
-            now,
-        ),
-        BridgeCall::Search { q, limit } => read_tool(
-            kasten,
-            runtime,
-            page_path,
-            "search",
-            json!({ "query": q, "limit": limit }),
-            now,
-        ),
-        BridgeCall::Journal { date } => read_tool(
-            kasten,
-            runtime,
-            page_path,
-            "get_journal",
-            json!({ "date": date }),
-            now,
-        ),
+        BridgeCall::Read { id } => reads::read(kasten, id),
+        BridgeCall::Search { q, limit } => reads::search(kasten, q, limit.map(|n| n as usize)),
+        BridgeCall::Journal { date } => reads::journal(kasten, date),
         BridgeCall::Project => reads::project(kasten, &note, now),
         BridgeCall::Tasks { project, tag, done } => {
             reads::tasks(kasten, project.as_deref(), tag.as_deref(), *done)

@@ -158,6 +158,7 @@ export const viewCommands: Command[] = [
     // Ctrl+/ is the Insert gallery's; the shortcuts are one Shift away, as the question mark is.
     keys: ["Mod+Shift+?", "Mod+Shift+/"],
     scope: "global",
-    run: ({ ui }) => ui.openDialog("shortcuts"),
+    // A host with a sheet of all its keys shows these on it.
+    run: ({ ui }) => (ui.actions.shortcuts ? ui.actions.shortcuts() : ui.openDialog("shortcuts")),
   },
 ];

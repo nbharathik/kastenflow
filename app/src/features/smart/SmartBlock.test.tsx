@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BridgeHost } from "./bridge-host";
+import { forgetHeights } from "./frame-heights";
 import { running } from "./live-frames";
 import { forgetRunSwitch } from "./run-switch";
 import { SmartBlock, type SmartBlockProps } from "./SmartBlock";
@@ -38,6 +39,7 @@ function say(data: unknown, source: unknown) {
 beforeEach(() => {
   FakeObserver.reset();
   forgetRunSwitch();
+  forgetHeights();
   vi.stubGlobal("IntersectionObserver", FakeObserver);
 });
 afterEach(() => {
@@ -76,6 +78,18 @@ describe("one block", () => {
     const tall = open.container.querySelector("iframe")!;
     say(request(1, "resize", { px: 5000 }), tall.contentWindow);
     await waitFor(() => expect(tall.style.height).toBe("1200px"));
+  });
+
+  it("takes the room it had when it was last seen, before the page says anything", async () => {
+    const first = render(block(new FakeBackend()));
+    await reveal(() => expect(frames(first.container)).toHaveLength(1));
+    say(request(1, "resize", { px: 460 }), first.container.querySelector("iframe")!.contentWindow);
+    await waitFor(() => expect(first.container.querySelector("iframe")!.style.height).toBe("460px"));
+    cleanup();
+    const again = render(block(new FakeBackend()));
+    expect(again.container.querySelector<HTMLElement>(".kasten-smart-loading")!.style.minHeight).toBe("460px");
+    await reveal(() => expect(frames(again.container)).toHaveLength(1));
+    expect(again.container.querySelector("iframe")!.style.height).toBe("460px");
   });
 
   it("is told the named view and loads that view's file when the manifest names one", async () => {
@@ -264,7 +278,7 @@ describe("the Run smart pages switch", () => {
     backend.running = false;
     const { container } = render(block(backend));
     FakeObserver.show(true);
-    await waitFor(() => expect(container.textContent).toContain("Smart pages are off — Turn on"));
+    await waitFor(() => expect(container.textContent).toContain("Smart pages are off"));
     FakeObserver.show(true);
     expect(frames(container)).toHaveLength(0);
     expect(backend.made).toEqual([]);

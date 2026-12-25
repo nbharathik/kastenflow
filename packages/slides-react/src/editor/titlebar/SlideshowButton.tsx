@@ -43,8 +43,8 @@ export function SlideshowButton({ session, ui }: { session: EditorSession; ui: E
       current = false;
     };
   }, [screens, opened]);
-  // The deck is followed only while the menu that tells of it is open: closed, the button is not drawn again with every key and drag step.
-  const deck = useEditorValue(session, (state) => (opened ? state.deck : null)) ?? session.state.deck;
+  // Only the open menu says anything about the deck: closed, a key typed on a slide does not draw the button again.
+  const deck = useEditorValue(session, (state) => (opened ? state.deck : null)) ?? session.deck;
   const lastRun = useLastRun(deck, rehearsalsOf(session.host), opened);
   return (
     <div className="ks-present">
@@ -116,6 +116,7 @@ export function SlideshowButton({ session, ui }: { session: EditorSession; ui: E
                 SEPARATOR,
                 commandItem("view.present-scroll", ctx) as MenuItem,
                 commandItem("view.rehearsals", ctx) as MenuItem,
+                ...(session.host.voice ? [commandItem("view.voice", ctx) as MenuItem] : []),
                 commandItem("view.presenting-help", ctx) as MenuItem,
               ], "settings"),
             ].filter((item): item is Row => item !== false),

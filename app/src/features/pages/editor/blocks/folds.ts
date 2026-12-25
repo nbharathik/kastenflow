@@ -61,12 +61,30 @@ export class Fold {
     if (!expanded) this.leaveBody();
   }
 
-  /** Folds or unfolds it as the person asked: what is under it slides. */
-  flip(): void {
+  /** Folds or unfolds this block and every one beside it, in the same list of blocks (Alt+click on the arrow). */
+  flipBeside(): void {
+    const pos = this.position();
+    if (pos === undefined) return this.flip();
+    const { doc } = this.editor.state;
+    const here = doc.resolve(pos);
+    this.flip(
+      [...folds].filter((fold) => {
+        const at = fold === this || fold.editor !== this.editor ? undefined : fold.position();
+        return at !== undefined && doc.resolve(at).sameParent(here);
+      }),
+    );
+  }
+
+  /** Folded or unfolded by hand, with those `beside` it: what is under it slides. Found by a search or a jump, a block opens at once (`set`), as the page scrolls to it. */
+  flip(beside: readonly Fold[] = []): void {
     const open = !this.expanded;
-    if (!this.dom) return this.set(open);
+    const change = () => {
+      for (const fold of beside) fold.set(open);
+      this.set(open);
+    };
+    if (!this.dom) return change();
     const { block, body } = this.dom;
-    glideFold(block, open, () => this.set(open), { head: block, body: () => [...body.children].slice(titleIn(this.node) ? 1 : 0) });
+    glideFold(block, open, change, { head: block, body: () => [...body.children].slice(titleIn(this.node) ? 1 : 0) });
   }
 
   /** Remembers the fold for a view of the same node drawn next; returns the node. */

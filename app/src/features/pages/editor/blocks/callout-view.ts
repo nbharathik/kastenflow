@@ -12,7 +12,7 @@ import { Popover } from "../ui/popover";
 import { calloutKind, calloutSchema, PICKER_KINDS } from "./callout";
 import { Fold } from "./folds";
 import { titleIn } from "./titles";
-import { foldButton, showFold } from "./toggle-view";
+import { foldButton, showFold, titleWords } from "./toggle-view";
 
 class CalloutView implements NodeView {
   readonly dom: HTMLElement;
@@ -37,7 +37,7 @@ class CalloutView implements NodeView {
     this.contentDOM = el("div", "kasten-callout-body");
     const main = el("div", "kasten-callout-main");
     main.append(this.label, this.contentDOM);
-    this.arrow = foldButton("kasten-callout-arrow", () => this.fold.flip());
+    this.arrow = foldButton("kasten-callout-arrow", (beside) => (beside ? this.fold.flipBeside() : this.fold.flip()));
     this.dom.append(this.icon, main, this.arrow);
     this.fold = Fold.of(node, view, getPos, node.attrs.fold !== "-", () => this.render(), { block: this.dom, body: this.contentDOM });
     this.render();
@@ -79,7 +79,7 @@ class CalloutView implements NodeView {
     this.label.textContent = style.label;
     this.label.hidden = fold === "" || title !== null;
     this.dom.style.setProperty("--callout-label", JSON.stringify(style.label));
-    showFold(this.arrow, this.fold.isOpen);
+    showFold(this.arrow, this.fold.isOpen, titleWords(this.node) || "this callout");
   }
 
   private setAttrs(attrs: Record<string, string>): void {

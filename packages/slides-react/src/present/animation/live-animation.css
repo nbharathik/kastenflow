@@ -39,3 +39,8 @@
     transition: none;
   }
 }
+
+/* The laser's dot goes over an animation: its frame would take the pointer away. */
+.ks-show.ks-show-laser-on .ks-image-live {
+  pointer-events: none;
+}

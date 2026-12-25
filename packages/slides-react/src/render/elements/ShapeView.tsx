@@ -36,7 +36,7 @@ export function ShapeView({ element, box, cx, hideText }: ViewProps<"shape">): J
               width={area.w}
               height={area.h}
               valign={text.valign ?? slot?.valign ?? "middle"}
-              prompt={cx.mode === "edit" && isBlankText(text) ? slot?.prompt : undefined}
+              prompt={cx.mode === "edit" && isBlankText(text) ? (element.hint ?? slot?.prompt) : undefined}
             />
           </Upright>
         </div>

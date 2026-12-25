@@ -62,7 +62,7 @@ export function NextActionDialog({ project, onClose }: { project: ProjectRef; on
                 else return;
                 event.preventDefault();
               }}
-              className="h-9 w-full rounded-md bg-well px-2.5 text-13 outline-none placeholder:text-faint focus:ring-1 focus:ring-accent/60"
+              className="h-9 w-full rounded-md bg-well px-2.5 text-13 outline-none placeholder:text-faint focus:ring-1 focus:ring-accent"
             />
             <div id={`${id}-list`} role="listbox" aria-label="Open tasks" className="mt-2 max-h-64 overflow-y-auto">
               {shown.length === 0 && <p className="px-2 py-2 text-13 text-muted">No task matches</p>}
