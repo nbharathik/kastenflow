@@ -1,5 +1,5 @@
-//! What agents may not write at all: templates and hidden folders, locked
-//! notes, links a locked note would lose, oversized writes. No trust or
+//! What agents may not write at all: templates, automations and hidden
+//! folders, locked notes, links a locked note would lose, oversized writes. No trust or
 //! approval lifts these.
 
 use super::Kasten;
@@ -29,9 +29,15 @@ pub(super) fn locked_for_agents(note: &NoteFile) -> bool {
 }
 
 impl Kasten {
-    /// A path agents may write by its form alone: not a template or a
-    /// private file.
+    /// A path agents may write by its form alone: not a template, an
+    /// automation or a private file. The whole folder of automations is
+    /// closed, so that no note in it can be turned into one.
     pub(super) fn writable_form(path: &str) -> Result<()> {
+        if crate::vault::in_automations(path) {
+            return Err(Error::Invalid(format!(
+                "{path} is read-only for agents: only a person makes, changes or removes automations"
+            )));
+        }
         if crate::vault::in_templates(path) || path.starts_with('.') || path.contains("/.") {
             return Err(Error::Invalid(format!(
                 "{path} is read-only for agents (templates and hidden folders)"
@@ -187,7 +193,7 @@ impl Kasten {
                 self.board_lock_refusals(board, changes)?;
             }
             // Sub-pages go along, and links to what moves may be rewritten.
-            AgentOp::Move { path, .. } => {
+            AgentOp::Move { path, .. } | AgentOp::ToInbox { path } => {
                 let notes = self.index().notes()?;
                 if let Some(root) = notes.iter().find(|n| n.path == *path) {
                     for moved in crate::moving::subtree(&notes, root) {

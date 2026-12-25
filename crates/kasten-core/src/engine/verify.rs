@@ -105,7 +105,7 @@ impl Kasten {
             }
             let meta = meta_for(&file.path, &text, file.modified);
             titles.insert(meta.title.trim().to_lowercase());
-            let loose = meta.kind == "template" || meta.kind == crate::note::AI_ACTION;
+            let loose = crate::note::is_aside(&meta.kind);
             if let Some(id) = meta.id.clone().filter(|_| !loose) {
                 if let Some(first) = ids.get(&id) {
                     report.problems.push(problem(

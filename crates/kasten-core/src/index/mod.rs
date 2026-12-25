@@ -68,7 +68,7 @@ impl std::fmt::Debug for Index {
 
 /// Bump when the tables, or what is extracted into them, change; an older
 /// index is dropped and rebuilt.
-const SCHEMA_VERSION: &str = "7";
+const SCHEMA_VERSION: &str = "8";
 
 const SCHEMA: &str = "
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);

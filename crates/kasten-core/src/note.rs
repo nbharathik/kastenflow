@@ -71,6 +71,49 @@ pub fn content_hash(text: &str) -> String {
 /// the lists of notes (`Kasten::list`), search and to-dos.
 pub const AI_ACTION: &str = "ai-action";
 
+/// The kind of an automation: a file right in `automations/` whose frontmatter
+/// says `type: automation`. Any other file there is an ordinary note. It is
+/// left out of the same places as an AI action.
+pub const AUTOMATION: &str = crate::automation::KIND;
+
+/// The kinds the app runs, which are no notes to open or link.
+pub(crate) fn is_run(kind: &str) -> bool {
+    kind == AI_ACTION || kind == AUTOMATION
+}
+
+/// Those and templates: what stands beside the notes.
+pub(crate) fn is_aside(kind: &str) -> bool {
+    kind == "template" || is_run(kind)
+}
+
+/// Whether the file at `path` with this text is an automation.
+pub(crate) fn is_automation(path: &str, text: &str) -> bool {
+    let prefix = split(text).prefix;
+    says_automation(path, prefix, &Front::read(prefix))
+}
+
+/// By its place and its type. Frontmatter that does not read still says so
+/// with its `type` line: the file is then an automation that cannot run, and
+/// is listed as one, rather than a page that turned up from nowhere.
+fn says_automation(path: &str, prefix: &str, front: &Front) -> bool {
+    let placed = path
+        .strip_prefix(crate::automation::FOLDER)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .is_some_and(|name| !name.contains('/'));
+    if !placed {
+        return false;
+    }
+    if let Some(kind) = Front::text(&front.kind) {
+        return kind == AUTOMATION;
+    }
+    prefix.lines().any(|line| {
+        line.strip_prefix("type:").is_some_and(|value| {
+            let value = value.split(" #").next().unwrap_or(value).trim();
+            value.trim_matches(['"', '\'']) == AUTOMATION
+        })
+    })
+}
+
 /// The kind a note's folder implies when its frontmatter names none.
 fn kind_from_path(path: &str) -> &'static str {
     let parts: Vec<&str> = path.split('/').collect();
@@ -108,12 +151,15 @@ pub fn meta_with_extract(
     let mut body = crate::extract::extract_titled(parts.body, Front::text(&front.title).as_deref());
     let from_path = kind_from_path(path);
     // A template or an AI action is so by its folder; no other note can
-    // claim the kind of an action by what its frontmatter says.
-    let kind = if from_path == "template" || from_path == AI_ACTION {
+    // claim the kind of an action by what its frontmatter says, nor that of an
+    // automation from another folder.
+    let kind = if says_automation(path, parts.prefix, &front) {
+        AUTOMATION.to_owned()
+    } else if from_path == "template" || from_path == AI_ACTION {
         from_path.to_owned()
     } else {
         Front::text(&front.kind)
-            .filter(|kind| kind != AI_ACTION)
+            .filter(|kind| !is_run(kind))
             .unwrap_or_else(|| from_path.to_owned())
     };
     let project = match path.split('/').collect::<Vec<_>>().as_slice() {

@@ -14,11 +14,12 @@ impl Kasten {
         self.with_index(|index| index.related(path, limit))
     }
 
-    /// Every note, from the index. AI actions are not among them: they are
-    /// not notes to open or link, and `ai_actions` lists them.
+    /// Every note, from the index. AI actions and automations are not among
+    /// them: they are not notes to open or link, and `ai_actions` and
+    /// `automations` list them.
     pub fn list(&self) -> Result<Vec<NoteMeta>> {
         let mut notes = self.with_index(|index| index.notes())?;
-        notes.retain(|note| note.kind != crate::note::AI_ACTION);
+        notes.retain(|note| !crate::note::is_run(&note.kind));
         Ok(notes)
     }
 
@@ -29,7 +30,7 @@ impl Kasten {
         let mut out = Vec::with_capacity(paths.len());
         for path in paths {
             if let Some(meta) = index.note(path)?
-                && meta.kind != crate::note::AI_ACTION
+                && !crate::note::is_run(&meta.kind)
             {
                 out.push(meta);
             }

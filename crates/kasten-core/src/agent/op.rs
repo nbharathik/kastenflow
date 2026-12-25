@@ -85,6 +85,11 @@ pub enum AgentOp {
         #[serde(default)]
         project: Option<String>,
     },
+    /// Back into the Inbox, where `Move` without a project goes to the
+    /// library. Only an automation's own steps make it: no tool does.
+    ToInbox {
+        path: String,
+    },
     JournalAppend {
         date: String,
         markdown: String,

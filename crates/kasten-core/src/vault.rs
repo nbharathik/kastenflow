@@ -50,8 +50,18 @@ fn private(name: &str) -> bool {
 /// Whether a vault path is in `templates/`, however its folder is spelled:
 /// on macOS and Windows `Templates/` and `TEMPLATEſ/` are the same folder.
 pub(crate) fn in_templates(rel: &str) -> bool {
+    first_is(rel, "templates")
+}
+
+/// The same for `automations/`.
+pub(crate) fn in_automations(rel: &str) -> bool {
+    first_is(rel, crate::automation::FOLDER)
+}
+
+/// Whether the first folder of `rel` is `folder` (lower case) in any spelling.
+fn first_is(rel: &str, folder: &str) -> bool {
     let first = rel.split('/').next().unwrap_or(rel);
-    first.to_lowercase() == "templates" || first.to_uppercase() == "TEMPLATES"
+    first.to_lowercase() == folder || first.to_uppercase() == folder.to_uppercase()
 }
 
 /// A name Windows reads as another: it drops trailing dots and spaces

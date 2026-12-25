@@ -187,6 +187,7 @@ impl Kasten {
                     project.as_deref().unwrap_or("the library")
                 ),
             ),
+            AgentOp::ToInbox { .. } => (None, None, format!("Move “{title}” to the Inbox")),
             AgentOp::Trash { path, .. } if path.ends_with(".canvas") => {
                 let text = std::fs::read_to_string(self.vault.file_of(path, &[".canvas"])?).ok();
                 (text, None, format!("Move the board {path} to the trash"))
