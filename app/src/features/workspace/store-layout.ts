@@ -86,6 +86,8 @@ export interface LayoutState {
   splitTab(paneId: string, tabId: string, beside: string): void;
   /** A browser tab went to an address: its place keeps it, with no step in its way back. */
   setWebUrl(tabId: string, url: string): void;
+  /** A search tab looks for something else: its place keeps it, with no step in its way back. */
+  setSearchQuery(tabId: string, query: string): void;
   openInStack(path: string): void;
   /** Puts pages on the side stack in the given order, first on top. */
   stackAll(paths: readonly string[]): void;
@@ -210,6 +212,10 @@ export function layoutSlice(set: Set, get: Get) {
       },
       setWebUrl(tabId: string, url: string) {
         const next = tabs.setWebUrl(get().layout, tabId, url);
+        if (next !== get().layout) apply(next);
+      },
+      setSearchQuery(tabId: string, query: string) {
+        const next = tabs.setSearchQuery(get().layout, tabId, query);
         if (next !== get().layout) apply(next);
       },
       moveTab(paneId: string, tabId: string, toPane: string, index: number) {

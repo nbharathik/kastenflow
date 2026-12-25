@@ -37,11 +37,12 @@ export interface TabSet {
   project?: string;
 }
 
-const VIEWS = new Set(["home", "page", "inbox", "journal", "calendar", "library", "tasks", "trash", "boards", "slides", "tags", "highlights", "chat", "history", "review", "import", "graph", "overview", "collections", "projects", "references", "reviews", "web"]);
+const VIEWS = new Set(["home", "page", "inbox", "journal", "calendar", "library", "tasks", "trash", "boards", "slides", "tags", "highlights", "chat", "history", "review", "import", "graph", "overview", "collections", "projects", "references", "reviews", "search", "web"]);
 
 /** The most tabs one set keeps, so a stored set stays small. */
 export const MAX_SET_TABS = 60;
 const MAX_URL = 2048;
+const MAX_QUERY = 1000;
 const SIDEBAR_WIDTH = { min: 160, max: 640 };
 
 const cleanName = (name: string) => name.replace(/\s+/g, " ").trim();
@@ -121,14 +122,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 function readTab(raw: unknown): SetTab | null {
   if (!isRecord(raw) || !isRecord(raw.place)) return null;
-  const { view: saved, path, url } = raw.place;
+  const { view: saved, path, url, query } = raw.place;
   if (typeof saved !== "string") return null;
   // Diagrams were a view of their own before they became a plugin's; a plugin's view is kept (it shows Home while the plugin is off).
   const view = saved === "diagrams" ? "plugin:diagrams" : saved;
   if (!VIEWS.has(view) && !/^plugin:[\w-]+$/.test(view)) return null;
   if (path !== undefined && typeof path !== "string") return null;
   if (url !== undefined && (typeof url !== "string" || url.length > MAX_URL || !/^https?:\/\//i.test(url))) return null;
-  const place: Place = { view: view as Place["view"], ...(path ? { path } : {}), ...(url ? { url } : {}) };
+  const place: Place = { view: view as Place["view"], ...(path ? { path } : {}), ...(url ? { url } : {}), ...(view === "search" && typeof query === "string" && query.length <= MAX_QUERY ? { query } : {}) };
   return { place, pinned: Boolean(raw.pinned), ...(typeof raw.id === "string" && raw.id ? { id: raw.id } : {}) };
 }
 

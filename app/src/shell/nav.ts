@@ -56,6 +56,8 @@ export const NAV: readonly NavItem[] = [
   { id: "import", label: "Import", icon: "import", group: "tools" },
   { id: "history", label: "History", icon: "history", group: "tools" },
   { id: "trash", label: "Trash", icon: "trash", group: "tools" },
+  // Opened by its key and from the palette, and not listed: the sidebar has a Search of its own at its top.
+  { id: "search", label: "Search", icon: "search", group: "tools", available: () => false },
   // Only while agent proposals wait.
   { id: "review", label: "Review", icon: "review", group: "tools", available: () => useReview.getState().proposals.length > 0 },
 ];

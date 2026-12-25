@@ -10,6 +10,7 @@ const journal = () => import("../features/journal/JournalView");
 const calendar = () => import("../features/calendar/CalendarView");
 const chat = () => import("../features/chat/ChatView");
 const library = () => import("../features/library/LibraryView");
+const search = () => import("../features/search/SearchView");
 const review = () => import("../features/review/Review");
 const history = () => import("../features/review/History");
 const settings = () => import("../features/workspace/views/settings/SettingsWindow");
@@ -37,6 +38,8 @@ export const JournalView = lazy(() => journal().then((m) => ({ default: m.Journa
 export const CalendarView = lazy(() => calendar().then((m) => ({ default: m.CalendarView })));
 export const ChatView = lazy(() => chat().then((m) => ({ default: m.ChatView })));
 export const LibraryView = lazy(() => library().then((m) => ({ default: m.LibraryView })));
+/** Search everything: what fits, page by page, with the sentences found. */
+export const SearchView = lazy(() => search().then((m) => ({ default: m.SearchView })));
 export const Review = lazy(() => review().then((m) => ({ default: m.Review })));
 export const History = lazy(() => history().then((m) => ({ default: m.History })));
 /** Settings: a window over the app, not a view, but fetched ahead with them. */
@@ -66,7 +69,7 @@ export const ReferencesView = lazy(() => references().then((m) => ({ default: m.
 export const ReviewScreens = lazy(() => reviewScreens().then((m) => ({ default: m.ReviewScreens })));
 
 /** The views preloaded, most used first. */
-const PRELOADED = [projectHome, inbox, journal, library, tasks, calendar, boardsHome, tagsHome, tagDatabase, chat, highlights, settings, history, review, trash];
+const PRELOADED = [projectHome, inbox, journal, library, search, tasks, calendar, boardsHome, tagsHome, tagDatabase, chat, highlights, settings, history, review, trash];
 
 /** Fetches the lazy views' code in idle time, one view per idle spell.
  * Development builds skip it: Vite compiles each file when it is asked

@@ -139,6 +139,19 @@ function reveal(view: EditorView, match: Match): void {
   revealPos(view, match.from);
 }
 
+/** How long what stands above a match may still grow after the page opened. */
+const SETTLE_MS = 400;
+
+/** Brings the current match into the middle when it is out of sight. The editor scrolls to its selection only while it
+ * has the focus, and here the find bar or a list of results has it. */
+function bringIntoSight(view: EditorView): void {
+  const el = view.isDestroyed ? null : view.dom.querySelector(".kasten-find-match.is-current");
+  if (!el) return;
+  const box = el.closest(".kasten-page-main")?.getBoundingClientRect();
+  const at = el.getBoundingClientRect();
+  if (!box || at.top < box.top || at.bottom > box.bottom) el.scrollIntoView?.({ block: box ? "center" : "nearest" });
+}
+
 /** Dispatches `tr`, then shows the current match: opens what hides it, selects
  * it and scrolls to it, without taking focus. Opening comes before the
  * selection, or a folded section's guard would move the caret out of it. */
@@ -150,6 +163,10 @@ function show(view: EditorView, tr: Transaction): void {
   reveal(view, match);
   const { state } = view;
   view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, match.from, match.to)).scrollIntoView());
+  bringIntoSight(view);
+  // Once more when a page that is just opening has settled, unless another match is shown by then.
+  const shown = findState(view.state);
+  setTimeout(() => !view.isDestroyed && findState(view.state) === shown && bringIntoSight(view), SETTLE_MS);
 }
 
 /** Looks for `query`, from the match nearest the caret. */
