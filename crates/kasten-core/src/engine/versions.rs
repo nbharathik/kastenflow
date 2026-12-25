@@ -3,7 +3,7 @@
 
 use super::Kasten;
 use crate::error::{Error, Result};
-use crate::history::{Actor, clean_label};
+use crate::history::{Actor, CommitInfo, clean_label};
 use crate::time::Instant;
 
 impl Kasten {
@@ -48,5 +48,13 @@ impl Kasten {
             .ok_or_else(|| Error::Invalid("The version could not be named".to_owned()))?;
         self.state().last_commit = Some(now.millis);
         Ok(id)
+    }
+
+    /// The versions of `path` that were given a name, newest first: all of them, however many changes came since.
+    pub fn named_versions(&self, path: &str) -> Result<Vec<CommitInfo>> {
+        match self.history.get() {
+            Some(history) => history.named_versions(path),
+            None => Ok(Vec::new()),
+        }
     }
 }

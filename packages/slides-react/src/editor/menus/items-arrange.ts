@@ -24,6 +24,9 @@ export const distributeItems = (ctx: CommandContext, short = true): Row[] => [
   commandItem("arrange.distribute-vertical", ctx, short ? { label: "Vertically" } : {}),
 ];
 
+/** What puts several things in order at once: tidy up, change places, and the size of the first one picked for all. */
+export const togetherItems = (ctx: CommandContext): Row[] => ["arrange.tidy", "arrange.swap", "arrange.same-width", "arrange.same-height", "arrange.same-size"].map((id) => commandItem(id, ctx));
+
 /** Turn by a quarter, and mirror. */
 export const rotateItems = (ctx: CommandContext): Row[] => [
   commandItem("arrange.rotate-cw", ctx),

@@ -111,7 +111,7 @@ rename, reorder or remove them.
 ## Group rows and calculate
 
 - **Group** with **More** → **Group by**, or a column's menu → **Group by this column**. It works
-  for a choice, a checkbox, a date or a relation. Rows without a value come last, and a row with
+  for a choice, a checkbox, a date or a relation. Rows without a value come last, under "No status" (or the name of that property). A row with
   several values stands under its first.
 - **Fold a group** with a click on its header. A right-click there has **Collapse all groups**.
 - **Calculate** with a column's menu → **Calculate**. A row at the foot of the table, and in each
@@ -120,8 +120,9 @@ rename, reorder or remove them.
 
 ## Select rows and change many at once
 
-Point at a row and tick its checkbox, or press `X` in a table's title cell. **Shift+click**
-picks a run, and **Pick all** on the bar takes the rest. A row that a filter hides is not picked.
+Point at a row and tick its checkbox, or press `X` on it (in a table, on its title cell;
+`Ctrl+Space` works in any cell). **Shift+click** picks a run, and **Pick all** on the bar takes the
+rest. A row that a filter hides is not picked.
 
 | Button | Key | What it does |
 | --- | --- | --- |
@@ -237,8 +238,8 @@ layout back.
 3. Press Enter.
 
 The first column becomes the titles of the pages, and each other column a property. Numbers, dates
-(`YYYY-MM-DD`), checkboxes and web addresses are recognised; the rest is text. The database takes the table's
-place in the page, and **Undo** puts the table back. A table can have up to 98 rows for this.
+(`YYYY-MM-DD`), checkboxes and web addresses are recognised; the rest is text. The database takes
+the table's place in the page, and **Undo** puts the table back. A table can have up to 98 rows for this.
 
 ## Paste from a spreadsheet
 
@@ -248,8 +249,8 @@ cells land from there on.
 - Each value is read by its column's type: `1,250.75` as a number, `October 2, 2026` as a date,
   *yes* as a tick. An empty cell clears the value.
 - Rows past the end of the table become new pages. The first column is the title.
-- A value that does not fit is left out and named in the notice, and the cell keeps what it had. So is a date that could mean two
-  days, such as `10/2/2026`.
+- A value that does not fit is left out and named in the notice, and the cell keeps what it had. The
+  same goes for a date that could mean two days, such as `10/2/2026`.
 - A paste holds up to 1,000 rows and is one change with **Undo**. When it is too large for one
   change, the notice offers to paste the first part.
 
