@@ -6,9 +6,23 @@ import { linkSchema } from "@milkdown/kit/preset/commonmark";
 import { InputRule } from "@milkdown/kit/prose/inputrules";
 import { $inputRule } from "@milkdown/kit/utils";
 
+import { isKastenLink } from "../../../../lib/kasten-links";
 import type { MdNode } from "./mdast";
 
-export const linkEndsAtItsEnd = linkSchema.extendSchema((prev) => (ctx) => ({ ...prev(ctx), inclusive: false }));
+/** The editor's own link blanks every address it does not know, on the screen and in what is copied. One to a place in the
+ * vault only ever opens something, so it is left as it is. */
+export const linkEndsAtItsEnd = linkSchema.extendSchema((prev) => (ctx) => {
+  const link = prev(ctx);
+  return {
+    ...link,
+    inclusive: false,
+    toDOM: (mark, inline) => {
+      const out = link.toDOM!(mark, inline);
+      const href: unknown = mark.attrs.href;
+      return typeof href === "string" && isKastenLink(href) ? ["a", { ...(out as [string, object])[1], href: href.trim() }] : out;
+    },
+  };
+});
 
 export const linkInputRule = $inputRule(
   () =>
