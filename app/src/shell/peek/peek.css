@@ -27,6 +27,13 @@
   }
 }
 
+/* The head of a page at the side is every side panel's (ui/side-panel.css): its height and margins, and no line under it. */
+.kasten-peek-side .kasten-peek-head {
+  height: 40px;
+  padding: 0 var(--space-2);
+  border-bottom: 0;
+}
+
 /* A copy left behind (the project's side panel) starts from being open. */
 .kasten-peek-side[data-ghost] {
   opacity: 1;
