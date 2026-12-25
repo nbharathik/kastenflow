@@ -7,6 +7,7 @@ import { useShell } from "../../../lib/store";
 import { keepPlaceInLists } from "../../../ui/place";
 import { setCell } from "../../tags/actions";
 import { MemoryVault } from "../preview/memory-vault";
+import { usePrefs } from "../prefs";
 import { useWorkspace } from "../store";
 import { redoNewest, remember, undoLast, undoNewest, useUndo } from "../undo";
 import { NotePage } from "./NotePage";
@@ -24,6 +25,8 @@ const undo = () => act(async () => void (await undoNewest()));
 
 beforeEach(async () => {
   localStorage.clear();
+  // The tags and properties themselves, not the one line they fold into.
+  usePrefs.setState({ propsFold: "shown" });
   vault = new MemoryVault(SEED);
   useWorkspace.setState({ place: { view: "home" }, back: [], forward: [], toasts: [] });
   await useWorkspace.getState().connect({ client: vault });
