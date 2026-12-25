@@ -1,53 +1,53 @@
 /* "Start here" on Home, and the ring "Show me" draws. */
-.kasten-start {
+.kasten-first-steps {
   margin-top: 20px;
   padding: 12px 8px 8px 16px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-xl);
   background: var(--color-canvas);
 }
-.kasten-start header {
+.kasten-first-steps header {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.kasten-start h2 {
+.kasten-first-steps h2 {
   font-size: var(--text-14);
   font-weight: 600;
 }
-.kasten-start header p {
+.kasten-first-steps header p {
   flex: 1;
   color: var(--color-muted);
   font-size: var(--text-12);
 }
-.kasten-start ul {
+.kasten-first-steps ul {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   column-gap: 32px;
   margin-top: 4px;
 }
-.kasten-start li {
+.kasten-first-steps li {
   display: flex;
   height: 32px;
   align-items: center;
   gap: 8px;
   font-size: var(--text-13);
 }
-.kasten-start li > svg {
+.kasten-first-steps li > svg {
   flex: none;
   color: var(--color-muted);
 }
-.kasten-start-label {
+.kasten-first-steps-label {
   min-width: 0;
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kasten-start li[data-done] {
+.kasten-first-steps li[data-done] {
   color: var(--color-muted);
 }
-.kasten-start li[data-done] > svg {
+.kasten-first-steps li[data-done] > svg {
   color: var(--color-accent);
 }
 

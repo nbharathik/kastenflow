@@ -22,9 +22,9 @@ export interface Step {
 
 export const STEPS: readonly Step[] = [
   { id: "page", label: "Write a page", icon: "page", command: "new-page", say: "Press + beside Pages, give the page a name and write a line.", at: ['.side-head [aria-label="New page"]'], open: "sidebar" },
-  { id: "link", label: "Link two pages", icon: "link", say: "Type [[ in a page and pick another page, or type a new name to make one.", at: [".kasten-pane.is-focused .ProseMirror", ".ProseMirror"], open: "page" },
+  { id: "link", label: "Link two pages", icon: "link", say: "This is a new page. Type [[ here and pick another page, or a new name to make one.", at: [".kasten-pane.is-focused .ProseMirror", ".ProseMirror"], open: "page" },
   { id: "note", label: "Catch a quick note", icon: "inbox", command: "new-card", say: "Type a thought here and press Enter. It waits in the Inbox.", at: ["[data-capture-box]"], open: "home" },
   { id: "project", label: "Start a project", icon: "project", command: "new-project", say: "Press + beside Projects and give it a name.", at: ['.side-head [aria-label="New project"]'], open: "sidebar" },
-  { id: "slide", label: "Make a slide", icon: "present", command: "new-deck", say: "Open Slides and press New deck.", at: ['[data-nav-main][data-view="slides"]', '.side-foot [aria-label="All views"]'], open: "sidebar" },
+  { id: "slide", label: "Make a slide", icon: "present", command: "new-deck", say: "Open Slides and press Blank. One empty slide is a good start.", at: ['[data-nav-main][data-view="slides"]', '.side-foot [aria-label="All views"]'], open: "sidebar" },
   { id: "assistant", label: "Ask the assistant", icon: "chat", command: "chat-dock", say: "Open the chat and ask about your notes. It needs an AI, which you choose yourself.", at: [".kasten-ai-button", '[aria-label="Chat"]'], open: "window" },
 ];

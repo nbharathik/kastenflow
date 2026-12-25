@@ -18,7 +18,7 @@ export function StartHere() {
   if (!starting || !done) return null;
   const all = done.length >= STEPS.length;
   return (
-    <section className="kasten-start" aria-labelledby="start-here">
+    <section className="kasten-first-steps" aria-labelledby="start-here">
       <header>
         <h2 id="start-here">Start here</h2>
         <p role="status">{all ? "All done. The rest is yours." : `${done.length} of ${STEPS.length}`}</p>
@@ -41,7 +41,7 @@ function StepRow({ step, done }: { step: Step; done: boolean }) {
   return (
     <li data-done={done ? "" : undefined}>
       <Icon name={done ? "circle-check" : step.icon} className="size-4" />
-      <span className="kasten-start-label">
+      <span className="kasten-first-steps-label">
         {step.label}
         {done && <span className="sr-only">, done</span>}
       </span>
