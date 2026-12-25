@@ -1,24 +1,43 @@
-// What an empty thread shows: how to set up a provider when there is none,
+// What an empty thread shows: how to get an AI when there is none,
 // else what the chat can do, with a few questions to start from.
 
-import { openProviders } from "../actions";
-import type { Thread } from "../thread";
-import { useChatLinks } from "./links";
+import "./found.css";
+
+import { useEffect, useRef } from "react";
+
+import { Button } from "../../../ui/Button";
 import { Chip } from "../../../ui/Chip";
 import { Icon } from "../../../ui/Icon";
+import { openProviders } from "../actions";
+import type { Thread } from "../thread";
+import { FoundHere, useFoundHere } from "./FoundHere";
+import { useChatLinks } from "./links";
 
-/** No provider to answer; `problem` when they could not even be read. */
-export function NoProvider({ problem }: { problem: string | null }) {
+/** Nothing to answer with; `problem` when what is set up could not even be read. What is on this computer already is
+ * offered first: one press, and the message box is ready. */
+export function NoProvider({ problem, thread }: { problem: string | null; thread: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const chat = useRef<Element | null>(null);
+  const { found, again } = useFoundHere(problem === null);
+  useEffect(() => {
+    chat.current = box.current?.closest(".kasten-chat") ?? null;
+  }, []);
+  const write = () => {
+    // This view goes as soon as there is an AI, and the box can be written in only then: the chat around it was noted before.
+    const around = chat.current;
+    requestAnimationFrame(() => around?.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')?.focus());
+  };
   return (
-    <div className="kasten-chat-empty">
+    <div ref={box} className="kasten-chat-empty">
       <span className="kasten-chat-empty-icon" aria-hidden="true">
         <Icon name="chat" className="size-6" />
       </span>
-      <h2>{problem ? "The AI providers could not be read" : "Chat needs an AI provider"}</h2>
-      <p>{problem ?? "Add the Anthropic API, any OpenAI-compatible server such as a local vLLM server, or sign in with ChatGPT to use your plan. Keys stay in your system keychain, never in the vault."}</p>
-      <button type="button" className="kasten-chat-primary" onClick={openProviders}>
-        Set up in Settings
-      </button>
+      <h2>{problem ? "Your AI settings could not be read" : "Chat needs an AI"}</h2>
+      <p>{problem ?? "Use Claude, ChatGPT, or a model that runs on this computer with Ollama or LM Studio. Keys stay in your system keychain, never in your notes."}</p>
+      {problem === null && <FoundHere found={found} thread={thread} onUsed={write} again={again} />}
+      <Button tone={problem !== null || found?.length === 0 ? "primary" : "secondary"} className="kasten-chat-add-ai" onClick={openProviders}>
+        Add an AI
+      </Button>
     </div>
   );
 }

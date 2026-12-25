@@ -218,7 +218,7 @@ describe("what a panel changes goes through the chat's review", () => {
     await act(async () => fireEvent.click(await within(plan).findByRole("button", { name: "Chat options" })));
     const menu = screen.getByRole("menu");
     expect(within(menu).getByText("Review everything is on: changes wait")).toBeTruthy();
-    expect(within(menu).getAllByRole("menuitemcheckbox").map((i) => i.textContent)).toEqual([expect.stringContaining("Ask first"), expect.stringContaining("Apply directly"), expect.stringContaining("Auto")]);
+    expect(within(menu).getAllByRole("menuitemcheckbox").map((i) => i.textContent)).toEqual([expect.stringContaining("Ask first"), expect.stringContaining("Apply directly"), expect.stringContaining("Auto"), expect.stringContaining("Look only")]);
   });
 
   it("takes back a whole answer: the options menu offers to undo what the chat changed", async () => {

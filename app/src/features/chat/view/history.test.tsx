@@ -137,6 +137,33 @@ describe("Archive chat", () => {
   });
 });
 
+describe("Delete this chat", () => {
+  const ask = async () => {
+    const list = await listWith([summary("b", "Old trip", { archived: true }), summary("c", "Old budget", { archived: true })]);
+    await act(async () => fireEvent.click(within(list).getByRole("button", { name: "More for Old trip" })));
+    await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Delete this chat…" })));
+    return { list, dialog: screen.getByRole("dialog", { name: "Delete this chat?" }) };
+  };
+
+  it("deletes one archived chat after asking, and the list is without it", async () => {
+    const { list, dialog } = await ask();
+    expect(dialog.textContent).toContain("This cannot be undone");
+    expect(chat.archivedDeletes).toEqual([]);
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Delete chat" })));
+    expect(chat.archivedDeletes).toEqual([["b"]]);
+    expect(within(list).queryByRole("button", { name: "Old trip" })).toBeNull();
+    expect(within(list).getByRole("button", { name: "Old budget" })).toBeTruthy();
+  });
+
+  it("keeps it, and says why, when its changes still wait", async () => {
+    chat.skipOnDelete = [{ id: "b", reason: "This chat has changes waiting for review." }];
+    const { list, dialog } = await ask();
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Delete chat" })));
+    expect(within(list).getByRole("button", { name: "Old trip" })).toBeTruthy();
+    expect(useWorkspace.getState().toasts.some((t) => t.text.includes("changes waiting for review"))).toBe(true);
+  });
+});
+
 describe("Delete archived chats", () => {
   it("asks once, with the count, and can be cancelled", async () => {
     const list = await listWith([summary("b", "Old trip", { archived: true }), summary("c", "Old budget", { archived: true }), summary("a", "Recent")]);

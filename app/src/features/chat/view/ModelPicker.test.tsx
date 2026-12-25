@@ -23,6 +23,8 @@ import { Conversation } from "./Conversation";
 
 const PLAN: ChatProvider = { name: "ChatGPT", kind: "chatgpt", baseUrl: "", model: "gpt-6.1-sol", hasKey: true, confirmed: true };
 
+const OLLAMA: ChatProvider = { ...LOCAL, name: "Ollama", baseUrl: "http://localhost:11434/v1" };
+
 const none: ModelCapabilities = {
   version: 1,
   route: { kind: "chatCompletions", official: false },
@@ -264,6 +266,41 @@ describe("the Advanced popover", () => {
   });
 });
 
+describe("what the chat used, and how much a model reads", () => {
+  const used = { input: 12400, output: 1200, cached: 0, requests: 3 };
+
+  it("says what was used, also when the model has nothing to set", async () => {
+    const { id, box } = await show([LOCAL], null);
+    await send(box, "Hello");
+    act(() => chat.emit({ chat: id, turn: "turn-1", kind: "done" }));
+    // It comes after the answer ended, and still counts.
+    act(() => chat.emit({ chat: id, turn: "turn-1", kind: "used", used }));
+    expect((await openSettings()).textContent).toContain("This chat used 12,400 tokens in and 1,200 out.");
+  });
+
+  it("sets how much a server reads at once, with the size it has now as a hint", async () => {
+    const { box } = await show([LOCAL], { ...none, contextWindow: 8192, contextRange: { min: 2048, max: 1048576 }, tools: false });
+    const popover = await openSettings();
+    expect(popover.textContent).toContain("This model can answer but cannot change your notes.");
+    const field = within(popover).getByRole("spinbutton", { name: "Reads at once (tokens)" }) as HTMLInputElement;
+    expect(field.placeholder).toBe("8192");
+    fireEvent.change(field, { target: { value: "32768" } });
+    fireEvent.blur(field);
+    await send(box, "Hello");
+    expect(chat.requests[0]!.settings).toEqual({ contextTokens: 32768 });
+  });
+
+  it("lists the efforts to pick from when there are many", async () => {
+    const { box } = await show([PLAN], { ...plan, verified: true, reasoningEffort: ["minimal", "low", "medium", "high", "xhigh", "max"] });
+    const popover = await openSettings();
+    const list = within(popover).getByRole("combobox", { name: "Reasoning effort" });
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["Default", "Minimal", "Low", "Medium", "High", "Extra high", "Maximum"]);
+    fireEvent.change(list, { target: { value: "xhigh" } });
+    await send(box, "Hello");
+    expect(chat.requests[0]!.settings).toEqual({ reasoningEffort: "xhigh" });
+  });
+});
+
 describe("a failed answer", () => {
   const fail = async (kind: string | undefined, providers = [CLAUDE]) => {
     const shown = await show(providers, null);
@@ -284,33 +321,94 @@ describe("a failed answer", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("offers Retry for an error of no kind and for rate limits, but not for a refusal or a long chat", async () => {
-    await fail(undefined);
-    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
-    cleanup();
-    await fail("rateLimited");
-    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
-    cleanup();
-    await fail("refused");
-    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
-    cleanup();
-    await fail("tooLong");
-    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Open Settings" })).toBeNull();
+  const buttons = () => [...document.querySelectorAll(".kasten-chat-failure button")].map((b) => b.textContent);
+
+  it.each([
+    [undefined, ["Retry"]],
+    ["other", ["Retry"]],
+    ["cancelled", ["Retry"]],
+    ["refused", ["Retry"]],
+    ["rateLimited", ["Retry"]],
+    ["offline", ["Retry"]],
+    ["connection", ["Retry", "Open Settings"]],
+    ["permission", ["Retry", "Open Settings"]],
+    ["notRunning", ["Retry", "Open Settings"]],
+    ["credit", ["Retry", "Choose model", "Open Settings"]],
+    ["modelUnavailable", ["Retry", "Choose model", "Open Settings"]],
+    ["tooLong", ["Retry", "Start a new chat with this question"]],
+  ])("always offers Retry, and what else helps, when it failed by %s", async (kind, expected) => {
+    await fail(kind);
+    expect(buttons()).toEqual(expected);
+    // Only a rate limit is waited out.
+    expect(screen.queryByText(/Trying again in/) !== null).toBe(kind === "rateLimited");
   });
 
-  it("offers Choose model when the model is not there, and opens the picker", async () => {
-    await fail("modelUnavailable");
-    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  it("asks again with the model chosen since", async () => {
+    const { id } = await fail("modelUnavailable");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Choose model" })));
     expect(screen.getByRole("dialog", { name: "Provider and model" })).toBeTruthy();
+    act(() => useChat.getState().choose(id, "Claude", "model-large"));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Retry" })));
+    expect(chat.requests.map((r) => r.model)).toEqual(["model-small", "model-large"]);
   });
 
-  it("offers Open Settings when the key or sign-in was refused", async () => {
+  it("opens Settings when the key or sign-in was refused", async () => {
     await fail("permission");
-    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open Settings" }));
-    expect(openProviders).toHaveBeenCalledWith("here");
+    expect(openProviders).toHaveBeenCalled();
+  });
+
+  it("keeps the technical text folded, and shows none for an answer saved without it", async () => {
+    const { id } = await fail("other");
+    expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Retry" })));
+    act(() => chat.emit({ chat: id, turn: "turn-2", kind: "error", error: "Again", errorKind: "other", errorDetail: "HTTP 503 overloaded" }));
+    expect(screen.queryByText("HTTP 503 overloaded")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByText("HTTP 503 overloaded")).toBeTruthy();
+  });
+
+  it("starts a local server again and asks again, or says why it did not start", async () => {
+    await fail("notRunning", [OLLAMA]);
+    expect(buttons()).toEqual(["Start again", "Retry"]);
+    chat.startLocal = async () => {
+      throw new Error("Ollama is not installed");
+    };
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start again" })));
+    expect(screen.getByText("Ollama is not installed")).toBeTruthy();
+    expect(chat.requests).toHaveLength(1);
+    const started: string[] = [];
+    let ready = () => {};
+    chat.startLocal = (server) => {
+      started.push(server);
+      return new Promise((done) => (ready = done));
+    };
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start again" })));
+    expect((screen.getByRole("button", { name: "Starting…" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => ready());
+    expect(started).toEqual(["ollama"]);
+    expect(chat.requests.map((r) => r.text)).toEqual(["Do it", "Do it"]);
+  });
+
+  it("removes the context of a chat that is too long and asks again", async () => {
+    const { id } = await fail("tooLong");
+    act(() => useChat.getState().addChip(id, { kind: "note", ref: ["library/trip.md"], label: "Trip" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove context" })));
+    expect(chat.requests.at(-1)).toMatchObject({ text: "Do it", context: [] });
+  });
+
+  it("asks a question that is too long for its chat in a new one, with the same model and way of writing", async () => {
+    const { id } = await fail("tooLong", [CLAUDE, LOCAL]);
+    act(() => {
+      useChat.getState().choose(id, "Local server", "other-model");
+      useChat.getState().setWrites(id, "look");
+    });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start a new chat with this question" })));
+    const next = useChat.getState().active!;
+    expect(next).not.toBe(id);
+    expect(chat.requests.at(-1)).toMatchObject({ chat: next, text: "Do it", provider: "Local server", model: "other-model", writes: "look" });
+    // The old chat is as it was.
+    expect(useChat.getState().threads[id]!.messages).toHaveLength(2);
   });
 
   it("offers Retry only on the newest answer", async () => {

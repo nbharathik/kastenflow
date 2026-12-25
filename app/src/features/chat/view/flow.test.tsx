@@ -15,7 +15,7 @@ import { flushStream, useChat } from "../store";
 import { CLAUDE, resetChat, scriptedChat, type Scripted } from "../test-kit";
 import type { Answer, Part } from "../thread";
 import { Conversation } from "./Conversation";
-import { RATE_WAIT_SECONDS } from "./AnswerLines";
+import { RATE_WAIT_SECONDS } from "./Failure";
 import { clock } from "./use-elapsed";
 
 const flowCss = readFileSync("src/features/chat/flow.css", "utf8");

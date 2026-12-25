@@ -1,8 +1,8 @@
 // The Archived section of the Chat view's list. A chat the list's size pushed
 // out is archived, not deleted: it is saved and opens when pressed, and a
 // message sent in it brings it back to the list. The section is searchable.
-// "Delete archived chats…" removes them for good, after saying how many: it is
-// the only thing here that asks first.
+// "Delete archived chats…" removes them for good, after saying how many, and
+// "Delete this chat…" one of them: only these ask first.
 
 import "../history.css";
 
@@ -12,6 +12,7 @@ import { Menu, openRowMenu } from "../../../shell/Menu";
 import { Icon } from "../../../ui/Icon";
 import { useWorkspace } from "../../workspace/store";
 import { useChat } from "../store";
+import { DeleteChat } from "./DeleteChat";
 
 export interface ArchivedRow {
   id: string;
@@ -28,6 +29,7 @@ export function ArchivedList({ rows, active, matches }: { rows: ArchivedRow[]; a
   const [query, setQuery] = useState("");
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState<ArchivedRow | null>(null);
   if (rows.length === 0) return null;
   const shown = query.trim() ? rows.filter((row) => matches(row.id, query)) : rows;
 
@@ -79,12 +81,16 @@ export function ArchivedList({ rows, active, matches }: { rows: ArchivedRow[]; a
             <button type="button" aria-label={row.title} aria-current={row.id === active ? "true" : undefined} onClick={() => useChat.getState().open(row.id)}>
               <span className="kasten-chat-thread-title">{row.title}</span>
             </button>
-            <Menu label={`More for ${row.title}`} buttonClass="kasten-chat-thread-more" items={[{ label: "Move back to the list", onSelect: () => void useChat.getState().unarchive(row.id) }]}>
+            <Menu label={`More for ${row.title}`} buttonClass="kasten-chat-thread-more" items={[
+                { label: "Move back to the list", onSelect: () => void useChat.getState().unarchive(row.id) },
+                { label: "Delete this chat…", onSelect: () => setDeleting(row) },
+              ]}>
               <Icon name="more" className="size-4" />
             </Menu>
           </li>
         ))}
       </ul>
+      {deleting && <DeleteChat chat={deleting} onClose={() => setDeleting(null)} />}
     </details>
   );
 }

@@ -17,6 +17,8 @@ export function lazyPreviewChat(vault: () => VaultClient | null, make?: () => Pr
 
   return {
     kind: "preview",
+    foundHere: later("foundHere"),
+    startLocal: later("startLocal"),
     providers: later("providers"),
     saveProvider: later("saveProvider"),
     removeProvider: later("removeProvider"),

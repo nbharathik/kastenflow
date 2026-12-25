@@ -1,7 +1,7 @@
 // The provider and model a thread answers with. A provider comes with its
 // own model; the model is picked from what the provider lists, or typed, such
 // as a model a vLLM server serves. Beside it, the generation settings the
-// model takes (AdvancedPopover).
+// model takes and what the chat used (AdvancedPopover).
 
 import { useEffect, useRef, useState } from "react";
 
@@ -55,7 +55,7 @@ export function ModelPicker({ thread }: { thread: ComposerThread }) {
         {!agent && <span className="kasten-chat-model-name">{choice.model}</span>}
         <Icon name="chevron-down" className="size-3.5" />
       </button>
-      {!agent && <AdvancedPopover thread={thread} choice={choice} />}
+      <AdvancedPopover thread={thread} choice={choice} agent={agent} />
       {open && (
         <Popup label="Provider and model" anchor={button} onClose={() => setOpen(false)} className="kasten-chat-model-menu">
           <div role="radiogroup" aria-label="Provider">

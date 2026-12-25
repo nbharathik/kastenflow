@@ -69,7 +69,17 @@ export function AiTab(props: AiPanelProps) {
   const composer = useRef<{ fill(text: string): void }>(null);
   // A link in the assistant never takes the deck's own tab over unless Settings say so: it opens beside the deck, or in a tab of its own.
   const where = usePanelPrefs((s) => s.assistantLinks);
-  const links = useMemo(() => linksFor("dock", OPENS[where]), [where]);
+  const links = useMemo(
+    () => ({
+      ...linksFor("dock", OPENS[where]),
+      newChat: async (from: string) => {
+        const next = await newDeckThread(deck, from);
+        setThread(next);
+        return next;
+      },
+    }),
+    [where, deck],
+  );
 
   // The deck's thread; one kept from an earlier run is brought back first.
   useEffect(() => {
@@ -148,12 +158,12 @@ export function AiTab(props: AiPanelProps) {
             title="New chat"
             disabled={active.messages.length === 0 || active.streaming}
             // The old chat stays in the list; the deck's tie moves to the new one.
-            onClick={() => void newDeckThread(deck, thread).then(setThread)}
+            onClick={() => void links.newChat(thread)}
           >
             <Icon name="compose" className="size-4" />
           </button>
         </header>
-        <MessageList thread={active} empty={none ? <NoProvider problem={problem} /> : <Welcome onPick={(text) => composer.current?.fill(text)} />} />
+        <MessageList thread={active} empty={none ? <NoProvider problem={problem} thread={thread} /> : <Welcome onPick={(text) => composer.current?.fill(text)} />} />
         {props.pending > 0 && (
           <div className="ks-ai-review" role="status">
             <Icon name="agent" className="size-4" />

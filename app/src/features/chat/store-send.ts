@@ -67,8 +67,9 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
       const working = thread.streaming;
       /** The answer made for this message. */
       let answer: string | undefined;
+      const byDefault = get().providers?.find((p) => p.name === choice.provider)?.model === choice.model;
       const begin = () => {
-        update(id, (t) => startTurn(t, words, choice.provider, choice.model, attachments));
+        update(id, (t) => startTurn(t, words, choice.provider, choice.model, attachments, byDefault));
         answer = get().threads[id]?.messages.at(-1)?.id;
         keepModel(choice);
         hooks.toFront(id);
@@ -79,7 +80,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
         const settings = await settingsFor(thread, choice.provider, choice.model, id, attachments.some((a) => a.kind === "image"));
         // The pages of a PDF chip are read here: only the window can.
         const excerpts: Excerpt[] = await excerptsFor(thread.context);
-        // Writes wait as staged changes unless the person let this thread write directly.
+        // Writes wait as staged changes unless the person let this thread write directly, or only look.
         const turn = await client.send({
           chat: id,
           provider: choice.provider,
@@ -88,7 +89,7 @@ export function sendActions(get: Get, update: Update, hooks: Hooks): Pick<ChatSt
           context: thread.context.map(bare),
           ...(settings ? { settings } : {}),
           ...(excerpts.length ? { excerpts } : {}),
-          ...(thread.direct ? { writes: "direct" as const } : {}),
+          ...(thread.look ? { writes: "look" as const } : thread.direct ? { writes: "direct" as const } : {}),
           ...(attachments.length ? { attachments: attachments.map(({ id: kept, name, kind }) => ({ id: kept, name, kind })) } : {}),
         });
         if (turn.queued) {

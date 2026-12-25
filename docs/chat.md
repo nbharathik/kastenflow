@@ -1,7 +1,9 @@
 # The chat panel
 
-The chat panel is where you talk to the AI model you connected (see [AI in
-KastenFlow](guide.md#ai-in-kastenflow)). It knows the page, deck, whiteboard,
+The chat panel is where you talk to the AI model you connected. With none
+connected, it offers what is already on this computer, such as a running Ollama
+or an installed Claude Code (see [AI in KastenFlow](guide.md#ai-in-kastenflow)).
+It knows the page, deck, whiteboard,
 diagram or LaTeX document you have open. This page covers how it picks up your
 selected text, how chats are kept, what happens when you switch pages, how many
 can work at once, and where links in its answers open.
@@ -47,9 +49,11 @@ part of your vault or its backup.
 - **Archived** is a fold at the end of the chat list. It shows how many there
   are, has its own search, and a click reopens a chat. **Move back to the list**
   returns one.
-- **Delete archived chats…** is the only way a chat goes away. It names how many,
-  asks once, and deletes only archived chats. A chat that is working, or that has
-  changes waiting for you, is skipped and the notice says so.
+- **Delete this chat…** in the menu of an archived chat deletes that one, and
+  **Delete archived chats…** deletes all of them. Both ask first, and only archived
+  chats can be deleted: nothing else makes a chat go away. A chat that is working,
+  or that has changes waiting for you, is left alone and you are told so. What the
+  chat changed in your notes stays, with its history.
 - If a chat cannot be reopened you see "Couldn’t reopen this chat" with **Retry**
   and **Start a new one**. You never get an empty chat in its place.
 

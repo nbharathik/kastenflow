@@ -9,6 +9,7 @@ import { useSessionRequests } from "../review/session-request";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
 import { currentTab } from "../workspace/tabs";
+import { closeSettings, useSettingsJump } from "../workspace/views/settings/jump";
 import { ChatView } from "./ChatView";
 import { previewChat } from "./preview/fake-chat";
 import { useChat } from "./store";
@@ -146,12 +147,13 @@ describe("Chat view", () => {
 
   it("explains how to set up a provider when there is none", async () => {
     await open(scriptedChat([]));
-    expect(await screen.findByRole("heading", { name: "Chat needs an AI provider" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Chat needs an AI" })).toBeTruthy();
     const box = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
     expect(box.disabled).toBe(true);
-    expect(box.placeholder).toBe("Add an AI provider in Settings to chat");
-    fireEvent.click(screen.getByRole("button", { name: "Set up in Settings → AI providers" }));
-    expect(useWorkspace.getState().place).toEqual({ view: "settings" });
+    expect(box.placeholder).toBe("Add an AI to chat");
+    fireEvent.click(screen.getByRole("button", { name: "Add an AI" }));
+    expect(useSettingsJump.getState()).toMatchObject({ open: true, target: { group: "ai" } });
+    closeSettings();
   });
 
   it("says so when the providers cannot be read", async () => {
@@ -160,7 +162,7 @@ describe("Chat view", () => {
       throw new Error("The keychain is locked");
     };
     await open(chat);
-    expect(await screen.findByRole("heading", { name: "The AI providers could not be read" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Your AI settings could not be read" })).toBeTruthy();
     expect(screen.getByText("The keychain is locked")).toBeTruthy();
   });
 });

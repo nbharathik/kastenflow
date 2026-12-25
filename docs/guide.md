@@ -415,12 +415,19 @@ The works you cite are the entries of the `.bib` files in your vault. **Referenc
 
 AI is optional, and you bring the model.
 
-- **Set it up** in Settings → AI. Pick Anthropic, OpenAI,
-  OpenRouter, Ollama, LM Studio, vLLM or any other OpenAI-compatible
-  server; KastenFlow fills in the address, lists the models the server
-  offers, and tests the connection before you save. Keys go to your
-  system's keychain, never into the vault, and are sent only to the
-  address they were saved for.
+- **The quickest start.** Open the chat. When no AI is set up yet, it
+  looks once whether something on this computer can answer: Ollama or
+  LM Studio when one is running, and Claude Code, OpenCode or Codex when
+  installed. Each has **Use this**. It looks only when you open the chat,
+  and only on this computer.
+- **Or add one** in Settings → AI, in three fields: the service
+  (Anthropic, OpenAI, OpenRouter, Ollama, LM Studio, vLLM or another
+  server), its key, and the model, picked from what the service offers.
+  **Get a key** opens the page where the key is made; a program on this
+  computer needs none. The name and the address are under **More**, and a
+  line says what is sent where. **Test** sends what a real question sends.
+  Keys go to your system's keychain, never into the vault, and are sent
+  only to the address they were saved for.
 - **Or use your ChatGPT plan.** In the desktop app, **Continue with
   ChatGPT** in the same place signs in through your browser: no key, and
   chats, AI writing, brainstorms and suggestions count against your
@@ -457,10 +464,25 @@ AI is optional, and you bring the model.
   A ChatGPT plan offers reasoning effort alone, marked as tried the first
   time you use it: if OpenAI refuses it, the answer says so, is sent
   without it, and the control is left off for that model. The settings
-  belong to the chat. When a request fails, the message says why
-  (cancelled, no connection, model unavailable, no permission, rate
-  limited, too long or refused) and offers **Retry**, **Choose model** or
-  **Open Settings**.
+  belong to the chat.
+- **When something goes wrong,** the chat says what happened in plain
+  words and offers what helps: **Open Settings** for a key that was not
+  accepted, **Choose model** for a model that is not there or a credit
+  that is used up, a countdown when there were too many requests,
+  **Start again** for Ollama or LM Studio when it is not running, and
+  **Remove context** or **Start a new chat with this question** when the
+  chat is too long. **Retry** is always there on the newest answer, also
+  after you changed the key or the model. The technical text is under
+  **Details**.
+- **Every model can answer.** Some services take only so many tools at
+  once, and small models have little room for them. The chat then starts
+  with the tools it needs most and looks up the others when a task asks
+  for them. A model that cannot use tools at all still answers from what
+  you attach, and says so: "This model can answer but cannot change your
+  notes."
+- **What a chat used.** The sliders button also shows how many tokens the
+  chat has taken in and written, as the services reported them. The
+  numbers stay on this computer.
 - **Poor connections.** A request that meets a busy or rate-limited
   server, a connection that drops, or an answer that breaks off before
   the model has asked for anything is tried again, up to four times in
@@ -471,8 +493,8 @@ AI is optional, and you bring the model.
   half a minute, the request ends with its message instead. Nothing is
   tried again that a second go cannot change: a refused key, a used-up
   plan or usage limit, a model that is not there, a chat that is too long
-  or a certificate that is not trusted. When the last try fails, the
-  message ends with "Tried 4 times."
+  or a certificate that is not trusted. When the last try fails,
+  **Details** says how often it tried.
 - **Connection report.** Settings → Advanced → **Connection report**
   lists the last requests to your AI providers, newest first: the time,
   provider and model, how far the request got, how it ended (the status
@@ -573,9 +595,11 @@ AI is optional, and you bring the model.
   which the chat can ask for again, and, nearer still, replaces older
   steps with a short summary that keeps the plan and the list of changes
   waiting for your review. It tells you: "Earlier steps were summarised to
-  make room." For a model on a local server KastenFlow assumes a window of
-  100,000 tokens, so a chat with a smaller model may still say it is too
-  long: start a new chat.
+  make room." For a model that Ollama, LM Studio or vLLM runs,
+  KastenFlow asks the program how much the model reads, and tells Ollama
+  how much to make room for (up to 32,768 tokens unless you say
+  otherwise). You can set the size yourself with **Reads at once** under
+  the sliders button. For any other server it assumes 100,000 tokens.
 - **Chats keep working in the background.** A chat that is working goes
   on when you close the chat, switch to another view or to a deck in
   Slides, or close the window to the tray (the usual **Keep running when
@@ -600,15 +624,15 @@ AI is optional, and you bring the model.
   is listed as **Interrupted**: open it and press **Continue**. It goes
   on from its last step and nothing that already ran runs again; what it
   did before is in History. KastenFlow never deletes a chat on its own,
-  however old or many: you remove one with the ••• menu beside it,
-  **Remove from the list**, which takes the saved copy off this computer
+  however old or many: archive it first, then choose **Delete this chat…**
+  in the ••• menu beside it, which takes the saved copy off this computer
   and cannot be undone (a chat with changes waiting asks you to apply or
-  discard them first). What a removed chat changed in your notes stays in
+  discard them first). What a deleted chat changed in your notes stays in
   History, and **Save chat** in the same menu first makes a note of the
   conversation in your vault if you want to keep its words there. The
   attachments of all the chats in a vault share 200 MB on this computer:
   when that is used up a new attachment is refused with a sentence, and
-  removing old chats frees the attachments only they used.
+  deleting old chats frees the attachments only they used.
 - **Changes wait for your review.** When a chat changes your notes, the
   changes are not written yet. A bar above the message box says how many
   are waiting, with **Review**, **Apply** and **Discard**. **Review** shows
@@ -624,13 +648,21 @@ AI is optional, and you bring the model.
   the chat's steps on the files as they are now and lists any step it had
   to leave out. A rename, a move, the trash, a rewrite of a whole note, a
   tag schema or a template is never run in a preview: it goes to Review as
-  a proposal for you to accept or reject. Tick **Apply directly** under a
-  chat to have its changes saved as it makes them, as before. Changes you
+  a proposal for you to accept or reject. Choose **Apply directly** under
+  the message box to have its changes saved as it makes them. Changes you
   have not applied are kept with the chat, so they are still waiting
   after you close and open KastenFlow (they live in the vault's cache
   folder, never in your notes), and the search and the chips see your
   notes as they are, not the waiting changes. Agents connected over MCP
   are not affected.
+- **Look only.** The same menu under the message box has **Look only**:
+  the chat reads your notes and has no tool that changes anything, a
+  coding agent such as Claude Code included. Changes that were waiting
+  stay for you to apply or discard.
+- **Check an answer.** When an answer links to a page that is not in your
+  notes, or to one that was not opened for it, a quiet line under the
+  answer says so and names the page. This is worked out on your computer,
+  without asking the AI again.
 - **AI actions.** Type `/` in the chat's box for a list of actions:
   **Explain**, **Compare sources**, **Outline**, **Extract action items**
   and **Draft project update**, and for diagrams **Draw a diagram**,

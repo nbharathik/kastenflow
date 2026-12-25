@@ -13,7 +13,7 @@ import "../chips.css";
 import "../menus.css";
 import "./ai-panels.css";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Icon } from "../../../ui/Icon";
 import { titleOf } from "../../workspace/names";
@@ -80,6 +80,19 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
   const composer = useRef<ComposerHandle>(null);
   const section = useRef<HTMLElement>(null);
   const asked = useRef(0);
+  // An answer that no longer fits can ask its question in a new chat of this page, shown here.
+  const links = useMemo(
+    () => ({
+      ...LINKS,
+      newChat: async (from: string) => {
+        const next = await newThreadOfPage(entry, from);
+        setResolved(next);
+        return next;
+      },
+    }),
+    // The page is all it reads of the panel.
+    [entry.key, entry.path],
+  );
   const folded = entry.collapsed;
 
   // The page's thread: the one this window has, or the chat kept for it from an earlier run.
@@ -177,7 +190,9 @@ function AiPanel({ entry }: { entry: PanelEntry }) {
         ) : (
           thread && (
             <>
-              <MessageList thread={thread} empty={hasNoProvider(providers) ? <NoProvider problem={problem} /> : <Welcome onPick={(text) => composer.current?.fill(text)} />} />
+              <LinksContext.Provider value={links}>
+                <MessageList thread={thread} empty={hasNoProvider(providers) ? <NoProvider problem={problem} thread={thread.id} /> : <Welcome onPick={(text) => composer.current?.fill(text)} />} />
+              </LinksContext.Provider>
               <div className="kasten-chat-foot">
                 <WaitingNotice thread={thread} />
                 <ChangeSetBar thread={thread} />

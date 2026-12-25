@@ -40,14 +40,37 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the chat's … menu", () => {
-  it("offers three choices, with Ask first ticked and nothing announced", async () => {
+  it("offers four choices, with Ask first ticked and nothing announced", async () => {
     await show();
     expect(document.querySelector(".kasten-chat-write-label")).toBeNull();
     await openMenu();
-    expect(within(screen.getByRole("menu")).getAllByRole("menuitemcheckbox").map((i) => i.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+    expect(within(screen.getByRole("menu")).getAllByRole("menuitemcheckbox").map((i) => i.getAttribute("aria-checked"))).toEqual(["true", "false", "false", "false"]);
     expect(choice(/^Ask first/)).toBeTruthy();
     expect(choice(/^Apply directly/)).toBeTruthy();
     expect(choice(/^Auto/)).toBeTruthy();
+    expect(choice(/^Look only/)).toBeTruthy();
+  });
+
+  it("only looks: the next question says so, the choice is kept, and another choice ends it", async () => {
+    const id = await show();
+    useChat.getState().setWrites(id, "direct");
+    await openMenu();
+    await act(async () => fireEvent.click(choice(/^Look only/)));
+    expect(document.querySelector(".kasten-chat-write-label")?.textContent).toBe("Look only");
+    expect(savedOf(useChat.getState().threads[id]!)).toMatchObject({ look: true, direct: false, auto: false });
+    await useChat.getState().send(id, "What is on the page?");
+    expect(chat.requests.at(-1)?.writes).toBe("look");
+    act(() => useChat.getState().setWrites(id, "ask"));
+    expect(document.querySelector(".kasten-chat-write-label")).toBeNull();
+    expect(useChat.getState().threads[id]!.look).toBe(false);
+  });
+
+  it.each(["review", "autonomous"] as const)("only looks whatever the agent mode is (%s), and the label says so", async (mode) => {
+    const id = await show(mode);
+    await openMenu();
+    await act(async () => fireEvent.click(choice(/^Look only/)));
+    expect(useChat.getState().threads[id]!.look).toBe(true);
+    expect(document.querySelector(".kasten-chat-write-label")?.textContent).toBe("Look only");
   });
 
   it("applies directly: the next question asks for writes at once, and the label says so", async () => {
@@ -89,13 +112,13 @@ describe("the chat's … menu", () => {
     expect(useWorkspace.getState().toasts.some((t) => /Review everything is on/.test(t.text))).toBe(true);
   });
 
-  it("offers no write choices for a coding agent, which saves its changes in a session of its own", async () => {
+  it("offers a coding agent only Look only: it saves its changes in a session of its own", async () => {
     await show();
     cleanup();
     const thread = { id: "t9", direct: false, auto: false, streaming: false, changed: false, session: null, undone: false, provider: "Claude Code (CLI)" } as const;
     render(<WriteMenu thread={thread} />);
     await openMenu();
-    expect(within(screen.getByRole("menu")).queryAllByRole("menuitemcheckbox")).toEqual([]);
+    expect(within(screen.getByRole("menu")).getAllByRole("menuitemcheckbox").map((i) => i.textContent)).toEqual([expect.stringMatching(/^Look only/)]);
     expect(screen.getByRole("menu").textContent).toMatch(/coding agent saves its changes in a session of its own/);
   });
 

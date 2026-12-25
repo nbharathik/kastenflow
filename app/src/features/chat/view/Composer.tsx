@@ -5,7 +5,7 @@
 // answer streams. Send while it works queues the message for the model's next
 // step. Enter sends and Shift+Enter starts a new line. Typing @ or [[ picks a
 // page to add as context. Files dropped or pasted on the box are attached.
-// Without a provider the box says why it is off.
+// Without an AI the box says why it is off.
 
 import { memo, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -64,7 +64,7 @@ function Box({ thread, started, page, autoFocus = false, ask = "Ask, search or c
   // The AI actions of the chat, listed after a "/" typed into an empty box.
   const [slash, setSlash] = useState<{ actions: AiAction[] | null } | null>(null);
   const choice = chatModelFor(thread, providers);
-  const off = choice ? null : providers === null ? "Reading your AI providers…" : "Add an AI provider in Settings to chat";
+  const off = choice ? null : providers === null ? "Reading your AI settings…" : "Add an AI to chat";
   // Files still being read are waited for; while the model works a message is queued, not refused.
   const reading = useAttachments((s) => s.byThread[thread.id]?.some((a) => a.state === "busy") ?? false);
   const ready = Boolean(text.trim()) && !thread.stopping && !off && !reading;

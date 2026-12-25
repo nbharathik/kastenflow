@@ -351,6 +351,21 @@
   padding: 10px 16px;
 }
 
+/* The AI found on this computer, drawn as in an empty chat but over the card's width. */
+.kasten-set-found .kasten-chat-found {
+  max-width: none;
+  margin: 0;
+  padding-top: 10px;
+}
+.kasten-set-found :is(.kasten-chat-found-looking, .kasten-chat-found-hint) {
+  flex-basis: 100%;
+  color: var(--color-muted);
+  font-size: var(--text-12);
+}
+.kasten-set-found .text-danger {
+  color: var(--color-danger);
+}
+
 .kasten-set-note {
   padding: 8px 16px;
   color: var(--color-muted);

@@ -152,7 +152,7 @@ describe("Composer", () => {
     resetChat(scriptedChat([]));
     const { box } = await show();
     expect(box.disabled).toBe(true);
-    expect(box.placeholder).toBe("Add an AI provider in Settings to chat");
+    expect(box.placeholder).toBe("Add an AI to chat");
     expect(screen.queryByRole("button", { name: /^Model:/ })).toBeNull();
     expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
   });

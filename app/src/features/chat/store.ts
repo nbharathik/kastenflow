@@ -146,7 +146,7 @@ export interface ChatState {
   undone(id: string, undone?: boolean): void;
   /** Whether the thread's writes are made at once ("Apply directly") or wait as staged changes. */
   setDirect(id: string, direct: boolean): void;
-  /** How the thread's writes reach the vault: ask first (the default), apply directly, or auto. */
+  /** How the thread's writes reach the vault: ask first (the default), apply directly, auto, or not at all (look only). */
   setWrites(id: string, choice: WriteChoice): void;
   /** What the thread has staged, as the backend last said; none when nothing waits. */
   setChanges(id: string, changes: ChangesInfo | undefined): void;
