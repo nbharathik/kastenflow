@@ -12,7 +12,7 @@ import type { BatchChange } from "../../../../lib/vault/batch-types";
 import type { NoteMeta, TagSchema, TagView } from "../../../../lib/vault/types";
 import { addToBoardChanges, moveChanges, removeTagChanges, setPropertyChanges, tagChanges } from "./bulk-changes";
 import { tableColumns } from "./columns";
-import { reorderIds } from "./manual-order";
+import { gatheredAt, idsAfter } from "./manual-order";
 import { planPaste, type PasteInput } from "./paste-plan";
 
 interface Case {
@@ -106,7 +106,9 @@ describe("the table's changes are the ones the core is tested with", () => {
   });
 
   it("put rows in order by hand", () => {
-    const ids = reorderIds(ALL, ALL, 2, 0);
+    const next = gatheredAt(ALL, new Set([ALL[2]!.path]), ALL[0]!.path, false);
+    expect(next).not.toBeNull();
+    const ids = idsAfter(ALL, ALL, next!);
     expect(ids).not.toBeNull();
     expect([viewOrder("travel", "Trips", ids!)]).toEqual(wanted("put rows in order by hand"));
   });
