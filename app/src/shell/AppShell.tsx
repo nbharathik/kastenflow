@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 
 import { loadNotePage } from "../features/workspace/page/LazyNotePage";
 import { usePlugins } from "../plugins/registry";
@@ -7,6 +7,7 @@ import { forgetRunSwitch } from "../features/smart/run-switch";
 import { usePeek } from "../features/peek/store";
 import { useProjectSide } from "../features/projects/panel/side";
 import { usePanels } from "../features/chat/panels/state";
+import { loadPalette, PaletteHost } from "../features/workspace/overlays/palette/PaletteHost";
 import { forgetChats } from "../features/chat/other-vault";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
@@ -50,6 +51,7 @@ import { keepPlaceInLists } from "../ui/place";
 import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
+import { ReplaceMount } from "../features/search/replace/ReplaceMount";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
 import { useOrganise } from "../features/organise/request";
 import { usePublish } from "../features/publish/request";
@@ -64,6 +66,7 @@ import { watchClashes } from "../features/clashes/store";
 import { useMathsDialog } from "../features/maths/commands";
 import { usePaperDialog } from "../features/references/add-state";
 import { useCompareDialog } from "../features/sources/compare/compare-state";
+import { OpenButton } from "./open-button";
 import { OpenMenuHost } from "./open-menu";
 import { useDiagramHost } from "../features/diagrams/host-store";
 import { useUpdates } from "../features/updates/store";
@@ -119,9 +122,7 @@ const BackupWizard = lazy(() => import("../features/backup/wizard/WizardHost"));
 const ClashDialog = lazy(() => import("../features/clashes/ClashDialog"));
 // The template gallery (with the starter kits and its previews) loads when it is opened.
 const TemplateGallery = lazy(() => import("../features/templates/TemplateGallery").then((m) => ({ default: m.TemplateGallery })));
-// What is not on the first frame loads when it is first shown: the palette, the box for a quick note and the shortcuts list (warmed while the window is idle,
-// so the first press is not slow), the vault chooser, the side stack and a page peek.
-const Palette = laterPart(() => import("../features/workspace/overlays/Palette").then((m) => m.Palette));
+// What is not on the first frame loads when it is first shown: the box for a quick note, the shortcuts list, the vault chooser, the side stack and a page peek.
 const QuickNote = laterPart(() => import("../features/workspace/views/QuickNote").then((m) => m.QuickNote));
 const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
 const ShowMe = lazy(() => import("../features/start-here/ShowMe"));
@@ -131,13 +132,15 @@ const RescueOverlays = lazy(() => import("../features/rescue/RescueOverlays").th
 const SideStack = lazy(() => import("../features/stack/SideStack").then((m) => ({ default: m.SideStack })));
 const PagePeek = lazy(() => import("./peek/PagePeek").then((m) => ({ default: m.PagePeek })));
 
-/** Loads and warms the page editor while the window is idle, so the first
- * page opens at once instead of waiting for the editor's code. */
+/** Loads the rest of Ctrl+K while the window is idle, then loads and warms the page
+ * editor, so the first page opens at once instead of waiting for the editor's code. */
 function preloadEditor(): void {
   if (import.meta.env.MODE === "test") return;
   const load = () =>
-    // What a press opens comes first: a quick note does not wait for the editor.
-    void Promise.all([fetchPutOff(), loadReader()])
+    // What a press opens comes first: Ctrl+K and a quick note do not wait for the editor.
+    void Promise.all([loadPalette(), fetchPutOff(), loadReader()])
+      // Not there now: a press asks for it again, and says so if it cannot.
+      .catch(() => {})
       .then(() => loadNotePage())
       .then(() => import("../features/pages/editor/warm"))
       .then((warm) => warm.warmEditor())
@@ -155,7 +158,6 @@ export interface AppShellProps {
 export function AppShell({ connect = connectVault }: AppShellProps) {
   const sidebarShown = useSidebarShown();
   const focusMode = useShell((s) => s.focusMode);
-  const paletteOpen = useShell((s) => s.paletteOpen);
   const shortcutsOpen = useShell((s) => s.shortcutsOpen);
   const quickNote = useShell((s) => s.quickNote);
   const settingsOpen = useSettingsJump((s) => s.open);
@@ -164,7 +166,10 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const moving = useShell((s) => s.moving);
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
+  // Once a page was looked at beside, the peek stays mounted: it slides out after it is closed.
   const peeking = usePeek((s) => s.peek !== null);
+  const [peeked, setPeeked] = useState(false);
+  if (peeking && !peeked) setPeeked(true);
   const projectAtSide = useProjectSide((s) => s.path !== null);
   const panelsOpen = usePanels((s) => s.list.length > 0);
   const ready = useWorkspace((s) => s.ready);
@@ -288,8 +293,16 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           ) : problem ? (
             <Problem text={problem} />
           ) : (
-            <div className="relative flex min-h-0 flex-1" data-peek-closes>
-              <Panes />
+            <div className="relative flex min-h-0 flex-1">
+              {/* A page beside the panes takes its room from them alone. */}
+              <div className="relative flex min-h-0 min-w-0 flex-1 overflow-clip" data-peek-closes>
+                <Panes />
+                {peeked && (
+                  <Suspense fallback={null}>
+                    <PagePeek />
+                  </Suspense>
+                )}
+              </div>
               {stackOpen && !focusMode && (
                 <Suspense fallback={null}>
                   <SideStack />
@@ -311,11 +324,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       </div>
       {!noStatusBar && <StatusBar />}
       <StatusLists />
-      {paletteOpen && (
-        <Suspense fallback={null}>
-          <Palette />
-        </Suspense>
-      )}
+      <PaletteHost />
       {/* Only over an open vault: the first-run screen has nothing to set yet. */}
       {settingsOpen && ready && !choosing && !problem && (
         <SettingsWindow />
@@ -337,17 +346,14 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <TemplateGallery />
         </Suspense>
       )}
-      {peeking && (
-        <Suspense fallback={null}>
-          <PagePeek />
-        </Suspense>
-      )}
       {projectAtSide && (
         <Suspense fallback={null}>
           <ProjectSide />
         </Suspense>
       )}
       <OpenMenuHost />
+      <OpenButton />
+      <ReplaceMount />
       {diagramsWork && (
         <Suspense fallback={null}>
           <DiagramHost />

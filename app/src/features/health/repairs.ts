@@ -94,10 +94,10 @@ async function renewed(done: string, make: (client: VaultClient) => Promise<stri
 
 const NOTHING_DELETED = "No page changes, and nothing is deleted. The damaged history stays in the vault’s folder under another name.";
 
-function startHistory(): RepairPlan {
+function startHistory(backedUp: boolean): RepairPlan {
   return {
-    will: ["Set the damaged history aside.", "Start a new one with every page as it is now."],
-    leaves: `${NOTHING_DELETED} Versions from before are not in the new history.`,
+    will: ["Set the damaged history aside.", "Start a new one with every page as it is now.", ...(backedUp ? ["Join it with your backup the next time that is reached, so the backup goes on and the versions it holds come back."] : [])],
+    leaves: backedUp ? `${NOTHING_DELETED} To have those versions at once, choose “Bring the history back from your backup” instead.` : `${NOTHING_DELETED} Versions from before are not in the new history.`,
     undo: "The history that was set aside can be put back by hand: it is the folder “.git” under its new name.",
     blocked: null,
     apply: () => renewed("History is on again.", (client) => client.startHistoryAgain()),
@@ -107,8 +107,8 @@ function startHistory(): RepairPlan {
 function fetchHistory(from: "backup" | "file"): RepairPlan {
   const where = from === "backup" ? "the backup" : "the backup file";
   return {
-    will: [`Read ${where} and bring back every version it holds.`, "Set the damaged history aside.", "Add what changed since that backup as the next entry."],
-    leaves: NOTHING_DELETED,
+    will: [`Read ${where} and bring back every version it holds.`, "Set the damaged history aside.", "Add what changed here since that backup as the next entry."],
+    leaves: `${NOTHING_DELETED}${from === "backup" ? " Changes another computer sent since come with Get latest." : ""}`,
     undo: "The history that was set aside can be put back by hand: it is the folder “.git” under its new name.",
     blocked: null,
     ...(from === "file" ? { ask: { label: "Backup file", placeholder: "~/OneDrive/Notes.bundle" } } : {}),
@@ -147,7 +147,7 @@ export function planRepair(repair: Repair, context: RepairContext): RepairPlan {
     case "redraw-picture":
       return redrawPicture(repair.diagram, repair.title, context);
     case "start-history":
-      return startHistory();
+      return startHistory(repair.backedUp ?? false);
     case "history-from-backup":
       return fetchHistory("backup");
     case "history-from-file":

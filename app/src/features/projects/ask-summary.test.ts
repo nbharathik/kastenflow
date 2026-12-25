@@ -47,7 +47,7 @@ describe("asking for a project's summary", () => {
     await askForSummary(project, []);
     expect(chat.requests).toHaveLength(0);
     const notice = useWorkspace.getState().toasts.at(-1)!;
-    expect(notice.text).toBe("Set up an AI provider in Settings to ask for a summary");
+    expect(notice.text).toBe("Set up an AI in Settings to ask for a summary");
     expect(notice.action?.label).toBe("Set up");
     notice.action!.run();
     expect(useSettingsJump.getState()).toMatchObject({ open: true, target: { group: "ai" } });

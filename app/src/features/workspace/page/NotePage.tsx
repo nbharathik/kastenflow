@@ -7,6 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { useShallow } from "zustand/shallow";
 
 import { useShell } from "../../../lib/store";
+import { useOverWindow } from "../../../lib/use-over-window";
 import type { VaultClient } from "../../../lib/vault/types";
 import { ViewBoundary } from "../../../ui/ViewBoundary";
 import { Wait } from "../../../ui/Wait";
@@ -33,6 +34,7 @@ import { isArchived } from "../project-order";
 import { movable, noteAt } from "../tree";
 import { ArchivedBanner } from "./ArchivedBanner";
 import { ConflictBanner } from "./ConflictBanner";
+import { useMovedOn } from "./moved-on";
 import { pageFiles } from "./page-files";
 import { pageDateProps } from "./page-date";
 import { subPageFind } from "./sub-page-find";
@@ -53,6 +55,7 @@ import { keepLayout, readLayout, setLayout, shownLayout, takeLayout, usePageLayo
 import { inProject, placeLabel } from "./place-label";
 import { BelongsHere, CommentsColumn, fetchPageParts, RightPanel, SourcePanel } from "./page-parts";
 import { TodayStrip } from "../../journal/project/TodayStrip";
+import { propertyCount } from "./properties-fold";
 import { pageFontSize } from "./text-size";
 import { inTauri } from "../../../lib/api";
 import { useSmartRunning } from "../../smart/run-switch";
@@ -63,6 +66,8 @@ import { useStudios } from "../../studio/studios";
 import { HomeSkeleton } from "../../projects/HomeSkeleton";
 
 const ProjectHome = lazy(() => import("../../projects/ProjectHome").then((m) => ({ default: m.ProjectHome })));
+/** "Customize layout" loads when it is first asked for. */
+const CustomizeLayout = lazy(() => import("./CustomizeLayout").then((m) => ({ default: m.CustomizeLayout })));
 /** The line under the title of a page the assistant follows. */
 const SkillMark = lazy(() => import("../../skills/SkillMark"));
 /** The row of tabs over a project's page, and what an empty project can start from. */
@@ -110,6 +115,7 @@ export function NotePage({
   const own = useTabId();
   /** The tab whose page this is; a page in a peek, a card or a feed is not a place of its own. */
   const tab = compact || headless || peek ? null : own;
+  const movedOn = useMovedOn(path);
   const { loaded, error, conflict, dismissConflict, session, reload } = useNoteSession(client, path, tab);
   if (error) return <p className="kasten-note-message">This page could not be opened: {error}</p>;
   if (!loaded || !session.current) return <Wait view label="Opening the page" />;
@@ -127,6 +133,7 @@ export function NotePage({
       peek={peek}
       linksOpen={linksOpen}
       tab={tab}
+      movedOn={movedOn}
     />
   );
 }
@@ -143,10 +150,11 @@ interface LoadedPageProps {
   peek: boolean;
   linksOpen: LinkHow;
   tab: string | null;
+  movedOn: ReturnType<typeof useMovedOn>;
 }
 type LoadedNoteReload = ReturnType<typeof useNoteSession>["reload"];
 
-function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onReload, compact, headless, peek, linksOpen, tab }: LoadedPageProps) {
+function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onReload, compact, headless, peek, linksOpen, tab, movedOn }: LoadedPageProps) {
   const { note } = loaded;
   /** As the page started: a change to its file goes into the running editor, which is not made again for it. */
   const [first] = useState(loaded);
@@ -186,6 +194,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const studio = useStudios((s) => !compact && !headless && !peek && live.kind === "project" && !!live.project && s.folders.has(live.project));
   const frame = useRef<HTMLDivElement>(null);
   const presenting = usePresenting(frame) !== null;
+  useOverWindow(frame, presenting);
   /** "/smart page" in the editor: the page keeps the layout in its frontmatter. */
   const keepSmart = useCallback(() => setLayout(session, "layout", "sections"), [session]);
   const scroller = useCallback(() => bodyRoot.current?.closest<HTMLElement>(".kasten-page-main") ?? null, []);
@@ -209,11 +218,11 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const panelPage = useMemo(() => ({ client, session, onReload: reloadHere }), [client, session, reloadHere]);
   const [addingProp, setAddingProp] = useState(false);
   const showProps = !headless && !compact && !journal;
-  const hasProps = live.tags.length > 0 || Object.keys(live.props).length > 0;
+  const hasProps = live.tags.length > 0 || propertyCount(live) > 0;
   const { marks, agent } = useAgentMarks(client, session, loaded.prefix + loaded.body === note.text ? note.hash : null);
 
   const { body: typed, onBody, onArriving, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded: first, session, journal, compact, headless, editor, bodyRoot, tab, paneId });
-  const { header, freshPage, onHeader, onTitleDone, onTitlePaste } = usePageHeader(loaded, session, journal, editor);
+  const { header, freshPage, onEnterBody, onHeader, onTitleDone, onTitlePaste } = usePageHeader(loaded, session, journal, editor, editorReady);
   // A page kept from the web can be highlighted: marks over its words, kept beside it.
   const captured = !compact && !headless && isCaptured(live, loaded.prefix);
   // Only what reads the text draws again as it is typed: the section strip,
@@ -276,11 +285,22 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
           <PageHeader
             meta={shownHeader}
             onChange={onHeader}
-            onEnterBody={() => editor.current?.focusStart()}
+            onEnterBody={onEnterBody}
             onTitleDone={journal ? undefined : onTitleDone}
             onTitlePaste={onTitlePaste}
             titleReadOnly={journal || session.path.startsWith("templates/")}
             autoFocusTitle={freshPage && !journal && !compact && first.keep?.caret == null}
+            // Only in the pane in use, and not from a field the person went on to while the page loaded.
+            mayFocusTitle={(title) => useWorkspace.getState().layout.focus === paneId && !movedOn(title)}
+            customize={
+              compact
+                ? undefined
+                : (anchor, onClose) => (
+                    <Suspense fallback={null}>
+                      <CustomizeLayout note={live} path={session.path} props={showProps && hasProps} anchor={anchor} onClose={onClose} />
+                    </Suspense>
+                  )
+            }
             place={placeName !== null ? { label: placeName, onMove: () => useShell.getState().setMoving(session.path) } : undefined}
             onAddProperty={showProps && !hasProps && !addingProp ? () => setAddingProp(true) : undefined}
             fresh={blank}

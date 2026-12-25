@@ -155,42 +155,53 @@
   margin-top: calc(-7em / 12);
 }
 
+/* Quiet words above the title. Their room is always kept, so nothing moves
+   as they come and go. */
 .kasten-page-controls {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 2px;
   min-height: 28px;
-  margin: 6px 0 2px -6px;
+  margin-left: -6px;
+  /* Not a margin: the pointer is near the title here too. */
+  padding: 6px 0 2px;
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease-standard);
 
   & button {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 6px;
+    gap: 5px;
+    min-height: 26px;
+    padding: 0 6px;
     border-radius: var(--radius);
-    font-size: var(--text-14);
+    font-family: var(--notion-font);
+    font-size: var(--text-12);
+    white-space: nowrap;
     color: var(--notion-text-3);
 
     &:hover {
       background: var(--notion-hover);
       color: var(--notion-text-2);
     }
-
-    /* An icon with no word: a square target. */
-    &.is-icon {
-      justify-content: center;
-      min-width: 28px;
-      height: 28px;
-      padding: 0;
-    }
   }
 }
 
-.kasten-page-header:hover .kasten-page-controls,
-.kasten-page-header.is-fresh .kasten-page-controls,
-.kasten-page-controls:focus-within {
+/* With the pointer from just above the title to its foot, the keyboard in the
+   header, their own popup open, or nothing on the page yet. */
+.kasten-page-controls:is(:hover, .is-open),
+.kasten-page-controls:has(~ .kasten-page-title-row:hover),
+.kasten-page-header:has(:focus-visible) .kasten-page-controls,
+.kasten-page-header.is-fresh .kasten-page-controls {
   opacity: 1;
+}
+
+/* No pointer to come near with. */
+@media (hover: none) {
+  .kasten-page-controls {
+    opacity: 1;
+  }
 }
 
 /* The heading around the title field, for screen readers only. */

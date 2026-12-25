@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { score } from "./Palette";
+import { score } from "./match";
 
 describe("palette matching", () => {
   it("ranks exact, prefix, word and substring matches", () => {

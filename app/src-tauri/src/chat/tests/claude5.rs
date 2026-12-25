@@ -234,7 +234,7 @@ fn leaving_old_results_out_never_edits_or_reorders_a_thinking_block() {
         }]));
     }
     assert!(
-        compact::elide_stale(&mut thread) > 0,
+        compact::elide_stale(&mut thread, compact::KEEP_ROUNDS) > 0,
         "something was left out"
     );
     let after: Vec<Vec<Value>> = thread

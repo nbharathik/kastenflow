@@ -34,6 +34,7 @@ import { pageMenuItems } from "../plugins/contributions";
 import { Icon } from "../ui/Icon";
 import type { IconName } from "../ui/icons";
 import type { MenuEntry, MenuItem } from "./menu-types";
+import { opensEntry } from "./PageOpens";
 import { PageStyle } from "./PageStyle";
 
 const icon = (name: IconName) => <Icon name={name} className="size-4" />;
@@ -48,8 +49,6 @@ export interface PageMenuState {
   talk?: boolean;
   hasMap: boolean;
   sourceOpen: boolean;
-  /** Opens "Open links from this page in…". */
-  chooseOpens: () => void;
   /** Whether the page can be folded into sections (arrives with the fold feature; today always true). */
   foldable?: boolean;
 }
@@ -61,7 +60,8 @@ export const PALETTE_IDS: Record<string, string> = {
   "Split view": "split",
   "Side peek": "peek-page",
   "Own window": "own-window",
-  "Open links from this page in…": "page-opens",
+  "Opens in": "page-opens",
+  "Pages inside open in": "page-opens",
   "Publish to the web…": "publish",
   "Published on the web…": "publish",
   Duplicate: "duplicate",
@@ -156,6 +156,8 @@ export async function mapPage(note: NoteMeta): Promise<void> {
 function withKeys(entries: MenuEntry[]): MenuEntry[] {
   return entries.map((entry) => {
     if (entry === "divider" || !("label" in entry)) return entry;
+    // A list with a command of its own opens as a whole: its rows are that command's choices.
+    if ("submenu" in entry && PALETTE_IDS[entry.label]) return entry;
     if ("submenu" in entry) return { ...entry, submenu: withKeys(entry.submenu) };
     const command = PALETTE_IDS[entry.label];
     return command && !entry.hint && !entry.command ? { ...entry, command } : entry;
@@ -168,7 +170,7 @@ export function pageMenuEntries(state: PageMenuState): MenuEntry[] {
 }
 
 function rowsOf(state: PageMenuState): MenuEntry[] {
-  const { note, smart, smartPage = false, talk = false, hasMap, sourceOpen, chooseOpens, foldable = true } = state;
+  const { note, smart, smartPage = false, talk = false, hasMap, sourceOpen, foldable = true } = state;
   const ws = () => useWorkspace.getState();
   const shell = useShell.getState();
   const own = movable(note);
@@ -229,13 +231,12 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
     { label: "Split view", icon: icon("split"), hint: keyHint("split"), onSelect: () => ws().splitRight() },
     { label: "Side peek", icon: icon("peek-side"), onSelect: () => ws().openPath(note.path, "peek-side") },
     ...(smartPage ? [] : [{ label: "Own window", icon: icon("monitor"), onSelect: () => void openInOwnWindow(note.path) }]),
-    "divider",
-    { label: "Open links from this page in…", icon: icon("open"), onSelect: chooseOpens },
   ];
 
   return [
     { label: "Copy link", icon: icon("link"), hint: "[[ ]]", onSelect: () => void navigator.clipboard?.writeText(linkFor(note, ws().notes)).then(() => ws().toast("Copied the link"), said("Could not copy the link")) },
     { label: "Open in", icon: icon("open"), submenu: opens },
+    opensEntry(note),
     publishItem(note, icon("globe")),
     "divider",
     { id: "style", custom: <PageStyle path={note.path} /> },

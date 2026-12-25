@@ -1,4 +1,4 @@
-import { type ComponentType, type JSX, Suspense, lazy } from "react";
+import { type ComponentType, type JSX, Suspense, lazy, useState } from "react";
 
 /**
  * A part of the editor that is rare or big, loaded the first time it is shown (or sooner, when the page is idle). Once it is loaded it
@@ -20,7 +20,8 @@ export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>
     }));
   const Waiting: ComponentType<P> = lazy(() => preload().then(() => ({ default: ready as ComponentType<P> })));
   const Part = (props: P): JSX.Element => {
-    const Ready = ready;
+    // Held for as long as this one is mounted: a part that had to load is not started over by the next drawing.
+    const [Ready] = useState(() => ready);
     const given = props as P & JSX.IntrinsicAttributes;
     if (Ready) return <Ready {...given} />;
     return (

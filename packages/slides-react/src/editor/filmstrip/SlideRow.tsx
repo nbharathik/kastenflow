@@ -1,5 +1,5 @@
 import type { Deck, Slide } from "@kasten-slides/wasm";
-import { type JSX, type MouseEvent, type PointerEvent, memo, useLayoutEffect, useRef, useState } from "react";
+import { type JSX, type MouseEvent, type PointerEvent, memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { ImageUrl } from "../../render/index.ts";
 import { sectionField, useFieldFocus } from "../field-focus.ts";
@@ -7,10 +7,11 @@ import { LintBadge } from "../lint/LintBadge.tsx";
 import type { LintService } from "../lint/service.ts";
 import { Icon } from "../ui/Icon.tsx";
 import type { EditorUi } from "../ui-state.ts";
+import { CalmThumb } from "./calm.tsx";
 import { backupWidth } from "./model.ts";
 import { leaveRow } from "./row-motion.ts";
 import { SectionName } from "./SectionName.tsx";
-import { SlideThumb } from "./SlideThumb.tsx";
+import { slideName } from "./slide-name.ts";
 
 /** What a row does with the pointer. One object for the whole list, so rows are not drawn again for it. */
 export interface RowHandlers {
@@ -44,9 +45,6 @@ export interface SlideRowProps {
   lint: LintService | null;
 }
 
-const words = (index: number, slide: Slide, backup: boolean): string =>
-  `Slide ${index + 1}${slide.hidden ? ", skipped when presenting" : ""}${backup ? ", backup" : ""}`;
-
 /**
  * One slide in the filmstrip: its number and its thumbnail. The sizes are the
  * stylesheet's, from variables the list sets once, so a row costs little to
@@ -54,6 +52,7 @@ const words = (index: number, slide: Slide, backup: boolean): string =>
  */
 export const SlideRow = memo(function SlideRow({ slide, index, count, backup, deck, shown, selected, dragging, thumb, width, imageUrl, domId, handlers, lint }: SlideRowProps): JSX.Element {
   const root = useRef<HTMLDivElement>(null);
+  const name = useMemo(() => slideName(slide, index), [slide, index]);
   // A slide that was deleted leaves a copy of its row behind, which folds away as the rows below come up.
   useLayoutEffect(() => {
     const node = root.current;
@@ -64,7 +63,7 @@ export const SlideRow = memo(function SlideRow({ slide, index, count, backup, de
   }, [slide.id, handlers]);
   const frame = (
     <div className={`ks-fs-frame${thumb ? "" : " is-far"}`}>
-      {thumb ? <SlideThumb deck={deck} slide={slide} number={index + 1} count={count} width={backup ? backupWidth(width) : width} imageUrl={imageUrl} /> : null}
+      {thumb ? <CalmThumb deck={deck} slide={slide} number={index + 1} count={count} width={backup ? backupWidth(width) : width} imageUrl={imageUrl} /> : null}
       {backup ? <span className="ks-fs-tag">Backup</span> : null}
       {lint ? <LintBadge lint={lint} slideId={slide.id} /> : null}
       {slide.hidden ? (
@@ -81,7 +80,7 @@ export const SlideRow = memo(function SlideRow({ slide, index, count, backup, de
       role="option"
       aria-selected={selected}
       aria-current={shown ? "true" : undefined}
-      aria-label={words(index, slide, backup)}
+      aria-label={name}
       className={`ks-fs-row${shown ? " is-shown" : ""}${selected ? " is-selected" : ""}${slide.hidden ? " is-skipped" : ""}${backup ? " is-backup" : ""}${dragging ? " is-dragging" : ""}`}
       data-slide={slide.id}
       onPointerDown={(event) => handlers.down(event, slide.id)}
@@ -120,6 +119,8 @@ export interface SectionHeaderProps {
   pick(name: string): void;
   /** The slides picked are the ones of this section, so its header says so. */
   picked: boolean;
+  /** The section is folded and slides in the hand would go into it. */
+  into: boolean;
 }
 
 /**
@@ -127,7 +128,7 @@ export interface SectionHeaderProps {
  * name picks the slides in it. Its name can be changed in place: the menu asks for that, and the box takes the place of the header
  * until it is done.
  */
-export const SectionHeader = memo(function SectionHeader({ title, count, collapsed, name, toggle, ui, rename, menu, pick, picked }: SectionHeaderProps): JSX.Element {
+export const SectionHeader = memo(function SectionHeader({ title, count, collapsed, name, toggle, ui, rename, menu, pick, picked, into }: SectionHeaderProps): JSX.Element {
   const [renaming, setRenaming] = useState(false);
   useFieldFocus(ui, [sectionField(name)], () => setRenaming(true));
   if (renaming) {
@@ -142,7 +143,7 @@ export const SectionHeader = memo(function SectionHeader({ title, count, collaps
     );
   }
   return (
-    <div className={`ks-fs-section${picked ? " is-picked" : ""}`} role="presentation" data-section={name} onContextMenu={(event) => menu(event, name)}>
+    <div className={`ks-fs-section${picked ? " is-picked" : ""}${into ? " is-into" : ""}`} role="presentation" data-section={name} onContextMenu={(event) => menu(event, name)}>
       <button
         type="button"
         className="ks-btn ks-fs-fold"

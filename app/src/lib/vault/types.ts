@@ -12,13 +12,14 @@ import type { AssetOps } from "./asset-types";
 import type { BoardAdded, BoardApplied, BoardChange, BoardInfo, BoardMoved, BoardView } from "./board-types";
 import type { BundleOps } from "./bundle-types";
 import type { CollectionOps } from "./collection-types";
-import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
+import type { BrandKitFile, BrandKitSaved, DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, DeckVoice, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
 import type { AnimationOps } from "./animation-types";
 import type { DiagramOps } from "./diagram-types";
 import type { GraphOps } from "./graph-types";
 import type { Happened, HappenedAsk } from "./happened-types";
 import type { HealthOps } from "./health-types";
 import type { RescueOps } from "./rescue-types";
+import type { SearchOps } from "./search-types";
 import type { JournalOps } from "./journal-types";
 import type { ImportOps } from "./import-types";
 import type {
@@ -60,7 +61,7 @@ export type { FetchedSource, Highlight, HighlightColor, HighlightEdit, NewHighli
 export type { ImportConflict, ImportConflictKind, ImportKind, ImportOps, ImportOptions, ImportProgress, ImportSummary, Imported } from "./import-types";
 
 // Find and replace across a page and its sub-pages: see replace-types.ts.
-export type { Expected, FindSpec, MatchSample, NoteMatches, ReplaceOps, ReplaceRequest, Replaced } from "./replace-types";
+export type { Expected, FindSpec, MatchSample, NoteMatches, ReplaceOps, ReplaceRequest, Replaced, ReplaceScope, WideReplace } from "./replace-types";
 export { REPLACE_LIMITS, replaceWasStale } from "./replace-types";
 
 // The link graph: see graph-types.ts.
@@ -82,7 +83,7 @@ export { BATCH_LIMITS } from "./batch-types";
 export type { JournalOps, ProjectJournalDay, ProjectJournalPage, ProjectJournalRef } from "./journal-types";
 
 // Slide decks: see deck-types.ts.
-export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckInfo, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, DeckVoice, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
+export type { BrandKitFile, BrandKitSaved, DeckEdit, DeckFile, DeckInfo, DeckMoved, DeckSaved, DecksSaved, LibraryLayout, LibraryLayoutFile, LibraryLayoutSaved, DeckVoice, MathMacros, MathMacrosSaved, SaveDecksRequest } from "./deck-types";
 export { saveDecksWasStale } from "./deck-types";
 
 // Diagrams (a `.drawio` source and its `.drawio.svg` picture): see diagram-types.ts.
@@ -107,6 +108,7 @@ export type { Adopted, BibEntry, BibFile, Bibliography, CitingDeck, CitingPage, 
 export { ENTRY_TYPES, FIELD_ORDER, MANAGED_BIB } from "./reference-types";
 export type { BundleExported, BundleFile, BundleFileKind, BundleOps, BundlePlan, BundleProject } from "./bundle-types";
 export { BUNDLE_MANIFEST } from "./bundle-types";
+export type { FindRequest, Found, FoundNotes, OldText, OldTextState, Passage, SearchOps, Span } from "./search-types";
 export type { ActivityFacts, Health, HealthCounts, HealthOps, LastCheck, MeaningHealth } from "./health-types";
 export type { Revision, RevisionArea, RevisionOps } from "./revision-types";
 
@@ -154,7 +156,8 @@ export interface VaultClient
     PlanOps,
     TagChangeOps,
     JournalOps,
-    RevisionOps {
+    RevisionOps,
+    SearchOps {
   /** `vault` for a folder on disk through the core, `preview` in a plain browser. */
   readonly kind: "vault" | "preview";
   /** Where the notes live, for the status bar. */
@@ -304,6 +307,8 @@ export interface VaultClient
   /** `copyScriptsFrom`: the deck this one is a duplicate of, whose saved scripts are copied beside the new one. */
   createDeck(title: string, project: string | null, text: string, copyScriptsFrom?: string): Promise<string>;
   /** Saves a deck if the file is still the one read (`baseHash`); if it changed, the text goes to a copy beside it. */
+  /** Moves the deck into a project folder, or with null to the library: the same file with its scripts and its versions, and the links to it follow. */
+  moveDeck(path: string, project: string | null): Promise<DeckMoved>;
   saveDeck(path: string, text: string, baseHash: string): Promise<DeckSaved>;
   /** Saves several decks together, all or none, as one change that `undoCommit` takes back whole. Every deck must be as it was when its new text was worked out (`baseHash`), or nothing is written. Save open decks first. */
   saveDecks(request: SaveDecksRequest): Promise<DecksSaved>;
@@ -343,7 +348,8 @@ export interface VaultClient
   activityDigest(since: number): Promise<Digest>;
   /** What happened between two days: pages written and changed, to-dos done, projects moved on and what agents did, from the vault's own history. Reads only. */
   happened(ask: HappenedAsk): Promise<Happened>;
-  undoSession(session: string): Promise<Undone>;
+  /** Takes a session back. With `chat` it is a chat's own session, and all that was done in that chat goes, whichever agent answered. */
+  undoSession(session: string, chat?: boolean): Promise<Undone>;
   /** Fetches a web page and keeps its article as an inbox card (the desktop app only). */
   clipUrl(url: string): Promise<NoteFile>;
   trustSession(session: string, minutes?: number): Promise<void>;

@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::chat::WriteMode;
 use crate::chat::binding::Binding;
 use crate::chat::capabilities::GenerationSettings;
-use crate::chat::model::Message;
+use crate::chat::model::{Message, Used};
 use crate::chat::plan::PlanItem;
 use crate::chat::threads::Queued;
 
@@ -95,6 +95,9 @@ pub struct Record {
     /// The page, deck, diagram or document the thread is about.
     #[serde(default)]
     pub bound: Option<Binding>,
+    /// Tokens the chat's requests took, as the providers reported them.
+    #[serde(default)]
+    pub used: Used,
     /// Which snapshot of the thread this is, so an older one never replaces a
     /// newer one that was written first. Not saved.
     #[serde(skip)]

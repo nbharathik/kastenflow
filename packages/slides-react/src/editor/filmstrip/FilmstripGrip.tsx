@@ -1,7 +1,7 @@
 // The width of the filmstrip, chosen by the person: dragged by the edge between it and the slide, or moved with the arrow keys when the
-// edge has the focus. It is kept in this browser (`ks-filmstrip-width`), as the notes' height is, and starts at 208 when nothing was kept.
+// edge has the focus. It is kept in this browser (`ks-filmstrip-width`), as the notes' height is, and starts at the usual width when nothing was kept.
 
-import { type CSSProperties, type JSX, type KeyboardEvent, type PointerEvent, type ReactNode, useCallback, useRef, useState } from "react";
+import { type CSSProperties, type JSX, type KeyboardEvent, type PointerEvent, type ReactNode, useCallback, useRef, useState, useSyncExternalStore } from "react";
 
 import type { EditorUi } from "../ui-state.ts";
 import { FILMSTRIP_WIDTH_KEY, readNumber, writeNumber } from "../ui-prefs.ts";
@@ -10,6 +10,7 @@ import { FILMSTRIP_MAX, FILMSTRIP_MIN, FILMSTRIP_W } from "./model.ts";
 /** What an arrow key moves the edge by, and what it moves it by with Shift held. */
 const STEP = 16;
 const BIG_STEP = 48;
+const never = () => () => {};
 
 /** The width the filmstrip has now, and how to change it (`keep` false while it is being dragged: the last value is kept when it stops). */
 export function useFilmstripWidth(ui?: EditorUi): { width: number; set(next: number, keep?: boolean): void; keep(): void } {
@@ -30,7 +31,9 @@ export function useFilmstripWidth(ui?: EditorUi): { width: number; set(next: num
     [ui],
   );
   const keep = useCallback(() => writeNumber(FILMSTRIP_WIDTH_KEY, latest.current), []);
-  return { width, set, keep };
+  // In a narrow window the slide has the room; the person's own width stays, and comes back with it.
+  const narrowed = useSyncExternalStore(ui?.subscribe ?? never, () => ui?.state.room.filmstripWidth ?? null);
+  return { width: narrowed ?? width, set, keep };
 }
 
 export interface FilmstripGripProps {

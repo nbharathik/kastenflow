@@ -152,7 +152,7 @@ export function CompareAi({ papers, off, columns, keys, readExcerpts = excerptsF
       )}
       {answer.phase === "setup" && (
         <div className="flex items-center gap-2">
-          <span className="text-13 text-muted">Add an AI provider in Settings to use this.</span>
+          <span className="text-13 text-muted">Set up an AI in Settings to use this.</span>
           <Button size="sm" onClick={() => openProviders()}>
             Set up AI
           </Button>

@@ -41,6 +41,12 @@ export interface ModelCapabilities {
   visionKnown?: boolean;
   /** Tokens the model can hold, as the backend's table has it. */
   contextWindow?: number;
+  /** Whether `contextWindow` is known, not a guess. */
+  windowKnown?: boolean;
+  /** The sizes the person may set by hand; null where the provider fixes it. */
+  contextRange?: Range | null;
+  /** Whether the model can use tools, so change notes; null when nobody has said. */
+  tools?: boolean | null;
 }
 
 /** What a model does with pictures: `reads` them, `unsure` (it may not), or `blind` (it does not). */
@@ -62,12 +68,14 @@ export interface Allowed {
   /** Null when the model has none, or while thinking is on. */
   temperature: Range | null;
   maxOutput: Range | null;
+  /** The sizes "Reads at once" may be set to; null where the provider fixes it. */
+  context: Range | null;
 }
 
-export const NOTHING: Allowed = { efforts: [], effortTried: false, thinking: null, temperature: null, maxOutput: null };
+export const NOTHING: Allowed = { efforts: [], effortTried: false, thinking: null, temperature: null, maxOutput: null, context: null };
 
 /** Whether any control is on offer. */
-export const anyControl = (a: Allowed) => a.efforts.length > 0 || a.thinking !== null || a.temperature !== null || a.maxOutput !== null;
+export const anyControl = (a: Allowed) => a.efforts.length > 0 || a.thinking !== null || a.temperature !== null || a.maxOutput !== null || a.context !== null;
 
 /** The controls a model offers. Unknown capabilities offer none. `learned` is
  * what an earlier answer showed about reasoning effort: a refusal takes the
@@ -83,6 +91,7 @@ export function allowed(caps: ModelCapabilities | null, settings: GenerationSett
     thinking: caps.thinking,
     temperature: thinkingOn ? null : caps.temperature,
     maxOutput: caps.maxOutput,
+    context: caps.contextRange ?? null,
   };
 }
 
@@ -96,6 +105,7 @@ export function pruned(settings: GenerationSettings, controls: Allowed): Generat
   if (settings.thinkingBudget !== undefined && controls.thinking && within(controls.thinking, settings.thinkingBudget)) out.thinkingBudget = settings.thinkingBudget;
   if (settings.temperature !== undefined && controls.temperature && within(controls.temperature, settings.temperature) && out.thinkingBudget === undefined) out.temperature = settings.temperature;
   if (settings.maxOutputTokens !== undefined && controls.maxOutput && within(controls.maxOutput, settings.maxOutputTokens)) out.maxOutputTokens = settings.maxOutputTokens;
+  if (settings.contextTokens !== undefined && controls.context && within(controls.context, settings.contextTokens)) out.contextTokens = settings.contextTokens;
   return out;
 }
 

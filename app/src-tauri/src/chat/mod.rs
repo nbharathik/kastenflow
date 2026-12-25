@@ -37,6 +37,7 @@ pub mod harness;
 pub mod http;
 mod http_wait;
 pub mod limit;
+pub mod local;
 
 pub mod changes;
 pub mod model;
@@ -58,6 +59,8 @@ pub mod steady;
 pub mod store;
 pub mod summary;
 pub mod threads;
+pub mod toolbox;
+pub mod toolless;
 pub mod turn;
 pub mod write;
 mod write_prompt;
@@ -123,6 +126,9 @@ pub enum WriteMode {
     Preview,
     /// Made at once, as an external agent's are.
     Direct,
+    /// None at all: the model is given no tool that writes, and a call of one
+    /// is refused.
+    Look,
 }
 
 /// What an attachment is to the model.
