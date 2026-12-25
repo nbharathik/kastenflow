@@ -10,7 +10,7 @@ import { useWorkspace } from "../../workspace/store";
 import { exportSmartHtml, newSmartPage, presentingSmart, saveSmartTemplate, togglePresentSmart, turnIntoSmartPage } from "./flows";
 import { forgetSnapshot, record, recorderFor } from "./snapshot";
 import { FakeAuthor } from "./test-support/fake-author";
-import { EXPORT_NEEDS_VIEW } from "./words";
+import { EXPORT_NEEDS_VIEW, KEPT_CODE } from "./words";
 
 const mocks = vi.hoisted(() => ({ session: null as null | { editHeader: ReturnType<typeof vi.fn>; flush: Mock<() => Promise<void>> }, undo: vi.fn(), fill: vi.fn() }));
 
@@ -104,6 +104,25 @@ describe("turning a page into a smart page", () => {
     expect(await turnIntoSmartPage("library/a.md", "gallery", author)).toBe(false);
     expect(mocks.session!.editHeader).toHaveBeenLastCalledWith("layout", null);
     expect(toasts[0]).toBe("The page could not be turned into a smart page: index.html is too large");
+  });
+
+  it("gives a page drawn as sections its sections back when the folder could not be made, and leaves a smart page smart", async () => {
+    const author = new FakeAuthor();
+    author.turnInto = async () => {
+      throw new Error("index.html is too large");
+    };
+    for (const layout of ["sections", "smart"] as const) {
+      usePageLayouts.setState({ of: new Map([[mocks.session as never, { layout }]]) });
+      expect(await turnIntoSmartPage("library/a.md", "gallery", author)).toBe(false);
+      expect(mocks.session!.editHeader).toHaveBeenLastCalledWith("layout", layout);
+    }
+  });
+
+  it("says that the code the page had is what shows, when the folder was there already", async () => {
+    const author = new FakeAuthor();
+    author.turnInto = async (page) => ({ page, id: "01OLD", title: "Old", files: 0 });
+    expect(await turnIntoSmartPage("library/a.md", "gallery", author)).toBe(true);
+    expect(toasts).toEqual([KEPT_CODE]);
   });
 
   it("works for a page that is not open too", async () => {

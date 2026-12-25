@@ -20,7 +20,7 @@ import { titleOf } from "../names";
 import { highlightSelection, openHighlightHere } from "../../annotations/highlight-registry";
 import { openComments } from "../../panel/panel-store";
 import { linkHere } from "../../pages/editor/blocks/link-here";
-import { pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, talkFromProject, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
+import { isSmartPage, pageKeyOf, presentThisPage, sectionsToDeck, showSmartSide, talkFromProject, toggleSmartLayout, toggleSmartPage } from "../../pages/present/actions";
 import { canBeTalk, toggleTalk } from "../../talk/state";
 import { setProjectSmart, smartAvailable } from "../../smart/availability";
 import { smartSideOf } from "../../smart/use-smart-side";
@@ -37,6 +37,12 @@ import type { Command } from "./commands";
 import { openNote } from "./needs";
 
 const workspace = () => useWorkspace.getState();
+
+/** The page open in the focused pane is a smart page, and smart pages are on for it. */
+const smartHere = (): boolean => {
+  const note = openNote();
+  return note !== undefined && isSmartPage(note) && smartAvailable(note.project);
+};
 
 /** A project's own choice for smart pages, as the palette offers it for the project page that is open. */
 const PROJECT_SMART = [
@@ -185,7 +191,7 @@ export const PAGE_COMMANDS: Command[] = [
     label: "Smart page: switch between the smart view and the notes",
     words: "smart page notes markdown view flip",
     needs: "page",
-    when: () => smartAvailable(openNote()?.project),
+    when: smartHere,
     run: () => {
       const note = openNote();
       if (note) showSmartSide(note, smartSideOf(pageKeyOf(note)) === "notes" ? "smart" : "notes");
@@ -196,7 +202,7 @@ export const PAGE_COMMANDS: Command[] = [
     label: "Smart page: history of its code",
     words: "smart page versions restore earlier code diff changes",
     needs: "page",
-    when: () => smartAvailable(openNote()?.project),
+    when: smartHere,
     run: () => {
       const note = openNote();
       if (note) showSmartSide(note, "history");
