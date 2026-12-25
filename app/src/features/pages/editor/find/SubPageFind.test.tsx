@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { NoteMatches } from "../../../../lib/vault/types";
 import { useTestEditor } from "../../../../test/editor";
-import { FindBar, type FindOpen } from "./FindBar";
+import { FindBar } from "./FindBar";
+import type { FindOpen } from "./find-keys";
 import { clearFind, findState } from "./find";
 import type { SubPageFind } from "./sub-pages";
 

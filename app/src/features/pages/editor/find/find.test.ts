@@ -28,6 +28,15 @@ describe("finding in a page", () => {
     expect(texts()).toEqual([]);
   });
 
+  it("marks the matches without moving the caret for someone who is writing", () => {
+    editor.open(BODY);
+    editor.caret("has");
+    const caret = editor.view.state.selection.from;
+    setQuery(editor.view, "plan", true);
+    expect(texts()).toHaveLength(4);
+    expect(editor.view.state.selection.from).toBe(caret);
+  });
+
   it("steps through the matches and goes round at the ends", () => {
     editor.open(BODY);
     editor.caret("has");

@@ -286,3 +286,25 @@
     }
   }
 }
+
+/* The room of a part beside the page whose code is still on its way (page-parts.tsx). */
+.kasten-panel-place,
+.kasten-comments-place {
+  flex: none;
+  box-sizing: border-box;
+}
+
+.kasten-panel-place {
+  border-left: 1px solid var(--notion-line-soft);
+}
+
+.kasten-comments-place {
+  width: 17rem;
+  border-left: 1px solid var(--notion-line-soft);
+}
+
+@container pane (max-width: 760px) {
+  .kasten-comments-place {
+    display: none;
+  }
+}
