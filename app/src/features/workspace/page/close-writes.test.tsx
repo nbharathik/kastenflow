@@ -74,6 +74,13 @@ async function sends(name: string, payload: unknown): Promise<void> {
   await vi.waitFor(() => expect(app.heard.has(name)).toBe(true));
   await act(async () => app.heard.get(name)!({ payload }));
 }
+/** The app asks once it heard that something is not saved. */
+async function asks(then: string): Promise<void> {
+  app.steps = [];
+  await sends("kasten://closing", then);
+  await vi.waitFor(() => expect(app.steps.at(-1)).toBe("unsaved"));
+  await sends("kasten://closing-asks", then);
+}
 const answers = (...steps: string[]) => vi.waitFor(() => expect(app.steps).toEqual(steps));
 const press = (name: string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
 
@@ -122,16 +129,14 @@ it("writes the rest when one file cannot be saved, keeps its words, and asks bef
 it("quits without them when the person says so, and stays when they do not", async () => {
   forget = [editor(full, "Plan"), editor(full, "List")];
   render(<Window />);
-  await sends("kasten://closing", "restart");
-  await sends("kasten://closing-asks", "restart");
+  await asks("restart");
   expect(screen.getByRole("alertdialog", { name: "“Plan” and “List” could not be saved" })).toBeTruthy();
   app.steps = [];
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   await answers("stay");
   expect(screen.queryByRole("alertdialog")).toBeNull();
 
-  await sends("kasten://closing", "quit");
-  await sends("kasten://closing-asks", "quit");
+  await asks("quit");
   app.steps = [];
   await press("Keep the words and quit");
   await answers("go");
@@ -143,8 +148,7 @@ it("says so when there is no room to keep the words either", async () => {
   });
   forget = [editor(full, "Plan", "Milk")];
   render(<Window />);
-  await sends("kasten://closing", "quit");
-  await sends("kasten://closing-asks", "quit");
+  await asks("quit");
   expect(screen.getByRole("button", { name: "Quit without them" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Keep the words/ })).toBeNull();
   store.mockRestore();

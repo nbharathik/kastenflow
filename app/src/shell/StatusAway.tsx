@@ -1,6 +1,6 @@
 // What the status bar says, for a window without one. All well is not said.
-// A problem stands in the first pane's row until it is gone; so does an
-// update that waits for a restart. The backup's and the notices' lists open
+// A problem stands in the first pane's row until it is gone; so do an
+// import that goes on meanwhile and an update that waits for a restart. The backup's and the notices' lists open
 // at the foot of the window.
 
 import { lazy, Suspense } from "react";
@@ -9,6 +9,7 @@ import { useBackupPopover } from "../features/backup/popover-state";
 import { ActivityStatus } from "../features/health/ActivityStatus";
 import type { ActivityState } from "../features/health/activity";
 import { useActivity } from "../features/health/activity-now";
+import { ImportStatus } from "../features/import/ImportStatus";
 import { UpdatePill } from "../features/updates/UpdatePill";
 import { useUpdates } from "../features/updates/store";
 import { NoticesList } from "../features/workspace/overlays/NoticeList";
@@ -30,7 +31,7 @@ export const useNoStatusBar = (): boolean => {
   return !usePrefs((s) => s.statusBar) || focus;
 };
 
-/** The problem to look at, in a pane's row. */
+/** The problem to look at, and what goes on meanwhile, in a pane's row. */
 export function Trouble() {
   const none = useNoStatusBar();
   const sidebar = useSidebarShown();
@@ -41,6 +42,7 @@ export function Trouble() {
   return (
     <>
       {(focus || sidebar ? ALWAYS : WITHOUT_SIDEBAR).includes(state) && <ActivityStatus />}
+      {!focus && <ImportStatus />}
       {waits && !focus && <UpdatePill />}
     </>
   );

@@ -44,7 +44,7 @@ export function findDeckNotes(deckPath: string, deckTitle: string, notes: readon
 }
 
 /** The project a deck is in (`projects/<name>/…`), or none. */
-function projectOf(deckPath: string): string | null {
+export function projectOf(deckPath: string): string | null {
   const match = /^projects\/([^/]+)\//.exec(deckPath.replaceAll("\\", "/"));
   return match?.[1] ?? null;
 }

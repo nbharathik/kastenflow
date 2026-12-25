@@ -216,10 +216,15 @@ describe("a long run of steps", () => {
     render(<Conversation id={id} variant="full" page={null} />);
   }
 
-  it("leaves four steps as they are", () => {
-    put(Array.from({ length: 4 }, (_, i) => call(`c${i}`, true, `Step ${i}`)));
-    expect(screen.queryByRole("button", { name: /steps/ })).toBeNull();
-    expect(screen.getAllByText(/^Step \d$/)).toHaveLength(4);
+  it("folds a single step too, but shows one that failed as it is", () => {
+    put([call("c0", true, "Step 0")]);
+    expect(screen.queryByText("Step 0")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Made 1 page" }));
+    expect(screen.getByText("Step 0")).toBeTruthy();
+    cleanup();
+    put([call("c0", false, "Could not do that")]);
+    expect(screen.getByText("Could not do that")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /failed/ })).toBeNull();
   });
 
   it("folds more into one line that opens, keeping a failed step and one waiting for review in sight", () => {
@@ -227,7 +232,7 @@ describe("a long run of steps", () => {
     parts[3] = call("c3", false, "Could not change that");
     parts[6] = call("c6", true, "Proposal 7 is waiting for review");
     put(parts);
-    const fold = screen.getByRole("button", { name: "10 steps · 1 waiting · 1 failed" });
+    const fold = screen.getByRole("button", { name: "Made 8 pages · 1 waits for you · 1 failed" });
     expect(fold.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("Done 0")).toBeNull();
     expect(screen.getByText("Could not change that")).toBeTruthy();

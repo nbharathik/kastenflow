@@ -2,8 +2,9 @@
 // out when the menu opens, so that rows at rest carry none of it.
 
 import { startNewBoard } from "../../features/boards/store";
+import { publishItem } from "../../features/publish/request";
 import { askToExport } from "../../features/projects/export/request";
-import { homeItem, saveSetupItem } from "../../features/projects/home-menu";
+import { homeItem, overviewItems, saveSetupItem, talkItem } from "../../features/projects/home-menu";
 import { openOverview } from "../../features/projects/overview/open";
 import { movePageToTrash } from "../../features/projects/trash/request";
 import { startNewDeck } from "../../features/slides/store";
@@ -22,7 +23,7 @@ import type { NoteMeta } from "../../lib/vault/types";
 import { Icon, type IconName } from "../../ui/Icon";
 import type { MenuEntry, MenuItem } from "../menu-types";
 import { openItems } from "../open-menu";
-import { showOverviewTab } from "../../features/projects/overview/overview-prefs";
+import { showOverviewTab } from "../../features/projects/overview/overview-tab";
 import type { SideRow } from "./rows";
 import { setOpen } from "./tree-state";
 
@@ -78,6 +79,7 @@ function projectItems(note: NoteMeta, row: SideRow, { projects }: MenuAround): M
     { label: row.pinned ? "Unpin" : "Pin to top", icon: icon("pin"), onSelect: () => usePrefs.getState().togglePinnedProject(key) },
     ...(at > start ? [{ label: "Move up", icon: icon("chevron-up"), hint: editorKeys("Alt+↑"), onSelect: () => void stepProject(projects, key, -1) }] : []),
     ...(at >= 0 && at < end ? [{ label: "Move down", icon: icon("chevron-down"), hint: editorKeys("Alt+↓"), onSelect: () => void stepProject(projects, key, 1) }] : []),
+    talkItem(note),
     homeItem(note),
     { label: "Export project…", icon: icon("upload"), onSelect: () => askToExport(note.project) },
     saveSetupItem(note.project),
@@ -102,6 +104,7 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
     ...(note.kind === "page" ? [{ label: pinned ? "Unpin from the top" : "Pin to the top", icon: icon("pin"), onSelect: () => togglePinnedPage(path) }] : []),
     "divider",
     ...openItems(path),
+    publishItem(note, icon("globe")),
     "divider",
     ...(note.kind === "journal" ? [] : [{ label: "Rename", icon: icon("edit"), hint: "F2", onSelect: around.rename }]),
     ...(holdsPages ? [{ label: project ? "Add a page" : "Add a sub-page", icon: icon("page-plus"), onSelect: () => addPage(row) }] : []),
@@ -109,7 +112,7 @@ function noteItems(note: NoteMeta, row: SideRow, around: MenuAround): MenuEntry[
       ? [
           { label: "New whiteboard here", icon: icon("board"), onSelect: () => startNewBoard(note.project) },
           { label: "New deck here", icon: icon("present"), onSelect: () => startNewDeck(note.project) },
-          { label: "Project overview", icon: icon("expand"), onSelect: () => openOverview(note) },
+          ...overviewItems(note),
         ]
       : []),
     ...(movable(note)

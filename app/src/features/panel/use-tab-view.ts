@@ -46,7 +46,7 @@ export function useTabView(entry: PanelTabEntry, client: VaultClient, note: Note
     if (drawn.current === id) return;
     let live = true;
     const open = async () => {
-      const view = loaded.get(id) ?? (await entry.load!());
+      const view = loaded.get(id) ?? (await entry.load());
       loaded.set(id, view);
       if (live && view.gather && !view.gathered?.(client, latest.current)) await within(GATHER_MS, view.gather(client, latest.current));
       // After the press has been drawn: a long tab must not hold up its line.

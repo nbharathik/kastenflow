@@ -66,7 +66,8 @@ export function RightPanel({ note, body, root, client, session, onReload, editor
   const places = useRef(new Map<PanelTab, number>());
   useLayoutEffect(() => {
     const scroller = content.current?.parentElement;
-    if (!shown || !scroller) return;
+    // The project's overview keeps its own place, the same beside each of its pages.
+    if (!shown || !scroller || shown.id === "project") return;
     const at = places.current.get(shown.id) ?? 0;
     if (scroller.scrollTop !== at) scroller.scrollTop = at;
     const keep = () => places.current.set(shown.id, scroller.scrollTop);

@@ -13,6 +13,7 @@ import { contextualParser } from "../../markdown/codec";
 import { loadMarkdown, saveMarkdown, type MarkdownCodec } from "../../markdown/lossless";
 import type { MdNode } from "../blocks/mdast";
 import { milkdownCodec } from "../milkdown-codec";
+import { rememberLater, rememberText } from "./known-text";
 import { remembering } from "./recent";
 import { markerRanges, withoutColumns } from "./remark";
 import { composeColumns, splitSource, type OriginalColumns } from "./serialize";
@@ -39,7 +40,7 @@ function patched(codec: MarkdownCodec<Node>, column: Node, core: string, context
   if (nodes.length === 0) return "";
   // The column's text is read the way the page read it: with the page's link and footnote
   // definitions, or an untouched block with a reference link would differ and be rewritten.
-  const reader = context === "" ? codec : { ...codec, read: undefined, parse: contextualParser(codec, context) };
+  const reader = readerOf(codec, context);
   try {
     return withoutColumns(() => saveMarkdown(reader, loadMarkdown(reader, core).snapshot, nodes)).trim();
   } catch {
@@ -93,12 +94,61 @@ function nestedCodec(ctx: Ctx): MarkdownCodec<Node> {
   return codec;
 }
 
+/** The blocks of a loaded columns block know their Markdown, once one of them is asked for it. */
+export function rememberColumns(ctx: Ctx, columns: Node): void {
+  const blocks: Node[] = [];
+  columns.forEach((column) => column.forEach((block) => void blocks.push(block)));
+  rememberLater(blocks, () => {
+    const original = originalOf(ctx, sourceOf(columns));
+    const codec = nestedCodec(ctx);
+    columns.forEach((column, _offset, i) => {
+      const units = original?.bodies[i] ? unitsOf(codec, original.bodies[i]!.core, contextOf(columns)) : [];
+      const shown = blocksOf(codec, column);
+      if (units.some((u) => u.nodes.length !== 1) || units.length !== shown.length) return;
+      units.forEach((u, at) => void (u.nodes[0]!.eq(shown[at]!) && rememberText(shown[at]!, u.src)));
+    });
+  });
+}
+
+const readerOf = (codec: MarkdownCodec<Node>, context: string) => (context === "" ? codec : { ...codec, read: undefined, parse: contextualParser(codec, context) });
+
+/** The blocks of a column's text, each with its source. */
+function unitsOf(codec: MarkdownCodec<Node>, core: string, context: string) {
+  try {
+    return withoutColumns(() => loadMarkdown(readerOf(codec, context), core).snapshot.units);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The original with a text for each of the columns there are now. While none was added or taken away it is as it was;
+ * else a column is known by the blocks still in it, in their old order, and a new one has no text.
+ */
+function matched(codec: MarkdownCodec<Node>, original: OriginalColumns, columns: readonly Node[], context: string): OriginalColumns {
+  if (columns.length === original.bodies.length) return original;
+  const bodies = original.bodies.map((body) => unitsOf(codec, body?.core ?? "", context).flatMap((u) => u.nodes));
+  let from = 0;
+  const was = columns.map((column) => {
+    const blocks = blocksOf(codec, column);
+    const at = bodies.findIndex((nodes, i) => i >= from && nodes.some((node) => blocks.some((block) => block.eq(node))));
+    if (at >= 0) from = at + 1;
+    return at;
+  });
+  return {
+    ...original,
+    bodies: was.map((at) => original.bodies[at]),
+    separators: was.slice(1).map((at, i) => (at > 0 && was[i] === at - 1 ? original.separators[at - 1] : undefined)),
+  };
+}
+
 export function columnsMarkdown(node: Node, ctx: Ctx): string {
   const codec = nestedCodec(ctx);
-  const original = originalOf(ctx, sourceOf(node));
+  const read = originalOf(ctx, sourceOf(node));
   const ratio = String(node.attrs.ratio);
   const columns: Node[] = [];
   node.forEach((c) => void columns.push(c));
+  const original = read && matched(codec, read, columns, contextOf(node));
   if (original) {
     const text = composeColumns(
       original,

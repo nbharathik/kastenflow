@@ -205,6 +205,6 @@ describe("Review", () => {
     expect(within(sidebar).queryByRole("button", { name: /Review/ })).toBeNull();
     act(() => useWorkspace.getState().go({ view: "review" }));
     expect(await screen.findByText("Nothing to review")).toBeTruthy();
-    expect(screen.getByText(/rewrites a whole note/)).toBeTruthy();
+    expect(screen.getByText(/big or risky/)).toBeTruthy();
   });
 });

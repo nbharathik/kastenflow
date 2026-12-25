@@ -173,7 +173,7 @@ interface PickerProps {
 }
 
 /** A small search over the vault's notes. */
-function NotePicker({ anchor, notes, exclude, onPick, onClose }: PickerProps) {
+export function NotePicker({ anchor, notes, exclude, onPick, onClose }: PickerProps) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const found = useMemo(() => findNotes(notes, exclude, query), [notes, exclude, query]);

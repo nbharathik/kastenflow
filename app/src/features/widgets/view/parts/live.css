@@ -1,0 +1,322 @@
+/* The parts that move by themselves or are pressed: clock, countdown,
+   counter, progress, habit and button. */
+@layer theme, base, crepe, components, utilities;
+
+@layer components {
+  .kasten-w-big {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--color-ink);
+    font-size: var(--text-24);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 32px;
+  }
+  .kasten-w-fact {
+    color: var(--color-muted);
+    font-size: var(--text-12);
+    font-variant-numeric: tabular-nums;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+  }
+  /* A thin line that fills, or empties. */
+  .kasten-w-bar {
+    height: 4px;
+    overflow: hidden;
+    border-radius: var(--radius-full);
+    background: var(--color-line-strong);
+  }
+  .kasten-w-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--color-accent);
+    transform-origin: left;
+    transition: transform var(--motion-base) var(--ease-standard);
+  }
+
+  .kasten-w-clock-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-8);
+  }
+  .kasten-w-clock-face {
+    min-width: 0;
+  }
+  .kasten-w-clock-row[data-many] > .kasten-w-clock-face {
+    min-width: 96px;
+  }
+  .kasten-w-dial {
+    display: block;
+    width: 96px;
+    height: 96px;
+    margin: var(--space-1) 0;
+    fill: none;
+    stroke: var(--color-line-strong);
+    stroke-linecap: round;
+  }
+  .kasten-w-dial :is(line, .is-pin) {
+    transform-origin: 48px 48px;
+  }
+  .kasten-w-dial .is-tick {
+    stroke: var(--color-faint);
+  }
+  .kasten-w-dial .is-hand {
+    stroke: var(--color-ink);
+    stroke-width: 2;
+    transition: transform var(--motion-base) var(--ease-standard);
+  }
+  .kasten-w-dial .is-hour {
+    stroke-width: 3;
+  }
+  .kasten-w-dial .is-second {
+    stroke: var(--color-accent);
+    stroke-width: 1;
+  }
+  .kasten-w-dial .is-pin {
+    fill: var(--color-ink);
+    stroke: none;
+  }
+  :root[data-motion="off"] .kasten-w-dial .is-hand {
+    transition: none;
+  }
+
+  .kasten-w-timer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    margin-bottom: var(--space-2);
+  }
+  .kasten-w-timer-acts {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  .kasten-w-counter-row {
+    display: flex;
+    min-height: var(--control);
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px var(--space-3);
+  }
+  /* Among other inputs its name looks like theirs. */
+  .kasten-w-stack .kasten-w-counter-row > .kasten-w-title {
+    color: var(--color-muted);
+    font-weight: 400;
+  }
+  .kasten-w-counter-acts {
+    display: flex;
+    max-width: 100%;
+    align-items: center;
+    gap: 2px;
+  }
+  .kasten-w-counter-value {
+    min-width: 40px;
+    height: var(--control);
+    padding: 0 6px;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    color: var(--color-ink);
+    font-size: var(--text-17);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: var(--control);
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: text;
+  }
+  .kasten-w-counter-value[aria-readonly] {
+    cursor: default;
+  }
+  .kasten-w-counter-value:hover:not([aria-readonly]) {
+    background: var(--color-hover);
+  }
+  .kasten-w-counter-value:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .kasten-w-counter-value.is-typed {
+    width: 80px;
+    background: var(--color-canvas);
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-inset);
+  }
+  /* Quiet until the pointer or a key is there. */
+  .kasten-w-counter-step {
+    display: inline-grid;
+    width: var(--control);
+    height: var(--control);
+    flex: none;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    color: var(--color-faint);
+    touch-action: manipulation;
+    user-select: none;
+    transition:
+      background-color var(--motion-fast) var(--ease-standard),
+      color var(--motion-fast) var(--ease-standard);
+  }
+  .kasten-w-counter:is(:hover, :focus-within) .kasten-w-counter-step:not([aria-disabled]) {
+    background: var(--color-well);
+    color: var(--color-ink);
+  }
+  .kasten-w-counter .kasten-w-counter-step:not([aria-disabled]):hover {
+    background: var(--color-selected);
+  }
+  .kasten-w-counter-step:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .kasten-w-counter-step[aria-disabled] {
+    color: var(--color-ghost);
+    cursor: default;
+  }
+  .kasten-w-counter-goal {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+  }
+  .kasten-w-counter-goal > .kasten-w-bar {
+    min-width: 0;
+    flex: 1;
+  }
+  .kasten-w-counter-goal > .kasten-w-fact {
+    flex: none;
+  }
+
+  .kasten-w-progress > .kasten-w-bar {
+    margin: var(--space-1) 0;
+  }
+  /* The computer's own slider, drawn as the bar; its handle shows under the pointer and for the keyboard. */
+  .kasten-w-progress-range {
+    --track: linear-gradient(to right, var(--color-accent) calc(100% * var(--at)), var(--color-line-strong) 0);
+    display: block;
+    width: 100%;
+    height: 12px;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  .kasten-w-progress-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: var(--radius-full);
+    background: var(--track);
+  }
+  .kasten-w-progress-range::-moz-range-track {
+    height: 4px;
+    border-radius: var(--radius-full);
+    background: var(--track);
+  }
+  .kasten-w-progress-range::-webkit-slider-thumb {
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    appearance: none;
+    border-radius: 50%;
+    background: var(--color-accent);
+    opacity: 0;
+  }
+  .kasten-w-progress-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--color-accent);
+    opacity: 0;
+  }
+  .kasten-w-progress-range:is(:hover, :focus-visible)::-webkit-slider-thumb {
+    opacity: 1;
+  }
+  .kasten-w-progress-range:is(:hover, :focus-visible)::-moz-range-thumb {
+    opacity: 1;
+  }
+  .kasten-w-progress-range:focus-visible {
+    border-radius: var(--radius-sm);
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  .kasten-w-habit-days {
+    display: grid;
+    width: max-content;
+    max-width: 100%;
+    margin: var(--space-1) 0;
+    grid-auto-columns: 12px;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(7, 12px);
+    gap: 3px;
+  }
+  .kasten-w-habit-days[data-row] {
+    grid-template-rows: 12px;
+  }
+  .kasten-w-day {
+    width: 12px;
+    height: 12px;
+    padding: 0;
+    border-radius: var(--radius-xs);
+    background: var(--color-well);
+    box-shadow: var(--shadow-ring-strong);
+  }
+  .kasten-w-day[data-done] {
+    background: var(--color-accent);
+    box-shadow: none;
+  }
+  .kasten-w-day.is-ahead {
+    visibility: hidden;
+  }
+  .kasten-w-day[aria-current] {
+    box-shadow: inset 0 0 0 1.5px var(--color-ink);
+  }
+  .kasten-w-day:hover:not([aria-disabled], [data-done]) {
+    background: var(--color-selected);
+  }
+  .kasten-w-day[aria-disabled] {
+    cursor: default;
+  }
+  .kasten-w-day:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  .kasten-w-button {
+    position: relative;
+    display: flex;
+    min-width: 0;
+  }
+  .kasten-w-button > .ui-btn {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  /* Looks switched off, but its reason can still be read. */
+  .kasten-w-button > .ui-btn[aria-disabled] {
+    background: var(--color-canvas);
+    color: var(--color-faint);
+    cursor: default;
+  }
+  .kasten-w-button-words {
+    overflow: hidden;
+    line-height: 20px;
+    text-overflow: ellipsis;
+  }
+  .kasten-w-ask {
+    top: 100%;
+    left: 0;
+    width: 280px;
+    max-width: calc(100vw - 16px);
+    margin-top: var(--space-1);
+    padding: var(--space-2);
+  }
+  .kasten-w-ask form {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .kasten-w-ask .ui-field {
+    min-width: 0;
+    flex: 1;
+  }
+}

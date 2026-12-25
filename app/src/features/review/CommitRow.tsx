@@ -25,6 +25,7 @@ import { message } from "./store";
 import { Pill, QUIET } from "./ui";
 import { count, splitSummary } from "./words";
 import { undoCommitted } from "../workspace/undo";
+import { isPagePath } from "../../lib/vault/note-name";
 
 /** Most files drawn at first for a commit that touched many. */
 const FIRST_FILES = 8;
@@ -206,7 +207,8 @@ function RestoreVault({ commit }: { commit: CommitInfo }) {
   );
 }
 
-function CommitFiles({ id }: { id: string }) {
+/** The files a commit changed, each with how it changed. */
+export function CommitFiles({ id, className = "space-y-2 pb-3 pl-2 pr-1 sm:pl-[5.25rem]" }: { id: string; className?: string }) {
   const client = useWorkspace((s) => s.client);
   const notes = useWorkspace((s) => s.notes);
   const [files, setFiles] = useState<ChangedFile[] | null>(() => cached(client, id));
@@ -228,14 +230,13 @@ function CommitFiles({ id }: { id: string }) {
     };
   }, [client, id, files]);
 
-  const pad = "pb-3 pl-2 pr-1 sm:pl-[5.25rem]";
-  if (error) return <p className={`${pad} text-13 text-(--kr-bad-ink)`}>Could not read this change: {error}</p>;
-  if (!files) return <p className={`${pad} text-13 text-muted`}>Reading the change…</p>;
-  if (files.length === 0) return <p className={`${pad} text-13 text-muted`}>No files changed in this commit.</p>;
+  if (error) return <p className={`${className} text-13 text-(--kr-bad-ink)`}>Could not read this change: {error}</p>;
+  if (!files) return <p className={`${className} text-13 text-muted`}>Reading the change…</p>;
+  if (files.length === 0) return <p className={`${className} text-13 text-muted`}>No files changed in this commit.</p>;
   const shown = all ? files : files.slice(0, FIRST_FILES);
   const byPath = new Map(notes.map((n) => [n.path, n]));
   return (
-    <div className={`${pad} space-y-2`}>
+    <div className={className}>
       {shown.map((file) => (
         <FileDiff key={file.path} file={file} note={byPath.get(file.path)} withSource={files.some((f) => f.path === file.path.replace(/\.svg$/, "") && f.before !== f.after)} />
       ))}
@@ -267,7 +268,7 @@ function FileDiff({ file, note, withSource }: { file: ChangedFile; note: NoteMet
             {titleOf(note)}
           </button>
         ) : (
-          <span className="min-w-0 truncate font-mono text-muted" title={file.path.endsWith(".md") ? "This note is no longer here" : undefined}>
+          <span className="min-w-0 truncate font-mono text-muted" title={isPagePath(file.path) ? "This note is no longer here" : undefined}>
             {file.path}
           </span>
         )}

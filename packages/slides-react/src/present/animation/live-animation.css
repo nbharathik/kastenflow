@@ -1,0 +1,41 @@
+/* The Play button of an animation that does not start by itself: the whole picture is the button, and its sign comes with the pointer. */
+.ks-animation-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+
+.ks-animation-play > span {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.62);
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+
+.ks-animation-play:hover > span,
+.ks-animation-play:focus-visible > span,
+.ks-presenter .ks-animation-play > span {
+  opacity: 1;
+}
+
+.ks-animation-play:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ks-animation-play > span {
+    transition: none;
+  }
+}

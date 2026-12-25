@@ -3,6 +3,7 @@
 // clashes with words not saved yet becomes a suggestion, the rest goes in.
 
 import { joined, textChanges, textWith, type Span } from "../changes/text-changes";
+import { mergeWords } from "../workspace/page/merge-words";
 
 export interface Arriving {
   /** What both sides started from. */
@@ -24,7 +25,16 @@ export interface Arrived {
   clash: string | null;
 }
 
+/** The page without what its links point at. */
+const unlinked = (text: string) => text.replace(/\[\[[^\]\n]*\]\]|\]\([^)\n]*\)/g, "[]");
+
+/** The page with links that follow a rename and the words typed around them; null when more than links changed. A link is not a matter
+ * of taste to be asked about: left as it was, it would lead nowhere. */
+const followed = (base: string, mine: string, theirs: string) => (unlinked(base) === unlinked(theirs) ? mergeWords(base, mine, theirs) : null);
+
 export function arrive({ base, mine, theirs, writing }: Arriving): Arrived {
+  const links = mine === base ? null : followed(base, mine, theirs);
+  if (links !== null) return { shown: links, whole: links, clash: null };
   const both = joined(base, mine, theirs);
   const clash = both.apart > 0 ? both.theirs : null;
   // Words not saved yet have to be saved with the page as a whole: nothing is held back then.

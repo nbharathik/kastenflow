@@ -1,10 +1,12 @@
 // The window's own actions, always at the top right: the quick glance (the
-// side stack, to look at other pages beside this one) and the chat. The chat
-// button pulses a dot while a chat works and carries a count of those that
-// finished or need you while you were elsewhere.
+// side stack, to look at other pages beside this one) and, where the round AI
+// button at the lower right is turned off, the chat. The chat button pulses a
+// dot while a chat works and carries a count of those that finished or need
+// you while you were elsewhere.
 
 import { lazy, Suspense, useRef } from "react";
 
+import { usePanelPrefs } from "../features/chat/panel-prefs";
 import { useUnread } from "../features/chat/unread";
 import { useShell } from "../lib/store";
 import { keyTitle } from "../features/shortcuts/store";
@@ -18,8 +20,7 @@ const RunningChats = lazy(() => import("./RunningChats"));
 
 export function GlobalActions() {
   const stackOpen = useWorkspace((s) => s.stackOpen);
-  const chatOpen = useShell((s) => s.chatOpen);
-  const { badge, describe } = useChatBackground();
+  const aiButton = usePanelPrefs((s) => s.button);
   const working = useUnread((s) => s.working);
   const needs = useUnread((s) => Object.values(s.unseen).filter((o) => o === "needs").length);
   const running = useRunningChats((s) => s.open);
@@ -51,21 +52,30 @@ export function GlobalActions() {
           onClick={() => useRunningChats.getState().show()}
         />
       )}
-      <IconButton
-        icon="chat"
-        label="Chat"
-        title={keyTitle(describe ? `Chat about the pages open. ${describe}` : "Chat about the pages open", "chat-dock")}
-        size="sm"
-        active={chatOpen}
-        badge={badge}
-        aria-description={describe}
-        onClick={() => useShell.getState().toggleChat()}
-      />
+      {!aiButton && <ChatButton />}
       {running && (
         <Suspense fallback={null}>
           <RunningChats anchor={busy > 0 ? runningButton : box} />
         </Suspense>
       )}
     </div>
+  );
+}
+
+/** The chat's button for a window without the round one. */
+function ChatButton() {
+  const chatOpen = useShell((s) => s.chatOpen);
+  const { badge, describe } = useChatBackground();
+  return (
+    <IconButton
+      icon="chat"
+      label="Chat"
+      title={keyTitle(describe ? `Chat about the pages open. ${describe}` : "Chat about the pages open", "chat-dock")}
+      size="sm"
+      active={chatOpen}
+      badge={badge}
+      aria-description={describe}
+      onClick={() => useShell.getState().toggleChat()}
+    />
   );
 }

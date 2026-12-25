@@ -4,81 +4,118 @@
 import type { Crepe } from "@milkdown/crepe";
 import { editorViewCtx } from "@milkdown/kit/core";
 import { Fragment, type Node } from "@milkdown/kit/prose/model";
-import type { Transaction } from "@milkdown/kit/prose/state";
+import { Selection, type Transaction } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { Arrivals } from "../markdown/arrivals";
 import { blocksOf } from "../../changes/blocks";
-import { loadMarkdown, rebaseSnapshot, saveMarkdown, type Snapshot } from "../markdown/lossless";
+import { rebaseSnapshot, saveMarkdown, type Loaded, type Snapshot } from "../markdown/lossless";
 import { loadedBlocks, type LoadedBlock } from "../markdown/marked-blocks";
 import { loadFolds } from "./blocks/folds";
-import { isBlankNode, milkdownCodec, topLevel } from "./milkdown-codec";
-import { patchDoc } from "./patch-doc";
-import { finishBigPaste } from "./paste-big";
-import { LOAD_META } from "./sections/key";
+import { rememberText } from "./columns/known-text";
+import { rememberColumns } from "./columns/write";
+import { giveUndo, keepUndo, takeUndo } from "./kept-undo";
+import { milkdownCodec, topLevel } from "./milkdown-codec";
+import { parsed } from "./parsed";
+import { quickWords } from "./quick-words";
+import { LOAD_META, TAKE_META } from "./sections/key";
+import { shownBlocks, takeIn } from "./take-in";
 
 export interface OpenNote {
   /** The body as it should be written to disk now. */
   save(): string;
+  /** The body as it reads now, to draw something from while it is typed: quick, and never written anywhere. */
+  words(): string;
   /** The top-level blocks as loaded: the lines of the body each spans, and
-   * the editor's nodes for it. Agent marks come by line. */
+   * the editor's nodes for it. Agent marks come by line. Worked out when asked for. */
   readonly blocks: readonly LoadedBlock<Node>[];
-  /** Goes on with `body`, another version of the page, touching only the blocks that differ; undo does not take it back. `sent`
-   * gives the change to the editor. False when it could not: then the page has to be opened again. */
-  takeIn(body: string, sent: (tr: Transaction) => void): boolean;
+  /** Shows `body`, which the file says now, by changing what differs: the caret and the page's undo stay. It is the page as
+   * loaded from then on. `give` hands the change to the view, when it is not to be done just like that. */
+  show(body: string, give?: (tr: Transaction) => void): void;
   /** The block the caret is in, as a stretch of the body as it would be written now; null in an empty line. */
   caretBlock(): { from: number; to: number } | null;
   /** The elements that show the blocks at these places of the body as it would be written now, each once. */
   blocksAt(offsets: readonly number[]): HTMLElement[];
+  /** Remembers what can be undone, for when the page `key` comes back; `body` is what was last saved of it. */
+  leave(key: string | undefined, body: string): void;
 }
 
 /** The note open in each editor, for a large paste to tell what it brings. */
 const arrivals = new WeakMap<EditorView, Arrivals<Node>>();
 export const arrivalsIn = (view: EditorView): Arrivals<Node> | undefined => arrivals.get(view);
 
-/** Replaces the editor's document with `body`. Loading is not undoable. */
-export function openNote(crepe: Crepe, body: string): OpenNote {
+/** Replaces the editor's document with `body`. Loading is not undoable. An editor of the window's pool (`pooled`) keeps what it read for the
+ * next time, and gives a page left with this very text (`key`) its undo back. */
+export function openNote(crepe: Crepe, body: string, pooled?: { key: string | undefined }): OpenNote {
   const ctx = crepe.editor.ctx;
   const codec = milkdownCodec(ctx);
+  // The note is of this view alone: the editor may hold another page by the time something late asks.
   const view = ctx.get(editorViewCtx);
-  const loaded = loadMarkdown(codec, body);
-  const tr = view.state.tr.replaceWith(0, view.state.doc.content.size, Fragment.from(loaded.nodes));
-  loadFolds(view);
-  // Opening a page: the sections folded last time are folded again.
-  view.dispatch(tr.setMeta("addToHistory", false).setMeta(LOAD_META, true));
-  let snapshot = rebaseSnapshot(codec, loaded.snapshot, topLevel(view.state.doc));
-  let pasted = new Arrivals(codec, snapshot);
-  arrivals.set(view, pasted);
-  const doc = () => ctx.get(editorViewCtx).state.doc;
-  const save = () => saveMarkdown(codec, pasted.snapshot, topLevel(doc()));
-  /** The editor's blocks, each with its stretch of `body`, the page as it would be written now. */
-  const stretches = (body: string) => {
+  const read = (text: string) => parsed(codec, text, pooled !== undefined);
+  let pasted: Arrivals<Node>;
+  /** The text the page is as it was loaded with, and the nodes that show it. */
+  let base: { text: string; shown: readonly Node[] };
+  let blocks: readonly LoadedBlock<Node>[] | null = null;
+  const quick = quickWords(codec);
+  /** The page is as `text` says: its blocks are written back as they stand there. */
+  const from = (text: string, shown: readonly Node[], made: Arrivals<Node>) => {
+    pasted = made;
+    arrivals.set(view, made);
+    base = { text, shown };
+    blocks = null;
+    // A block that goes into a column, or comes out of one, is written with the bytes it has now.
+    for (const { nodes, src } of made.snapshot.units) {
+      if (nodes.length !== 1) continue;
+      if (nodes[0]!.type.name === "columns") rememberColumns(ctx, nodes[0]!);
+      else rememberText(nodes[0]!, src);
+    }
+  };
+  const fill = (content: Fragment) => {
+    const { state } = view;
+    const tr = state.tr.replaceWith(0, state.doc.content.size, content);
+    loadFolds(view);
+    // Opening a page: the sections folded last time are folded again.
+    view.dispatch(tr.setMeta("addToHistory", false).setMeta(LOAD_META, true));
+  };
+  const load = (text: string, loaded: Loaded<Node>) => {
+    fill(Fragment.from(loaded.nodes));
+    const shown = topLevel(view.state.doc);
+    from(text, shown, new Arrivals(codec, rebaseSnapshot(codec, loaded.snapshot, shown)));
+  };
+  const left = pooled ? takeUndo(pooled.key, body) : null;
+  if (left) fill(left.doc.content);
+  if (left && giveUndo(view, left)) from(body, topLevel(view.state.doc), left.arrivals);
+  else load(body, read(body));
+  const save = () => saveMarkdown(codec, pasted.snapshot, topLevel(view.state.doc));
+  /** The editor's blocks, each with its stretch of `text`, the page as it would be written now. */
+  const stretches = (text: string) => {
     let at = 0;
-    return holding(loadMarkdown(codec, body).snapshot, topLevel(doc()))?.units.map(({ gap, src, nodes }) => ({ from: at + gap.length, to: (at += gap.length + src.length), nodes }));
+    return holding(read(text).snapshot, shownBlocks(codec, view.state.doc))?.units.map(({ gap, src, nodes }) => ({ from: at + gap.length, to: (at += gap.length + src.length), nodes }));
   };
   return {
     save,
+    words: () => quick(pasted.snapshot, topLevel(view.state.doc)),
     get blocks() {
-      return loadedBlocks(snapshot);
+      return (blocks ??= loadedBlocks(rebaseSnapshot(codec, read(base.text).snapshot, base.shown)));
     },
-    takeIn(next, sent) {
-      // What is still coming in from a large paste is the person's: it has to be in before anything is compared.
-      finishBigPaste(view);
-      const { nodes, snapshot: read } = loadMarkdown(codec, next);
-      const tr = view.state.tr;
-      if (!patchDoc(tr, nodes)) return false;
-      sent(tr.setMeta("addToHistory", false));
-      const held = holding(read, topLevel(doc()));
-      if (!held) return false;
-      snapshot = held;
-      pasted = new Arrivals(codec, snapshot);
-      arrivals.set(view, pasted);
-      return save() === next;
+    show(now, give = (tr) => view.dispatch(tr)) {
+      const loaded = read(now);
+      const tr = takeIn(view.state, codec, loaded.nodes, view.hasFocus() ? view.state.selection.head : null);
+      if (!tr) {
+        const { head } = view.state.selection;
+        load(now, loaded);
+        const { doc, tr: back } = view.state;
+        view.dispatch(back.setSelection(Selection.near(doc.resolve(Math.min(head, doc.content.size)))).setMeta("addToHistory", false));
+        return;
+      }
+      give(tr.setMeta("addToHistory", false).setMeta(TAKE_META, true));
+      const shown = shownBlocks(codec, view.state.doc);
+      from(now, shown, new Arrivals(codec, rebaseSnapshot(codec, loaded.snapshot, shown)));
     },
     caretBlock() {
       const body = save();
       const { $head } = view.state.selection;
-      const block = doc().maybeChild($head.index(0));
+      const block = view.state.doc.maybeChild($head.index(0));
       const own = block && stretches(body)?.find(({ nodes }) => nodes.includes(block));
       if (!own) return null;
       // In a list only the item counts: the others are not being written in.
@@ -90,19 +127,19 @@ export function openNote(crepe: Crepe, body: string): OpenNote {
       const all = stretches(save()) ?? [];
       const wanted = new Set(offsets.flatMap((at) => all.find(({ to }) => at < to)?.nodes ?? []));
       const found: HTMLElement[] = [];
-      doc().forEach((node, pos) => {
+      view.state.doc.forEach((node, pos) => {
         const element = wanted.has(node) ? view.nodeDOM(pos) : null;
         if (element instanceof HTMLElement) found.push(element);
       });
       return found;
     },
+    leave: (key, last) => keepUndo(key, view.state, last, pasted),
   };
 }
 
-/** `snapshot` with the nodes the editor holds for each of its blocks, empty lines between them left out; null when they are not the
+/** `snapshot` with `shown`, the nodes the editor holds, for its blocks; null when they are not the
  * same blocks. */
-function holding(snapshot: Snapshot<Node>, nodes: readonly Node[]): Snapshot<Node> | null {
-  const shown = nodes.filter((node) => !isBlankNode(node));
+function holding(snapshot: Snapshot<Node>, shown: readonly Node[]): Snapshot<Node> | null {
   const read = snapshot.units.flatMap((unit) => unit.nodes);
   if (read.length !== shown.length || read.some((node, i) => node.type !== shown[i]!.type)) return null;
   let at = 0;

@@ -251,7 +251,7 @@ describe("the layout designer", () => {
     const before = session.deck.theme.layouts.find((l) => l.name === "title-body")!.placeholders.length;
     const revision = session.state.revision;
     fireEvent.click(within(root).getByRole("button", { name: "Add slot" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Picture/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Picture./ }));
     fireEvent.click(within(root).getByRole("button", { name: "Done" }));
     const layout = session.deck.theme.layouts.find((l) => l.name === "title-body")!;
     expect(layout.placeholders).toHaveLength(before + 1);
@@ -315,7 +315,7 @@ describe("the layout designer", () => {
     const slots = () => screen.getByTestId("layout-designer").querySelectorAll(".ks-slide [data-placeholder]").length;
     const before = slots();
     fireEvent.click(within(root).getByRole("button", { name: "Add slot" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Picture/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Picture./ }));
     expect(slots()).toBe(before + 1);
 
     view.rerender(tab("hidden"));

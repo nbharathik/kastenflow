@@ -1,6 +1,8 @@
 // What a double click on the slide does, by what is under the pointer.
 
+import { isAnimation } from "../../animation/use.ts";
 import { cropMode } from "../aids/crop-mode.ts";
+import { playInPlace } from "../animation/play/start.ts";
 import { croppable } from "../commands/crop.ts";
 import { isCompositeType } from "../composite-kinds.ts";
 import { requestFieldFocus } from "../field-focus.ts";
@@ -36,7 +38,8 @@ export function doubleClickAt(session: EditorSession, ui: EditorUi, zoom: number
     return;
   }
   if (choosePicture(session, ui, id)) return;
-  // A double click on a picture crops it.
+  // A double click on an animation plays it where it stands; on any other picture it crops.
+  if (isAnimation(element) && session.host.animations) return void playInPlace(session, element);
   if (element?.type === "image") {
     session.select([id]);
     cropMode.set(croppable(session.state));

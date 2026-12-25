@@ -4,7 +4,7 @@
 
 .kasten-chat-attachment {
   &[data-state="error"] {
-    max-width: 360px;
+    max-width: min(360px, 100%);
     background: var(--notion-red-bg);
     color: var(--notion-red);
 

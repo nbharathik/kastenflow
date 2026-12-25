@@ -1,124 +1,116 @@
-// Another version of the open page goes into its editor block by block: the
-// page then writes exactly that version, and the caret, the undo of what was
-// typed and the blocks that did not change stay.
+// The page that is open takes in what its file says now: only what differs is
+// changed, so the caret stays in the word it is in, undo goes on, and what is on
+// the page alone (an empty line, a space at its end) is not taken away. What is
+// saved afterwards is the file, byte for byte.
 
-import type { Crepe } from "@milkdown/crepe";
-import { editorViewCtx } from "@milkdown/kit/core";
 import { undo } from "@milkdown/kit/prose/history";
-import { TextSelection } from "@milkdown/kit/prose/state";
-import type { EditorView } from "@milkdown/kit/prose/view";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { createKastenCrepe } from "./crepe";
-import { openNote, type OpenNote } from "./session";
+import { useTestEditor } from "../../../test/editor";
+import { markdownFixtures } from "../../../test/fixtures";
+import { splitFrontmatter } from "../markdown/frontmatter";
+import { SAMPLE_PAGE } from "../sample-page";
 
-const PARTS = [
-  "# Plan\n",
-  "First line with *some* words.\n",
-  "Setext heading\n===\n",
-  "* one\n* two\n* three\n",
-  "1. first\n2. second\n",
-  "- [ ] to do\n- [x] done\n",
-  "| a | b |\n|---|:-:|\n| 1 | 2 |\n| 3 | 4 |\n",
-  "```ts\nconst a = 1;\n```\n",
-  "> [!note] Mind\n> the gap\n",
-  "> A quote\n> goes on\n",
-  "---\n",
-  "Last **bold** line, with a [link](https://example.org) and [[Page]].\n",
-  "<div>kept</div>\n",
-];
+const editor = useTestEditor();
+const PAGE = "# Plan\n\nThe quick brown fox\n\n- [ ] one\n- [ ] two\n- [ ] three\n\nThe last line\n";
 
-let crepe: Crepe | null = null;
-afterEach(async () => {
-  await crepe?.destroy();
-  crepe = null;
+const focused = () => vi.spyOn(editor.view, "hasFocus").mockReturnValue(true);
+/** The text left and right of the caret, in its own line. */
+const around = () => {
+  const { $head } = editor.view.state.selection;
+  return `${$head.parent.textBetween(0, $head.parentOffset)}|${$head.parent.textBetween($head.parentOffset, $head.parent.content.size)}`;
+};
+
+describe("a page that takes in its file", () => {
+  it.each([
+    ["a line added at the end", `${PAGE}\nAdded by an agent\n`],
+    ["a line added above", PAGE.replace("# Plan\n", "# Plan\n\nAdded by an agent\n")],
+    ["another line changed", PAGE.replace("The last line", "The very last line")],
+    ["a to-do ticked and one added", PAGE.replace("[ ] two", "[x] two").replace("- [ ] three", "- [ ] two and a half\n- [ ] three")],
+    ["a heading made smaller", PAGE.replace("# Plan", "## The plan")],
+    ["lines taken away", PAGE.replace("- [ ] one\n- [ ] two\n- [ ] three\n\n", "")],
+    ["the words before and after changed", PAGE.replace("The quick brown", "A very quick brown").replace("fox", "foxes run")],
+  ])("%s: the caret stays in its word, and typing goes on there", (_what, now) => {
+    editor.open(PAGE).caret("own fox");
+    editor.show(now);
+    expect(around()).toMatch(/quick br\|own fox/);
+    expect(editor.save()).toBe(now);
+    editor.type("X");
+    expect(editor.save()).toBe(now.replace("brown", "brXown"));
+  });
+
+  it("the caret stays in its to-do when others change", () => {
+    editor.open(PAGE).caret("wo");
+    const now = PAGE.replace("[ ] one", "[x] one").replace("three", "four").replace("# Plan\n", "# Plan\n\nNew\n");
+    editor.show(now);
+    expect(around()).toBe("t|wo");
+    expect(editor.save()).toBe(now);
+  });
+
+  it("a link renamed in the line being written leaves the caret between the words", () => {
+    editor.open("See [[Alpha]] for more, and [[Alpha]] again\n").caret("re, and");
+    editor.show("See [[Beta]] for more, and [[Beta]] again\n");
+    expect(around()).toBe(" for mo|re, and  again".replace(" for", "See  for"));
+    expect(editor.save()).toBe("See [[Beta]] for more, and [[Beta]] again\n");
+  });
+
+  it("a space at the end of the line stays, and the line under it that is still empty", () => {
+    const spy = focused();
+    editor.open("First\n\nSecond\n").caret("First", true).type(" more ");
+    editor.show("First more\n\nSecond\n\nAdded\n");
+    expect(around()).toBe("First more |");
+    editor.type("words");
+    expect(editor.save()).toBe("First more words\n\nSecond\n\nAdded\n");
+
+    editor.open("First\n").caret("First", true).press("Enter");
+    editor.show("First\n\nAdded\n");
+    expect(around()).toBe("|");
+    editor.type("Mine");
+    expect(editor.save()).toBe("First\n\nMine\n\nAdded\n");
+    spy.mockRestore();
+  });
+
+  it("undo takes back what was typed before, and not what came from the file", () => {
+    editor.open(PAGE).caret("The last line", true).type(", typed");
+    const typed = PAGE.replace("last line", "last line, typed");
+    expect(editor.save()).toBe(typed);
+    editor.show(typed.replace("# Plan", "# Plans"));
+    editor.run(undo);
+    expect(editor.save()).toBe(PAGE.replace("# Plan", "# Plans"));
+  });
+
+  it("an empty page is filled, and a page is emptied", () => {
+    editor.open("").show("Filled\n");
+    expect(editor.doc.childCount).toBe(1);
+    expect(editor.save()).toBe("Filled\n");
+    editor.show("");
+    expect(editor.save()).toBe("");
+  });
+
+  // One in five of the fixtures: a page is taken apart several times for each.
+  const BODIES = [SAMPLE_PAGE, PAGE, ...markdownFixtures().filter((_, i) => i % 5 === 0).map((f) => splitFrontmatter(f.text).body)];
+  it.each(BODIES.map((body, i) => [i, body] as const))("any page in place of any other is saved as its file has it: %i", (i, body) => {
+    const lines = body.split(/(?<=\n)/);
+    // Another page, the page without some of its lines, with some twice, and as it was.
+    const others = [BODIES[(i + 1) % BODIES.length]!, lines.filter((_, n) => n % 5 !== 3).join(""), lines.flatMap((line, n) => (n % 7 === 2 ? [line, line] : [line])).join(""), body];
+    editor.open(body);
+    for (const other of others) expect(editor.show(other).save()).toBe(other);
+  });
 });
 
-async function open(body: string): Promise<{ note: OpenNote; view: EditorView }> {
-  const root = document.createElement("div");
-  document.body.append(root);
-  crepe = await createKastenCrepe(root);
-  const note = openNote(crepe, body);
-  return { note, view: crepe.editor.ctx.get(editorViewCtx) };
-}
-const take = (note: OpenNote, view: EditorView, body: string) => note.takeIn(body, (tr) => view.dispatch(tr));
-const caretIn = (view: EditorView, words: string, offset = words.length) => {
-  let at = -1;
-  view.state.doc.descendants((node, pos) => {
-    const found = node.isText ? node.text!.indexOf(words) : -1;
-    if (at < 0 && found >= 0) at = pos + found + offset;
-  });
-  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
-};
-const before = (view: EditorView) => view.state.selection.$head.parent.textBetween(0, view.state.selection.$head.parentOffset);
-
-describe("another version of the open page", () => {
-  it("goes in with the caret, the blocks that did not change and the undo as they were", async () => {
-    const { note, view } = await open("One two three\n\nMiddle here\n\nLast line\n");
-    caretIn(view, "Middle");
-    view.dispatch(view.state.tr.insertText("!"));
-    const [first] = view.dom.children;
-    expect(take(note, view, "New on top\n\nOne two three\n\nMiddle! here, and more\n\nLast\n")).toBe(true);
-    expect(note.save()).toBe("New on top\n\nOne two three\n\nMiddle! here, and more\n\nLast\n");
-    expect(before(view)).toBe("Middle!");
-    expect(view.dom.contains(first!)).toBe(true);
-    // Undo takes back what was typed, not what came in.
-    undo(view.state, view.dispatch);
-    expect(note.save()).toBe("New on top\n\nOne two three\n\nMiddle here, and more\n\nLast\n");
-  });
-
-  it("leaves the space someone typed before the next word", async () => {
-    const { note, view } = await open("One\n\n- item\n\nTwo\n");
-    for (const [line, came] of [["One", "One\n\n- item\n\nTwo new\n"], ["item", "One word\n\n- an item\n\nTwo new\n"]] as const) {
-      caretIn(view, line);
-      view.dispatch(view.state.tr.insertText(" "));
-      expect(take(note, view, came)).toBe(true);
-      expect(note.save()).toBe(came);
-      view.dispatch(view.state.tr.insertText("word"));
-    }
-    expect(note.save()).toBe("One word\n\n- an item word\n\nTwo new\n");
-  });
-
-  it("leaves the empty line someone is about to write in", async () => {
-    const { note, view } = await open("One\n\nTwo\n");
-    const empty = view.state.schema.nodes.paragraph!.create();
-    view.dispatch(view.state.tr.insert(view.state.doc.child(0).nodeSize, empty));
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.doc.child(0).nodeSize + 1)));
-    expect(take(note, view, "One\n\nTwo\n\nThree\n")).toBe(true);
-    expect(view.state.selection.$head.parent.childCount).toBe(0);
-    view.dispatch(view.state.tr.insertText("Mine"));
-    expect(note.save()).toBe("One\n\nMine\n\nTwo\n\nThree\n");
-  });
-
-  it("knows which block, and which item of a list, the caret is in", async () => {
+describe("the block being written in", () => {
+  it("is known by its place in the text, and in a list it is the item alone", () => {
     const body = "Text\n\n- one\n- two\n- three\n\nEnd\n";
-    const { note, view } = await open(body);
-    caretIn(view, "two");
-    const item = note.caretBlock()!;
-    expect(body.slice(item.from, item.to)).toContain("two");
-    expect(body.slice(item.from, item.to)).not.toMatch(/one|three/);
-    caretIn(view, "End");
-    const end = note.caretBlock()!;
-    expect(body.slice(end.from, end.to)).toBe("End");
-  });
-
-  it("takes any version after any other, with its exact bytes", async () => {
-    let seed = 7;
-    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
-    const parts = PARTS.slice();
-    const { note, view } = await open(parts.join("\n"));
-    for (let round = 0; round < 60; round++) {
-      for (let n = 0; n <= random(3); n++) {
-        const at = random(parts.length);
-        const how = random(4);
-        if (how === 0 && parts.length > 3) parts.splice(at, 1);
-        else if (how === 1) parts.splice(at, 0, PARTS[random(PARTS.length)]!);
-        else if (how === 2) parts.push(...parts.splice(at, 1));
-        else parts[at] = parts[at]!.replace(/(one|two|line|const|gap|quote|first|3|Plan)/, (word) => `${word}${round}`);
-      }
-      const body = parts.join("\n");
-      expect(take(note, view, body), body).toBe(true);
-      expect(note.save()).toBe(body);
-    }
+    editor.open(body);
+    const written = () => {
+      const { from, to } = editor.note.caretBlock()!;
+      return body.slice(from, to);
+    };
+    editor.caret("two");
+    expect(written()).toContain("two");
+    expect(written()).not.toMatch(/one|three/);
+    editor.caret("End");
+    expect(written()).toBe("End");
+    expect(editor.note.blocksAt([0, body.indexOf("End")]).map((el) => el.textContent)).toEqual(["Text", "End"]);
   });
 });

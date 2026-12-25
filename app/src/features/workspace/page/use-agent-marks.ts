@@ -25,17 +25,18 @@ function undoneWords({ reverted, conflict }: Undone): string {
   return `The undo stopped at “${conflict.summary}”${after}: ${conflict.detail}`;
 }
 
-/** The marks for the page `session` shows. `exact` says the editor shows the
- * file's own body; typing waiting to be written would put lines elsewhere,
- * so then there are none until the next load. */
-export function useAgentMarks(client: VaultClient, session: PageSession, exact: boolean): { marks: readonly AgentMark[]; agent: AgentActions } {
+/** The marks for the page `session` shows. `shown` is the version of the file
+ * the editor was given, null when that is not the file's own body: typing
+ * waiting to be written would put lines elsewhere, so the marks stay those of
+ * the version before, or none. */
+export function useAgentMarks(client: VaultClient, session: PageSession, shown: string | null): { marks: readonly AgentMark[]; agent: AgentActions } {
   const [marks, setMarks] = useState<readonly AgentMark[]>(NONE);
 
   // A change that came into the open editor moved the lines the marks are for.
   const came = useLive((s) => s.came[session.path]?.steps.length ?? 0);
 
   useEffect(() => {
-    if (!exact) return;
+    if (shown === null) return;
     let live = true;
     // Walks the note's history in the core: asked only once the page has stayed a moment, not for pages clicked past.
     const timer = setTimeout(() => {
@@ -49,7 +50,7 @@ export function useAgentMarks(client: VaultClient, session: PageSession, exact: 
       live = false;
       clearTimeout(timer);
     };
-  }, [client, session, exact, came]);
+  }, [client, session, shown, came]);
 
   const agent = useMemo<AgentActions>(
     () => ({
@@ -74,5 +75,5 @@ export function useAgentMarks(client: VaultClient, session: PageSession, exact: 
     [client, session],
   );
 
-  return { marks: exact ? marks : NONE, agent };
+  return { marks, agent };
 }

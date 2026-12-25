@@ -98,7 +98,8 @@ describe("the comments column", () => {
     const box = within(stack("Whole page")).getByRole("textbox", { name: "Comment on the whole page" });
     fireEvent.change(box, { target: { value: "Overall: good" } });
     fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
-    await within(stack("Whole page")).findByText("Overall: good");
+    // The comment itself, not the words still in the field.
+    await within(stack("Whole page")).findByText("Overall: good", { selector: ":not(textarea)" });
     expect((await vault.comments(PATH))[0]!.anchor).toEqual({ section: "", nth: 1 });
   });
 

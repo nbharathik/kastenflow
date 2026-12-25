@@ -37,6 +37,9 @@ export function setLiveEditor(session: PageSession, editor: PageEditorHandle | n
   else pages.delete(session);
 }
 
+/** The page shows another text by other means: what was held back is in it, or is over. */
+export const goAlone = (session: PageSession): void => pages.get(session)?.stop?.();
+
 /** The person typed in the page. */
 export function typedIn(session: PageSession): void {
   const live = pages.get(session);
@@ -47,6 +50,8 @@ interface From {
   client: VaultClient;
   /** A change nobody has to be told of: made by the person elsewhere in the app. */
   quiet: boolean;
+  /** Told what the page shows of this version, and again when it shows all of it. */
+  shows(body: string): void;
 }
 
 /** Who wrote this version of the page: the agent whose change made it, else "outside". */
@@ -59,19 +64,18 @@ async function whoWrote(client: VaultClient, note: NoteFile): Promise<string> {
   return text === note.text ? last.author.replace(/^agent:/, "") : "outside";
 }
 
-/** Puts `body` in the page's editor. When that fails half-way the page starts again on `whole`. */
-function put(live: Live, body: string, whole: string, by: Promise<Writer | null>): "done" | "untouched" | "torn" {
-  const how = live.editor.takeIn(body, by);
-  if (how === "done") live.onText(body);
-  if (how === "torn") live.restart(whole);
-  return how;
+/** Puts `body` in the page's editor. False when it cannot take it now. */
+function put(live: Live, body: string, by: Promise<Writer | null>): boolean {
+  if (!live.editor.takeIn(body, by)) return false;
+  live.onText(body);
+  return true;
 }
 
 /** Takes the version `note` of the file in. `base` is what the page's text was last the same as. False when the page has no editor
  * that can: then it is up to the page. */
-export function takeArrived(session: PageSession, note: NoteFile, base: string, { client, quiet }: From): boolean {
+export function takeArrived(session: PageSession, note: NoteFile, base: string, { client, quiet, shows }: From): boolean {
   const live = pages.get(session);
-  if (!live || !session.drawsAs(note)) return false;
+  if (!live) return false;
   const theirs = splitFrontmatter(note.text).body;
   const mine = session.text;
   const writing = Date.now() - live.typedAt < WRITING_MS && live.editor.focused() ? live.editor.caretBlock() : null;
@@ -79,17 +83,11 @@ export function takeArrived(session: PageSession, note: NoteFile, base: string, 
   const { shown, whole, clash } = arrive({ base: session.typing ? base : mine, mine, theirs, writing });
   const who = quiet ? Promise.resolve(null) : whoWrote(client, note);
   const by = who.then((client) => (client && client !== "outside" ? writerOf(client) : null));
+  if (shown !== mine && !put(live, shown, by)) return false;
   live.stop?.();
-  if (shown !== mine) {
-    const how = put(live, shown, whole, by);
-    if (how === "untouched") return false;
-    if (how === "torn") {
-      session.goOn(note, whole);
-      return true;
-    }
-  }
   const path = session.path;
-  session.goOn(note, shown, shown === whole ? null : hold(session, live, whole, by, path));
+  session.goOn(note, shown, shown === whole ? null : hold(session, live, whole, by, path, shows));
+  shows(shown);
   if (clash !== null) suggest(path, whole, clash, who);
   if (quiet) return true;
   if (shown !== mine) useLive.getState().add(path, { before: mine, after: shown });
@@ -100,7 +98,7 @@ export function takeArrived(session: PageSession, note: NoteFile, base: string, 
 }
 
 /** Holds back what touches the block being written in; `whole` is the page with it. */
-function hold(session: PageSession, live: Live, whole: string, by: Promise<Writer | null>, path: string): Waiting {
+function hold(session: PageSession, live: Live, whole: string, by: Promise<Writer | null>, path: string, shows: From["shows"]): Waiting {
   const release = () => {
     // The last keys first: they may be in that very block.
     passTyping(session);
@@ -108,7 +106,8 @@ function hold(session: PageSession, live: Live, whole: string, by: Promise<Write
     const mine = session.text;
     stop();
     session.caughtUp(whole);
-    if (put(live, whole, whole, by) === "untouched") live.restart(whole);
+    if (put(live, whole, by)) shows(whole);
+    else live.restart(whole);
     useLive.getState().add(path, { before: mine, after: whole });
   };
   const left = () => {
@@ -143,7 +142,7 @@ function hold(session: PageSession, live: Live, whole: string, by: Promise<Write
       stop();
       const both = joined(before, typed, whole);
       if (both.text !== typed) {
-        if (put(live, both.text, both.text, by) === "untouched") live.restart(both.text);
+        if (!put(live, both.text, by)) live.restart(both.text);
         useLive.getState().add(path, { before: typed, after: both.text });
       }
       if (both.apart > 0) suggest(path, both.text, both.theirs, by.then(() => whoWaits(path)));
@@ -167,7 +166,7 @@ function suggest(path: string, base: string, theirs: string, who: Promise<string
 export function putBack(session: PageSession, body: string): boolean {
   const live = pages.get(session);
   if (!live) return false;
-  if (put(live, body, body, Promise.resolve(null)) === "untouched") return false;
+  if (!put(live, body, Promise.resolve(null))) return false;
   session.editBody(body);
   return true;
 }

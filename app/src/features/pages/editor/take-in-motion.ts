@@ -9,7 +9,6 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { motionMs } from "../../../lib/motion";
 import { FRESH_MS, showFresh } from "./fresh-words";
 import { isLeft } from "./leaving";
-import { freshRanges } from "./patch-doc";
 
 /** Who a change comes from. */
 export interface Writer {
@@ -24,6 +23,19 @@ const NEAR = 200;
 /** More blocks than this in view take their places at once. */
 const MOST = 80;
 const EASE = "cubic-bezier(0.2, 0, 0, 1)";
+
+/** The stretches of `tr`'s document that are new in it. */
+function freshRanges(tr: Transaction): { from: number; to: number }[] {
+  const out: { from: number; to: number }[] = [];
+  tr.mapping.maps.forEach((map, i) => {
+    const later = tr.mapping.slice(i + 1);
+    map.forEach((_from, _to, from, to) => {
+      const range = { from: later.map(from, 1), to: later.map(to, -1) };
+      if (range.to > range.from) out.push(range);
+    });
+  });
+  return out.sort((a, b) => a.from - b.from);
+}
 
 const scrollerOf = (view: EditorView) => view.dom.closest<HTMLElement>(".kasten-page-main");
 

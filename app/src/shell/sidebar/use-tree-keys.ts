@@ -6,6 +6,7 @@ import { useLayoutEffect, useMemo, useRef, type KeyboardEvent } from "react";
 
 import { usePeek } from "../../features/peek/store";
 import { useWorkspace } from "../../features/workspace/store";
+import { getReady } from "../../features/workspace/page/get-ready";
 import { noteAt } from "../../features/workspace/tree";
 import type { ListGroup } from "../../ui/list-core";
 import { useListKeys, type ListKeys } from "../../ui/useListKeys";
@@ -67,6 +68,7 @@ export function useTreeKeys(tree: Tree, acts: Acts): { keys: ListKeys; onKeyDown
     mayPick: (id) => (tree.row(id) ? tree.row(id)!.kind === "note" : true),
     staysPicked: (id) => noteAt(useWorkspace.getState().notes, pathOfRow(id)) !== undefined,
     textOf: (id) => tree.row(id)?.title ?? "",
+    prefetch: (id) => getReady(tree.row(id)?.path),
     peek,
     onPeek: (id) => {
       const row = id === null ? null : tree.row(id);

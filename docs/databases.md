@@ -12,7 +12,9 @@ the app](guide.md#a-tour-of-the-app).
 - [Put rows in your own order](#put-rows-in-your-own-order)
 - [Paste from a spreadsheet](#paste-from-a-spreadsheet)
 - [Turn a table in a page into a database](#turn-a-table-in-a-page-into-a-database)
+- [Rename, retype and undo](#rename-retype-and-undo)
 - [The timeline view](#the-timeline-view)
+- [A project's views in a page](#a-projects-views-in-a-page)
 - [Formula properties](#formula-properties)
 
 ## Sub-items
@@ -62,8 +64,18 @@ sub-page), so the structure shows in the sidebar too.
   numbered; drag a chip, or press **Alt+arrow** on it, to change which comes first.
 - **Match all or match any:** with two or more filters, the **Match all** button
   switches to **Match any**. (One switch for the whole list, not nested groups.)
-- **More filter conditions:** for number and formula properties, *is more than*, *is at
-  least*, *is less than* and *is at most*.
+- **Conditions that fit:** a filter offers what makes sense for the property. A number
+  has *is more than*, *is at least*, *is less than* and *is at most*, a select its
+  options, a relation a page to pick, a day *is before* and *is after*.
+- **Change a filter:** click its chip. The **×** takes it off.
+- **A filter that finds nothing** says why when it never can: its option is gone, the
+  property was removed, or two filters rule each other out. Its chip is marked too.
+- **New rows show up:** a page made in a view takes the values its filters ask for. When
+  it still does not match, it stays in sight until you leave the view, with a line that
+  says what the view asks for.
+- **Order:** "Item 2" comes before "Item 10", a value that does not fit its property (a
+  word in a number property) comes after those that do, and empty ones come last. Agents
+  read the rows in the same order.
 - **Filters by day:** type a day ("2 oct", "next friday") or take a word that moves with
   today, such as *Today*, *This week*, *Next 7 days* or *Overdue* (what is done is never
   overdue).
@@ -139,6 +151,27 @@ the editor puts the table back. The same menu also has **Add row below**, **Add 
 to the right**, **Align column** and **Copy as CSV**. Tab in the last cell adds a row.
 Changing a column's alignment rewrites only the line under the header.
 
+## Rename, retype and undo
+
+- **Rename a property** in **Properties**. The new name goes into every page with the
+  tag, and into the views, filters, formulas, collections and tables that use it. The
+  notice says how many notes it touched.
+- **Rename an option** in the column's menu → **Options**, or in **Properties**. The pages
+  that have it get the new name.
+- **Change a property's type:** values are written the way the new type holds them
+  ("12" becomes the number 12). When some cannot be, the window says which before
+  anything is changed, and those stay in the pages as they are.
+- **Remove** a property or an option, **delete a view** or **clear a cell**: it happens at
+  once, and the notice has **Undo**. Pages keep the values of a property or an option
+  that was removed.
+- **Ctrl+Z** on the table takes back the last change: a cell, a filter, a sort, a view.
+- **Rename or merge a tag:** the tag's **...** menu, or *Rename or merge a tag* in
+  **Ctrl+K**. The window lists what follows: the notes, the database with its views,
+  collections, databases in pages, projects' tables and smart pages. Give it the name of
+  another tag and the two become one. One **Undo** takes all of it back. An agent can
+  propose it, and it waits for your review. `#task`, `#skill` and `#capture` belong to
+  the app and keep their names.
+
 ## The timeline view
 
 Add one with **+ View → Timeline**. It lays notes out in time as bars from a start date
@@ -154,6 +187,23 @@ to an end date.
   the end; the arrow keys move between bars and Enter opens the page. Each gesture is
   one change with **Undo**.
 - A tag needs at least one date property for a timeline.
+
+## A project's views in a page
+
+On a page of a project, type `/` and choose **Project tasks**, **Project board**,
+**Project timeline**, **Project pages** or one of the project's own views. The view
+stands in the page and is live: what you change in it is changed in the project. The
+arrow in its corner opens it in the project. In the text it is one line,
+`![[Trip#view:Board]]`, which you can also write in a page of another project.
+
+**Change project layout** in the command palette (Ctrl+K) arranges a project's page:
+
+- **Board + notes**: the board, with your text beside it.
+- **Timeline + tasks**: the timeline on top, and the tasks beside your text.
+- **Sub-pages in two columns**: links to the project's pages that are not on the page yet.
+
+Your text is kept as it is. When it has columns of its own it stays below the views, as
+columns do not go inside columns. A layout is one change with **Undo**.
 
 ## Formula properties
 

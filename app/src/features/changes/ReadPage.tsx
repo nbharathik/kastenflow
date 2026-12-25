@@ -11,7 +11,7 @@ import "../pages/editor/styles/mentions.css";
 import "../pages/editor/styles/blocks.css";
 import "../pages/editor/styles/menus.css";
 
-import type { Crepe } from "@milkdown/crepe";
+import type { CrepeBuilder as Crepe } from "@milkdown/crepe/builder";
 import { editorViewCtx } from "@milkdown/kit/core";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { useEffect, useRef, useState } from "react";

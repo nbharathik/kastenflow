@@ -15,6 +15,16 @@ export function usePageHeader(loaded: LoadedNote, session: PageSession, journal:
   const [header, setHeader] = useState<PageMeta>(() => readPageMeta(loaded.prefix));
   const committed = useRef(header.title);
   const typedTitle = useRef(header.title);
+  // Its file changed elsewhere, and the page goes on: what is not being written here is as the file says it now.
+  const shown = useRef(loaded.prefix);
+  useEffect(() => {
+    if (shown.current === loaded.prefix) return;
+    shown.current = loaded.prefix;
+    const now = readPageMeta(loaded.prefix);
+    const typing = session.typedTitle !== null || typedTitle.current.trim() !== committed.current.trim();
+    if (!typing) committed.current = typedTitle.current = now.title;
+    setHeader((h) => ({ title: typing ? h.title : now.title, icon: session.holds("icon") ? h.icon : now.icon, cover: session.holds("cover") ? h.cover : now.cover }));
+  }, [loaded.prefix, session]);
   // A page just made starts in its title. One that is read again (its tab is shown again) leaves the focus alone.
   const [freshPage] = useState(() => loaded.keep === null && !loaded.body.trim() && !header.title.trim());
 

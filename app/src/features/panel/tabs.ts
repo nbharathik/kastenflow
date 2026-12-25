@@ -1,7 +1,6 @@
 // The panel's tabs: what each is called, for which pages it is there, and
 // where its content comes from. Nothing of a tab is loaded or read before it
-// is opened. To give the Project tab its content, fill in its `load`: until
-// then the tab does not show.
+// is opened.
 
 import { createElement, type ComponentType, type RefObject } from "react";
 
@@ -9,6 +8,8 @@ import type { NoteMeta, VaultClient } from "../../lib/vault/types";
 import type { IconName } from "../../ui/Icon";
 import type { HighlightsModel } from "../annotations/use-text-highlights";
 import type { CommentsEditor } from "../pages/comments/use-comments";
+import { projectOf } from "../projects/panel/open";
+import { useWorkspace } from "../workspace/store";
 import type { OutlineEditor } from "./outline/page-read";
 import type { PanelPage } from "./page-edit";
 import type { PanelTab } from "./panel-store";
@@ -47,8 +48,7 @@ export interface PanelTabEntry {
   icon: IconName;
   /** The pages that have it; every page when left out. */
   shown?: (note: NoteMeta) => boolean;
-  /** Its content; null while there is none, and then the tab is not there. */
-  load: (() => Promise<PanelTabView>) | null;
+  load: () => Promise<PanelTabView>;
 }
 
 export const PANEL_TABS: readonly PanelTabEntry[] = [
@@ -56,8 +56,14 @@ export const PANEL_TABS: readonly PanelTabEntry[] = [
     id: "project",
     label: "Project",
     icon: "project",
-    shown: (note) => Boolean(note.project),
-    load: null,
+    shown: (note) => projectOf(useWorkspace.getState().notes, note) !== undefined,
+    load: () =>
+      import("../projects/panel/ProjectPanel").then(({ default: ProjectPanel }) => ({
+        View: ({ note }: PanelTabProps) => {
+          const project = useWorkspace((s) => projectOf(s.notes, note));
+          return project ? createElement(ProjectPanel, { project, page: note.path }) : null;
+        },
+      })),
   },
   {
     id: "details",
@@ -83,4 +89,4 @@ export const PANEL_TABS: readonly PanelTabEntry[] = [
 ];
 
 /** The tabs a page's panel has, in order. */
-export const tabsFor = (note: NoteMeta): PanelTabEntry[] => PANEL_TABS.filter((tab) => tab.load !== null && (tab.shown?.(note) ?? true));
+export const tabsFor = (note: NoteMeta): PanelTabEntry[] => PANEL_TABS.filter((tab) => tab.shown?.(note) ?? true);

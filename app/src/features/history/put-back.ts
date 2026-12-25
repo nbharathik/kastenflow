@@ -12,6 +12,7 @@ import { useWorkspace } from "../workspace/store";
 import { NoLongerFits } from "../workspace/take-back";
 import { undoCommitted, type UndoAction } from "../workspace/undo";
 import { whenText } from "./entry-words";
+import { saidName } from "./looking";
 import { withPart } from "./part";
 
 const toast: ReturnType<typeof useWorkspace.getState>["toast"] = (text, how) => useWorkspace.getState().toast(text, how);
@@ -55,6 +56,7 @@ export async function restorePage(page: PanelPage, version: CommitInfo): Promise
     }
     useWorkspace.getState().noteChanged(restored.meta);
     onReload(restored, view);
+    saidName();
     const commit = await madeBy(client, path, restored);
     const undo = undoCommitted(commit, { said: "The page is as it was before you restored it", then: () => Promise.all([showNow(client, path), reloadLists()]) });
     const text = `Restored the page from ${whenText(version.time)}`;

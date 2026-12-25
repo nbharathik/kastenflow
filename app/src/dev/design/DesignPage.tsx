@@ -4,7 +4,7 @@
 
 import "./design.css";
 
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 
 import { Tooltips } from "../../ui/Tooltips";
 import { FieldsSection, IconsSection } from "./IconsSection";
@@ -15,6 +15,8 @@ import { MenusSection } from "./MenusSection";
 import { SideSection } from "./SideSection";
 import { TokensSection } from "./TokensSection";
 import { accentsIn, customProperties, liveStyleText } from "./read-tokens";
+
+const WidgetsSection = lazy(() => import("./WidgetsSection").then((m) => ({ default: m.WidgetsSection })));
 
 type Theme = "light" | "dark";
 
@@ -73,6 +75,9 @@ export function DesignPage() {
         <MenusSection />
         <IconsSection />
         <FieldsSection />
+        <Suspense fallback={null}>
+          <WidgetsSection />
+        </Suspense>
       </main>
       <Tooltips />
     </div>

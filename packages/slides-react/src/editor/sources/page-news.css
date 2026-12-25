@@ -1,0 +1,53 @@
+/* The line that says slides are older than their page: words in the quiet ink, in the bar's spare room, before the buttons at the right.
+   Where the bar is narrow the words grow fewer, then go, and "Review" stays. */
+.ks-page-news {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ks-ink-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ks-page-news-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Said in two words where the whole line has no room. */
+.ks-page-news-brief {
+  display: none;
+  flex: none;
+}
+
+.ks-page-news-review {
+  flex: none;
+  padding: 0 8px;
+  color: var(--ks-ink);
+  font-weight: 600;
+}
+
+@container ks-titlebar (max-width: 1480px) {
+  .ks-page-news-words {
+    display: none;
+  }
+
+  .ks-page-news-brief {
+    display: inline;
+  }
+}
+
+@container ks-titlebar (max-width: 1240px) {
+  .ks-page-news-brief {
+    display: none;
+  }
+}
+
+@container ks-titlebar (max-width: 560px) {
+  .ks-page-news {
+    display: none;
+  }
+}

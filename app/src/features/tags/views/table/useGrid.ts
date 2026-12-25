@@ -11,7 +11,7 @@ import { useCallback, useMemo, useRef, useState, type FocusEvent, type KeyboardE
 
 import type { NoteMeta } from "../../../../lib/vault/types";
 import { useWorkspace } from "../../../workspace/store";
-import { setCell } from "../../actions";
+import { setCell } from "../../save-value";
 import type { Column } from "./columns";
 import { HEAD_HEIGHT, ROW_HEIGHT, useLatest, type CellHandle, type SubApi, type TableCtx } from "./context";
 import { locate, moveFor, reveal, type Active, type Bounds, type CellAt } from "./grid";

@@ -21,7 +21,7 @@ export interface Look {
 interface LookingState {
   /** By tab, or by pane for a page outside the tabs. */
   at: Readonly<Record<string, Look | undefined>>;
-  /** Counts the names given, so that the lists read them. */
+  /** Counts the names given and the pages restored, so that the lists read them at once. */
   named: number;
 }
 
@@ -45,7 +45,7 @@ export function lookAmong(place: string, path: string, entries: readonly Entry[]
   lookAt(place, { ...look, entries, entry: found ?? look.entry });
 }
 
-/** Tells the lists that a version has a name now. */
+/** Tells the lists that a version has a name now, or that there is a new one worth seeing at once. */
 export const saidName = (): void => useLooking.setState((s) => ({ named: s.named + 1 }));
 
 /** Where what this view looks at is kept. */

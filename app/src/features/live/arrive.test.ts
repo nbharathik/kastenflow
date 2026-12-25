@@ -46,3 +46,10 @@ describe("taking back what came", () => {
     expect(without(steps[0]!.after, steps.slice(0, 1))).toBe(BASE);
   });
 });
+
+describe("a link that follows a rename", () => {
+  it("is joined with the words typed in its line", () => {
+    const got = arrive({ base: "See [[Alpha]] for more\n", mine: "See [[Alpha]] for more, typed\n", theirs: "See [[Gamma]] for more\n", writing: null });
+    expect(got).toEqual({ shown: "See [[Gamma]] for more, typed\n", whole: "See [[Gamma]] for more, typed\n", clash: null });
+  });
+});

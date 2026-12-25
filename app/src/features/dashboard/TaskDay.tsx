@@ -7,33 +7,21 @@ import { useRef, useState } from "react";
 import { nearDay, stampDay } from "../../lib/dates";
 import { withoutDay } from "../../lib/repeat";
 import type { TaskRow } from "../../lib/vault/types";
-import { DateField } from "../../ui/DateField";
+import { laterPart } from "../../lib/later";
 import { giveFocus } from "../../ui/place";
 import { Icon } from "../../ui/Icon";
 import { setTaskDay } from "./todo-actions";
+
+/** With it come the calendar and the reading of typed days. */
+const DateField = laterPart(() => import("../../ui/DateField").then((m) => m.DateField));
 
 export function TaskDay({ row, today, className }: { row: TaskRow; today: string; className: string }) {
   // The to-do as it was when its field opened: the page may change while a day is typed.
   const [editing, setEditing] = useState<TaskRow | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const late = !row.done && row.due !== null && row.due < today;
-  if (editing) {
-    return (
-      <DateField
-        autoFocus
-        value={editing.due ?? ""}
-        label={`Day of “${withoutDay(editing.text)}”`}
-        className="kasten-task-day-field"
-        onChange={(day) => void setTaskDay(editing, day)}
-        onLeave={(how) => {
-          setEditing(null);
-          if (how !== "blur") requestAnimationFrame(() => giveFocus(button.current));
-        }}
-      />
-    );
-  }
   const words = row.due ? `${late ? "Late · " : ""}${nearDay(row.due, today)}${row.at ? ` ${row.at}` : ""}` : "";
-  return (
+  const shown = (
     <button
       ref={button}
       type="button"
@@ -44,5 +32,20 @@ export function TaskDay({ row, today, className }: { row: TaskRow; today: string
     >
       {words || <Icon name="calendar" className="size-3.5" />}
     </button>
+  );
+  if (!editing) return shown;
+  return (
+    <DateField
+      waiting={shown}
+      autoFocus
+      value={editing.due ?? ""}
+      label={`Day of “${withoutDay(editing.text)}”`}
+      className="kasten-task-day-field"
+      onChange={(day) => void setTaskDay(editing, day)}
+      onLeave={(how) => {
+        setEditing(null);
+        if (how !== "blur") requestAnimationFrame(() => giveFocus(button.current));
+      }}
+    />
   );
 }

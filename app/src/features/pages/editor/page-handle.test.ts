@@ -1,7 +1,6 @@
 // Finding a heading by its text for a `kasten:` link: the nth heading of that
 // text, ignoring case, and the number a heading has among those of its text.
 
-import type { Crepe } from "@milkdown/crepe";
 import { TextSelection } from "@milkdown/kit/prose/state";
 import { describe, expect, it } from "vitest";
 
@@ -46,7 +45,7 @@ describe("headings found by their text", () => {
   });
 });
 
-const handle = () => handleFor({ editor: { ctx: editor.ctx } } as unknown as Crepe, () => {}, () => {}, { takeIn: () => "untouched", caretBlock: () => null, blocksAt: () => [] });
+const handle = () => handleFor(editor.view, { ctx: editor.ctx, flush: () => {}, words: () => "", show: () => false, openFind: () => {}, takeIn: () => false, caretBlock: () => null, blocksAt: () => [] });
 
 describe("the caret of a page that comes back", () => {
   it("is where it was put, and stays there once the page's lists are drawn", async () => {
