@@ -3,6 +3,8 @@
 
 import { create } from "zustand";
 
+import { usePrefs } from "../workspace/prefs";
+import { goLabel } from "./go-keys";
 import { assign, formatBinding, isMac, lookupFor, resolveKeymap, type Keymap } from "./keymap";
 
 const KEY = "kasten.keys";
@@ -72,4 +74,7 @@ export const withKey = (label: string, key: string) => (key ? `${label} (${key})
 export const keyTitle = (label: string, id: string) => withKey(label, keyLabel(useKeys.getState().keymap, id));
 
 /** A menu item's hint: the command's key, read as the menu opens. */
-export const keyHint = (id: string) => keyLabel(useKeys.getState().keymap, id) || undefined;
+export const keyHint = (id: string) => keyLabel(useKeys.getState().keymap, id) || goHint(id) || undefined;
+
+/** "G T", the way to a view by letters, while single letters are on. */
+export const goHint = (id: string) => (usePrefs.getState().singleKeys ? goLabel(id) : "");

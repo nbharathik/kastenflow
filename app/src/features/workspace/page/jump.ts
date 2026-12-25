@@ -16,6 +16,8 @@ export interface Jump {
   nth?: number;
   /** What was searched for: the first of these the page holds is marked. */
   find?: string[];
+  /** Where to put the caret, which takes the focus. */
+  caret?: number;
   /** When it was asked for; a jump left waiting goes stale. */
   at: number;
 }
@@ -28,6 +30,22 @@ export const usePageJump = create<{ jump: Jump | null }>(() => ({ jump: null }))
 export function openAt(path: string, spot: { heading?: string; nth?: number; find?: string[] }, how?: OpenHow): void {
   usePageJump.setState({ jump: { path, ...spot, at: Date.now() } });
   useWorkspace.getState().openPath(path, how);
+}
+
+/** Has `open` show the page at `path`, and puts the caret back at `caret` in it. */
+export function openAtCaret(path: string, caret: number, open: () => void): void {
+  usePageJump.setState({ jump: { path, caret, at: Date.now() } });
+  open();
+}
+
+/** Scrolls the caret into sight, to the middle, when it is not in it. */
+function showCaret(): void {
+  const node = document.getSelection()?.anchorNode;
+  const el = node instanceof Element ? node : node?.parentElement;
+  const box = el?.closest(".kasten-page-main, [data-scroll-root]")?.getBoundingClientRect();
+  if (!el || !box) return;
+  const at = el.getBoundingClientRect();
+  if (at.top < box.top || at.bottom > box.bottom) el.scrollIntoView?.({ block: "center" });
 }
 
 const HOLD_MS = 3000;
@@ -71,7 +89,10 @@ export function usePageJumps(path: string, editor: RefObject<PageEditorHandle | 
     if (!jump || !handle) return;
     usePageJump.setState({ jump: null });
     if (Date.now() - jump.at > STALE_MS) return;
-    if (jump.heading) handle.showHeading(jump.heading, jump.nth);
+    if (jump.caret !== undefined) {
+      handle.placeCaret(jump.caret, true);
+      showCaret();
+    } else if (jump.heading) handle.showHeading(jump.heading, jump.nth);
     else if (jump.find?.length) handle.find(jump.find);
     letGo.current?.();
     letGo.current = holdPlace(body?.current ?? null);

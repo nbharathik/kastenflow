@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { searchSheet, sheetGroups, textUseOf } from "./sheet";
+import { searchSheet, sheetGroups, spotOf, textUseOf } from "./sheet";
 import { useKeys } from "./store";
 
 beforeEach(() => {
@@ -20,7 +20,7 @@ const found = (query: string) => searchSheet(groups("home"), query).flatMap((g) 
 
 describe("the sheet of all keys", () => {
   it("starts with the view in front, and lists every other place after it", () => {
-    expect(groups("page", "library/a.md").map((g) => g.title)).toEqual(["Here: in a text", "Anywhere", "In a list", "On a whiteboard", "In a deck", "In a chat"]);
+    expect(groups("page", "library/a.md").map((g) => g.title)).toEqual(["Here: in a text", "Anywhere", "In a list", "On a whiteboard", "In a deck", "In a chat", "In the calendar", "In triage"]);
     expect(groups("boards", "boards/a.canvas")[0]!.title).toBe("Here: on a whiteboard");
     expect(groups("slides", "library/a.deck")[0]!.title).toBe("Here: in a deck");
     expect(groups("tasks")[0]!.title).toBe("Here: in a list");
@@ -34,6 +34,14 @@ describe("the sheet of all keys", () => {
     expect(rows.find((r) => r.does === "Go to Trash")).toEqual({ keys: "Ctrl+Alt+9", does: "Go to Trash", changed: true });
     expect(rows.filter((r) => r.changed)).toHaveLength(1);
     expect(rows.map((r) => r.does)).toEqual(expect.arrayContaining(["Import a PDF…", "Fold or unfold this page's properties"]));
+  });
+
+  it("goes by the part in use before the view, and has the ways to a view by letters", () => {
+    document.body.innerHTML = '<aside class="kasten-chat-dock"><button></button></aside>';
+    expect(spotOf({ view: "tasks" }, document.querySelector("button"))).toBe("chat");
+    expect(spotOf({ view: "calendar" })).toBe("calendar");
+    expect(spotOf({ view: "inbox", path: "triage" })).toBe("triage");
+    expect(found("G T")).toContain("Tasks");
   });
 
   it("is searched by key, by words and by place", () => {

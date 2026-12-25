@@ -13,6 +13,7 @@ import { movePageToTrash } from "../features/projects/trash/request";
 import { canBeTalk, toggleTalk } from "../features/talk/state";
 import { smartAvailable } from "../features/smart/availability";
 import { publishItem } from "../features/publish/request";
+import { editorKeys } from "../features/shortcuts/editor-keys";
 import { keyHint } from "../features/shortcuts/store";
 import { saveAsTemplate } from "../features/templates/kits";
 import { linkFor } from "../features/workspace/links";
@@ -141,6 +142,7 @@ export async function mapPage(note: NoteMeta): Promise<void> {
 /** The rows with the key of the command each one shares, so the person's own keys show at the right. */
 function withKeys(entries: MenuEntry[]): MenuEntry[] {
   return entries.map((entry) => {
+    if (entry !== "divider" && "foot" in entry) return { foot: withKeys(entry.foot) as MenuItem[] };
     if (entry === "divider" || !("label" in entry)) return entry;
     if ("submenu" in entry) return { ...entry, submenu: withKeys(entry.submenu) };
     const command = PALETTE_IDS[entry.label];
@@ -211,7 +213,7 @@ function rowsOf(state: PageMenuState): MenuEntry[] {
   ];
 
   const opens: MenuEntry[] = [
-    { label: "New tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => ws().openPath(note.path, "tab") },
+    { label: "New tab", icon: icon("external"), hint: editorKeys("Ctrl+click"), onSelect: () => ws().openPath(note.path, "tab") },
     { label: "Split view", icon: icon("split"), hint: keyHint("split"), onSelect: () => ws().splitRight() },
     { label: "Side peek", icon: icon("peek-side"), onSelect: () => ws().openPath(note.path, "peek-side") },
     "divider",

@@ -10,7 +10,8 @@ const GLIDE_MS = 200;
 /** How far a new pane comes in from. */
 const FROM = 32;
 
-const lefts = (row: HTMLElement) => new Map([...row.querySelectorAll<HTMLElement>(":scope > [data-pane-id]")].map((el) => [el.dataset.paneId!, el.getBoundingClientRect().left]));
+/** The panes that show; one hidden by focus mode has no place to glide from. */
+const lefts = (row: HTMLElement) => new Map([...row.querySelectorAll<HTMLElement>(":scope > [data-pane-id]")].filter((el) => el.style.display !== "none").map((el) => [el.dataset.paneId!, el.getBoundingClientRect().left]));
 
 /** Glides the panes in `row` whenever `order` (their ids) changes. `still` names panes that must not move: a browser tab is a window of its own over them. */
 export function usePaneGlide(row: RefObject<HTMLElement | null>, order: string, still: readonly string[] = []): void {

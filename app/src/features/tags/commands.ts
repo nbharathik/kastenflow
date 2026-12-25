@@ -19,12 +19,15 @@ function flag(view: TagView, key: "sub_items", on: boolean): TagView {
   return next;
 }
 
+const TABLE_FIRST = "Open a database as a table first";
+
 export const DATABASE_COMMANDS: Command[] = [
   {
     id: "table-calcs",
     label: "Table: show or hide calculations",
     words: "database footer sum count average totals row",
     when: onTable,
+    why: TABLE_FIRST,
     run: () => {
       const b = bar();
       if (b) void import("./views/table/calc").then((m) => b.onChange(m.withCalcRow(b.view, !m.showsCalcs(b.view))));
@@ -35,18 +38,20 @@ export const DATABASE_COMMANDS: Command[] = [
     label: "Table: show or hide sub-items",
     words: "database nested children tree parent rows",
     when: onTable,
+    why: TABLE_FIRST,
     run: () => {
       const b = bar();
       if (b) b.onChange(flag(b.view, "sub_items", b.view.sub_items !== true));
     },
   },
-  { id: "table-expand-all", label: "Table: expand all sub-items", words: "database open nested children", when: () => Boolean(bar()?.expandAll) && onTable(), run: () => bar()?.expandAll?.() },
-  { id: "table-collapse-all", label: "Table: collapse all sub-items", words: "database close shut nested children", when: () => Boolean(bar()?.collapseAll) && onTable(), run: () => bar()?.collapseAll?.() },
+  { id: "table-expand-all", label: "Table: expand all sub-items", words: "database open nested children", when: () => Boolean(bar()?.expandAll) && onTable(), why: TABLE_FIRST, run: () => bar()?.expandAll?.() },
+  { id: "table-collapse-all", label: "Table: collapse all sub-items", words: "database close shut nested children", when: () => Boolean(bar()?.collapseAll) && onTable(), why: TABLE_FIRST, run: () => bar()?.collapseAll?.() },
   {
     id: "table-group-none",
     label: "Table: remove grouping",
     words: "database ungroup group by none",
     when: () => onTable() && typeof bar()?.view.group_by === "string" && bar()?.view.group_by !== "",
+    why: "No grouped table is open",
     run: () => {
       const b = bar();
       if (b) void import("./views/table/group").then((m) => b.onChange(m.withGroup(b.view, null)));
@@ -57,18 +62,20 @@ export const DATABASE_COMMANDS: Command[] = [
     label: "Table: select all rows",
     words: "database pick every bulk",
     when: () => inFront("table") !== null,
+    why: TABLE_FIRST,
     run: () => inFront("table")?.selectAll(),
   },
-  { id: "table-select-group", label: "Table: select every row of this group", words: "database pick grouped bulk", when: () => Boolean(inFront("table")?.selectGroup), run: () => inFront("table")?.selectGroup?.() },
-  { id: "table-row-up", label: "Table: move the row up", words: "database order earlier higher reorder", when: () => Boolean(inFront("table")?.moveRow), run: () => inFront("table")?.moveRow?.(-1) },
-  { id: "table-row-down", label: "Table: move the row down", words: "database order later lower reorder", when: () => Boolean(inFront("table")?.moveRow), run: () => inFront("table")?.moveRow?.(1) },
-  { id: "timeline-today", label: "Timeline: go to today", words: "database centre scroll now date", when: () => inFront("timeline") !== null, run: () => inFront("timeline")?.today() },
+  { id: "table-select-group", label: "Table: select every row of this group", words: "database pick grouped bulk", when: () => Boolean(inFront("table")?.selectGroup), why: TABLE_FIRST, run: () => inFront("table")?.selectGroup?.() },
+  { id: "table-row-up", label: "Table: move the row up", words: "database order earlier higher reorder", when: () => Boolean(inFront("table")?.moveRow), why: TABLE_FIRST, run: () => inFront("table")?.moveRow?.(-1) },
+  { id: "table-row-down", label: "Table: move the row down", words: "database order later lower reorder", when: () => Boolean(inFront("table")?.moveRow), why: TABLE_FIRST, run: () => inFront("table")?.moveRow?.(1) },
+  { id: "timeline-today", label: "Timeline: go to today", words: "database centre scroll now date", when: () => inFront("timeline") !== null, why: "Open a database on its timeline first", run: () => inFront("timeline")?.today() },
   ...(["week", "month", "quarter"] as const).map(
     (scale): Command => ({
       id: `timeline-scale-${scale}`,
       label: `Timeline: show by ${scale}`,
       words: "database zoom scale span days",
       when: () => inFront("timeline") !== null,
+      why: "Open a database on its timeline first",
       run: () => inFront("timeline")?.setScale(scale),
     }),
   ),

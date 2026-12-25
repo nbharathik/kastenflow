@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { Activity, lazy, Suspense, useEffect } from "react";
 
 import { loadNotePage } from "../features/workspace/page/LazyNotePage";
 import { usePlugins } from "../plugins/registry";
@@ -253,18 +253,21 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           ) : (
             <div className="relative flex min-h-0 flex-1" data-peek-closes>
               <Panes />
-              {stackOpen && !focusMode && (
-                <Suspense fallback={null}>
-                  <SideStack />
-                </Suspense>
-              )}
-              {panelsOpen && !focusMode && (
-                <ViewBoundary place="ai-panels">
+              {/* Out of sight in focus mode, and as they were after it. */}
+              <Activity mode={focusMode ? "hidden" : "visible"}>
+                {stackOpen && (
                   <Suspense fallback={null}>
-                    <AiPanels />
+                    <SideStack />
                   </Suspense>
-                </ViewBoundary>
-              )}
+                )}
+                {panelsOpen && (
+                  <ViewBoundary place="ai-panels">
+                    <Suspense fallback={null}>
+                      <AiPanels />
+                    </Suspense>
+                  </ViewBoundary>
+                )}
+              </Activity>
               <Suspense fallback={null}>
                 <ChatHost />
               </Suspense>

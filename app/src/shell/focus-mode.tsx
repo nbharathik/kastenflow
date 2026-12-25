@@ -24,7 +24,9 @@ interface Held {
   scrolled: number;
 }
 
-function held(pane: HTMLElement): Held {
+/** Null for a pane that is hidden: it has no place to keep. */
+function held(pane: HTMLElement): Held | null {
+  if (pane.style.display === "none") return null;
   const { left, right } = pane.getBoundingClientRect();
   const scroller = scrollerOf(pane);
   return { left, right, top: scroller?.getBoundingClientRect().top ?? 0, scrolled: scroller?.scrollTop ?? 0 };

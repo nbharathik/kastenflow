@@ -4,8 +4,10 @@
 
 import { EDITOR_SHORTCUTS } from "../workspace/overlays/commands";
 import type { Place } from "../workspace/layout";
+import { HELP as TRIAGE_KEYS } from "../inbox/triage-keys";
 import { BOARD_KEYS } from "./board-keys";
 import { KEY_SECTIONS, commandLabel, editorKeys } from "./catalog";
+import { GO_KEYS, GO_NAMES } from "./go-keys";
 import { formatBinding, isMac, type Keymap } from "./keymap";
 
 /** Keys as they are written, and what they do. */
@@ -28,7 +30,7 @@ export interface SheetSection {
   rows: SheetRow[];
 }
 
-export type Spot = "anywhere" | "text" | "list" | "board" | "deck" | "chat";
+export type Spot = "anywhere" | "text" | "list" | "board" | "deck" | "chat" | "calendar" | "triage";
 
 export interface SheetGroup {
   spot: Spot;
@@ -65,6 +67,21 @@ const LIST_LETTERS: KeyLine[] = [
   ["S D M T", "Set the status, the date, the place or a tag"],
 ];
 
+/** What the list of projects has besides. */
+const PROJECT_KEYS: KeyLine[] = [
+  ["C or N", "Name a new project"],
+  ["P", "Pin or unpin"],
+];
+
+const CALENDAR_KEYS: KeyLine[] = [
+  ["← →", "Earlier, later"],
+  ["T", "Today"],
+  ["M W A", "Month, week, agenda"],
+  ["H", "The hours of the week"],
+  ["Alt+← ↑ → ↓", "Move the chip in use by a day or a week"],
+  ["Alt+Shift+← →", "Move the end of its dates"],
+];
+
 const NAMES: Record<Spot, string> = {
   anywhere: "Anywhere",
   text: "In a text",
@@ -72,15 +89,23 @@ const NAMES: Record<Spot, string> = {
   board: "On a whiteboard",
   deck: "In a deck",
   chat: "In a chat",
+  calendar: "In the calendar",
+  triage: "In triage",
 };
 
 /** Where the keys that work in front come from. Null: the view has none of its own. */
-export function spotOf(place: Place): Spot | null {
+export function spotOf(place: Place, focus: Element | null = null): Spot | null {
+  // Beside the view: the chat, a page in a peek or on the side stack, the sidebar's tree.
+  if (focus?.closest(".kasten-chat-dock, .kasten-ai-panels")) return "chat";
+  if (focus?.closest(".kasten-peek-side, .kasten-stack")) return "text";
+  if (focus?.closest('nav[aria-label="Sidebar"] [role="tree"]')) return "list";
+  if (place.view === "calendar") return "calendar";
+  if (place.view === "inbox" && place.path === "triage") return "triage";
   if (place.view === "page" || place.view === "journal") return "text";
   if (place.view === "boards") return place.path ? "board" : "list";
   if (place.view === "slides") return place.path ? "deck" : "list";
   if (place.view === "chat") return "chat";
-  return ["inbox", "library", "tasks", "trash", "tags", "highlights", "collections", "projects", "references", "reviews", "published"].includes(place.view) ? "list" : null;
+  return ["inbox", "library", "tasks", "trash", "tags", "overview", "highlights", "collections", "projects", "references", "reviews", "published"].includes(place.view) ? "list" : null;
 }
 
 // Not Cmd on a Mac, whose Cmd+Space is the system's.
@@ -95,27 +120,32 @@ interface SheetParts {
   letters: boolean;
   /** The Slides editor's keys, written for this system, once they are loaded. */
   deck: SheetSection[];
+  /** What had the focus when it was asked for. */
+  focus?: Element | null;
 }
 
-export function sheetGroups(place: Place, { keymap, overrides, letters, deck }: SheetParts): SheetGroup[] {
+export function sheetGroups(place: Place, { keymap, overrides, letters, deck, focus }: SheetParts): SheetGroup[] {
   const mac = isMac();
   const commands = KEY_SECTIONS.map(({ title, ids }): SheetSection => ({
     title: title === "Anywhere" ? "The app" : title,
     rows: ids.filter((id) => keymap[id]?.length).map((id) => ({ keys: keymap[id]!.map((k) => formatBinding(k, mac)).join(" or "), does: commandLabel(id), changed: id in overrides })),
   }));
   commands[1]!.rows.push(...lines(CLICKS));
+  if (letters) commands.splice(3, 0, { title: "G, then a letter", rows: GO_KEYS.map(([letter, id]) => ({ keys: `G ${letter}`, does: GO_NAMES[id]! })) });
   if (letters) commands[0]!.rows.push({ keys: "?", does: "This list, when not in a text" });
   const chat = EDITOR_SHORTCUTS.filter((s) => s.title === "Chat");
   const sections: Record<Spot, SheetSection[]> = {
     anywhere: commands,
     text: EDITOR_SHORTCUTS.filter((s) => s.title !== "Chat").map(table),
-    list: [{ title: "Move and pick", rows: lines(LISTS) }, ...(letters ? [{ title: "Letters", rows: lines(LIST_LETTERS) }] : [])],
+    list: [{ title: "Move and pick", rows: lines(LISTS) }, ...(letters ? [{ title: "Letters", rows: lines(LIST_LETTERS) }] : []), ...(letters && place.view === "projects" ? [{ title: "Projects", rows: lines(PROJECT_KEYS) }] : [])],
     board: BOARD_KEYS.map(table),
     deck,
     chat: chat.map(({ rows }) => table({ title: "Message box", rows })),
+    calendar: [{ title: "Calendar", rows: lines(CALENDAR_KEYS) }],
+    triage: [{ title: "The card in front", rows: TRIAGE_KEYS.map(([keys, what]) => ({ keys: keys.replaceAll(" ", ", "), does: what.charAt(0).toUpperCase() + what.slice(1) })) }],
   };
-  const front = spotOf(place);
-  const order: Spot[] = ["anywhere", "text", "list", "board", "deck", "chat"];
+  const front = spotOf(place, focus);
+  const order: Spot[] = ["anywhere", "text", "list", "board", "deck", "chat", "calendar", "triage"];
   return order
     .sort((a, b) => Number(b === front) - Number(a === front))
     .map((spot) => ({

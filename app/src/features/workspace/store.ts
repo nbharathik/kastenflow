@@ -24,10 +24,12 @@ import { derive, layoutSlice, readLayout } from "./store-layout";
 import { noteActions } from "./store-notes";
 import * as tabs from "./tabs";
 import { findByTitle, noteAt } from "./tree";
+import { forgetTyped } from "./page/typed-spots";
 import { forgetSteps, offered, type Say } from "./undo";
 import { keepYesterday } from "./earlier";
 import { openVaultWindow, ownShare, readLists } from "./vault-window";
 import { withDrafts } from "./with-drafts";
+import { withMarks } from "./with-marks";
 import { withSaves } from "./with-saves";
 
 export type { Place, ViewId } from "./tabs";
@@ -114,9 +116,10 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
       // New pages are drafts until written in: the client makes them then,
       // and the tabs follow each to its page. What waits in an open page is
       // saved before anything else changes, moves or hands it on.
-      const client = vault ? withSaves(withDrafts(vault, { onMade: (draft, note) => void get().renamed(draft, { note, relinked: [] }) })) : null;
+      const client = vault ? withMarks(withSaves(withDrafts(vault, { onMade: (draft, note) => void get().renamed(draft, { note, relinked: [] }) }))) : null;
       // What could be undone belongs to the vault that was open.
       forgetSteps();
+      forgetTyped();
       set({ client, problem: problem ?? null, choosing: Boolean(choose), ready: false });
       const { kept, fresh } = client ? openVaultWindow(client.label) : { kept: null, fresh: false };
       if (kept) {

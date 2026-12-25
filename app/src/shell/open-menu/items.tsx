@@ -2,6 +2,7 @@
 // rows put these ahead of their own (Rename, Move to, …), every other
 // surface shows just these.
 
+import { editorKeys } from "../../features/shortcuts/editor-keys";
 import { linkFor } from "../../features/workspace/links";
 import { useWorkspace } from "../../features/workspace/store";
 import { noteAt } from "../../features/workspace/tree";
@@ -43,8 +44,8 @@ export function openItems(target: OpenTarget): (MenuItem | "divider")[] {
   const peeks = Boolean(path) && !isDeckTarget(target) && !path!.startsWith("#");
   return [
     { label: "Open", icon: icon("open"), onSelect: () => openAs(target, "here") },
-    { label: "Open in new tab", icon: icon("external"), hint: "Ctrl+click", onSelect: () => openAs(target, "tab") },
-    { label: "Open to the right", icon: icon("split"), hint: "Ctrl+Alt+click", onSelect: () => openAs(target, "right") },
+    { label: "Open in new tab", icon: icon("external"), hint: editorKeys("Ctrl+click"), onSelect: () => openAs(target, "tab") },
+    { label: "Open to the right", icon: icon("split"), hint: editorKeys("Ctrl+Alt+click"), onSelect: () => openAs(target, "right") },
     ...(peeks
       ? [
           { label: "Open in side peek", icon: icon("peek-side"), onSelect: () => openAs(target, "peek-side") },
@@ -52,7 +53,7 @@ export function openItems(target: OpenTarget): (MenuItem | "divider")[] {
         ]
       : []),
     // The stack holds pages: a view has none to put there.
-    ...(path ? [{ label: "Open in side stack", icon: icon("stack"), hint: "Shift+click", onSelect: () => openAs(target, "stack") }] : []),
+    ...(path ? [{ label: "Open in side stack", icon: icon("stack"), hint: editorKeys("Shift+click"), onSelect: () => openAs(target, "stack") }] : []),
     ...(linkText(target) !== null ? ["divider" as const, { label: "Copy link", icon: icon("link"), onSelect: () => copyLink(target) }] : []),
   ];
 }

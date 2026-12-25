@@ -30,9 +30,11 @@ export function ShortcutsHelp() {
   const overrides = useKeys((s) => s.overrides);
   const letters = usePrefs((s) => s.singleKeys);
   const place = useWorkspace((s) => s.place);
+  // Read before the sheet takes the focus: the keys of the part in use come first.
+  const [focus] = useState(() => document.activeElement);
   const [query, setQuery] = useState("");
   const [deck, setDeck] = useState<SheetSection[]>([]);
-  const wantsDeck = spotOf(place) === "deck" || query.trim() !== "";
+  const wantsDeck = spotOf(place, focus) === "deck" || query.trim() !== "";
   useEffect(() => {
     if (!wantsDeck) return;
     let here = true;
@@ -43,7 +45,7 @@ export function ShortcutsHelp() {
     };
   }, [wantsDeck]);
 
-  const groups = useMemo(() => sheetGroups(place, { keymap, overrides, letters, deck }), [place, keymap, overrides, letters, deck]);
+  const groups = useMemo(() => sheetGroups(place, { keymap, overrides, letters, deck, focus }), [place, keymap, overrides, letters, deck, focus]);
   const shown = useMemo(() => searchSheet(groups, query), [groups, query]);
   const close = () => useShell.getState().setShortcuts(false);
   return (

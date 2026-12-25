@@ -15,7 +15,9 @@ import { MenuItems } from "./MenuRows";
 
 interface Props {
   label: string;
-  items: MenuEntry[];
+  /** The entries; or, for a list with keys of its own (a list to choose from, with a field over it), `children` in their place. */
+  items?: MenuEntry[];
+  children?: ReactNode;
   /** Beside the button in `anchor`, on this side of it, or at a point. */
   at: "left" | "right" | { x: number; y: number };
   /** The button that opens it: its clicks are left to it, and the focus goes back there. */
@@ -31,10 +33,10 @@ interface Props {
  * or pane cuts it off, inside the window and no taller than the room there is.
  * The arrows, Home, End and letters go to its entries, Tab goes on from where
  * it was opened, Escape or a press outside closes it. */
-export function FloatingMenu({ label, items, at, anchor, firstFocused, onClose, header }: Props) {
+export function FloatingMenu({ label, items, at, anchor, firstFocused, onClose, header, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [spot, setSpot] = useState<MenuSpot | null>(null);
-  const menu = () => box.current?.querySelector<HTMLElement>('[role="menu"]') ?? null;
+  const menu = () => box.current?.querySelector<HTMLElement>(".kasten-popup") ?? null;
   // Over a browser tab's page it would be hidden behind it.
   useOccludes(true, () => (menu() ? boxOf(menu()!.getBoundingClientRect()) : null));
 
@@ -78,8 +80,8 @@ export function FloatingMenu({ label, items, at, anchor, firstFocused, onClose, 
 
   const onKeyDown = (event: KeyboardEvent) => {
     // Tab closes the menu, which gives the focus back first: Tab then goes on from there.
-    if (event.key === "Tab") onClose();
-    else if (!moveInMenu(event, menu())) typeInMenu(event, menu());
+    if (items && event.key === "Tab") onClose();
+    else if (items && !moveInMenu(event, menu())) typeInMenu(event, menu());
     // The row a menu was opened from has keys of its own; the window's shortcuts still hear theirs.
     if (!event.ctrlKey && !event.metaKey && !event.altKey && !/^F\d+$/.test(event.key)) event.stopPropagation();
   };
@@ -91,11 +93,11 @@ export function FloatingMenu({ label, items, at, anchor, firstFocused, onClose, 
       className="fixed z-(--z-popover)"
       style={spot ? { left: spot.left, top: spot.top } : { left: 0, top: 0, opacity: 0 }}
       onKeyDown={onKeyDown}
-      onContextMenu={(event) => event.preventDefault()}
+      onContextMenu={(event) => items && event.preventDefault()}
     >
-      <Popup label={label} role="menu" anchor={anchor} firstFocused={firstFocused} onClose={onClose} className="kasten-menu-box" style={{ maxHeight: spot?.maxHeight }}>
+      <Popup label={label} role={items ? "menu" : "dialog"} anchor={anchor} firstFocused={firstFocused} onClose={onClose} className={items ? "kasten-menu-box" : "kasten-menu-list"} style={{ maxHeight: spot?.maxHeight }}>
         {header}
-        <MenuItems items={items} onPick={onClose} />
+        {items ? <MenuItems items={items} onPick={onClose} /> : children}
       </Popup>
     </div>,
     document.body,

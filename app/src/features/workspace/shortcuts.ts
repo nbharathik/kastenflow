@@ -6,13 +6,16 @@ import { useEffect } from "react";
 
 import { useShell } from "../../lib/store";
 import { chatShortcut } from "../chat/focus";
+import { startsGoing, waitForLetter } from "../shortcuts/go-to";
 import { bindingOf, isMac } from "../shortcuts/keymap";
 import { useKeys } from "../shortcuts/store";
 import { usePlugins } from "../../plugins/registry";
 import { toggleFoldOfOpenPage } from "./page/properties-fold";
+import { goToLastTyped, hearTyping } from "./last-typed";
 import { endStepping, isStepping, stepBack, stepForward, stepsBlocked } from "./step";
 import { goToPart } from "../../shell/parts";
 import { missing } from "./overlays/needs";
+import { cycleTab } from "./overlays/window-actions";
 import { usePrefs } from "./prefs";
 import { useWorkspace } from "./store";
 import { redoNewest, undoNewest } from "./undo";
@@ -28,8 +31,9 @@ const KEY_ACTIONS: Record<string, () => void> = {
   shortcuts: () => useShell.getState().setShortcuts(!useShell.getState().shortcutsOpen),
   back: stepBack,
   forward: stepForward,
-  "next-tab": () => useWorkspace.getState().cycleTab(1),
-  "prev-tab": () => useWorkspace.getState().cycleTab(-1),
+  "last-typed": goToLastTyped,
+  "next-tab": () => cycleTab(1),
+  "prev-tab": () => cycleTab(-1),
   "toggle-properties": toggleFoldOfOpenPage,
   undo: () => void undoNewest(),
   redo: () => void redoNewest(),
@@ -97,8 +101,27 @@ export function runFor(id: string): (() => void) | null {
       },
     ]),
   );
-  return commands.get(id) ?? null;
+  // Some commands come with what is in front (a table's groups), after the list was made.
+  if (!commands.has(id) && loaded.allCommands().some((c) => c.id === id)) {
+    commands = null;
+    return runFor(id);
+  }
+  return commands.get(id) ?? GONE;
 }
+
+/** A key set for a command that is not there: its plugin is off, or what it works on is not open. */
+const GONE = () => useWorkspace.getState().toast("The command of this key is not available here. Its plugin may be off");
+
+const runCommand = (id: string) => runFor(id)?.();
+
+/** G on its own waits for a letter (features/shortcuts/go-to.ts), but not over a board or a deck, whose letters are their own. */
+function startsGo(event: KeyboardEvent): boolean {
+  if (!usePrefs.getState().singleKeys || !startsGoing(event)) return false;
+  const { place } = useWorkspace.getState();
+  return !(place.path && (place.view === "boards" || place.view === "slides") && event.target === document.body);
+}
+
+const startGo = () => waitForLetter(runCommand);
 
 /** The id of the command bound to a key. */
 function idFor(binding: string | null): string | undefined {
@@ -122,6 +145,7 @@ export function actionFor(event: KeyboardEvent): (() => void) | null {
   const shell = useShell.getState();
   if (event.key === "Escape" && shell.focusMode && !document.querySelector('[aria-modal="true"]')) return shell.toggleFocus;
   if (asksForKeys(event)) return KEY_ACTIONS.shortcuts!;
+  if (startsGo(event)) return startGo;
   const mac = isMac();
   const binding = bindingOf(event, mac);
   const id = idFor(binding);
@@ -170,6 +194,7 @@ export function useGlobalShortcuts(): void {
     window.addEventListener("keydown", stepAgain, true);
     window.addEventListener("pointerdown", endStepping, true);
     window.addEventListener("keydown", onKey);
+    document.addEventListener("input", hearTyping, true);
     // The commands load once the window is quiet, so the first key finds them
     // (not in development or tests: Vite compiles each file as it is asked for, and a key loads them anyway).
     const early = !import.meta.env.DEV && import.meta.env.MODE !== "test";
@@ -179,6 +204,7 @@ export function useGlobalShortcuts(): void {
       window.removeEventListener("keydown", stepAgain, true);
       window.removeEventListener("pointerdown", endStepping, true);
       window.removeEventListener("keydown", onKey);
+      document.removeEventListener("input", hearTyping, true);
       if (idle !== null) cancelIdleCallback(idle);
       if (timer !== null) clearTimeout(timer);
       stop();

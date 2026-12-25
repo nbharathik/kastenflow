@@ -25,6 +25,7 @@ export const BOARD_COMMANDS: Command[] = [
     label: "Board: focus mode",
     words: "whiteboard hide bars toolbar chrome minimal quiet distraction free canvas only",
     when: onBoard,
+    why: "Open a whiteboard first",
     run: withBoard(async (board) => (await import("./canvas/state/focus")).toggleFocus(board)),
   },
   {
@@ -32,6 +33,7 @@ export const BOARD_COMMANDS: Command[] = [
     label: "Board: present its sections",
     words: "whiteboard slides talk fullscreen show slideshow",
     when: onBoard,
+    why: "Open a whiteboard first",
     run: withBoard(async (board) => (await import("./canvas/state/present")).present(board)),
   },
   {
@@ -39,6 +41,7 @@ export const BOARD_COMMANDS: Command[] = [
     label: "Board: copy as an outline",
     words: "whiteboard export markdown text clipboard sections list",
     when: onBoard,
+    why: "Open a whiteboard first",
     run: withBoard(async (board) => (await import("./canvas/state/export")).copyOutline(board)),
   },
   {

@@ -9,6 +9,7 @@ import { keepPane, keepYesterday } from "./earlier";
 import { settleStats } from "./note-stats";
 import { openKind, opensBesideStack } from "./open-kind";
 import { followLeft, startAnew } from "./page/left-at";
+import { followTyped } from "./page/typed-spots";
 import { forgetPlaceState, placeIn } from "./place-state";
 import { usePrefs } from "./prefs";
 import { moveTabTo, splitOff } from "./tab-moves";
@@ -257,6 +258,7 @@ export function layoutSlice(set: Set, get: Get) {
         }
         if (layout !== get().layout) apply(layout);
         followLeft(moves);
+        followTyped(moves);
         const stack = get().stack.map((p) => moves.get(p) ?? p);
         if (stack.some((p, i) => p !== get().stack[i])) stackChange(stack, get().stackOpen);
         const peek = usePeek.getState().peek;
