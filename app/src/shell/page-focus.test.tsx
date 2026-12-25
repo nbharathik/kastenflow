@@ -68,6 +68,19 @@ it("goes on to the page a link led to, though the link had the focus", async () 
   expect(at()).toBe("b");
 });
 
+it("goes on into a page from the box of the view it was opened from", async () => {
+  const { rerender, container } = render(<Pane place="tasks" shown={null} />);
+  const box = container.lastElementChild as HTMLElement;
+  box.tabIndex = -1;
+  box.dataset.focusRests = "";
+  box.focus();
+  rerender(<Pane place="b" shown={null} />);
+  await frame();
+  rerender(<Pane place="b" shown="b" />);
+  await frame();
+  expect(at()).toBe("b");
+});
+
 it("takes a page that is there at once for the new one", async () => {
   const { rerender, container } = render(<Pane place="a" shown="a" />);
   container.querySelector("a")!.focus();

@@ -14,7 +14,7 @@ import { isDraft } from "../features/workspace/drafts";
 import { iconOf, titleOf } from "../features/workspace/names";
 import { howFrom, useWorkspace } from "../features/workspace/store";
 import type { Place, ViewId } from "../features/workspace/tabs";
-import { ancestors, inboxCards, noteAt, projects } from "../features/workspace/tree";
+import { ancestors, inboxCards, inOtherFolder, noteAt, projects } from "../features/workspace/tree";
 import { useSmartPage } from "../features/pages/present/actions";
 import { longDay } from "../lib/dates";
 import { useToday } from "../lib/use-today";
@@ -78,11 +78,19 @@ function homeOf(notes: readonly NoteMeta[], note: NoteMeta): ViewId {
   return inboxCards(notes).some((n) => n.path === note.path) ? "inbox" : "library";
 }
 
+/** That view as a part of the way to `note`. A page of no project says where the sidebar shows it: in Pages, or in a folder of the person's own. */
+function homeCrumb(notes: readonly NoteMeta[], note: NoteMeta): PaneCrumb {
+  const home = viewCrumb(homeOf(notes, note));
+  if (home.id !== "view:library") return home;
+  if (inOtherFolder(note.path)) return { ...home, label: note.path.slice(0, note.path.lastIndexOf("/")), icon: <IconOrEmoji icon={lineIcon("folder-open")} /> };
+  return note.kind === "page" ? { ...home, label: "Pages", icon: <IconOrEmoji icon={lineIcon("page")} /> } : home;
+}
+
 /** The way down to a page: its project and the pages above it, or the view it is found in. */
 export function pagePath(notes: readonly NoteMeta[], note: NoteMeta, titleAway: boolean): PaneCrumb[] {
   const project = note.kind !== "project" && note.project ? projects(notes).find((p) => p.project === note.project) : undefined;
   const above = [...(project ? [project] : []), ...ancestors(notes, note).filter((a) => a.path !== project?.path)];
-  const way = above.length > 0 ? above.map((n) => noteCrumb(notes, n)) : [viewCrumb(homeOf(notes, note))];
+  const way = above.length > 0 ? above.map((n) => noteCrumb(notes, n)) : [homeCrumb(notes, note)];
   return [...way, { ...noteCrumb(notes, note), onOpen: undefined, away: !titleAway }];
 }
 

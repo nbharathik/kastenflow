@@ -61,6 +61,11 @@ export function setOpen(key: string, open: boolean): void {
   keep(next);
 }
 
+/** Opens the row of a page something was put in, unless the person folded it. */
+export function showInside(path: string): void {
+  if (!get().closed.has(path)) setOpen(path, true);
+}
+
 /** Keeps a row open under its new path after its page was renamed or moved. */
 export function followOpenRow(from: string, to: string): void {
   const { expanded, closed } = get();
