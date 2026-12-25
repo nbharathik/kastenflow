@@ -5,6 +5,7 @@
 // changes the page's Markdown.
 
 import type { DraftRule } from "./draft-rule";
+import type { NoteFile } from "./types";
 
 /** Where a comment sits: a section (its title, and which section of that title, from 1) and optionally the words it is about. */
 export interface CommentAnchor {
@@ -60,6 +61,21 @@ export interface TextHighlight {
   color: string;
   comment: string | null;
   created: string | null;
+  /** The id of its highlight card, once made. */
+  cardId?: string | null;
+  /** The path of its card, while that note exists. */
+  card?: string | null;
+}
+
+/** A page kept from the web with the highlights made on it. */
+export interface PageHighlights {
+  path: string;
+  title: string;
+  /** The address it was kept from. */
+  url: string | null;
+  highlights: TextHighlight[];
+  /** Why its highlights file cannot be read. */
+  problem: string | null;
 }
 
 export interface NewTextHighlight {
@@ -96,6 +112,12 @@ export interface AnnotationOps {
   moveTextHighlight(note: string, id: string, anchor: TextAnchor): Promise<TextHighlight>;
   /** Takes a highlight off the page; history keeps it. */
   removeTextHighlight(note: string, id: string): Promise<void>;
+  /** Puts a highlight just removed back as it was, with its id, comment and card. */
+  putBackTextHighlight(note: string, highlight: TextHighlight): Promise<void>;
+  /** Every page that has highlights, by title. */
+  allTextHighlights(): Promise<PageHighlights[]>;
+  /** The highlight's card, made on first asking in the Inbox. `date` is the local day. */
+  textHighlightCard(note: string, id: string, date: string): Promise<NoteFile>;
 }
 
 /** What a call about a draft does, for each call of `AnnotationOps`. A draft has no page yet, so it has no annotations: they are empty, and writing one makes the page first. */
@@ -109,4 +131,7 @@ export const ANNOTATION_RULES = {
   editTextHighlight: "make",
   moveTextHighlight: "make",
   removeTextHighlight: "make",
+  putBackTextHighlight: "make",
+  allTextHighlights: "pass",
+  textHighlightCard: "make",
 } as const satisfies Record<keyof AnnotationOps, DraftRule>;
