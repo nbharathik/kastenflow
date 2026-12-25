@@ -157,6 +157,7 @@ describe("the top of the board", () => {
       "Mind mapfrom connected cards",
       "Find on this boardCtrl+F",
       "Focus mode\\",
+      "Rename…",
       "Export as an outlineas Markdown",
       "Board keys?",
       "Whiteboard settings",

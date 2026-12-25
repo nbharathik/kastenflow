@@ -306,10 +306,12 @@ impl Writer<'_> {
             "del" | "s" | "strike" => wrap("~~"),
             "code" | "kbd" => code_span(&one_line(&e.text())),
             "img" => {
-                let src = e.attr("src").or_else(|| e.attr("data-src")).unwrap_or("");
-                let Some(src) = Some(src.trim())
+                // A picture that loads late has a stand-in (`data:`) in its `src`.
+                let Some(src) = ["src", "data-src"]
+                    .iter()
+                    .filter_map(|name| e.attr(name).map(str::trim))
                     .filter(|s| !s.is_empty())
-                    .and_then(|s| target(self.base, s))
+                    .find_map(|s| target(self.base, s))
                 else {
                     return String::new();
                 };

@@ -12,6 +12,7 @@ change is saved in the vault's history.
 - [Projects](#projects)
 - [Slides](#slides)
 - [Diagrams](#diagrams)
+- [Reading PDFs and saved pages](#reading-pdfs-and-saved-pages)
 - [References and papers](#references-and-papers)
 - [Templates and starter kits](#templates-and-starter-kits)
 - [AI in KastenFlow](#ai-in-kastenflow)
@@ -117,7 +118,7 @@ again on the new computer. More ways to back up are under
 - Each vault has its own tabs, favourites, recent pages and tab sets. Open another vault and come back, and the window is as you left it. How the app looks is the same in all of them.
 
 **Plan.**
-- Home is one short screen. At the top, the capture field (Enter keeps a thought in the Inbox; start with `/` to pick an action instead) and **+ New** for a page, quick note, journal, template, deck, whiteboard or diagram. Below it, **Recent** lists what you opened and changed last, with chips for Pages, Cards, Boards, Decks, Diagrams and Captures, a project list and a field that narrows the list as you type (`/` goes to it; the arrows move, Enter opens, Ctrl+Enter opens to the right). What you chose is remembered. Beside it: today's events and to-dos with times, the first few to-dos with a field to add one, and the Inbox with **Triage**. The customize button turns on more (projects, pages, the week, the journal, whiteboards, decks), drag to put them in order, and **Reset to the simple layout** brings the usual set back.
+- Home is one short screen. At the top, the capture field (Enter keeps a thought in the Inbox; start with `/` to pick an action instead) and **+ New** for a page, quick note, journal, template, deck, whiteboard or diagram. Below it, **Recent** lists what you opened and changed last, with chips for Pages, Cards, Boards, Decks, Diagrams and Captures, a project list and a field that narrows the list as you type (`/` goes to it; the arrows move, Enter opens, Ctrl+Enter opens to the right). What you chose is remembered. Beside it: today's events and to-dos with times, the first few to-dos with a field to add one, the Inbox with **Triage**, and one page or highlight **From earlier**. The customize button turns on more (projects, pages, the week, the journal, whiteboards, decks), drag to put them in order, and **Reset to the simple layout** brings the usual set back.
 - Every project page opens with its own home: a summary, a quick note, its pages, its whiteboards, to-dos and what changed lately. A kanban of its tasks and more sections are there to turn on.
 - Tasks gathers every to-do from every page. Filter them by place, day and status, group them by project, or work them on a board. Click a to-do's day to change it. End a to-do with "every monday", "every 2 weeks" or "every month on the 1st" and ticking it writes the next one.
 - Wherever a day goes, type it as you would say it: "2 oct", "tomorrow", "next friday", "in 3 weeks", "24.12." or "24/12/2026" in the order you are used to. What was understood shows below before you press Enter, ↓ goes into the small calendar there, and Esc leaves everything as it was. Text that is no day is not saved: the field keeps it, marked in red, and says so. A day typed over one with a time keeps the time. In the Library's date filters "1 sep" is the last 1 September, as they are about when a page was made.
@@ -132,6 +133,7 @@ again on the new computer. More ways to back up are under
 - Keys make things, the right button pans, and a mind-map mode grows ideas as a tree.
 - A board keeps quiet while you work: choosing something shows one small colour dot (press it for the colours, or use the keys 1 to 9), the tools are a slim strip on the left that rests faintly until the pointer comes, and `\` hides every bar. A double-click on empty space makes a card or a sticky, as you chose; **More** at the top right holds layout, brainstorm, find and the rest.
 - **Ctrl+Z** takes back your own steps on a board. What an agent or another app changed since stays as it is, and a notice names it.
+- **Rename…**, **Duplicate**, **Move to project** and **Move to Trash** are in a board's menu in Whiteboards (••• or a right-click) and under the title of the open board. Links, embeds, cards on other boards, favourites and open tabs follow a board that is renamed or moved, and the notice has **Undo**.
 - A card on two boards is the same note on both.
 - Diagrams are flowcharts, architecture and sketches drawn in an editor of their own, shown as pictures in pages, slides and whiteboards. See [Diagrams](#diagrams).
 
@@ -150,11 +152,17 @@ again on the new computer. More ways to back up are under
 - **Collections** keep a search under a name, in the `views` folder. In the Card Library, search or filter and choose **Save as collection**, or open **Collections** (**Go to Collections** in the palette, or **All views** at the foot of the sidebar) and start from an example (Unprocessed captures, Captured this week, Recently changed research, Experiments needing review). A collection looks its notes up again each time it opens, so it follows your notes; "last 30 days" stays the last 30 days. Choose a note to preview it beside the list, tick several to open them in tabs, add them to a whiteboard or add them to the AI context, and pin a collection to Home or to a project's overview from its ••• menu.
 - **Tab sets** (the layers button at the end of a pane's tabs, which shows when you point there or press Tab, or **Tab sets…** in the palette) save the tabs that are open under a name and bring them back together. **Save layout too** keeps every pane, the sidebar and the right panel; **Link to project** puts **Resume workspace** on that project's card and overview. Saving under a name that is taken replaces that set, and **Forget** removes one: both say so, with **Undo**. Opening a set never closes what is open, a page that was moved is found again, a page that is gone is named, and a web page loads only when you open its tab. **Earlier**, below the sets, keeps the tabs of a pane you closed, of a layout you replaced and of the days before, for seven days.
 - The Graph (+ in the tab bar, or **Open graph** in the palette) draws the links between your pages, whiteboards and decks, and shows a link to a page that does not exist yet as a faint ghost. Click a node to open it beside the graph (Ctrl for a tab, Alt for a split, Shift to stack), double-click empty space or click a ghost to make that page, and drag a node onto empty space to make a page linked from it. Scope it to the whole vault, one project, or the pages around one page, and filter by orphans, ghosts, kind or tag. **Graph around this page** and the Links tab's small graph show a page's neighbours.
-- **Reviews** (**Daily review** and **Weekly review** in the palette, or Reviews in **All views** at the foot of the sidebar) show what waits: captures to triage, what is overdue and due, projects whose review day has come, decisions (pages tagged `#decision`), finished task notes and a few highlights to revisit. Opening one changes nothing. **Mark the review done** only notes the day in this window, and **Save as note** writes an ordinary page, only when you press it. A review you did not do is a date ("No weekly review since Oct 2"), never an error. Settings → Calendar → Reviews can turn on a quiet reminder banner on Home (off until you do). On a project's overview and in a project card's menu, **Review** pins the task it does next, marks it reviewed (and when to review it again) and writes a dated update.
+- **Reviews** look back for you. **Daily review** covers today, **Weekly review** the last seven days with today the last, and **Review what changed…** in a project's **Review** menu everything in that project since you last marked it reviewed (a week, if you never did). Open the first two from the palette, or from Reviews in **All views** at the foot of the sidebar.
+  - A review opens filled in, from the vault's own history and files: the pages written and changed, journal days, to-dos ticked, projects that moved on, and what agents changed. Below that are the open ends: to-dos whose day has passed, the Inbox's count, and pages begun and left. **Ahead** has what is due next, decisions (pages tagged `#decision`) and a few highlights to revisit. At most three plain questions follow, for you to answer or leave.
+  - Everything is kept at first: untick what you do not want, and **Save as note** writes it as an ordinary page. Opening a review changes nothing; a page is written only when you press the button. **Mark the review done** only notes the day: in this window, or for a project on its own page.
+  - It works without AI. **Write a summary** asks the assistant for a few sentences, only when you press it.
+  - A vault that keeps no history shows the pages by the days their files name, without ticked to-dos and without who changed them.
+  - A review you did not do is a date ("No weekly review since Oct 2"), never an error. Settings → Calendar → Reviews can turn on a quiet reminder banner on Home (off until you do).
+- **Old notes come back** in two quiet places. Under a page, **May belong here** names up to three pages that share its telling words and are not linked yet: click one to open it, **Link** to link it at the end of the page, under Related, or the cross (**Not this one**) to never be offered that pair again. The line stays away while you type. Settings → Pages → **Pages that may belong here** turns it off. On Home, **From earlier** shows one page, journal day or highlight a day: first those of this day in past years ("3 years ago today"), otherwise a page or highlight you have left alone for a month. It stays the same all day, **Another** shows the next one, and the customize button or Settings turns it off.
 - **Projects** (the grid button beside the sidebar's Projects heading, or **Go to Projects** in the palette) is one page of every project, as cards or a list, with each one's status, health, to-dos and next action. See [Projects](#projects).
 - A project's page has its tasks, a board, a timeline, its pages and the views you add as tabs in one row; see [A project's page](#projects).
 
-**Read.** Drop in a PDF to read and highlight it. Turn highlights into cards that link back to their page. Choose Clip in the reader's bar and drag a box around a figure to keep it, at 300 dpi, among the vault's images. The picture remembers its paper, page and box, and the paper's citation key if you give one, so a slide that shows it can cite the paper. On a page you kept from the web (a capture or a clipped article), select words and choose **Highlight the selected words** in the palette, or the colour bar that appears: the highlight is kept in a small file beside the page (`name.highlights.json`) and travels with it like a comment does. If the page's text changes so that the words cannot be found again for certain, the highlight is listed as detached rather than guessed at. Keep the papers you read in [References and papers](#references-and-papers) and compare them side by side.
+**Read.** Drop in a PDF to read and highlight it, and turn highlights into cards or a page of notes that link back to their place. [Reading PDFs and saved pages](#reading-pdfs-and-saved-pages) says what the reader can do. Choose **Clip a figure to the gallery** at the top of the reader and drag a box around a figure to keep it, at 300 dpi, among the vault's images. The picture remembers its paper, page and box, and the paper's citation key if you give one, so a slide that shows it can cite the paper. On a page you kept from the web (a capture or a clipped article), select words and choose **Highlight the selected words** in the palette, or the colour bar that appears: the highlight is kept in a small file beside the page (`name.highlights.json`) and travels with it like a comment does. If the page's text changes so that the words cannot be found again for certain, the highlight is listed as detached rather than guessed at. Keep the papers you read in [References and papers](#references-and-papers) and compare them side by side.
 
 **Work with AI.** Ask about a selection while you write, explain it, chat about the page you are on, or brainstorm on a board. See [AI in KastenFlow](#ai-in-kastenflow).
 
@@ -234,8 +242,8 @@ A project is a folder with its own page; see [Your vault](#your-vault). The **Pr
 
 **Updates and reviews.**
 - **New update** writes a dated page in the project from the *Project update* template (Progress, Decisions, Blockers, Next action), tagged `project-update`; the newest one is the project's last update.
-- The **Review** menu on the overview's header and on a hub card pins the project's **next action** (you choose among its `#task` notes, soonest due first), **marks it reviewed** (and when to look again; the card then shows "Reviewed" and the day, until the next review comes due), or writes a new update, which also marks it reviewed. A project whose review day has come shows a flag in the hub and in the weekly review.
-- **Daily review** and **Weekly review** gather these along with captures to triage and what is overdue; see [A tour of the app](#a-tour-of-the-app).
+- The **Review** menu on the overview's header and on a hub card pins the project's **next action** (you choose among its `#task` notes, soonest due first), **marks it reviewed** (and when to look again; the card then shows "Reviewed" and the day, until the next review comes due), or writes a new update, which also marks it reviewed. **Review what changed…** opens the project's own review: what was written, changed, ticked and moved on since the last one, by you or by an agent, with its open ends. A project whose review day has come shows a flag in the hub and in the weekly review.
+- **Daily review** and **Weekly review** look back over the whole vault in the same way; see [A tour of the app](#a-tour-of-the-app).
 
 **A project's page.** The row of tabs at the top is the same in every part of the project.
 
@@ -383,6 +391,37 @@ Diagrams are flowcharts, architecture drawings and sketches. Choose **Diagrams**
 - **In a slide.** **Insert → Image → Diagram…** chooses a diagram (or makes one) and puts its picture on the slide, as a PNG (drawn by the diagram editor, so it needs to be installed) kept with the deck's pictures so it works in PowerPoint and PDF. Select the picture and choose **Edit diagram** (the toolbar, or the right-click menu) to change the diagram over the slide; the slide's picture is replaced when you close the editor. The slide remembers which diagram the picture is of; a slide never holds the diagram itself.
 - **With AI agents.** Agents draw and change diagrams with typed steps rather than XML: `diagram_new` makes one from a description, a Mermaid flowchart (flowcharts only) or a template (three tiers, C4, event driven, CI/CD, network, sequence, ER and more) and lays it out; `diagram_describe` reads it; `diagram_edit` adds boxes and arrows, restyles, groups, moves and lays out; `diagram_lint` and `diagram_preview` check it; `diagram_find_shapes` looks up the editor's icons (AWS, Azure, Kubernetes, flowchart and more; Google Cloud's product icons are pictures in the editor, so that style draws plain boxes in a project and region); `diagram_export` keeps an SVG in `assets/` (it offers no PNG: the diagram editor makes those). Each style (architecture, C4, cloud, Kubernetes, flowchart, sequence, ER, mind map and network) comes with colours, sizes and an automatic layout that works to reduce crossings and keeps boxes on the grid. A step is applied to the diagram as it is when it runs, so what you drew meanwhile is kept, box for box. Agents can still read and write whole XML (`list_diagrams`, `get_diagram`, `create_diagram`, `update_diagram`). A change that takes a lot out of the drawing or moves most of its boxes, and any move to the trash, waits for your review. In a chat with changes held back for you, a diagram change is held back like any other and shows in the review before it is applied.
 - **With AI in the app.** The diagram editor's header has **Draw with AI**, which opens the chat about this diagram with "Change this diagram: " ready for you to finish (nothing is sent until you send it); **Check diagram**, which asks the chat at once to look for overlapping boxes, arrows that end nowhere or carry no label, things off the page, too many boxes, crossings, low contrast and unsafe links; and **Tidy**, a menu of the editor's own layouts (flow top to bottom or left to right, tree top to bottom or left to right, radial tree, organic; the tree layouts work only with nothing selected). **Draw with AI** is also in the Diagrams view and in **Insert → Image → Diagram…** on a slide. In the chat, **+ → A diagram…** attaches one, and `/` offers **Draw a diagram**, **Explain this diagram** (read only), **Tidy this diagram** and **Check this diagram**. The review of a held-back diagram change shows its picture before and after (**Show XML** shows the file); once you apply it, an open editor reloads, unless it holds work you have not saved, in which case it keeps your work and tells you once. Until the editor next draws it, a diagram an assistant changed shows KastenFlow's draft picture, in which a library icon is a labelled box.
+
+## Reading PDFs and saved pages
+
+**Moving about.** A PDF opens where you left it, and the place you read stays put when you zoom, resize the pane or hide a list. At the top of the reader are the page (click it to type another), the zoom, the contents, find and the highlights.
+
+| Keys | What they do |
+| --- | --- |
+| Space, Page Down, Home, End | Read on, to the start, to the end |
+| ← → | The page before, the next page |
+| Ctrl+F or / | Find; Enter and Shift+Enter go from match to match |
+| + − 0 | Larger, smaller, fit the width (also with Ctrl, or Ctrl and the wheel) |
+| N, Shift+N, Enter | The next highlight, the one before, open it |
+| V | Select without a mouse: the arrows move, with Shift they select more |
+| 1 to 5, C | Highlight what is selected in a colour, or with a comment |
+| O, H | Show or hide the contents, the highlights |
+| Alt+← | Back to where you were before a link, a chapter or a typed page |
+
+- **Contents** has the PDF's chapters, or all its pages small, with a dot where you highlighted. Links inside a PDF work; a web address opens as Settings → Browser says.
+- **Paper.** The menu at the right offers white, warm and dark paper. It changes only how the pages are drawn, never the file.
+- **A PDF with a password** asks for it. KastenFlow keeps the password only until you close the app.
+- **Marks from other PDF apps** are found as a PDF opens, and copied into your highlights if you say so. The PDF itself is never changed.
+- **Keep a PDF from the web.** When the browser tab or the extension shows a PDF, **Keep this PDF** puts it in your vault and opens it.
+
+**Highlights.** Select words and pick a colour. A passage may run over lines and pages. Click a highlight to change its colour, write a comment, make a card, copy its text or a link to it, or put it in a page. A comment you type is kept however you leave its box. Highlights work in the same way on a page you kept from the web.
+
+- **The Highlights page** lists them all, from PDFs and from saved pages. Filter them by colour, by kind, by one PDF or page, by project or tag, or by those without a card.
+- **Gather on a notes page** in a PDF's menu writes its highlights into an ordinary page, under the paper's own chapters, each with its comment and a link back. Used again, it adds only the new ones and leaves what you wrote alone.
+- The same menu renames a PDF (its file, its cards and the links to it follow), shows it in its folder, and moves it to the trash with its highlights. Undo brings both back.
+- If a PDF's highlights file cannot be read, for instance after two computers changed it at once, the reader says so, still opens the PDF and writes nothing to that file. **Vault health** in Settings → Privacy and safety names it too.
+
+**Pictures of saved pages** are kept in your vault with the page, up to a limit in number and size. Any other picture from the web shows as a card with its description: **Keep this picture** fetches it into your vault, **Open** shows it in the browser. Nothing is fetched before you click.
 
 ## References and papers
 
@@ -753,11 +792,11 @@ All, By site, This week, and **This project**. File a capture in a project with
 in the page.
 
 The **browser extension** for Chrome and Edge sends the page you are on, a selection,
-a link or a picture to KastenFlow. It is off until you turn it on in Settings →
+a link, a picture, an area of the page or a PDF to KastenFlow. It is off until you turn it on in Settings →
 Browser. What you send while KastenFlow is closed waits in the browser.
 
-- **Put it in the browser.** The `browser-extension` folder in KastenFlow's source
-  download has a README. In short: open `chrome://extensions` (or `edge://extensions`),
+- **Put it in the browser.** KastenFlow carries the extension and keeps its files up to
+  date: Settings → Browser → **Show extension folder** opens them. Open `chrome://extensions` (or `edge://extensions`),
   turn on Developer mode, choose **Load unpacked** and pick that folder. There is no
   store listing yet.
 - **Pair it once.** Settings → Browser → **Pair** shows a code of eight

@@ -169,6 +169,7 @@ export const PAGE_COMMANDS: Readonly<Record<string, Parity>> = {
   "agent-tint": "UI only: the way the page is shown",
   "page-comments": "tool exists: add_comment, list_comments, resolve_comment",
   "highlight-selection": "UI only: a person's own reading mark on a page kept from the web; add_comment with a quote points at words",
+  "open-highlight": "UI only: opens a popup on the page",
 };
 
 /** The block menu and the bar over a selected text (`menus/block-menu.ts`, `menus/toolbar.ts`), by label. */
