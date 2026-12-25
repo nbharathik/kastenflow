@@ -8,6 +8,7 @@ import type { RevealApi } from "reveal.js";
 import { type MutableRefObject, useEffect, useRef, useSyncExternalStore } from "react";
 
 import type { ImageUrl } from "../render/index.ts";
+import type { AnimationLink } from "./animation/channel.ts";
 import { PatchMaker } from "./deck-patch.ts";
 import type { InkStore } from "./ink/store.ts";
 import type { MediaLink } from "./media.ts";
@@ -37,13 +38,14 @@ export interface ShowSyncInput {
   applying: MutableRefObject<boolean>;
   media: MediaLink;
   ink: InkStore;
+  animations: AnimationLink;
   over: OverStore;
   /** The presenter's window took down a question. */
   onQuestion(text: string, slide: string | null): void;
   latest: MutableRefObject<{ onExit(): void; screens?: ShowScreens | undefined; look?: ((look: ShowLook) => void) | undefined; uncover(): boolean; store: PresentStore }>;
 }
 
-export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, since, applying, media, ink, over, onQuestion, latest }: ShowSyncInput): void {
+export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, since, applying, media, ink, animations, over, onQuestion, latest }: ShowSyncInput): void {
   const maker = useRef(new PatchMaker());
   // The deck as it is now, for a window that asks for it later.
   const current = useRef({ deck, imageUrl, note, onQuestion });
@@ -79,6 +81,7 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, sinc
         if (message.target === "swap") where?.swap();
         else where?.moveTo(message.target);
       } else if (message.type === "media") media.receive(message.media);
+      else if (message.type === "animation") animations.receive(message.word);
       else if (message.type === "ink") ink.receive(message.ink);
       else if (message.type === "pointer") ink.receiveLaser(message.at);
       // The presenter's mouse. The reveal.js element is asked for only when it is used.
@@ -112,7 +115,7 @@ export function useShowSync({ reveal, sync, deck, imageUrl, rehearse, note, sinc
       unwatch();
       stop();
     };
-  }, [reveal, sync, rehearse, since, applying, media, ink, over, latest]);
+  }, [reveal, sync, rehearse, since, applying, media, ink, animations, over, latest]);
 
   useEffect(() => {
     if (reveal && sync && note) sync.post({ type: "note", text: note });

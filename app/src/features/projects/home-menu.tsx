@@ -7,6 +7,7 @@ import type { MenuEntry } from "../../shell/menu-types";
 import { Icon } from "../../ui/Icon";
 import type { ProjectSmart } from "../smart/backend";
 import { projectChoice, setProjectSmart } from "../smart/availability";
+import { useStoryboard } from "../pages/present/storyboard/state";
 import { useWorkspace } from "../workspace/store";
 import { projectHome, type ProjectHomeSettings } from "./home";
 import { pageTemplateOf, setPageTemplate } from "./page-template";
@@ -32,6 +33,15 @@ export function saveSetupItem(project: string | null | undefined) {
     label: "Save as a setup…",
     icon: <Icon name="template" className="size-4" />,
     onSelect: () => askToSaveSetup(project ?? null),
+  };
+}
+
+/** "Make a talk from pages…": the project's pages and their sections are chosen, then the storyboard over them opens. */
+export function talkItem(project: NoteMeta) {
+  return {
+    label: "Make a talk from pages…",
+    icon: <Icon name="present" className="size-4" />,
+    onSelect: () => useStoryboard.getState().choose(project),
   };
 }
 

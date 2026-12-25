@@ -2,6 +2,7 @@
 // the page. Everything is text pasted into one script, so the page needs nothing from outside and runs from a file.
 
 import bootSource from "./html-boot.js?raw";
+import livingSource from "./html-living-boot.js?raw";
 import { inScript } from "./html-page.ts";
 import chromeSource from "../present/runtime/chrome.js?raw";
 import configSource from "../present/runtime/config.js?raw";
@@ -32,8 +33,8 @@ export function wrapReveal(source: string): string {
   return `(function () {\n${source.slice(0, exported.index)}\nreturn ${exported[1]};\n})()`;
 }
 
-/** The whole script, given reveal.js's source. */
-export function pageScript(revealSource: string): string {
+/** The whole script, given reveal.js's source. What plays animations is in it only for a deck that has living ones. */
+export function pageScript(revealSource: string, animations = false): string {
   return inScript(
     [
       '"use strict";',
@@ -49,6 +50,7 @@ export function pageScript(revealSource: string): string {
       `var keys = ${wrapModule(keysSource)};`,
       `var toolbar = ${wrapModule(toolbarSource)};`,
       `var chrome = ${wrapModule(chromeSource)};`,
+      ...(animations ? [`var living = ${wrapModule(livingSource)};`] : []),
       bootSource,
       "})();",
     ].join("\n"),
