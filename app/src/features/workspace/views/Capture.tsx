@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { isAddress } from "../../../lib/address";
+import { useDraft } from "../../../lib/use-draft";
 import { useWorkspace } from "../store";
 import { INBOX, type Target } from "../../../capture/targets";
 import { ThoughtRow } from "../../../capture/ThoughtRow";
@@ -19,7 +20,7 @@ const MAX_ROWS = 10;
  * body. A web address is clipped: the page's article becomes the note. A day,
  * a tag, a to-do and a project are read from the words, and shown under them. */
 export function Capture({ autoFocus = false, project = null, label = "Quick note", className = "mt-6" }: { autoFocus?: boolean; project?: string | null; label?: string; className?: string }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(project ? `project:${project}` : "inbox");
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const desktop = useWorkspace((s) => s.client?.kind === "vault");

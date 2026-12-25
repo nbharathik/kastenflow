@@ -8,6 +8,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ThoughtRow } from "../../capture/ThoughtRow";
 import { useThought } from "../../capture/use-thought";
 import { isAddress } from "../../lib/address";
+import { useDraft } from "../../lib/use-draft";
 import { Icon } from "../../ui/Icon";
 import { Kbd } from "../../ui/Kbd";
 import { editorKeys } from "../shortcuts/editor-keys";
@@ -18,8 +19,11 @@ import { matchingActions, slashActions, type HomeAction } from "./actions";
 /** The most lines the field grows to before it scrolls. */
 const MAX_ROWS = 6;
 
+/** Not the start of an action, which means nothing later. */
+const isNote = (text: string) => !text.startsWith("/");
+
 export function CaptureBar() {
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft("home", isNote);
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState(0);
   const box = useRef<HTMLTextAreaElement>(null);

@@ -22,6 +22,8 @@ export const MOST_QUOTE = 400;
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 export interface CommentsModel {
+  /** The page the comments are on. */
+  path: string;
   /** Null until the comments are read. */
   placed: PlacedComment[] | null;
   /** The page's text the comments were placed in; null until the editor is there. */
@@ -127,5 +129,5 @@ export function useComments({ client, path, editor, ready, body, enabled = true 
     [editor],
   );
 
-  return { placed, text, error, add, resolve, attach, show };
+  return { path, placed, text, error, add, resolve, attach, show };
 }

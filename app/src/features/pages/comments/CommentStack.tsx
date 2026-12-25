@@ -6,6 +6,7 @@ import "./comments.css";
 
 import { useState, type ReactNode } from "react";
 
+import { useDraft } from "../../../lib/use-draft";
 import { brief } from "../../annotations/brief";
 import { versionTime } from "../../panel/history/versions";
 import { authorName, openIn, type PlacedComment } from "./comment-groups";
@@ -71,8 +72,8 @@ function CommentItem({ item, onResolve, onShow, onAttach, attachTitle }: ItemPro
 }
 
 /** A place to write a comment; `about` is the words it will be on. */
-export function AddComment({ label, about, onAbout, onAdd }: { label: string; about?: string | null; onAbout?: () => void; onAdd(text: string): Promise<boolean> }) {
-  const [text, setText] = useState("");
+export function AddComment({ label, draft, about, onAbout, onAdd }: { label: string; /** Where its words wait until they are sent. */ draft: string; about?: string | null; onAbout?: () => void; onAdd(text: string): Promise<boolean> }) {
+  const [text, setText] = useDraft(`comment:${draft}`);
   const [busy, setBusy] = useState(false);
   const submit = async () => {
     if (!text.trim() || busy) return;
@@ -137,7 +138,7 @@ interface StackProps {
   onAttach?: (item: PlacedComment) => void;
   attachTitle?: string;
   /** A place to add a comment. */
-  add?: { label: string; about?: string | null; onAbout?: () => void; onAdd(text: string): Promise<boolean> };
+  add?: { label: string; draft: string; about?: string | null; onAbout?: () => void; onAdd(text: string): Promise<boolean> };
   /** A line under the title. */
   note?: string;
   className?: string;
