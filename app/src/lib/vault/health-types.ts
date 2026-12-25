@@ -29,11 +29,21 @@ export interface SecondCopy {
   by: string;
 }
 
+/** What a `.git` folder holds that can start programs or read files elsewhere. */
+export interface GitAsks {
+  /** The settings and hooks, by name. */
+  found: string[];
+  /** Stands for all of it, so an answer is only for what was seen. */
+  mark: string;
+}
+
 /** What is wrong with the history: the rest of "History is off: …". */
 export interface HistoryTrouble {
   what: string;
   /** False when new versions are still kept and only the backup cannot take them. */
   off?: boolean;
+  /** Nothing is damaged: the vault's `.git` folder can start programs, and the person says first whether it may. */
+  asks?: GitAsks;
 }
 
 /** What changed while the app was closed, as one entry in the history. */

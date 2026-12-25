@@ -143,6 +143,7 @@ mod generator_library;
 mod get_latest;
 mod get_latest_apply;
 mod get_latest_property;
+mod git_folder_trust;
 mod graph;
 mod guard_copy;
 mod guard_files;

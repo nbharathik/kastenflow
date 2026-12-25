@@ -12,6 +12,7 @@ mod copying;
 mod damage;
 mod fetch;
 mod folder;
+mod git_settings;
 mod guarding;
 mod heal;
 mod held;
@@ -36,6 +37,7 @@ mod shelter;
 mod span;
 mod start;
 mod trail;
+mod trust;
 mod twice;
 mod untrash;
 mod waiting;
@@ -77,6 +79,8 @@ pub(crate) use renew::{entries_before, fetch_whole, put_in_place, start_again};
 pub(crate) use shelter::{bring_back, is_gone};
 pub(crate) use span::{SpanChange, SpanCommit};
 pub(crate) use trail::{End, Want};
+pub use trust::{GitAsks, keep_trust_in, know_vaults};
+pub(crate) use trust::{clean, trust as trust_folder};
 pub(crate) use worktree::blob_id;
 
 /// Who made a change.
@@ -383,8 +387,10 @@ pub(crate) fn keep_line_endings(repo: &Repository) -> Result<()> {
     Ok(())
 }
 
-/// The repository at `root` itself, never one further up.
+/// The repository at `root` itself, never one further up, and only when its
+/// `.git` folder was looked at first (history/trust.rs).
 fn open_here(root: &Path) -> Result<Repository> {
+    trust::check(root)?;
     Ok(Repository::open_ext(
         root,
         RepositoryOpenFlags::NO_SEARCH,

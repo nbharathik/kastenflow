@@ -28,6 +28,8 @@ export type Repair =
   | { kind: "start-history"; backedUp?: boolean }
   | { kind: "history-from-backup" }
   | { kind: "history-from-file" }
+  | { kind: "clean-git"; mark: string }
+  | { kind: "trust-git"; mark: string }
   | { kind: "write-settings" };
 
 export interface Issue {
@@ -112,8 +114,11 @@ function saving({ health, saves, commitError }: HealthInput): Section {
 }
 
 /** The ways back to a history, when the vault's own cannot be used. */
-function damagedHistory({ what, off }: HistoryTrouble, inBackup: boolean): Section {
-  const issues: Issue[] = [
+function damagedHistory({ what, off, asks }: HistoryTrouble, inBackup: boolean): Section {
+  const issues: Issue[] = asks ? [
+    { id: "clean-git", text: "Open without these settings", detail: "The right one for a vault somebody gave you.", repair: { kind: "clean-git", mark: asks.mark } },
+    { id: "trust-git", text: "Trust this folder", detail: `Only when you set this up yourself: ${asks.found.join(", ")}.`, repair: { kind: "trust-git", mark: asks.mark } },
+  ] : [
     ...(inBackup ? [{ id: "history-from-backup", text: "Bring the history back from your backup", detail: "The best way: every version it holds is there at once.", repair: { kind: "history-from-backup" } as const }] : []),
     { id: "history-from-file", text: "Bring the history back from a backup file", repair: { kind: "history-from-file" } },
     { id: "start-history", text: "Start a new history", repair: { kind: "start-history", backedUp: inBackup } },

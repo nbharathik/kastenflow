@@ -106,6 +106,18 @@ impl OpenVault {
 /// Opens the vault the app is set to: `KASTEN_VAULT`, else the one chosen
 /// in the app's settings in `settings_dir`.
 fn open(settings_dir: Option<&Path>, data_dir: Option<&Path>) -> Opened {
+    if let Some(dir) = settings_dir {
+        // Before one is chosen: a vault that comes later is asked about.
+        let settings = crate::app_settings::AppSettings::load(dir);
+        let known: Vec<PathBuf> = settings
+            .vault
+            .iter()
+            .chain(&settings.recent)
+            .map(PathBuf::from)
+            .collect();
+        // Without it the person is asked once about their own vault.
+        let _ = kasten_core::know_vaults(&known);
+    }
     let Some(vault) = crate::vault_path::chosen(settings_dir) else {
         return Opened::problem("No vault is open yet. Create one or open a folder.");
     };

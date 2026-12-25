@@ -120,6 +120,22 @@ function fetchHistory(from: "backup" | "file"): RepairPlan {
   };
 }
 
+/** What was seen in the vault's `.git` folder is taken out of the way, or allowed. */
+function answerGit(trusted: boolean, mark: string): RepairPlan {
+  return {
+    will: trusted ? ["Remember on this computer that this folder may do what it holds now.", "Turn the history on again."] : ["Take those settings and hooks out of the vault’s “.git” folder.", "Turn the history on again."],
+    leaves: trusted ? "Nothing in the vault changes. When these settings change, you are asked again." : "No page and no version changes, and nothing is deleted: what is taken out stays beside, with “.before” after its name.",
+    undo: trusted ? "Take those settings out of the “.git” folder by hand." : "Give the files with “.before” their old names again.",
+    blocked: null,
+    async apply() {
+      return renewed("History is on again.", async (client) => {
+        await (trusted ? client.trustGitFolder(mark) : client.cleanGitFolder(mark));
+        return null;
+      });
+    },
+  };
+}
+
 function writeSettings(): RepairPlan {
   return {
     will: ["Write the settings in force now to the vault’s settings file."],
@@ -152,6 +168,10 @@ export function planRepair(repair: Repair, context: RepairContext): RepairPlan {
       return fetchHistory("backup");
     case "history-from-file":
       return fetchHistory("file");
+    case "clean-git":
+      return answerGit(false, repair.mark);
+    case "trust-git":
+      return answerGit(true, repair.mark);
     case "write-settings":
       return writeSettings();
   }
