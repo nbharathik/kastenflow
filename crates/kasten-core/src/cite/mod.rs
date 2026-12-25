@@ -2,7 +2,7 @@
 //! citation key in a page's text (the bytes of the key and nothing else).
 
 mod plan;
-mod scan;
+pub(crate) mod scan;
 
 pub use plan::{
     CitingDeck, CitingPage, DeckText, KeyRename, KeyRenamePlan, KeyRenamed, KeyUses, PlannedDeck,

@@ -78,6 +78,7 @@ mod latex_send_agent;
 mod latex_source;
 mod latex_tools;
 mod layout_library;
+mod left_modes;
 mod link_checks;
 mod links;
 mod live_config;
@@ -138,6 +139,7 @@ mod trashing;
 mod undo;
 mod undo_projects;
 mod undo_refusals;
+mod undo_steps;
 mod unnamed;
 mod verify;
 mod verify_names;
@@ -509,7 +511,10 @@ impl Kasten {
                     self.commit_external_held(history)?;
                 }
             }
-            let change = run(&self.vault)?;
+            // A mode set for a project that is gone is not one for a new
+            // project of its name (engine/left_modes.rs).
+            let left = self.modes_left_behind(op);
+            let mut change = run(&self.vault)?;
             self.refresh_or_later(&change.paths);
             // The files changed, whatever happens to the commit: counted now,
             // told to the listener when the lock is let go.
@@ -527,8 +532,13 @@ impl Kasten {
                     .count();
                 self.count(actor, &Did::Trashed(gone), now);
             }
+            let dropped = self.drop_left_modes(&left);
+            if matches!(dropped, Ok(true)) {
+                change.paths.push(crate::config::CONFIG_PATH.to_owned());
+            }
             if in_batch {
                 self.joins_batch(&change.paths);
+                dropped?;
                 return Ok((change.value, None));
             }
             let mut commit = None;
@@ -574,6 +584,8 @@ impl Kasten {
                     }
                 }
             }
+            // The project is there and in history; only its settings are not.
+            dropped?;
             Ok((change.value, commit))
         });
         // The listener hears of a batch once, when it is done.

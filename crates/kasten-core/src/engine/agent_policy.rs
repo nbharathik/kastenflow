@@ -18,7 +18,7 @@ use crate::rollback::Rollback;
 use crate::time::Instant;
 
 /// How strict a mode is: the lowest wins where an op touches two projects.
-fn rank(mode: AgentMode) -> u8 {
+pub(super) fn rank(mode: AgentMode) -> u8 {
     match mode {
         AgentMode::Review => 0,
         AgentMode::Balanced => 1,

@@ -7,10 +7,11 @@
 use std::collections::HashSet;
 use std::fs;
 
-use crate::bundle::rewrite;
+use super::naming::Places;
 use crate::companions::{COMMENTS, HIGHLIGHTS};
 use crate::deck::SCRIPTS_SUFFIX;
 use crate::error::{Error, Result};
+use crate::import::link_path;
 use crate::rollback::Rollback;
 use crate::vault::{MOST_NOTE_BYTES, Vault, in_templates};
 
@@ -40,6 +41,16 @@ fn text_of(vault: &Vault, path: &str) -> Option<String> {
         .flatten()
 }
 
+/// The text of the file at `path` with the new places written in; None when it
+/// names nothing that moved.
+fn rewritten(places: &Places, path: &str, text: &str) -> Option<String> {
+    if path.ends_with(".md") {
+        places.in_page(text)
+    } else {
+        places.in_json(text)
+    }
+}
+
 /// Writes the new places into what came back. `folder` is the project's
 /// folder name before and now, when that changed.
 pub(super) fn inside(
@@ -50,27 +61,18 @@ pub(super) fn inside(
 ) -> Result<()> {
     let was_in = folder.map(|(old, _)| format!("projects/{old}/"));
     // What the folder's new name does not already say.
-    let renamed: Vec<&(String, String)> = back
-        .iter()
-        .filter(|(old, new)| {
-            old != new && !was_in.as_deref().is_some_and(|dir| old.starts_with(dir))
-        })
-        .collect();
-    if folder.is_none() && renamed.is_empty() {
+    let renamed = back.iter().filter(|(old, new)| {
+        old != new && !was_in.as_deref().is_some_and(|dir| old.starts_with(dir))
+    });
+    let places = Places::new(folder, renamed);
+    if places.is_empty() {
         return Ok(());
     }
     for (_, path) in back.iter().filter(|(_, new)| names_others(new)) {
         let Some(before) = text_of(vault, path) else {
             continue;
         };
-        let mut text = match folder {
-            Some((old, new)) => rewrite::folder(&before, old, new),
-            None => before.clone(),
-        };
-        for (old, new) in &renamed {
-            text = rewrite::moved(&text, old, new);
-        }
-        if text != before {
+        if let Some(text) = rewritten(&places, path, &before) {
             done.write(
                 &vault.tracked_file(path)?,
                 text.as_bytes(),
@@ -92,16 +94,17 @@ pub(super) fn inside(
 pub(super) fn elsewhere(
     vault: &Vault,
     back: &Moved,
-    folder: (&str, &str),
+    folder: &str,
     done: &mut Rollback,
 ) -> Result<Vec<String>> {
     let now: HashSet<&str> = back.iter().map(|(_, new)| new.as_str()).collect();
-    let gone: Vec<&(String, String)> = back
-        .iter()
-        .filter(|(old, new)| {
-            old != new && fs::symlink_metadata(vault.root().join(old.as_str())).is_err()
-        })
-        .collect();
+    let gone = back.iter().filter(|(old, new)| {
+        old != new && fs::symlink_metadata(vault.root().join(old.as_str())).is_err()
+    });
+    let places = Places::new(None, gone);
+    // Most files never name the folder: they are passed over at once.
+    let plain = format!("projects/{folder}/");
+    let coded = link_path(&plain);
     let mut out = Vec::new();
     for file in vault.files_among(&[".md", ".canvas", ".deck"])? {
         let path = file.path;
@@ -111,15 +114,10 @@ pub(super) fn elsewhere(
         let Some(before) = text_of(vault, &path) else {
             continue;
         };
-        // Most files never name the folder: they are passed over at once.
-        if rewrite::folder(&before, folder.0, folder.1) == before {
+        if !before.contains(&plain) && !before.contains(&coded) {
             continue;
         }
-        let mut text = before.clone();
-        for (old, new) in &gone {
-            text = rewrite::moved(&text, old, new);
-        }
-        if text != before
+        if let Some(text) = rewritten(&places, &path, &before)
             && done
                 .write(
                     &vault.tracked_file(&path)?,
