@@ -22,10 +22,11 @@ import { HighlightPop } from "./HighlightPop";
 import { PdfFind } from "./PdfFind";
 import { ClipTool } from "./clip/ClipTool";
 import { readOutline, type OutlineItem } from "./pdf-text";
-import { keepPage, lastPage } from "./reading-place";
+import { lastPlace } from "./reading-place";
 import { PdfPage, type PageSize } from "./PdfPage";
 import { ReaderBar } from "./ReaderBar";
 import { SelectionBar } from "./SelectionBar";
+import { pageEls, useReadingPlace } from "./use-reading-place";
 
 import "../colors.css";
 import "./reader.css";
@@ -34,9 +35,6 @@ const NONE: Highlight[] = [];
 /** Pixels beside the pages when they fit the width. */
 const GUTTER = 28;
 const FLASH_MS = 1800;
-
-/** The sheet's pages, not the bars and popups drawn among them. */
-const pageEls = (sheet: HTMLElement) => sheet.querySelectorAll<HTMLElement>(":scope > .kasten-pdf-page");
 
 interface Draft {
   page: number;
@@ -197,21 +195,23 @@ export default function PdfReader({ path }: { path: string }) {
     [path, show],
   );
 
+  const place = useReadingPlace({ path, scroller, sheet, doc, scale, restored });
+
   // Back where it was left, unless a card's link asked for a spot.
   useEffect(() => {
     if (!doc || !loaded || restored.current) return;
     restored.current = true;
-    const page = lastPage(path);
-    if (!pending.current && page && page <= doc.numPages) go(page);
-  }, [doc, loaded, path, go]);
-  useEffect(() => {
-    if (doc && restored.current) keepPage(path, current);
-  }, [doc, path, current]);
+    const last = lastPlace(path);
+    if (pending.current || !last || Math.floor(last) > doc.numPages) return;
+    if (Number.isInteger(last)) return go(last);
+    place.goTo(last);
+  }, [doc, loaded, path, go, place]);
 
   const onScroll = () => {
     const root = scroller.current;
     const pages = sheet.current;
     if (!root || !pages) return;
+    place.scrolled();
     const mark = root.scrollTop + root.clientHeight * 0.3 - pages.offsetTop;
     let n = 1;
     for (const page of pageEls(pages)) {
