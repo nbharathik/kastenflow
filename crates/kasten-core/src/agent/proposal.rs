@@ -97,7 +97,10 @@ impl Proposal {
             return Err(Error::Invalid(format!("Not a proposal id: {id}")));
         }
         let rel = Proposal::pending_path(id);
-        let text = fs::read_to_string(root.join(&rel)).map_err(|_| Error::NotFound(rel.clone()))?;
+        // Decided in another window or on the command line, most likely.
+        let text = fs::read_to_string(root.join(&rel)).map_err(|_| {
+            Error::Invalid("This change does not wait for review any more".to_owned())
+        })?;
         let proposal: Proposal =
             serde_json::from_str(&text).map_err(|e| Error::Invalid(format!("{rel}: {e}")))?;
         // Deciding moves the file by the id inside it, so it must be the
