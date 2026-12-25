@@ -99,6 +99,16 @@ export interface ThingHit {
   /** The id of the thing on it; none when the title itself matches. */
   node?: string;
   snippet: string;
+  /** Where it is in a diagram: a rectangle on a page (counted from 0), in the page's own units. */
+  place?: ThingPlace;
+}
+
+export interface ThingPlace {
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /** A note that links a day (`[[2026-10-01]]`) outside a to-do. */

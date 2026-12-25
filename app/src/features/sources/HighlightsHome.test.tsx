@@ -128,12 +128,14 @@ describe("the Highlights view", () => {
     expect(useWorkspace.getState().place).toEqual({ view: "highlights", path: PRIMER });
   });
 
-  it("drags a highlight, to become its card where it lands", async () => {
+  it("drags a highlight, to become its card on a board and a quotation in a page", async () => {
     const { rows } = await open();
     const data = transfer();
     fireEvent.dragStart(rows()[1]!, { dataTransfer: data });
     expect(JSON.parse(data.getData(HIGHLIGHT_DRAG))).toEqual([{ source: PRIMER, id: SECOND }]);
-    expect(data.getData("text/plain")).toBe(`${PRIMER}#${SECOND}`);
+    expect(data.getData("text/plain")).toMatch(/\nA Zettelkasten primer, p\. 1$/);
+    expect(data.getData("text/plain")).not.toContain(SECOND);
+    expect(data.getData("text/html")).toContain(`&highlight=${SECOND}`.replace("&", "&#38;"));
   });
 
   it("folds a PDF's highlights away, and keeps them folded the next time", async () => {

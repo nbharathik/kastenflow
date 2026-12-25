@@ -424,6 +424,12 @@ fn calls(spec: &ToolSpec, h: &Hidden) -> Vec<Value> {
         }
         all.push(json!({"project": "photo-organiser"}));
     }
+    // The words on slides, which `search` finds when it is asked for them.
+    if spec.name == "search" {
+        for word in SECRETS {
+            all.push(json!({"query": word, "type": "slide"}));
+        }
+    }
     // A program to put on a page.
     if spec.name == "animation" {
         for args in &mut all {

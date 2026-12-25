@@ -17,7 +17,7 @@ import { Tabs } from "../../ui/Tabs";
 import { ViewFrame } from "../../ui/ViewFrame";
 import { Wait } from "../../ui/Wait";
 
-/** Commits read per batch; "Show more" past them reads another batch. */
+/** Commits read at first; "Show more" past them, and looking further back, reads twice as many. */
 const HISTORY_BATCH = 300;
 const SESSION_LIMIT = 50;
 
@@ -31,6 +31,9 @@ export function History() {
   const [tab, setTab] = usePlaceState<Tab>("tab", "changes");
   const [limit, setLimit] = usePlaceState("history limit", HISTORY_BATCH);
   const [commits, setCommits] = useState<CommitInfo[] | null>(null);
+  // How many were asked for when `commits` were read: with that many there, older ones may exist.
+  const [readTo, setReadTo] = useState(limit);
+  const [looking, setLooking] = useState(false);
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +61,7 @@ export function History() {
       if (read !== reads.current) return;
       setCheckpoints(points);
       setCommits(found);
+      setReadTo(limit);
       setSessions([...runs].sort((a, b) => b.last - a.last || (a.id < b.id ? 1 : -1)));
       setError(null);
     } catch (err) {
@@ -66,7 +70,13 @@ export function History() {
       setCommits((c) => c ?? []);
       setSessions((s) => s ?? []);
     }
+    setLooking(false);
   }, [client, limit]);
+
+  const older = () => {
+    setLooking(true);
+    setLimit((l) => l * 2);
+  };
 
   // Reads again when the notes change: agents and other apps write while the view is open.
   useEffect(() => {
@@ -116,7 +126,7 @@ export function History() {
         {commits === null || sessions === null ? (
           <Wait className="py-10 text-center" label="Reading the history" />
         ) : tab === "changes" ? (
-          <ChangesTab commits={commits} full={commits.length >= limit} onOlder={() => setLimit((l) => l + HISTORY_BATCH)} preset={preset} />
+          <ChangesTab commits={commits} full={commits.length >= readTo} looking={looking} failed={error !== null} onOlder={older} preset={preset} />
         ) : (
           <SessionsTab sessions={sessions} commits={commits} checkpoints={checkpoints} onChanged={load} focus={focus} />
         )}

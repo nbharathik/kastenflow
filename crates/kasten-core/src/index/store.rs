@@ -220,6 +220,8 @@ impl Index {
         for file in files
             .iter()
             .filter(|f| f.size <= crate::vault::MOST_NOTE_BYTES)
+            // Nothing could open a page of another name (`Plan: two.md`).
+            .filter(|f| vault.is_note_path(&f.path))
         {
             if let Ok(text) = crate::note_text::read(&vault.root().join(&file.path)) {
                 insert(&tx, &file.path, &text, file.modified, file.size, &mut spare)?;
@@ -241,6 +243,7 @@ impl Index {
     }
 
     fn refresh_all(&mut self, vault: &Vault, paths: &[String]) -> Result<()> {
+        super::slides::forget(&self.conn, paths)?;
         let paths = self.notes_among(vault, paths)?;
         let tx = self.conn.transaction()?;
         // Counted for `tidy`, in the file, so saves by every process and
@@ -258,6 +261,10 @@ impl Index {
         let mut projects: Vec<String> = Vec::new();
         for path in &paths {
             if vault.path_of(path).is_err() {
+                // One of a name no page can have goes, should an older version have taken it in.
+                if !vault.is_note_path(path) {
+                    projects.extend(remove(&tx, path)?);
+                }
                 continue;
             }
             projects.extend(remove(&tx, path)?);

@@ -139,10 +139,24 @@ pub(super) fn walk_pdfs(
     Ok(())
 }
 
+/// The PDF in the vault with these very bytes, under whatever name: one that
+/// was renamed here is still known when the file it came from is brought again.
+fn same_pdf(vault: &Vault, bytes: &[u8]) -> Result<Option<String>> {
+    let mut all = Vec::new();
+    walk_pdfs(&vault.root().join("sources"), "sources", &mut all)?;
+    all.sort_by(|(a, _), (b, _)| a.cmp(b));
+    Ok(all
+        .into_iter()
+        .filter(|(_, meta)| meta.len() == bytes.len() as u64)
+        .map(|(path, _)| path)
+        .find(|path| fs::read(vault.root().join(path)).is_ok_and(|there| there == bytes)))
+}
+
 impl Kasten {
     /// Keeps the PDF `bytes` as `sources/<name>.pdf`, with an empty sidecar
     /// that remembers the name it came with, and returns its path. A PDF
-    /// already there with the same bytes is reused without a commit.
+    /// already there with the same bytes is reused without a commit, also when
+    /// it has another name by now.
     pub fn import_source(
         &self,
         actor: &Actor,
@@ -182,6 +196,24 @@ impl Kasten {
         }
         self.apply(actor, "import_source", false, now.millis, |vault| {
             fs::create_dir_all(vault.root().join("sources"))?;
+            if let Some(rel) = same_pdf(vault, bytes)? {
+                let mut change = Change {
+                    message: String::new(),
+                    paths: vec![],
+                    value: (rel.clone(), true),
+                };
+                // A sidecar that cannot be read is left alone.
+                if let (Some(url), Ok(car)) = (url, read_sidecar(vault, &rel)) {
+                    let mut car = car.unwrap_or_else(|| Sidecar::new(stem(&rel)));
+                    if car.url().is_none() {
+                        car.set_url(url);
+                        change.paths = vec![write_sidecar(vault, &rel, &car)?];
+                        let file = rel.rsplit('/').next().unwrap_or(&rel);
+                        change.message = format!("source: address of {file}");
+                    }
+                }
+                return Ok(change);
+            }
             for n in 1.. {
                 let file = if n == 1 {
                     format!("{slug}.pdf")
@@ -190,47 +222,22 @@ impl Kasten {
                 };
                 let rel = format!("sources/{file}");
                 let path = vault.file_of(&rel, &[".pdf"])?;
-                match fs::read(&path) {
-                    Ok(existing) if existing == bytes => {
-                        // A sidecar that cannot be read is left alone.
-                        if let (Some(url), Ok(car)) = (url, read_sidecar(vault, &rel)) {
-                            let mut car = car.unwrap_or_else(|| Sidecar::new(&title));
-                            if car.url().is_none() {
-                                car.set_url(url);
-                                let car = write_sidecar(vault, &rel, &car)?;
-                                return Ok(Change {
-                                    message: format!("source: address of {file}"),
-                                    paths: vec![car],
-                                    value: (rel, true),
-                                });
-                            }
-                        }
-                        return Ok(Change {
-                            message: String::new(),
-                            paths: vec![],
-                            value: (rel, true),
-                        });
-                    }
-                    Ok(_) => continue,
-                    Err(err) if err.kind() == ErrorKind::NotFound => {
-                        // A sidecar left without its PDF keeps its name.
-                        if vault.file_of(&sidecar_of(&rel)?, &SIDECAR)?.exists() {
-                            continue;
-                        }
-                        write_atomic(&path, bytes)?;
-                        let mut car = Sidecar::new(&title);
-                        if let Some(url) = url {
-                            car.set_url(url);
-                        }
-                        let car = write_sidecar(vault, &rel, &car)?;
-                        return Ok(Change {
-                            message: format!("source: {file}"),
-                            paths: vec![rel.clone(), car],
-                            value: (rel, false),
-                        });
-                    }
-                    Err(err) => return Err(err.into()),
+                // A sidecar left without its PDF keeps its name.
+                let sidecar = vault.file_of(&sidecar_of(&rel)?, &SIDECAR)?;
+                if fs::symlink_metadata(&path).is_ok() || sidecar.exists() {
+                    continue;
                 }
+                write_atomic(&path, bytes)?;
+                let mut car = Sidecar::new(&title);
+                if let Some(url) = url {
+                    car.set_url(url);
+                }
+                let car = write_sidecar(vault, &rel, &car)?;
+                return Ok(Change {
+                    message: format!("source: {file}"),
+                    paths: vec![rel.clone(), car],
+                    value: (rel, false),
+                });
             }
             unreachable!("names run out only after usize::MAX files")
         })

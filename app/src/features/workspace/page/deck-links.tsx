@@ -44,11 +44,11 @@ export function deckLinks(client: VaultClient, page: () => NoteMeta | undefined)
         return null;
       }
     },
-    mountDeck: (host, path) => {
+    mountDeck: (host, path, slide) => {
       const root = createRoot(host);
       root.render(
         <ViewBoundary place={path}>
-          <LazyDeckEmbed waiting={<p className="px-3 py-6 text-center text-13 text-muted">Opening the deck…</p>} path={path} />
+          <LazyDeckEmbed waiting={<p className="px-3 py-6 text-center text-13 text-muted">Opening the deck…</p>} path={path} {...(slide ? { slide } : {})} />
           <UpdatedBadge kind="deck" path={path} />
         </ViewBoundary>,
       );

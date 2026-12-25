@@ -13,10 +13,11 @@ export interface LinkParts {
   alias: string | null;
 }
 
-/** Splits a link's inner text at its first `|`, then its first `#`. */
+/** Splits a link's inner text at its first `|`, then its first `#`. In a
+ * table that bar is written `\|`, or it would end the cell. */
 export function linkParts(inner: string): LinkParts {
   const bar = inner.indexOf("|");
-  const head = bar < 0 ? inner : inner.slice(0, bar);
+  const head = bar < 0 ? inner : inner.slice(0, bar).replace(/\\$/, "");
   const hash = head.indexOf("#");
   return {
     target: (hash < 0 ? head : head.slice(0, hash)).trim(),
@@ -201,7 +202,8 @@ export function keepLinks(
   let out = "";
   let last = 0;
   for (const [start, end] of linkSpans(body)) {
-    const kept = keptLink(body.slice(start, end), before, after, moved, fromBefore, fromAfter);
+    const inTable = body.slice(body.lastIndexOf("\n", start - 1) + 1, start).trimStart().startsWith("|");
+    const kept = keptLink(body.slice(start, end), inTable, before, after, moved, fromBefore, fromAfter);
     if (kept === null) continue;
     out += body.slice(last, start) + kept;
     last = end;
@@ -209,19 +211,15 @@ export function keepLinks(
   return last === 0 ? null : out + body.slice(last);
 }
 
-function keptLink(inner: string, before: Directory, after: Directory, moved: ReadonlyMap<string, string>, fromBefore: Place, fromAfter: Place): string | null {
-  const cut = inner.search(/[|#]/);
-  const target = (cut < 0 ? inner : inner.slice(0, cut)).trim();
+function keptLink(inner: string, inTable: boolean, before: Directory, after: Directory, moved: ReadonlyMap<string, string>, fromBefore: Place, fromAfter: Place): string | null {
+  const { target } = linkParts(inner);
   const was = before.resolve(target, fromBefore);
   if (!was || !("note" in was)) return null;
   const now = after.note(moved.get(was.note.path) ?? was.note.path);
   if (!now) return null;
-  const rest = cut < 0 ? "" : inner.slice(cut);
-  const [heading, alias] = rest.startsWith("#")
-    ? rest.includes("|")
-      ? [rest.slice(1, rest.indexOf("|")), rest.slice(rest.indexOf("|") + 1)]
-      : [rest.slice(1), null]
-    : [null, rest.startsWith("|") ? rest.slice(1) : null];
+  const [, head = "", bar = "|", alias = null] = /^([^|]*?)(?:(\\?\|)(.*))?$/s.exec(inner)!;
+  const hash = head.indexOf("#");
+  const heading = hash < 0 ? null : head.slice(hash + 1);
   // An alias that only repeated the title follows the title.
   const aliasWasTitle = alias !== null && titleKey(alias) === titleKey(was.note.title);
   const found = after.resolve(target, fromAfter);
@@ -229,7 +227,7 @@ function keptLink(inner: string, before: Directory, after: Directory, moved: Rea
   if (goes && !(aliasWasTitle && was.note.title !== now.title)) return null;
   const named = after.targetFor(now, fromAfter);
   const shown = alias !== null && !aliasWasTitle ? alias : named.alias;
-  const text = `${named.target}${heading !== null ? `#${heading}` : ""}${shown !== null ? `|${shown}` : ""}`;
+  const text = `${named.target}${heading !== null ? `#${heading}` : ""}${shown !== null ? `${inTable ? "\\|" : bar}${shown}` : ""}`;
   return text === inner ? null : text;
 }
 

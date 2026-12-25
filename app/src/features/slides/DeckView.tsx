@@ -16,6 +16,8 @@ import { showDeckSaving } from "./deck-saving";
 import { noteStage } from "./deck-stage";
 import { addLiveDeck, deckUi, keepDeckUi, leftAt } from "./deck-ui";
 import { onDeckFiles } from "./events";
+import { InsertSlidesHost } from "./find/InsertSlidesHost";
+import { noteOpenDeck } from "./find/open-decks";
 import { deckTitle, useDecks } from "./store";
 import { type KastenHost, kastenHost } from "./kasten-host";
 import { PagePickerHost } from "./PagePicker";
@@ -170,6 +172,7 @@ export function DeckView({ path }: { path: string }) {
               // The editor keeps what is not saved itself and offers it when the deck is opened again: it needs no words kept, only to be named.
               registerWriter({ file: () => ({ path, title: deckTitle(useDecks.getState().list, path) }), flush: () => session.flush(), unsaved: () => session.unsaved, words: () => "" }),
               showDeckSaving(path, session),
+              noteOpenDeck(path, session),
             );
             keepUnsaved(path, null);
             measure();
@@ -185,6 +188,7 @@ export function DeckView({ path }: { path: string }) {
       />
       {/* Insert → Page…: the editor asks the host which page, and this is where the person answers. */}
       <PagePickerHost />
+      <InsertSlidesHost path={path} />
     </div>
   );
 }

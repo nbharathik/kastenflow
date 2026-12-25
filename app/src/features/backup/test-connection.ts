@@ -7,7 +7,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 import type { BackupCommands, RepoCheck } from "../../lib/vault/backup-types";
 import { githubPage } from "./back-up-now";
-import { message } from "./parts";
+import { httpsOrigin, message } from "./parts";
 
 export interface Tested {
   tone: "ok" | "warning" | "failing";
@@ -40,7 +40,8 @@ export function describeCheck(name: string, found: RepoCheck, ms: number): Teste
 
 export async function testConnection(remote: string): Promise<Tested> {
   const started = performance.now();
-  const repo = githubPage(remote)?.replace("https://github.com/", "");
+  // An SSH address signs in with a key, which says nothing about what GitHub shows this sign-in.
+  const repo = httpsOrigin(remote) ? githubPage(remote)?.replace("https://github.com/", "") : undefined;
   try {
     if (!repo) {
       await call("backup_reach", {});

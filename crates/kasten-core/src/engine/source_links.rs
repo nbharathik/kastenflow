@@ -11,7 +11,7 @@ use super::asset_files::{Card, read_card, walk};
 use super::bibliography::managed_text;
 use super::source_files::extension;
 use super::sources::stem;
-use crate::bib::{BibEntry, MANAGED, edit};
+use crate::bib::{MANAGED, edit};
 use crate::board::Canvas;
 use crate::error::{Error, Result};
 use crate::frontmatter::{split, still_readable};
@@ -53,16 +53,24 @@ impl Kasten {
             if !seen.insert(entry.key.as_str()) {
                 continue;
             }
+            let read = entry.fields.get("file").map_or("", String::as_str);
             // One this long was read cut short: written back, it would lose
             // its end, and the PDF may be named in what was not read.
-            let read = entry.fields.get("file").map_or(0, String::len);
-            if read + char::MAX.len_utf8() > slides_bib::MOST_VALUE {
-                return Err(Error::Invalid(format!(
-                    "The file field of {} in {MANAGED} is too long to be changed, so nothing was renamed",
-                    entry.key
-                )));
-            }
-            if let Some(file) = reference_file(entry, source, to, pdfs, moved, unique) {
+            if read.len() + char::MAX.len_utf8() > slides_bib::MOST_VALUE {
+                let Some(whole) = edit::whole_value(&text, &entry.key, "file") else {
+                    return Err(Error::Invalid(format!(
+                        "The file field of {} in {MANAGED} is too long to be read, so nothing was renamed",
+                        entry.key
+                    )));
+                };
+                if let Some(file) =
+                    reference_file(&entry.key, &whole, source, to, pdfs, moved, unique)
+                {
+                    text = edit::set_whole_value(&text, &entry.key, "file", &file)?;
+                }
+            } else if let Some(file) =
+                reference_file(&entry.key, read, source, to, pdfs, moved, unique)
+            {
                 let change = BTreeMap::from([("file".to_owned(), Some(file))]);
                 text = edit::set_fields(&text, &entry.key, &change)?;
             }
@@ -206,17 +214,18 @@ pub(super) fn relink_figures(
     Ok(out)
 }
 
-/// The `file` field that keeps `entry` with the PDF under its new path; None
-/// when the entry goes with another PDF or none, or stays with this one.
+/// The `file` field that keeps the entry `key`, whose field is `file` now, with
+/// the PDF under its new path; None when the entry goes with another PDF or
+/// none, or stays with this one.
 fn reference_file(
-    entry: &BibEntry,
+    key: &str,
+    file: &str,
     source: &str,
     to: &str,
     pdfs: &[String],
     moved: &Moved,
     unique: bool,
 ) -> Option<String> {
-    let file = entry.fields.get("file").map_or("", String::as_str);
     if let Some(followed) = moved.bib_file(file) {
         return Some(followed);
     }
@@ -238,7 +247,7 @@ fn reference_file(
     };
     let goes = match named.iter().find_map(by_name) {
         Some(pdf) => pdf == source,
-        None => unique && entry.key.to_lowercase() == stem(source).to_lowercase(),
+        None => unique && key.to_lowercase() == stem(source).to_lowercase(),
     };
     goes.then(|| {
         if file.trim().is_empty() {

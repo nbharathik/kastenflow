@@ -269,6 +269,8 @@ fn reviews_agent_proposals_and_undoes_sessions() {
         sessions.contains(&session) && sessions.contains("claude-code"),
         "{sessions}"
     );
+    let out = kasten(&["undo-session", "no-such-session", "--vault", s(&dir.0)]);
+    assert!(!out.status.success(), "{}", text(&out));
     let out = kasten(&["undo-session", &session, "--vault", s(&dir.0)]);
     assert!(out.status.success(), "{}", text(&out));
     assert!(!dir.0.join("inbox/agent-idea.md").exists());

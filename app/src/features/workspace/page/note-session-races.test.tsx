@@ -144,3 +144,19 @@ describe("leaving the window", () => {
     await waitFor(async () => expect((await vault.read(ALPHA)).text).toContain("Typed before the switch"), { timeout: 300 });
   });
 });
+
+describe("a page that cannot be opened", () => {
+  it("gives way to the page that was open before it, with what was typed there", async () => {
+    const vault = new DesktopVault(SEED);
+    const { result, rerender } = renderHook(({ path }) => useNoteSession(vault, path), { initialProps: { path: ALPHA } });
+    await waitFor(() => expect(result.current.loaded?.body).toBe("First line\n"));
+    act(() => result.current.session.current!.editBody("First line, typed on\n"));
+    rerender({ path: "library/none.md" });
+    await waitFor(() => expect(result.current.error).toContain("none.md"));
+    rerender({ path: ALPHA });
+    await waitFor(() => expect(result.current.error).toBeNull());
+    expect(result.current.loaded?.body).toBe("First line, typed on\n");
+    await waitFor(async () => expect((await vault.read(ALPHA)).text).toContain("First line, typed on"));
+    expect(await copies(vault)).toEqual([]);
+  });
+});

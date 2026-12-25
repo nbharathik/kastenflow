@@ -37,7 +37,14 @@ impl Kasten {
             return not(NotBackedUp::NotConfirmed);
         };
         let lost = self.state().backup.lost_for(&url);
-        let sent = self.unpushed_for(history, &url);
+        let mut sent = self.unpushed_for(history, &url);
+        // Nothing new here is no word on what the backup still holds.
+        if sent == 0 && !lost {
+            if let Err(err) = self.check_still_there(history, &url, now) {
+                return not(reason_for(&err));
+            }
+            sent = self.unpushed_for(history, &url);
+        }
         // What history holds goes even when the newest changes could not be
         // taken in, but the answer is never that all is well then.
         let unsaid = committed.err().map(|err| NotBackedUp::Failed {

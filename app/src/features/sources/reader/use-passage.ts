@@ -9,7 +9,8 @@ import type { Highlight, HighlightColor } from "../../../lib/vault/types";
 import { said } from "../../../lib/said";
 import { say } from "../../../lib/say";
 import { viewBox, type Transform } from "../pdf/geometry";
-import { completeParts, selectedText, selectionParts, type PagePart } from "../pdf/selection";
+import { joinPages } from "../pdf/join";
+import { completeParts, selectedText, selectionParts, wholeWords, type PagePart } from "../pdf/selection";
 import { useSources } from "../store";
 import { moveSelection, showSelection, startSelecting } from "./keyboard-selection";
 
@@ -110,7 +111,7 @@ export function usePassage({ doc, path, sheet, scroller, transformOf }: Options)
     ended.current = byKeys && end ? { page: end.page, rect: end.rects.at(-1)! } : null;
     const kept = await useSources.getState().addParts(
       path,
-      parts.map((part, i) => ({ ...part, color, comment: i === 0 ? comment : null })),
+      wholeWords(parts).map((part, i) => ({ ...part, color, comment: i === 0 ? comment : null })),
     );
     // Another passage may have been selected meanwhile.
     if (kept && comment !== null) setPassage((now) => (now === made ? null : now));
@@ -160,7 +161,7 @@ export function usePassage({ doc, path, sheet, scroller, transformOf }: Options)
     event.preventDefault();
     event.clipboardData.setData("text/plain", selectedText(range, pages));
     // Pages that are not drawn are read first, and the words put there again whole.
-    if (gap) void passage?.whole.then((parts) => navigator.clipboard?.writeText(parts.map((part) => part.text).join(" "))).catch(() => {});
+    if (gap) void passage?.whole.then((parts) => navigator.clipboard?.writeText(joinPages(parts.map((part) => part.text)))).catch(() => {});
   };
 
   return { passage, byKeys, pins, read, drop, highlight, startByKeys, arrow, onCopy };
