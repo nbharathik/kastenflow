@@ -136,7 +136,7 @@ fn a_slide_changed_by_hand_is_never_touched_unless_it_is_picked() {
 
     // Looked at before it was changed: the key said it was untouched, and is not taken for this one.
     let stale = format!("update:{}", mine.id);
-    let out = update(&mut e, &page, &[stale.clone()], &[]);
+    let out = update(&mut e, &page, std::slice::from_ref(&stale), &[]);
     assert_eq!(out["skipped"], json!([stale]));
     assert_eq!(of(e.deck(), "Why"), mine);
 
