@@ -808,6 +808,7 @@ and what the deck keeps is in the element's `source`:
 | `markdown` | For an embedded page, the page's words as read, which is what is drawn where the page cannot be read. For `block` and `table`, what the blocks or the table said, to find them again and to show what changed. |
 | `at`, `part` | For `block`: which block of the page it was, from 0, and which part of it when a long list or paragraph was cut. |
 | `table`, `tag`, `columns` | For `table`: which table of the page, from 0 (or the tag whose pages are the rows, with an empty `page`), and the columns taken, the names first. |
+| `view` | With `tag`: the chart view of the tag, by its name, whose groups and numbers these are. All its columns are taken. A version that does not know it reads the tag's pages. |
 | `diagram` | For a picture drawn from a diagram of the host (a draw.io file): the diagram's path. `page` names the same file, `kind` is `link` and `hash` is the diagram's fingerprint when the picture was drawn, so the host can offer Update from diagram. |
 | `made` | How the element came to be made from the page. A storyboard writes a fingerprint of what the element said then (16 hex digits of FNV-1a over its words, pictures and looks, but not where it stands, its name, its steps or its link); an element that no longer gives it was changed by hand. Any other text is the host's own word, which the deck keeps and does not read. |
 

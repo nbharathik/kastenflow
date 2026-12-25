@@ -62,8 +62,9 @@ of it. Your notes are not in it either way.
 
 ## Update and take back
 
-**Published**, in the sidebar's **All views**, lists everything that is on the web, when it
-went out and what changed in the vault since. Changes never go out by themselves: open the
+**Published** lists everything that is on the web, when it went out and what changed in the
+vault since. It stands in **All views**, at the foot of the sidebar, once something is
+published, and **Go to Published** in the palette opens it. Changes never go out by themselves: open the
 item, look at the preview and press **Update**. The link stays the same, also when you rename
 or move the page.
 

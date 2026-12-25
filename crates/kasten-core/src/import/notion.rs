@@ -5,7 +5,7 @@
 //! - a database (`Title <id>.csv`, or `_all.csv`) becomes a tag with a
 //!   schema of its columns, a page listing its rows, and a page per row
 //!   tagged with it and holding the row's values as `props`; pictures and
-//!   files in a column are shown on the row's page;
+//!   files in a column are shown on the row's page (`notion_db`, `notion_rows`);
 //! - links, by relative path or `notion.so` address, become `[[links]]`;
 //!   callouts (`<aside>`) become callouts, `@September 20, 2026` a day.
 
@@ -14,18 +14,20 @@ use std::collections::{HashMap, HashSet};
 use super::again::{Standing, standing};
 use super::files::place_files;
 use super::front::{Keys, with_keys};
-use super::notion_body::{file_values, page_body, shown_files, without_values};
-use super::notion_db;
-use super::notion_read::{Export, Page, Role};
+use super::notion_body::{file_values, page_body, shown_files};
+use super::notion_db::{self, Column, Shown};
+use super::notion_links::Named;
+use super::notion_read::{Database, Export, Page, Role};
+use super::notion_tell;
 use super::plan::{
-    Context, Names, Plan, Written, loses_marks, parent_folder, stamp, unique_titles,
+    Context, Names, Plan, Written, clean_title, loses_marks, parent_folder, stamp, unique_titles,
 };
 use super::resolve::{Resolver, rewrite_body};
 use super::warnings::{Warn, Warnings};
 use super::watch::ImportStage;
 use crate::error::Result;
 use crate::id::ulid_at;
-use crate::tags::schema_yaml;
+use crate::tags::{read_schema, schema_yaml};
 
 /// Where a page goes.
 #[derive(Debug, Clone)]
@@ -76,6 +78,7 @@ pub(crate) fn plan(ctx: &Context, export: &Export, warnings: Warnings) -> Result
             resolver.add_note(&format!("{dir}_all.csv"), &place.title);
         }
     }
+    let by_title = by_title(export, &places);
 
     // The columns that hold files, which rows show on their pages.
     let shown: Vec<HashSet<usize>> = export
@@ -83,32 +86,61 @@ pub(crate) fn plan(ctx: &Context, export: &Export, warnings: Warnings) -> Result
         .iter()
         .map(|db| file_values(db, &resolver))
         .collect();
-    for (db, files) in export.databases.iter().zip(&shown) {
-        let path = format!("tags/{}.yaml", db.tag);
-        let columns: Vec<notion_db::Column> = db
+    let mut rows: Vec<Vec<(usize, &Place)>> = vec![Vec::new(); export.databases.len()];
+    for (page, place) in pages.iter().zip(&places) {
+        if let (Role::Row(d, r), false) = (page.role, matches!(place.standing, Standing::Gone(_))) {
+            rows[d].push((r, place));
+        }
+    }
+    let mut tags: Vec<&str> = Vec::new();
+    for (page, place) in pages.iter().zip(&places) {
+        let Role::Database(d) = page.role else {
+            continue;
+        };
+        rows[d].sort_by_key(|(r, _)| *r);
+        let (db, files) = (&export.databases[d], &shown[d]);
+        // An earlier import may have named the tag by the title as the file has it.
+        let there = |tag: &str| ctx.vault.root().join(tag_path(tag)).exists();
+        let old = ctx.before.is_some() && !there(&db.tag) && there(&db.short_tag);
+        let tag = if old { &db.short_tag } else { &db.tag };
+        tags.push(tag);
+        let path = tag_path(tag);
+        let columns: Vec<Column> = db
             .columns
             .iter()
             .enumerate()
             .filter(|(i, _)| !files.contains(i))
             .map(|(_, column)| column.clone())
             .collect();
-        if ctx.vault.root().join(&path).exists() {
+        if there(tag) {
             // The same folder's earlier import made it.
             if ctx.before.is_none() {
-                plan.warnings.add(Warn::TagKept, &db.tag);
+                plan.warnings.add(Warn::TagKept, tag.as_str());
             }
-        } else if let Ok(text) = schema_yaml(&db.tag, &notion_db::schema(&columns)) {
+            let fresh = |(_, place): &(usize, &Place)| {
+                matches!(place.standing, Standing::New | Standing::Changed(_))
+            };
+            if let Some(schema) = read_schema(ctx.vault, &path)
+                && rows[d].iter().any(fresh)
+            {
+                let known = |key: &str| schema.properties.iter().any(|p| p.key == key);
+                for column in columns.iter().filter(|c| !known(&c.key)) {
+                    let words = format!("{} ({tag})", column.key);
+                    plan.warnings.add_words(Warn::NewColumns, tag, words);
+                }
+            }
+            continue;
+        }
+        let view = view_of(db, &columns, &rows[d]);
+        if let Ok(text) = schema_yaml(tag, &notion_db::schema(&columns, &view)) {
+            let words = notion_tell::database(db, tag, files, &view);
+            plan.warnings
+                .add_words(Warn::Databases, &place.title, words);
             plan.tags.push(Written {
                 path,
                 text,
                 ..Written::default()
             });
-        }
-    }
-    let mut rows: Vec<Vec<&str>> = vec![Vec::new(); export.databases.len()];
-    for (page, place) in pages.iter().zip(&places) {
-        if let (Role::Row(d, _), false) = (page.role, matches!(place.standing, Standing::Gone(_))) {
-            rows[d].push(&place.title);
         }
     }
 
@@ -127,27 +159,36 @@ pub(crate) fn plan(ctx: &Context, export: &Export, warnings: Warnings) -> Result
         }
         let (body, tags, props) = match page.role {
             Role::Page => (
-                page_body(page, &place.path, &place.title, &resolver),
+                page_body(page, &place.path, &place.title, &resolver, None),
                 Vec::new(),
                 None,
             ),
             Role::Database(d) => {
                 let db = &export.databases[d];
-                let list: String = rows[d].iter().map(|t| format!("- [[{t}]]\n")).collect();
+                let list: String = rows[d]
+                    .iter()
+                    .map(|(_, row)| format!("- [[{}]]\n", row.title))
+                    .collect();
                 let intro = format!(
                     "The {} database: each row is a page tagged {}.\n\n",
-                    db.title, db.tag
+                    db.title, tags[d]
                 );
                 (format!("{intro}{list}"), Vec::new(), None)
             }
             Role::Row(d, r) => {
                 let db = &export.databases[d];
-                let row = notion_db::props(&db.columns, &db.rows[r], |id| {
-                    kasten_id.get(id).map(|id| (*id).to_owned())
-                });
-                for detail in &row.inexact {
+                let find = |named: &Named, column: &Column| {
+                    let known = named.id.as_deref().and_then(|id| kasten_id.get(id));
+                    let title = clean_title(&named.title).to_lowercase();
+                    known
+                        .copied()
+                        .or_else(|| *by_title.get(&(column.titles, title))?)
+                        .map(str::to_owned)
+                };
+                let row = notion_db::props(&db.columns, &db.rows[r], &export.titles, find);
+                for detail in &row.zones {
                     let words = format!("{}: {detail}", place.title);
-                    plan.warnings.add_words(Warn::DateDetails, &page.key, words);
+                    plan.warnings.add_words(Warn::TimeZones, &page.key, words);
                 }
                 let mut lost = String::new();
                 for (column, names) in &row.lost {
@@ -173,23 +214,30 @@ pub(crate) fn plan(ctx: &Context, export: &Export, warnings: Warnings) -> Result
                     parent_folder(&db.dir),
                     &resolver,
                 );
-                let text = page_body(page, &place.path, &place.title, &resolver);
-                let text = without_values(&text, &db.headers);
+                let row = (db.headers.as_slice(), db.rows[r].as_slice());
+                let text = page_body(page, &place.path, &place.title, &resolver, Some(row));
                 (
                     format!("{lost}{body}{text}"),
-                    vec![db.tag.clone()],
+                    vec![tags[d].to_owned()],
                     Some(values),
                 )
             }
         };
         let modified = page.file.as_ref().map(|f| f.modified);
         let time = modified.map_or(now.clone(), |m| stamp(m, ctx.now));
+        // Notion's own times, where the database has columns for them.
+        let [created, updated] = match (page.role, &props) {
+            (Role::Row(d, _), Some(props)) => {
+                notion_db::clocks(&export.databases[d].columns, props)
+            }
+            _ => [None, None],
+        };
         let keys = Keys {
             id: &place.id,
             title: &place.title,
             kind: "page",
-            created: &time,
-            updated: &time,
+            created: created.as_deref().unwrap_or(&time),
+            updated: updated.as_deref().unwrap_or(&time),
             tags: &tags,
             parent: place.parent.map(|p| places[p].id.as_str()),
             props: props.as_ref(),
@@ -206,6 +254,68 @@ pub(crate) fn plan(ctx: &Context, export: &Export, warnings: Warnings) -> Result
         });
     }
     Ok(plan)
+}
+
+fn tag_path(tag: &str) -> String {
+    format!("tags/{tag}.yaml")
+}
+
+/// The rows by their titles, for relations that say no more: within their
+/// database, and among all rows that have no file and so no id. None for a
+/// title that several have.
+fn by_title<'a>(
+    export: &Export,
+    places: &'a [Place],
+) -> HashMap<(Option<usize>, String), Option<&'a str>> {
+    let mut out = HashMap::new();
+    for (page, place) in export.pages.iter().zip(places) {
+        let Role::Row(d, r) = page.role else { continue };
+        if matches!(place.standing, Standing::Gone(_)) {
+            continue;
+        }
+        let title = export.databases[d].rows[r].first();
+        let title = clean_title(title.map_or("", String::as_str)).to_lowercase();
+        let loose = page.notion.is_none().then_some(None);
+        for within in [Some(Some(d)), loose].into_iter().flatten() {
+            out.entry((within, title.clone()))
+                .and_modify(|id| *id = None)
+                .or_insert(Some(place.id.as_str()));
+        }
+    }
+    out
+}
+
+/// A longer order than this is not kept in a view.
+const MOST_ORDERED: usize = 1000;
+
+/// The columns and the order of rows that the exported view had.
+fn view_of(db: &Database, columns: &[Column], rows: &[(usize, &Place)]) -> Shown {
+    let mut shown = Shown::default();
+    let mut listed: Vec<&(usize, &Place)> = rows.iter().collect();
+    if let Some((names, titles)) = db.view.as_ref().and_then(|v| v.split_first()) {
+        let mut keys = Vec::new();
+        for column in names
+            .iter()
+            .skip(1)
+            .filter_map(|n| columns.iter().find(|c| c.name == n.trim()))
+        {
+            keys.push(column.key.clone());
+            keys.extend(column.end.clone());
+        }
+        if names.len() < db.headers.len() {
+            shown.columns = Some(keys);
+        }
+        let mut at: HashMap<&str, usize> = HashMap::new();
+        for (i, title) in titles.iter().filter_map(|t| t.first()).enumerate() {
+            at.entry(title).or_insert(i);
+        }
+        let title = |r: usize| db.rows[r].first().map_or("", String::as_str);
+        listed.sort_by_key(|(r, _)| at.get(title(*r)).copied().unwrap_or(usize::MAX));
+    }
+    if (2..=MOST_ORDERED).contains(&listed.len()) {
+        shown.order = listed.iter().map(|(_, place)| place.id.clone()).collect();
+    }
+    shown
 }
 
 /// Every page's parent, title, path and id: those it has here already, or new ones.

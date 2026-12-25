@@ -34,3 +34,5 @@ export type { EditorActions, UiState } from "./ui-state.ts";
 export type { UiSnapshot } from "./ui-snapshot.ts";
 export { shortcutGroups } from "./dialogs/ShortcutsDialog.tsx";
 export { presentingKeys } from "./dialogs/presenting-keys.ts";
+export { newChartFrom } from "./chart-sheet/source.ts";
+export type { ChartShape } from "./panels/format/composites/chart-shape.ts";

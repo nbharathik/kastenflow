@@ -47,6 +47,7 @@ mod batch_rollback;
 mod bibliography;
 mod board_notes;
 pub use board_notes::{MadeNote, Turned};
+pub(crate) use stage::renamed;
 mod board_refusals;
 mod board_stats;
 mod boards;

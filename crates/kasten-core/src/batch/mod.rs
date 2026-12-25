@@ -8,8 +8,10 @@
 
 mod plan;
 pub mod refs;
+mod renamed;
 
 pub use plan::{describe, worst};
+pub(crate) use renamed::Renamed;
 
 use crate::agent::AgentOp;
 use crate::error::{Error, Result};
@@ -50,6 +52,8 @@ pub const BATCHABLE: &[&str] = &[
     "set_project_state",
     "add_comment",
     "resolve_comment",
+    // A new animation, which later changes may show by its file (`renamed`).
+    "make_animation",
     // Only the schema of a tag that has none yet (engine/batch_person.rs).
     "update_tag_schema",
 ];
