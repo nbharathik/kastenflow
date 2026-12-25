@@ -267,7 +267,7 @@ views:
   - {name: All, type: table, sort: [{key: deadline, dir: asc}]}
 ```
 
-Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery` and `timeline`. Comments and unknown keys in the file are kept.
+Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery`, `timeline` and `chart`. Comments and unknown keys in the file are kept.
 
 ### New names and types
 
@@ -311,7 +311,7 @@ Each view is a map with a `name` and a `type`. Keys a version does not know are 
 
 | Key | Views | Meaning |
 | --- | --- | --- |
-| `group_by` | kanban, table, timeline | The property rows are grouped (or laned) by: a select, multi-select, checkbox, date or relation property for a table, a select, multi-select or relation for a timeline. |
+| `group_by` | kanban, table, timeline, chart | The property rows are grouped (or laned) by: a select, multi-select, checkbox, date or relation property for a table, a select, multi-select or relation for a timeline, any property (or `created`, `updated`) for a chart. |
 | `sort` | table and others | A list of `{key, dir}` with `dir` `asc` or `desc`; later entries break ties. |
 | `filter`, `filter_mode` | all | A list of `{key, op, value}`; `filter_mode: any` matches a row that meets any filter, otherwise it must meet all. |
 | `sub_items` | table | `true` shows sub-pages as rows inside their parent. `hide_sub_items: true` on other views hides them. |
@@ -321,10 +321,15 @@ Each view is a map with a `name` and a `type`. Keys a version does not know are 
 | `freeze_title` | table | `false` stops the title column staying in place. |
 | `order` | all | A list of note ids: the rows in that order, used only while the view has no `sort`. Ids no row has are ignored; rows left out follow at the end. |
 | `start`, `end`, `scale` | timeline | `start` is a date property (or formula); `end` is a date property or absent; `scale` is `week`, `month` or `quarter`. |
+| `chart`, `interval` | chart | How it is drawn: `column` (when absent), `bar`, `line`, `area`, `pie`, `ring` or `number`. A date in `group_by` is gathered by `day`, `week`, `month` (when absent), `quarter` or `year`. |
+| `measure`, `value` | chart | `count` (when absent), or `sum`, `average`, `min` or `max` of `value`, a number property or a formula. |
+| `color_by` | chart, kanban | A second property told apart by colour. |
+| `largest_first`, `hide_empty`, `numbers` | chart | `true` puts the largest group first, leaves out empty ones, shows the numbers under the chart. |
 
 ```yaml
 views:
   - {name: Plan, type: timeline, start: begin, end: finish, group_by: status, scale: month}
+  - {name: Spent, type: chart, chart: column, group_by: day, interval: month, measure: sum, value: price, color_by: status}
   - {name: Work, type: table, group_by: status, sub_items: true, calcs: {points: sum}, wrap: true, density: compact, filter_mode: any}
 ```
 
@@ -591,7 +596,7 @@ props:
     - '{"properties":[{"key":"topic","type":"select","options":["Food","Walks"]}]}'
 ```
 
-- A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar` or `timeline`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
+- A view has a `name` (at most 60 characters), a `type` (`table`, `kanban`, `list`, `gallery`, `calendar`, `timeline` or `chart`) and a `scope`: `project`, or `vault` for the pages of the whole vault. `of` says what it shows: `tasks`, the notes tagged `#task`, or `pages`; a line without it shows pages. `filter`, `sort`, `columns`, `widths`, `group_by`, `start`, `end`, `date` and `scale` are those of a tag's view.
 - `tab` says that the line is the **Board** (`board`) or **Timeline** (`timeline`) every project has, as you changed it. Without such a line they are as they come.
 - One line with `properties` and no `name` holds the properties the project's pages have in its views, written as in a tag's schema.
 - A project shows up to twelve views of its own, each name once. A line KastenFlow cannot read stays as it is.

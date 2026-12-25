@@ -36,7 +36,7 @@ interface Props {
 }
 
 /** Whether a view of this kind shows properties beside a page's title. */
-export const showsProperties = (view: TagView): boolean => view.type !== "calendar" && view.type !== "timeline";
+export const showsProperties = (view: TagView): boolean => view.type !== "calendar" && view.type !== "timeline" && view.type !== "chart";
 
 export function PropertiesPanel({ anchor, view, schema, onChange, onSaveProperties, onEdit, onClose }: Props) {
   const [query, setQuery] = useState("");
