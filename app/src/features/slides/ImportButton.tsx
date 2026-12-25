@@ -26,7 +26,7 @@ export function ImportButton({ project, title, className, children, onFailed }: 
       useWorkspace.getState().toast(summary(done));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      (onFailed ?? ((text: string) => useWorkspace.getState().toast(text)))(message);
+      (onFailed ?? ((text: string) => useWorkspace.getState().toast(text, "failed")))(message);
     } finally {
       setBusy(false);
     }

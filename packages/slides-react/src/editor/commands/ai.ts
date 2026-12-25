@@ -34,7 +34,7 @@ export async function askAssistant({ session, ui }: CommandContext, task: AiTask
   });
   ui.openDock("ai");
   const outcome = await host.ask({ task, prompt, deckPath: session.host.deckPath, slideId: slide.id, elementIds });
-  if (outcome.status !== "sent") session.host.notify?.(outcome.message);
+  if (outcome.status !== "sent") session.host.notify?.(outcome.message, "failed");
 }
 
 const ICONS: Record<AiTask, IconName> = { rewrite: "pen-line", shorten: "minus", bullets: "list", grammar: "check", layout: "layout-template", notes: "notebook-pen", build: "wand-sparkles", check: "circle-check" };

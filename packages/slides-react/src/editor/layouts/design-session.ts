@@ -32,7 +32,7 @@ export function openDesign(session: EditorSession, name: string): Design {
   const nested = new EditorSession(engine, designHost(session.host), {
     // It is never saved.
     saveDelay: 24 * 3_600_000,
-    onError: (message) => session.host.notify?.(message),
+    onError: (message) => session.host.notify?.(message, "failed"),
   });
   const ui = new EditorUi();
   ui.designing = true;

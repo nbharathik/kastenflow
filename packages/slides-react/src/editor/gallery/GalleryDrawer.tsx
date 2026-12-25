@@ -73,13 +73,13 @@ export function GalleryDrawer({ session, ui }: { session: EditorSession; ui: Edi
     const slot = ui.state.gallerySlot;
     if (slot !== null && isPictureSlot(session, slot)) session.select([slot]);
     if (slot !== null) close();
-    void insertImage(session, image).catch((error: unknown) => host.notify?.(error instanceof Error ? error.message : String(error)));
+    void insertImage(session, image).catch((error: unknown) => host.notify?.(error instanceof Error ? error.message : String(error), "failed"));
   };
 
   /** Keeps files with the host and shows the first one that is new. */
   const keep = async (files: File[], source: "pasted" | "file") => {
     const done = await keepFiles(host, files, source);
-    if (done.refused.length > 0) host.notify?.(done.refused[0] ?? "");
+    if (done.refused.length > 0) host.notify?.(done.refused[0] ?? "", "failed");
     refresh();
     if (done.paths[0]) {
       setQuery("");
