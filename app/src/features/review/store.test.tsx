@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import type { Proposal, VaultEvents } from "../../lib/vault/types";
 import { MemoryVault } from "../workspace/preview/memory-vault";
 import { useWorkspace } from "../workspace/store";
-import { POLL_MS, usePendingCount, useReview } from "./store";
+import { POLL_MS, WATCHED_POLL_MS, usePendingCount, useReview } from "./store";
 
 const waiting = (id: string, created: string, status: Proposal["status"] = "pending"): Proposal => ({
   id,
@@ -59,14 +59,14 @@ describe("review polling", () => {
     expect(getByTestId("count").textContent).toBe("2");
   });
 
-  it("asks every 20 s while the window is visible, and on focus", async () => {
+  it("asks now and then while the window is visible, and on focus", async () => {
     render(<Badge />);
     await settle();
-    await act(async () => vi.advanceTimersByTime(POLL_MS));
+    await act(async () => vi.advanceTimersByTime(WATCHED_POLL_MS));
     expect(read).toHaveBeenCalledTimes(2);
 
     visibility = "hidden";
-    await act(async () => vi.advanceTimersByTime(POLL_MS * 3));
+    await act(async () => vi.advanceTimersByTime(WATCHED_POLL_MS * 3));
     expect(read).toHaveBeenCalledTimes(2);
 
     visibility = "visible";
@@ -81,15 +81,15 @@ describe("review polling", () => {
     const second = render(<Badge />);
     await settle();
     const before = read.mock.calls.length;
-    await act(async () => vi.advanceTimersByTime(POLL_MS));
+    await act(async () => vi.advanceTimersByTime(WATCHED_POLL_MS));
     expect(read.mock.calls.length).toBe(before + 1);
 
     first.unmount();
-    await act(async () => vi.advanceTimersByTime(POLL_MS));
+    await act(async () => vi.advanceTimersByTime(WATCHED_POLL_MS));
     expect(read.mock.calls.length).toBe(before + 2);
 
     second.unmount();
-    await act(async () => vi.advanceTimersByTime(POLL_MS * 2));
+    await act(async () => vi.advanceTimersByTime(WATCHED_POLL_MS * 2));
     await act(async () => window.dispatchEvent(new Event("focus")));
     expect(read.mock.calls.length).toBe(before + 2);
   });
@@ -107,6 +107,12 @@ describe("review polling", () => {
     await act(async () => events!.changed([".kasten/proposals/01K5Z3.json"]));
     expect(read).toHaveBeenCalledTimes(2);
 
+    // The clock is only for what the watcher missed.
+    await act(async () => vi.advanceTimersByTime(WATCHED_POLL_MS - 1));
+    expect(read).toHaveBeenCalledTimes(2);
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(read).toHaveBeenCalledTimes(3);
+
     // Another vault: the old watch stops and the new vault is read.
     const next = new MemoryVault({});
     const nextRead = vi.spyOn(next, "proposals").mockResolvedValue([]);
@@ -116,11 +122,19 @@ describe("review polling", () => {
     expect(useReview.getState().proposals).toEqual([]);
   });
 
+  it("asks every 20 s where nothing reports a proposal's file", async () => {
+    Object.assign(vault, { watch: undefined });
+    render(<Badge />);
+    await settle();
+    await act(async () => vi.advanceTimersByTime(POLL_MS));
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps the last list when a read fails, and says why", async () => {
     render(<Badge />);
     await settle();
     read.mockRejectedValueOnce("The vault is locked");
-    await act(async () => vi.advanceTimersByTime(POLL_MS));
+    await act(async () => vi.advanceTimersByTime(WATCHED_POLL_MS));
     expect(useReview.getState().error).toBe("The vault is locked");
     expect(useReview.getState().proposals).toHaveLength(2);
   });

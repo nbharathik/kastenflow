@@ -56,6 +56,22 @@ describe("the autonomous mark in the top bar", () => {
     expect(card()).toBeNull();
   });
 
+  it("goes when its time is over, and has no clock running while nothing is on", async () => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 29, 10, 0) });
+    const beats = () => vi.getTimerCount();
+    await open({ mode: "balanced", until: null, projects: {} });
+    const none = beats();
+    // An hour later somebody turns it on: the time box counts from then.
+    vi.setSystemTime(new Date(2026, 9, 29, 11, 30));
+    await vault.setAgentPolicy({ mode: "autonomous", until: untilFor("hour", Date.now()), projects: {} });
+    await act(async () => useAgentMode.getState().load());
+    expect(mark()).toBeTruthy();
+    expect(beats()).toBe(none + 1);
+    await act(async () => vi.advanceTimersByTimeAsync(61 * 60_000));
+    expect(mark()).toBeNull();
+    expect(beats()).toBe(none);
+  });
+
   it("opens on hover with where and until when, and closes when the pointer leaves", async () => {
     // A fixed mid-morning clock: an hour later is the same day, whatever time the suite runs.
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2026, 9, 29, 10, 0) });

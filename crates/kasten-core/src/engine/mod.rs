@@ -53,6 +53,7 @@ mod diagram_picture;
 mod diagrams;
 mod digest;
 mod duplicates;
+mod echoes;
 mod edit;
 mod empty_trash;
 mod execute;
@@ -273,6 +274,8 @@ pub struct Kasten {
     file_cache: Mutex<FileCache>,
     /// The lists of files a walk of the vault found (engine/walk_memo.rs).
     walk_memo: walk_memo::WalkMemo,
+    /// What the engine's own writes looked like (engine/echoes.rs).
+    echoes: echoes::Echoes,
     /// The notes and links of the last graph, while the index is as it was
     /// (engine/graph.rs).
     graph_inputs: Mutex<Option<std::sync::Arc<graph::GraphInputs>>>,
@@ -372,6 +375,7 @@ impl Kasten {
             listener: OnceLock::new(),
             file_cache: Mutex::new(FileCache::default()),
             walk_memo: walk_memo::WalkMemo::default(),
+            echoes: echoes::Echoes::default(),
             graph_inputs: Mutex::new(None),
             kept_project_rows: Mutex::new(None),
             wakes: wake::Wakes::default(),
@@ -550,6 +554,7 @@ impl Kasten {
                 }
             }
             let change = run(&self.vault)?;
+            self.expect_echoes(&change.paths);
             self.refresh_or_later(&change.paths);
             // The files changed, whatever happens to the commit: counted now,
             // told to the listener when the lock is let go.

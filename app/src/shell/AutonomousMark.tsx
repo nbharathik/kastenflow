@@ -46,7 +46,12 @@ export function AutonomousMark() {
     window.addEventListener("focus", look);
     return () => window.removeEventListener("focus", look);
   }, []);
-  useInterval(() => setNow(Date.now()), TICK_MS);
+  // The clock stands still while nothing is on: a new answer is held against the time it came.
+  useEffect(() => {
+    setNow(Date.now());
+  }, [view]);
+  // Without a scope that is on there is nothing for the clock to end.
+  useInterval(() => setNow(Date.now()), TICK_MS, Boolean(view && autonomousOn(view, now)));
 
   useEffect(() => {
     if (!pinned) return;
