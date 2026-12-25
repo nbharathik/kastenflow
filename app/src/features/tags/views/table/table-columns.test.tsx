@@ -23,6 +23,17 @@ describe("table columns", () => {
     expect(count()).toBe("3 notes");
   });
 
+  it("filters by a column from its menu", async () => {
+    const { vault } = await open("{name: All, type: table}");
+    fireEvent.click(within(columnMenu("points")).getByRole("menuitem", { name: "Filter by this column" }));
+    const panel = screen.getByRole("dialog", { name: "Add a filter" });
+    expect(within(panel).getByRole("button", { name: "Property: points" })).toBeTruthy();
+    const value = within(panel).getByLabelText("Value");
+    fireEvent.change(value, { target: { value: "3" } });
+    await act(async () => fireEvent.keyDown(value, { key: "Enter" }));
+    await expect.poll(async () => (await savedView(vault)).filter).toEqual([{ key: "points", op: "is", value: 3 }]);
+  });
+
   it("shows the view's columns in their order, skipping keys the tag lacks", async () => {
     const { grid } = await open("{name: All, type: table, columns: [points, nope, status, updated]}");
     expect(headers(grid)).toEqual(["Title", "points", "status", "Updated"]);

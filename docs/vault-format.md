@@ -292,7 +292,7 @@ views:
   - {name: All, type: table, sort: [{key: deadline, dir: asc}]}
 ```
 
-Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery`, `timeline` and `chart`. Comments and unknown keys in the file are kept.
+Property types: `text`, `number`, `select`, `multi_select`, `date`, `checkbox`, `url`, `relation` (note ids) and `formula`. View types: `table`, `kanban`, `list`, `calendar`, `gallery`, `timeline` and `chart`. Comments and unknown keys in the file are kept. A view of a type KastenFlow does not know is not shown, and stays in the file as it is written, in its place, when the other views change.
 
 ### New names and types
 

@@ -59,7 +59,7 @@ export function ValueField({ field, op, value, onChange, onEnter }: ValueFieldPr
     case "note":
       return <NoteValue value={value} onChange={onChange} />;
     default:
-      return <input aria-label="Value" type={kind === "number" ? "number" : "text"} step="any" value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={enter} />;
+      return <input aria-label="Value" className="kasten-bar-input" type={kind === "number" ? "number" : "text"} step="any" value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={enter} />;
   }
 }
 

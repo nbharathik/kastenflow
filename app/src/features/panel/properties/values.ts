@@ -50,6 +50,13 @@ export const dayOf = (value: unknown): string => (typeof value === "string" ? da
 /** Whether a value is a day or a time stamp and nothing more, so that a date field can hold it: a range of two days is text. */
 export const isDate = (value: unknown): value is string => dayOf(value) !== "" && /^\S{10}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s?(?:Z|[+-]\d{2}:?\d{2})?)?$/i.test(String(value).trim());
 
+/** An address as typed, null when empty: one without its beginning ("example.org/a", "ana@example.org") gets it. */
+export function linkFrom(text: string): string | null {
+  const typed = text.trim();
+  if (/^[^\s@/:]+@[^\s@/:]+\.[^\s@/:.]{2,}$/.test(typed)) return `mailto:${typed}`;
+  return /^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)*\.\p{L}{2,}(:\d+)?([/?#]\S*)?$/u.test(typed) ? `https://${typed}` : typed || null;
+}
+
 /** Whether a URL is safe to open from the panel. */
 export const openableUrl = (url: string) => /^(https?:\/\/|mailto:)\S+$/i.test(url.trim());
 

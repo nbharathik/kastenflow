@@ -6,9 +6,11 @@
 import { create } from "zustand";
 
 import type { PropDef, PropertyChange, PropertyReport, TagSchema, TagView } from "../../lib/vault/types";
+import { isShown, withUnshown } from "../../lib/vault/unshown-views";
 import { forgetSchemas, schemaOf } from "../panel/properties/schemas";
 import { reloadOpenPage } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
+import { whole } from "./unread";
 
 interface TagsState {
   /** Every schema, or null until they load. */
@@ -51,9 +53,11 @@ export const useTags = create<TagsState>()((set, get) => {
       const client = useWorkspace.getState().client;
       if (!client) return false;
       const current = schemaOf(get().schemas, tag);
-      if (current) replace({ ...current, views: [...views] });
+      // Views of a kind not known here are the file's: they stay in it, and are not sent.
+      const next = views.filter(isShown).map(whole);
+      if (current) replace({ ...current, views: withUnshown<Record<string, unknown>>(next, current.views) });
       try {
-        replace(await client.setTagViews(tag, [...views]));
+        replace(await client.setTagViews(tag, next));
         return true;
       } catch (err) {
         await refused(err);

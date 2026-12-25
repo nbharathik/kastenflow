@@ -7,7 +7,7 @@
 
 import "./tag-drop.css";
 
-import { useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 
 import { useWorkspace } from "../workspace/store";
 import { carriesNotes, droppedNotes } from "../workspace/drag";
@@ -47,6 +47,16 @@ export function TagDropZone({ tag, label = `Add tag #${tag}`, place, onDrop, cla
   };
   // Enter and leave fire for every child the drag crosses: count them.
   const depth = useRef(0);
+  // A drag given up with Escape ends without leaving the element it is over.
+  useEffect(() => {
+    if (over === null) return;
+    const ended = () => {
+      depth.current = 0;
+      setOver(null);
+    };
+    window.addEventListener("dragend", ended, true);
+    return () => window.removeEventListener("dragend", ended, true);
+  }, [over]);
   const accepts = (event: DragEvent) => carriesNotes(event);
   return (
     <div

@@ -6,15 +6,25 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { openUrl } from "../../../../../lib/api";
 import { Icon } from "../../../../../ui/Icon";
-import { asText, openableUrl } from "../../../../panel/properties/values";
+import { asText, linkFrom, openableUrl } from "../../../../panel/properties/values";
 import { useWorkspace } from "../../../../workspace/store";
 import { useLatest, type Move } from "../context";
 import { numberFrom, urlLabel } from "../format";
 import type { TypeCellProps } from "./types";
 
+/** What the core takes for an address. */
+const LINK = /:\/\/|^mailto:/;
+
 export function TextCell({ value, def, editing, seed, label, save, finish }: TypeCellProps) {
   const text = asText(value);
   const numeric = def.type === "number";
+  /** Saves what was typed; what the property cannot hold is said, with the words, and the value stays. */
+  const commit = (draft: string) => {
+    const next = numeric ? numberFrom(draft) : def.type === "url" ? linkFrom(draft) : draft.trim() || null;
+    const wrong = numeric && typeof next === "string" ? "a number" : def.type === "url" && next !== null && !LINK.test(String(next)) ? "a web address" : null;
+    if (!wrong) return save(next);
+    useWorkspace.getState().toast(`“${draft.trim()}” is not ${wrong}, so ${label} stays as it was`, "failed");
+  };
   if (editing) {
     return (
       <CellInput
@@ -22,7 +32,7 @@ export function TextCell({ value, def, editing, seed, label, save, finish }: Typ
         seed={seed}
         label={label}
         numeric={numeric}
-        onCommit={(draft) => save(numeric ? numberFrom(draft) : draft.trim() || null)}
+        onCommit={commit}
         finish={finish}
       />
     );
