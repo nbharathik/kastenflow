@@ -58,8 +58,11 @@
 
 .kasten-props-fold-toggle {
   display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 0 14px;
+  text-align: left;
 
   /* Its arrow waits for the pointer or the keyboard; its room is kept. */
   & .kasten-props-fold-chevron {

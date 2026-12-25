@@ -271,19 +271,20 @@
     font-variant-numeric: tabular-nums;
     font-weight: 400;
   }
-  .ui-panebar [data-quiet] {
-    opacity: 0;
-    transition:
-      opacity var(--motion-base) var(--ease-standard),
-      background-color var(--motion-fast) var(--ease-standard);
+  /* At rest a quiet one is out of sight, also one that is off just now. It comes at once and leaves softly. */
+  @media not all and (hover: none) {
+    .ui-panebar:not(:hover, :has(:focus-visible), :has([aria-expanded="true"])) [data-quiet] {
+      opacity: 0;
+      transition:
+        opacity var(--motion-base) var(--ease-standard),
+        background-color var(--motion-fast) var(--ease-standard);
+    }
   }
-  .ui-panebar:is(:hover, :has(:focus-visible), :has([aria-expanded="true"])) [data-quiet] {
-    opacity: 1;
-    transition-duration: 0s;
-  }
-  @media (hover: none) {
-    .ui-panebar [data-quiet] {
-      opacity: 1;
+  /* In a very narrow pane the words have what the icons took, and a quiet panel button is in "more" only. */
+  @container pane (max-width: 300px) {
+    .ui-panebar-crumb > :is(button, [aria-current]) > :not(.ui-panebar-name, .ui-panebar-count),
+    .ui-panebar [data-fixed] > [data-quiet] {
+      display: none;
     }
   }
   .ui-panebar-name {

@@ -6,40 +6,61 @@ import { useEffect, useRef, type RefObject } from "react";
 
 import { useWorkspace } from "../features/workspace/store";
 import { focusIsFree } from "../lib/focus";
+import { byKeyboard } from "../ui/last-input";
 
-/** Looked for this long: a view may still be loading. */
-const WAIT_MS = 4000;
+/** Looked for this long: the first page of a day also loads its editor, which takes a slow computer its time. */
+const WAIT_MS = 20_000;
 
-/** What scrolls in a view: a page's own box, else the pane's. */
-const scrollerIn = (root: HTMLElement) => root.querySelector<HTMLElement>(":scope > .kasten-page > .kasten-page-main");
+const PAGE = ":scope > .kasten-page, :scope > .kasten-journal .kasten-journal-page > :is(.kasten-page, .kasten-journal-blank)";
+/** The page shown in a view: its own, or the journal's day. */
+const pageIn = (root: HTMLElement | null) => root?.querySelector<HTMLElement>(PAGE) ?? null;
+/** What scrolls in it. */
+const scrollerOf = (page: HTMLElement) => (page.matches(".kasten-page") ? page.querySelector<HTMLElement>(":scope > .kasten-page-main") : page);
+
+/** A list that was moved in by keys and then clicked still counts as reached by keys: what was pressed last decides. */
+const clickedList = (held: Element | null): boolean => !byKeyboard() && held?.matches("[data-list-keys]") === true;
 
 /** Moves the focus into `root` whenever another place is shown in it. `opened`: also as it first shows (a tab just opened). */
 export function useFocusOnOpen(root: RefObject<HTMLElement | null>, place: string, isPage: boolean, opened: boolean): void {
   const last = useRef<string | null>(null);
   useEffect(() => {
-    const first = last.current === null;
-    if (last.current === place) return;
+    const was = last.current;
+    const first = was === null;
+    if (was === place) return;
     last.current = place;
     if (first && !opened) return;
     const until = performance.now() + WAIT_MS;
+    // The page before stays until this one is read, and what has the focus in it would lose it then.
+    const before = first ? null : pageIn(root.current);
     let frame = 0;
     const look = () => {
+      frame = 0;
       const el = root.current;
       const held = document.activeElement;
-      if (!el || !focusIsFree() || el.contains(held) || held?.closest('[role="dialog"], [role="menu"]')) return;
+      if (!el) return;
+      // A link in the page before was followed: it goes with that page.
+      const leaving = before?.contains(held) === true;
+      if (!leaving && (!(focusIsFree() || clickedList(held)) || el.contains(held) || held?.closest('[role="dialog"], [role="menu"]'))) return;
       // The pane that is in use, or the only one.
       const { layout } = useWorkspace.getState();
       if (layout.panes.length > 1 && el.closest<HTMLElement>("[data-pane-id]")?.dataset.paneId !== layout.focus) return;
-      const to = isPage ? scrollerIn(el) : el;
+      // What scrolls: a page's own box, else the pane's.
+      const page = isPage ? pageIn(el) : null;
+      const to = isPage ? (page && page !== before ? scrollerOf(page) : null) : el;
       if (!to) {
         if (performance.now() < until) frame = requestAnimationFrame(look);
         return;
       }
       if (!to.hasAttribute("tabindex")) to.tabIndex = -1;
+      to.dataset.focusRests = "";
       to.focus({ preventScroll: true });
     };
     frame = requestAnimationFrame(look);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      // Hidden, or started twice, before it was done: it looks again when it is back.
+      if (frame !== 0) last.current = was;
+    };
     // Only where it goes matters, not how it came.
   }, [root, place]);
 }
