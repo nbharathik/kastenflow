@@ -145,6 +145,7 @@ mod tag_lists;
 mod tag_many;
 pub mod tag_props;
 mod tag_rename;
+mod task_many;
 pub use tag_rename::TagRename;
 mod trash_agent;
 mod trashing;
@@ -214,6 +215,9 @@ pub use setup_save::{SavedSetup, SetupPage, SetupSource};
 pub use setups::{AppliedSetup, SetupInfo, SetupPlan, SetupTarget, setups};
 pub use structure::NewProject;
 pub use tag_many::{MAX_TAGGED, TagAdded};
+pub use task_many::{
+    DayChange, MAX_TASK_CHANGES, NextWritten, PageChange, TasksChanged, TodoChange,
+};
 pub use undo::{ChangedFile, SessionInfo, UndoConflict, Undone};
 pub use unlisted::Unlisted;
 pub use vault_id::vault_id_at;
@@ -538,8 +542,9 @@ impl Kasten {
                 self.commit_edits_held(history)?;
                 // A batch is undone as one step, and a failed one puts back
                 // only the files it wrote: changes made outside go in first,
-                // for a person's batch as for an agent's.
-                if actor.is_agent() || op == "batch" {
+                // for a person's batch (and to-dos changed together) as for
+                // an agent's.
+                if actor.is_agent() || matches!(op, "batch" | "change_tasks") {
                     self.commit_external_held(history)?;
                 }
             }

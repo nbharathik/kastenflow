@@ -10,7 +10,7 @@
 //! The app reads the same rules (`app/src/lib/repeat.ts`);
 //! `fixtures/days/repeat.json` holds the cases both are held to.
 
-use crate::dates::{due_at, due_date, is_real_day};
+use crate::dates::{due_at, due_date, is_real_day, time_after};
 use crate::extract::{Task, extract, wiki_refs};
 use crate::tags::formula::Day;
 
@@ -251,6 +251,37 @@ pub fn with_day(text: &str, day: &str) -> Option<String> {
     Some(format!("{}{new}{}", &text[..from], &text[to..]))
 }
 
+/// The to-do `text` without the day it names, and without the time after it.
+pub fn without_day(text: &str) -> String {
+    let Some(old) = due_date(text) else {
+        return text.to_owned();
+    };
+    let marked = |mark: String| text.find(&mark).map(|at| (at, at + mark.len()));
+    let link = wiki_refs(text)
+        .into_iter()
+        .find(|r| r.target == old)
+        .and_then(|link| Some((text[..link.end].rfind("[[")?, link.end)));
+    let (found, timed) = match link.or_else(|| marked(format!("@{old}"))) {
+        Some(found) => (Some(found), true),
+        None => {
+            let sign = marked(format!("📅 {old}")).or_else(|| marked(format!("📅{old}")));
+            (sign, false)
+        }
+    };
+    let Some((from, to)) = found else {
+        return text.to_owned();
+    };
+    let mut rest = &text[to..];
+    if timed && time_after(rest).is_some() {
+        rest = rest
+            .trim_start_matches([' ', '\t'])
+            .trim_start_matches(|c: char| c.is_ascii_digit() || c == ':');
+    }
+    format!("{}{rest}", text[..from].trim_end())
+        .trim()
+        .to_owned()
+}
+
 /// The to-do `text`, "every month" or "every year" on its own day, with the
 /// day of the month it is on written out: "every month on the 31st".
 fn on_the(text: &str, day: i64) -> Option<String> {
@@ -326,7 +357,7 @@ pub struct Ticked {
 
 /// A line without its end, and how wide its indent is (a tab goes to the
 /// next fourth column).
-fn bare(line: &str) -> &str {
+pub(crate) fn bare(line: &str) -> &str {
     line.trim_end_matches(['\n', '\r'])
 }
 
@@ -370,7 +401,7 @@ fn end_of(lines: &[&str], at: usize) -> usize {
 }
 
 /// The text of a to-do's line behind its check box, and where it begins.
-fn text_at(line: &str) -> Option<usize> {
+pub(crate) fn text_at(line: &str) -> Option<usize> {
     let open = line.find('[')?;
     matches!(line.get(open..open + 3)?, "[ ]" | "[x]" | "[X]").then_some(open + 3)
 }

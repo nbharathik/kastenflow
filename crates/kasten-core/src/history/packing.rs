@@ -159,11 +159,7 @@ impl History {
 
     /// Packs what lies loose. `locked` runs a step with the vault's write
     /// lock; `stop` is asked often, and ends the run where it is.
-    pub(crate) fn pack(
-        &self,
-        locked: Locked<'_>,
-        stop: &dyn Fn() -> bool,
-    ) -> Result<Packed> {
+    pub(crate) fn pack(&self, locked: Locked<'_>, stop: &dyn Fn() -> bool) -> Result<Packed> {
         super::folder::has_git_folder(&self.root)?;
         self.clear_unfinished();
         let mut done = Packed::default();
@@ -277,11 +273,7 @@ impl History {
 
     /// Removes the small files whose contents a pack holds, as `git
     /// prune-packed` does.
-    fn clear_small_files(
-        &self,
-        locked: Locked<'_>,
-        stop: &dyn Fn() -> bool,
-    ) -> Result<usize> {
+    fn clear_small_files(&self, locked: Locked<'_>, stop: &dyn Fn() -> bool) -> Result<usize> {
         let held = in_packs(&self.objects());
         let doubled: Vec<PathBuf> = small_files(&self.objects())
             .into_iter()

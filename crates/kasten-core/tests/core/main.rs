@@ -256,6 +256,7 @@ mod tag_table_options;
 mod tag_timeline;
 mod tag_views;
 mod tag_views_check;
+mod task_many;
 mod template_variables;
 mod templates;
 mod text_highlights;

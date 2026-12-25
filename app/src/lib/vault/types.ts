@@ -4,6 +4,7 @@
 
 import type { AgentModeOps } from "./agent-mode-types";
 import type { BatchOps } from "./batch-types";
+import type { TaskOps } from "./task-types";
 import type { AgentMark, ChangedFile, Digest, Proposal, SessionInfo, Undone } from "./agent-types";
 import type { AnnotationOps } from "./annotation-types";
 import type { AssetOps } from "./asset-types";
@@ -70,6 +71,8 @@ export { AGENT_MODES } from "./agent-mode-types";
 // A batch the person runs, as one commit and one Undo: see batch-types.ts.
 export type { BatchAnswer, BatchChange, BatchOps, BatchRef, BatchRun, PageBlock, PageBlocks } from "./batch-types";
 export { BATCH_LIMITS } from "./batch-types";
+// Many to-dos changed as one: see task-types.ts.
+export type { PageChange, TaskOps, TasksChanged, TodoChange } from "./task-types";
 export type { JournalOps, ProjectJournalDay, ProjectJournalPage, ProjectJournalRef } from "./journal-types";
 
 // Slide decks: see deck-types.ts.
@@ -140,6 +143,7 @@ export interface VaultClient
     HealthOps,
     AgentModeOps,
     BatchOps,
+    TaskOps,
     JournalOps,
     RevisionOps {
   /** `vault` for a folder on disk through the core, `preview` in a plain browser. */

@@ -30,6 +30,7 @@ import type {
   Placed,
   NoteStats,
   PageBlocks,
+  PageChange,
   PropDef,
   RelatedNote,
   ReplaceRequest,
@@ -37,6 +38,8 @@ import type {
   TagSchema,
   TagView,
   TaskRow,
+  TasksChanged,
+  TodoChange,
   Undone,
   VaultClient,
   VaultConfig,
@@ -59,6 +62,7 @@ import { Directory, placeOf } from "../links";
 import { linkingByNote } from "./keep-links";
 import { eolOf } from "./memory-notes";
 import { checkProps, relationIds, relationKeys } from "./props-check";
+import { changeTasksIn } from "./memory-tasks";
 import { similarNotes } from "./similar";
 import { checkProperties, checkViews, setList, tagFile } from "./tag-yaml";
 import { newestFirst, readableLine, slugify, stamps, wikiLinks } from "./vault-text";
@@ -166,6 +170,10 @@ export class MemoryVault extends MemoryProjectTrash implements VaultClient {
   }
 
   // A batch is one commit that one Undo takes back, which the preview's per-page versions are not.
+  async changeTasks(todos: TodoChange[], pages: PageChange[]): Promise<TasksChanged> {
+    return changeTasksIn(this, todos, pages, isoDay(new Date(this.now())));
+  }
+
   async runBatch(_changes: BatchChange[], _reason?: string): Promise<BatchRun> {
     throw new Error(PREVIEW_BATCH);
   }

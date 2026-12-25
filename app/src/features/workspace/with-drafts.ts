@@ -17,6 +17,7 @@ import { JOURNAL_RULES } from "../../lib/vault/journal-types";
 import { PROJECT_RULES } from "../../lib/vault/project-types";
 import { REFERENCE_RULES } from "../../lib/vault/reference-types";
 import { REVISION_RULES } from "../../lib/vault/revision-types";
+import { TASK_RULES } from "../../lib/vault/task-types";
 import type { NewNote, NoteFile, Placed, VaultClient } from "../../lib/vault/types";
 import { splitFrontmatter } from "../pages/markdown/frontmatter";
 import { DRAFT_HASH, draftFile, draftSpec, dropDraft, isDraft, madeOf, markMade, nowAt } from "./drafts";
@@ -181,6 +182,7 @@ const RULES = {
   ...HEALTH_RULES,
   ...AGENT_MODE_RULES,
   ...BATCH_RULES,
+  ...TASK_RULES,
   ...JOURNAL_RULES,
   ...REVISION_RULES,
 } satisfies Record<MethodName, Rule>;
