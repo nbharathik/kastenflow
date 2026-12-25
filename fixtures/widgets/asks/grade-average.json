@@ -1,0 +1,16 @@
+{
+  "ask": "Work out my grade average from a table I can fill in",
+  "good": "```widget\nbox: My grades\n- table: Grades\n  columns: Subject | Grade | Weight\n  row: Maths | 1.7 | 2\n  row: History | 2.3 | 1\n  row: Biology | 2.0 | 1\n  calc: Points = grade * weight\n  edit: yes\n- sum: Average\n  formula: sum(grades.points) / sum(grades.weight)\n  decimals: 2\n  size: large\n```",
+  "sloppy": "```yaml\nkind: box\ntitle: My grades\nparts:\n- kind: table\n  title: Grades\n  columns:\n    - Subject\n    - Grade\n    - Weight\n  rows:\n    - Subject: Maths\n      Grade: 1.7\n      Weight: 2\n    - Subject: History\n      Grade: 2.3\n      Weight: 1\n    - Subject: Biology\n      Grade: 2.0\n      Weight: 1\n  calc:\n    - name: Points\n      formula: Grade * Weight\n  editable: true\n- kind: stat\n  title: Average\n  formula: SUM(Grades.Points) / SUM(Grades.Weight)\n  decimals: 2\n  size: big\n```",
+  "broken": "```widget\nbox: My grades\n- table: Grades\n  columns: Subject | Grade | Weight\n  row: Maths | 1.7 | 2\n  row: History | 2.3 | 1\n- sum: Average\n  form",
+  "expect": {
+    "kinds": [
+      "box",
+      "table",
+      "sum"
+    ],
+    "sums": {
+      "average": 1.925
+    }
+  }
+}

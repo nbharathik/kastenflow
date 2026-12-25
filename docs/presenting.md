@@ -4,6 +4,7 @@ How to give a talk from KastenFlow Slides: the full-screen show, the keys, using
 displays, web pages shown over a slide, and the presenter view. Building the deck is
 in [Slides](guide.md#slides).
 
+- [Write a talk](#write-a-talk)
 - [Start a show](#start-a-show)
 - [Full screen and your displays](#full-screen-and-your-displays)
 - [Keys during the show](#keys-during-the-show)
@@ -14,6 +15,43 @@ in [Slides](guide.md#slides).
 - [Questions, and the end of the talk](#questions-and-the-end-of-the-talk)
 - [Rehearse](#rehearse)
 - [If something goes wrong](#if-something-goes-wrong)
+
+## Write a talk
+
+You can write a talk as a page and leave the slides to KastenFlow. **Slides → Write a
+talk** (or the command palette) makes a page with a small example to write over; the
+menu of any page has **Write this page as a talk**. The slides stand beside the page
+and follow every word.
+
+| Write | And you get |
+| --- | --- |
+| The page's title | The first slide, with the lines under it |
+| `# A heading` | A slide that opens a new part of the talk |
+| `## A heading` | A slide |
+| Short lines or a list | What is on the slide |
+| A numbered list | Steps |
+| Lines like `Name: a few words` | Things side by side |
+| A line that begins with a figure, `73% of riders wear a helmet` | The figure, large |
+| A longer sentence | What you say: it goes to your notes, not on the slide |
+
+A picture, a table, code or a formula goes on the slide too. When a section is too
+much for one slide it becomes two, marked **1 of 2**.
+
+- **Another look** shows other ways to lay out the slide you are writing: the arrow
+  keys try them, **Enter** keeps one, **Esc** leaves the slide as it was.
+- **The theme's name** above the slides opens the other designs, light or dark, and
+  your own templates.
+- **Click a slide** to go to its words. With the keyboard, the arrow keys move
+  between the slides and **Enter** goes to the words.
+- Under the last slide stands how many there are and about how long the talk takes,
+  counted from your notes.
+- **Present** starts at the slide you are writing; hold **Shift** to start at the
+  first. **S** opens the presenter view with your notes.
+- The menu beside it makes a deck of the talk, which you can then edit slide by
+  slide, or saves it for PowerPoint or as a PDF. The page stays as it is.
+- **Page and slides** in the page's own row hides the slides and shows them again.
+  In a narrow window they open over the page. **Show as a plain page** in the page's
+  menu ends the talk; your words stay.
 
 ## Start a show
 

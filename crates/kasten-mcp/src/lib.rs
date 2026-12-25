@@ -34,6 +34,7 @@ mod mcp_skills;
 mod mcp_smart;
 mod mcp_structure;
 mod mcp_studio;
+mod mcp_widget;
 mod mcp_write;
 mod page_instructions;
 mod params;
@@ -49,6 +50,7 @@ mod params_skills;
 mod params_smart;
 mod params_structure;
 mod params_studio;
+mod params_widget;
 pub mod parity_words;
 mod plugins;
 mod schema;
@@ -63,6 +65,7 @@ pub mod smart_words;
 pub mod studio_words;
 mod token;
 pub mod tools;
+pub mod widget_words;
 mod zone;
 
 /// The session an agent goes on in, or a fresh one.

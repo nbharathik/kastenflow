@@ -23,6 +23,7 @@ export { STARTERS as CODE_PICTURE_STARTERS } from "./code-picture/starters.ts";
 export type { TemplateInfo, TemplatesHost } from "./layouts/templates-host.ts";
 export { animationsOnImages } from "./animation/image-store.ts";
 export { MemoryHost } from "./memory-host.ts";
+export { makeFile } from "./exporting/make-file.ts";
 export { followReferences } from "./session/references.ts";
 export { EditorSession } from "./session/session.ts";
 export type { SessionOptions } from "./session/session.ts";
