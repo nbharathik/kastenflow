@@ -225,7 +225,7 @@ export function StoryboardDialog({ request }: { request: StoryboardRequest }) {
   const label = request.pages ? "Make a talk from pages" : "Turn sections into a deck";
   let number = 0;
   return (
-    <Modal label={label} onClose={close} className="flex h-[92vh] w-[min(1160px,96vw)] flex-col p-5">
+    <Modal label={label} onClose={close} className={made ? "w-[min(560px,96vw)] p-5" : "flex h-[92vh] w-[min(1160px,96vw)] flex-col p-5"}>
       <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
         <h2 className="text-16 font-semibold">{label}</h2>
         {made ? (
