@@ -99,6 +99,7 @@ mod placing;
 mod plugin_state;
 mod project_summaries;
 mod projects;
+mod publish;
 mod push;
 mod reads;
 mod references;

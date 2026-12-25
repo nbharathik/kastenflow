@@ -15,6 +15,7 @@ import { forgetCapabilities } from "./capabilities";
 import { autoApplyIfSmall } from "./changes/auto";
 import { connectChat, type ChatClient } from "./client";
 import { giveBack } from "./message-drafts";
+import { onOtherVault } from "./other-vault";
 import { chatModelFor, keepModel, keepSettings } from "./prefs";
 import { outcomeOf, touched } from "./store-events";
 import { fieldActions } from "./store-fields";
@@ -24,7 +25,7 @@ import { learnFromTrial, trials } from "./store-learn";
 import { persistence, setActive } from "./store-persist";
 import { selectionActions } from "./store-selection";
 import { sendActions } from "./store-send";
-import { FrameQueue } from "./stream";
+import { FrameQueue, TEXT_PACE } from "./stream";
 import { isEmptyThread, newThread, type Chip, type SentAttachment, type Thread } from "./thread";
 import { applyEvent, endTurn } from "./thread-turn";
 import { latestFirst } from "./thread-versions";
@@ -191,7 +192,7 @@ export const useChat = create<ChatState>()((set, get, api) => {
       }
       return threads === s.threads ? s : { threads };
     });
-  queue = new FrameQueue(fold);
+  queue = new FrameQueue(fold, TEXT_PACE);
 
   const toFront = (id: string) => set((s) => (s.order[0] === id ? s : { order: [id, ...s.order.filter((o) => o !== id)] }));
 
@@ -434,3 +435,5 @@ export const useChat = create<ChatState>()((set, get, api) => {
     },
   };
 });
+
+onOtherVault(() => useChat.getState().forgetThreads());

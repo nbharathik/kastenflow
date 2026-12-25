@@ -126,7 +126,7 @@ describe("the panels", () => {
     act(() => void openAiPanel(PLAN));
     const plan = await panel("Plan");
     await within(plan).findByRole("textbox", { name: "Message" });
-    expect(within(plan).queryByRole("switch", { name: "Follow active page" })).toBeNull();
+    expect(within(plan).queryByRole("menuitemcheckbox", { name: "Follow the page in front" })).toBeNull();
   });
 });
 
@@ -215,10 +215,10 @@ describe("what a panel changes goes through the chat's review", () => {
     render(<AiPanels />);
     act(() => void openAiPanel(PLAN));
     const plan = await panel("Plan");
-    await act(async () => fireEvent.click(await within(plan).findByRole("button", { name: "Chat options" })));
-    const menu = screen.getByRole("menu");
-    expect(within(menu).getByText("Review everything is on: changes wait")).toBeTruthy();
-    expect(within(menu).getAllByRole("menuitemcheckbox").map((i) => i.textContent)).toEqual([expect.stringContaining("Ask first"), expect.stringContaining("Apply directly"), expect.stringContaining("Auto")]);
+    await act(async () => fireEvent.click(await within(plan).findByRole("button", { name: /^Model: .* Review everything$/ })));
+    const panelOfModel = screen.getByRole("dialog", { name: "Provider and model" });
+    expect(within(panelOfModel).getByText(/Review everything is on, so changes wait/)).toBeTruthy();
+    expect(within(within(panelOfModel).getByRole("radiogroup", { name: "Changes" })).getAllByRole("radio").map((i) => i.getAttribute("aria-label"))).toEqual(["Ask first", "Apply directly", "Auto"]);
   });
 
   it("takes back a whole answer: the options menu offers to undo what the chat changed", async () => {

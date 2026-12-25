@@ -27,7 +27,10 @@ function kindOf(tr: Transaction): Kind {
 
 const counts = (tr: Transaction) => tr.docChanged && tr.getMeta("addToHistory") !== false && !isHistoryTransaction(tr) && !tr.getMeta("appendedTransaction");
 
-const key = new PluginKey<boolean>("KASTEN_UNDO_STEPS");
+/** On a change that a key makes before its own, the two being one thing done: the next change goes in the same step. */
+export const GOES_ON = "kasten-goes-on";
+
+const key = new PluginKey<boolean | Transaction>("KASTEN_UNDO_STEPS");
 
 /**
  * Its state is worked out before the history's (it stands first among the
@@ -35,14 +38,23 @@ const key = new PluginKey<boolean>("KASTEN_UNDO_STEPS");
  * then is it known whether a change is the person's or follows from one.
  */
 const undoSteps = () =>
-  new Plugin<boolean>({
+  new Plugin<boolean | Transaction>({
     key,
-    // Whether the last change stands alone, so that the next begins a step of its own.
+    // Whether the last change stands alone, so that the next begins a step of its own; or the change that the next one goes on with.
     state: {
       init: () => false,
       apply(tr, alone) {
-        if (!counts(tr)) return alone;
+        if (!counts(tr)) return tr.docChanged && typeof alone !== "boolean" ? true : alone;
         const kind = kindOf(tr);
+        if (tr.getMeta(GOES_ON)) {
+          closeHistory(tr);
+          return tr;
+        }
+        if (typeof alone !== "boolean") {
+          // To the history it follows from the change before it.
+          tr.setMeta("appendedTransaction", alone);
+          return kind === "deed";
+        }
         if (alone || kind !== "typing") closeHistory(tr);
         return kind === "deed";
       },

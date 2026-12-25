@@ -1,7 +1,8 @@
 import { SlideView } from "@kasten-slides/react";
 import type { Deck } from "@kasten-slides/wasm";
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo } from "react";
 
+import { useElementSize } from "../../lib/use-element-size";
 import { fileUrl } from "../../lib/vault/file-url";
 
 const imageUrl = (path: string) => fileUrl(path) ?? undefined;
@@ -18,17 +19,7 @@ export type ThumbFrame = "wide" | "fill" | "deck";
 
 /** A slide of a deck (the first unless `index` says another), drawn to fit its frame. */
 export const DeckThumb = memo(function DeckThumb({ deck, index = 0, frame = "wide" }: { deck: Deck | null; index?: number; frame?: ThumbFrame }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState({ w: 0, h: 0 });
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element) return;
-    const read = () => setRoom({ w: element.clientWidth, h: element.clientHeight });
-    read();
-    const watcher = new ResizeObserver(read);
-    watcher.observe(element);
-    return () => watcher.disconnect();
-  }, []);
+  const [box, room] = useElementSize<HTMLDivElement>();
   const slide = deck?.slides[Math.min(index, (deck?.slides.length ?? 1) - 1)];
   const own = frame === "deck" && deck ? `${deck.size.w} / ${deck.size.h}` : "16 / 9";
   // The frame's height follows from its width unless the parent sets it (`fill`).

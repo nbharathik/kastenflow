@@ -4,9 +4,10 @@
 
 import "./sidebar.css";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
 import { useBrowserOn } from "../../features/browser/prefs";
+import { Popup } from "../../features/pages/page/Popup";
 import { useReview } from "../../features/review/store";
 import { usePrefs } from "../../features/workspace/prefs";
 import { moved } from "../../features/workspace/project-order";
@@ -194,5 +195,17 @@ export function ArrangeSidebar() {
       <h3 className="side-arrange-head">Views</h3>
       <Views />
     </div>
+  );
+}
+
+/** "Customize sidebar", over the line under the pages that opens it. */
+export function CustomizePanel({ anchor, onClose }: { anchor: RefObject<HTMLElement | null>; onClose(): void }) {
+  return (
+    <Popup label="Customize sidebar" anchor={anchor} onClose={onClose} className="side-customize-panel">
+      <ArrangeSidebar />
+      <div className="side-arrange-foot">
+        <ResetSidebar />
+      </div>
+    </Popup>
   );
 }

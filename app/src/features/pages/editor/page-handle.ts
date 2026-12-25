@@ -2,10 +2,9 @@
 // section to show, how to find a word. The editor gives it to the page once
 // it is ready.
 
-import type { Crepe } from "@milkdown/crepe";
-import { editorViewCtx } from "@milkdown/kit/core";
 import type { Node as ProseNode } from "@milkdown/kit/prose/model";
 import { Selection, TextSelection, type EditorState } from "@milkdown/kit/prose/state";
+import type { EditorView } from "@milkdown/kit/prose/view";
 
 import { locate, sectionAtOffset, wordsOf, type Range, type Words } from "../../annotations/anchor";
 import { editorText, offsetsOf, positionsOf, type EditorText } from "../../annotations/doc-text";
@@ -18,6 +17,7 @@ import { outlineOf, wordsOfPage, type OutlineItem } from "./page-outline";
 import { pasteAtStart } from "./paste-start";
 import { historyOf, type PageHistory } from "./page-history";
 import { moveSection } from "./sections/reorder";
+import { talkEditorOf, type TalkEditor } from "./talk/api";
 
 export interface PageEditorHandle {
   /** Puts the caret at the start of the page, as Enter in the title does. */
@@ -82,6 +82,8 @@ export interface PageEditorHandle {
   showWords(range: Range, quote: string): boolean;
   /** Paints highlights over the page's words, all of them at once; none clears. */
   paint(list: readonly Painted[]): void;
+  /** The page as a talk: where the caret is in its sections, and what is chosen for their slides. */
+  talk(): TalkEditor;
 }
 
 /** Where the `nth` heading (from 1) reading `text` starts, ignoring case, if there is one. */
@@ -110,15 +112,22 @@ export function headingNumber(doc: ProseNode, pos: number): number {
   return Math.max(1, seen);
 }
 
-export function handleFor(crepe: Crepe, { flush, show, openFind }: { flush(): void; show(body: string): boolean; openFind(query: string): void }): PageEditorHandle {
-  const view = () => crepe.editor.ctx.get(editorViewCtx);
+/** What the page's own side of the handle does. */
+export interface PageWays {
+  flush(): void;
+  show(body: string): boolean;
+  openFind(query: string): void;
+}
+
+/** The handle of the page shown in `view`: of that view and no other, for its editor goes on to other pages. */
+export function handleFor(view: EditorView, { flush, show, openFind }: PageWays): PageEditorHandle {
   /** The caret was put in the page: by a click or a key in the text, or put back. */
   let put = false;
-  view().dom.addEventListener("focus", () => (put = true));
+  view.dom.addEventListener("focus", () => (put = true));
   /** Selects, and once more in the next frame: a list item the kit has just drawn puts back then the selection it was drawn with,
    * which is the end of the page while the page opens. */
   const select = (wanted: (state: EditorState) => Selection) => {
-    const now = view();
+    const now = view;
     const set = () => now.dispatch(now.state.tr.setSelection(wanted(now.state)));
     set();
     const { doc } = now.state;
@@ -128,71 +137,72 @@ export function handleFor(crepe: Crepe, { flush, show, openFind }: { flush(): vo
   };
   return {
     focusStart: () => {
-      view().dispatch(view().state.tr.setSelection(Selection.atStart(view().state.doc)).scrollIntoView());
-      view().focus();
+      view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)).scrollIntoView());
+      view.focus();
     },
-    focusEnd: () => focusEnd(view()),
-    focusAt: (x, y) => focusAt(view(), x, y),
-    pasteAtStart: (clip) => pasteAtStart(view(), clip),
-    caret: () => (put ? view().state.selection.head : null),
-    focused: () => view().hasFocus(),
+    focusEnd: () => focusEnd(view),
+    focusAt: (x, y) => focusAt(view, x, y),
+    pasteAtStart: (clip) => pasteAtStart(view, clip),
+    caret: () => (put ? view.state.selection.head : null),
+    focused: () => view.hasFocus(),
     placeCaret: (pos, focus) => {
-      const { state } = view();
+      const { state } = view;
       const at = Math.max(0, Math.min(pos, state.doc.content.size));
-      revealPos(view(), at);
+      revealPos(view, at);
       select((now) => TextSelection.near(now.doc.resolve(at)));
       put = true;
       // The editor's own focus does not scroll: the reader's place is put back by the page, not moved to the caret.
-      if (focus) view().focus();
+      if (focus) view.focus();
     },
     showHeading: (text, nth) => {
-      const at = headingAt(view().state.doc, text, nth);
+      const at = headingAt(view.state.doc, text, nth);
       if (at === null) return false;
-      revealPos(view(), at);
+      revealPos(view, at);
       select((now) => TextSelection.near(now.doc.resolve(at + 1)));
-      (view().nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
-      view().focus();
+      (view.nodeDOM(at) as HTMLElement | null)?.scrollIntoView?.({ block: "start" });
+      view.focus();
       return true;
     },
-    outline: () => outlineOf(view().state.doc),
-    pageWords: () => wordsOfPage(view().state.doc),
+    outline: () => outlineOf(view.state.doc),
+    pageWords: () => wordsOfPage(view.state.doc),
     find: (queries) => {
-      const doc = view().state.doc;
+      const doc = view.state.doc;
       const query = queries.find((q) => findMatches(doc, q).length > 0);
       if (query) openFind(query);
     },
-    sections: () => listSections(view().state),
-    foldAll: (folded) => foldAll(view(), folded),
-    showSection: (index) => jumpToSection(view(), index),
-    moveSection: (from, to) => moveSection(view(), from, to),
-    history: historyOf(view()),
+    sections: () => listSections(view.state),
+    foldAll: (folded) => foldAll(view, folded),
+    showSection: (index) => jumpToSection(view, index),
+    moveSection: (from, to) => moveSection(view, from, to),
+    history: historyOf(view),
     flush,
     show,
-    annotationText: () => editorText(view().state.doc),
+    annotationText: () => editorText(view.state.doc),
     selectedWords: (most) => {
-      const { from, to, empty } = view().state.selection;
+      const { from, to, empty } = view.state.selection;
       if (empty) return null;
-      const text = editorText(view().state.doc);
+      const text = editorText(view.state.doc);
       const covered = offsetsOf(text, from, to);
       const words = wordsOf(text.full, covered.from, covered.to, most);
       return words && { words, text };
     },
     caretSection: () => {
-      const text = editorText(view().state.doc);
-      const { head } = view().state.selection;
+      const text = editorText(view.state.doc);
+      const { head } = view.state.selection;
       return sectionAtOffset(text, offsetsOf(text, head, head).from);
     },
     showWords: (range, quote) => {
-      const text = editorText(view().state.doc);
+      const text = editorText(view.state.doc);
       const found = text.full.slice(range.from, range.to) === quote ? range : locate(text.full, quote);
       const at = found && positionsOf(text, found);
       if (!at) return false;
-      revealPos(view(), at.from);
-      const { state } = view();
-      view().dispatch(state.tr.setSelection(TextSelection.create(state.doc, at.from, at.to)).scrollIntoView());
-      view().focus();
+      revealPos(view, at.from);
+      const { state } = view;
+      view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, at.from, at.to)).scrollIntoView());
+      view.focus();
       return true;
     },
-    paint: (list) => setPainted(view(), list),
+    paint: (list) => setPainted(view, list),
+    talk: () => talkEditorOf(view.dom)!,
   };
 }

@@ -1,13 +1,12 @@
-// The thread's generation settings, in a popover beside the model: only the
-// controls the model takes (capabilities.ts), so a ChatGPT plan model shows
-// no temperature and a local server no reasoning. Each is optional; left
-// empty, the provider's own default applies.
+// The thread's generation settings, behind "Generation settings" in the model's
+// panel: only the controls the model takes (capabilities.ts), so a ChatGPT
+// plan model shows no temperature and a local server no reasoning. Each is
+// optional; left empty, the provider's own default applies.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Icon } from "../../../ui/Icon";
 import { Segmented } from "../../../ui/Segmented";
-import { Popup } from "../../pages/page/Popup";
 import { allowed, anyControl, capabilitiesOf, type Allowed, type ModelCapabilities, type Range } from "../capabilities";
 import { learnedEffort, savedSettings, type ModelChoice } from "../prefs";
 import { describe, inRange, isSet, setting } from "../settings";
@@ -111,7 +110,7 @@ export function AdvancedPopover({ thread, choice }: { thread: ComposerThread; ch
   // A turn that tried an effort may have found the model takes none: read it again.
   useChat((s) => s.learned);
   const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
   const settings = settingsOf(thread, choice);
   const controls = allowed(caps, settings, learnedEffort(choice.provider, choice.model));
   if (!anyControl(controls)) return null;
@@ -120,30 +119,27 @@ export function AdvancedPopover({ thread, choice }: { thread: ComposerThread; ch
   return (
     <>
       <button
-        ref={button}
         type="button"
-        className="kasten-chat-model-button kasten-chat-settings-button"
-        aria-label="Generation settings"
+        className="kasten-chat-model-manage kasten-chat-settings-button"
         aria-expanded={open}
-        title={summary ? `Generation settings: ${summary}` : "Generation settings"}
-        data-set={isSet(settings) ? "" : undefined}
+        aria-controls={open ? id : undefined}
+        title={summary ? `Generation settings: ${summary}` : undefined}
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon name="sliders" className="size-3.5" />
+        <Icon name={open ? "chevron-up" : "chevron-down"} className="size-3.5" />
+        <span>Generation settings</span>
+        {summary && !open && <small aria-hidden="true">{summary}</small>}
       </button>
       {open && (
-        <Popup label="Generation settings" anchor={button} onClose={() => setOpen(false)} className="kasten-chat-model-menu kasten-chat-settings">
-          <p className="kasten-chat-setting-head">
-            {choice.model}
-            <small>Only what this model takes. Left empty, {choice.provider} decides.</small>
-          </p>
+        <div id={id} role="group" aria-label="Generation settings" className="kasten-chat-settings">
+          <small>Only what this model takes. Left empty, {choice.provider} decides.</small>
           <Controls controls={controls} settings={settings} change={(next) => useChat.getState().setSettings(thread.id, next)} />
           {isSet(settings) && (
             <button type="button" className="kasten-chat-model-manage" onClick={() => useChat.getState().setSettings(thread.id, {})}>
               Use the defaults
             </button>
           )}
-        </Popup>
+        </div>
       )}
     </>
   );

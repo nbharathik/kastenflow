@@ -192,6 +192,7 @@ mod project_updates;
 mod projects;
 mod properties;
 mod proposals;
+mod publish;
 mod references;
 mod related;
 mod remote;
