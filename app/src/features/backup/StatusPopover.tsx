@@ -31,7 +31,7 @@ function Problems({ view, busy }: { view: PopoverView; busy: boolean }) {
             <Button size="sm" onClick={() => void showInFolder(f.path)}>
               Show it
             </Button>
-            <span className="self-center text-12 text-muted">Move it out of the vault, or shrink it.</span>
+            <span className="self-center text-12 text-muted">{f.advice}</span>
           </div>
         </div>
       ))}

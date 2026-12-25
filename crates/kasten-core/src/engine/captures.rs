@@ -264,7 +264,8 @@ fn move_all(
     for dir in &folders {
         moved.extend(crate::companions::members(vault, dir));
     }
-    let stamp = crate::trash::trash_with_folders(vault, &files, &folders, now, done)?;
+    let stamp =
+        crate::trash::trash_with_folders(vault, &files, &folders, now, &|_, _| Ok(()), done)?;
     paths.extend(moved.iter().map(|path| format!("{stamp}/{path}")));
     paths.extend(moved);
     Ok(paths)

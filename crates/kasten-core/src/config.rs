@@ -159,6 +159,13 @@ impl Default for Guardrails {
 
 pub const CONFIG_PATH: &str = ".kasten/config.yaml";
 
+/// Whether a config file with these bytes holds nothing at all, not even a
+/// comment.
+pub(crate) fn is_blank(bytes: &[u8]) -> bool {
+    std::str::from_utf8(bytes)
+        .is_ok_and(|text| text.trim_start_matches('\u{feff}').trim().is_empty())
+}
+
 impl Config {
     /// The vault's config, or the defaults when it has none. `Error::Invalid`
     /// says that the file is damaged, `Error::Io` that it could not be read
@@ -203,9 +210,10 @@ impl Config {
 
     /// Writes the config. The old file's comments, the keys this version does
     /// not know and the order of the keys stay wherever the value is the same
-    /// (`config_merge`). One that is damaged is kept beside the new one, and
-    /// the vault path of that copy is returned; one that cannot be read now, or
-    /// that a newer version wrote, is an error and stays as it is.
+    /// (`config_merge`). One that is damaged, or written in a way that cannot be
+    /// changed key by key, is kept beside the new one, and the vault path of
+    /// that copy is returned; one that cannot be read now, or that a newer
+    /// version wrote, is an error and stays as it is.
     pub fn save(&self, root: &Path) -> Result<Option<String>> {
         let yaml = serde_saphyr::to_string(self).map_err(|e| Error::Invalid(e.to_string()))?;
         let path = root.join(CONFIG_PATH);
@@ -222,12 +230,14 @@ impl Config {
                 "{CONFIG_PATH} was made by a newer version of KastenFlow (format {}), so it was left as it is. Update KastenFlow to change the settings",
                 before.format
             ))),
-            Ok(_) => {
-                let old = String::from_utf8_lossy(&old);
-                write_atomic(&path, crate::config_merge::merge(&old, &yaml).as_bytes())?;
+            Ok(_)
+                if let Some(merged) =
+                    crate::config_merge::merge(&String::from_utf8_lossy(&old), &yaml) =>
+            {
+                write_atomic(&path, merged.as_bytes())?;
                 Ok(None)
             }
-            Err(_) => {
+            _ => {
                 let copy = crate::keep_aside(&path, &old)?;
                 write_atomic(&path, yaml.as_bytes())?;
                 let name = copy.file_name().unwrap_or_default().to_string_lossy();

@@ -46,7 +46,9 @@ import { WithBody } from "./WithBody";
 import { usePageHeader } from "./use-page-header";
 import { useMentionSync } from "./use-mention-sync";
 import { usePageLinks } from "./use-page-links";
-import { keepLayout, readLayout, setLayout, shownLayout, usePageLayouts } from "./page-layout";
+import { onAhead } from "./ahead";
+import { forgetPages, parseAhead } from "../../pages/editor/warm";
+import { keepLayout, readLayout, setLayout, shownLayout, takeLayout, usePageLayouts } from "./page-layout";
 import { inProject, placeLabel } from "./place-label";
 import { SourcePanel } from "./SourcePanel";
 import { TodayStrip } from "../../journal/project/TodayStrip";
@@ -64,6 +66,11 @@ const ProjectHome = lazy(() => import("../../projects/ProjectHome").then((m) => 
 const SmartPage = lazy(() => import("../../smart/SmartPage").then((m) => ({ default: m.SmartPage })));
 /** A Studio's page, shown full view; it loads when the first one is opened. */
 const StudioView = lazy(() => import("../../studio/StudioView").then((m) => ({ default: m.StudioView })));
+
+// What is read ahead of a click is sorted out ahead of it too.
+onAhead(parseAhead);
+// What is remembered of pages is of the vault they are in.
+useWorkspace.subscribe((now, was) => now.client !== was.client && forgetPages());
 
 const FONTS: Record<PageFont, string> = {
   default: "var(--notion-font)",
@@ -132,6 +139,8 @@ type LoadedNoteReload = ReturnType<typeof useNoteSession>["reload"];
 
 function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onReload, compact, headless, peek, linksOpen, tab }: LoadedPageProps) {
   const { note } = loaded;
+  /** As the page started: a change to its file goes into the running editor, which is not made again for it. */
+  const [first] = useState(loaded);
   const journal = note.meta.kind === "journal";
   const editor = useRef<PageEditorHandle | null>(null);
   const bodyRoot = useRef<HTMLDivElement>(null);
@@ -140,13 +149,13 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const pageWidth = usePrefs((s) => s.pageWidth);
   const spellcheck = usePrefs((s) => s.spellcheck);
   const defaults = useMemo(() => ({ font, textSize, pageWidth }), [font, textSize, pageWidth]);
-  const [opened] = useState(() => readLayout(loaded.prefix));
+  const opened = useMemo(() => readLayout(loaded.prefix), [loaded.prefix]);
   const own = usePageLayouts((s) => s.of.get(session)) ?? opened;
   const layout = shownLayout(own, defaults);
   useEffect(() => {
-    keepLayout(session, opened);
-    return () => keepLayout(session, null);
+    takeLayout(session, opened);
   }, [session, opened]);
+  useEffect(() => () => keepLayout(session, null), [session]);
   const paneId = usePaneId();
   const panelOpen = useShell((s) => s.panels.includes(paneId));
   const sourceOpen = useShell((s) => s.sourceOpen);
@@ -190,9 +199,9 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
   const [addingProp, setAddingProp] = useState(false);
   const showProps = !headless && !compact && !journal;
   const hasProps = live.tags.length > 0 || Object.keys(live.props).length > 0;
-  const { marks, agent } = useAgentMarks(client, session, loaded.prefix + loaded.body === note.text);
+  const { marks, agent } = useAgentMarks(client, session, loaded.prefix + loaded.body === note.text ? note.hash : null);
 
-  const { body: typed, onBody, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded, session, journal, compact, headless, editor, bodyRoot, tab, paneId });
+  const { body: typed, onBody, onSaveFailed, editorReady, onReady, onScroll } = usePageEditor({ loaded: first, session, journal, compact, headless, editor, bodyRoot, tab, paneId });
   const { header, freshPage, onHeader, onTitleDone, onTitlePaste } = usePageHeader(loaded, session, journal, editor);
   // A page kept from the web can be highlighted: marks over its words, kept beside it.
   const captured = !compact && !headless && isCaptured(live, loaded.prefix);
@@ -254,7 +263,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
             onTitleDone={journal ? undefined : onTitleDone}
             onTitlePaste={onTitlePaste}
             titleReadOnly={journal || session.path.startsWith("templates/")}
-            autoFocusTitle={freshPage && !journal && !compact && loaded.keep?.caret == null}
+            autoFocusTitle={freshPage && !journal && !compact && first.keep?.caret == null}
             place={placeName !== null ? { label: placeName, onMove: () => useShell.getState().setMoving(session.path) } : undefined}
             onAddProperty={showProps && !hasProps && !addingProp ? () => setAddingProp(true) : undefined}
             fresh={blank}
@@ -273,7 +282,7 @@ function LoadedPage({ client, loaded, session, conflict, onDismissConflict, onRe
         )}
         {/* A click in the margins or below the text writes there, a drag selects blocks (the editor's gutter). */}
         <div ref={bodyRoot} className="kasten-page-column kasten-page-body" data-editor-gutter="" spellCheck={spellcheck}>
-          <PageEditor body={loaded.body} onChange={onBody} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
+          <PageEditor body={first.body} onChange={onBody} onSaveFailed={onSaveFailed} onReady={onReady} links={links} files={files} marks={marks} agent={agent} title={titleOf(live)} onTemplate={journal || compact ? undefined : pickTemplate} pageKey={pageKey} smart={smart} onSmartPage={keepSmart} subPageFind={compact || headless ? undefined : subPages} />
           <div className="kasten-page-tail" aria-hidden="true" />
           {journal && !compact && <TodayStrip path={session.path} />}
           {!compact && <PageFooter note={live} client={client} body={typed} />}

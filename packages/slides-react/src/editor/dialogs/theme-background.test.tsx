@@ -29,7 +29,7 @@ const chosen = () => {
 describe("Theme", () => {
   it("lists every built-in theme as a card with its first example slide and its colours, and applies one", async () => {
     const kit = await mountDialogs({ dialog: "theme" });
-    const cards = within(screen.getByRole("listbox", { name: "Built-in themes" })).getAllByRole("option");
+    const cards = within(screen.getByRole("region", { name: "Built-in themes" })).getAllByRole("option");
     // The name is on the card's own line; the slide drawn small above it has words of its own.
     expect(cards.map((c) => c.querySelector(".ks-dg-theme-line")?.textContent)).toEqual([
       "Light",

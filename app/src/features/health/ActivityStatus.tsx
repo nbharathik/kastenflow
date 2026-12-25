@@ -17,6 +17,7 @@ const DOT: Record<ActivityState, string> = {
   external: "bg-warning",
   proposed: "bg-warning",
   stale: "bg-warning",
+  off: "bg-warning",
   failed: "bg-danger",
 };
 

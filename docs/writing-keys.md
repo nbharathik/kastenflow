@@ -28,6 +28,7 @@ text), and only then joins it to the block above.
 | **Enter** with a block picked | Puts the cursor in it |
 | **Ctrl+Shift+Up**, **Ctrl+Shift+Down** | Move the block up or down |
 | **Ctrl+/** | Opens the menu of the block |
+| **Ctrl+Shift+M** in a talk | Says the block instead of showing it on the slide, or shows it again |
 | **Up** on the first line | Goes to the page's title; **Down** or **Enter** there comes back |
 | **Ctrl+Z**, **Ctrl+Shift+Z** | Take back one thing you did, and do it again |
 

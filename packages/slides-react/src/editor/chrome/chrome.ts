@@ -17,6 +17,8 @@ export const DOCK_WIDTH = { start: 400, min: 300, max: 960 } as const;
 
 export interface ChromeState {
   readonly density: Density;
+  /** With something picked, the row of tools holds its formatting instead of what can be added. Off unless the person turned it on. */
+  readonly formatBar: boolean;
   readonly panelWidth: number;
   readonly dockWidth: number;
   /** Sections the person folded (true) or opened (false) against their default; a section not named is as it starts. */
@@ -30,11 +32,14 @@ export const clampPanelWidth = (width: number): number => Math.round(Math.min(Ma
 
 export const clampDockWidth = (width: number): number => Math.round(Math.min(Math.max(width, DOCK_WIDTH.min), DOCK_WIDTH.max));
 
-const isDensity =(value: unknown): value is Density => value === "comfortable" || value === "compact";
+const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
+
+const isDensity = (value: unknown): value is Density => value === "comfortable" || value === "compact";
 
 export class Chrome {
   private current: ChromeState = {
     density: readStored<Density>("density", "comfortable", isDensity),
+    formatBar: readStored<boolean>("format-bar", false, isFlag),
     panelWidth: clampPanelWidth(readStored("panel-width", PANEL_WIDTH.start, isNumber)),
     dockWidth: clampDockWidth(readStored("dock-width", DOCK_WIDTH.start, isNumber)),
     folds: readStored<Record<string, boolean>>("folds", {}, isFlagMap),
@@ -67,6 +72,12 @@ export class Chrome {
 
   toggleDensity(): void {
     this.setDensity(this.current.density === "compact" ? "comfortable" : "compact");
+  }
+
+  setFormatBar(formatBar: boolean): void {
+    if (formatBar === this.current.formatBar) return;
+    writeStored("format-bar", formatBar);
+    this.patch({ formatBar });
   }
 
   /** Sets the width of the side panel; `keep: false` is for the middle of a drag, which is not worth remembering until it ends. */

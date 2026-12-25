@@ -4,7 +4,7 @@
 
 import { lazy, Suspense, useCallback, useState, type ReactNode, type RefObject } from "react";
 
-import { mapKey } from "../features/boards/map-sync";
+import { mapKey } from "../features/boards/map-key";
 import { useBoards } from "../features/boards/store";
 import { closeAiPanel, openAiPanel, panelKey, usePanels } from "../features/chat/panels/state";
 import { dayOfPath } from "../features/journal/feed";
@@ -15,6 +15,7 @@ import { usePrefs } from "../features/workspace/prefs";
 import { useWorkspace } from "../features/workspace/store";
 import { movable } from "../features/workspace/tree";
 import { addDays } from "../lib/dates";
+import { later } from "../lib/later";
 import { useShell } from "../lib/store";
 import { useToday } from "../lib/use-today";
 import type { NoteMeta } from "../lib/vault/types";
@@ -22,8 +23,12 @@ import { Icon } from "../ui/Icon";
 import type { PaneAction } from "../ui/PaneBar";
 import { useAfter } from "../ui/Wait";
 import type { MenuEntry } from "./menu-types";
-import { pageMenuEntries } from "./page-menu";
 import { PageOpensMenu, useAskedPageOpens } from "./PageOpens";
+
+/** The page menu's rows and all they can do; fetched as soon as a page is shown. */
+const pageMenu = later(() => import("./page-menu"));
+/** In the menu, should it be opened before that. */
+const COMING: MenuEntry[] = [{ id: "coming", custom: <p className="px-2 py-1.5 text-13 text-muted">Opening…</p> }];
 
 /** Loaded when they are first asked for, not with the window. */
 const MapChip = lazy(() => import("../features/boards/MapChip").then((m) => ({ default: m.MapChip })));
@@ -81,6 +86,7 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
   const choose = useCallback(() => setOpen({ what: "opens", path }), [path]);
   const close = useCallback(() => setOpen(null), []);
   useAskedPageOpens(path, bar, choose);
+  const menu = pageMenu.useCode(note !== undefined);
   if (!note) return NONE;
 
   const shell = useShell.getState();
@@ -96,7 +102,7 @@ export function usePageParts(note: NoteMeta | undefined, paneId: string, bar: Re
     aside: <PageSaved path={path} />,
     actions,
     panel: { open: panelOpen, onToggle: () => shell.togglePanel(paneId), keys: keyHint("panel") },
-    more: pageMenuEntries({ note, smart, smartPage, hasMap, sourceOpen, chooseOpens: choose }),
+    more: menu?.pageMenuEntries({ note, smart, smartPage, hasMap, sourceOpen, chooseOpens: choose }) ?? COMING,
     moreLabel: "Page options",
     opened: (
       <>

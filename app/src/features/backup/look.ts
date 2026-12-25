@@ -14,6 +14,7 @@ import type { BackupStatus, HeldWhy, LookDue } from "../../lib/vault/backup-type
 import type { SyncAnswer } from "../../lib/vault/sync-types";
 import { writeEverythingOrStop } from "../workspace/page/before-exit";
 import { useVaultStatus } from "../workspace/status";
+import { unsavedNow } from "../workspace/page/open-page";
 import { useWorkspace } from "../workspace/store";
 import { canBackUp } from "./api";
 import { tellNotDone } from "./not-done";
@@ -30,9 +31,9 @@ const LEFT_MS = 1_500;
 /** How soon after unsaved typing held a sync back it is tried again. */
 const AGAIN_MS = 5_000;
 
-/** Whether any open page has edits that are not saved yet (waiting, being written, or failed). */
+/** Whether anything open has edits that are not saved yet (waiting, being written, or failed). */
 export function hasUnsavedEdits(): boolean {
-  return Object.values(useShell.getState().saveStates).some((state) => state !== "saved");
+  return Object.values(useShell.getState().saveStates).some((state) => state !== "saved") || unsavedNow().length > 0;
 }
 
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

@@ -21,7 +21,8 @@ import { useTags } from "./store";
 import { ParentTitlesProvider, useSubItems } from "./sub-items";
 import { NewNote, ViewBody } from "./TagDatabase";
 import { TagDropZone } from "./TagDropZone";
-import { RevealedLine, useTagMembership, withRevealed } from "./use-membership";
+import { MadeContext, RevealedLine, useTagMembership, withRevealed } from "./use-membership";
+import { changeWords, saveViews } from "./view-undo";
 import { ViewBar } from "./ViewBar";
 import { ViewTabs } from "./ViewTabs";
 
@@ -75,10 +76,13 @@ export function EmbeddedDatabase({
   const membership = useTagMembership(name, view, schema, folder);
   const listed = useMemo(() => withRevealed(shown, tagged, membership.revealed), [shown, tagged, membership.revealed]);
   const sub = useSubItems(name, view, schema, tagged, listed);
-  const saveViews = (next: TagView[]) =>
-    void useTags.getState().saveViews(name, next);
   const change = (next: TagView) => {
-    saveViews(views.map((v, i) => (i === index ? next : v)));
+    const text = changeWords(view, next);
+    void saveViews(
+      name,
+      views.map((v, i) => (i === index ? next : v)),
+      text === null ? null : { text },
+    );
     if (next.name !== view.name) setActive(next.name);
   };
   if (schemas === null)
@@ -91,8 +95,8 @@ export function EmbeddedDatabase({
           active={index}
           schema={schema}
           onSelect={(i) => setActive(views[i]!.name)}
-          onSave={(next, selected) => {
-            saveViews(next);
+          onSave={(next, selected, told) => {
+            void saveViews(name, next, told);
             if (selected) setActive(selected);
           }}
         />
@@ -102,6 +106,7 @@ export function EmbeddedDatabase({
             schema={schema}
             shown={shown.length}
             total={tagged.length}
+            rows={tagged}
             onChange={change}
             subItems={{ menu: sub.menu, present: sub.chips !== null }}
           />
@@ -112,22 +117,26 @@ export function EmbeddedDatabase({
             onNew={() => setAdding(true)}
           />
         </div>
-        {adding && <NewNote tag={name} onDone={() => setAdding(false)} />}
+        {adding && <NewNote tag={name} view={view} schema={schema} onMade={membership.made} onDone={() => setAdding(false)} />}
         <TagDropZone tag={name} onDrop={membership.add}>
           <RevealedLine
-            count={listed.length - shown.length}
+            notes={listed.slice(shown.length)}
+            view={view}
+            schema={schema}
             onHide={membership.hideRevealed}
           />
           <FormulaProblems value={calculated.problems}>
             <ParentTitlesProvider value={sub.chips}>
-              <ViewBody
-                tag={name}
-                schema={schema}
-                view={view}
-                notes={sub.notes}
-                pool={sub.pool}
-                onChange={change}
-              />
+              <MadeContext.Provider value={membership.made}>
+                <ViewBody
+                  tag={name}
+                  schema={schema}
+                  view={view}
+                  notes={sub.notes}
+                  pool={sub.pool}
+                  onChange={change}
+                />
+              </MadeContext.Provider>
             </ParentTitlesProvider>
           </FormulaProblems>
         </TagDropZone>

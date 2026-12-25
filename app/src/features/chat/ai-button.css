@@ -1,0 +1,67 @@
+/* The round AI button at the lower right of the pages, and the first words of
+   an answer that just came, beside it. */
+
+.kasten-ai-corner {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  /* Over a page beside (55), under dialogs. */
+  z-index: calc(var(--z-surface) + 1);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+.kasten-ai-button {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 50%;
+  background: var(--color-raised);
+  box-shadow: var(--shadow-hover);
+  color: var(--kasten-agent);
+  pointer-events: auto;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    background: color-mix(in srgb, var(--color-ink) 5%, var(--color-raised));
+  }
+
+  &:active {
+    background: color-mix(in srgb, var(--color-ink) 9%, var(--color-raised));
+  }
+
+  &[aria-expanded="true"] {
+    color: var(--color-muted);
+  }
+}
+
+.kasten-ai-ready {
+  max-width: min(300px, calc(100vw - 96px));
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-xl);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-ink);
+  font-size: var(--text-13);
+  pointer-events: auto;
+  animation: kasten-enter-side var(--motion-slow) var(--ease-standard);
+
+  & > span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover {
+    background: color-mix(in srgb, var(--color-ink) 5%, var(--color-raised));
+  }
+}

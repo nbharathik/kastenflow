@@ -4,12 +4,14 @@
 import { useRef } from "react";
 
 import { inDemo } from "../../demo/flag";
+import { laterPart } from "../../lib/later";
 import { useWorkspace } from "../workspace/store";
 import { canBackUp } from "./api";
 import { useBackupPopover } from "./popover-state";
-import { StatusPopover } from "./StatusPopover";
 import type { Tone } from "./sync-state";
 import { useSyncState } from "./use-sync-state";
+
+const StatusPopover = laterPart(() => import("./StatusPopover").then((m) => m.StatusPopover));
 
 export const DOT: Record<Tone, string> = { off: "bg-muted/50", ok: "bg-success", stale: "bg-warning", failing: "bg-danger" };
 

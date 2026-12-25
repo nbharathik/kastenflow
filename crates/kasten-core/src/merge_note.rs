@@ -107,6 +107,10 @@ pub(crate) fn merge_text(
     ours: &[u8],
     theirs: &[u8],
 ) -> Option<Vec<u8>> {
+    // Joined item by item, so neither computer loses sight of what is on the web.
+    if path == crate::publish::RECORD_PATH {
+        return crate::publish::record::merged(base.unwrap_or_default(), ours, theirs);
+    }
     let base = base.map(std::str::from_utf8).transpose().ok()?;
     let ours = std::str::from_utf8(ours).ok()?;
     let theirs = std::str::from_utf8(theirs).ok()?;

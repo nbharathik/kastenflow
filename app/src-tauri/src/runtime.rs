@@ -56,14 +56,13 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
         }
     })
     .inspect_err(|err| {
-        eprintln!("Changes made outside KastenFlow will show after a restart: {err}")
+        eprintln!("Changes made outside KastenFlow show within a few minutes: {err}")
     })
     .ok();
     // With the watcher running, every change made outside is counted, so the
     // lists of files a walk finds can be kept until a change is counted.
-    if watcher.is_some() {
-        kasten.memo_walks();
-    }
+    // Without one the clock looks now and then, and Health says so.
+    kasten.set_watching(watcher.is_some());
 
     let pushing = Arc::clone(&kasten);
     let clock = app.clone();
@@ -76,7 +75,27 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
             {
                 let _ = clock.emit_to(MAIN, "vault-error", problem);
             }
+            // The first look only remembers what is there.
+            if !kasten.watching() {
+                let _ = crash::caught(|| Ok(kasten.look_outside(Instant::now().millis)));
+            }
+            // What changed while the app was closed, as an entry of its own.
+            let away = crash::caught(|| {
+                kasten
+                    .take_in_while_away(Instant::now())
+                    .map_err(|err| err.to_string())
+            });
+            match away {
+                Ok(Some(_)) => {
+                    let _ = clock.emit_to(MAIN, "vault-committed", kasten_core::Tick::default());
+                }
+                Ok(None) => {}
+                Err(problem) => {
+                    let _ = clock.emit_to(MAIN, "vault-error", problem);
+                }
+            }
             let mut last = std::time::Instant::now();
+            let mut looked = last;
             loop {
                 pace(&mut last);
                 // Read before looking at what is pending, so a change made
@@ -98,12 +117,37 @@ pub fn start(app: &AppHandle, kasten: Arc<Kasten>) -> Option<VaultWatcher> {
                         let _ = clock.emit_to(MAIN, "vault-error", problem);
                     }
                 }
+                if !kasten.watching() && looked.elapsed() >= LOOK_OUTSIDE {
+                    looked = std::time::Instant::now();
+                    let found = crash::caught(|| {
+                        kasten
+                            .look_outside(Instant::now().millis)
+                            .map_err(|err| err.to_string())
+                    });
+                    if let Ok(true) = found {
+                        let _ = clock.emit_to(MAIN, "vault-rescanned", ());
+                        let _ = clock.emit_to(MAIN, "vault-changed", Vec::<String>::new());
+                    }
+                }
+                // Keeps history quick over the years. It ends by itself as
+                // soon as anybody writes, and goes on another time.
+                let packed = crash::caught(|| {
+                    Ok(kasten.pack_history_if_resting(Instant::now().millis, &|| false))
+                });
+                if let Ok(Some(Err(problem))) = packed {
+                    eprintln!("History was not packed this time: {problem}");
+                }
                 // Sleep until the quiet spell of what waits for a commit is
                 // over, or until the engine reports a change. With nothing
                 // pending, only a change (or the safety limit) wakes the clock.
                 let wait = kasten
                     .commit_wait(Instant::now().millis)
                     .map_or(SAFETY, |ms| Duration::from_millis(ms).min(SAFETY));
+                let wait = if kasten.watching() {
+                    wait
+                } else {
+                    wait.min(LOOK_OUTSIDE.saturating_sub(looked.elapsed()))
+                };
                 kasten.wait_for_work(mark, wait);
             }
         });
@@ -228,6 +272,10 @@ const PACE: Duration = Duration::from_secs(5);
 /// them for every change it sees; this only covers one it cannot, such as a
 /// git command run by hand in the vault.
 const SAFETY: Duration = Duration::from_secs(10 * 60);
+
+/// How often the vault is looked through for changes made outside while
+/// nothing reports them.
+const LOOK_OUTSIDE: Duration = Duration::from_secs(5 * 60);
 
 /// How seldom the daily backup file is looked at.
 const FILE_LOOK: Duration = Duration::from_secs(60);

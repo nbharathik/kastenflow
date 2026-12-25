@@ -6,7 +6,7 @@
 
 import { relativeTime } from "../../lib/dates";
 import type { BackupStatus } from "../../lib/vault/backup-types";
-import type { Health } from "../../lib/vault/health-types";
+import type { Health, SecondCopy } from "../../lib/vault/health-types";
 import type { DiagramInfo, NoteMeta, Problem, VerifyReport } from "../../lib/vault/types";
 import { fromOtherComputer, originalOf } from "../backup/copies";
 import { syncStateOf } from "../backup/sync-state";
@@ -14,7 +14,7 @@ import type { SaveState } from "../workspace/page/page-session";
 import type { GroupId, PartId } from "../workspace/views/settings/index";
 
 export type Level = "ok" | "info" | "warn" | "fail";
-export type SectionId = "saving" | "backup" | "external" | "proposals" | "references" | "linked" | "meaning" | "capability";
+export type SectionId = "saving" | "backup" | "external" | "unlisted" | "proposals" | "references" | "linked" | "meaning" | "capability";
 
 /** Where an issue opens: a note, board, deck or diagram; the Review view; or a place in Settings. */
 export type Goto = { path: string } | { view: "review" } | { settings: GroupId | PartId; row?: string };
@@ -23,7 +23,11 @@ export type Goto = { path: string } | { view: "review" } | { settings: GroupId |
 export type Repair =
   | { kind: "trash-copy"; copy: string; original: string | null }
   | { kind: "create-page"; title: string; project: string | null }
-  | { kind: "redraw-picture"; diagram: string; title: string };
+  | { kind: "redraw-picture"; diagram: string; title: string }
+  | { kind: "start-history" }
+  | { kind: "history-from-backup" }
+  | { kind: "history-from-file" }
+  | { kind: "write-settings" };
 
 export interface Issue {
   id: string;
@@ -34,6 +38,8 @@ export interface Issue {
   /** The copy whose page waits for a choice between two versions. */
   choose?: string;
   repair?: Repair;
+  /** A second version to look at beside its original, and to keep one of the two. */
+  compare?: SecondCopy;
 }
 
 export interface Section {
@@ -65,6 +71,8 @@ export interface HealthInput {
   now?: number;
 }
 
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
 const plural = (n: number, one: string, other: string) => `${n} ${n === 1 ? one : other}`;
 
 function saving({ health, saves, commitError }: HealthInput): Section {
@@ -75,6 +83,7 @@ function saving({ health, saves, commitError }: HealthInput): Section {
   const { pending } = health.history;
   let level: Level = "ok";
   let summary = "All changes are saved.";
+  const issues: Issue[] = health.configProblem ? [{ id: "settings-file", text: "Write the settings file again", detail: ".kasten/config.yaml", repair: { kind: "write-settings" } }] : [];
   if (failed !== undefined) {
     level = "fail";
     summary = `${failed} could not be saved. Your edits are still in the window.`;
@@ -98,24 +107,41 @@ function saving({ health, saves, commitError }: HealthInput): Section {
     level = "info";
     summary = `${plural(pending, "edit is", "edits are")} saved and waiting for ${pending === 1 ? "its" : "their"} history entry.`;
   }
-  return { id: "saving", title: "Saving and indexing", level, summary, issues: [] };
+  return { id: "saving", title: "Saving and indexing", level, summary, issues };
+}
+
+/** The ways back to a history, when the vault's own cannot be used. */
+function damagedHistory(what: string, inBackup: boolean): Section {
+  const issues: Issue[] = [
+    ...(inBackup ? [{ id: "history-from-backup", text: "Bring the history back from your backup", repair: { kind: "history-from-backup" } as const }] : []),
+    { id: "history-from-file", text: "Bring the history back from a backup file", repair: { kind: "history-from-file" } },
+    { id: "start-history", text: "Start a new history", repair: { kind: "start-history" } },
+  ];
+  return { id: "backup", title: "History and backup", level: "warn", summary: `History is off: ${what}. Your pages open and save as always, but no version of them is kept and nothing is backed up.`, issues };
 }
 
 /** How the sync stands, in the words the status bar and Settings use (backup/sync-state.ts), with the pages two computers changed. */
 function sync({ health, notes, remote = null, backup = null, clashes, now }: HealthInput): Section {
+  if (health.history.trouble) return damagedHistory(health.history.trouble.what, health.history.inBackup ?? false);
   const copies = health.conflicts.filter(fromOtherComputer);
   const issues = copies.map((copy) => copyIssue(copy, notes, clashes, "Two computers changed the same lines."));
   const waiting = issues.filter((issue) => issue.choose).length;
   const said = syncStateOf({ history: health.history.on, remote, backup: health.backup, backupFile: health.backupFile, pending: health.history.pending }, backup, waiting, now);
-  const level: Level = said.state === "attention" ? (said.tone === "failing" ? "fail" : "warn") : said.state === "upToDate" ? (issues.length > 0 ? "warn" : "ok") : "info";
+  let level: Level = said.state === "attention" ? (said.tone === "failing" ? "fail" : "warn") : said.state === "upToDate" ? (issues.length > 0 ? "warn" : "ok") : "info";
   // The clashes have a line each; anything else is put right in Settings. History first: there is nothing to sync without it.
   const { action } = said;
   if (action && action.id !== "clashes") {
     const go: Goto = action.id === "history" ? { settings: "history", row: "history.history" } : { settings: "backup" };
     issues.unshift({ id: "backup", text: action.id === "history" ? "History is off" : "Sync settings", go });
   }
-  const history = health.history.on ? " History is on." : "";
-  return { id: "backup", title: "Sync", level, summary: `${ended(said.label)} ${ended(said.detail)}`.trim() + history, issues };
+  let summary = `${ended(said.label)} ${ended(said.detail)}`.trim() + (health.history.on ? " History is on." : "");
+  const left = health.backup.leftOut ?? [];
+  if (left.length > 0) {
+    if (level === "ok" || level === "info") level = "warn";
+    summary = `${summary} ${plural(left.length, "file is", "files are")} not in it.`;
+    issues.push(...left.map(({ path, why }) => ({ id: `left:${path}`, text: `Not in the history or the backup: ${path}`, detail: `${capital(why)}. It is tried again every ten minutes.`, go: { path } })));
+  }
+  return { id: "backup", title: "Sync", level, summary, issues };
 }
 
 /** One second version of a page: where it is, the choice between the two where both are there, and the way to put it away. */
@@ -135,18 +161,38 @@ function copyIssue(copy: string, notes: readonly NoteMeta[], clashes: ReadonlySe
 /** A sentence with its full stop, whoever wrote it. */
 const ended = (text: string): string => (text === "" || /[.!?]$/.test(text) ? text : `${text}.`);
 
-function external({ health, notes, clashes }: HealthInput): Section {
-  // Those a sync kept are in its own section.
-  const copies = health.conflicts.filter((copy) => !fromOtherComputer(copy));
-  const issues = copies.map((copy) => copyIssue(copy, notes, clashes, "A change outside KastenFlow met your edits."));
+function external({ health }: HealthInput): Section {
+  // Those a sync kept are in its own section, with the choice between the two.
+  const copies = (health.copies ?? []).filter((copy) => !fromOtherComputer(copy.path));
+  const issues: Issue[] = copies.map((copy) => {
+    const { path, original, by } = copy;
+    return {
+      id: `copy:${path}`,
+      text: path,
+      detail: original ? `Left by ${by}. The original is ${original}.` : `Left by ${by}. The original is not at its old place any more.`,
+      ...(original ? { compare: copy } : { go: { path }, repair: { kind: "trash-copy" as const, copy: path, original: null } }),
+    };
+  });
   const n = issues.length;
+  const said = n > 0 ? `${plural(n, "page has", "pages have")} a second version. Compare them and keep one.` : "No page has a second version.";
+  const blind = health.watching === false;
   return {
     id: "external",
     title: "External changes",
-    level: n > 0 ? "warn" : "ok",
-    summary: n > 0 ? `${plural(n, "copy was", "copies were")} kept after files changed outside KastenFlow while you had edits.` : "No copies were kept after outside changes.",
+    level: n > 0 ? "warn" : blind ? "info" : "ok",
+    summary: blind ? `${said} This folder does not report changes, so KastenFlow looks for them every few minutes.` : said,
     issues,
   };
+}
+
+/** What is in the folder and in no list: shown only when there is some. */
+function unlisted({ health }: HealthInput): Section[] {
+  const folders: Issue[] = (health.unread ?? []).map((path) => ({ id: `unread:${path}`, text: path, detail: "This folder could not be read, so what is in it shows nowhere. Your account may not have the right to open it." }));
+  const files: Issue[] = (health.unlisted ?? []).map(({ path, why }) => ({ id: `unlisted:${path}`, text: path, detail: `${capital(why)}.` }));
+  const issues = [...folders, ...files];
+  if (issues.length === 0) return [];
+  const parts = [folders.length > 0 && plural(folders.length, "folder", "folders"), files.length > 0 && plural(files.length, "page", "pages")].filter(Boolean);
+  return [{ id: "unlisted", title: "Not in any list", level: "warn", summary: `${parts.join(" and ")} cannot be shown or searched. The rest of the vault works as always.`, issues }];
 }
 
 function proposals({ health }: HealthInput): Section {
@@ -232,5 +278,5 @@ function capability({ editorInstalled, browser }: HealthInput): Section {
 
 /** The sections of the health page, in the order the page shows them. */
 export function sectionsOf(input: HealthInput): Section[] {
-  return [saving(input), sync(input), external(input), proposals(input), references(input), linked(input), meaning(input), capability(input)];
+  return [saving(input), sync(input), external(input), ...unlisted(input), proposals(input), references(input), linked(input), meaning(input), capability(input)];
 }

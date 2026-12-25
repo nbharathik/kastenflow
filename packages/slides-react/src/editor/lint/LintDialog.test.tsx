@@ -59,15 +59,14 @@ describe("the Lint dialog", () => {
     expect(within(sections[0]!).getByText("Slide 2")).toBeTruthy();
     expect(within(sections[0]!).getByText("Off the edge")).toBeTruthy();
     expect(within(sections[0]!).getByText("1 problem")).toBeTruthy();
-    expect(within(sections[0]!).getByText("off-slide")).toBeTruthy();
+    // The rule has a name for programs, which no person has to read.
+    expect(within(sections[0]!).queryByText("off-slide")).toBeNull();
     expect(within(sections[0]!).getByText(/Move it or make it smaller/)).toBeTruthy();
     expect(within(sections[1]!).getByText("2 problems")).toBeTruthy();
-    expect(within(sections[1]!).getByText("margin")).toBeTruthy();
-    expect(within(sections[1]!).getByText("missing-alt")).toBeTruthy();
     expect(within(dialog()).getByRole("button", { name: /^Errors\s*\d/ }).textContent).toContain("1");
     expect(within(dialog()).getByRole("button", { name: /^Warnings\s*\d/ }).textContent).toContain("1");
     expect(within(dialog()).getByRole("button", { name: /^Info\s*\d/ }).textContent).toContain("1");
-    expect(within(dialog()).getByText(/^Not checked: unresolved-citation/)).toBeTruthy();
+    expect(within(dialog()).getByText(/^Not checked: citations/)).toBeTruthy();
     // Nothing warns on its own: the note about estimated text sizes is only there when they are.
     expect(within(dialog()).queryByText(/Text sizes are estimated/)).toBeNull();
   });
@@ -86,7 +85,6 @@ describe("the Lint dialog", () => {
     const message = await screen.findByText(/sticks out past the right edge/);
     expect(message.closest("button")).toBeNull();
     expect(within(dialog()).getByText(/Move it or make it smaller/).closest("button")).toBeNull();
-    expect(within(dialog()).getByText("off-slide").closest("button")).toBeNull();
     // Pressing the words does nothing but select them; the dialog stays.
     fireEvent.click(message);
     expect(dialog()).toBeTruthy();
@@ -170,7 +168,7 @@ describe("the Lint dialog when the page cannot measure text", () => {
     await screen.findByText(/sticks out past the right edge/);
     const note = within(dialog()).getByText(/Text sizes are estimated/);
     expect(note.textContent).toContain("Text sizes are estimated: this page could not load what measures them.");
-    expect(note.textContent).toMatch(/^Not checked: unresolved-citation/);
+    expect(note.textContent).toMatch(/^Not checked: citations/);
     expect(note.closest(".ks-dialog-foot")).not.toBeNull();
   });
 });

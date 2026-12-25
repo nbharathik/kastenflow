@@ -38,6 +38,12 @@ export interface CommitInfo {
  * computer, so nothing is pushed there yet. */
 export type BackupState = "off" | "ok" | "stale" | "failing" | "unconfirmed";
 
+/** A file something leaves out, and why, as the rest of a sentence. */
+export interface LeftOut {
+  path: string;
+  why: string;
+}
+
 export interface BackupStatus {
   state: BackupState;
   lastPush: number | null;
@@ -52,6 +58,8 @@ export interface BackupStatus {
   syncing?: boolean;
   /** When this computer and the backup last held the same. */
   lastSync?: number | null;
+  /** Files history could not take in, and why: they are in no backup until they can be read. */
+  leftOut?: LeftOut[];
 }
 
 /** How the backup files in a sync or disk folder stand. */

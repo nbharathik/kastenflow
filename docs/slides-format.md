@@ -97,7 +97,7 @@ makes the show go back to the first slide after the last. `autoAdvance` is a
 number of seconds after which the show moves on by itself, as a kiosk does.
 `shows` is a list of custom shows, each `{ "id", "name", "slides": [slide ids] }`:
 a named subset of the slides, played in the order given, chosen from the
-Slideshow menu. A slide id the deck no longer has is skipped when the show plays.
+menu beside Present. A slide id the deck no longer has is skipped when the show plays.
 
 Two more optional lists belong to the deck itself. `dictionary` is the words the
 spelling check leaves alone (one word each, at most 2000). `fonts` lists font files
@@ -810,6 +810,25 @@ and the evidence, not the heading). With `keepEdits`, one that was changed by ha
 says `edited`; `acknowledge_source` then sets its `hash` to the page as it reads now, so the slide is kept as it is
 until the page changes again.
 
+### A deck made from a talk
+
+A page of the host can be written as a talk, whose sections are its slides. In a deck made from one each slide carries
+`talk`, which says where its words come from:
+
+```json
+"talk": { "page": "projects/talk/tool-use.md", "id": "01K8Z3K6Q2M4X7V9B1C5D8E0F2", "section": "Where it goes wrong",
+          "nth": 1, "part": 0, "hash": "9f2c41d07be83a15", "made": "51c0e2a94f7d8b36" }
+```
+
+`section` is the heading as it reads (empty for the title slide), `nth` which of the headings that read so it is,
+from 1, and `part` which of the slides of a long section, from 0. `hash` is a fingerprint of what the page said, and
+`made` one of the slide as it was made; when it no longer matches, a person changed the slide.
+
+`update_talk_slides { markdown, title, keys, keep }` brings the slides up to date with the page as it reads now, in one
+step of undo. `keys` names the changes to make: `update:<slide>` makes a slide again, `edited:<slide>` does it for one
+that was changed by hand too, `new:<section>` adds one, and `gone:<slide>` deletes one whose section is no longer in
+the page. `keep` leaves changes alone until the page changes again. A slide that is not named is not touched.
+
 ### Steps follow content
 
 A code block with three `focus` entries needs three steps. The operations that
@@ -896,5 +915,7 @@ operation can be undone exactly.
 - **archive** (added without a new version): the deck's `archive` list of slides put aside. An
   older build keeps a key it does not know and writes it back, so nothing in it is lost; it shows
   none of those slides, which is what archived means.
+- **talk** (added without a new version): the page a slide was made from. An older build keeps the
+  field it does not know and writes it back.
 - **x-script** (added without a new version): the mark on a slide that a saved script made. An
   older build keeps the field it does not know and writes it back.

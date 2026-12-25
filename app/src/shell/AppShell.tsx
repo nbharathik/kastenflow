@@ -6,12 +6,14 @@ import { forgetProjectSmart } from "../features/smart/availability";
 import { forgetRunSwitch } from "../features/smart/run-switch";
 import { usePeek } from "../features/peek/store";
 import { usePanels } from "../features/chat/panels/state";
-import { useChat } from "../features/chat/store";
+import { forgetChats } from "../features/chat/other-vault";
 import { Toasts } from "../features/workspace/overlays/Toasts";
 import { useGlobalShortcuts } from "../features/workspace/shortcuts";
+import { watchAhead } from "./watch-ahead";
 import { useWindowTitle } from "./window-title";
 import { useActivityWatch } from "../features/health/activity-now";
 import { useBackupWatch } from "../features/backup/use-backup-status";
+import { askAboutMove, useRescue } from "../features/rescue/state";
 import { useWeeklyCheck } from "../features/workspace/weekly-check";
 import { startLive } from "../features/workspace/status";
 import { useKeepSafeStep } from "../features/backup/told-up-front";
@@ -42,8 +44,10 @@ import { Tooltips } from "../ui/Tooltips";
 import { ViewBoundary } from "../ui/ViewBoundary";
 import { useStoryboard } from "../features/pages/present/storyboard/state";
 import { useSlideNumbers } from "../features/slides/slide-numbers-state";
+import { usePublish } from "../features/publish/request";
 import { useExportRequest } from "../features/projects/export/request";
 import { useTrashRequest } from "../features/projects/trash/request";
+import { useRenameRequest } from "../features/tags/rename/request";
 import { useSaveSetupRequest } from "../features/projects/setups/request";
 import { useBackupWizard } from "../features/backup/wizard";
 import { useClashView } from "../features/clashes/open";
@@ -64,9 +68,8 @@ import { Panes } from "./Panes";
 import { StatusLists, useNoStatusBar } from "./StatusAway";
 import { goToPage, watchParts } from "./parts";
 
-// The chat's code loads when it is first opened, and What's new when a
-// release is shown.
-const ChatDock = lazy(() => import("../features/chat/ChatDock").then((m) => ({ default: m.ChatDock })));
+// The AI button comes after the first frame and the chat's own code when it is first opened; What's new loads when a release is shown.
+const ChatHost = lazy(() => import("../features/chat/ChatHost"));
 // The AI panels beside the pages load when the first one is opened (the list of open panels is all that stays here).
 const AiPanels = lazy(() => import("../features/chat/panels/AiPanels"));
 const WhatsNew = lazy(() => import("../features/updates/WhatsNew"));
@@ -79,8 +82,11 @@ const AllowGenerator = lazy(() => import("../features/slides/generator/AllowDial
 const ResearchOverlays = lazy(() => import("../features/references/ResearchOverlays"));
 // "Export a project" (a bundle in a folder) loads when it is asked for.
 const ExportProject = lazy(() => import("../features/projects/export/ExportProject"));
+// "Publish to the web", with the preview of what goes out, loads when it is asked for.
+const PublishDialog = lazy(() => import("../features/publish/PublishDialog"));
 // The question before a project goes to the trash, with all that would go.
 const TrashProject = lazy(() => import("../features/projects/trash/TrashProject"));
+const RenameTag = lazy(() => import("../features/tags/rename/RenameTag"));
 const SaveSetup = lazy(() => import("../features/projects/setups/SaveSetup"));
 // The question before the app closes with something not saved, and the list of words an earlier run could not save.
 const LeaveQuestion = lazy(() => import("../features/workspace/page/LeaveQuestion").then((m) => ({ default: m.LeaveQuestion })));
@@ -99,6 +105,7 @@ const Palette = lazy(loadPalette);
 const ShortcutsHelp = lazy(() => import("../features/workspace/overlays/ShortcutsHelp").then((m) => ({ default: m.ShortcutsHelp })));
 const VaultChooser = lazy(() => import("../features/vaults/VaultChooser").then((m) => ({ default: m.VaultChooser })));
 const SwitchVault = lazy(() => import("../features/vaults/SwitchVault"));
+const RescueOverlays = lazy(() => import("../features/rescue/RescueOverlays").then((m) => ({ default: m.RescueOverlays })));
 const SideStack = lazy(() => import("../features/stack/SideStack").then((m) => ({ default: m.SideStack })));
 const PagePeek = lazy(() => import("./peek/PagePeek").then((m) => ({ default: m.PagePeek })));
 
@@ -133,7 +140,6 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const gallery = useShell((s) => s.gallery);
   const stackOpen = useWorkspace((s) => s.stackOpen);
   const peeking = usePeek((s) => s.peek !== null);
-  const chatOpen = useShell((s) => s.chatOpen);
   const panelsOpen = usePanels((s) => s.list.length > 0);
   const ready = useWorkspace((s) => s.ready);
   const problem = useWorkspace((s) => s.problem);
@@ -146,13 +152,16 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   const addingPaper = usePaperDialog((s) => s.request !== null);
   const comparing = useCompareDialog((s) => s.request !== null);
   const exporting = useExportRequest((s) => s.request !== null);
+  const publishing = usePublish((s) => s.request !== null);
   const trashing = useTrashRequest((s) => s.request !== null);
+  const renamingTag = useRenameRequest((s) => s.request !== null);
   const savingSetup = useSaveSetupRequest((s) => s.request !== null);
   const settingUpBackup = useBackupWizard((s) => s.open);
   const settlingClash = useClashView((s) => s.open);
   const lookingAtKept = useKeptWords((s) => s.open);
   const leaving = useLeaving((s) => s.asked !== null);
   const noStatusBar = useNoStatusBar();
+  const rescuing = useRescue((s) => s.asking !== null);
   useGlobalShortcuts();
   useActivityWatch();
   useBackupWatch();
@@ -178,7 +187,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
   useFirstPage();
   useKeepSafeStep();
   useEffect(() => {
-    const stops = [keepPlaceInLists(), watchParts(), watchClashes()];
+    const stops = [keepPlaceInLists(), watchParts(), watchAhead(), watchClashes()];
     return () => stops.forEach((stop) => stop());
   }, []);
 
@@ -192,6 +201,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
         await useWorkspace.getState().connect(connection);
         if (!cancelled && connection.client) {
           stopLive = startLive(connection.client);
+          void askAboutMove(connection.client);
           // It waits a few seconds anyway, so it is no part of the window's start.
           void import("../features/backup/look").then((m) => {
             if (!cancelled) stopLook = m.startBackupLook();
@@ -205,9 +215,12 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           // Smart pages are on or off for each vault, so what was heard before this connection is forgotten.
           forgetRunSwitch();
           forgetProjectSmart();
+          // What of this vault is on the web, for the menus. The list says so when it cannot be read.
+          usePublish.getState().forget();
+          void usePublish.getState().load().catch(() => {});
           // The AI panels and chats belong to the vault they were opened in (a page of the same path in this one is another page).
           usePanels.getState().clear();
-          useChat.getState().forgetThreads();
+          forgetChats();
           void usePlugins.getState().sync();
         }
       },
@@ -243,7 +256,7 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           ) : problem ? (
             <Problem text={problem} />
           ) : (
-            <div className="flex min-h-0 flex-1" data-peek-closes>
+            <div className="relative flex min-h-0 flex-1" data-peek-closes>
               <Panes />
               {stackOpen && !focusMode && (
                 <Suspense fallback={null}>
@@ -257,13 +270,9 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
                   </Suspense>
                 </ViewBoundary>
               )}
-              {chatOpen && !focusMode && (
-                <ViewBoundary place="chat">
-                  <Suspense fallback={null}>
-                    <ChatDock />
-                  </Suspense>
-                </ViewBoundary>
-              )}
+              <Suspense fallback={null}>
+                <ChatHost />
+              </Suspense>
             </div>
           )}
         </main>
@@ -332,9 +341,19 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
           <ExportProject />
         </Suspense>
       )}
+      {publishing && (
+        <Suspense fallback={null}>
+          <PublishDialog />
+        </Suspense>
+      )}
       {trashing && (
         <Suspense fallback={null}>
           <TrashProject />
+        </Suspense>
+      )}
+      {renamingTag && (
+        <Suspense fallback={null}>
+          <RenameTag />
         </Suspense>
       )}
       {savingSetup && (
@@ -360,6 +379,11 @@ export function AppShell({ connect = connectVault }: AppShellProps) {
       {lookingAtKept && (
         <Suspense fallback={null}>
           <KeptWords />
+        </Suspense>
+      )}
+      {rescuing && (
+        <Suspense fallback={null}>
+          <RescueOverlays />
         </Suspense>
       )}
       {leaving && (

@@ -129,7 +129,7 @@ describe("Back up now always answers", () => {
     invoke.mockImplementation(async (name: string) => (name === "sync_now" ? quiet : undefined));
     render(<StatusPopover anchor={{ current: null }} onClose={() => {}} />);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sync now" })));
-    expect(invoke).toHaveBeenCalledWith("sync_now", { unsavedEdits: false });
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("sync_now", { unsavedEdits: false }));
     expect(toast).toHaveBeenCalledWith("Everything is up to date", undefined);
   });
 

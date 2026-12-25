@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Button } from "../../ui/Button";
 import { openClash } from "../clashes/open";
+import { useRescue } from "../rescue/state";
 import { useWorkspace } from "../workspace/store";
 import { openSettingsAt } from "../workspace/views/settings/jump";
 import type { Goto, Issue, Level } from "./health-sections";
@@ -34,6 +35,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
   const [previewing, setPreviewing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
   const plan = issue.repair ? planRepair(issue.repair, context) : null;
 
   const apply = async () => {
@@ -41,7 +43,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
     setBusy(true);
     setProblem(null);
     try {
-      await plan.apply();
+      await plan.apply(typed);
       setPreviewing(false);
       onRepaired();
     } catch (err) {
@@ -66,6 +68,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
             </ul>
             <p>{plan.leaves}</p>
             <p className="kasten-health-issue-detail">{plan.undo}</p>
+            {plan.ask && <input type="text" className="ui-field font-mono" spellCheck={false} aria-label={plan.ask.label} placeholder={plan.ask.placeholder} value={typed} onChange={(event) => setTyped(event.target.value)} />}
             {plan.blocked && (
               <p role="status" className="kasten-health-blocked">
                 {plan.blocked}
@@ -77,7 +80,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
               </p>
             )}
             <div className="kasten-health-preview-actions">
-              <Button size="sm" tone="primary" disabled={busy || plan.blocked !== null} onClick={() => void apply()}>
+              <Button size="sm" tone="primary" disabled={busy || plan.blocked !== null || (plan.ask !== undefined && typed.trim() === "")} onClick={() => void apply()}>
                 {busy ? "Working…" : "Do it"}
               </Button>
               <Button size="sm" tone="quiet" onClick={() => setPreviewing(false)}>
@@ -87,7 +90,7 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
           </div>
         )}
       </div>
-      {(issue.go || plan) && (
+      {(issue.go || issue.compare || plan) && (
         <div className="kasten-health-issue-actions">
           {issue.choose && (
             <Button size="sm" aria-label={`Choose between the versions: ${issue.text}`} onClick={() => openClash(issue.choose)}>
@@ -97,6 +100,11 @@ export function IssueRow({ issue, level = "info", context, onRepaired }: Props) 
           {issue.go && (
             <Button size="sm" tone="quiet" icon="open" aria-label={`${wordsOf(issue.go)}: ${issue.text}`} onClick={() => open(issue.go!)}>
               {wordsOf(issue.go)}
+            </Button>
+          )}
+          {issue.compare && (
+            <Button size="sm" aria-label={`Compare and keep one: ${issue.text}`} onClick={() => useRescue.getState().ask({ kind: "copy", copy: issue.compare! })}>
+              Compare
             </Button>
           )}
           {plan && (
