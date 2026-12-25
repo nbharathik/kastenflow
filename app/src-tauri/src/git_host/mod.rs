@@ -159,6 +159,16 @@ pub fn github_account(
     })
 }
 
+/// Forgets the keychain's GitHub token. `session_only`: the sign-in was kept
+/// until KastenFlow closes because the keychain could not be used, so a
+/// keychain that still cannot be is no reason to stay signed in.
+fn forget_kept(keys: &dyn secrets::KeyStore, session_only: bool) -> Result<(), String> {
+    match secrets::forget_git_token(keys, github::ORIGIN) {
+        Err(why) if !session_only => Err(why),
+        _ => Ok(()),
+    }
+}
+
 /// Forgets the GitHub token here, and answers the page where GitHub lets
 /// the person take KastenFlow's access back for good.
 #[tauri::command(async)]
@@ -166,7 +176,7 @@ pub fn github_sign_out(
     app: AppHandle,
     chat: State<'_, ChatState>,
 ) -> Result<Option<String>, String> {
-    secrets::forget_git_token(chat.keys().as_ref(), github::ORIGIN)?;
+    forget_kept(chat.keys().as_ref(), session::get().is_some())?;
     session::forget();
     AppSettings::update(&settings_dir(&app)?, |s| s.github_login = None)
         .map_err(|e| e.to_string())?;

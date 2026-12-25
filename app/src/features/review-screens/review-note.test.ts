@@ -175,9 +175,9 @@ describe("a review as Markdown", () => {
   });
 
   it("names a review by its kind and last day, or its project, and keeps the name free", () => {
-    expect(reviewTitle(periodOf("weekly", "2026-10-11"), [])).toBe("Weekly review 2026-10-11");
-    expect(reviewTitle(periodOf("daily", "2026-10-11"), [{ title: "Daily review 2026-10-11" }])).toBe("Daily review 2026-10-11 (2)");
-    expect(reviewTitle({ kind: "project", from: "2026-10-01", to: "2026-10-11", today: "2026-10-11" }, [], "Kiln")).toBe("Review of Kiln 2026-10-11");
+    expect(reviewTitle(periodOf("weekly", "2026-10-11"), [])).toBe("2026-10-11 Weekly review");
+    expect(reviewTitle(periodOf("daily", "2026-10-11"), [{ title: "2026-10-11 Daily review" }])).toBe("2026-10-11 Daily review (2)");
+    expect(reviewTitle({ kind: "project", from: "2026-10-01", to: "2026-10-11", today: "2026-10-11" }, [], "Kiln")).toBe("2026-10-11 Review of Kiln");
   });
 });
 
@@ -191,7 +191,7 @@ describe("saving a review as a note", () => {
     const todos = (await vault.tasks()).length;
     expect(await save()).not.toBeNull();
     const after = await vault.list();
-    const made = after.filter((n) => n.title.startsWith("Weekly review"));
+    const made = after.filter((n) => n.title.endsWith("Weekly review"));
     expect(after.length).toBe(before.length + 1);
     expect(made[0]).toMatchObject({ kind: "page", tags: ["review"], project: null });
     expect((await vault.read(made[0]!.path)).text).toContain("## Open ends");
@@ -208,7 +208,7 @@ describe("saving a review as a note", () => {
     expect(currentReview().last.weekly).toBe(TODAY);
     useWorkspace.getState().toasts.at(-1)!.action!.run();
     await settle();
-    expect((await vault.list()).some((n) => n.title.startsWith("Weekly review"))).toBe(false);
+    expect((await vault.list()).some((n) => n.title.endsWith("Weekly review"))).toBe(false);
     expect(currentReview().last.weekly).toBe("2026-09-27");
   });
 

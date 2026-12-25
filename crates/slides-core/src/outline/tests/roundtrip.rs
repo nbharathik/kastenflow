@@ -203,7 +203,15 @@ fn blocks_of(slide: &crate::model::Slide) -> Vec<Vec<Paragraph>> {
         .elements
         .iter()
         .filter(|e| e.base().placeholder.as_deref() != Some("title"))
-        .filter_map(Element::text)
+        .filter_map(|e| match e {
+            // Code is read as the lines of its fenced block.
+            Element::Code(c) => {
+                let mut read = Text::plain("");
+                read.paragraphs = markdown::parse(&format!("```\n{}\n```", c.code));
+                Some(read)
+            }
+            other => other.text().cloned(),
+        })
         .filter(|t| !t.is_blank());
     if !titled {
         texts.next();

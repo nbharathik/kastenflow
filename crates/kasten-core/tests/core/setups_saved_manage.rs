@@ -36,7 +36,7 @@ fn renaming_changes_the_name_line_and_keeps_every_other_byte_and_key() {
         after,
         text.replacen("name: Study kit", "name: \"Kit \\\"two\\\": a # b\"", 1)
     );
-    assert_eq!(k.list_setups().unwrap()[3].name, "Kit \"two\": a # b");
+    assert_eq!(k.list_setups().unwrap()[6].name, "Kit \"two\": a # b");
     // The file name stays, so a link or a habit that names it keeps working, and it still applies.
     assert!(
         k.apply_setup(&Actor::Human, "saved:study-kit", &new("Renamed"), NOW)
@@ -124,7 +124,7 @@ fn deleting_a_setup_moves_it_to_the_trash_and_undo_brings_it_back() {
     );
     let folder = gone.trashed.trim_end_matches(".yaml");
     assert!(root.join(folder).join("pages/report-draft.md").is_file());
-    assert_eq!(k.list_setups().unwrap().len(), 3);
+    assert_eq!(k.list_setups().unwrap().len(), 6);
     assert!(
         k.apply_setup(&Actor::Human, "saved:study-kit", &new("X"), NOW)
             .is_err()
@@ -132,7 +132,7 @@ fn deleting_a_setup_moves_it_to_the_trash_and_undo_brings_it_back() {
     // Undo brings every file back.
     k.undo_commit(gone.commit.as_deref().unwrap(), NOW).unwrap();
     assert!(tree(root) == before);
-    assert_eq!(k.list_setups().unwrap().len(), 4);
+    assert_eq!(k.list_setups().unwrap().len(), 7);
 }
 
 #[test]

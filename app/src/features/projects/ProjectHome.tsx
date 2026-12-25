@@ -5,6 +5,8 @@
 
 import "../dashboard/dashboard.css";
 
+import { useEffect } from "react";
+
 import type { NoteMeta } from "../../lib/vault/types";
 import { IconButton } from "../../ui/Button";
 import { Icon } from "../../ui/Icon";
@@ -12,7 +14,7 @@ import { PinnedSlot } from "../collections/PinnedSlot";
 import { Customize } from "../dashboard/Customize";
 import { DashEmpty, DashGrid } from "../dashboard/DashCard";
 import { howFrom } from "../workspace/store";
-import { pressFoldHome, useHomeFolded } from "./home-fold";
+import { foldHome, pressFoldHome, useBareProject, useHomeAsked, useHomeFolded } from "./home-fold";
 import { PROJECT_DEFAULT, PROJECT_SECTIONS, projectHome } from "./home";
 import { saveHome } from "./home-actions";
 import { openOverview } from "./overview/open";
@@ -23,8 +25,15 @@ export function ProjectHome({ project }: { project: NoteMeta }) {
   const folder = project.project ?? "";
   const folded = useHomeFolded(folder);
   const settings = projectHome(project.props);
+  const bare = useBareProject(project);
+  const asked = useHomeAsked(folder);
+  const away = settings.shown && bare && !asked && folder !== "";
+  // Kept folded once there is something in it: it does not come in above the words being written.
+  useEffect(() => {
+    if (away && !folded) foldHome(folder, true);
+  }, [away, folded, folder]);
   // Folded, its toggle is in the line above (PropertiesFold.tsx).
-  if (!settings.shown || !folder || folded) return null;
+  if (!settings.shown || !folder || folded || away) return null;
   const items = settings.sections.map((id) => ({
     id,
     wide: PROJECT_SECTIONS.find((d) => d.id === id)?.wide ?? false,

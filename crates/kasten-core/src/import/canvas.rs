@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use serde_json::{Map, Value};
 
+use super::compose::composed;
 use super::resolve::{Resolver, rewrite_body};
 use super::warnings::{Warn, Warnings};
 use crate::board::{Canvas, EXTRAS};
@@ -30,7 +31,7 @@ pub(crate) fn board(
                     let Some(file) = node.get("file").and_then(Value::as_str) else {
                         continue;
                     };
-                    match moved.get(&file.to_lowercase()) {
+                    match moved.get(&composed(file).to_lowercase()) {
                         Some(new) => {
                             node.insert("file".to_owned(), new.clone().into());
                         }

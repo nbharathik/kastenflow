@@ -10,7 +10,7 @@ const ROOT = "../../../../../crates/kasten-core/defaults/setups/";
 const FILES = import.meta.glob<string>("../../../../../crates/kasten-core/defaults/setups/*/**/*", { query: "?raw", import: "default", eager: true });
 
 /** The order the core offers them in. */
-export const SETUP_ORDER = ["research", "writing", "presentation"];
+export const SETUP_ORDER = ["research", "writing", "presentation", "course", "experiment", "trip"];
 
 export interface Manifest {
   icon: string;

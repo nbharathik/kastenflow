@@ -49,7 +49,7 @@ async function ask() {
   movePageToTrash({ path: PAGE });
   expect(useTrashRequest.getState().request).toEqual({ path: PAGE });
   const dialog = render(<TrashProject />);
-  await screen.findByText("Seaside trip, 2 pages, 1 board and 1 deck go to the trash.");
+  await screen.findByText("Seaside trip, 2 pages, 1 whiteboard and 1 deck go to the trash.");
   return dialog;
 }
 

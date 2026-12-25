@@ -2,7 +2,7 @@
 // lets what is under it slide when it opens or shuts (fold-glide.ts). Mark
 // what comes and goes `data-fold-body`.
 
-import { createElement, useRef, type HTMLAttributes, type ReactNode } from "react";
+import { createElement, useRef, type HTMLAttributes, type ReactNode, type RefObject } from "react";
 
 import { useFoldGlide } from "./fold-glide";
 
@@ -15,11 +15,14 @@ interface FoldBoxProps extends HTMLAttributes<HTMLElement> {
   "data-flip"?: string;
   "data-agent"?: string;
   as?: "div" | "li" | "section" | "article" | "tbody";
+  /** The box itself, for who asks. */
+  boxRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }
 
-export function FoldBox({ open, stage, head, as = "div", children, ...rest }: FoldBoxProps) {
-  const box = useRef<HTMLElement>(null);
+export function FoldBox({ open, stage, head, as = "div", boxRef, children, ...rest }: FoldBoxProps) {
+  const own = useRef<HTMLElement>(null);
+  const box = boxRef ?? own;
   useFoldGlide(box, open, { stage, head });
   return createElement(as, { ...rest, ref: box }, children);
 }

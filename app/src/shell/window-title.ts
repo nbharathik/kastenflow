@@ -17,6 +17,7 @@ import { noteAt } from "../features/workspace/tree";
 import { inWindow } from "../lib/api";
 import type { BoardInfo, NoteMeta } from "../lib/vault/types";
 import { findNav } from "./nav";
+import { tabFace } from "./tab-face";
 
 const APP = "KastenFlow";
 
@@ -40,6 +41,8 @@ export function titleFor(place: Place, notes: readonly NoteMeta[], boards: reado
     what = project ? titleOf(project) : "Project overview";
   } else if (place.view === "reviews" && place.path) {
     what = reviewName(place.path, notes);
+  } else if (place.view.startsWith("plugin:")) {
+    what = tabFace(place, []).title;
   } else {
     what = findNav(place.view as never)?.label ?? "";
   }

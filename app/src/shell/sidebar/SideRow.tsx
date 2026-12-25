@@ -11,6 +11,7 @@ import { memo, useRef, type CSSProperties, type KeyboardEvent } from "react";
 import { HIDDEN_LABEL, HiddenMark } from "../../features/hidden-from-ai/HiddenMark";
 import { useHiddenFromAi } from "../../features/hidden-from-ai/store";
 import { HOLDS_PAGES } from "../../features/workspace/page/new-page-home";
+import { useTypedTitle } from "../../features/workspace/page/typed-title";
 import { useWorkspace } from "../../features/workspace/store";
 import { Icon } from "../../ui/Icon";
 import { IconOrEmoji } from "../../ui/IconOrEmoji";
@@ -34,6 +35,7 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
   const keys = useRowList()?.keys;
   const renaming = useTreeState((s) => s.renaming === row.id);
   const { kind, title, note } = row;
+  const typed = useTypedTitle(kind === "note" ? row.path : null);
   const folder = kind === "folder";
   const hidden = useHiddenFromAi(kind === "note" || kind === "file" || folder ? row.path : null, folder);
   const pickable = note !== null && kind === "note";
@@ -95,7 +97,7 @@ export const SideRow = memo(function SideRow({ row, menuOpen }: { row: Row; menu
         <RenameField row={row} />
       ) : (
         <span className="ui-row-title side-title" data-cuts={kind === "note" || kind === "view" ? "" : undefined} data-row-title={kind === "note" ? "" : undefined} title={kind === "file" ? `${title} (${row.extra})` : kind === "folder" ? row.path! : undefined}>
-          {title}
+          {typed ?? title}
         </span>
       )}
       {(row.pinned || dot || (hidden && !folder)) && !renaming && (

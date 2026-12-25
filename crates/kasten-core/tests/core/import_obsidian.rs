@@ -391,3 +391,47 @@ fn an_imported_day_never_makes_the_persons_own_day_a_skill() {
         .unwrap();
     assert!(all.iter().all(|skill| skill.path != day), "{all:?}");
 }
+
+/// A name in capitals, one with accents as a Mac hands them out, and one of
+/// the page's other names all find the page.
+#[test]
+fn links_find_a_page_by_its_other_names_and_however_accents_are_written() {
+    let (t, k) = open();
+    let from = t.vault.root().parent().unwrap().join(format!(
+        "{}-names",
+        t.vault.root().file_name().unwrap().to_string_lossy()
+    ));
+    fs::create_dir_all(from.join(".obsidian")).unwrap();
+    // The file's name has its accents on their own, as a Mac's do.
+    fs::write(
+        from.join("Projekt U\u{308}bersicht.md"),
+        "---\naliases: [pü, \"Overview: big\"]\n---\nPlans.\n",
+    )
+    .unwrap();
+    fs::write(from.join("Zoë.md"), "---\nalias: ZM, Zo\n---\nHi.\n").unwrap();
+    fs::write(
+        from.join("Home.md"),
+        "[[PÜ]] [[overview: big|all]] [[Projekt Übersicht]] [[ZOE\u{308}]] [[zm]]\n",
+    )
+    .unwrap();
+    let done = k.import(&Actor::Human, &from, &options(), NOW);
+    fs::remove_dir_all(&from).unwrap();
+    done.unwrap();
+    let home = text(&t, "projects/field-notes/pages/home.md");
+    for link in [
+        "[[Projekt Übersicht|PÜ]]",
+        "[[Projekt Übersicht|all]]",
+        "[[Projekt Übersicht]]",
+        "[[Zoë|zm]]",
+    ] {
+        assert!(home.contains(link), "{link} is not in {home}");
+    }
+    let page = text(&t, "projects/field-notes/pages/projekt-übersicht.md");
+    assert!(page.contains("title: Projekt Übersicht\n"), "{page}");
+    let wrong = k.verify().unwrap().problems;
+    assert!(
+        !wrong.iter().any(|p| p.kind == "unresolved-link"
+            && p.path.as_deref() == Some("projects/field-notes/pages/home.md")),
+        "{wrong:?}"
+    );
+}

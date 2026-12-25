@@ -19,6 +19,7 @@ use std::fs;
 use serde::{Deserialize, Serialize};
 
 use super::ImportKind;
+use super::compose::composed;
 use super::plan::{Day, Plan, Written, file_hash};
 use crate::engine::Kasten;
 use crate::error::Result;
@@ -117,7 +118,12 @@ fn ledgers(kasten: &Kasten, kind: ImportKind) -> Vec<(String, Ledger)> {
         .filter_map(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
             // One that cannot be read only means that everything is new.
-            let ledger: Ledger = serde_json::from_slice(&fs::read(entry.path()).ok()?).ok()?;
+            let mut ledger: Ledger = serde_json::from_slice(&fs::read(entry.path()).ok()?).ok()?;
+            // Names were once kept with a Mac's accents, on their own.
+            ledger.entries = std::mem::take(&mut ledger.entries)
+                .into_iter()
+                .map(|(key, entry)| (composed(&key).into_owned(), entry))
+                .collect();
             (name.ends_with(".json") && ledger.format == 1 && ledger.kind == kind)
                 .then(|| (format!("{FOLDER}/{name}"), ledger))
         })

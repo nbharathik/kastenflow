@@ -66,9 +66,9 @@ fn is_review_of(note: &NoteMeta, day: &str) -> bool {
         && text_prop(note, "date").and_then(day_of).as_deref() == Some(day)
 }
 
-/// The kind and the last day, with a number when another note has the name.
+/// The last day and the kind, with a number when another note has the name.
 fn free_title(notes: &[NoteMeta], day: &str) -> String {
-    let base = format!("Weekly review {day}");
+    let base = format!("{day} Weekly review");
     let taken = |title: &str| {
         notes
             .iter()

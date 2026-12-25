@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use super::compose::composed;
 use super::plan::Context;
 use super::walk::stem_of;
 use crate::slug::slugify;
@@ -11,7 +12,7 @@ use crate::vault::Vault;
 /// A title as Kasten links it: no `[`, `]`, `|`, `#` or `^`, which would
 /// end a `[[link]]`, and no line breaks.
 pub(crate) fn clean_title(title: &str) -> String {
-    let cleaned: String = title
+    let cleaned: String = composed(title)
         .chars()
         .map(|c| {
             if matches!(c, '[' | ']' | '|' | '#' | '^') || c.is_control() {
@@ -32,7 +33,7 @@ pub(crate) fn clean_title(title: &str) -> String {
 /// Whether `clean_title` takes more than spaces off a title.
 pub(crate) fn loses_marks(title: &str) -> bool {
     let words = title.split_whitespace().collect::<Vec<_>>().join(" ");
-    !words.is_empty() && clean_title(title) != words
+    !words.is_empty() && clean_title(title) != composed(&words)
 }
 
 /// Titles unique within the import, ignoring case: a title several notes

@@ -4,6 +4,7 @@
 
 use serde_json::Value;
 
+use super::inline::with_places;
 use crate::model::Element;
 
 /// What stands between a citation and what is written beside it, such as a link back to the source.
@@ -50,6 +51,7 @@ fn next_group(c: &[char], fixed: &[bool], from: usize) -> Option<(usize, usize, 
             if let Some(end) = close.map(|n| i + 1 + n)
                 && c[end] == ']'
                 && !fixed[i..=end].contains(&true)
+                && c.get(end + 1) != Some(&'(')
                 && let Some(keys) = keys_of(&c[i + 1..end])
             {
                 return Some((i, end + 1, keys));
@@ -88,6 +90,108 @@ fn cut(c: &[char], fixed: &[bool], keys: &mut Vec<String>) -> Vec<bool> {
     stays[..first].fill(false);
     stays[last..].fill(false);
     stays
+}
+
+/// Which characters of a line of Markdown are code.
+fn code_in(c: &[char]) -> Vec<bool> {
+    let mut code = vec![false; c.len()];
+    let bar = |i: usize| c[i..].iter().take_while(|&&x| x == '`').count();
+    let mut i = 0;
+    while i < c.len() {
+        let n = bar(i);
+        if n == 0 {
+            i += 1;
+            continue;
+        }
+        let mut j = i + n;
+        while j < c.len() && bar(j) != n {
+            j += bar(j).max(1);
+        }
+        let end = if j < c.len() { j + n } else { i + n };
+        code[i..end].fill(true);
+        i = end;
+    }
+    code
+}
+
+/// The citations written in a line of Markdown, as they are written.
+pub(super) fn groups_in(line: &str) -> Vec<String> {
+    let c: Vec<char> = line.chars().collect();
+    let code = code_in(&c);
+    let mut found = Vec::new();
+    let mut from = 0;
+    while let Some((start, end, _)) = next_group(&c, &code, from) {
+        found.push(c[start..end].iter().collect());
+        from = end;
+    }
+    found
+}
+
+/// How many bytes of `text` are the citations it begins with, the space before each counted.
+pub(super) fn cites_next(text: &str) -> usize {
+    let c: Vec<char> = text.chars().collect();
+    let code = vec![false; c.len()];
+    let mut from = 0;
+    while let Some((start, end, _)) = next_group(&c, &code, from) {
+        if c[from..start]
+            .iter()
+            .any(|&x| !x.is_whitespace() && x != '\\')
+        {
+            break;
+        }
+        from = end;
+    }
+    c[..from].iter().map(|x| x.len_utf8()).sum()
+}
+
+/// What a page says, for the speaker to read: its citations stand at the foot of the slide, so their brackets and keys go,
+/// and a link to a place of the host leads there. Code stays as it is.
+pub(crate) fn spoken(markdown: &str) -> String {
+    if !markdown.contains('@') && !markdown.contains("](") {
+        return markdown.to_owned();
+    }
+    let mut fence: Option<char> = None;
+    let mut out: Vec<String> = Vec::new();
+    for line in markdown.lines() {
+        let bar = line
+            .trim_start_matches(['>', ' '])
+            .chars()
+            .next()
+            .filter(|b| line.contains(&b.to_string().repeat(3)) && matches!(b, '`' | '~'));
+        if bar.is_some() || fence.is_some() {
+            fence = match (fence, bar) {
+                (None, bar) => bar,
+                (Some(open), Some(bar)) if open == bar => None,
+                (open, _) => open,
+            };
+            out.push(line.to_owned());
+            continue;
+        }
+        let words = line.trim_start_matches(['>', ' ', '\t']);
+        let head = &line[..line.len() - words.len()];
+        // Markdown written from words has a backslash before a bracket.
+        let c: Vec<char> = words
+            .replace("\\[@", "[@")
+            .replace("\\[-@", "[-@")
+            .chars()
+            .collect();
+        let mut keys = Vec::new();
+        let stays = cut(&c, &code_in(&c), &mut keys);
+        if keys.is_empty() {
+            out.push(with_places(line));
+            continue;
+        }
+        let left: String = c
+            .iter()
+            .zip(&stays)
+            .filter(|(_, s)| **s)
+            .map(|(x, _)| x)
+            .collect();
+        if !left.is_empty() {
+            out.push(format!("{head}{}", with_places(&left)));
+        }
+    }
+    out.join("\n").trim().to_owned()
 }
 
 /// Takes the citations out of a line's runs. True when nothing is left of a line that cited.
@@ -217,6 +321,19 @@ mod tests {
             )
         );
         assert_eq!(lifted("> Notes can meet.\n>\n> [@a]").0, "Notes can meet.");
+    }
+
+    #[test]
+    fn the_notes_are_words_to_say() {
+        let page = "Notes meet [@a, p. 1].\n\n> \\[@a, p. 1] · [A primer, p. 1](kasten:pdf/a%20b.pdf?page=1)\n\n```\n[@a]\n```\n\nUse `[@a]`.";
+        assert_eq!(
+            spoken(page),
+            "Notes meet.\n\n> [A primer, p. 1](page:kasten:pdf/a%2520b.pdf?page=1)\n\n```\n[@a]\n```\n\nUse `[@a]`."
+        );
+        assert_eq!(
+            spoken("No [link](https://a.b) goes"),
+            "No [link](https://a.b) goes"
+        );
     }
 
     #[test]
