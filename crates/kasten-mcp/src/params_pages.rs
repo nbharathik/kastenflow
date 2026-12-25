@@ -27,7 +27,9 @@ pub struct EditPageArgs {
     /// The steps, in order; all are made or none. Each is an object with an
     /// `op` and these fields, where a block is `{"block": "b3", "hash": "…"}`
     /// as `read_page_blocks` gave it:
-    /// `insert` {before | after | at_end_of_heading: block, markdown};
+    /// `insert` {before | after | at_end_of_heading: block, markdown}
+    /// (`<!-- view table -->`, a list of `[[links]]`, `<!-- /view -->` shows
+    /// those pages as a table; also list, gallery, kanban);
     /// `replace` {block, markdown}; `move` {block, after | before: block};
     /// `delete` {block}; `set_todo` {block, line (from 0 in the block), done};
     /// `wrap_columns` {blocks: [block, …] (neighbours), columns?: [how many

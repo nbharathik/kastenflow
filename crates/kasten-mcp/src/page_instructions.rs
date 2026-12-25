@@ -14,6 +14,8 @@ A dashboard shows live views, not copies:
 3. Read the page again; the new blocks have ids now. Set neighbouring views side by side with a `wrap_columns` step (`blocks`, and a `ratio` such as 40/60). Two or three columns read best. `unwrap_columns` takes columns apart.
 4. Fold what the reader does not need first, such as long tables or notes, into a `toggle` step with a title.
 
+To show pages you choose as a list, table, gallery or board without a tag, `insert` a bullet list of `[[links]]` between the lines `<!-- view gallery -->` and `<!-- /view -->` (or `list`, `table`, `kanban`). Add or take out a page by its link; keep both comments.
+
 Read the page once more to check the order. `deck_from_note` turns a finished page into slides. In a chat that previews changes, the page shows as one change for the user to accept or reject.";
 
 #[cfg(test)]
@@ -26,7 +28,9 @@ mod tests {
     use crate::tools::specs;
 
     /// Words that name fields of a step or its values, not steps or tools.
-    const FIELDS: [&str; 5] = ["blocks", "ratio", "tip", "note", "title"];
+    const FIELDS: [&str; 8] = [
+        "blocks", "ratio", "tip", "note", "title", "list", "table", "kanban",
+    ];
 
     /// Every backticked word of snake_case in `text` that is neither a step
     /// of `edit_page`, nor a tool of the server, nor a field word.
