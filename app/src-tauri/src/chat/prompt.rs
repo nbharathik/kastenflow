@@ -60,7 +60,7 @@ changes at once. Nothing is ever deleted for good.";
 
 const LAYOUT: &str = "## The vault
 
-- `inbox/`: quick captures, one card per file.
+- `inbox/`: quick notes, one file each.
 - `journal/YYYY/YYYY-MM-DD.md`: one note per day.
 - `projects/<folder>/`: `_project.md` (the project's overview), `pages/`, `cards/` and \
 `boards/` (whiteboards, `.canvas` files).

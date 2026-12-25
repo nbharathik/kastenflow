@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import { FlipList } from "../../lib/FlipList";
 import type { Proposal } from "../../lib/vault/types";
+import { showAgent } from "../agents/show";
 import { useAgentMode } from "../agents/store";
 import { useWorkspace } from "../workspace/store";
 import { useDecisions, useDiffMode, type CardState, type Verb } from "./decide";
@@ -163,16 +164,21 @@ function SessionHeader({ group, live, trustedUntil, onTrust, onAll }: HeaderProp
             Stop trusting
           </button>
         )}
-        {n > 1 && (
-          <span className="ml-auto flex gap-1">
-            <button type="button" className={QUIET} disabled={running} onClick={() => setAsking("accept")}>
-              Accept all
-            </button>
-            <button type="button" className={QUIET} disabled={running} onClick={() => setAsking("reject")}>
-              Reject all
-            </button>
-          </span>
-        )}
+        <span className="ml-auto flex gap-1">
+          <button type="button" className={QUIET} title={`Everything this ${group.client} session did`} onClick={() => showAgent(group.session)}>
+            Open in Agents
+          </button>
+          {n > 1 && (
+            <>
+              <button type="button" className={QUIET} disabled={running} onClick={() => setAsking("accept")}>
+                Accept all
+              </button>
+              <button type="button" className={QUIET} disabled={running} onClick={() => setAsking("reject")}>
+                Reject all
+              </button>
+            </>
+          )}
+        </span>
       </div>
       {asking && n > 1 && (
         <div className="mt-2">

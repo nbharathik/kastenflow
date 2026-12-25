@@ -72,7 +72,7 @@ export const DiagramTile = memo(function DiagramTile({ info, layout, places, onR
   if (layout === "list") {
     return (
       <div className="group flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-hover" draggable onDragStart={(e) => dragNotes(e, [info.path])} {...openMenuHandlers(info.path)}>
-        <button type="button" aria-label={`Open ${info.title}`} aria-description={hidden ? HIDDEN_LABEL : undefined} onClick={open} className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
+        <button type="button" aria-label={`Open ${info.title}`} aria-description={hidden ? HIDDEN_LABEL : undefined} onClick={open} className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
           <Icon name="diagram" className="size-4 shrink-0 text-muted" />
           <span className="flex min-w-0 flex-1 items-center gap-1.5 text-14">
             <span className="truncate">{info.title}</span>
@@ -94,7 +94,7 @@ export const DiagramTile = memo(function DiagramTile({ info, layout, places, onR
       {...openMenuHandlers(info.path)}
       className="group relative overflow-hidden rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
     >
-      <button type="button" aria-label={`Open ${info.title}`} aria-description={hidden ? HIDDEN_LABEL : undefined} onClick={open} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
+      <button type="button" aria-label={`Open ${info.title}`} aria-description={hidden ? HIDDEN_LABEL : undefined} onClick={open} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <div className="border-b border-line bg-panel/70 p-3">
           <div className="kasten-diagram-thumb border border-line">
             {near && <DiagramImage path={info.path} alt="" fallback={<Icon name="diagram" className="size-8 text-muted" />} />}

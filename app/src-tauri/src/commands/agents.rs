@@ -96,12 +96,6 @@ pub fn trust_session(
     state.run(|k| k.trust_session(&session, until))
 }
 
-/// Holds a trusted session to the soft limits again, at once.
-#[tauri::command(async)]
-pub fn stop_trusting(state: State<'_, OpenVault>, session: String) -> Result<(), String> {
-    state.run(|k| k.stop_trusting(&session).map(|_| ()))
-}
-
 /// The sessions trusted now, each with when that ends (milliseconds since the
 /// Unix epoch): the mark beside a session in the views that read no history.
 #[tauri::command(async)]

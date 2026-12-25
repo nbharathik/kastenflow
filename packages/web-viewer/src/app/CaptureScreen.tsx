@@ -67,7 +67,7 @@ export function CaptureScreen({ shown }: { shown: boolean }) {
   return (
     <Screen
       route={{ at: "capture" }}
-      title="Capture"
+      title="Quick note"
       className="capture"
       side={
         <Go to={{ at: "settings" }} className="icon-button" label="Settings">
@@ -154,7 +154,7 @@ function Waiting() {
       {!(waiting.size > 0 && why) && <StatusLine />}
       {recent.length > 0 && (
         <section className="group">
-          <h2 className="group-name">Captured here</h2>
+          <h2 className="group-name">Written here</h2>
           {waiting.size > 0 && why && <p className="group-why">{why}</p>}
           <ul className="rows">
             {recent.map((note) => (

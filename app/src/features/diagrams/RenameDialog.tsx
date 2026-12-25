@@ -29,7 +29,7 @@ export function RenameDialog({ title, onRename, onClose }: { title: string; onRe
             value={text}
             onChange={(event) => setText(event.target.value)}
             onFocus={(event) => event.target.select()}
-            className="mt-1 h-9 w-full rounded-lg border border-line-strong bg-canvas px-2.5 text-14 text-ink outline-none focus:border-accent/60"
+            className="mt-1 h-9 w-full rounded-lg border border-line-strong bg-canvas px-2.5 text-14 text-ink outline-none focus:border-accent"
           />
         </label>
         {!ok && text !== "" && <p className="mt-1 text-12 text-danger">A title needs some text and no [ ] or | characters.</p>}

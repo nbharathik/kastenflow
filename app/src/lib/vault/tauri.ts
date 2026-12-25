@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import { tauriAgentModes } from "./agent-mode-tauri";
+import { tauriAgentsNow } from "./agents-now-tauri";
 import { tauriAnnotations } from "./annotations-tauri";
 import type { AddedAsset, AssetInfo, AssetUsage } from "./asset-types";
 import { tauriBatch } from "./batch-tauri";
@@ -260,7 +261,6 @@ export function tauriVault(label: string): VaultClient {
       throw new Error("That page is already saved");
     },
     trustSession: (session, minutes) => invoke<void>("trust_session", { session, minutes }),
-    stopTrusting: (session) => invoke<void>("stop_trusting", { session }),
     trustedSessions: () => invoke<Record<string, number>>("trusted_sessions"),
     commitChanges: (rev) => invoke<ChangedFile[]>("commit_changes", { rev }),
     agentMarks: (path) => invoke<AgentMark[]>("agent_marks", { path }),
@@ -277,6 +277,7 @@ export function tauriVault(label: string): VaultClient {
     ...tauriRescue,
     ...tauriAgentModes,
     ...tauriHidden,
+    ...tauriAgentsNow,
     ...tauriBatch,
     ...tauriTagChanges,
     ...tauriJournals,

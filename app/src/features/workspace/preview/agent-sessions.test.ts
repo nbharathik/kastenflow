@@ -42,7 +42,7 @@ describe("preview agent sessions", () => {
     clock.now = until;
     expect((await open().sessions())[0]!.trustedUntil).toBeUndefined();
     expect(await open().trustedSessions()).toEqual({ other: NOW + 7_200_000 });
-    await v.stopTrusting("other");
+    await v.untrustSession("other");
     expect(await open().trustedSessions()).toEqual({});
   });
 

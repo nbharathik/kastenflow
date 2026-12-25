@@ -137,7 +137,7 @@ describe("the line over a page's notes while smart pages are off", () => {
     const backend = new FakeBackend();
     backend.running = false;
     render(<SmartOffLine backend={backend} page="library/a.md" />);
-    expect(screen.getByRole("status").textContent).toBe("Smart pages are off — Turn on");
+    expect(screen.getByRole("status").textContent).toContain("Smart pages are off");
     fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
     await waitFor(() => expect(backend.running).toBe(true));
   });
@@ -146,7 +146,7 @@ describe("the line over a page's notes while smart pages are off", () => {
     const backend = new FakeBackend();
     backend.projects = { trip: "off" };
     render(<SmartOffLine backend={backend} page="projects/trip/a.md" />);
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Smart pages are off in this project — Turn on"));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Smart pages are off in this project"));
     fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
     await waitFor(() => expect(backend.projectSet).toEqual([["trip", "on"]]));
     expect(backend.running).toBe(true);

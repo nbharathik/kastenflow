@@ -388,3 +388,70 @@ fn the_extension_cannot_read_change_or_delete_anything() {
         );
     }
 }
+
+#[test]
+fn a_note_is_kept_as_the_person_s_words_above_what_the_page_held() {
+    let door = Door::new();
+    let token = door.pair();
+    let reply = capture(
+        &door,
+        &token,
+        r#"{"url":"https://example.com/a","title":"With a note","html":"<ul><li>[ ] The page's own #evil</li></ul>",
+            "tags":["reading"],"note":"read again tomorrow #work","noted":"2026-12-25T10:00"}"#,
+    );
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let path = reply.json()["path"].as_str().unwrap().to_owned();
+    let note = door.kasten.read(&path).unwrap();
+    assert_eq!(note.meta.tags, ["capture", "reading", "work"]);
+    // The day is the one after it was written, however long the clip waited.
+    let body = note.text.split_once("\n---\n").unwrap().1;
+    assert!(
+        body.starts_with("- [ ] read again @2026-12-26 #work\n\n---\n\n- "),
+        "{body}"
+    );
+
+    let quoted = capture(
+        &door,
+        &token,
+        &format!(
+            r#"{{"url":"https://example.com/b","title":"A quote","text":"Quote me.","note":"Good on sleep #health","target":{{"kind":"page","path":"{ROADMAP}"}}}}"#
+        ),
+    );
+    assert_eq!(quoted.status, 200, "{}", quoted.body);
+    let page = door.kasten.read(ROADMAP).unwrap().text;
+    // A page takes no tags, so the note keeps its own.
+    assert!(
+        page.contains("\n\nGood on sleep #health\n\n> Quote me.\n"),
+        "{page}"
+    );
+}
+
+#[test]
+fn a_note_that_cannot_be_kept_is_refused_whole() {
+    let door = Door::new();
+    let token = door.pair();
+    let commits = door.commits();
+    let long = "w".repeat(kasten_core::clip::MAX_NOTE + 1);
+    for (status, body) in [
+        (
+            422,
+            format!(r#"{{"url":"https://example.com/a","note":"{long}"}}"#),
+        ),
+        (
+            422,
+            r#"{"url":"https://example.com/a","note":"a","noted":"tomorrow"}"#.to_owned(),
+        ),
+        (
+            400,
+            r#"{"url":"https://example.com/a","note":["a"]}"#.to_owned(),
+        ),
+        (
+            400,
+            r#"{"url":"https://example.com/a","note":"a","paper":{}}"#.to_owned(),
+        ),
+    ] {
+        let reply = capture(&door, &token, &body);
+        assert_eq!(reply.status, status, "{}", reply.body);
+    }
+    assert_eq!(door.commits(), commits);
+}

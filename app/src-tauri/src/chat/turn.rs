@@ -310,6 +310,7 @@ impl Turn<'_> {
                 return Ending::failed(failure.message, failure.kind);
             }
             self.make_room(model, messages, plan, &mut room).await;
+            kasten_mcp::presence::answers(self.kasten, self.session);
             let n = meter.took_round();
             self.emit(EventKind::Round, |e| {
                 e.n = Some(n);

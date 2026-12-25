@@ -22,7 +22,7 @@ function ContinueCard({ info, open }: { info: DeckInfo; open: boolean }) {
       type="button"
       aria-label={`Continue: ${info.title}`}
       onClick={(event) => continueDeck(info.path, howFrom(event))}
-      className="group block min-w-0 rounded-xl border border-line bg-canvas p-3 text-left shadow-card outline-none transition ease-standard hover:border-line-hover hover:shadow-hover focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none"
+      className="group block min-w-0 rounded-xl border border-line bg-canvas p-3 text-left shadow-card outline-none transition ease-standard hover:border-line-hover hover:shadow-hover focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none"
     >
       <CardThumb info={info} />
       <span className="mt-2.5 flex items-center gap-1.5 text-14 font-semibold">

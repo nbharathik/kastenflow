@@ -41,7 +41,7 @@ const stopTrusting = vi.fn(async (id: string) => void delete trusted[id]);
 function useClient(first: Digest[]) {
   reads = [...first];
   activityDigest = vi.fn(async () => (reads.length > 1 ? reads.shift()! : reads[0]!));
-  const client = { activityDigest, undoSession: (id: string) => undoSession(id), stopTrusting, trustedSessions: async () => ({ ...trusted }) } as unknown as VaultClient;
+  const client = { activityDigest, undoSession: (id: string) => undoSession(id), untrustSession: stopTrusting, trustedSessions: async () => ({ ...trusted }) } as unknown as VaultClient;
   useWorkspace.setState({ client, notes: [{ path: "library/plan.md", title: "The plan" }] as never, ...derive(initialLayout()), go, toast, refresh });
 }
 

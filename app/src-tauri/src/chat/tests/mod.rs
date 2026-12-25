@@ -35,6 +35,7 @@ mod models_list;
 mod page_edit;
 mod pdf;
 mod pictures;
+mod presence;
 mod providers;
 mod renewal;
 mod requests;

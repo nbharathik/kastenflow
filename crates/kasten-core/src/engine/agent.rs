@@ -91,12 +91,22 @@ impl Kasten {
         // Weighed and made with the whole vault in sight: a locked page that is
         // hidden as well still holds, and links in hidden pages stay right.
         self.as_person(|| {
-            self.in_agent_turn(|| match self.decide(session, op, now)? {
-                Decision::Refuse(err) => Err(err),
-                Decision::Propose(reason) => self.hold_for_review(session, op, reason, now),
-                Decision::Commit(how) => {
-                    let result = self.execute_committed(session, op, how, now)?;
-                    Ok(Outcome::Done { result })
+            self.in_agent_turn(|| {
+                let decision = self.decide(session, op, now)?;
+                if let Decision::Refuse(err) = decision {
+                    return Err(err);
+                }
+                self.unchanged_since_read(session, op)?;
+                self.note_doing(session, op, now);
+                // The same is weighed once more under the write lock.
+                let _named = self.names(op);
+                match decision {
+                    Decision::Refuse(err) => Err(err),
+                    Decision::Propose(reason) => self.hold_for_review(session, op, reason, now),
+                    Decision::Commit(how) => {
+                        let result = self.execute_committed(session, op, how, now)?;
+                        Ok(Outcome::Done { result })
+                    }
                 }
             })
         })
@@ -168,5 +178,10 @@ impl Kasten {
             .into_iter()
             .filter(|(_, until)| *until > now.millis)
             .collect()
+    }
+
+    /// `stop_trusting`, for a caller that need not know whether it was trusted.
+    pub fn untrust_session(&self, session: &str) -> Result<()> {
+        self.stop_trusting(session).map(|_| ())
     }
 }

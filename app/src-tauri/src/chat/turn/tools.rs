@@ -8,6 +8,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use kasten_core::agent::Via;
+use kasten_mcp::presence;
 use kasten_mcp::tools::{Called, Writes, call_full, only_reads, told_arguments, unwrapped};
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
@@ -221,6 +223,8 @@ impl Turn<'_> {
                 Some(set) => Writes::Staged(set.as_ref()),
                 None => Writes::Direct,
             };
+            presence::here(&kasten, &session, Via::App);
+            presence::begins(&kasten, &session, &name, &input);
             let called = call_full(
                 &kasten,
                 &session,
@@ -231,6 +235,9 @@ impl Turn<'_> {
             );
             let images = called.as_ref().map(pictures_of).unwrap_or_default();
             let result = called.map(|called| called.value);
+            if let Ok(answer) = &result {
+                presence::has_read(&kasten, &session, &name, answer);
+            }
             let described = describe(&kasten, &name, &input, &result);
             (result, described, images)
         })

@@ -77,7 +77,7 @@ ai:
 
 ```
 My notes/
-  inbox/                         quick captures, one card per file
+  inbox/                         quick notes, one file each
   journal/2026/2026-09-25.md     one page per day, made when you write in it
   projects/
     photo-organiser/
@@ -369,7 +369,7 @@ KastenFlow writes `status`, `health`, `next_action`, `last_review` and `review_a
 
 A **project update** is an ordinary page tagged `project-update` with a `date` property, made from the `project-update` template (Progress, Decisions, Blockers, Next action). The newest one, by its `date`, is the project's last update.
 
-**Triage and reviews** use ordinary properties and pages. A card put off in triage carries `review_after: 2026-10-15` in its `props:` (the same name a project uses for its review day): it is left out of the triage queue until that day and is otherwise untouched. A capture that was dealt with has `status: Filed` and may carry `reading: Unread`, `Reading` or `Finished` (the `capture` tag's own properties). A review saved as a note is an ordinary page tagged `review` with `props: {review: weekly, date: 2026-10-11}`; which days a review was marked done is not kept in the vault.
+**Sorting the Inbox and reviews** use ordinary properties and pages. A note put off while sorting carries `review_after: 2026-10-15` in its `props:` (the same name a project uses for its review day): it is left out of the notes to sort until that day and is otherwise untouched. A web capture that was dealt with has `status: Filed` and may carry `reading: Unread`, `Reading` or `Finished` (the `capture` tag's own properties). A review saved as a note is an ordinary page tagged `review` with `props: {review: weekly, date: 2026-10-11}`; which days a review was marked done is not kept in the vault.
 
 A **project setup** (Research, Writing or Presentation) adds a few pages, a whiteboard and sometimes a deck to a project as one change. Its files go under the project's folder (`pages/`, `boards/`, `decks/`); a tag schema it brings (`tags/reading.yaml`) goes in `tags/`. A file that is there already is never replaced, and an existing project page only gains the properties it lacks.
 

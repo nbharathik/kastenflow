@@ -68,7 +68,7 @@ impl Kasten {
             .last_edit
             .filter(|_| !state.edits.is_empty())
             .map(|t| t.saturating_add(QUIET_MS));
-        let outside = state.outside.map(|t| t.saturating_add(QUIET_MS));
+        let outside = state.outside_due_at();
         [edits, outside]
             .into_iter()
             .flatten()

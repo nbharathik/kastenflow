@@ -28,8 +28,8 @@ import { openSettingsAt } from "../views/settings/jump";
 import { usePluginsVersion } from "../../../plugins/registry";
 import { allCommands } from "./commands";
 import { keepSearch, pdfRows, recentSearches, settingsRows, type Row } from "./palette-rows";
+import { footOf, markOf, useMarkedRows } from "./palette-marks";
 import { byModified, matchTitles, score, searchKeys } from "./match";
-import { editorKeys } from "../../shortcuts/editor-keys";
 import { keyLabel, useKeys } from "../../shortcuts/store";
 import { meaningApi, type MeaningApi, type NearNote } from "../../meaning/client";
 import { fitsHere } from "./needs";
@@ -59,7 +59,8 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
   // only if the answer takes longer than 200 ms.
   const [found, setFound] = useState<{ query: string; hits: Hit[] }>({ query: "", hits: [] });
   const typed = query.trim();
-  const pending = typed.length >= 2 && found.query !== typed;
+  const marked = useMarkedRows(query);
+  const pending = !marked && typed.length >= 2 && found.query !== typed;
   const hits = found.query === typed || (pending && found.hits.length > 0) ? found.hits : NO_HITS;
   const [dim, setDim] = useState(false);
   useEffect(() => {
@@ -76,7 +77,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
 
   useEffect(() => {
     const q = query.trim();
-    if (!client || q.length < 2) return;
+    if (!client || q.length < 2 || markOf(query)) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       client.search(withDays(q, dayFrom(0), usePrefs.getState().weekStart), 12).then(
@@ -125,6 +126,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
   // Commands of a plugin turned on or off while the palette is open.
   const plugins = usePluginsVersion();
   const rows = useMemo(() => {
+    if (marked) return marked;
     if (byMeaning) return meaningRows(byMeaning);
     const q = query.trim();
     const found = buildRows(notes, boards, recent, hits, query, sources);
@@ -136,7 +138,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
     if (!meaning.available() || q.length < 3 || q.startsWith("#")) return found;
     const row: Row = { key: "meaning", icon: lineIcon("sparkle"), label: `Find notes about “${q}” by meaning`, stay: true, run: () => ask(q) };
     return [...found.slice(0, -1), row, ...found.slice(-1)];
-  }, [notes, boards, recent, hits, query, byMeaning, meaning, ask, sources, searches, plugins]);
+  }, [marked, notes, boards, recent, hits, query, byMeaning, meaning, ask, sources, searches, plugins]);
   const current = Math.min(selected, Math.max(0, rows.length - 1));
 
   useEffect(() => {
@@ -158,7 +160,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
   const run = (row: Row | undefined, how: OpenHow = "here") => {
     if (!row) return;
     if (!row.stay) {
-      keepSearch(query);
+      if (!marked) keepSearch(query);
       close();
     }
     row.run(how);
@@ -169,7 +171,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
       <input
         autoFocus
         className="kasten-palette-input"
-        placeholder="Search pages, text and commands…"
+        placeholder="Search everything (+ keeps a note, > lists commands)"
         aria-label="Search"
         aria-controls="kasten-palette-results"
         aria-activedescendant={rows.length > 0 ? `kasten-palette-row-${current}` : undefined}
@@ -184,7 +186,7 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
           if (e.key === "Escape") close();
           else if (e.key === "ArrowDown") setSelected(Math.min(current + 1, rows.length - 1));
           else if (e.key === "ArrowUp") setSelected(Math.max(current - 1, 0));
-          else if (e.key === "Enter") run(rows[current], howFrom(e));
+          else if (e.key === "Enter" && !e.nativeEvent.isComposing) run(rows[current], howFrom(e));
           else return;
           e.preventDefault();
         }}
@@ -223,10 +225,9 @@ export function Palette({ meaning = meaningApi }: { meaning?: MeaningApi }) {
         ))}
       </div>
       <div className="kasten-palette-foot">
-        <span>↑↓ to choose</span>
-        <span>↵ to open</span>
-        <span>{editorKeys("Ctrl+↵ new tab · Shift+↵ side stack · Alt+↵ split")}</span>
-        <span>Esc to close</span>
+        {footOf(query).map((words) => (
+          <span key={words}>{words}</span>
+        ))}
       </div>
     </Modal>
   );

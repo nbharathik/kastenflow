@@ -116,7 +116,7 @@ const BoardTile = memo(function BoardTile({ info }: { info: BoardInfo }) {
       }}
       className="group relative overflow-hidden rounded-xl border border-line bg-canvas shadow-card transition ease-standard hover:border-line-hover hover:shadow-hover motion-reduce:transition-none"
     >
-      <button type="button" aria-label={`Open ${info.title}`} aria-description={hidden ? HIDDEN_LABEL : undefined} onClick={(e) => openPath(info.path, howFrom(e))} onAuxClick={(e) => e.button === 1 && openPath(info.path, "tab")} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
+      <button type="button" aria-label={`Open ${info.title}`} aria-description={hidden ? HIDDEN_LABEL : undefined} onClick={(e) => openPath(info.path, howFrom(e))} onAuxClick={(e) => e.button === 1 && openPath(info.path, "tab")} className="block w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <div className="h-[136px] border-b border-line bg-panel/70 p-3 [background-image:radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:14px_14px]">
           <BoardThumb board={board} />
         </div>

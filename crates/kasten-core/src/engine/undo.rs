@@ -18,7 +18,7 @@ use crate::rollback::Rollback;
 use crate::time::Instant;
 
 /// How far back history is searched for a session's commits.
-const LOOK_BACK: usize = 20_000;
+pub(super) const LOOK_BACK: usize = 20_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -115,6 +115,10 @@ impl Kasten {
     pub fn sessions(&self, limit: usize) -> Result<Vec<SessionInfo>> {
         // Who worked and when: nothing here says what was changed.
         let log = self.as_person(|| self.log(None, LOOK_BACK))?;
+        let trust = crate::agent::load_trust(self.vault.root());
+        // Agents are not told which are trusted.
+        let told = crate::veil::scope::veil().is_none();
+        let now = Instant::now().millis;
         let undone: HashSet<&str> = log.iter().filter_map(|c| c.undoes.as_deref()).collect();
         let mut by: BTreeMap<&str, SessionInfo> = BTreeMap::new();
         for commit in log.iter().filter(|c| c.agent) {
@@ -132,7 +136,7 @@ impl Kasten {
                 last: commit.time,
                 commits: 0,
                 undone: true,
-                trusted_until: None,
+                trusted_until: trust.get(id).copied().filter(|until| told && *until > now),
             });
             entry.commits += 1;
             entry.started = entry.started.min(commit.time);
@@ -226,7 +230,7 @@ impl Kasten {
         })
     }
 
-    fn history_for_undo(&self) -> Result<&History> {
+    pub(super) fn history_for_undo(&self) -> Result<&History> {
         self.history.get().ok_or_else(|| {
             Error::Invalid("This vault keeps no history, so there is nothing to undo".to_owned())
         })
@@ -235,7 +239,7 @@ impl Kasten {
     /// Takes one commit's changes out as a new commit, keeping later edits
     /// to other lines. A later edit on the same lines is a conflict, and
     /// then nothing is written.
-    fn revert(
+    pub(super) fn revert(
         &self,
         history: &History,
         commit: &CommitInfo,

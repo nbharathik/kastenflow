@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daysInMonth, isDay, isoDay, longDay, relativeTime, stampDay, startOfWeek } from "./dates";
+import { daysInMonth, isDay, isoDay, longDay, relativeTime, stampDay, startOfWeek, dueWords } from "./dates";
 
 describe("isDay", () => {
   it("accepts days that exist, leap days included", () => {
@@ -93,5 +93,16 @@ describe("stampDay", () => {
     expect(stampDay("2026-09-24T00:30:00+14:00")).toBe(expected);
     expect(stampDay("2026-09-24T23:30:00-11:00")).toBe(expected);
     expect(stampDay("someday")).toBe("");
+  });
+});
+
+describe("when a to-do is due, in a list", () => {
+  it("is Today, Tomorrow, or the weekday and day, each with the time after it", () => {
+    const today = "2026-12-24";
+    const words = (day: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", ...options }).format(new Date(`${day}T12:00`));
+    expect(dueWords(today, today, "14:30")).toMatch(/^\S+ 14:30$/);
+    expect(dueWords("2026-12-25", today)).not.toMatch(/25/);
+    expect(dueWords("2026-12-26", today, "14:30")).toBe(`${words("2026-12-26", {})}, 14:30`);
+    expect(dueWords("2027-01-05", today)).toBe(words("2027-01-05", { year: "numeric" }));
   });
 });

@@ -15,9 +15,15 @@ export const allowLine = (madeBy: string) => `Made by ${clientWords(madeBy)}`;
 /** The same, when History is off and nothing says who made the page. */
 export const UNKNOWN_MAKER_LINE = "Not known who made this";
 
-/** What "Allow to run" means, in plain words: it covers the page's code as it changes, not one version. */
+/** What "Allow to run" means, in plain words: it covers the page's code as it is now, not what an agent makes of it later. */
 export const ALLOW_NOTE =
-  "It has not run yet. It runs in a closed-off area, and it can read and change your notes only the way an agent can, under the same rules. Allowing it covers its code from now on, also what an agent adds to it later.";
+  "It has not run yet. It runs in a closed-off area, and it can read and change your notes only the way an agent can, under the same rules. Allowing covers its code as it is now. If an agent changes the code later, you are asked again.";
+
+/** The sentence a page waits behind when its code is not what the person allowed. */
+export const CHANGED_LINE = "Its code changed since you allowed it";
+
+/** What to do about that. */
+export const CHANGED_NOTE = "It is stopped until you allow the new code. See what changed first.";
 
 /** Added when History is off: why nobody can tell who made the page. */
 export const UNKNOWN_MAKER_NOTE = "History is off, so KastenFlow cannot tell who made it. Turn History on in Settings to see that.";
@@ -44,3 +50,27 @@ export const NO_VIEW_LINE = "This smart page has no view yet. Ask an agent to bu
 /** What ticking "Allow pictures from the web" means, in plain words. */
 export const PICTURES_WARNING =
   "A picture's address can carry what the page has read, to any site. Allow this only for a page whose code you trust. It stays on only until the page's files change.";
+
+/** What screen readers hear while a page starts, and everybody after a moment. */
+export const LOADING_LINE = "Loading this page";
+/** A page that takes much longer than it should. */
+export const STARTING_LINE = "Still starting";
+
+/** Why a page is not running, and what can be done. */
+export const STOPPED_LINE = "Stopped because it kept starting over";
+export const LEFT_LINE = "Stopped because it tried to open another address";
+/** The same for the log of errors, which an agent that mends the page reads. */
+export const LEFT_REPORT = "The page tried to open another address and was stopped. A page can load only its own files; use kasten.open(...) to open a note.";
+export const REFUSED_LINE = "This system would not show the page";
+export const STOPPED_BY_YOU_LINE = "Stopped";
+export const UNFINISHED_LINE = "It did not finish starting last time";
+export const UNFINISHED_NOTE = "Its code may be stuck and could freeze the window, so it was not started again by itself.";
+export const FAILED_LINE = "This page could not be started";
+export const NEEDS_APP_LINE = "Smart pages open in the KastenFlow app.";
+
+/** The sentence of a failure, whatever was thrown. */
+export function failureWords(err: unknown, fallback = "That did not work."): string {
+  if (typeof err === "string" && err) return err;
+  const said = (err as { message?: unknown } | null | undefined)?.message;
+  return typeof said === "string" && said ? said : fallback;
+}

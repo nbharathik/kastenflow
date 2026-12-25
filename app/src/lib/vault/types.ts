@@ -3,6 +3,7 @@
 // the `*-types.ts` files beside this one and are re-exported from here.
 
 import type { AgentModeOps } from "./agent-mode-types";
+import type { AgentsNowOps } from "./agents-now-types";
 import type { BatchOps } from "./batch-types";
 import type { TagChangeOps } from "./tag-change-types";
 import type { AgentMark, ChangedFile, Digest, Proposal, SessionInfo, Undone } from "./agent-types";
@@ -70,6 +71,7 @@ export type { Happened, HappenedAgent, HappenedAsk, HappenedBy, HappenedPage, Ha
 // do and where the vault can be put back to: see agent-mode-types.ts.
 export type { AgentMark, AgentOp, ChangedFile, Digest, DigestSession, Proposal, SessionInfo, Undone } from "./agent-types";
 export type { AgentMode, AgentModeOps, AgentPolicy, AgentPolicyView, Checkpoint } from "./agent-mode-types";
+export type { AgentAccess, AgentNow, AgentsNow, AgentsNowOps, ServerTest, UndonePage } from "./agents-now-types";
 export { AGENT_MODES } from "./agent-mode-types";
 
 // Renaming a property, an option or a tag everywhere: see tag-change-types.ts.
@@ -151,6 +153,7 @@ export interface VaultClient
     RescueOps,
     AgentModeOps,
     HiddenOps,
+    AgentsNowOps,
     BatchOps,
     TagChangeOps,
     JournalOps,
@@ -347,8 +350,6 @@ export interface VaultClient
   /** Fetches a web page and keeps its article as an inbox card (the desktop app only). */
   clipUrl(url: string): Promise<NoteFile>;
   trustSession(session: string, minutes?: number): Promise<void>;
-  /** Holds a trusted session to the soft limits again, at once. */
-  stopTrusting(session: string): Promise<void>;
   /** The sessions trusted now, each with when that ends (milliseconds since the Unix epoch). */
   trustedSessions(): Promise<Record<string, number>>;
   /** The files a commit changed, before and after. */

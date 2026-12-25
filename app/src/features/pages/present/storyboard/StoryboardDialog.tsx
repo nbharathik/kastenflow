@@ -239,7 +239,7 @@ export function StoryboardDialog({ request }: { request: StoryboardRequest }) {
                 data-own-undo=""
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                className="h-8 min-w-[200px] flex-1 rounded-md border border-line bg-canvas px-2.5 text-14 text-ink outline-none focus:border-accent/60"
+                className="h-8 min-w-[200px] flex-1 rounded-md border border-line bg-canvas px-2.5 text-14 text-ink outline-none focus:border-accent"
               />
               <select aria-label="Project" title="Project" value={project} onChange={(event) => setProject(event.target.value)} className={SELECT}>
                 <option value="">No project</option>

@@ -176,6 +176,36 @@ fn works_a_vault_from_init_to_restore() {
 }
 
 #[test]
+fn capture_reads_the_day_and_tags_and_plain_keeps_the_words() {
+    let dir = temp("thought");
+    let vault = s(&dir.0);
+    assert!(kasten(&["init", vault]).status.success());
+    let words = "Call Ana @2030-12-25 2pm #work";
+
+    let out = kasten(&["capture", "--vault", vault, words]);
+    let said = text(&out);
+    assert!(
+        said.contains("“Call Ana” in inbox/call-ana.md")
+            && said.contains("\nTo-do for 2030-12-25 14:00, #work\n"),
+        "{said}"
+    );
+    let note = std::fs::read_to_string(dir.0.join("inbox/call-ana.md")).unwrap();
+    assert!(
+        note.ends_with("---\n- [ ] Call Ana @2030-12-25 14:00 #work\n"),
+        "{note}"
+    );
+
+    let out = kasten(&["capture", "--vault", vault, "--plain", words]);
+    let said = text(&out);
+    assert!(
+        said.contains(&format!("“{words}”")) && !said.contains("To-do"),
+        "{said}"
+    );
+    let out = kasten(&["capture", "--vault", vault, "Buy", "milk"]);
+    assert_eq!(text(&out), "Captured “Buy milk” in inbox/buy-milk.md\n");
+}
+
+#[test]
 fn reads_the_vault_from_the_environment_and_reports_problems() {
     let dir = temp("env");
     assert!(kasten(&["init", s(&dir.0)]).status.success());

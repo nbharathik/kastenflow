@@ -126,7 +126,7 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
           {busy ?? `${rows.length} selected`}
         </span>
         {!busy && rows.length < shown && (
-          <button type="button" onClick={onSelectAll} className="h-8 rounded-lg px-2 text-accent outline-none transition-colors hover:bg-(--notion-hover) focus-visible:ring-2 focus-visible:ring-accent/50">
+          <button type="button" onClick={onSelectAll} className="h-8 rounded-lg px-2 text-accent outline-none transition-colors hover:bg-(--notion-hover) focus-visible:ring-2 focus-visible:ring-accent">
             Select all {shown.toLocaleString()}
           </button>
         )}
@@ -255,7 +255,7 @@ export function BulkBar({ rows, shown, tags, tagColors, onSelectAll, onClear, on
           title="Clear selection (Esc)"
           disabled={Boolean(busy)}
           onClick={onClear}
-          className="grid size-8 place-items-center rounded-lg text-muted outline-none transition-colors hover:bg-(--notion-hover) hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+          className="grid size-8 place-items-center rounded-lg text-muted outline-none transition-colors hover:bg-(--notion-hover) hover:text-ink focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40"
         >
           <Glyph name="close" className="size-4" />
         </button>
@@ -277,7 +277,7 @@ function BarButton({ icon, open, danger, disabled, onClick, children }: { icon: 
       aria-haspopup={open === undefined ? undefined : "dialog"}
       disabled={disabled}
       onClick={onClick}
-      className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40 ${
+      className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40 ${
         open ? "bg-(--notion-hover)" : danger ? "text-danger hover:bg-danger/10" : "hover:bg-(--notion-hover)"
       }`}
     >

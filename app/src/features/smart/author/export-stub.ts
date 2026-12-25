@@ -18,7 +18,8 @@ export const STUB_SOURCE = `(function () {
     var s = JSON.stringify(v);
     return s === undefined ? "null" : s;
   }
-  saved.forEach(function (e) { byKey[e.key] = e; });
+  var settings = {};
+  saved.forEach(function (e) { byKey[e.key] = e; if (e.kind === "settings") settings = e.value; });
   var WRITES = ["update", "addTags", "createNote", "append", "toggleTodo", "dataSet"];
   var QUIET = ["resize", "log", "report", "unwatch", "open"];
   var listeners = [];
@@ -30,7 +31,7 @@ export const STUB_SOURCE = `(function () {
   }
   window.__exportTransport = {
     listen: function (fn) { listeners.push(fn); },
-    hello: function () { reply({ event: "init", pageId: "", theme: theme() }); },
+    hello: function () { reply({ event: "init", pageId: "", theme: theme(), settings: settings }); },
     post: function (msg) {
       var id = msg.id, kind = msg.kind, args = msg.args;
       if (kind === "theme") return reply({ id: id, ok: true, value: theme() });

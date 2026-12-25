@@ -1,0 +1,14 @@
+version: 1
+title: This week
+kit: "1"
+queries:
+  events:
+    tag: event
+size:
+  height: 480
+settings:
+  - { key: title, label: Title, type: text, default: This week }
+  - { key: tag, label: Notes tagged, type: tag, default: event }
+  - { key: todos, label: Show to-dos with a day, type: toggle, default: true }
+  - { key: start, label: Week starts on, type: choice, options: [Monday, Sunday], default: Monday }
+  - { key: color, label: Colour, type: color, default: accent }

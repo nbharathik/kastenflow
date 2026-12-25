@@ -42,7 +42,7 @@ export async function stopTrusting(session: { id: string; client: string }): Pro
   const { client, toast } = useWorkspace.getState();
   if (!client) return;
   try {
-    await client.stopTrusting(session.id);
+    await client.untrustSession(session.id);
     toast(`Stopped trusting this ${session.client} session: its soft limits hold again`);
   } catch (err) {
     toast(`Could not stop trusting it: ${message(err)}`, "failed");
